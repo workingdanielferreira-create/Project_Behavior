@@ -211,6 +211,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
           <option value="hold">■ Hold</option><option value="back">✦ Overshoot</option><option value="mixed" disabled hidden>mixed</option>
         </select>
         <label class="spread" title="On: a turn / move / pull you make on this frame is added, by the same amount, to every key pose of this action (frame-by-frame clips: the whole clip). Kept per action in this browser."><input type="checkbox" id="moveAll"> Move all</label>
+        <label class="spread" title="On: a pivot you move (arrows) or pull puts that pivot on the SAME floor spot (world X / Z) on every key pose (or the picked frames); each frame keeps its own height (Y). Ring turns are not copied. Kept per action in this browser; turns Move all off."><input type="checkbox" id="moveXZ"> X-Z move all</label>
         <span class="readout" id="pickOut" title="Ctrl+click key-pose cards or frames below to pick the only frames that get your pose changes. Esc or Clear picks to drop them."></span>
         <button id="pickClear" hidden title="Drop the picked frames (Esc)">Clear picks</button>
       </div>
@@ -1187,9 +1188,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (e.value) { dragStart = snap(); }
     else {
       axisLine.visible = false;
-      var spread = dragStart && S.sel && S.selKind !== "anchor" && !S.grip && dragStart !== snap() ? spreadEdit(dragStart) : 0;
+      var edited = dragStart && S.sel && S.selKind !== "anchor" && !S.grip && dragStart !== snap();
+      var spread = edited ? spreadEdit(dragStart) : 0;
+      if (edited && moveXZOn()) {
+        if (tc.getMode() === "translate") spread = spreadXZ(dragStart, S.sel, "move");
+        else status("X-Z move all copies moves and pulls only: this ring turn stays on f" + S.frame + ".");
+      }
       if (dragStart && dragStart !== snap()) { S.undo.push(dragStart); S.redo = []; markDirty(); }
-      if (spread) status("Changed " + label(S.sel) + " on f" + S.frame + " and the same on " + spread + " more frame" + (spread > 1 ? "s" : "") + (picks().length ? " (picked)." : " (Move all)."));
+      if (spread) status("Changed " + label(S.sel) + " on f" + S.frame + " and the same on " + spread + " more frame" + (spread > 1 ? "s" : "") + (picks().length ? " (picked" : (moveXZOn() ? " (X-Z move all" : " (Move all")) + (moveXZOn() ? ": same X/Z spot, own height)." : ")."));
       dragStart = null;
       if (S.selKind === "anchor") { layoutX(); S.order.forEach(function (n) { rebake(n, true); }); }
       else if (S.grip) S.order.forEach(function (n) { rebake(n, true); });
@@ -1280,12 +1286,22 @@ details.adv[open] > summary { margin-bottom: 6px; }
      key-pose clip becomes a key pose (every keyed pivot keyed there with what it showed) before it takes the change. */
   var SPREAD = {all: {}, pick: {clip: null, f: {}}};
   try { SPREAD.all = JSON.parse(localStorage.getItem("rf3d_move_all") || "{}") || {}; } catch (e) { SPREAD.all = {}; }
+  SPREAD.xz = {};
+  try { SPREAD.xz = JSON.parse(localStorage.getItem("rf3d_move_xz") || "{}") || {}; } catch (e) { SPREAD.xz = {}; }
   function spreadKey() { return (S.fileName || "?") + "|" + (S.clip || ""); }
   function moveAllOn() { return !!SPREAD.all[spreadKey()]; }
+  function moveXZOn() { return !!SPREAD.xz[spreadKey()]; }
+  function spreadSave() {
+    try { localStorage.setItem("rf3d_move_all", JSON.stringify(SPREAD.all)); localStorage.setItem("rf3d_move_xz", JSON.stringify(SPREAD.xz)); } catch (e) {}
+  }
+  /* Move all and X-Z move all are either / or (Daniel 2026-11-28) */
   function setMoveAll(on) {
-    if (on) SPREAD.all[spreadKey()] = 1; else delete SPREAD.all[spreadKey()];
-    try { localStorage.setItem("rf3d_move_all", JSON.stringify(SPREAD.all)); } catch (e) {}
-    spreadUi();
+    if (on) { SPREAD.all[spreadKey()] = 1; delete SPREAD.xz[spreadKey()]; } else delete SPREAD.all[spreadKey()];
+    spreadSave(); spreadUi();
+  }
+  function setMoveXZ(on) {
+    if (on) { SPREAD.xz[spreadKey()] = 1; delete SPREAD.all[spreadKey()]; } else delete SPREAD.xz[spreadKey()];
+    spreadSave(); spreadUi();
   }
   function picks() {
     if (SPREAD.pick.clip !== S.clip) return [];
@@ -1299,16 +1315,19 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function clearPicks() { SPREAD.pick = {clip: S.clip, f: {}}; spreadUi(); if ($("film").children.length) markFilm(); }
   function spreadUi() {
     var cb = $("moveAll"); cb.checked = moveAllOn(); cb.disabled = !S.clip;
-    var p = picks();
-    $("pickOut").textContent = p.length ? "Picked " + p.length + ": changes go to f" + p.join(", f") + " only" : (moveAllOn() ? "Changes go to every key pose" : "");
+    var cx = $("moveXZ"); cx.checked = moveXZOn(); cx.disabled = !S.clip;
+    var p = picks(), how = moveXZOn() ? "X/Z spot" : "changes";
+    $("pickOut").textContent = p.length ? "Picked " + p.length + ": " + how + " go" + (moveXZOn() ? "es" : "") + " to f" + p.join(", f") + " only" :
+      (moveAllOn() ? "Changes go to every key pose" : (moveXZOn() ? "Moved / pulled pivots keep this X/Z spot on every key pose" : ""));
     $("pickClear").hidden = !p.length;
   }
   $("moveAll").onchange = function () { setMoveAll(this.checked); status(this.checked ? "Move all on for " + S.clip + ": a pose change is added to every key pose." : "Move all off for " + S.clip + "."); };
+  $("moveXZ").onchange = function () { setMoveXZ(this.checked); status(this.checked ? "X-Z move all on for " + S.clip + ": a moved / pulled pivot keeps its floor spot (X / Z) on every key pose, each frame keeps its own height." : "X-Z move all off for " + S.clip + "."); };
   $("pickClear").onclick = clearPicks;
   function spreadTargets() {
     var p = picks(), f = S.frame;
     if (p.length) return p.filter(function (x) { return x !== f; });
-    if (!moveAllOn()) return [];
+    if (!moveAllOn() && !moveXZOn()) return [];
     var n = frameCount(S.clips[S.clip]), s = {};
     if (!S.keyMode[S.clip]) { s[0] = 1; s[n] = 1; }
     poseFrames().forEach(function (x) { s[x] = 1; });
@@ -1317,7 +1336,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
   /* before = snap() taken when the drag started; S.data already holds the edit on S.frame */
   function spreadEdit(before) {
-    if (!S.clip || !before) return 0;
+    if (!S.clip || !before || moveXZOn()) return 0;
     var tg = spreadTargets(); if (!tg.length) return 0;
     var b0 = (JSON.parse(before).edits || {})[S.clip] || {}, ed = S.data.edits[S.clip] || {}, f = S.frame, cn = S.clip;
     var names = {}; Object.keys(b0).concat(Object.keys(ed)).forEach(function (n) { names[n] = 1; });
@@ -1348,6 +1367,53 @@ details.adv[open] > summary { margin-bottom: 6px; }
         if (ch.v) setKey(keysOf(cn, ch.n, "pos", true), t, {v: posDelta(ob.pos || [], t, new THREE.Vector3(), cn).add(ch.v).toArray()});
       });
     });
+    return tg.length;
+  }
+
+  /* X-Z move all (Daniel 2026-11-28): the pivot `id` you moved (arrows) or pulled on S.frame is put on the SAME world
+     X / Z on each target frame (picks, else every key pose); its height (Y) stays what that frame had. Arrow moves of
+     movable bones (Hips, weapons) set their position only; a pull is replayed on each frame with the same solver
+     (limbs re-bend, a hips pull keeps that frame's hands and feet planted, Shift + hips moves the whole body). A
+     picked in-between first becomes a key pose (its pose unchanged). Ring turns don't move a pivot: not copied. */
+  function spreadXZ(before, id, how, shift) {
+    if (!S.clip || !before || !id || !S.bones[id] || !moveXZOn()) return 0;
+    var tg = spreadTargets(); if (!tg.length) return 0;
+    var cn = S.clip, f0 = S.frame, W = S.bones[id].getWorldPosition(new THREE.Vector3());
+    var b0 = (JSON.parse(before).edits || {})[cn] || {}, ed = S.data.edits[cn] || {};
+    /* every target frame first holds exactly what it showed before the edit: in-betweens become key poses, and a
+       bone keyed for the first time by this edit (one key = held over the whole clip) is pinned there too */
+    var names = {}; Object.keys(b0).concat(Object.keys(ed)).forEach(function (n) { names[n] = 1; });
+    tg.forEach(function (t) {
+      Object.keys(names).forEach(function (n) {
+        var ob = b0[n] || {}, nb = ed[n] || {};
+        if (((ob.rot || []).length || (nb.rot || []).length) && !(ob.rot || []).some(function (k) { return k.f === t; }))
+          setKey(keysOf(cn, n, "rot", true), t, {q: rotDelta(ob.rot || [], t, new THREE.Quaternion(), cn).toArray()});
+        if (((ob.pos || []).length || (nb.pos || []).length) && !(ob.pos || []).some(function (k) { return k.f === t; }))
+          setKey(keysOf(cn, n, "pos", true), t, {v: posDelta(ob.pos || [], t, new THREE.Vector3(), cn).toArray()});
+      });
+    });
+    var keepPlant = HOLD.plant, keepStart = HOLD.start;
+    tg.forEach(function (t) {
+      rebake(cn, true); setFrame(t); S.root.updateMatrixWorld(true);
+      var b = S.bones[id], P = b.getWorldPosition(new THREE.Vector3()), D = new THREE.Vector3(W.x, P.y, W.z);
+      if (how === "move") {
+        b.position.copy(b.parent.worldToLocal(D.clone())); b.updateMatrixWorld(true);
+        setKey(keysOf(cn, id, "pos", true), t, {v: b.position.clone().sub(basePos(cn, id, t, new THREE.Vector3())).toArray()});
+        return;
+      }
+      HOLD.start = {}; Object.keys(S.bones).forEach(function (n) { HOLD.start[n] = [S.bones[n].quaternion.clone(), S.bones[n].position.clone()]; });
+      HOLD.plant = null;
+      if (id === "Hips" && !shift) {
+        HOLD.plant = {};
+        Object.keys(LIMBS).forEach(function (n) {
+          if (!S.bones[n] || !LIMBS[n].every(function (k) { return S.bones[k]; })) return;
+          HOLD.plant[n] = {p: S.bones[n].getWorldPosition(new THREE.Vector3()), q: S.bones[n].getWorldQuaternion(new THREE.Quaternion())};
+        });
+      }
+      pullTo(id, D);
+    });
+    HOLD.plant = keepPlant; HOLD.start = keepStart;
+    S.frame = f0; rebake(cn, true); setFrame(f0);
     return tg.length;
   }
 
@@ -1754,11 +1820,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
       S.order.forEach(function (n) { rebake(n, true); }); buildTree(); buildCard(); syncGizmo(); updatePivotOut();
       status("Moved the grip spot of " + label(id) + " (every clip)."); return;
     }
-    var spread = before !== snap() ? spreadEdit(before) : 0;
+    var spread = before !== snap() ? (moveXZOn() ? spreadXZ(before, id, "pull", HOLD.lastShift) : spreadEdit(before)) : 0;
     if (before !== snap()) { S.undo.push(before); S.redo = []; markDirty(); }
     rebake(S.clip, true); buildTree(); buildCard(); syncGizmo();
     status((id === "Hips" ? (HOLD.lastShift ? "Moved the whole body" : "Moved the hips, hands and feet kept in place") : "Pulled " + label(id)) + " on f" + S.frame +
-      (spread ? " and the same on " + spread + " more frame" + (spread > 1 ? "s" : "") + (picks().length ? " (picked)" : " (Move all)") : "") + ". Click it for its rings.");
+      (spread ? " and the same on " + spread + " more frame" + (spread > 1 ? "s" : "") + (picks().length ? " (picked" : (moveXZOn() ? " (X-Z move all" : " (Move all")) + (moveXZOn() ? ": same X/Z spot, own height)" : ")") : "") + ". Click it for its rings.");
   }, true);
   /* open the tree down to a bone */
   function expandTo(n) { var b = S.bones[n]; while (b) { if (S.collapsed[b.name]) S.collapsed[b.name] = 0; b = b.parent; } }

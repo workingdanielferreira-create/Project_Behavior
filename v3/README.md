@@ -326,6 +326,13 @@ the strip to pick frames (✓): picked frames are then the ONLY ones that get th
 in-between becomes a key pose first (pose unchanged). A plain click on an unpicked frame, **Clear picks** or Esc drops
 the picks; picks reset when you change action. One undo step. Grip spot and anchor moves are not spread
 (`spreadEdit`, called from the gizmo drag end and the pull drag end).
+**X-Z move all** (same row, per action, localStorage `rf3d_move_xz`; either / or with Move all, turning one on turns
+the other off): the pivot you moved (arrows) or pulled is put on the SAME world floor spot (X / Z) it has on the
+edited frame, on every key pose (or only the Ctrl+click picks); each frame keeps its own height (Y). Arrow moves of
+Hips / weapons set their position only; a pull is replayed on each frame with the same solver (limbs re-bend, a hips
+pull keeps that frame's hands and feet planted, Shift + hips = whole body). Every target frame first holds what it
+showed before the edit (in-betweens become key poses; a bone keyed for the first time is pinned there). Ring turns
+are not copied (they don't move a pivot). `spreadXZ`.
 
 **Character files are clips-only** (Daniel 2026-11-22). Opening one (no mesh inside) shows its clips on the shared
 body: taken from the connected characters folder (below) when it holds it, else the first time **Pick shared body…** asks for `characters/ual_swordsman/ual_swordsman.glb` (or the final model);
