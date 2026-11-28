@@ -224,6 +224,19 @@ action's length or the move's; mirrored = every key pose mirrored afterwards). C
 (`pb_rf3d_library` JSON). **Body moves** = the shared body's own clips (hit reactions, dodges, sword attacks …) as stock
 moves. Stored in IndexedDB ("lib"), shared by every character (bone names; fingers included).
 
+**Part-template poses (Daniel 2026-11-28).** Panel "Part-template poses": a stored pose of ONE body segment, Upper
+body (spine, neck, head, jaw, eyes), Lower body (hips), Arms (shoulder, upper arm, forearm), Hands (wrist), Fingers,
+Legs (thigh, shin), Feet, Toes. **+ Store from this frame** keeps that segment's local bone values as shown (always the
+nested set: Upper body > arms > hands > fingers, Lower body > legs > feet > toes); **Apply** puts the segment in the
+stored pose and leaves the rest of the body as it is (e.g. crossed legs onto a wide stance). **Only this segment**
+= leave out the segments inside it. **Side** (sided segments): store from Left / Right / Both, apply onto Left / Right
+/ Both; a one-side template put on the other side is mirrored (Paste mirrored's maths). Lower body: the hips take the
+template's tilt and height (root space), keep their current facing (turn about up) and floor spot, and the spine is
+counter-turned so the upper body holds still. Apply goes on this frame (keyed), only the Ctrl+click picks if any, or
+Shift = every key pose; a picked in-between of a key-pose clip becomes a key pose first; one undo step. Stored with the
+pose library (IndexedDB "lib", `kind: "part"`, {seg, side, items {bone: {q, v?}}, hips {q, y}}), so Export / Import
+carries them; not listed in the library list. Rename / Delete per template.
+
 **Move pack (weapon combat moves, 2026-11-22).** `characters/ual_swordsman/ual_moves.glb` = the shared body's skeleton +
 library moves as key poses, scene extras `pb_moves` {clip: {name, cat, src}}. Rig Forge 3D lists them under their
 category (read-only, like Body moves; hover = source), read from the connected characters folder by itself (hidden from

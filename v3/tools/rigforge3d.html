@@ -284,6 +284,16 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <div class="row"><button id="libPack" title="characters/ual_swordsman/ual_moves.glb (weapon moves) or characters/ual_swordsman/paragon/&lt;Hero&gt;.glb (one Paragon hero's moves). Read from the characters folder by itself once it is connected; pick one in the list above">Load move pack…</button><span class="readout" id="libPackOut">Move pack: not loaded</span><input type="file" id="libPackFile" accept=".glb,model/gltf-binary" hidden></div>
     </section>
 
+    <section aria-labelledby="h-part">
+      <h2 id="h-part">Part-template poses</h2>
+      <div class="row"><label for="ptSeg">Segment</label><select id="ptSeg" class="grow"><option value="upper">Upper body</option><option value="lower">Lower body</option><option value="arms">Arms</option><option value="hands">Hands</option><option value="fingers">Fingers</option><option value="legs">Legs</option><option value="feet">Feet</option><option value="toes">Toes</option></select></div>
+      <div class="row"><label for="ptSide">Side</label><select id="ptSide" class="grow" title="Store: which side the template is taken from. Apply: which side it goes onto (a left template put on the right is mirrored, and the other way round)"><option value="B">Both</option><option value="L">Left</option><option value="R">Right</option></select></div>
+      <label class="check"><input type="checkbox" id="ptOwn"> Only this segment (leave out the parts inside it, e.g. Arms without hands + fingers)</label>
+      <div class="acts" id="ptList" role="listbox" aria-label="Part templates"></div>
+      <div class="row"><button id="ptApply" class="primary" disabled title="This frame (keyed). With Ctrl+click picks: only the picked frames. Shift+click: every key pose of the action. One undo step.">Apply</button><button id="ptStore">+ Store from this frame</button><button id="ptRen" disabled>Rename…</button><button id="ptDel" class="danger" disabled>Delete</button></div>
+      <p class="note">Apply sets that segment to the stored pose and leaves the rest of the body alone. It goes on this frame, only the Ctrl+click picks if you have any, or every key pose with Shift. Lower body also sets the hips' tilt and height (the facing stays) and holds the upper body still. Templates are kept in the browser with the pose library, so Export / Import carries them too.</p>
+    </section>
+
     <section aria-labelledby="h-wpn">
       <h2 id="h-wpn">Weapons</h2>
       <div class="row"><span class="seg"><button id="wpR" aria-pressed="true">Weapon 1 · right hand</button><button id="wpL" aria-pressed="false">Weapon 2 · left hand</button></span></div>
@@ -3723,8 +3733,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
      ("lib"), shared by every character (bone names). Body moves = the shared body's own clips, converted when used. */
   var LIB = {items: [], sel: null, loaded: false};
   function libLoad() {
-    chDb("readonly", function (st) { return st.get("lib"); }).then(function (v) { LIB.items = (v && v.items) || []; LIB.loaded = true; libBuild(); })
-      .catch(function () { LIB.loaded = true; libBuild(); });
+    chDb("readonly", function (st) { return st.get("lib"); }).then(function (v) { LIB.items = (v && v.items) || []; LIB.loaded = true; libBuild(); ptBuild(); })
+      .catch(function () { LIB.loaded = true; libBuild(); ptBuild(); });
   }
   function libSave() { var v = {items: LIB.items}; chDb("readwrite", function (st) { return st.put(v, "lib"); }).catch(function () {}); }
   function stockItems() {
@@ -3863,7 +3873,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); libApply(false); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); libPreviewEnd(); }
   });
-  function libAll() { return LIB.items.concat(stockItems()); }
+  function libAll() { return LIB.items.filter(function (it) { return it.kind !== "part"; }).concat(stockItems()); }
   function libBuild() {
     var cats = {}; libAll().forEach(function (it) { cats[it.cat] = 1; });
     var sel = $("libCat"), cur = sel.value;
@@ -4008,7 +4018,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
   $("libFile").onchange = function () {
     var f = this.files[0]; this.value = ""; if (!f) return;
     f.text().then(function (t) {
-      var d = JSON.parse(t), n = 0; (d.items || []).forEach(function (it) { if (it && it.name && (it.kind === "pose" || it.kind === "move")) { it.cat = it.cat || "Imported"; delete it.stock; libPut(it); n++; } });
+      var d = JSON.parse(t), n = 0; (d.items || []).forEach(function (it) { if (it && it.name && (it.kind === "pose" || it.kind === "move" || (it.kind === "part" && PT_SEGS[it.seg]))) { it.cat = it.cat || "Imported"; delete it.stock; libPut(it); n++; } });
+      ptBuild();
       status("Imported " + n + " library item" + (n === 1 ? "" : "s") + " (same kind + name + category replaced).");
     }).catch(function (e) { status("Could not import: " + e.message, true); });
   };
@@ -4017,6 +4028,199 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var f = this.files[0]; this.value = ""; if (!f) return;
     f.arrayBuffer().then(function (b) { packFromBuf(b, f.name, true); });
   };
+
+  /* ---------------------------------------------------------------- part-template poses (Daniel 2026-11-28)
+     A stored pose of ONE body segment (Upper body, Lower body, Arms, Hands, Fingers, Legs, Feet, Toes). Apply puts that
+     segment in the stored pose and leaves the rest of the body as it is, on this frame / only the Ctrl+click picks /
+     every key pose (Shift); one undo step. Nested: a segment carries the ones inside it (Upper body > arms > hands >
+     fingers, Lower body > legs > feet > toes) unless "Only this segment" is ticked (templates always store the nested
+     set, the tick box picks at apply time). Side (sided segments): stored from Left / Right / Both, applied onto Left /
+     Right / Both; a one-side template put on the other side is mirrored (pastePose's mirror maths, rest-pose frames).
+     Lower body: the hips take the template's tilt + height (root space), keep their current facing and floor spot,
+     and the spine is counter-turned so the upper body holds still. Library items (IndexedDB "lib", Export / Import):
+     {kind: "part", seg, side, name, cat (= segment label), items {bone: {q, v?}} (local), hips {q (root space), y}}. */
+  var PT_FING = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
+  var PT_SEGS = {
+    upper: {label: "Upper body", sided: false, kids: ["arms"], own: function () { return ["Spine", "Spine1", "Spine2", "Neck", "Head", "Jaw", "LeftEye", "RightEye"]; }},
+    lower: {label: "Lower body", sided: false, kids: ["legs"], own: function () { return ["Hips"]; }},
+    arms: {label: "Arms", sided: true, kids: ["hands"], own: function (s) { return [s + "Shoulder", s + "Arm", s + "ForeArm"]; }},
+    hands: {label: "Hands", sided: true, kids: ["fingers"], own: function (s) { return [s + "Hand"]; }},
+    fingers: {label: "Fingers", sided: true, kids: [], own: function (s) { var o = []; PT_FING.forEach(function (f) { for (var i = 1; i <= 3; i++) o.push(s + "Hand" + f + i); }); return o; }},
+    legs: {label: "Legs", sided: true, kids: ["feet"], own: function (s) { return [s + "UpLeg", s + "Leg"]; }},
+    feet: {label: "Feet", sided: true, kids: ["toes"], own: function (s) { return [s + "Foot"]; }},
+    toes: {label: "Toes", sided: true, kids: [], own: function (s) { return [s + "ToeBase"]; }}
+  };
+  var PT = {sel: null};
+  var PT_SIDE = {B: "both sides", L: "left", R: "right"};
+  function ptBones(seg, side, nested) {
+    var d = PT_SEGS[seg], out = [];
+    if (d.sided) (side === "B" ? ["Left", "Right"] : [side === "L" ? "Left" : "Right"]).forEach(function (s) { out = out.concat(d.own(s)); });
+    else out = d.own();
+    if (nested) d.kids.forEach(function (k) { out = out.concat(ptBones(k, d.sided ? side : "B", true)); });
+    return out.filter(function (n, i) { return S.bones[n] && posable(n) && out.indexOf(n) === i; });
+  }
+  function ptSideOf(n) { return /Left/.test(n) || /_L$/.test(n) ? "L" : (/Right/.test(n) || /_R$/.test(n) ? "R" : ""); }
+  function ptRootQ() { S.root.updateMatrixWorld(true); return S.root.getWorldQuaternion(new THREE.Quaternion()); }
+  /* facing (turn about up, root space) of a hips rotation: where the body's front (+Z at rest) points */
+  function ptYaw(q, r0) {
+    var f = new THREE.Vector3(0, 0, 1).applyQuaternion(q.clone().multiply(r0.clone().invert()));
+    return Math.atan2(f.x, f.z);
+  }
+  /* the stored part as it goes onto the bones shown now: {bone: [local quaternion, local position | null]} */
+  function ptOut(it, aSide, own) {
+    var d = PT_SEGS[it.seg], sS = d.sided ? (it.side || "B") : "B", aS = d.sided ? aSide : "B", F = null, out = {};
+    var allow = {}; ptBones(it.seg, "B", !own).forEach(function (n) { allow[n] = 1; });
+    Object.keys(it.items || {}).forEach(function (n) {
+      if (!allow[n]) return;
+      var x = it.items[n], sd = ptSideOf(n), tg = [];
+      if (!sd || (aS === "B" && sS === "B")) tg.push(false);
+      else {
+        if (aS === "B" || aS === sd) tg.push(false);
+        if (sS !== "B" && (aS === "B" || aS === (sd === "L" ? "R" : "L"))) tg.push(true);
+      }
+      tg.forEach(function (mir) {
+        var m = mir ? mirrorName(n) : n, b = S.bones[m];
+        if (!b || !posable(m) || (mir && m === n)) return;
+        var L = new THREE.Quaternion().fromArray(x.q), pos = x.v ? new THREE.Vector3().fromArray(x.v) : null;
+        if (mir) {
+          F = F || restFrames();
+          if (!F.R[n] || !F.R[m]) return;
+          var Dw = F.P[n].clone().multiply(L).multiply(F.R[n].clone().invert());
+          L = F.P[m].clone().invert().multiply(reflectQ(Dw, F.n)).multiply(F.R[m]).normalize();
+          if (pos) {
+            var w = pos.clone().applyQuaternion(F.P[n]); w.sub(F.n.clone().multiplyScalar(2 * w.dot(F.n)));
+            pos = w.applyQuaternion(F.P[m].clone().invert());
+          }
+        }
+        out[m] = [L, pos];
+      });
+    });
+    var hb = S.bones.Hips;
+    if (out.Hips && it.hips && hb) {
+      F = F || restFrames();
+      var rq = ptRootQ(), pq = hb.parent.getWorldQuaternion(new THREE.Quaternion());
+      var r0 = rq.clone().invert().multiply(F.R.Hips).normalize();
+      var cur = rq.clone().invert().multiply(hb.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      var tq = new THREE.Quaternion().fromArray(it.hips.q);
+      var turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ptYaw(cur, r0) - ptYaw(tq, r0));
+      var nq = turn.multiply(tq).normalize();                    /* template tilt, current facing (root space) */
+      var Lh = pq.clone().invert().multiply(rq).multiply(nq).normalize();
+      var rp = S.root.worldToLocal(hb.getWorldPosition(new THREE.Vector3())); rp.y = it.hips.y;   /* own floor spot, template height */
+      out.Hips = [Lh, hb.parent.worldToLocal(S.root.localToWorld(rp))];
+      var sp = S.bones.Spine;                                    /* upper body held: spine counter-turned */
+      if (!out.Spine && sp && sp.parent === hb && posable("Spine"))
+        out.Spine = [Lh.clone().invert().multiply(hb.quaternion).multiply(sp.quaternion).normalize(), null];
+    }
+    return out;
+  }
+  /* key the part on S.frame (the bones show that frame); a picked in-between of a key-pose clip becomes a key pose first */
+  function ptKeyHere(it, aSide, own) {
+    var f = S.frame, cn = S.clip;
+    if (S.keyMode[cn] && poseFrames().indexOf(f) < 0) {
+      keyedPivots().forEach(function (n) {
+        var b = S.bones[n]; if (!b) return;
+        setKey(keysOf(cn, n, "rot", true), f, {q: baseRot(cn, n, f, new THREE.Quaternion()).invert().multiply(b.quaternion).normalize().toArray()});
+        if (movable(n)) setKey(keysOf(cn, n, "pos", true), f, {v: b.position.clone().sub(basePos(cn, n, f, new THREE.Vector3())).toArray()});
+      });
+    }
+    var out = ptOut(it, aSide, own), names = Object.keys(out);
+    names.forEach(function (m) {
+      var L = out[m][0], pos = out[m][1];
+      setKey(keysOf(cn, m, "rot", true), f, {q: baseRot(cn, m, f, new THREE.Quaternion()).invert().multiply(L).normalize().toArray()});
+      if (pos && movable(m)) setKey(keysOf(cn, m, "pos", true), f, {v: pos.clone().sub(basePos(cn, m, f, new THREE.Vector3())).toArray()});
+    });
+    return names.length;
+  }
+  function ptApply(all) {
+    var it = ptFind(PT.sel); if (!it) return;
+    if (!S.root || !S.clip || !S.clips[S.clip]) { status("Open a character and pick an action first.", true); return; }
+    libPreviewEnd(true);
+    if (S.clips[S.clip]) { var a0 = S.mixer.clipAction(S.clips[S.clip]); a0.setLoop(THREE.LoopRepeat); a0.enabled = true; a0.setEffectiveWeight(1); a0.play(); S.action = a0; }
+    setPlaying(false);
+    var here = S.frame, p = picks(), tg = p.length ? p : (all ? poseFrames() : [here]);
+    if (!tg.length) tg = [here];
+    var aSide = $("ptSide").value, own = $("ptOwn").checked, d = PT_SEGS[it.seg], n = 0, undoLen = S.undo.length;
+    pushUndo();
+    tg.forEach(function (f, i) {
+      if (i) rebake(S.clip, true);                               /* the next frame shows the keys laid so far */
+      setFrame(f); n = Math.max(n, ptKeyHere(it, aSide, own));
+    });
+    if (!n) { while (S.undo.length > undoLen) S.undo.pop(); setFrame(here); status("This body has none of the bones in “" + it.name + "”.", true); return; }
+    setFrame(here);
+    var sS = it.side || "B", how = d.sided && $("ptSide").value !== sS ? " (" + PT_SIDE[sS] + " → " + PT_SIDE[aSide] + (sS !== "B" ? ", mirrored" : "") + ")" : (d.sided ? " (" + PT_SIDE[aSide] + ")" : "");
+    var where = p.length ? tg.length + " picked frame" + (tg.length > 1 ? "s" : "") + " (f" + tg.join(", f") + ")" : (all ? "every key pose (" + tg.length + ")" : S.clip + " f" + here);
+    afterKeys("Applied the " + d.label.toLowerCase() + " template “" + it.name + "”" + how + (own && d.kids.length ? ", this segment only," : "") + " on " + where + ". The rest of the body is unchanged.");
+  }
+  function ptId(it) { return it.cat + "|" + it.name; }
+  function ptFind(id) { var r = null; if (!id) return r; LIB.items.forEach(function (it) { if (it.kind === "part" && ptId(it) === id) r = it; }); return r; }
+  function ptBuild() {
+    var seg = $("ptSeg").value, d = PT_SEGS[seg];
+    $("ptSide").disabled = !d.sided;
+    var list = LIB.items.filter(function (it) { return it.kind === "part" && it.seg === seg; });
+    list.sort(function (a, b) { var u = a.name.toLowerCase(), v = b.name.toLowerCase(); return u < v ? -1 : u > v ? 1 : 0; });
+    var lb = $("ptList"), lsc = lb.scrollTop;
+    lb.innerHTML = list.length ? list.map(function (it) {
+      var id = ptId(it);
+      return '<div role="option" tabindex="-1" data-id="' + esc(id) + '" aria-selected="' + (PT.sel === id) + '"><span>◧ ' + esc(it.name) +
+        '</span><span class="ms">' + (d.sided ? esc(PT_SIDE[it.side || "B"]) + " · " : "") + Object.keys(it.items || {}).length + " bones</span></div>";
+    }).join("") : '<div class="note" style="padding:6px 8px">No ' + esc(d.label.toLowerCase()) + " templates yet. Pose it, then + Store from this frame.</div>";
+    Array.prototype.forEach.call(lb.querySelectorAll("[role=option]"), function (r) {
+      r.onclick = function () { PT.sel = r.dataset.id; ptMark(); r.focus(); };
+      r.ondblclick = function (e) { PT.sel = r.dataset.id; ptMark(); ptApply(e.shiftKey); };
+    });
+    lb.scrollTop = lsc;
+    ptMark();
+  }
+  function ptMark() {
+    Array.prototype.forEach.call($("ptList").querySelectorAll("[role=option]"), function (r) { r.setAttribute("aria-selected", String(r.dataset.id === PT.sel)); });
+    var it = ptFind(PT.sel), ok = !!(it && it.seg === $("ptSeg").value);
+    $("ptApply").disabled = $("ptRen").disabled = $("ptDel").disabled = !ok;
+  }
+  $("ptSeg").onchange = function () { PT.sel = null; ptBuild(); };
+  $("ptApply").onclick = function (e) { ptApply(e.shiftKey); };
+  $("ptStore").onclick = function () {
+    if (!S.root) { status("Open a character first.", true); return; }
+    libPreviewEnd(); setPlaying(false); setFrame(S.frame);
+    var seg = $("ptSeg").value, d = PT_SEGS[seg], side = d.sided ? $("ptSide").value : "B";
+    var names = ptBones(seg, side, true);
+    if (!names.length) { status("This body has no " + d.label.toLowerCase() + " bones to store.", true); return; }
+    var nm = window.prompt("Name for this " + d.label.toLowerCase() + " template" + (d.sided ? " (" + PT_SIDE[side] + ")" : "") + ":", S.clip + " f" + S.frame);
+    if (nm == null || !nm.trim()) return;
+    nm = nm.trim();
+    if (ptFind(d.label + "|" + nm) && !window.confirm("A " + d.label.toLowerCase() + " template called “" + nm + "” exists. Replace it?")) return;
+    var items = {};
+    names.forEach(function (n) { var b = S.bones[n]; items[n] = {q: b.quaternion.toArray()}; if (movable(n)) items[n].v = b.position.toArray(); });
+    var it = {kind: "part", seg: seg, side: side, name: nm, cat: d.label, items: items};
+    if (items.Hips) {
+      var rq = ptRootQ(), hb = S.bones.Hips;
+      it.hips = {q: rq.clone().invert().multiply(hb.getWorldQuaternion(new THREE.Quaternion())).normalize().toArray(),
+                 y: S.root.worldToLocal(hb.getWorldPosition(new THREE.Vector3())).y};
+    }
+    var keepSel = LIB.sel; libPut(it); LIB.sel = keepSel; libMark();
+    PT.sel = ptId(it); ptBuild();
+    status("Stored the " + d.label.toLowerCase() + " template “" + nm + "” (" + (d.sided ? PT_SIDE[side] + ", " : "") + names.length + " bones) from " + S.clip + " f" + S.frame + ".");
+  };
+  $("ptRen").onclick = function () {
+    var it = ptFind(PT.sel); if (!it) return;
+    var nm = window.prompt("New name for “" + it.name + "”:", it.name); if (nm == null || !nm.trim() || nm.trim() === it.name) return;
+    nm = nm.trim();
+    if (ptFind(it.cat + "|" + nm)) { status("A " + it.cat.toLowerCase() + " template called “" + nm + "” already exists.", true); return; }
+    it.name = nm; libSave(); PT.sel = ptId(it); ptBuild(); status("Renamed to “" + nm + "”.");
+  };
+  $("ptDel").onclick = function () {
+    var it = ptFind(PT.sel); if (!it) return;
+    if (!window.confirm("Delete the " + it.cat.toLowerCase() + " template “" + it.name + "”?")) return;
+    LIB.items = LIB.items.filter(function (x) { return x !== it; }); PT.sel = null; libSave(); ptBuild();
+  };
+  $("ptList").addEventListener("keydown", function (e) {
+    var rows = Array.prototype.slice.call($("ptList").querySelectorAll("[role=option]")); if (!rows.length) return;
+    var i = -1; rows.forEach(function (r, j) { if (r.dataset.id === PT.sel) i = j; });
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); e.stopPropagation();
+      i = Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+      PT.sel = rows[i].dataset.id; ptMark(); rows[i].focus(); rows[i].scrollIntoView({block: "nearest"});
+    } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); ptApply(e.shiftKey); }
+  });
   libLoad();
 
   /* ---------------------------------------------------------------- weapons (original Rig Forge's weapon editor, in 3D)
