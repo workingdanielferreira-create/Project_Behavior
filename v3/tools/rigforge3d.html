@@ -292,6 +292,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <div class="acts" id="ptList" role="listbox" aria-label="Part templates"></div>
       <div class="row"><button id="ptApply" class="primary" disabled title="This frame (keyed). With Ctrl+click picks: only the picked frames. Shift+click: every key pose of the action. One undo step.">Apply</button><button id="ptStore">+ Store from this frame</button><button id="ptRen" disabled>Rename…</button><button id="ptDel" class="danger" disabled>Delete</button></div>
       <p class="note">Apply sets that segment to the stored pose and leaves the rest of the body alone. It goes on this frame, only the Ctrl+click picks if you have any, or every key pose with Shift. Lower body also sets the hips' tilt and height (the facing stays) and holds the upper body still. Templates are kept in the browser with the pose library, so Export / Import carries them too.</p>
+      <h3 style="margin-top:8px;font-size:13px">Auto-apply sequence</h3>
+      <div class="acts" id="ptSeqList" role="listbox" aria-label="Auto-apply sequence"></div>
+      <div class="row"><button id="ptSeqAdd" disabled title="Add the template selected above to the end of the sequence, with the Side and 'Only this segment' set now">+ Add selected</button><button id="ptSeqUp" disabled title="Move the picked entry earlier">▲</button><button id="ptSeqDown" disabled title="Move the picked entry later">▼</button><button id="ptSeqDel" disabled>Remove</button><button id="ptSeqClear" class="danger" disabled>Clear</button></div>
+      <div class="row"><label for="ptSeqN">Key poses per template</label><input type="number" id="ptSeqN" min="1" step="1" value="2" style="width:64px"><button id="ptSeqGo" class="primary" disabled title="Lay the sequence over every key pose of this action, in order, looping. One undo step.">Auto-apply</button></div>
+      <p class="note">Runs over the whole action's key poses in order: with 2 per template, key poses 1-2 get template 1, 3-4 get template 2, and so on, starting again from template 1 after the last. The in-betweens keep tweening. Each entry uses the Side and "Only this segment" it was added with.</p>
     </section>
 
     <section aria-labelledby="h-wpn">
@@ -4169,12 +4174,12 @@ details.adv[open] > summary { margin-bottom: 6px; }
       r.ondblclick = function (e) { PT.sel = r.dataset.id; ptMark(); ptApply(e.shiftKey); };
     });
     lb.scrollTop = lsc;
-    ptMark();
+    ptMark(); seqBuild();
   }
   function ptMark() {
     Array.prototype.forEach.call($("ptList").querySelectorAll("[role=option]"), function (r) { r.setAttribute("aria-selected", String(r.dataset.id === PT.sel)); });
     var it = ptFind(PT.sel), ok = !!(it && it.seg === $("ptSeg").value);
-    $("ptApply").disabled = $("ptRen").disabled = $("ptDel").disabled = !ok;
+    $("ptApply").disabled = $("ptRen").disabled = $("ptDel").disabled = $("ptSeqAdd").disabled = !ok;
   }
   $("ptSeg").onchange = function () { PT.sel = null; ptBuild(); };
   $("ptApply").onclick = function (e) { ptApply(e.shiftKey); };
@@ -4205,12 +4210,80 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var nm = window.prompt("New name for “" + it.name + "”:", it.name); if (nm == null || !nm.trim() || nm.trim() === it.name) return;
     nm = nm.trim();
     if (ptFind(it.cat + "|" + nm)) { status("A " + it.cat.toLowerCase() + " template called “" + nm + "” already exists.", true); return; }
-    it.name = nm; libSave(); PT.sel = ptId(it); ptBuild(); status("Renamed to “" + nm + "”.");
+    var oldId = ptId(it);
+    it.name = nm; libSave(); PT.sel = ptId(it); seqRename(oldId, PT.sel); ptBuild(); status("Renamed to “" + nm + "”.");
   };
   $("ptDel").onclick = function () {
     var it = ptFind(PT.sel); if (!it) return;
     if (!window.confirm("Delete the " + it.cat.toLowerCase() + " template “" + it.name + "”?")) return;
-    LIB.items = LIB.items.filter(function (x) { return x !== it; }); PT.sel = null; libSave(); ptBuild();
+    LIB.items = LIB.items.filter(function (x) { return x !== it; }); seqRename(ptId(it), null); PT.sel = null; libSave(); ptBuild();
+  };
+  /* auto-apply sequence (Daniel 2026-11-28): part templates in the order picked, laid over the action's key poses,
+     N key poses per template (Key poses per template), looping back to the first after the last. Each entry keeps the
+     Side + "Only this segment" set when it was added. Kept in the browser (localStorage "rf3d_pt_seq"), shared by every
+     character; an entry whose template was deleted is dropped, a rename follows it. One undo step. */
+  var SEQ = {items: [], sel: -1, n: 2};
+  try { var sq0 = JSON.parse(localStorage.getItem("rf3d_pt_seq") || "null"); if (sq0 && sq0.items) { SEQ.items = sq0.items; SEQ.n = Math.max(1, sq0.n | 0 || 2); } } catch (e) {}
+  $("ptSeqN").value = SEQ.n;
+  function seqSave() { try { localStorage.setItem("rf3d_pt_seq", JSON.stringify({items: SEQ.items, n: SEQ.n})); } catch (e) {} }
+  function seqRename(oldId, newId) {
+    SEQ.items = SEQ.items.filter(function (e) { if (e.id === oldId && newId) e.id = newId; return e.id !== oldId || !!newId; });
+    if (SEQ.sel >= SEQ.items.length) SEQ.sel = SEQ.items.length - 1;
+    seqSave(); seqBuild();
+  }
+  function seqBuild() {
+    var lb = $("ptSeqList");
+    lb.innerHTML = SEQ.items.length ? SEQ.items.map(function (e, i) {
+      var it = ptFind(e.id), d = it ? PT_SEGS[it.seg] : null;
+      var info = it ? d.label + (d.sided ? " · " + PT_SIDE[e.side] : "") + (e.own && d.kids.length ? " · this segment only" : "") : "missing (deleted?)";
+      return '<div role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + (SEQ.sel === i) + '"><span>' + (i + 1) + ". " + esc(it ? it.name : e.id) +
+        '</span><span class="ms">' + esc(info) + "</span></div>";
+    }).join("") : '<div class="note" style="padding:6px 8px">Empty. Pick a template above, then + Add selected (repeat for each one, in order).</div>';
+    Array.prototype.forEach.call(lb.querySelectorAll("[role=option]"), function (r) {
+      r.onclick = function () { SEQ.sel = +r.dataset.i; seqBuild(); var x = $("ptSeqList").querySelector('[data-i="' + SEQ.sel + '"]'); if (x) x.focus(); };
+    });
+    var has = SEQ.items.length > 0, s = SEQ.sel >= 0 && SEQ.sel < SEQ.items.length;
+    $("ptSeqClear").disabled = $("ptSeqGo").disabled = !has;
+    $("ptSeqDel").disabled = !s; $("ptSeqUp").disabled = !s || SEQ.sel === 0; $("ptSeqDown").disabled = !s || SEQ.sel === SEQ.items.length - 1;
+  }
+  function seqMove(dir) {
+    var i = SEQ.sel, j = i + dir; if (i < 0 || j < 0 || j >= SEQ.items.length) return;
+    var t = SEQ.items[i]; SEQ.items[i] = SEQ.items[j]; SEQ.items[j] = t; SEQ.sel = j; seqSave(); seqBuild();
+  }
+  $("ptSeqAdd").onclick = function () {
+    var it = ptFind(PT.sel); if (!it) return;
+    var d = PT_SEGS[it.seg];
+    SEQ.items.push({id: ptId(it), side: d.sided ? $("ptSide").value : "B", own: $("ptOwn").checked});
+    SEQ.sel = SEQ.items.length - 1; seqSave(); seqBuild();
+    status("Added “" + it.name + "” as number " + SEQ.items.length + " of the auto-apply sequence.");
+  };
+  $("ptSeqUp").onclick = function () { seqMove(-1); };
+  $("ptSeqDown").onclick = function () { seqMove(1); };
+  $("ptSeqDel").onclick = function () { if (SEQ.sel < 0) return; SEQ.items.splice(SEQ.sel, 1); SEQ.sel = Math.min(SEQ.sel, SEQ.items.length - 1); seqSave(); seqBuild(); };
+  $("ptSeqClear").onclick = function () { if (!window.confirm("Clear the auto-apply sequence?")) return; SEQ.items = []; SEQ.sel = -1; seqSave(); seqBuild(); };
+  $("ptSeqN").onchange = function () { SEQ.n = Math.max(1, Math.round(+this.value) || 1); this.value = SEQ.n; seqSave(); };
+  $("ptSeqGo").onclick = function () {
+    var seq = SEQ.items.map(function (e) { return {e: e, it: ptFind(e.id)}; }).filter(function (x) { return x.it; });
+    if (!seq.length) { status("The sequence has no templates left (they were deleted).", true); return; }
+    if (!S.root || !S.clip || !S.clips[S.clip]) { status("Open a character and pick an action first.", true); return; }
+    libPreviewEnd(true);
+    var a0 = S.mixer.clipAction(S.clips[S.clip]); a0.setLoop(THREE.LoopRepeat); a0.enabled = true; a0.setEffectiveWeight(1); a0.play(); S.action = a0;
+    setPlaying(false);
+    var N = Math.max(1, Math.round(+$("ptSeqN").value) || 1), kp = poseFrames();
+    if (!kp.length) { status("This action has no key poses to lay the sequence on.", true); return; }
+    var here = S.frame, undoLen = S.undo.length, done = 0, plan = [];
+    pushUndo();
+    kp.forEach(function (f, i) {
+      var k = Math.floor(i / N) % seq.length, x = seq[k];
+      if (i) rebake(S.clip, true);                               /* the next key pose shows the keys laid so far */
+      setFrame(f);
+      if (ptKeyHere(x.it, x.e.side, x.e.own)) done++;
+      if (!plan.length || plan[plan.length - 1].k !== k || i % N === 0) plan.push({k: k, a: f, b: f}); else plan[plan.length - 1].b = f;
+    });
+    if (!done) { while (S.undo.length > undoLen) S.undo.pop(); setFrame(here); status("This body has none of the sequence's bones.", true); return; }
+    setFrame(here);
+    var sum = plan.slice(0, 6).map(function (p) { return (p.a === p.b ? "f" + p.a : "f" + p.a + "-" + p.b) + " " + (p.k + 1); }).join(", ") + (plan.length > 6 ? " …" : "");
+    afterKeys("Auto-applied " + seq.length + " template" + (seq.length > 1 ? "s" : "") + " over " + kp.length + " key poses of " + S.clip + ", " + N + " each, looping (" + sum + "). Ctrl+Z undoes it.");
   };
   $("ptList").addEventListener("keydown", function (e) {
     var rows = Array.prototype.slice.call($("ptList").querySelectorAll("[role=option]")); if (!rows.length) return;

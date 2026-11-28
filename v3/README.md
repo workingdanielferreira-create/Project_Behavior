@@ -236,6 +236,11 @@ counter-turned so the upper body holds still. Apply goes on this frame (keyed), 
 Shift = every key pose; a picked in-between of a key-pose clip becomes a key pose first; one undo step. Stored with the
 pose library (IndexedDB "lib", `kind: "part"`, {seg, side, items {bone: {q, v?}}, hips {q, y}}), so Export / Import
 carries them; not listed in the library list. Rename / Delete per template.
+**Auto-apply sequence** (same panel, Daniel 2026-11-28): pick templates one by one (**+ Add selected**, any segment,
+repeats allowed; ▲ ▼ reorder, Remove, Clear); each entry keeps the Side + "Only this segment" set when added. **Key
+poses per template** N + **Auto-apply** = over the whole action's key poses in order, key poses 1..N get entry 1, the
+next N entry 2 ..., looping back to entry 1 after the last; in-betweens keep tweening; one undo step. Kept in the
+browser (localStorage `rf3d_pt_seq`, shared by every character); a deleted template's entry is dropped, a rename follows.
 
 **Move pack (weapon combat moves, 2026-11-22).** `characters/ual_swordsman/ual_moves.glb` = the shared body's skeleton +
 library moves as key poses, scene extras `pb_moves` {clip: {name, cat, src}}. Rig Forge 3D lists them under their
