@@ -190,9 +190,14 @@ clips are now authored as key poses, one by one, and replace the 2D-guessed ones
 (localStorage); every section starts collapsed to its header (Daniel: "collapse it to the headers").
 
 **From the original Rig Forge (Daniel 2026-11-22), part 1.** **Actions** panel (replaces the Clip dropdown): every
-action with its length and key count; Name + Rename; **Length (ms) + Set length** = how long the move plays in the game:
-the clip and its key poses are retimed (`S.data.len`, undo-able) and on Save the FX file's `timing[action].frame_ms` =
-length / frames (frames kept, so its FX stay in step; `character.json` `frame_ms` / `duration_ms` follow); Trigger
+action with its length and key count; Name + Rename; **Length (ms) + Set length** = how long the move plays in the game
+(frame count untouched); **Frames + Set frames** = the action's own frame count (key poses keep their places, length
+untouched; `S.data.len`, undo-able). The two are separate (Daniel 2026-11-28: no hidden internal frame count): the game
+stretches the clip over its length (`glbody.js` timeScale), Play previews it at game speed. On Save, for every action
+whose length / frames were set, the FX file's `timing[action]` = {frames: the action's frames, frame_ms: length /
+frames}; if its old FX frame count differed, every `*_frame` / `keys[].frame` of that action's effects and its
+`action_settings` (leap, time, blink, ally, move3d ...) is rescaled to the same moment (-1 kept; `rescaleFxFrames`).
+`character.json` `duration_ms` = length, `frame_ms` = length / its own image count; Trigger
 (`character.json`), Cooldown (FX `action_settings.cooldown_ms`); **+ Action** (0.5 s, the pose on screen as two key poses,
 FX timing added), **Duplicate**, **Remove** (clip + FX timing; its FX effects stay). Needs the characters folder for
 the file writes; add / rename / remove can't be undone. Key poses always fill the action like v1 (Daniel 2026-11-23):
