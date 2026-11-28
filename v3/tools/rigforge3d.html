@@ -270,7 +270,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <label class="check"><input type="checkbox" id="libKeepLen" checked> Keep this action's length</label>
       <div class="row"><button id="libSavePose">+ Save pose</button><button id="libSaveMove">+ Save action as move</button><button id="libDel" class="danger" disabled>Delete</button></div>
       <div class="row"><button id="libExport">Export…</button><button id="libImport">Import…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
-      <div class="row"><label for="libPackSel">Move pack</label><select id="libPackSel" class="grow" aria-label="Move pack" disabled><option value="">— connect the characters folder —</option></select></div>
+      <div class="row"><label for="libPackSel">Move pack</label><select id="libPackSel" class="grow" aria-label="Move pack" disabled><option value="">— connect the characters folder —</option></select><button id="libPackRen" title="Rename the selected move pack (display name only: the file is not touched, so Update V3 keeps working; saved in this browser; an empty name puts the default back)" disabled>Rename…</button></div>
       <div class="row"><button id="libPack" title="characters/ual_swordsman/ual_moves.glb (weapon moves) or characters/ual_swordsman/paragon/&lt;Hero&gt;.glb (one Paragon hero's moves). Read from the characters folder by itself once it is connected; pick one in the list above">Load move pack…</button><span class="readout" id="libPackOut">Move pack: not loaded</span><input type="file" id="libPackFile" accept=".glb,model/gltf-binary" hidden></div>
     </section>
 
@@ -3524,26 +3524,35 @@ details.adv[open] > summary { margin-bottom: 6px; }
      scene extras pb_moves {clip: {name, cat, src}}. Read from the connected characters folder, or picked once with
      "Load move pack…" (kept in IndexedDB "movepack"). Never a character: hidden from the character dropdown. */
   var PACK = {anims: [], pk: {}, meta: {}, name: ""};
-  function packFromBuf(buf, name, keep) {
+  function packFromBuf(buf, name, keep, rel) {
     new THREE.GLTFLoader().parse(buf.slice(0), "", function (g) {
       var ud = g.scene.userData || {};
       if (!ud.pb_moves) { status(name + " is not a move pack (no pb_moves). If it is characters/ual_swordsman/" +
         "ual_moves(_drafts).glb, this copy was saved over as a character: run Update V3 to get the pack back.", true); return; }
-      PACK = {anims: g.animations, pk: ud.pb_keys || {}, meta: ud.pb_moves, name: name};
-      if (keep) chDb("readwrite", function (st) { return st.put({buf: buf, name: name}, "movepack"); }).catch(function () {});
-      libBuild(); $("libPackOut").textContent = "Move pack: " + name + " (" + g.animations.length + " moves)";
+      PACK = {anims: g.animations, pk: ud.pb_keys || {}, meta: ud.pb_moves, name: name, rel: rel || ""};
+      if (keep) chDb("readwrite", function (st) { return st.put({buf: buf, name: name, rel: rel || ""}, "movepack"); }).catch(function () {});
+      libBuild(); packReadout();
     }, function (err) { status("Could not read the move pack " + name + ": " + (err && err.message || err), true); });
   }
   function packFromEntry(c) {
     (c.handle ? c.handle.getFile() : Promise.resolve(c.file))
-      .then(function (f) { return f.arrayBuffer().then(function (b) { packFromBuf(b, f.name, true); }); }).catch(function () {});
+      .then(function (f) { return f.arrayBuffer().then(function (b) { packFromBuf(b, f.name, true, c.rel); }); }).catch(function () {});
   }
-  chDb("readonly", function (st) { return st.get("movepack"); }).then(function (v) { if (v && v.buf && !PACK.anims.length) packFromBuf(v.buf, v.name, false); }).catch(function () {});
+  chDb("readonly", function (st) { return st.get("movepack"); }).then(function (v) { if (v && v.buf && !PACK.anims.length) packFromBuf(v.buf, v.name, false, v.rel); }).catch(function () {});
   /* every move pack in the characters folder (Daniel 2026-11-26): the weapon moves (ual_moves.glb; the drafts pack wins
      when present) + one Paragon hero per pack (characters/ual_swordsman/paragon/<Hero>.glb, v3/tools/paragon_library.py).
      One pack is loaded at a time (the hero packs are big); the last pick is remembered. */
   var PACKS = [];
-  function packLabel(rel) {
+  /* pack display names (Daniel 2026-11-28): Rename… next to the dropdown sets a name per pack path (characters-folder
+     relative), kept in localStorage "rf3d_pack_names"; display only, the .glb is never renamed (Update V3 overwrites
+     the generated packs, so a renamed file would come back as a duplicate). Empty name = the default label. */
+  var PACK_NAMES = {};
+  try { PACK_NAMES = JSON.parse(localStorage.getItem("rf3d_pack_names") || "{}") || {}; } catch (e) { PACK_NAMES = {}; }
+  function packLabel(rel) { return (rel && PACK_NAMES[rel]) || packDefault(rel); }
+  function packReadout() {
+    $("libPackOut").textContent = "Move pack: " + (PACK.rel ? packLabel(PACK.rel) : PACK.name) + " (" + PACK.anims.length + " moves)";
+  }
+  function packDefault(rel) {
     var m = /paragon\/([^\/]+)\.glb$/i.exec(rel);
     return m ? "Paragon · " + m[1].replace(/_/g, " ") : /_drafts/i.test(rel) ? "Weapon moves (with drafts)" : "Weapon moves";
   }
@@ -3559,7 +3568,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     try { last = localStorage.getItem("rf3d_pack"); } catch (e) {}
     sel.innerHTML = PACKS.length ? PACKS.map(function (c, i) { return '<option value="' + i + '" title="' + esc(c.rel) + '">' + esc(packLabel(c.rel)) + "</option>"; }).join("")
       : '<option value="">No move packs in this folder</option>';
-    sel.disabled = !PACKS.length;
+    sel.disabled = !PACKS.length; $("libPackRen").disabled = !PACKS.length;
     if (!PACKS.length) return;
     var i = 0; PACKS.forEach(function (c, j) { if (c.rel === last) i = j; });
     sel.value = String(i); packFromEntry(PACKS[i]);
@@ -3570,6 +3579,17 @@ details.adv[open] > summary { margin-bottom: 6px; }
     libPreviewEnd(); LIB.sel = null;
     $("libPackOut").textContent = "Move pack: loading " + packLabel(c.rel) + "…";
     packFromEntry(c);
+  };
+  $("libPackRen").onclick = function () {
+    var sel = $("libPackSel"), c = PACKS[+sel.value]; if (!c) return;
+    var nm = window.prompt("Name for this move pack (" + c.rel + "). Leave empty for the default (" + packDefault(c.rel) + "):", packLabel(c.rel));
+    if (nm == null) return;
+    nm = nm.trim();
+    if (nm && nm !== packDefault(c.rel)) PACK_NAMES[c.rel] = nm; else delete PACK_NAMES[c.rel];
+    try { localStorage.setItem("rf3d_pack_names", JSON.stringify(PACK_NAMES)); } catch (e) {}
+    var opt = sel.options[sel.selectedIndex]; if (opt) opt.textContent = packLabel(c.rel);
+    if (PACK.rel === c.rel && PACK.anims.length) packReadout();
+    status("Move pack " + c.rel + " now shows as " + packLabel(c.rel) + ".");
   };
   /* preview (Daniel 2026-11-26): a click on a ▶ move plays it on the body straight from its clip, looping, without
      touching the action; Apply / Stop preview / Esc / Play / a frame step / another action ends it */
