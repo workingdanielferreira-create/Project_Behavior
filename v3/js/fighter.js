@@ -33,13 +33,14 @@ function updFighter(f){
     b.scale.set(1+Math.sin(tick)*.12,22,1+Math.sin(tick)*.12);b.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);shake=Math.max(shake,.2);if(f.beam.left<=0||!f.act||f.ko){scene.remove(b);f.beam=null;}}
   // leap (ult)
   if(f.leap>0){f.leap--;f.leapT=f.leapT||f.leap+1;const u=1-f.leap/f.leapT;if(f.leap<=0)f.leapT=0;f.x=f.leapFrom[0]+(f.leapTo[0]-f.leapFrom[0])*u;f.y=f.leapFrom[1]+(f.leapTo[1]-f.leapFrom[1])*u;f.h=Math.sin(u*Math.PI)*5;}else f.h=0;
+  if(f.side===0)holdTick(f);   // hold attacks (hold.js): a held J / K / L / I cuts its hold action in
   // action timeline
   if(f.act){const a=f.act;const tms=a.t*TICK;
     if(f.mv3)mv3Step(f,a);   // FX Studio 3D movement (fxlive.js)
     if(a.def.lunge&&!a.def.move3d)while(a.li<a.def.lunge.length&&a.def.lunge[a.li][0]<=tms){const L=a.def.lunge[a.li++];const d=Math.hypot(e.x-f.x,e.y-f.y);const want=Math.min(L[1],Math.max(0,d-f.k.reach*.55));if(want>15){const ang=Math.atan2(e.y-f.y,e.x-f.x);f.snapCd=0;snapTo(f,f.x+Math.cos(ang)*want,f.y+Math.sin(ang)*want,false,true,e.z);}}
     while(a.fi<a.def.fx.length&&a.def.fx[a.fi][0]<=tms){const F=a.def.fx[a.fi++];runFx(f,F[1],F[2]);if(!f.act)break;}
     if(f.act===a&&a.def.hits)while(a.hi<a.def.hits.length&&a.def.hits[a.hi][0]<=tms){const h=a.def.hits[a.hi++];if(training&&f.side===0&&h[3]>0)trainDummies().forEach(t=>hitResolve(f,t,h));else hitResolve(f,e,h);if(!f.act)break;}
-    if(f.act===a){a.t++;if(a.t*TICK>=a.def.dur){endAct(f);}}}
+    if(f.act===a){if(a.hold)holdStep(f,a);else{a.t++;if(a.t*TICK>=a.def.dur){endAct(f);}}}}   // hold.js: charge / loop / repeat
   // movement: drift & snap, intent-driven
   const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0;
   let mx=0,my=0,drift=0,lv=1;

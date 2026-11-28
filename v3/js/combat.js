@@ -101,7 +101,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
   let k=pk;if(t.block>0&&!unblock){k=Math.min(k,.3);fx_ring(t.x,t.y,t.k.fx,1.8,.25,1);director.cnt++;}
   const jug=comboBefore(t);   // combo.js: juggled = still stunned by an earlier hit; its old flight is dropped (redirect)
-  dmg*=(a.dmgMul||1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
+  dmg*=(a.dmgMul||1)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
   trainNoteHit(a,t,dm);a.landedThisAct=true;a.lastLanded=tick;a.tp.mom=Math.min(1,a.tp.mom+.15);
   director.hits++;director.dmg+=dm;director.taken+=dm;director.lastHitTick=tick;metr.hits.push(tick);stats.dealt[a.side]+=dm;
   const wv={L:1,M:2,H:3,B:4}[w]||1;

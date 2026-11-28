@@ -95,7 +95,9 @@ const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,idle_ul
   /* directional locomotion (Daniel 2026-11-26): runs, run stop, jump phases, flight directions */
   run_back:'run',run_left:'run',run_right:'run',run_stop:'idle',jump_start:'jump',jump_air:'fall',jump_land:'land',
   fly_forward:'air_move',fly_back:'air_move',fly_left:'air_move',fly_right:'air_move',fly_incline:'air_move',fly_decline:'air_move'};
-function glbClip(body,name){const C=body.clips;let n=name,guard=0;
+function glbClip(body,name){const C=body.clips;
+  {const hc=COND3D.holdClips(name);if(hc){const own=hc.find(x=>C[x]);if(own)return own;name=hc[hc.length-1];}}   // hold actions (hold.js): own > less specific > the tap clip
+  let n=name,guard=0;
   while(n&&!C[n]&&guard++<8){const m=n.match(/^(attack_normal|attack_special|ultimate)_\d+$/);n=m?m[1]:GLB_FALLBACK[n];}
   return n&&C[n]?n:'idle';}
 const GLB_LOOPS={idle:1,run:1,walk:1,sprint:1,air:1,air_move:1,fall:1,idle_ultimate:1,
@@ -160,6 +162,8 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     G.act=act;G.cur=name;G.curId=p[1];
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
   G.mixer.update(hitstopMs>0?0:rdt);
+  {const A=f.act;if(A&&A.hold&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
+    A.gseek=false;const T=Math.min(G.act.getClip().duration,A.t*TICK/1000*G.act.timeScale);G.act.time=T;if(G.rm)G.rmP=glbRMAt(G.rm,Math.min(T,G.rm.t[G.rm.t.length-1]),[0,0]);}}
   if(G.rm&&G.act&&!f.mv3){   // root motion (not while FX Studio 3D movement drives the body): carry the fighter along the clip's ground path (body forward = +Z = facing)
     const q=glbRMAt(G.rm,Math.min(G.act.time,G.rm.t[G.rm.t.length-1]),[0,0]),s=G.model.scale.x;
     const lx=(q[0]-G.rmP[0])*s,lz=(q[1]-G.rmP[1])*s;G.rmP=q;

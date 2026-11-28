@@ -675,3 +675,18 @@ merge it.
   Game: `fxlive.js fxRepeat` -> `damage(..., {rep})` in `combat.js`; studio: `fxRepeat` + `gcHit(kb, rep)`.
   Checked headless (puck attack_special): 46 hits from one instance, first full, the other 45 rumble only.
 - **Next:** Daniel's verdict in the studio and the game.
+
+## Hold attacks (2026-11-28)
+- Daniel: "implement attack_hold: occurs when the attack button is held; variance by [_bwd], [_left], [_right] etc = the
+  character moves that way while holding; a recognised variant for all skills that use that".
+- His picks: all four keys (J attack_hold, K attack_special_hold, L attack_special_2_hold, I ultimate_hold); the tap fires
+  and the hold cuts in after a hold time (global Settings, 250 ms); suffixes _up (R) / _down (F) / _air + _fwd / _bwd /
+  _left / _right, combined names pos_dir > pos > dir > plain; a per-action FX Studio 3D "Hold behaviour" once / charged
+  (charge frame, max charge, damage bonus) / continuous (loop frames) / repeated; the AI only through conditions (once).
+- Done: `js/hold.js`, `conds3d.js` holdInfo / holdNames / holdClips / holdCfg, realkits `k.holds`, fighter.js holdStep,
+  fx3d.js lane freeze / seek, glbody.js clip fallback + time follow, fxlive.js (mt, freeze / seek), damage charge
+  multiplier, Settings "Hold attacks", Controls, FX Studio 3D section "Hold behaviour", Rig Forge 3D Spec, RIG_SPEC +
+  rig_spec.json. README "Hold attacks". No character has a hold action yet.
+- Not specified, picked by me: continuous release = jump to the loop's end and play the rest; a charge at its max fires
+  by itself.
+- **Next:** Daniel makes hold actions (Rig Forge 3D + Action, FX Studio 3D) and judges them in game.

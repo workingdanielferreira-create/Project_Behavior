@@ -583,11 +583,16 @@ Runner.prototype.tick = function (ctx) {
   const a = ctx.action, key = a ? a.key : ctx.moving ? '~run' : '~idle', name = a ? a.name : ctx.moving ? 'run' : 'idle';
   let lane = this.lanes.find(l => l.active);
   if (!lane || lane.key !== key) { if (lane) lane.active = false; lane = this.newLane(key, name, a, ctx); this.lanes.push(lane); }
+  // a held action (game hold.js): freeze = charging, nothing new fires and the lane's clock stands still (live FX keep
+  // going); seek = a continuous hold jumped back to its loop start / on to its loop end (lane ticks, the player re-fires)
+  const frz = !!(a && a.freeze), seek = a && a.seek != null ? a.seek : null;
+  if (seek != null) lane.t = Math.max(0, seek - 1);
   for (const l of this.lanes) {
     this.cur = l; this.laneLive(l, ctx); this.hurtNow = null;
-    try { l.player.tick(l.active ? (this.by[l.name] || []) : [], this.host, l.t, l.frames, l.frameMs, {}); }
+    const hold = l.active && frz;
+    try { l.player.tick(l.active ? (this.by[l.name] || []) : [], this.host, l.t, l.frames, l.frameMs, hold ? {hold: true} : {}); }
     catch (err) { console.error('fx3d tick', err); }
-    l.t++;
+    if (!hold) l.t++;
     this.hits(l, ctx);
   }
   this.cur = null;

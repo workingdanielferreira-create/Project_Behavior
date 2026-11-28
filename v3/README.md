@@ -759,6 +759,32 @@ combo plays the `attack_normal*` actions in list order (else by their `_N` numbe
 ready on the same tick the one higher in the list fires first. No `action_order` = the old order. Shared helper
 `mergeOrder(base, sub)` in both tools: names not in the other tool's list keep their place.
 
+**Hold attacks (Daniel 2026-11-28).** `js/hold.js`. Holding an attack key plays that key's hold action: **J** =
+`attack_hold`, **K** = `attack_special_hold`, **L** = `attack_special_2_hold`, **I** = `ultimate_hold` (actions in the
+character's fxkit, made like any other in Rig Forge 3D: the four plain ones are in its Spec list).
+- The press still fires the tap action straight away. If the key is still down after **Hold time** (game Settings,
+  group "Hold attacks", `settings.holdMs`, default 250 ms) the hold action cuts in and replaces it (FX the tap already
+  fired keep going). It waits while the fighter is stunned / snapping / blinking, and only cuts into a tap attack
+  (normal / special / ultimate). No hold action for that key = the tap stands. Its own cooldown applies.
+- Versions (`COND3D.holdNames`, js/conds3d.js): position `_up` (R held) / `_down` (F held) / `_air` (in the air) and
+  direction `_fwd` / `_bwd` / `_left` / `_right` (WASD against the facing: within 45 deg forward, past 135 deg back, the
+  run clips' sectors), position first, e.g. `attack_hold_air_bwd`. Picked most specific first: pos_dir > pos > dir >
+  plain; `_up` / `_down` win over `_air`. Transformations' **Usable in** applies. Clips fall back the same way, then to
+  the tap clip (`COND3D.holdClips`, glbody.js / FX Studio 3D).
+- **Hold behaviour** (FX Studio 3D, section shown for hold actions; `action_settings[a].hold3d`, `COND3D.holdCfg`):
+  - **Once**: plays its full length once.
+  - **Charged**: plays up to **Charge frame** and waits there while held, up to **Max charge** ms (then fires by itself;
+    0 = no limit); every hit of the action does x (1 + **Full-charge bonus** % x charge / max). Let go = it finishes.
+  - **Continuous**: loops **Loop frames** (from - to) while held, its FX firing again each pass; let go = it jumps to
+    the end of the loop and plays the frames after it. FX Studio 3D movement (move3d) holds at the loop's end.
+  - **Repeated**: restarts each time it ends while held; the version is picked again each time (steer it with WASD).
+- While waiting / looping the action's clock stands still / jumps back: the body clip follows it (glbody.js), FX
+  Studio 3D's FX lane is frozen (`opts.hold`: nothing new fires, live FX carry on) or rewound (fx3d.js Runner.tick,
+  `action.freeze` / `action.seek`). An FX instance whose life ends during a long charge ends (set life 0 / always on for
+  a charge aura that must last).
+- Who: your fighter (Commander / Hands-on). The AI starts a hold action only through its own Conditions, and plays it
+  once. FX Studio 3D's preview plays it once.
+
 **Trigger distance (Daniel 2026-11-26).** Actions panel row **Trigger distance**: on / closest / farthest (m, 0 = no
 limit), saved as `action_settings[a].trigger_dist {enabled, min_m, max_m}`. The AI and FX Studio condition triggers start
 the action only while the target's body centre is in that range (3D, height included; `realkits.js trigDist` ->
