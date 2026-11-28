@@ -242,7 +242,7 @@ direction (head -> mapped child); Hips follows the pelvis path scaled by hip hei
 = worst bone-direction gap vs the source: 0 deg on limbs / neck, ~12 deg on the lower Spine chord (5 -> 3 spine
 bones, chest exact)) then `v3/tools/paragon_library.py bake.glb <Hero>` (key poses). Rig Forge 3D: **Move pack**
 dropdown in Pose + move library lists every pack found in the characters folder (Weapon moves + Paragon · <Hero>; one
-loaded at a time, last pick remembered); **Preview on click** (on by default): a click on a ▶ move plays it on the body
+loaded at a time, last pick remembered; **Rename…** beside it sets the pack's display name, kept in the browser per pack path (localStorage `rf3d_pack_names`), the .glb is never renamed so Update V3 still overwrites it cleanly, empty = default label, Daniel 2026-11-28); **Preview on click** (on by default): a click on a ▶ move plays it on the body
 from its own clip, looping, without touching the action (↑ ↓ step through the list, Enter = Apply, Esc / Stop preview /
 Play / a frame step / another action = back to the action). Update V3 always overwrites the hero packs (generated).
 
