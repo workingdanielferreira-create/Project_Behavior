@@ -618,8 +618,8 @@ v3-animation skill ("Review questions").
    rotation track in every clip; `attach` {Weapon_R: {bone, pos, quat, home}} = weapon on another bone /
    custom grip, its tracks become that grip + keys.
    Then (same day): Character dropdown above Clip, filled from a picked `characters` folder (recursive .glb
-   scan, folder handle remembered in IndexedDB, one-click Reconnect), and afterimages / onion skin (0-5 frames
-   before red / after green, step, wrap; per-ghost model clone + own mixer; stencil keeps the current pose clean).
+   scan, folder handle remembered in IndexedDB, one-click Reconnect), and afterimages / onion skin (0-5 KEYFRAMES
+   before red / after green, wrap; keyframes only since 2026-11-28, Step slider removed; per-ghost model clone + own mixer; stencil keeps the current pose clean).
    **Next:** V3 swaps its stand-in body for the .glb (sim actions / timing drive the clips, anchors +
    placement from `pb_rig3d`).
 4. **Done (2026-11-24), the 2.5D route Daniel picked instead of 3D FX styles:** FX Studio 3D (see above).

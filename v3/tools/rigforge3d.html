@@ -400,10 +400,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <label class="check"><input type="checkbox" id="vNames"> Names</label>
         <label class="check"><input type="checkbox" id="vBones"> Skeleton</label>
       </div>
-      <label class="check"><input type="checkbox" id="vGhost" checked> Afterimages (onion skin)</label>
+      <label class="check"><input type="checkbox" id="vGhost" checked> Afterimages (onion skin, keyframes)</label>
       <div class="row"><label for="gBefore">Before</label><input id="gBefore" type="range" min="0" max="5" step="1" value="2"><output id="gBeforeOut">2</output><span class="swatch" style="background:#ff5a3c" aria-hidden="true"></span></div>
       <div class="row"><label for="gAfter">After</label><input id="gAfter" type="range" min="0" max="5" step="1" value="2"><output id="gAfterOut">2</output><span class="swatch" style="background:#22c97a" aria-hidden="true"></span></div>
-      <div class="row"><label for="gStep">Step</label><input id="gStep" type="range" min="1" max="10" step="1" value="1"><output id="gStepOut">every frame</output></div>
       <label class="check"><input type="checkbox" id="gWrap"> Wrap round the clip ends</label>
     </section>
   </div>
@@ -2667,7 +2666,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
 
   /* ---------------------------------------------------------------- afterimages (onion skin, Daniel 2026-11-22)
      Each ghost = a clone of the model (own bones + skin, shared geometry) with its own mixer, posed on frame
-     S.frame -/+ k x step of the clip AS BAKED (keys included).  Previous frames red, next frames green, each fainter
+     the k-th keyframe before / after S.frame (any pivot's key in the clip, Daniel 2026-11-28: keyframes only), shown
+     as the clip is BAKED on that frame.  Previous frames red, next frames green, each fainter
      the further away.  A colour-less depth pass per ghost first, so a ghost's own overlapping parts don't double up.
      Ghosts sit in `place` beside the model (same placement), never in the exported scene, and are rebuilt when the
      structure (added bones / weapon attach) changes.  View setting only: kept in this browser, not in the .glb. */
@@ -2723,10 +2723,12 @@ details.adv[open] > summary { margin-bottom: 6px; }
     place.add(root);
     return {root: root, mixer: new THREE.AnimationMixer(root), mats: mats, clip: null, action: null};
   }
-  function ghostFrames() {
-    var c = GH.cfg, n = frameCount(S.clips[S.clip]), out = [], k, f;
-    for (k = 1; k <= c.before; k++) { f = S.frame - k * c.step; if (c.wrap) f = ((f % (n + 1)) + n + 1) % (n + 1); out.push([f >= 0 && f <= n ? f : null, GH_PREV, k]); }
-    for (k = 1; k <= c.after; k++) { f = S.frame + k * c.step; if (c.wrap) f = f % (n + 1); out.push([f >= 0 && f <= n ? f : null, GH_NEXT, k]); }
+  function ghostFrames() {                                 /* [frame | null, colour, k]: the k-th keyframe before / after */
+    var c = GH.cfg, keys = clipKeyFrames(S.clip), out = [], k, f;
+    var lo = keys.filter(function (x) { return x < S.frame; }).reverse(), hi = keys.filter(function (x) { return x > S.frame; });
+    if (c.wrap) { lo = lo.concat(hi.slice().reverse()); hi = hi.concat(keys.filter(function (x) { return x < S.frame; })); }
+    for (k = 1; k <= c.before; k++) { f = lo[k - 1]; out.push([f === undefined ? null : f, GH_PREV, k]); }
+    for (k = 1; k <= c.after; k++) { f = hi[k - 1]; out.push([f === undefined ? null : f, GH_NEXT, k]); }
     return out;
   }
   function updateGhosts() {
@@ -2737,7 +2739,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       want.forEach(function (w, i) { GH.list.push(ghostMake(i, w[1], GH_NEAR * Math.pow(GH_FALL, w[2] - 1))); });
     }
     if (!want.length) return;
-    var clip = S.clips[S.clip], pose = [clip.uuid, S.frame, c.step, c.wrap].join("|");
+    var clip = S.clips[S.clip], pose = [clip.uuid, S.frame, c.wrap, want.map(function (w) { return w[0]; }).join(",")].join("|");
     if (pose === GH.pose) return;
     GH.pose = pose;
     want.forEach(function (w, i) {
@@ -2755,12 +2757,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
     $("vGhost").checked = c.on; $("gWrap").checked = c.wrap;
     $("gBefore").value = c.before; $("gBeforeOut").textContent = c.before;
     $("gAfter").value = c.after; $("gAfterOut").textContent = c.after;
-    $("gStep").value = c.step; $("gStepOut").textContent = c.step === 1 ? "every frame" : "every " + c.step + " f";
-    ["gBefore", "gAfter", "gStep", "gWrap"].forEach(function (id) { $(id).disabled = !c.on; });
+    ["gBefore", "gAfter", "gWrap"].forEach(function (id) { $(id).disabled = !c.on; });
   }
   $("vGhost").onchange = function () { GH.cfg.on = this.checked; ghostCfgSave(); ghostToUi(); };
   $("gWrap").onchange = function () { GH.cfg.wrap = this.checked; ghostCfgSave(); };
-  [["gBefore", "before"], ["gAfter", "after"], ["gStep", "step"]].forEach(function (x) {
+  [["gBefore", "before"], ["gAfter", "after"]].forEach(function (x) {
     $(x[0]).oninput = function () { GH.cfg[x[1]] = Math.round(+this.value); ghostCfgSave(); ghostToUi(); };
   });
   ghostToUi();

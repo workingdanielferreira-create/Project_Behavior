@@ -363,10 +363,11 @@ its subfolders (`<name>/<name>.glb` shows as `name`, others as their path; ↻ r
 (IndexedDB); on a new visit the browser wants one click on **Reconnect**, then the last character reopens.
 Saves still write straight into the picked .glb. **Open .glb…** / drag and drop still work. Then:
 
-- **Afterimages (onion skin)** (View panel, on by default): see-through copies of the clip's pose on the
-  frames before (red) and after (green) the current one, 0-5 each, fainter further away; **Step** spreads
-  them (2 = every other frame), **Wrap** carries them round the clip ends. Shown while posing and playing,
-  always behind the current pose (stencil), keys included. Settings live in the browser, not in the .glb.
+- **Afterimages (onion skin)** (View panel, on by default): see-through copies of the clip's pose on its
+  **keyframes** only (any pivot's key; a key on the current frame is skipped): the keyframes before (red) and
+  after (green) the current frame, 0-5 each, fainter further away; **Wrap** carries them round the clip ends.
+  A clip with no keys shows none. Shown while posing and playing, always behind the current pose (stencil).
+  Settings live in the browser, not in the .glb.
 
 - **Pose per keyframe.** Click a pivot dot (or pick it in the Pivot list), go to a frame and turn the X / Y / Z
   rings (red / green / blue; grey = free turn, yellow outer ring = turn about the view). The rings follow the
