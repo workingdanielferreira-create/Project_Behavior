@@ -312,6 +312,16 @@ pose); a scrub bar. The per-pivot timeline is folded away under **Pivot keys (ad
 poses only (each bone its own key times + `pb_keys.b` eases; no `pb_rig3d.edits` for these clips): checked
 2026-11-22, a saved Hooded Blades plays back identical (0.00 cm) and stays key poses.
 
+**Move all + picked frames (Daniel 2026-11-28).** Timeline row: **Move all** (per action, kept in the browser,
+localStorage `rf3d_move_all`, never in the .glb) = a pose change you make on the current frame (ring / arrow drag,
+pull, Shift + hips) is added by the same amount to every key pose of that action (frame-by-frame clip: its first,
+last and every keyed frame). Rotation = the same turn in the bone's own space (old x change), position = the same
+offset; each frame keeps its own pose otherwise, read from before the edit. **Ctrl+click** key-pose cards or frames in
+the strip to pick frames (✓): picked frames are then the ONLY ones that get the change (Move all on or off); a picked
+in-between becomes a key pose first (pose unchanged). A plain click on an unpicked frame, **Clear picks** or Esc drops
+the picks; picks reset when you change action. One undo step. Grip spot and anchor moves are not spread
+(`spreadEdit`, called from the gizmo drag end and the pull drag end).
+
 **Character files are clips-only** (Daniel 2026-11-22). Opening one (no mesh inside) shows its clips on the shared
 body: taken from the connected characters folder (below) when it holds it, else the first time **Pick shared body…** asks for `characters/ual_swordsman/ual_swordsman.glb` (or the final model);
 Edge remembers that file (IndexedDB) for later opens. Clips go through `js/retarget.js`, so another body works too.
