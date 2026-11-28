@@ -47,8 +47,9 @@ function fxTick(f){const S=fxRunner(f);if(!S)return;
   S.run.tick({centre:VA(f.x,f.y,f.z,.9+(f.h||0)),feet:VA(f.x,f.y,f.z,f.h||0),facing:new THREE.Vector3(Math.cos(f.face),0,Math.sin(f.face)),
     bone:S.bone,target:tg?{centre:VA(tg.x,tg.y,tg.z,.9+(tg.h||0))}:null,
     enemies:foes.map(t=>({centre:VA(t.x,t.y,t.z,.9+(t.h||0)),r:.45,ref:t})),
-    action:a?{key:a,name:a.def.n2d,frames:a.def.frames,frameMs:a.def.frameMs}:null,
+    action:a?{key:a,name:a.def.n2d,frames:a.def.frames,frameMs:a.def.frameMs,freeze:!!a.freeze,seek:a.seek}:null,   // freeze / seek: a held action (hold.js)
     moving:!!(f.snap||f.lean>.2),gone:f.gone>0,frame:a?Math.floor(a.t*TICK/a.def.frameMs):0,groundY:0});
+  if(a)a.seek=undefined;
   // the planet: moving FX hit scenery, low beams / flyers dig the ground, big impacts crater (planet.js planetFx)
   S.wt=-1;   // fxWorld cache is stale now
   if(PLANET&&typeof planetFx==='function')planetFx(fxWorld(f));
@@ -76,4 +77,4 @@ function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
   f.x=nx;f.y=ny;f.z=clamp(p.y/K,0,ZMAX);f.vx=f.vy=0;f.vz=0;if(f.mv3)f.mv3.last=p;}
 // updFighter, each tick of the action it belongs to.
 function mv3Step(f,a){const m=f.mv3;if(!m)return;if(m.act!==a){f.mv3=null;return;}
-  mv3Place(f,m.plan.at(a.t*TICK,new THREE.Vector3()));}
+  mv3Place(f,m.plan.at((a.mt!=null?a.mt:a.t)*TICK,new THREE.Vector3()));}   // a.mt: a held continuous action holds at its loop's end (hold.js)

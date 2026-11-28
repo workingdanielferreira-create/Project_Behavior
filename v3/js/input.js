@@ -8,9 +8,9 @@ function readDir(){let x=0,y=0;if(keys.KeyW||keys.ArrowUp)y-=1;if(keys.KeyS||key
   // camera-relative: W = away from the camera along the ground
   const fx=camLook.x-cam.position.x,fz=camLook.z-cam.position.z,fl=Math.hypot(fx,fz)||1;const F=[fx/fl,fz/fl],Rt=[-F[1],F[0]];return [F[0]*(-y)+Rt[0]*x,F[1]*(-y)+Rt[1]*x];}
 window.addEventListener('keydown',ev=>{if(ev.code==='ShiftLeft'||ev.code==='ShiftRight'){if(!ev.repeat&&!Menu.isOpen()&&running&&!ended&&!paused)sprintKeyDown();return;}   // sprint (sprint.js)
-  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(!ev.repeat)command('Parry');return;}keys[ev.code]=true;if(ev.repeat)return;command(ev.code);});
+  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(!ev.repeat)command('Parry');return;}keys[ev.code]=true;if(ev.repeat)return;holdPress(ev.code);command(ev.code);});   // holdPress: hold attacks (hold.js)
 window.addEventListener('mousedown',ev=>{if(ev.button!==1||Menu.isOpen()||!running||ended||paused)return;ev.preventDefault();command('KeyT');});   // middle mouse = lock-on
-window.addEventListener('keyup',ev=>{keys[ev.code]=false;if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
+window.addEventListener('keyup',ev=>{keys[ev.code]=false;holdRelease(ev.code);if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;const e=enemyOf(f);
   const busy=()=>!!(f.act||f.stun>0||f.gone>0||f.snap||f.leap>0);

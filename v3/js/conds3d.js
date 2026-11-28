@@ -99,5 +99,26 @@
   // "a, B ,c" -> ["a", "b", "c"]
   const tags = s => String(s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
   const tagMatch = (want, tag) => !want.length || want.includes(String(tag || '').toLowerCase());
-  G.COND3D = {TYPES: T, GROUPS: groups, PX_M, triggerable, isTransform, NONTRIG, blank, tags, tagMatch};
+  /* Hold actions (Daniel 2026-11-28): the action a held attack key plays. J = attack_hold, K = attack_special_hold,
+     L = attack_special_2_hold, I = ultimate_hold, each with optional suffixes: a position (_up = R held, _down = F held,
+     _air = airborne) and / or a direction (_fwd / _bwd / _left / _right = WASD against the facing), position first:
+     attack_hold_air_bwd. The game picks the most specific one the character has: pos_dir > pos > dir > plain.
+     action_settings[a].hold3d = how it plays while the key stays down (FX Studio 3D "Hold behaviour"). */
+  const HOLD_RE = /^(attack|attack_special|attack_special_2|ultimate)_hold(?:_(up|down|air))?(?:_(fwd|bwd|left|right))?$/;
+  const HOLD_TAP = {attack: 'attack_normal', attack_special: 'attack_special', attack_special_2: 'attack_special_2', ultimate: 'ultimate'};
+  const HOLD_KEY = {attack: 'J', attack_special: 'K', attack_special_2: 'L', ultimate: 'I'};
+  const HOLD_MODES = ['once', 'charge', 'continuous', 'repeat'];
+  function holdInfo(a) { const m = HOLD_RE.exec(a || ''); return m ? {base: m[1], pos: m[2] || '', dir: m[3] || '', key: HOLD_KEY[m[1]], tap: HOLD_TAP[m[1]]} : null; }
+  // the names to try, most specific first (the game's pick for a pos / dir; also a missing clip's fallbacks)
+  function holdNames(base, pos, dir) { const b = base + '_hold', o = []; if (pos && dir) o.push(b + '_' + pos + '_' + dir); if (pos) o.push(b + '_' + pos); if (dir) o.push(b + '_' + dir); o.push(b); return o; }
+  // a hold action's clip: its own, then the less specific hold clips, then the tap action's clip (null = not a hold action)
+  function holdClips(a) { const h = holdInfo(a); return h ? holdNames(h.base, h.pos, h.dir).concat([h.tap]) : null; }
+  // action_settings[a].hold3d with every field filled in (frames = the action's frame count)
+  function holdCfg(raw, frames) { const r = raw || {}, n = Math.max(1, Math.round(+frames || 1)), num = (v, d) => { const x = +v; return v !== '' && v != null && isFinite(x) ? x : d; };
+    const fr = (v, d) => Math.max(0, Math.min(n - 1, Math.round(num(v, d))));
+    const lf = fr(r.loop_from, 0), lt = Math.max(lf, fr(r.loop_to, n - 1));
+    return {mode: HOLD_MODES.includes(r.mode) ? r.mode : 'once', charge_frame: fr(r.charge_frame, Math.floor((n - 1) / 2)),
+      max_charge_ms: Math.max(0, num(r.max_charge_ms, 1500)), charge_dmg_pct: Math.max(0, num(r.charge_dmg_pct, 50)), loop_from: lf, loop_to: lt}; }
+  G.COND3D = {TYPES: T, GROUPS: groups, PX_M, triggerable, isTransform, NONTRIG, blank, tags, tagMatch,
+    holdInfo, holdNames, holdClips, holdCfg, HOLD_MODES};
 })(typeof window !== 'undefined' ? window : globalThis);

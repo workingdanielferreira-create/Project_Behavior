@@ -196,6 +196,16 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div class="row" id="aInRow" hidden><label title="Forms (Transformations) this action can be used in. All ticked (or none) = every form">Usable in</label><div class="pair" id="aIn" style="flex-wrap:wrap"></div></div>
     </section>
 
+    <section id="secHold" hidden><h2>Hold behaviour <small id="holdOut"></small></h2>
+      <p class="note" id="holdNote"></p>
+      <div class="row"><label for="hMode" title="How this action plays while its attack key stays held">While held</label>
+        <select id="hMode"><option value="once">Once: plays its full length</option><option value="charge">Charged: waits on a frame, release fires</option><option value="continuous">Continuous: loops while held</option><option value="repeat">Repeated: restarts while held</option></select></div>
+      <div class="row hC"><label for="hChF" title="The frame it stops on while the key is held (0 = first)">Charge frame</label><input id="hChF" type="number" min="0" step="1"></div>
+      <div class="row hC"><label for="hChMax" title="Longest charge: at this time it fires by itself and the bonus is full. 0 = no limit (the bonus is full at once)">Max charge (ms)</label><input id="hChMax" type="number" min="0" step="50"></div>
+      <div class="row hC"><label for="hChDmg" title="Extra damage at full charge for every hit of this action (grows with the charge time)">Full-charge bonus (%)</label><input id="hChDmg" type="number" min="0" step="5"></div>
+      <div class="row hL"><label title="Frames looped while the key is held; letting go plays the frames after the loop">Loop frames</label><div class="pair"><input id="hLf" type="number" min="0" step="1" aria-label="Loop from frame"> – <input id="hLt" type="number" min="0" step="1" aria-label="Loop to frame"></div></div>
+    </section>
+
     <section id="secCond"><h2>Conditions <small id="condOut"></small></h2>
       <p class="note" id="condNote"></p>
       <div class="row"><label for="cLogic" title="Any = the action starts when one condition holds; All = only when every condition holds">Start when</label>
@@ -384,7 +394,8 @@ async function makeBody(ownGltf, col, melee, weapons) {
   return {root, model, clips, mixer, mat, cur: '', act: null,
     bone: n => { if (!(n in bones)) bones[n] = model.getObjectByName(n) || null; return bones[n]; }};
 }
-function clipName(B, name) { let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
+function clipName(B, name) { { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }   // hold actions: as glbody.js glbClip
+  let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
 // pose a body: clip of `name` at `ms` into an action of length `dur` (0 = natural speed, looped)
 function pose(B, name, ms, dur) {
   const n = clipName(B, name); if (!n) return; const clip = B.clips[n];
@@ -611,8 +622,30 @@ function buildActs() {
   const t = timing(S.act); $('aFrames').value = t.frames; $('aFms').value = t.fms;
   const as = aset(S.act); $('aCool').value = as ? +as.cooldown_ms || 0 : 0;
   const td = tdOf(S.act); $('aTd').checked = td.enabled; $('aTdMin').value = td.min_m; $('aTdMax').value = td.max_m; $('aTdMin').disabled = $('aTdMax').disabled = !td.enabled; syncTd();
-  buildConds(); syncInForms();
+  buildConds(); syncInForms(); buildHold();
 }
+/* hold behaviour (action_settings[a].hold3d, Daniel 2026-11-28; game: hold.js, COND3D.holdCfg): shown for hold actions only
+   (attack_hold, attack_special_hold, attack_special_2_hold, ultimate_hold + _up / _down / _air / _fwd / _bwd / _left / _right) */
+function holdOf(a) { return COND3D.holdCfg((aset(a) || {}).hold3d, timing(a).frames); }
+function putHold(k, v) { if (!S.F) return; pushUndo(); const as = aset(S.act, true); as.hold3d = COND3D.holdCfg(Object.assign(holdOf(S.act), {[k]: v}), timing(S.act).frames); changed(false); buildActs(); }   // stored clamped to the action's frames
+function buildHold() {
+  const sec = $('secHold'), hi = S.F && COND3D.holdInfo(S.act); sec.hidden = !hi; if (!hi) return;
+  const h = holdOf(S.act), n = timing(S.act).frames;
+  $('hMode').value = h.mode; $('hChF').value = h.charge_frame; $('hChMax').value = h.max_charge_ms; $('hChDmg').value = h.charge_dmg_pct; $('hLf').value = h.loop_from; $('hLt').value = h.loop_to;
+  [$('hChF'), $('hLf'), $('hLt')].forEach(el => { el.max = n - 1; });
+  sec.querySelectorAll('.hC').forEach(r => { r.hidden = h.mode !== 'charge'; }); sec.querySelectorAll('.hL').forEach(r => { r.hidden = h.mode !== 'continuous'; });
+  const pos = {up: 'R held (going up)', down: 'F held', air: 'in the air'}[hi.pos], dir = {fwd: 'WASD forward', bwd: 'WASD back', left: 'WASD left', right: 'WASD right'}[hi.dir];
+  $('holdOut').textContent = 'hold ' + hi.key;
+  $('holdNote').textContent = 'Plays when ' + hi.key + ' is held past the hold time (game Settings)' + (pos || dir ? ', ' + [pos, dir].filter(Boolean).join(' + ') : '') +
+    '. The tap action starts first; this one cuts in. A missing, more specific version falls back to the less specific one (pos + dir > pos > dir > plain).' +
+    (condsOf(S.act).length ? ' With conditions the AI also starts it, played once.' : '') + ' Preview here plays it once.';
+}
+$('hMode').onchange = function () { putHold('mode', this.value); };
+$('hChF').onchange = function () { putHold('charge_frame', Math.max(0, Math.round(+this.value || 0))); };
+$('hChMax').onchange = function () { putHold('max_charge_ms', Math.max(0, +this.value || 0)); };
+$('hChDmg').onchange = function () { putHold('charge_dmg_pct', Math.max(0, +this.value || 0)); };
+$('hLf').onchange = function () { putHold('loop_from', Math.max(0, Math.round(+this.value || 0))); };
+$('hLt').onchange = function () { putHold('loop_to', Math.max(0, Math.round(+this.value || 0))); };
 /* trigger distance (action_settings[a].trigger_dist, Daniel 2026-11-26; game: realkits.js trigDist + combat.js inTrigDist):
    min / max metres from the target, max 0 = no limit; rings on the floor round the fighter + the dummy's readout */
 function tdOf(a) { const t = (aset(a) || {}).trigger_dist || {}; return {enabled: !!t.enabled, min_m: Math.max(0, +t.min_m || 0), max_m: Math.max(0, +t.max_m || 0)}; }
