@@ -105,6 +105,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 .frame .fr { position: absolute; left: 4px; bottom: 2px; font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
 .frame .tw { position: absolute; right: 3px; bottom: 2px; font-family: var(--mono); font-size: 9px; color: var(--key); }
 .frame.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* Ctrl+click picks: the only frames a pose change is copied to (Daniel 2026-11-28) */
+.frame.pick, .strip button.pick { opacity: 1; border-color: var(--key); box-shadow: inset 0 0 0 2px var(--key); }
+.frame.pick::after, .strip button.pick::after { content: "✓"; position: absolute; right: 3px; top: 1px; font-size: 10px; color: var(--key); font-weight: 700; }
+.spread { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.spread input { margin: 0; }
 .strip { display: flex; gap: 3px; overflow-x: auto; padding: 2px 0 4px; }
 .strip button { flex: 0 0 auto; padding: 0; border-radius: 3px; background: var(--stage); opacity: .6; position: relative; }
 .strip button.key { opacity: 1; border-color: var(--key); }
@@ -205,6 +210,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
           <option value="in">◀ Ease in</option><option value="out">▶ Ease out</option><option value="snap">▶▶ Snap</option>
           <option value="hold">■ Hold</option><option value="back">✦ Overshoot</option><option value="mixed" disabled hidden>mixed</option>
         </select>
+        <label class="spread" title="On: a turn / move / pull you make on this frame is added, by the same amount, to every key pose of this action (frame-by-frame clips: the whole clip). Kept per action in this browser."><input type="checkbox" id="moveAll"> Move all</label>
+        <span class="readout" id="pickOut" title="Ctrl+click key-pose cards or frames below to pick the only frames that get your pose changes. Esc or Clear picks to drop them."></span>
+        <button id="pickClear" hidden title="Drop the picked frames (Esc)">Clear picks</button>
       </div>
       <div class="strip" id="strip" aria-label="Every frame: key poses and the in-betweens the tweening fills in"></div>
       <details class="adv" id="dopeBox"><summary>Pivot keys (advanced: one row per pivot)</summary>
@@ -878,8 +886,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var a = S.mixer.clipAction(S.clips[name]);
     a.setLoop(THREE.LoopRepeat); a.enabled = true; a.setEffectiveWeight(1); a.play();
     S.action = a;
+    if (SPREAD.pick.clip !== name) SPREAD.pick = {clip: name, f: {}};
     setFrame(frame || 0);
-    buildFrames(); buildTree(); buildActs();
+    buildFrames(); buildTree(); buildActs(); spreadUi();
   }
   function setFrame(f) {
     if (!S.action) return;
@@ -1177,7 +1186,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (e.value) { dragStart = snap(); }
     else {
       axisLine.visible = false;
+      var spread = dragStart && S.sel && S.selKind !== "anchor" && !S.grip && dragStart !== snap() ? spreadEdit(dragStart) : 0;
       if (dragStart && dragStart !== snap()) { S.undo.push(dragStart); S.redo = []; markDirty(); }
+      if (spread) status("Changed " + label(S.sel) + " on f" + S.frame + " and the same on " + spread + " more frame" + (spread > 1 ? "s" : "") + (picks().length ? " (picked)." : " (Move all)."));
       dragStart = null;
       if (S.selKind === "anchor") { layoutX(); S.order.forEach(function (n) { rebake(n, true); }); }
       else if (S.grip) S.order.forEach(function (n) { rebake(n, true); });
@@ -1257,6 +1268,86 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function hasKey(clip, bone, f) {
     var e = (S.data.edits[clip] || {})[bone]; if (!e) return false;
     return (e.rot || []).some(function (k) { return k.f === f; }) || (e.pos || []).some(function (k) { return k.f === f; });
+  }
+
+  /* ---------------------------------------------------------------- Move all + picked frames (Daniel 2026-11-28)
+     A pose change on the current frame (ring / arrow drag, pull) is copied by the SAME amount to other frames:
+       picked frames (Ctrl+click key-pose cards / the frame strip) -> only those, whatever Move all says;
+       no picks + Move all on -> every key pose of the action (frame-by-frame clip: first, last and every keyed frame).
+     Rotation: the change in the bone's own space (new = old x change); position: the same offset. Each target frame
+     is read from the pose BEFORE the edit (a key added on this frame doesn't leak into it). A picked in-between of a
+     key-pose clip becomes a key pose (every keyed pivot keyed there with what it showed) before it takes the change. */
+  var SPREAD = {all: {}, pick: {clip: null, f: {}}};
+  try { SPREAD.all = JSON.parse(localStorage.getItem("rf3d_move_all") || "{}") || {}; } catch (e) { SPREAD.all = {}; }
+  function spreadKey() { return (S.fileName || "?") + "|" + (S.clip || ""); }
+  function moveAllOn() { return !!SPREAD.all[spreadKey()]; }
+  function setMoveAll(on) {
+    if (on) SPREAD.all[spreadKey()] = 1; else delete SPREAD.all[spreadKey()];
+    try { localStorage.setItem("rf3d_move_all", JSON.stringify(SPREAD.all)); } catch (e) {}
+    spreadUi();
+  }
+  function picks() {
+    if (SPREAD.pick.clip !== S.clip) return [];
+    return Object.keys(SPREAD.pick.f).map(Number).sort(function (a, b) { return a - b; });
+  }
+  function togglePick(f) {
+    if (SPREAD.pick.clip !== S.clip) SPREAD.pick = {clip: S.clip, f: {}};
+    if (SPREAD.pick.f[f]) delete SPREAD.pick.f[f]; else SPREAD.pick.f[f] = 1;
+    spreadUi(); markFilm();
+  }
+  function clearPicks() { SPREAD.pick = {clip: S.clip, f: {}}; spreadUi(); if ($("film").children.length) markFilm(); }
+  function spreadUi() {
+    var cb = $("moveAll"); cb.checked = moveAllOn(); cb.disabled = !S.clip;
+    var p = picks();
+    $("pickOut").textContent = p.length ? "Picked " + p.length + ": changes go to f" + p.join(", f") + " only" : (moveAllOn() ? "Changes go to every key pose" : "");
+    $("pickClear").hidden = !p.length;
+  }
+  $("moveAll").onchange = function () { setMoveAll(this.checked); status(this.checked ? "Move all on for " + S.clip + ": a pose change is added to every key pose." : "Move all off for " + S.clip + "."); };
+  $("pickClear").onclick = clearPicks;
+  function spreadTargets() {
+    var p = picks(), f = S.frame;
+    if (p.length) return p.filter(function (x) { return x !== f; });
+    if (!moveAllOn()) return [];
+    var n = frameCount(S.clips[S.clip]), s = {};
+    if (!S.keyMode[S.clip]) { s[0] = 1; s[n] = 1; }
+    poseFrames().forEach(function (x) { s[x] = 1; });
+    delete s[f];
+    return Object.keys(s).map(Number).filter(function (x) { return x >= 0 && x <= n; }).sort(function (a, b) { return a - b; });
+  }
+  /* before = snap() taken when the drag started; S.data already holds the edit on S.frame */
+  function spreadEdit(before) {
+    if (!S.clip || !before) return 0;
+    var tg = spreadTargets(); if (!tg.length) return 0;
+    var b0 = (JSON.parse(before).edits || {})[S.clip] || {}, ed = S.data.edits[S.clip] || {}, f = S.frame, cn = S.clip;
+    var names = {}; Object.keys(b0).concat(Object.keys(ed)).forEach(function (n) { names[n] = 1; });
+    var changed = [];
+    Object.keys(names).forEach(function (n) {
+      var ob = b0[n] || {}, nb = ed[n] || {}, ch = {n: n};
+      var r0 = rotDelta(ob.rot || [], f, new THREE.Quaternion(), cn), r1 = rotDelta(nb.rot || [], f, new THREE.Quaternion(), cn);
+      var c = r0.clone().invert().multiply(r1).normalize();
+      if (1 - Math.abs(c.w) > 1e-9) ch.q = c;
+      var p0 = posDelta(ob.pos || [], f, new THREE.Vector3(), cn), p1 = posDelta(nb.pos || [], f, new THREE.Vector3(), cn);
+      var dv = p1.clone().sub(p0); if (dv.lengthSq() > 1e-14) ch.v = dv;
+      if (ch.q || ch.v) changed.push(ch);
+    });
+    if (!changed.length) return 0;
+    var keyed = S.keyMode[cn] ? Object.keys(b0) : [];
+    tg.forEach(function (t) {
+      /* a picked in-between of a key-pose clip: make it a full key pose first (what it showed before) */
+      keyed.forEach(function (n) {
+        var ob = b0[n] || {};
+        if ((ob.rot || []).length && !(ob.rot || []).some(function (k) { return k.f === t; }))
+          setKey(keysOf(cn, n, "rot", true), t, {q: rotDelta(ob.rot, t, new THREE.Quaternion(), cn).toArray()});
+        if ((ob.pos || []).length && !(ob.pos || []).some(function (k) { return k.f === t; }))
+          setKey(keysOf(cn, n, "pos", true), t, {v: posDelta(ob.pos, t, new THREE.Vector3(), cn).toArray()});
+      });
+      changed.forEach(function (ch) {
+        var ob = b0[ch.n] || {};
+        if (ch.q) setKey(keysOf(cn, ch.n, "rot", true), t, {q: rotDelta(ob.rot || [], t, new THREE.Quaternion(), cn).multiply(ch.q).normalize().toArray()});
+        if (ch.v) setKey(keysOf(cn, ch.n, "pos", true), t, {v: posDelta(ob.pos || [], t, new THREE.Vector3(), cn).add(ch.v).toArray()});
+      });
+    });
+    return tg.length;
   }
 
   /* ---------------------------------------------------------------- rings: our own drag
@@ -1662,9 +1753,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
       S.order.forEach(function (n) { rebake(n, true); }); buildTree(); buildCard(); syncGizmo(); updatePivotOut();
       status("Moved the grip spot of " + label(id) + " (every clip)."); return;
     }
+    var spread = before !== snap() ? spreadEdit(before) : 0;
     if (before !== snap()) { S.undo.push(before); S.redo = []; markDirty(); }
     rebake(S.clip, true); buildTree(); buildCard(); syncGizmo();
-    status((id === "Hips" ? (HOLD.lastShift ? "Moved the whole body" : "Moved the hips, hands and feet kept in place") : "Pulled " + label(id)) + " on f" + S.frame + ". Click it for its rings.");
+    status((id === "Hips" ? (HOLD.lastShift ? "Moved the whole body" : "Moved the hips, hands and feet kept in place") : "Pulled " + label(id)) + " on f" + S.frame +
+      (spread ? " and the same on " + spread + " more frame" + (spread > 1 ? "s" : "") + (picks().length ? " (picked)" : " (Move all)") : "") + ". Click it for its rings.");
   }, true);
   /* open the tree down to a bone */
   function expandTo(n) { var b = S.bones[n]; while (b) { if (S.collapsed[b.name]) S.collapsed[b.name] = 0; b = b.parent; } }
@@ -2483,7 +2576,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     else if (k === " ") { e.preventDefault(); setPlaying(!S.playing); }
     else if (k === ",") { setPlaying(false); setFrame(S.frame - 1); }
     else if (k === ".") { setPlaying(false); setFrame(S.frame + 1); }
-    else if (k === "escape") { if (PREV) libPreviewEnd(); else select(null, null); }
+    else if (k === "escape") { if (PREV) libPreviewEnd(); else if (picks().length) { clearPicks(); status("Picks cleared."); } else select(null, null); }
     else if (k === "k" && S.root) { if (e.shiftKey) addPoseKey(); else addKey(); }
     else if ((k === "delete" || k === "backspace") && S.root) { e.preventDefault(); delKey(e.shiftKey); }
   });
@@ -2772,7 +2865,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var cv = document.createElement("canvas"); cv.width = 152; cv.height = 176; b.appendChild(cv);
       b.appendChild(mk("span", "idx", String(i + 1))); b.appendChild(mk("span", "fr", "f" + f));
       if (i < keys.length - 1) b.appendChild(mk("span", "tw", EASE_TXT[easeOfAll(f)] || ""));
-      b.onclick = function () { setPlaying(false); setFrame(f); };
+      b.title += " · Ctrl+click: pick / unpick it for pose changes";
+      b.onclick = function (e) { frameClick(e, f); };
       F.appendChild(b); filmShot(f, cv);
     });
     var step = Math.max(1, Math.ceil((n + 1) / 60));
@@ -2783,15 +2877,23 @@ details.adv[open] > summary { margin-bottom: 6px; }
       b.title = (k !== false ? "Key pose" : "In-between") + " · f" + fr;
       var cv = document.createElement("canvas"); cv.width = 88; cv.height = 104; b.appendChild(cv);
       b.appendChild(mk("span", "lab", String(fr)));
-      b.onclick = function () { setPlaying(false); setFrame(fr); };
+      b.title += " · Ctrl+click: pick / unpick it for pose changes";
+      b.onclick = function (e) { frameClick(e, fr); };
       St.appendChild(b); filmShot(fr, cv);
     })(f);
     S.action.time = S.frame / FPS; S.action.paused = false; S.mixer.update(0); S.action.paused = !S.playing;
     FILM.frame = -1; markFilm();
   }
+  /* plain click = go to the frame (picks kept when it is a picked one, else dropped); Ctrl+click = pick / unpick */
+  function frameClick(e, f) {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); togglePick(f); return; }
+    if (picks().length && !SPREAD.pick.f[f]) clearPicks();
+    setPlaying(false); setFrame(f);
+  }
   function markFilm() {
-    var f = S.frame, keys = poseFrames(), on = keys.indexOf(f) >= 0;
-    Array.prototype.forEach.call($("film").children, function (b) { b.classList.toggle("sel", +b.dataset.f === f); });
+    var f = S.frame, keys = poseFrames(), on = keys.indexOf(f) >= 0, pk = SPREAD.pick.clip === S.clip ? SPREAD.pick.f : {};
+    Array.prototype.forEach.call($("film").children, function (b) { b.classList.toggle("sel", +b.dataset.f === f); b.classList.toggle("pick", !!(b.dataset.f && pk[+b.dataset.f])); });
+    Array.prototype.forEach.call($("strip").children, function (b) { b.classList.toggle("pick", !!pk[+b.dataset.f]); });
     var best = null, bd = 1e9;
     Array.prototype.forEach.call($("strip").children, function (b) { var d = Math.abs(+b.dataset.f - f); if (d < bd) { bd = d; best = b; } b.classList.remove("here"); });
     if (best) best.classList.add("here");
