@@ -690,3 +690,22 @@ merge it.
 - Not specified, picked by me: continuous release = jump to the loop's end and play the rest; a charge at its max fires
   by itself.
 - **Next:** Daniel makes hold actions (Rig Forge 3D + Action, FX Studio 3D) and judges them in game.
+
+## Ethereal blades in 3D (2026-11-29)
+
+- Daniel: "create the ethereal blades for 3d, give me 5 variations ... an energy sword of light wielded magically,
+  hundreds spawned through portals and controlled magically". Five looks shown on a live concept page (Halo Lances,
+  Rift Storm, Sky Gate Rain, Seraph Wings, Constellation Cage). His picks: all five; mix-and-match settings (blade,
+  portal, formation, strike as separate dropdowns); new 3D choreography (not FX Studio's 2D blade motion); hits from
+  the 3D blades.
+- Done: `v3/js/eblade3d.js` (+ fx3d.js hooks: `fx3d.eb_*` in DEF3D, `Runner.tickSwarms`, swarm skipped by the card /
+  hit / worldFx paths, `kbDir` travel), loaded by `index.html` + FX Studio 3D (and `update_v3.py`'s FX Studio 3D set);
+  FX Studio 3D section "Ethereal blade swarm", presets "Ethereal blades 3D", preview tail follows the swarm. README
+  "3D ethereal blades".
+- Checked headless (SwiftShader) through the real fx3d.js Runner: all five presets play, portals / formation / strike /
+  plant / burst draw, hits land once per blade (preset damage 12-96 a cast with rehit 6), swarms clean up; FX Studio 3D
+  and the game page load with no new errors. Not checked: inside a real battle (no character uses a swarm yet).
+- Picked by me (tell me if wrong): preset damage (2 a blade, 4 greatswords, 12 the cage slam) with rehit 6; the swarm
+  ignores the 2D blade's own motion / anchor (it opens at the caster / target by formation).
+- **Next:** Daniel's verdict in FX Studio 3D (add a preset to an action) and in game; which character gets which swarm.
+

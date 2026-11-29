@@ -52,6 +52,8 @@ const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn
    the attacker's facing, travel = the effect's own travel / swing at the hit. kb_angle_deg turns it (0 = along it, 90 = to
    its right, -90 = left, 180 = back), kb_elev_deg tips it up (+, launch) / down (-, spike), kb_spread_deg = random +- on
    both. Strength stays battle.knockback + the hit weight (combat.js damage). */
+// Ethereal blade swarm keys (eblade3d.js, Daniel 2026-11-29): eb_* on the same fx3d block, merged into the defaults
+if (G.EBLADE3D) Object.assign(DEF3D, G.EBLADE3D.DEF);
 const KB_DIRS = ['auto', 'line', 'facing', 'travel'];
 const RENDERS = ['auto', '3d', 'card'];
 const CHUNKS = ['shard', 'ball', 'cube'];
@@ -111,7 +113,7 @@ function cfg3d(fx) {
 // Does this effect draw as a 3D cel-shaded shape? (render 3d / auto for the foundational kinds; blades stay cards)
 function is3d(fx, c) {
   c = c || cfg3d(fx); if (!fx || c.render === 'card') return false;
-  if (fx.prim === 'sprite') return !(fx.params && fx.params.shape === 'blade');
+  if (fx.prim === 'sprite') return !(fx.params && fx.params.shape === 'blade') || !!(G.EBLADE3D && G.EBLADE3D.isSwarm(fx, c));   // a blade: only as a 3D swarm
   if (strikeKind(fx) || bladeKind(fx) || gunKind(fx) || hyperKind(fx)) return true;
   return TOON_PRIMS.indexOf(fx.prim) >= 0;
 }
@@ -382,7 +384,7 @@ const UPV = new THREE.Vector3(0, 1, 0);
         onHit(enemyRef, damage, knockback, inst), onHitstop(ticks), onShake(px)} */
 function Runner(o) {
   this.o = o; this.by = byAction(o.fx); this.lanes = []; this.cards = []; this.toons = []; this.auras = []; this.ctx = null; this.cur = null;
-  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0;
+  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null;
   const F = o.fx || {}, pal = o.palette || {}, rgb = h => FXK.hexRgb(h || '#ffffff', [255, 255, 255]), sp = F.space || {};
   this.lut = FXK.buildLut([rgb(pal.body), rgb(pal.accent)]);
   this.lib = {entry_sets: F.entry_sets || [], paths: F.paths || []};
@@ -411,6 +413,7 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
   const line = () => { _kh.set(e.centre.x - ctx.centre.x, 0, e.centre.z - ctx.centre.z); if (_kh.lengthSq() < 1e-8) facing(); };
   const facing = () => { _kh.set(ctx.facing ? ctx.facing.x : 1, 0, ctx.facing ? ctx.facing.z : 0); };
   if (c.kb_dir === 'facing') facing();
+  else if (c.kb_dir === 'travel' && this._ebDir) { _kh.set(this._ebDir.x, 0, this._ebDir.z); if (_kh.lengthSq() < 1e-6) line(); }   // a swarm blade: its own flight
   else if (c.kb_dir === 'travel' && this.cur && this.curXf) {
     const xf = this.curXf; this.xform(this.cur, inst, xf); this.axes(this.cur, xf);
     _kt.copy(xf.ax).multiplyScalar(+dx || 0).addScaledVector(xf.ay, -(+dy || 0)); _kh.set(_kt.x, 0, _kt.z);
@@ -424,15 +427,16 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
   return new THREE.Vector3(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el));
 };
 Runner.prototype.reload = function (fx) { this.o.fx = fx; this.by = byAction(fx); };
-Runner.prototype.reset = function () { this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
+Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { try { s.dispose(); } catch (err) { console.error('eblade3d', err); } }); this.swarms = []; };
+Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
 Runner.prototype.clear = function () {
-  this.lanes = [];
+  this.dropSwarms(); this.lanes = [];
   this.toons.forEach(t => { [t.m, t.h].forEach(x => { if (x.parent) x.parent.remove(x); x.material.dispose(); }); if (t.key === 'band0') t.m.geometry.dispose(); }); this.toons = [];
   this.cards.forEach(c => { if (c.mesh.parent) c.mesh.parent.remove(c.mesh); c.tex.dispose(); c.mat.dispose(); c.mesh.geometry.dispose(); });
   this.cards = [];
   this.auras.forEach(a => { if (a.m.parent) a.m.parent.remove(a.m); a.m.material.dispose(); }); this.auras = [];
 };
-Runner.prototype.liveCount = function () { let n = 0; this.lanes.forEach(l => { n += l.player.insts.length; }); return n; };
+Runner.prototype.liveCount = function () { let n = this.swarms.length; this.lanes.forEach(l => { n += l.player.insts.length; }); return n; };
 // world point -> a lane's 2D frame (px, y down)
 Runner.prototype.toFrame = function (l, W) { _v.copy(W).sub(l.O); return [_v.dot(l.X) / U, -_v.dot(l.Y) / U]; };
 Runner.prototype.boneHead = function (n, out) { const b = this.ctx && this.ctx.bone ? this.ctx.bone(n) : null; if (!b) return null; return b.getWorldPosition(out); };
@@ -595,6 +599,7 @@ Runner.prototype.tick = function (ctx) {
     if (!hold) l.t++;
     this.hits(l, ctx);
   }
+  this.tickSwarms(ctx, frz);
   this.cur = null;
   this.sortShots(ctx);
   this.lanes = this.lanes.filter(l => l.active || l.player.insts.length);
@@ -606,11 +611,34 @@ Runner.prototype.tick = function (ctx) {
   let ns = this.lanes.length - own.length;
   while (ns > SHOT_LANES) { const i = this.lanes.findIndex(l => l.shot); this.lanes.splice(i, 1); ns--; }
 };
+/* Ethereal blade swarms (eblade3d.js): the first instance of a swarm effect in an action lane opens ONE 3D swarm (an
+   emitter's other copies are ignored); the swarm then lives on its own clock (it outlives the 2D instance and its lane),
+   places its blades, strikes and hits every tick. */
+Runner.prototype.tickSwarms = function (ctx, frz) {
+  const EB = G.EBLADE3D; if (!EB) return;
+  for (const l of this.lanes) {
+    this.cur = l;
+    for (const inst of l.player.insts) {
+      if (inst._swc) continue; inst._swc = 1;
+      this.initInst(l, inst); if (inst._s3 !== 'swarm') continue;
+      const src = inst.src || inst.fx, key = String(src.id || src.name || 'blade'), seen = l._sw || (l._sw = new Set());
+      if (seen.has(key)) continue; seen.add(key);
+      try {
+        const xf = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false}; this.xform(l, inst, xf);
+        this.swarms.push(new EB.Swarm({runner: this, inst, ctx, c: inst._c, rgb: FXK.colorPair(inst.fx, this.lut)[0], S: xf.P.clone(), X: l.X.clone(),
+          seed: ((inst.seed || 1) ^ strHash(key) ^ Math.imul(l.id, 7919)) >>> 0}));
+      } catch (err) { console.error('eblade3d', err); }
+    }
+  }
+  this.cur = null;
+  const dt = frz ? 0 : FXK.TICK_MS / 1000;
+  this.swarms = this.swarms.filter(s => { let ok = false; try { ok = s.tick(ctx, dt); } catch (err) { console.error('eblade3d tick', err); } if (!ok) s.dispose(); return ok; });
+};
 Runner.prototype.initInst = function (l, inst) {
   if (inst._c) return;
   const src = inst.src || inst.fx; inst._c = src._c3 || cfg3d(src); inst._r3 = is3d(inst.fx, inst._c); inst._lay = layOf(inst.fx, inst._c);
   // a 3D strike: drawn as 3D shapes (+ a card for its ink / gritty parts), hit by FX Studio's own punch / kick line
-  inst._s3 = inst._r3 ? strikeKind(inst.fx) || bladeKind(inst.fx) || gunKind(inst.fx) || hyperKind(inst.fx) : ''; if (inst._s3) { inst._r3 = false; inst._lay = inst._c.lay === 'auto' ? 'side' : inst._lay; }
+  inst._s3 = inst._r3 ? (G.EBLADE3D && G.EBLADE3D.isSwarm(inst.fx, inst._c) ? 'swarm' : '') || strikeKind(inst.fx) || bladeKind(inst.fx) || gunKind(inst.fx) || hyperKind(inst.fx) : ''; if (inst._s3) { inst._r3 = false; inst._lay = inst._c.lay === 'auto' ? 'side' : inst._lay; }
   inst._pv = inst._c.pivot === 'figure' ? l.fig.slice() : [inst.x, inst.y];
   const an = typeof inst.fx.anchor === 'string' ? inst.fx.anchor.replace(/^3d:/, '') : '';
   const W = an && an !== 'figure' && an !== 'target' && this.ctx ? this.anchorWorld(an, new THREE.Vector3()) : null;
@@ -705,7 +733,7 @@ Runner.prototype.hits = function (l, ctx) {
   this.curXf = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false};   // kbDir's own (travel)
   for (const inst of l.player.insts.slice()) {
     const b = inst.fx.battle; if (!b || !b.deals_damage || inst.dead) continue;
-    this.initInst(l, inst);
+    this.initInst(l, inst); if (inst._s3 === 'swarm') continue;   // the swarm's own blades hit (eblade3d.js)
     const path = this.sweep(inst), x1 = inst.x, y1 = inst.y, over = inst.age >= inst.life;
     if (path) path.push([x1, y1]);
     let ended = false;
@@ -2382,6 +2410,7 @@ Runner.prototype.drawKi = function (l, inst, xf) {
    opts.hidden: hide body-bound FX (blinked out). */
 Runner.prototype.draw = function (cam, H, opts) {
   const ctx = this.ctx; this.cards.forEach(c => { c.used = false; }); this.toons.forEach(t => { t.used = false; }); this.auras.forEach(a => { a.used = false; });
+  (this.swarms || []).forEach(s => s.setVisible(!!ctx));
   if (!ctx) { this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); return; }
   const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position;
   _cr.set(1, 0, 0).applyQuaternion(cam.quaternion); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cf.set(0, 0, 1).applyQuaternion(cam.quaternion);
@@ -2389,6 +2418,7 @@ Runner.prototype.draw = function (cam, H, opts) {
   for (const l of this.lanes) for (const inst of l.player.insts) {
     if (hidden && FXK.bodyBound(inst)) continue;
     this.initInst(l, inst);
+    if (inst._s3 === 'swarm') continue;   // drawn by its swarm (eblade3d.js)
     if (inst._r3) { solid.push([l, inst]); continue; }   // 3D cel-shaded shape, no card
     if (inst._s3) { solid.push([l, inst]); if (!strikeCard(inst)) continue; }   // 3D strike (+ a card for its ink / gritty parts)
     const src = inst.src || inst.fx, k = l.id + '|' + (src.id || src.name) + (inst._c.pivot === 'spawn' ? '|' + inst.seed + '|' + (inst.ep == null ? '' : inst.ep) : '');
@@ -2467,7 +2497,8 @@ Runner.prototype.worldFx = function () {
       if (inst.dead || inst.age < 0 || prim === 'ghost' || prim === 'particles') continue;
       if ((prim === 'sprite' || prim === 'glow') && inst.age >= inst.life) continue;
       try {
-        this.initInst(l, inst); this.xform(l, inst, xf); this.axes(l, xf);
+        this.initInst(l, inst); if (inst._s3 === 'swarm') continue;   // its striking blades are listed below
+        this.xform(l, inst, xf); this.axes(l, xf);
         const P = fx.params || {}, b = fx.battle || {}, mk = fx.motion && fx.motion.kind;
         const e = {inst, prim, moving: prim === 'beam' || (!!mk && mk !== 'attached' && mk !== 'orbit'), H: null, T: null, r: 0,
           dmg: b.deals_damage ? Math.max(0, +b.damage || 0) : 0, rEnd: 0};
@@ -2487,7 +2518,9 @@ Runner.prototype.worldFx = function () {
       } catch (err) { console.error('fx3d worldFx', err); }
     }
   }
-  this.cur = null; return out;
+  this.cur = null;
+  (this.swarms || []).forEach(s => { try { s.worldFx().forEach(e => out.push(e)); } catch (err) { console.error('eblade3d worldFx', err); } });
+  return out;
 };
 
 /* ---------------------------------------------------------------- per-action body movement (move3d) */
