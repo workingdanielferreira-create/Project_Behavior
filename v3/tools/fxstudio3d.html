@@ -860,7 +860,13 @@ const PLACE = [
   {l: 'Offset (m)', p: 'fx3d.offset', t: 'xyz', h: 'fwd = toward the target, up, side (m). Or Drag: FX start spot on the stage'},
   {l: 'Size (%)', p: 'fx3d.size_pct', t: 'rng', min: 10, max: 400},
   {l: 'Ink edge (px)', p: 'fx3d.ink_px', t: 'rng', min: 0, max: 6, step: 0.5, show: v => !is3dV(v), h: 'A dark cel outline round the drawing (0 = none)'},
+  // card performance (fx3d.js card_fit / card_size / card_res_pct, Daniel 2026-11-29)
+  {l: 'Card performance', t: 'h', show: cardV},
+  {l: 'Card covers', p: 'fx3d.card_fit', t: 'sel', show: cardV, o: [['fx', 'only the FX (fast)'], ['centre', 'the FX + the body centre (old)']], h: 'The 2D card is repainted and sent to the GPU every frame: the smaller it is, the cheaper. Old = a shot far from the body stretches its card back to the body'},
+  {l: 'Card canvas', p: 'fx3d.card_size', t: 'sel', show: cardV, o: [['exact', 'exact size (fast)'], ['pow2', 'power of two (old)']], h: 'Exact = the size needed, made smaller again once it is too big. Power of two = rounded up, rarely made smaller'},
+  {l: 'Card resolution (%)', p: 'fx3d.card_res_pct', t: 'rng', min: 10, max: 100, show: cardV, h: '100 = full sharpness up close (3 card px per screen px). Lower = softer up close, cheaper'},
 ];
+function cardV(v) { return !is3dV(v) || !!FX3D.strikeKind(v) || !!FX3D.hyperKind(v); }   // effects drawn on a card (3D strikes keep one for their ink parts)
 const is3dV = v => FX3D.is3d(v, v.fx3d);
 const ebV0 = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade' && v.fx3d.render !== 'card', ebV = v => ebV0(v) && !!v.fx3d.eb_swarm;   // ethereal blade swarm (eblade3d.js)
 const TOON = [

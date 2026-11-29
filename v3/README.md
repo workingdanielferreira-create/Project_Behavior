@@ -527,6 +527,14 @@ anchors (coat tails, extra lines) fall back to the 2D drawing's point. Each effe
 | `size_pct` | drawn size (100) |
 | `ink_px` | dark cel outline round the drawing, card pixels (0 = none) |
 | `depth_m` | an enemy body within this many metres of the effect's plane can be hit (0.8; billboard x2) |
+| `card_fit` | card performance: `fx` = the card's canvas covers only the effect's drawings, `centre` = also the fighter's body centre (old: a shot far from the body stretched its card back to it) (`fx`) |
+| `card_size` | `exact` = canvas the size needed (64 px steps, made smaller once 1.5 x too big), `pow2` = next power of two, made smaller only at 4 x (old) (`exact`) |
+| `card_res_pct` | card max resolution, 100 = 3 canvas px per screen px (the old fixed cap), lower = softer up close, cheaper (10-100, 100) |
+
+Card performance (Daniel 2026-11-29): every card is repainted and re-uploaded to the GPU each frame, so its canvas size
+is the cost. new_fighter's ultimate (two homing Ethereal blades) used two 2048 x 2048 cards under the old box; with the
+defaults above it is ~1 MPx per frame instead of ~9.4 (measured ~70 % less render time). FX Studio 3D: Place panel,
+"Card performance" (card effects only).
 
 Hits: every enemy within `depth_m` (+ its body) of the plane is tested in that plane with FX Studio's own rules
 (`FXK.resolveHits`, exported for this), each enemy with its own hit count, so a slash can cut through a crowd and a
