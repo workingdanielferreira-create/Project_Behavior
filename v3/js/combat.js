@@ -6,6 +6,11 @@ function enemyOf(f){return sides[1-f.side].team[sides[1-f.side].on];}
 function startAct(f,def,kind,name){if(kind==='ult')camEvent('ult',f);const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
   if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;mv3Start(f,def);actCamStart(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
   if(f.on&&f.side===0)stats.actions++;return a;}
+// uninterruptible time (FX Studio 3D action_settings[a].uninterruptible_ms, Daniel 2026-11-29): for lockMs from its start the
+// action cannot be cut by the fighter's own other actions (triggers, defend, keys, holds, forms, jump, dash, chain, auto dodge);
+// getting hit / K.O. still cut it. actLockLeft = ms left (0 = free)
+function actLockLeft(f){const a=f&&f.act;if(!a||!a.def||!(a.def.lockMs>0))return 0;return Math.max(0,a.def.lockMs-a.t*TICK);}
+function actLocked(f){return actLockLeft(f)>0;}
 function endAct(f){if(!f.act)return;
   {const n=f.act.def&&f.act.def.n2d;if(n){(f.endAt||(f.endAt={}))[n]=tick;const h=f.hist||(f.hist=[]);h.push(n);if(h.length>8)h.shift();}}   // conditions since_action / after_actions
   f.mv3=null;f.lastEnd=tick;f.lastWhiff=!f.landedThisAct&&f.act.kind!=='react';f.act=null;f.armor=0;f.justEnded=true;}
@@ -37,7 +42,7 @@ function realTriggers(f,e){// 2D: a triggered action fires the tick its conditio
     if(tr.cd&&tick-st.fired<ms2t(tr.cd))continue;
     if(mine&&tr.slot!=='defend'&&tick-(st.fired||0)<ms2t(6000))continue; // Commander: AI only uses one you left unused for 6 s
     if(tr.slot!=='defend'&&(f.act||f.stun>0||f.snap||f.gone>0))continue;
-    if(tr.slot==='defend'&&(f.block>0||f.stun>0))continue;
+    if(tr.slot==='defend'&&(f.block>0||f.stun>0||actLocked(f)))continue;
     // real kits: FX Studio conditions (realkits.js realCond), logic any / all; with no conditions = never on its own
     if(tr.slot.startsWith('tform')&&formReady(f)!==+tr.slot.slice(5))continue;   // forms3d.js: only the next form, once ready
     if(!formAllows(f,f.k[tr.slot]))continue;   // in_forms
@@ -79,7 +84,7 @@ function tryAttack(f,e,forced){
 function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   const vp=vPick(f,which),sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
-  if(f.act&&f.act.kind!=='normal')return false;const cdk=which;if(f.cds[cdk]>tick){return false;}
+  if(f.act&&(f.act.kind!=='normal'||actLocked(f)))return false;const cdk=which;if(f.cds[cdk]>tick){return false;}
   if(vp)vCutDash(f);
   if(f.k.real){if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.mcd||2500);const st=f.trig[which]||(f.trig[which]={});st.last=tick;st.fired=tick;stats.used[f.side][which]++;if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
   if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.cd);stats.used[f.side][which==='ult'?'ult':which]++;
@@ -167,7 +172,7 @@ function incomingShot(f,trig){for(const s of shots){if(s.side===f.side)continue;
 function incoming(f,e){// real kits: an attack action starting within reach counts as incoming for its first 150 ms
   if(e.act&&e.act.def.fx2d&&e.act.kind!=='react'){const tm=e.act.t*TICK,d=Math.hypot(f.x-e.x,f.y-e.y);return tm<150&&d<=e.k.reach+80?150-tm:null;}
   if(!e.act||!e.act.def.hits)return null;const a=e.act;for(const h of a.def.hits){const dt=h[0]-a.t*TICK;if(dt>0&&dt<=150){const d=Math.hypot(f.x-e.x,f.y-e.y);if(h[3]===0||d<=h[3]+40)return dt;}}return null;}
-function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.reactCd>tick||(f.act&&!(side&&f.act.kind==='normal'))||f.stun>0||f.snap||f.ko)return;let inc=r.shotsOnly?null:incoming(f,e);if(inc==null&&(side||r.kind==='dodge'))inc=incomingShot(f,r.trig);if(inc==null)return;
+function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.reactCd>tick||actLocked(f)||(f.act&&!(side&&f.act.kind==='normal'))||f.stun>0||f.snap||f.ko)return;let inc=r.shotsOnly?null:incoming(f,e);if(inc==null&&(side||r.kind==='dodge'))inc=incomingShot(f,r.trig);if(inc==null)return;
   if(f.side===0&&level==='handson')return;
   if(Math.random()>r.p)return;f.reactCd=tick+ms2t(r.cd||1400);
   if(side){if(f.act)endAct(f);const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.5:-1.5);const dd=r.dist||320;if(!f.k.real)f.iframe=ms2t(230);f.snapCd=0;snapTo(f,f.x+Math.cos(a)*dd,f.y+Math.sin(a)*dd,false,true,f.z+rnd(-140,140));fx_ring(f.x,f.y,0xffffff,2,.2,1);if(r.counter||!f.k.real)f.counterAt=tick+ms2t(140);director.cnt++;return;}

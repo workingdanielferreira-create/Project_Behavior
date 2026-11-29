@@ -878,3 +878,9 @@ merge it.
   timing for every other spec action (form clips `name@N` excluded). FX Studio 3D on open adds timing (clip length, 60 fps)
   for every own-.glb clip that is an action but has none, marks it "· new" and sets Save •; the game uses it once saved.
 - Checked headless (Playwright): ronin_copy's clip-only `defend` shows in the list, 4 frames, Save •, no errors.
+
+## Uninterruptible time per action (2026-11-29)
+- Ask: "give each action a setting to set a specific time in which an action cannot be interrupted by another action".
+  His picks: X ms from the start; own actions only (hits still cut it); attempts are buffered and fire when free; player + AI.
+- Done: FX Studio 3D Actions row "Uninterruptible (ms)" = `action_settings[a].uninterruptible_ms`; README "Uninterruptible time".
+- Checked headless (Playwright): normal with a 600 ms lock, K pressed at once -> buffered (lock), special played right after.

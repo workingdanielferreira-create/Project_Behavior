@@ -40,7 +40,7 @@ function holdTick(f){const H=holdKey;
     else if(tick-H.t0>=ms2t(settings.holdMs))holdFire(f,H);}
   const a=f.act;if(a&&a.hold&&!a.hold.rel&&(f.side!==0||!keys[a.hold.code]))a.hold.rel=true;}
 function holdFire(f,H){
-  if(f.act&&!HOLD_TAPS[f.act.kind])return;   // another action (defend, a hold already playing ...): waits while the key stays down
+  if(f.act&&(!HOLD_TAPS[f.act.kind]||actLocked(f)))return;   // actLocked: its uninterruptible time (combat.js)   // another action (defend, a hold already playing ...): waits while the key stays down
   if(f.stun>0||f.gone>0||(f.snap&&!f.act)||f.leap>0||f.formChannel>=0)return;   // busy; a snap that is the tap's own lunge may be cut
   H.done=true;const def=holdPick(f,HOLD_KEYS[H.code]);if(!def)return;   // no hold action for this key: the tap stands
   if((f.cds['h:'+def.n2d]||0)>tick){deny(H.code);return;}

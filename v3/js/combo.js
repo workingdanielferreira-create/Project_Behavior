@@ -63,7 +63,7 @@ function lockAxes(){const t=lockTarget(),p=lockPlayer();if(!t||!p)return null;co
 function lockHome(f,e,melee){const t=lockTarget();if(!t||t!==e||!melee||f.stun>0||f.gone>0||f.snap)return false;
   const d=Math.hypot(e.x-f.x,e.y-f.y);if(d<=(f.k.reach||120)*.9||d>settings.lockHomePx)return false;
   const p=comboJuggled(e)?comboFront(f,e,.1):(()=>{const a=Math.atan2(f.y-e.y,f.x-e.x),r=(f.k.reach||120)*.5;return [e.x+Math.cos(a)*r,e.y+Math.sin(a)*r];})();
-  if(f.act&&f.act.kind!=='normal')return false;if(f.act)endAct(f);
+  if(f.act&&(f.act.kind!=='normal'||actLocked(f)))return false;if(f.act)endAct(f);
   f.snapCd=0;return snapTo(f,p[0],p[1],Math.random()<Math.max(.3,f.k.blink),true,e.z);}
 // camera.js: the shot mode / whether the tracking shot may run
 function lockCamMode(mode){return lockTarget()?'shoulder':mode;}
