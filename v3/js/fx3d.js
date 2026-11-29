@@ -418,7 +418,7 @@ const UPV = new THREE.Vector3(0, 1, 0);
         onHit(enemyRef, damage, knockback, inst), onHitstop(ticks), onShake(px)} */
 function Runner(o) {
   this.o = o; this.by = byAction(o.fx); this.lanes = []; this.cards = []; this.toons = []; this.auras = []; this.ctx = null; this.cur = null;
-  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null; this.cbl = []; this.tickN = 0;
+  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null; this.cbl = []; this.tickN = 0; this.swS = {}; this.swStrokes = []; this.swPool = []; this.swT = 0; this.swKey = null; this.swHit = new Set();
   const F = o.fx || {}, pal = o.palette || {}, rgb = h => FXK.hexRgb(h || '#ffffff', [255, 255, 255]), sp = F.space || {};
   this.lut = FXK.buildLut([rgb(pal.body), rgb(pal.accent)]);
   this.lib = {entry_sets: F.entry_sets || [], paths: F.paths || []};
@@ -462,7 +462,8 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
 };
 Runner.prototype.reload = function (fx) { this.o.fx = fx; this.by = byAction(fx); };
 Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { try { s.dispose(); } catch (err) { console.error('eblade3d', err); } }); this.swarms = [];
-  (this.cbl || []).forEach(e => { try { e.cb.dispose(); } catch (err) { console.error('eblade3d card blade', err); } if (e.inst._cb === e.cb) e.inst._cb = null; }); this.cbl = []; };
+  (this.cbl || []).forEach(e => { try { e.cb.dispose(); } catch (err) { console.error('eblade3d card blade', err); } if (e.inst._cb === e.cb) e.inst._cb = null; }); this.cbl = [];
+  (this.swStrokes || []).concat(this.swPool || []).forEach(k => { try { (k.mesh || k).dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swStrokes = []; this.swPool = []; this.swS = {}; };
 Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
 Runner.prototype.clear = function () {
   this.dropSwarms(); this.lanes = [];
@@ -636,6 +637,7 @@ Runner.prototype.tick = function (ctx) {
     this.hits(l, ctx);
   }
   this.blade3Orphans();
+  try { this.swingStep(ctx); } catch (err) { console.error('fx3d swing', err); }
   try { this.burstScan(); } catch (err) { console.error('fx3d burst', err); }   // Blade burst on 2D blade effects
   this.tickSwarms(ctx, frz);
   this.cur = null;
@@ -701,6 +703,140 @@ Runner.prototype.blade3Orphans = function () {
     if (!ok) { e.cb.dispose(); if (e.inst._cb === e.cb) e.inst._cb = null; }
     return ok;
   });
+};
+/* Weapon swing slash (Daniel 2026-11-29: "slashing motion fx, like when a character swings their blade, a visual crescent
+   or motion evidencing the swinging of a weapon which games typically use to damage targets with"). Per action
+   `action_settings[a].swing3d` (SWING_DEFAULTS; FX Studio 3D section "Weapon swing slash"), Solo + Battle, game + preview.
+   While the action plays frames start_frame..end_frame (-1 = to the end), the HELD 3D weapon of hand R / L / both
+   (weapons3d.js: the Rig Forge 3D / modelled weapon on Weapon_<side>, its length measured from its meshes; else the
+   body's own Weapon_<side> -> WeaponTip_<side> line) is read every tick. Its tip speed (m/s) at or above min_speed lays
+   samples of the swing (sub-steps between ticks so a fast arc stays round); below it, the stroke ends. Each sample =
+   the edge band: outer edge at along_pct of the blade (0 hilt .. 100 tip) + out_m further out along the blade, + side_m
+   off the swing plane; band width (inward from the outer edge) by the tip speed THEN: w_min_m at <= spd_min .. w_max_m
+   at >= spd_max (smooth), so a faster swing = a thicker crescent. Drawn from lag_ms behind the blade for trail_ms,
+   tapering to its tail (eblade3d.js SwingStroke: white-hot cutting edge core_pct, colour, darker inner band shade_pct,
+   alpha_pct, glow). hits: enemies the band sweeps through take damage / knockback (kb_dir swing = along the swing,
+   line / facing / auto), once per enemy per action run; a defended hit (dodge, parry, blink) can land later. */
+const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
+  w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
+  hits: false, damage: 6, knockback: 6, kb_dir: 'swing'};
+const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick = a blink, not a swing
+const SWING_HANDS = ['R', 'L', 'both'], SWING_KB = ['swing', 'line', 'facing', 'auto'];
+function swingCfg(s) {
+  s = s || {}; const c = {};
+  for (const k in SWING_DEFAULTS) { const d = SWING_DEFAULTS[k], v = s[k] === undefined ? d : s[k]; c[k] = typeof d === 'number' ? num(v, d) : v; }
+  c.on = !!c.on; c.hits = !!c.hits; c.glow = !!c.glow;
+  if (SWING_HANDS.indexOf(c.hand) < 0) c.hand = 'R'; if (SWING_KB.indexOf(c.kb_dir) < 0) c.kb_dir = 'swing';
+  c.color = typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '';
+  c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms);
+  return c;
+}
+const _sw1 = new THREE.Vector3(), _sw2 = new THREE.Vector3(), _sw3 = new THREE.Vector3(), _swq = new THREE.Quaternion(), _sws = new THREE.Vector3();
+const _swM = new THREE.Matrix4(), _swM2 = new THREE.Matrix4();
+// a built weapon group's length along its +Y (blade tip) from its meshes; 0 = nothing loaded yet
+function weaponTop(g) {
+  g.updateWorldMatrix(true, true); const inv = _swM.copy(g.matrixWorld).invert(); let top = 0;
+  g.traverse(o => { if (!o.isMesh || !o.geometry) return; const geo = o.geometry; if (!geo.boundingBox) geo.computeBoundingBox(); const bb = geo.boundingBox; if (!bb) return;
+    const m = _swM2.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < 8; i++) { _sw1.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(m); top = Math.max(top, _sw1.y); } });
+  return top;
+}
+// the held weapon of one hand in world space: out = {H (hilt / grip), D (unit, to the tip), L (m)} or null (none / hidden)
+Runner.prototype.weaponSeg = function (side, out) {
+  const ctx = this.ctx, b = ctx && ctx.bone ? ctx.bone('Weapon_' + side) : null; if (!b) return null;
+  let g = null; for (const ch of b.children) if (ch.userData && ch.userData.pbw) { g = ch; break; }
+  if (g) {
+    if (!g.visible) return null;   // hidden (its FX copy is out, weapons3d.js pbwFxHeld)
+    let top = g.userData.pbwTop; if (!(top > 0)) top = g.userData.pbwTop = weaponTop(g); if (!(top > 0.05)) return null;
+    g.updateWorldMatrix(true, false); g.matrixWorld.decompose(out.H, _swq, _sws);
+    out.D.set(0, 1, 0).applyQuaternion(_swq).normalize(); out.L = top * Math.abs(_sws.y); return out;
+  }
+  const t = ctx.bone('WeaponTip_' + side); if (!t) return null;
+  b.updateWorldMatrix(true, false); t.updateWorldMatrix(true, false);
+  b.getWorldPosition(out.H); t.getWorldPosition(_sw1); out.D.copy(_sw1).sub(out.H); out.L = out.D.length(); if (out.L < 0.05) return null; out.D.divideScalar(out.L); return out;
+};
+// a sample's edge band (outer, inner) at width factor k
+function swingBand(c, q, k, O, I) {
+  O.copy(q.H).addScaledVector(q.D, q.L * c.along_pct / 100 + c.out_m).addScaledVector(q.N, c.side_m);
+  return I.copy(O).addScaledVector(q.D, -q.w * k);
+}
+Runner.prototype.swingStep = function (ctx) {
+  const EB = G.EBLADE3D; if (!EB || !EB.SwingStroke) return;
+  const TK = FXK.TICK_MS, now = (this.swT += TK), a = ctx.action;
+  const as = a && this.o.fx && this.o.fx.action_settings ? this.o.fx.action_settings[a.name] : null;
+  const c = as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null;
+  if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Set(); }   // a new run of the action: everyone can be hit again
+  const fr = num(ctx.frame, 0), live = !!c && !a.freeze && fr >= c.start_frame && (c.end_frame < 0 || fr <= c.end_frame);
+  for (const side of ['R', 'L']) {
+    const st = this.swS[side] || (this.swS[side] = {cur: null, prev: null, seg: {H: new THREE.Vector3(), D: new THREE.Vector3(), L: 0}});
+    const seg = live && !ctx.gone && (c.hand === 'both' || c.hand === side) ? this.weaponSeg(side, st.seg) : null;
+    if (!seg) { if (st.cur) st.cur.open = false; st.cur = null; st.prev = null; continue; }
+    const tip = _sw2.copy(seg.H).addScaledVector(seg.D, seg.L);
+    const P = st.prev; st.prev = {H: seg.H.clone(), D: seg.D.clone(), L: seg.L, T: tip.clone(), C: ctx.centre.clone()};
+    if (!P) continue;
+    // a blink / teleport / snap (the hand jumps): the stroke ends there, never an arc across the map
+    if (P.H.distanceTo(seg.H) > SWING_JUMP_M) { if (st.cur) st.cur.open = false; st.cur = null; continue; }
+    // swing speed = the tip's speed relative to the body (a dash or knockback alone never thickens it)
+    const vel = _sw3.copy(tip).sub(P.T).sub(_sw1.copy(ctx.centre).sub(P.C)), v = vel.length() / (TK / 1000);
+    if (v < c.min_speed) { if (st.cur) st.cur.open = false; st.cur = null; continue; }   // too slow: this stroke ends
+    const q01 = c.spd_max > c.spd_min ? Math.max(0, Math.min(1, (v - c.spd_min) / (c.spd_max - c.spd_min))) : v >= c.spd_max ? 1 : 0;
+    const w = Math.max(0, c.w_min_m + (c.w_max_m - c.w_min_m) * q01 * q01 * (3 - 2 * q01));
+    const N = new THREE.Vector3().crossVectors(seg.D, vel); if (N.lengthSq() < 1e-10) N.set(0, 1, 0); N.normalize();
+    const add = [];
+    if (!st.cur) {   // a new stroke starts at where the blade was last tick
+      const pal = this.o.palette || {}, rgb = FXK.hexRgb(c.color || pal.accent || pal.body || '#ffffff', [255, 255, 255]);
+      st.cur = {s: [], c, rgb, open: true, mesh: this.swPool.pop() || new EB.SwingStroke(this.o.scene)}; st.cur.mesh.setVisible(!!this.ctx); this.swStrokes.push(st.cur);
+      const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone()}; st.cur.s.push(q0); add.push(q0);
+    } else st.cur.c = c;
+    // sub-steps: a round arc even when the blade turns far in one tick
+    const ang = Math.acos(Math.max(-1, Math.min(1, P.D.dot(seg.D)))), n = Math.max(1, Math.min(8, Math.ceil(ang / (5 * D))));
+    for (let i = 1; i <= n; i++) {
+      const f = i / n, q = {t: now - TK * (1 - f), H: P.H.clone().lerp(seg.H, f), D: P.D.clone().lerp(seg.D, f).normalize(), L: P.L + (seg.L - P.L) * f, w, N: N.clone()};
+      st.cur.s.push(q); add.push(q);
+    }
+    if (c.hits && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, st.cur.s, add.length, vel);
+  }
+  // age, draw, drop
+  const keep = [];
+  for (const k of this.swStrokes) {
+    const kc = k.c, life = kc.lag_ms + kc.trail_ms;
+    while (k.s.length && now - k.s[0].t > life) k.s.shift();
+    if (!k.s.length && !k.open) { k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []); k.mesh.setVisible(false); this.swPool.push(k.mesh); continue; }
+    const quads = [];
+    for (let i = k.s.length - 1; i >= 0; i--) {
+      const q = k.s[i], age = now - q.t; if (age < kc.lag_ms) continue;
+      const u = Math.max(0, Math.min(1, (age - kc.lag_ms) / kc.trail_ms));
+      const O = new THREE.Vector3(), I = new THREE.Vector3(); swingBand(kc, q, Math.pow(1 - u, 0.6), O, I); quads.push([O, I, u]);
+    }
+    k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: Math.max(0, Math.min(1, kc.core_pct / 100)), alpha: Math.max(0, Math.min(1, kc.alpha_pct / 100)),
+      shade: Math.max(0, kc.shade_pct) / 100, glow: kc.glow}, quads);
+    keep.push(k);
+  }
+  this.swStrokes = keep;
+};
+// hits of the band swept since last tick (the last m samples of the stroke + the one before them)
+Runner.prototype.swingHits = function (ctx, c, S, m, vel) {
+  const first = Math.max(1, S.length - m), O = new THREE.Vector3(), I = new THREE.Vector3(), O2 = new THREE.Vector3(), I2 = new THREE.Vector3(), Pp = new THREE.Vector3();
+  const inst = this.swInst || (this.swInst = {fx: {prim: 'sprite', name: 'Swing slash', tag: 'blade', motion: {kind: 'attached'}, params: {}, battle: {}}});
+  inst.fx.battle = {deals_damage: true, damage: c.damage, knockback: c.knockback, pierce: true, rehit_ticks: 0, armed: 1};
+  inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: c.kb_dir === 'swing' ? 'travel' : c.kb_dir});
+  for (const e of ctx.enemies) {
+    if (this.swHit.has(e.ref)) continue;
+    const rr = (e.r || 0.4) + 0.08; let hit = false;
+    for (let i = first; i < S.length && !hit; i++) {
+      swingBand(c, S[i - 1], 1, O, I); swingBand(c, S[i], 1, O2, I2);
+      for (let a = 0; a <= 3 && !hit; a++) for (let b = 0; b <= 2 && !hit; b++) {
+        const fa = a / 3, fb = b / 2; Pp.copy(O).lerp(I, fa).lerp(_sw1.copy(O2).lerp(I2, fa), fb);
+        if (Pp.distanceToSquared(e.centre) <= rr * rr) hit = true;
+      }
+    }
+    if (!hit) continue;
+    this.curEnemy = e; this.defended = 0; this.landed = 0; this._ebDir = vel.lengthSq() > 1e-10 ? vel.clone().normalize() : null;
+    try { this.host.onHit(inst, c.damage, 1, 0, c.knockback); } catch (err) { console.error('fx3d swing hit', err); }
+    this._ebDir = null; this.curEnemy = null;
+    if (this.defended > 0 && !this.landed) continue;   // defended: it may still land later in the swing
+    this.swHit.add(e.ref);
+  }
 };
 /* Ethereal blade swarms (eblade3d.js): the first instance of a swarm effect in an action lane opens ONE 3D swarm (an
    emitter's other copies are ignored); the swarm then lives on its own clock (it outlives the 2D instance and its lane),
@@ -2504,7 +2640,7 @@ Runner.prototype.drawKi = function (l, inst, xf) {
    opts.hidden: hide body-bound FX (blinked out). */
 Runner.prototype.draw = function (cam, H, opts) {
   const ctx = this.ctx; this.cards.forEach(c => { c.used = false; }); this.toons.forEach(t => { t.used = false; }); this.auras.forEach(a => { a.used = false; });
-  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx));
+  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => k.mesh.setVisible(!!ctx));
   if (!ctx) { this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); return; }
   const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position;
   _cr.set(1, 0, 0).applyQuaternion(cam.quaternion); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cf.set(0, 0, 1).applyQuaternion(cam.quaternion);
@@ -2757,5 +2893,5 @@ function movePlan(cfg, S, T, frames, frameMs, rnd, blade) {
 
 G.FX3D = {hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
   PART_KEYS, PART_COLORS, PART_INKS, partsOf, extrasOf, partCfg,
-  strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
+  strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, SWING_DEFAULTS, SWING_HANDS, SWING_KB, swingCfg, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
 })(window);

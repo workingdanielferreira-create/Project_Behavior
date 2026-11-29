@@ -752,7 +752,7 @@ a planted one, mid-air at one in the air); move3d also gets "blinks onto a hop b
   again for `eb_burst_stay_ms`, so a chain can throw it) or fade. FX Studio 3D: "Blade burst (finisher)" rows on every
   blade effect.
 
-**3D card blades + speed slash (Daniel 2026-11-29, "update the blade laser to act on a 3D plane instead of its current 2D
+**3D card blades + speed trail (Daniel 2026-11-29; first built as a "slash" by mistake, renamed trail; "update the blade laser to act on a 3D plane instead of its current 2D
 plane ... blade slashes, the speed the weapon is moving creates thicker slashing fx ... configure how far the slash fx
 are from the weapon").** His picks: the FX Studio blade sprites with a Laser trail (were a flat card), a swept ribbon,
 all three distances (side, gap behind, point along the blade), a min / max speed range. Solo + Battle, game + FX Studio 3D.
@@ -774,10 +774,31 @@ all three distances (side, gap behind, point along the blade), a min / max speed
   `bs_core_pct` in Core colour / colour / edge shade), stepped fade to the tail, `bs_alpha_pct`, `bs_glow` = additive.
   Stopped = it runs out a sample a tick; the instance gone = the blade goes and the slash runs out (`blade3Orphans`).
 - Not carried over from the card: the 2D portal / flash spawn and the lens flare (spawn_ms still grows the 3D blade in).
-- FX Studio 3D: section **3D blade + slash** in the 3D look panel (blade effects with a Laser trail or Render 3D).
-- Presets (eblade3d.js `BLADE3_PRESETS`, FX Studio 3D family **Blade throws & slashes**): Slash Throw (one katana),
+- FX Studio 3D: section **3D blade + trail** in the 3D look panel (blade effects with a Laser trail or Render 3D).
+- Presets (eblade3d.js `BLADE3_PRESETS`, FX Studio 3D family **Blade throws & trails**): Slash Throw (one katana),
   Blade Fan (five lances a beat apart, big seeded bows), Thunder Volley (six fast feather sabres, glowing slashes,
   40 -> 120 m/s width range), Heavy Cleaver (slow piercing greatsword, slash from its middle, side 0.3 m, gap 0.5 m).
+
+**Weapon swing slash (Daniel 2026-11-29: "slashing motion fx, like when a character swings their blade, a visual crescent
+or motion evidencing the swinging of a weapon which games typically use to damage targets with").** Per action
+`action_settings[a].swing3d` (fx3d.js `SWING_DEFAULTS` / `swingCfg` / `Runner.swingStep` / `swingHits`; drawn by
+eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studio 3D section **Weapon swing slash**.
+
+- Weapon: the HELD 3D weapon of `hand` R / L / both: the Rig Forge 3D / modelled weapon on `Weapon_<side>` (weapons3d.js
+  group, its length measured once from its meshes, `userData.pbwTop`), else the body's own `Weapon_<side>` ->
+  `WeaponTip_<side>` line. A weapon hidden while its FX copy is out leaves nothing.
+- While the action plays frames `start_frame`..`end_frame` (-1 = to the end), every tick: the tip's speed RELATIVE to the
+  body (m/s; a dash or knockback alone never counts) at or above `min_speed` lays samples (sub-steps of <= 5 deg between
+  ticks, so a fast arc stays round); below it, or a blink (the hand moves > 1.2 m in a tick), or the fighter gone, the
+  stroke ends. Each sample = the edge band: outer edge at `along_pct` of the blade (100 = tip) + `out_m` further out
+  along it + `side_m` off the swing plane; width inward from the outer edge by the swing speed then: `w_min_m` at <=
+  `spd_min` .. `w_max_m` at >= `spd_max` (smooth), so a faster swing = a thicker crescent.
+- Drawn from `lag_ms` behind the blade for `trail_ms`, tapering to the tail; flat cel bands: white-hot cutting edge
+  (`core_pct`), the colour (`color`, empty = the character's accent), darker inner band (`shade_pct`), `alpha_pct`,
+  `glow` = additive; stepped fade.
+- `hits`: enemies the band sweeps through (its swept quads, the enemy body radius) take `damage` / `knockback`
+  (`kb_dir` swing = along the swing, line, facing, auto), once per enemy per run of the action; a defended hit (dodge,
+  parry, blink) can still land later in the swing. Through the same `onHit` as every FX (fxlive.js `fxHit`, melee).
 
 **FX Studio 3D preset picker (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are
 in there, and allow categories to be collapsable").** "+ Add from preset…" is now a pop-out panel: only presets whose

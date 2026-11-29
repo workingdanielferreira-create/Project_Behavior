@@ -246,6 +246,11 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div id="moveForm"></div>
     </section>
 
+    <section id="secSwing"><h2>Weapon swing slash <small>this action</small></h2>
+      <p class="note">The held 3D weapon leaves a crescent along the arc of its swing while this action plays: a faster swing = a thicker crescent. It can also be the action's hitbox.</p>
+      <div id="swingForm"></div>
+    </section>
+
     <section id="secHop"><h2>Blade hop chain <small>this action, game only</small></h2>
       <p class="note">While this action plays, every field hop blade (planted or standing still) is thrown at the target one by one as a real 3D blade; the fighter blinks after each throw and lands on a blade. The action loops until the field is empty, then the finisher plays. Start it with the condition "own hop blades out ≥ count". Hop blades = blade FX with Blade hop on (2D) or 3D swarms with Hop beacons on.</p>
       <div id="hopForm"></div>
@@ -780,11 +785,11 @@ function addEffects(list) { pushUndo(); S.F.effects = S.F.effects || []; let las
    (no card at all, no punch / kick ink or gritty card parts), by family, each family a collapsible group (closed at first;
    the open ones are remembered in this browser), plus a search box. The 2D presets stay in tools/fx/studio/presets.js
    (FX Studio) as reference; they are just not offered here. */
-{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + slash', EBLADE3D.BLADE3_PRESETS || []]].forEach(([g, L]) => {
+{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []]].forEach(([g, L]) => {
     if (!window.FX_PRESETS.some(p => p.group === g)) L.forEach(p => window.FX_PRESETS.push(p)); });   // V3-only presets (eblade3d.js)
-  const fam = e => window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? 'Blade throws & slashes' : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
+  const fam = e => window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? 'Blade throws & trails' : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
   const energyOnly = e => !['punch', 'kick'].includes(FX3D.strikeKind(e)) || ['fx_motion', 'fx_impact', 'fx_env'].every(k => { const v = (e.params || {})[k]; return v === 'energy' || v === 'off'; });
-  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ethereal blades', 'Blade throws & slashes', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
+  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ethereal blades', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
   const g3 = {};
   (window.FX_PRESETS || []).forEach((p, i) => {
     const ef = (p.effects || []).filter(e => e && e.enabled !== false);
@@ -902,7 +907,7 @@ const PLACE = [
 function cardV(v) { return !is3dV(v) || !!FX3D.strikeKind(v) || !!FX3D.hyperKind(v); }   // effects drawn on a card (3D strikes keep one for their ink parts)
 const is3dV = v => FX3D.is3d(v, v.fx3d);
 const bladeV = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade', burstV = v => bladeV(v) && (v.fx3d.eb_burst || 'off') !== 'off';   // Blade burst (eblade3d.js / fx3d.js hopBurst)
-const bl3V = v => FX3D.blade3 && FX3D.blade3(v, FX3D.cfg3d(v));   // 3D card blade + speed slash (eblade3d.js CardBlade)
+const bl3V = v => FX3D.blade3 && FX3D.blade3(v, FX3D.cfg3d(v));   // 3D card blade + speed trail (eblade3d.js CardBlade)
 const ebV0 = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade' && v.fx3d.render !== 'card', ebV = v => ebV0(v) && !!v.fx3d.eb_swarm;   // ethereal blade swarm (eblade3d.js)
 const TOON = [
   {l: 'Render', p: 'fx3d.render', t: 'sel', s: true, o: [['auto', 'auto (3D shape for the basic kinds, punches / kicks, slashes / crescents, guns / ki; card for the rest)'], ['3d', '3D cel-shaded shape'], ['card', '2D card (the drawing)']], h: 'A blade (not a 3D swarm): auto = a real 3D blade with a speed slash when it has a Laser trail, else a card; 3D = always the 3D blade'},
@@ -914,24 +919,24 @@ const TOON = [
   {l: 'Ink outline (m)', p: 'fx3d.toon_ink_m', t: 'rng', min: 0, max: 0.15, step: 0.005, show: is3dV, h: 'Dark outline thickness (0 = none)'},
   {l: 'Opacity (%)', p: 'fx3d.toon_alpha_pct', t: 'rng', min: 5, max: 100, show: is3dV},
   {l: 'Sides', p: 'fx3d.toon_sides', t: 'rng', min: 3, max: 32, show: is3dV, h: 'Facets round tubes / spheres (low = chunky, faceted)'},
-  {l: '3D blade + slash', t: 'h', show: bl3V},
+  {l: '3D blade + trail', t: 'h', show: bl3V},
   {l: '3D blade', p: 'fx3d.bs_shape', t: 'sel', show: bl3V, o: [['lance', 'lance · long slim, crescent guard'], ['katana', 'katana · faceted crystal, curved'], ['great', 'greatsword · huge and broad'], ['feather', 'feather · curved sabre, no guard'], ['star', 'star blade · leaf blade, star guard']], h: 'Its length is the 2D blade\'s (radius x stretch)'},
   {l: 'Blade thickness (%)', p: 'fx3d.blade_thick_pct', t: 'rng', min: 5, max: 200, show: bl3V, h: '35 = the shape as made'},
   {l: 'Bow out of the plane (m)', p: 'fx3d.bs_bow_m', t: 'rng', min: -8, max: 8, step: 0.1, show: bl3V, h: 'Its flight curves sideways out of the aim plane in 3D: none at launch and at the target, most halfway (a seeded side and 35-100 % of it per blade). 0 = stays in the plane. It hits where it is drawn'},
-  {l: 'Slash', p: 'fx3d.bs_slash', t: 'chk', s: true, show: bl3V, h: 'A swept slash ribbon behind the blade while it moves'},
-  {l: 'Slash length (samples)', p: 'fx3d.bs_trail', t: 'rng', min: 0, max: 60, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'One sample a tick of its path. 0 = the Laser trail\'s count (else 14)'},
+  {l: 'Trail', p: 'fx3d.bs_slash', t: 'chk', s: true, show: bl3V, h: 'A ribbon trail behind the blade while it flies'},
+  {l: 'Trail length (samples)', p: 'fx3d.bs_trail', t: 'rng', min: 0, max: 60, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'One sample a tick of its path. 0 = the Laser trail\'s count (else 14)'},
   {l: 'Width at low speed (m)', p: 'fx3d.bs_w_min_m', t: 'rng', min: 0, max: 4, step: 0.01, show: v => bl3V(v) && v.fx3d.bs_slash !== false},
-  {l: 'Width at high speed (m)', p: 'fx3d.bs_w_max_m', t: 'rng', min: 0, max: 6, step: 0.01, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Each stretch of the slash keeps the width of the speed it was laid at, so a burst of speed leaves a thicker cut'},
+  {l: 'Width at high speed (m)', p: 'fx3d.bs_w_max_m', t: 'rng', min: 0, max: 6, step: 0.01, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Each stretch of the trail keeps the width of the speed it was laid at, so a burst of speed leaves a thicker cut'},
   {l: 'Low speed (m/s)', p: 'fx3d.bs_spd_min', t: 'rng', min: 0, max: 300, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'At or below: the low-speed width (a hop throw at speed 26 flies ~100 m/s)'},
   {l: 'High speed (m/s)', p: 'fx3d.bs_spd_max', t: 'rng', min: 0, max: 400, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'At or above: the high-speed width; smooth in between'},
-  {l: 'Side offset (m)', p: 'fx3d.bs_side_m', t: 'rng', min: -3, max: 3, step: 0.02, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Pushes the slash out sideways from the blade\'s line, along the sheet\'s breadth'},
-  {l: 'Gap behind (m)', p: 'fx3d.bs_gap_m', t: 'rng', min: 0, max: 20, step: 0.05, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'The slash starts this far back along the blade\'s path'},
+  {l: 'Side offset (m)', p: 'fx3d.bs_side_m', t: 'rng', min: -3, max: 3, step: 0.02, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Pushes the trail out sideways from the blade\'s line, along the sheet\'s breadth'},
+  {l: 'Gap behind (m)', p: 'fx3d.bs_gap_m', t: 'rng', min: 0, max: 20, step: 0.05, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'The trail starts this far back along the blade\'s path'},
   {l: 'From the blade (%)', p: 'fx3d.bs_along_pct', t: 'rng', min: -50, max: 150, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Which point of the blade lays it: 0 = hilt, 50 = middle, 100 = tip'},
   {l: 'Sheet turn (deg)', p: 'fx3d.bs_sheet_deg', t: 'rng', min: -180, max: 180, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Turns the sheet about the flight: 0 = broad side on in the aim plane, 90 = flat'},
   {l: 'Sheet jitter (deg)', p: 'fx3d.bs_sheet_jit_deg', t: 'rng', min: 0, max: 180, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'A seeded extra turn per blade, so no two cuts lie alike'},
-  {l: 'Slash opacity (%)', p: 'fx3d.bs_alpha_pct', t: 'rng', min: 0, max: 100, show: v => bl3V(v) && v.fx3d.bs_slash !== false},
-  {l: 'Slash core (%)', p: 'fx3d.bs_core_pct', t: 'rng', min: 0, max: 100, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'The white-hot middle band (Core colour)'},
-  {l: 'Slash glows', p: 'fx3d.bs_glow', t: 'chk', show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Additive (lights up what is behind) instead of flat cel'},
+  {l: 'Trail opacity (%)', p: 'fx3d.bs_alpha_pct', t: 'rng', min: 0, max: 100, show: v => bl3V(v) && v.fx3d.bs_slash !== false},
+  {l: 'Trail core (%)', p: 'fx3d.bs_core_pct', t: 'rng', min: 0, max: 100, show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'The white-hot middle band (Core colour)'},
+  {l: 'Trail glows', p: 'fx3d.bs_glow', t: 'chk', show: v => bl3V(v) && v.fx3d.bs_slash !== false, h: 'Additive (lights up what is behind) instead of flat cel'},
   {l: 'Laser', t: 'h', show: v => is3dV(v) && !bl3V(v) && (v.prim === 'sprite' || v.prim === 'ribbon')},
   {l: 'Streak length', p: 'fx3d.laser_streak', t: 'rng', min: 0, max: 20, step: 0.5, show: v => is3dV(v) && !bl3V(v) && v.prim === 'sprite', h: 'The light streak behind it = this many ticks of its travel (faster = longer; 0 = none)'},
   {l: 'Streak max (m)', p: 'fx3d.laser_max_m', t: 'rng', min: 0, max: 20, step: 0.5, show: v => is3dV(v) && !bl3V(v) && v.prim === 'sprite'},
@@ -1056,6 +1061,37 @@ const HIT = [
   {l: 'Deflectable', p: 'battle.deflectable', t: 'chk', show: v => v.battle.deals_damage},
   {l: 'Hit depth (m)', p: 'fx3d.depth_m', t: 'rng', min: 0.1, max: 6, step: 0.1, show: v => v.battle.deals_damage, h: 'Card effects: how far from its plane an enemy can stand and still be hit. 3D shapes hit with their own 3D shape'},
 ];
+// Weapon swing slash (action_settings[a].swing3d, fx3d.js Runner.swingStep; Daniel 2026-11-29)
+const swOn = v => v.on, swHit = v => v.on && v.hits;
+const SWINGF = [
+  {l: 'Swing slash', p: 'on', t: 'chk', s: true, h: 'The held weapon leaves a crescent along its swing while this action plays'},
+  {l: 'Hand', p: 'hand', t: 'sel', o: [['R', 'right hand'], ['L', 'left hand'], ['both', 'both hands']], show: swOn},
+  {l: 'From frame', p: 'start_frame', t: 'num', step: 1, min: 0, show: swOn},
+  {l: 'To frame', p: 'end_frame', t: 'num', step: 1, min: -1, show: swOn, h: '-1 = to the end of the action'},
+  {l: 'Thickness by swing speed', t: 'h', show: swOn},
+  {l: 'Slowest swing that slashes (m/s)', p: 'min_speed', t: 'rng', min: 0, max: 60, step: 0.5, show: swOn, h: 'Blade tip speed. Below it no crescent is laid (wind-ups, recoveries); the stroke ends'},
+  {l: 'Width when slow (m)', p: 'w_min_m', t: 'rng', min: 0, max: 3, step: 0.01, show: swOn},
+  {l: 'Width when fast (m)', p: 'w_max_m', t: 'rng', min: 0, max: 4, step: 0.01, show: swOn, h: 'Each part of the crescent keeps the width of the swing speed it was cut at'},
+  {l: 'Slow speed (m/s)', p: 'spd_min', t: 'rng', min: 0, max: 100, step: 0.5, show: swOn, h: 'Tip speed at or below = the slow width'},
+  {l: 'Fast speed (m/s)', p: 'spd_max', t: 'rng', min: 0, max: 150, step: 0.5, show: swOn, h: 'Tip speed at or above = the fast width; smooth in between'},
+  {l: 'Distance from the weapon', t: 'h', show: swOn},
+  {l: 'Edge at (% of the blade)', p: 'along_pct', t: 'rng', min: 0, max: 150, show: swOn, h: 'Where the crescent\'s outer edge sits along the blade: 100 = the tip, 50 = the middle. The width grows inward from it'},
+  {l: 'Further out (m)', p: 'out_m', t: 'rng', min: -2, max: 4, step: 0.02, show: swOn, h: 'Pushes the crescent out past the blade (negative = in toward the hand)'},
+  {l: 'Off the swing plane (m)', p: 'side_m', t: 'rng', min: -2, max: 2, step: 0.02, show: swOn, h: 'Shifts it to one side of the plane the blade swings in'},
+  {l: 'Behind the blade (ms)', p: 'lag_ms', t: 'rng', min: 0, max: 300, step: 5, show: swOn, h: 'The crescent starts this long behind the blade, leaving a gap between them'},
+  {l: 'Lasts (ms)', p: 'trail_ms', t: 'rng', min: 30, max: 1000, step: 10, show: swOn, h: 'How long each part of the crescent hangs before it fades (= how long the arc is)'},
+  {l: 'Look', t: 'h', show: swOn},
+  {l: 'Colour', p: 'color', t: 'col', show: swOn, h: 'Empty = the character\'s accent colour'},
+  {l: 'Cutting edge core (%)', p: 'core_pct', t: 'rng', min: 0, max: 100, show: swOn, h: 'White-hot band along the outer edge'},
+  {l: 'Inner shade (%)', p: 'shade_pct', t: 'rng', min: 0, max: 100, show: swOn, h: 'Brightness of the inner band (100 = no darkening)'},
+  {l: 'Opacity (%)', p: 'alpha_pct', t: 'rng', min: 0, max: 100, show: swOn},
+  {l: 'Glows', p: 'glow', t: 'chk', show: swOn, h: 'Additive (lights up what is behind) instead of flat cel'},
+  {l: 'Damage', t: 'h', show: swOn},
+  {l: 'It hits', p: 'hits', t: 'chk', s: true, show: swOn, h: 'Enemies the crescent sweeps through take damage, once each per run of the action'},
+  {l: 'Damage', p: 'damage', t: 'num', step: 1, min: 0, show: swHit},
+  {l: 'Knockback', p: 'knockback', t: 'num', step: 1, min: 0, show: swHit},
+  {l: 'Knocked', p: 'kb_dir', t: 'sel', o: [['swing', 'along the swing'], ['line', 'away from the fighter'], ['facing', 'the way the fighter faces'], ['auto', 'game default']], show: swHit}
+];
 // Blade hop chain (action_settings[a].hop, bladehop3d.js; same keys as FX Studio's HOP_DEFAULTS)
 const HOP_DEF3 = {enabled: false, source: 'mix', field_pick: 'nearest', max_throws: 0, speed: 26, damage: 2, knockback: 4, spread_deg: 35, laser_trail: 14, after: 'hang',
   past_px: 110, hold_ms: 1500, arrive: 'catch', blink_on: 'passes', delay_ms: 120, gone_ms: 40, land_pick: 'newest', gap_start_ms: 380, gap_end_ms: 60, finisher: ''};
@@ -1116,6 +1152,9 @@ function buildForms() {
     const mv = FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
     form($('moveForm'), MOVE, mv, (p, v) => { const as = aset(S.act, true); as.move3d = Object.assign(FX3D.moveCfg(as.move3d), as.move3d || {}); as.move3d[p] = v; }, r => { if (r.s) { buildForms(); buildActs(); } });
   } else $('moveForm').innerHTML = '';
+  if (S.F) {
+    form($('swingForm'), SWINGF, FX3D.swingCfg(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); as.swing3d[p] = v; }, r => { if (r.s) buildForms(); });
+  } else $('swingForm').innerHTML = '';
   if (S.F) {
     form($('hopForm'), HOPF, hopCfg3(aset(S.act) && aset(S.act).hop), (p, v) => { const as = aset(S.act, true); as.hop = hopCfg3(as.hop); as.hop[p] = v; }, r => { if (r.s) buildForms(); });
   } else $('hopForm').innerHTML = '';
