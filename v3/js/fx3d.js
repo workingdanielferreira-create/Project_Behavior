@@ -46,7 +46,15 @@ const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn
   laser_streak: 5, laser_max_m: 6, laser_width_pct: 85, beam_bulb_pct: 130, beam_flare_pct: 150, beam_wobble_pct: 8, beam_width_pct: 100,
   impact_shell: true, impact_shell_pct: 35, impact_ring: true, impact_spikes: 8, impact_spike_pct: 90, chunk_shape: 'shard', chunk_spread_pct: 60, chunk_size_pct: 120,
   strike_limb: 'auto', strike_glow_pct: 50, strike_spin_deg: 90, strike_ground: true, blade_thick_pct: 35,
-  kb_dir: 'auto', kb_angle_deg: 0, kb_elev_deg: 0, kb_spread_deg: 0};
+  kb_dir: 'auto', kb_angle_deg: 0, kb_elev_deg: 0, kb_spread_deg: 0,
+  card_fit: 'fx', card_size: 'exact', card_res_pct: 100};
+/* Card performance (Daniel 2026-11-29, new_fighter's ultimate: two homing Ethereal blades each repainted + re-uploaded a
+   2048 x 2048 card every frame). Per effect, card effects only: card_fit = what the card's canvas covers: fx = only the
+   effect's own drawings (+ margin), centre = also the fighter's body centre (the old box: a shot far from the body
+   stretched its card back to the body). card_size = the canvas: exact = the size needed (64 px steps), re-made smaller
+   once it is 1.5 x too big; pow2 = the next power of two, only re-made smaller at 4 x (old). card_res_pct = the card's
+   max resolution, 100 = 3 canvas px per screen px (old fixed cap), lower = softer up close, cheaper. */
+const CARD_FITS = ['fx', 'centre'], CARD_SIZES = ['exact', 'pow2'];
 /* Knockback angle (Daniel 2026-11-28): which way a hit of this effect throws its target. kb_dir = what the angle is measured
    from: auto = off (away from the attacker, heavy hits may launch / spike as before), line = attacker -> target, facing =
    the attacker's facing, travel = the effect's own travel / swing at the hit. kb_angle_deg turns it (0 = along it, 90 = to
@@ -99,6 +107,9 @@ function cfg3d(fx) {
   if (STRIKE_LIMBS.indexOf(c.strike_limb) < 0) c.strike_limb = 'auto';
   c.strike_ground = c.strike_ground !== false;
   if (KB_DIRS.indexOf(c.kb_dir) < 0) c.kb_dir = 'auto';
+  if (CARD_FITS.indexOf(c.card_fit) < 0) c.card_fit = 'fx';
+  if (CARD_SIZES.indexOf(c.card_size) < 0) c.card_size = 'exact';
+  c.card_res_pct = Math.max(10, Math.min(100, num(c.card_res_pct, 100)));
   ['kb_angle_deg', 'kb_elev_deg', 'kb_spread_deg'].forEach(k => { c[k] = num(c[k], 0); });
   c.kb_elev_deg = Math.max(-90, Math.min(90, c.kb_elev_deg)); c.kb_spread_deg = Math.max(0, c.kb_spread_deg);
   TOON_NUMS.forEach(k => { c[k] = num(c[k], DEF3D[k]); });
@@ -157,10 +168,12 @@ function makeCard(scene) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, CARD_SEGS, CARD_SEGS), mat); mesh.renderOrder = 3; mesh.frustumCulled = false; scene.add(mesh);
   return {cv, ctx: cv.getContext('2d'), tex, mat, mesh, u, used: false};
 }
-function sizeCard(c, w, h) {
-  const p2 = v => Math.min(MAX_TEX, Math.max(256, 1 << Math.ceil(Math.log2(Math.max(1, v)))));
-  const W2 = p2(w), H2 = p2(h);
-  if (c.cv.width < W2 || c.cv.height < H2 || c.cv.width > W2 * 4 || c.cv.height > H2 * 4) {
+// exact (card_size): the needed size in 64 px steps, re-made once 1.5 x too big; else the next power of two, re-made at 4 x
+function sizeCard(c, w, h, exact) {
+  const p2 = exact ? v => Math.min(MAX_TEX, Math.max(64, Math.ceil(Math.max(1, v) / 64) * 64))
+    : v => Math.min(MAX_TEX, Math.max(256, 1 << Math.ceil(Math.log2(Math.max(1, v)))));
+  const W2 = p2(w), H2 = p2(h), k = exact ? 1.5 : 4;
+  if (c.cv.width < W2 || c.cv.height < H2 || c.cv.width > W2 * k || c.cv.height > H2 * k) {
     c.cv.width = W2; c.cv.height = H2; c.tex.dispose(); c.u.uTexel.value.set(1 / W2, 1 / H2);
   }
 }
@@ -2428,7 +2441,8 @@ Runner.prototype.draw = function (cam, H, opts) {
   const xf = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false};
   for (const g of groups.values()) {
     const l = g.l, i0 = g.insts[0]; this.xform(l, i0, xf);
-    let x0 = -40, y0 = -40, x1 = 40, y1 = 40;
+    const cc = i0._c, ctr = cc.card_fit === 'centre';   // card performance (card_fit / card_size / card_res_pct)
+    let x0 = ctr ? -40 : Infinity, y0 = ctr ? -40 : Infinity, x1 = ctr ? 40 : -Infinity, y1 = ctr ? 40 : -Infinity;
     for (const i of g.insts) {
       const P = i.fx.params || {}, m = Math.min(1400, Math.max(60, +P.length || 0, +P.radius || 0, +P.r_end || 0, +P.span || 0) + 30);
       x0 = Math.min(x0, i.x - m); x1 = Math.max(x1, i.x + m); y0 = Math.min(y0, i.y - m); y1 = Math.max(y1, i.y + m);
@@ -2442,13 +2456,13 @@ Runner.prototype.draw = function (cam, H, opts) {
     else { ax = l.X.clone().applyQuaternion(xf.q); ay = l.Y.clone().applyQuaternion(xf.q); }
     const C = xf.P.clone().addScaledVector(ax, (cx - i0._pv[0]) * Us * sx).addScaledVector(ay, -(cy - i0._pv[1]) * Us);
     const dist = Math.max(0.5, _w.copy(C).sub(cam.position).dot(_cf) * -1);
-    let dens = Math.max(0.4, Math.min(3, H / (2 * tanH * dist) * Us)); dens = Math.min(dens, MAX_TEX / bw, MAX_TEX / bh);
+    let dens = Math.max(0.4, Math.min(3 * cc.card_res_pct / 100, H / (2 * tanH * dist) * Us)); dens = Math.min(dens, MAX_TEX / bw, MAX_TEX / bh);
     const cw = Math.ceil(bw * dens), ch = Math.ceil(bh * dens);
     const layers = xf.bill ? [['behind'], ['front']] : [['behind', 'front']];
     this.cur = l;
     layers.forEach((lays, li) => {
       const c = this.cards[ci] || (this.cards[ci] = makeCard(this.o.scene)); ci++; c.used = true;
-      sizeCard(c, cw, ch); const q2 = c.ctx;
+      sizeCard(c, cw, ch, cc.card_size === 'exact'); const q2 = c.ctx;
       q2.setTransform(1, 0, 0, 1, 0, 0); q2.clearRect(0, 0, c.cv.width, c.cv.height); q2.globalAlpha = 1; q2.globalCompositeOperation = 'source-over';
       q2.setTransform(dens, 0, 0, dens, -x0 * dens, -y0 * dens);
       const keep = l.player.insts, unpatch = strikeCardPatch(g.insts); l.player.insts = g.insts;
