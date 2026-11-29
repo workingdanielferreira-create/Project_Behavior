@@ -868,6 +868,7 @@ const PLACE = [
 ];
 function cardV(v) { return !is3dV(v) || !!FX3D.strikeKind(v) || !!FX3D.hyperKind(v); }   // effects drawn on a card (3D strikes keep one for their ink parts)
 const is3dV = v => FX3D.is3d(v, v.fx3d);
+const bladeV = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade', burstV = v => bladeV(v) && (v.fx3d.eb_burst || 'off') !== 'off';   // Blade burst (eblade3d.js / fx3d.js hopBurst)
 const ebV0 = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade' && v.fx3d.render !== 'card', ebV = v => ebV0(v) && !!v.fx3d.eb_swarm;   // ethereal blade swarm (eblade3d.js)
 const TOON = [
   {l: 'Render', p: 'fx3d.render', t: 'sel', s: true, o: [['auto', 'auto (3D shape for the basic kinds, punches / kicks, slashes / crescents, guns / ki; card for the rest)'], ['3d', '3D cel-shaded shape'], ['card', '2D card (the drawing)']]},
@@ -916,6 +917,17 @@ const TOON = [
   {l: 'Formation', p: 'fx3d.eb_form', t: 'sel', show: ebV, o: [['halo', 'halo · rings behind the caster'], ['storm', 'storm · orbits round the caster'], ['canopy', 'canopy · hanging under a gate over the target'], ['wings', 'wings · on the caster\'s back'], ['cage', 'cage · a sphere round the target']], h: 'Where they gather after the portals (it also places the portals)'},
   {l: 'Strike', p: 'fx3d.eb_strike', t: 'sel', show: ebV, o: [['volley', 'volley · straight, one after another'], ['drill', 'drill · spiral in round the target, then dive'], ['rain', 'rain · fall onto the ground round the target'], ['helix', 'helix · spiralling streams'], ['converge', 'converge · all slam in, hold, burst out']]},
   {l: 'Hop beacons', p: 'fx3d.eb_hop', t: 'chk', show: ebV, h: 'Blade hop: planted blades become hop blades a Blade hop chain throws and a blink lands beside; striking ones can be landed on mid-air. Counted by the hop blade conditions'},
+  {l: 'Blade burst (finisher)', t: 'h', show: v => bladeV(v)},
+  {l: 'Burst', p: 'fx3d.eb_burst', t: 'sel', s: true, show: v => bladeV(v), o: [['off', 'off'], ['first', 'the first blade to arrive'], ['every', 'every blade that arrives'], ['last', 'the last blade to arrive']],
+    h: 'When a blade of this effect reaches its destination (a swarm blade its strike point; a 2D blade when it plants, lodges, hangs, or flies past its target) it explodes there: every own hop blade within the radius is blasted straight out from that point, hits enemies it crosses, then re-plants or fades. Game + preview (only hop blades out in the scene scatter)'},
+  {l: 'Radius (m)', p: 'fx3d.eb_burst_r_m', t: 'rng', min: 0.5, max: 80, step: 0.5, show: burstV, h: 'Hop blades within this of the blast point scatter; closer ones fly faster'},
+  {l: 'Blast speed (m/s)', p: 'fx3d.eb_burst_speed', t: 'rng', min: 1, max: 200, show: burstV},
+  {l: 'Upward (%)', p: 'fx3d.eb_burst_lift_pct', t: 'rng', min: 0, max: 200, show: burstV, h: 'How much of the speed throws them up into an arc (0 = flat along the ground)'},
+  {l: 'Then the blades', p: 'fx3d.eb_burst_after', t: 'sel', s: true, show: burstV, o: [['replant', 're-plant where they land (hop blades again)'], ['fade', 'fade out']]},
+  {l: 'Stay planted (ms)', p: 'fx3d.eb_burst_stay_ms', t: 'num', step: 250, show: v => burstV(v) && v.fx3d.eb_burst_after === 'replant'},
+  {l: 'Blade damage', p: 'fx3d.eb_burst_damage', t: 'num', step: 1, show: burstV, h: 'Each scattered blade hits each enemy it crosses once'},
+  {l: 'Blade knockback', p: 'fx3d.eb_burst_kb', t: 'num', step: 1, show: burstV},
+  {l: 'Screen shake', p: 'fx3d.eb_burst_shake', t: 'rng', min: 0, max: 60, show: burstV},
   {l: 'After a hit', p: 'fx3d.eb_end', t: 'sel', show: ebV, o: [['auto', 'auto (rain plants, converge bursts, the rest break)'], ['break', 'break into light'], ['pierce', 'pierce through'], ['plant', 'stay planted']]},
   {l: 'Blades', p: 'fx3d.eb_count', t: 'rng', min: 1, max: 400, show: ebV},
   {l: 'Blade size (%)', p: 'fx3d.eb_size_pct', t: 'rng', min: 10, max: 400, show: ebV},
