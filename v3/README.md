@@ -1008,6 +1008,15 @@ chain wherever the target is (the old 1.9x reach check is gone for keys; the AI 
 set). Lock-on's snap-in (Homing range) is separate; 0 turns it off. The stage shows the range as two yellow rings round the
 fighter and the panel says whether the dummy is in range.
 
+**Uninterruptible time (Daniel 2026-11-29).** Actions panel row **Uninterruptible (ms)**, saved as
+`action_settings[a].uninterruptible_ms` (0 = off; longer than the action = the whole action). For that long from its
+start the action can't be cut by the fighter's OWN other actions: AI / condition triggers (defend included), specials /
+ultimate keys, hold actions, transforms, jump, dash, the next chain hit, lock-on snap-in, the auto dodge
+(`realkits.js` -> `def.lockMs`, `combat.js actLocked` / `actLockLeft`). Getting hit / stunned / K.O. still cut it (that is
+armour, separate). Player and AI alike. A key pressed meanwhile is buffered until the time is up (+400 ms) and plays then
+(`input.js fail`, `main.js` retry; if the action still refuses it then, the usual 400 ms buffer). Blade hop loops restart
+the clock each loop. Game only (the Studio preview plays one action).
+
 **Trigger conditions (Daniel 2026-11-27).** Every action V3 can start on its own gets a **Conditions** panel under the
 Actions panel (hidden for idle / run / attack_normal / switch_in / switch_out / transform and the RIG_SPEC locomotion,
 dodge and hit-reaction clips: `COND3D.triggerable`). **Start when** any / all conditions hold, **+ Add condition…**

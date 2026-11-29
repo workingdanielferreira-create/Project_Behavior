@@ -14,7 +14,7 @@ function simTick(){
   else{updFighter(a);updFighter(b);
   fxTick(a);fxTick(b);}   // real kits' FX laid in 3D (fxlive.js / fx3d.js)
   if(a.bufChain&&!a.act){a.bufChain=false;tryAttack(a,b,true);}
-  if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.act||a.stun>0||a.gone>0||a.snap)){const c=a.buf.code;a.buf.until=tick;command(c,true);a.buf=null;}}
+  if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a)))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
   stepShots();
   planetTick();   // planet.js: pillars / scenery / landmarks vs fighters, trenches
   for(let i=fieldBlades.length-1;i>=0;i--){const b=fieldBlades[i];if(tick>b.until){scene.remove(b.m);fieldBlades.splice(i,1);}}

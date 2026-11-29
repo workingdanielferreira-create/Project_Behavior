@@ -14,7 +14,8 @@ window.addEventListener('keyup',ev=>{keys[ev.code]=false;holdRelease(ev.code);if
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;const e=enemyOf(f);
   const busy=()=>!!(f.act||f.stun>0||f.gone>0||f.snap||f.leap>0);
-  const fail=c=>{if(!retry&&busy()){f.buf={code:c,until:tick+ms2t(400)};return;}if(!retry||tick>=(f.buf&&f.buf.until||0))deny(c);};
+  // a press during an action's uninterruptible time waits until it is up (+400 ms); if the action is still busy then, the usual 400 ms wait
+  const fail=c=>{if(busy()&&(!retry||(f.buf&&f.buf.lock&&!actLocked(f)))){const L=retry?0:actLockLeft(f);f.buf={code:c,until:tick+ms2t(400+L),lock:L>0};return;}if(!retry||tick>=(f.buf&&f.buf.until||0))deny(c);};
   if(code==='KeyC'){const M=['shoulder','dynamic','wide','cinematic'];setCam(M[(M.indexOf(camMode)+1)%M.length]);return;}
   if(code==='Tab'){const L=['watch','commander','handson'];setLevel(L[(L.indexOf(level)+1)%3]);return;}
   if(code==='KeyT'&&level!=='watch'){lockToggle();return;}   // lock-on (combo.js); middle mouse too
@@ -23,7 +24,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   // Ctrl+Space: parry / deflect (parry.js). Works while staggered too (parry the counter back).
   if(code==='Parry'){if(f.gone>0||!parryReady(f)){deny('Parry');return;}if(parryPress(f)){flashKey('Parry');f.buf=null;}else deny('Parry');return;}
   // R = jump / double jump, F = fast fall (ground fighters, gravity.js). Flyers hold R / F to climb / descend (main.js).
-  if(code==='KeyR'){if(canFly(f))return;if(f.act&&f.act.kind!=='normal'){fail('KeyR');return;}if(f.stun>0||f.gone>0||f.snap||f.leap>0){fail('KeyR');return;}
+  if(code==='KeyR'){if(canFly(f))return;if(f.act&&(f.act.kind!=='normal'||actLocked(f))){fail('KeyR');return;}if(f.stun>0||f.gone>0||f.snap||f.leap>0){fail('KeyR');return;}
     if(!canJump(f))return;if(f.act)endAct(f);if(jumpPress(f))f.buf=null;return;}
   if(code==='KeyF'){if(!canFly(f)&&f.z>.5&&f.stun<=0)f.ffall=true;return;}
   // Space = a fixed-length dash (Daniel 2026-11-29): settings.dashPx the way WASD points (camera-relative / lock-on axes),
@@ -32,11 +33,11 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   if(code==='Space'){const D=settings.dashPx||300,fly=canFly(f),v=fly&&keys.KeyR?1:fly&&keys.KeyF?-1:0;let dir=readDir();
     if(!dir&&!v)dir=[Math.cos(f.face),Math.sin(f.face)];
     const l=Math.hypot(dir?1:0,v)||1,tx=f.x+(dir?dir[0]:0)*D/l,ty=f.y+(dir?dir[1]:0)*D/l,tz=f.z+v*D/l;
-    if(f.stun>0||f.gone>0){fail('Space');return;}if(f.act&&f.act.kind!=='normal'&&f.act.kind!=='react'){fail('Space');return;}
+    if(f.stun>0||f.gone>0){fail('Space');return;}if(f.act&&((f.act.kind!=='normal'&&f.act.kind!=='react')||actLocked(f))){fail('Space');return;}
     if(f.act)endAct(f);f.snapCd=0;if(snapTo(f,tx,ty,false,'fixed',tz)){f.iframe=ms2t(160);f.perfectReady=incoming(f,e)!=null;stats.pSnaps++;f.buf=null;}else fail('Space');return;}
   // locked on (combo.js): an attack key out of reach snaps in to the target first, the key waits for the snap
   if(!retry&&(code==='KeyJ'||((code==='KeyK'||code==='KeyL'||code==='KeyI')&&f.k.melee))&&lockHome(f,e,code==='KeyJ'||f.k.melee)){f.buf={code,until:tick+ms2t(500)};return;}
-  if(code==='KeyJ'){if(f.act&&f.act.kind==='normal'){const a=f.act;const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;if(a.t*TICK>lastHit+20)endAct(f);else{f.bufChain=true;return;}}
+  if(code==='KeyJ'){if(actLocked(f)){fail('KeyJ');return;}if(f.act&&f.act.kind==='normal'){const a=f.act;const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;if(a.t*TICK>lastHit+20)endAct(f);else{f.bufChain=true;return;}}
     if(!tryAttack(f,e,true))fail('KeyJ');else{stats.pChains++;f.buf=null;}return;}
   if(code==='KeyG'){if(formPress(f))f.buf=null;else if(!formReady(f))deny(code);else fail(code);return;}   // transform (forms3d.js)
   if(code==='KeyK'||code==='KeyL'||code==='KeyI'){const w=code==='KeyK'?'special':code==='KeyL'?'special2':'ult';if(!useSkill(f,w)){if(f.cds[w]>tick&&!busy())deny(code);else fail(code);}else{stats.pSkills++;f.buf=null;}return;}

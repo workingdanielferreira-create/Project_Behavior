@@ -200,6 +200,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div class="list" id="acts"></div>
       <div class="row"><label>Length</label><div class="pair"><input id="aFrames" type="number" min="1" step="1" title="frames"> × <input id="aFms" type="number" min="1" step="1" title="ms per frame"> ms</div></div>
       <div class="row"><label for="aCool">Cooldown (ms)</label><input id="aCool" type="number" min="0" step="50"></div>
+      <div class="row"><label for="aLock" title="For this long from its start the action cannot be cut by the fighter's own other actions (specials, ultimate, defend, transform, hold actions, jump, dash, the next chain hit, auto dodge). A key pressed meanwhile waits and plays when the time is up. Getting hit can still cut it. 0 = off; longer than the action = the whole action (game only)">Uninterruptible (ms)</label><input id="aLock" type="number" min="0" step="50"></div>
       <div class="row"><label for="aTd" title="The AI and FX Studio condition triggers start this action only while the target is between these distances (body centre to body centre, height included). Your own key presses ignore it">Trigger distance</label>
         <div class="pair"><input id="aTd" type="checkbox" aria-label="Use a trigger distance"> <input id="aTdMin" type="number" min="0" step="0.1" title="closest (m)" aria-label="Closest (m)"> – <input id="aTdMax" type="number" min="0" step="0.1" title="farthest (m), 0 = no limit" aria-label="Farthest (m), 0 = no limit"> m</div></div>
       <p class="note" id="aTdOut"></p>
@@ -662,7 +663,7 @@ function buildActs() {
     box.appendChild(d); });
   $('actOut').textContent = actions().length + ' actions';
   const t = timing(S.act); $('aFrames').value = t.frames; $('aFms').value = t.fms;
-  const as = aset(S.act); $('aCool').value = as ? +as.cooldown_ms || 0 : 0;
+  const as = aset(S.act); $('aCool').value = as ? +as.cooldown_ms || 0 : 0; $('aLock').value = as ? +as.uninterruptible_ms || 0 : 0;
   const td = tdOf(S.act); $('aTd').checked = td.enabled; $('aTdMin').value = td.min_m; $('aTdMax').value = td.max_m; $('aTdMin').disabled = $('aTdMax').disabled = !td.enabled; syncTd();
   buildConds(); syncInForms(); buildHold();
 }
@@ -708,6 +709,8 @@ function selAction(a) { S.act = a; const list = fxOf(a); S.sel = list.length ? l
 $('aFrames').onchange = function () { const v = Math.max(1, Math.round(+this.value || 1)); pushUndo(); (S.F.timing[S.act] || (S.F.timing[S.act] = {})).frames = v; changed(true); };
 $('aFms').onchange = function () { const v = Math.max(1, +this.value || TICK); pushUndo(); (S.F.timing[S.act] || (S.F.timing[S.act] = {})).frame_ms = v; changed(true); };
 $('aCool').onchange = function () { pushUndo(); aset(S.act, true).cooldown_ms = Math.max(0, +this.value || 0); changed(false); };
+// uninterruptible time (action_settings[a].uninterruptible_ms, Daniel 2026-11-29; game: realkits.js lockMs + combat.js actLocked)
+$('aLock').onchange = function () { pushUndo(); aset(S.act, true).uninterruptible_ms = Math.max(0, +this.value || 0); changed(false); };
 
 /* ---------------------------------------------------------------- trigger conditions (Daniel 2026-11-27)
    action_settings[a] {logic, conditions [{type, not, ...}]} = FX Studio's own data, read by the game (realkits.js realCond)
