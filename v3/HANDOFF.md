@@ -817,3 +817,18 @@ merge it.
   3D shows "Colour (right hand)" + "Colour (left hand)" when Hand = both ("Colour" otherwise).
 - Checked headless (Watch, hooded_blades v tough, both hands red / green): each sword's crescent in its own colour.
 
+## Rig Forge 3D: several moves (presets) on one action (2026-11-29)
+
+- Daniel: "update rig forge timeline to allow for multiple presets to be loaded onto the same action". His picks: chain
+  end to end, tweens between them so it flows, labelled blocks you can reorder / remove.
+- Done (rigforge3d.html only): library buttons **+ Add after** / **+ Add mirrored after** + **Blend** frames; timeline
+  row **Moves** (blocks, Earlier / Later / Remove move); `S.data.segs` saved in pb_rig3d; `segCut` / `segLayout` /
+  `segBlocks` re-lay from the action's own keys (absolute values, edits inside a move kept). README "Several moves on
+  one action".
+- Checked headless (ronin_copy on ual_swordsman.glb): Apply + 2 adds (one mirrored) -> 3 blocks with 6 f blends, 120 f;
+  Later swaps two blocks with identical poses at the same spot in each move; Remove closes the gap; Undo brings it back;
+  no page errors.
+- Picked by me (tell me if wrong): blend default 6 frames, seam ease Smooth, the game length grows at the action's ms a
+  frame; plain Apply keeps replacing everything (one block).
+- **Next:** Daniel's verdict in Rig Forge 3D.
+

@@ -116,6 +116,14 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 .strip button.here { opacity: 1; outline: 2px solid var(--accent); outline-offset: -1px; }
 .strip canvas { display: block; width: 44px; height: 52px; }
 .strip .lab { position: absolute; left: 2px; bottom: 0; font-family: var(--mono); font-size: 8.5px; color: var(--muted); }
+/* moves chained on one action (Daniel 2026-11-29): one labelled block per library move, blends between them */
+.segs { display: flex; gap: 2px; align-items: stretch; min-width: 0; overflow-x: auto; }
+.segs .empty { color: var(--muted); font-size: 12px; align-self: center; }
+.segs button.seg { flex: 1 1 0; min-width: 54px; padding: 3px 6px; text-align: left; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--accent-soft); }
+.segs button.seg .ms { color: var(--muted); font-family: var(--mono); font-size: 10px; margin-left: 4px; }
+.segs button.seg.here { box-shadow: inset 0 -3px 0 var(--key); }
+.segs button.seg[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.segs .blend { flex: 0 0 auto; align-self: center; font-family: var(--mono); font-size: 10px; color: var(--key); padding: 0 2px; }
 details.adv > summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 2px 0; }
 details.adv[open] > summary { margin-bottom: 6px; }
 #scrub { accent-color: var(--accent); }
@@ -193,6 +201,13 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <output id="frameOut">f0 / 0</output>
         <input id="scrub" type="range" class="grow" min="0" max="0" step="1" value="0" aria-label="Frame">
         <button id="tlKey" disabled title="K: key the selected pivot here">◆ Key</button>
+      </div>
+      <div class="tl-row">
+        <span class="readout" title="The library moves laid end to end on this action (Pose + move library: + Add after). Each move is a block; the ~ between two blocks is the tween that blends one into the next.">Moves</span>
+        <div class="segs grow" id="segs" aria-label="Moves on this action"><span class="empty">One action, one move: + Add after in the Pose + move library chains more.</span></div>
+        <button id="segLeft" disabled title="Play the picked move one place earlier (keeps the key changes you made inside each move)">◀ Earlier</button>
+        <button id="segRight" disabled title="Play the picked move one place later">Later ▶</button>
+        <button id="segDel" class="danger" disabled title="Take the picked move off this action; the moves after it close the gap">Remove move</button>
       </div>
       <div class="film" id="film" aria-label="Key poses"><span class="empty">Open a character to see its key poses.</span></div>
       <div class="tl-row" style="flex-wrap:wrap">
@@ -277,7 +292,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <div class="acts" id="libList" role="listbox" aria-label="Library"></div>
       <div class="row"><button id="libApply" class="primary" disabled>Apply</button><button id="libApplyM" disabled>Apply mirrored</button><button id="libPrevStop" hidden title="Stop the preview and show the action again (Esc)">Stop preview</button></div>
       <label class="check"><input type="checkbox" id="libPrevOn" checked> Preview on click (plays the move on the body without changing the action; ↑ ↓ step through the list, Enter = Apply)</label>
-      <label class="check"><input type="checkbox" id="libKeepLen" checked> Keep this action's length</label>
+      <label class="check"><input type="checkbox" id="libKeepLen" checked> Keep this action's length (Apply only)</label>
+      <div class="row"><button id="libAdd" disabled title="Put the selected move AFTER the moves already on this action (the action gets longer to fit it); a tween blends the last pose into the move">+ Add after</button><button id="libAddM" disabled title="+ Add after, mirrored left / right">+ Add mirrored after</button><label for="libBlend" class="readout">Blend</label><input type="number" id="libBlend" min="1" step="1" value="6" style="width:56px" title="Frames of tween between two chained moves"><span class="readout">f</span></div>
       <div class="row"><button id="libSavePose">+ Save pose</button><button id="libSaveMove">+ Save action as move</button><button id="libDel" class="danger" disabled>Delete</button></div>
       <div class="row"><button id="libExport">Export…</button><button id="libImport">Import…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
       <div class="row"><label for="libPackSel">Move pack</label><select id="libPackSel" class="grow" aria-label="Move pack" disabled><option value="">— connect the characters folder —</option></select><button id="libPackRen" title="Rename the selected move pack (display name only: the file is not touched, so Update V3 keeps working; saved in this browser; an empty name puts the default back)" disabled>Rename…</button></div>
@@ -544,7 +560,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 
   /* ---------------------------------------------------------------- state */
   function freshData() {
-    return {version: 2, fade: 8, edits: {}, len: {}, anchors: {}, xbones: [], attach: {}, placement: {scale: 1, height: 0, yaw: 0},
+    return {version: 2, fade: 8, edits: {}, segs: {}, len: {}, anchors: {}, xbones: [], attach: {}, placement: {scale: 1, height: 0, yaw: 0},
       limits: JSON.parse(JSON.stringify(HINGE_DEF))};
   }
   var S = {
@@ -1023,7 +1039,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     S.data = freshData();
     if (ext) {
       S.data.fade = ext.fade != null ? ext.fade : 8;
-      S.data.edits = ext.edits || {}; S.data.anchors = ext.anchors || {};
+      S.data.edits = ext.edits || {}; S.data.anchors = ext.anchors || {}; S.data.segs = ext.segs || {};
       S.data.xbones = ext.xbones || []; S.data.attach = ext.attach || {};
       S.data.placement = Object.assign(S.data.placement, ext.placement || {});
       if (ext.limits) S.data.limits = ext.limits;
@@ -2994,6 +3010,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var sig = S.clip && S.clips[S.clip] ? [S.clip, JSON.stringify(S.data.edits[S.clip] || null), JSON.stringify(S.data.placement),
       JSON.stringify(S.data.attach), S.data.xbones.length, S.root && S.root.uuid].join("|") : "";
     if (sig !== FILM.sig) { FILM.sig = sig; FILM.due = performance.now() + 200; }
+    if (typeof SEG === "object" && SEG) {
+    var ss = S.clip ? S.clip + "|" + frameCount(S.clips[S.clip] || lenBase(S.clip) || {duration: 0}) + "|" + JSON.stringify(segAll()[S.clip] || null) + "|" + SEG.sel : "";
+    if (ss !== SEG.sig) { SEG.sig = ss; segBuild(); }
+    if (S.frame !== SEG.frame) { SEG.frame = S.frame; segMark(); }
+    }
     var busy = RING || S.playing || tc.dragging || tcRot.dragging;
     if (FILM.due && !busy && performance.now() >= FILM.due) { FILM.due = 0; buildFilm(); }
     if (S.frame !== FILM.frame) { FILM.frame = S.frame; markFilm(); refSync(); }
@@ -3302,7 +3323,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var a = S.clip, b = $("actName").value.trim(); if (!a || b === a) return;
     if (!validName(b)) { status("Name: letters, digits and _ only, not used by another action.", true); $("actName").value = a; return; }
     S.order[S.order.indexOf(a)] = b;
-    [S.baseClips, S.clips, S.keyMode, S.data.edits, S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames].forEach(function (o) { if (o && a in o) { o[b] = o[a]; delete o[a]; } });
+    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames].forEach(function (o) { if (o && a in o) { o[b] = o[a]; delete o[a]; } });
     if (S.clips[b]) S.clips[b].name = b; if (S.baseClips[b]) S.baseClips[b].name = b;
     if (CF.fx) {
       ["timing", "action_settings"].forEach(function (k) { var o = CF.fx[k]; if (o && a in o) { o[b] = o[a]; delete o[a]; } });
@@ -3372,6 +3393,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (dup) {
       S.baseClips[nm] = lenBase(src).clone(); S.keyMode[nm] = !!S.keyMode[src];
       S.data.edits[nm] = JSON.parse(JSON.stringify(S.data.edits[src] || {}));
+      if (segAll()[src]) segAll()[nm] = JSON.parse(JSON.stringify(segAll()[src]));
     } else {
       /* a 0.5 s clip holding the pose you see now, as two key poses */
       setPlaying(false); setFrame(S.frame);
@@ -3402,7 +3424,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var n = S.clip; if (!n || S.order.length < 2) return;
     if (!window.confirm("Remove the action " + n + " (its clip" + (CF.fx ? " and its FX timing" : "") + ")? Its FX effects stay in the FX file.")) return;
     S.order.splice(S.order.indexOf(n), 1);
-    [S.baseClips, S.clips, S.keyMode, S.data.edits, S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames].forEach(function (o) { if (o) delete o[n]; });
+    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames].forEach(function (o) { if (o) delete o[n]; });
     if (CF.fx && CF.fx.timing && n in CF.fx.timing) { delete CF.fx.timing[n]; CF.dirty = true; }
     fillClipSelect(); setClip(S.order[0], 0); forgetUndo("Removed " + n);
   }
@@ -3908,6 +3930,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     Array.prototype.forEach.call($("libList").querySelectorAll("[role=option]"), function (r) { r.setAttribute("aria-selected", String(r.dataset.id === LIB.sel)); });
     var it = libFind(LIB.sel);
     $("libApply").disabled = $("libApplyM").disabled = !(it && S.root);
+    $("libAdd").disabled = $("libAddM").disabled = !(it && it.kind === "move" && S.root && S.clip);
     $("libDel").disabled = !(it && !it.stock);
   }
   function libId(it) { return (it.stock ? "s:" : "u:") + it.kind + ":" + it.name + "|" + it.cat; }
@@ -4005,6 +4028,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
     });
     S.data.edits[S.clip] = ed;
     if (S.keyMode[S.clip]) fitKeys(S.clip, N);                  /* the move's key poses fill the whole action */
+    var kf = clipKeyFrames(S.clip);                             /* the action is now this one move (one block) */
+    segAll()[S.clip] = {n: N, list: kf.length ? [{uid: segUid(), name: it.name + (mirror ? " (mirrored)" : ""), a: kf[0], b: kf[kf.length - 1]}] : []};
+    SEG.sel = null;
     afterKeys("Applied the move “" + it.name + "” to " + S.clip + ".");
     if (mirror) eachKeyPose(true, mirrorHere, "Applied “" + it.name + "” mirrored; mirrored");
     buildActs();
@@ -4012,6 +4038,170 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
   $("libApply").onclick = function () { libApply(false); };
   $("libApplyM").onclick = function () { libApply(true); };
+
+  /* ---------------------------------------------------------------- moves chained on one action (Daniel 2026-11-29)
+     "+ Add after" puts a library move after the moves already on the action instead of replacing them; the action
+     gets longer to fit (same ms a frame), and each seam is a tween of "Blend" frames (the last key of a move eases
+     smooth into the next move's first key). S.data.segs[action] = {n: frames when laid, list: [{uid, name, a, b}]}
+     = the blocks on the timeline (frames a..b; scaled when the action's frame count changes since). Earlier / Later /
+     Remove re-lay the blocks from the action's OWN keys in each block's range (absolute local values, so key
+     changes made inside a move are kept; keys sitting in a blend gap are dropped). Apply = one block again. Keys
+     already on an action with no blocks become a first block "Existing keys". Saved in pb_rig3d with the edits. */
+  var SEG = {sel: null, sig: "", frame: -1};
+  try { var lb0 = +localStorage.getItem("rf3d_seg_blend"); if (lb0 >= 1) $("libBlend").value = lb0; } catch (e) {}
+  $("libBlend").onchange = function () { var v = Math.max(1, Math.round(+this.value || 6)); this.value = v; try { localStorage.setItem("rf3d_seg_blend", String(v)); } catch (e) {} };
+  function segAll() { return S.data.segs || (S.data.segs = {}); }
+  function segUid() { return "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function segBlend() { return Math.max(1, Math.round(+$("libBlend").value || 6)); }
+  /* the blocks of action n in its current frames (the record is scaled if the action was re-framed since) */
+  function segsOf(n) {
+    var r = segAll()[n]; if (!r || !r.list || !r.list.length || !S.clips[n]) return [];
+    var N = frameCount(S.clips[n]), k = r.n ? N / r.n : 1;
+    return r.list.map(function (s) { return {uid: s.uid, name: s.name, a: Math.round(s.a * k), b: Math.round(s.b * k)}; });
+  }
+  /* base value lookups on one fixed base clip (lenBase clones on every call: too slow for a whole move pack clip) */
+  function segBaseQ(base, bn, f, out) {
+    var x = xDef(bn); if (x) return out.copy(xRestQ(x));
+    if (S.data.attach[bn]) return out.fromArray(S.data.attach[bn].quat);
+    var t = base && findTrack(base, bn + ".quaternion"); return t ? out.fromArray(t.createInterpolant().evaluate(f / FPS)) : out.copy(S.bones[bn].userData.restQ);
+  }
+  function segBaseP(base, bn, f, out) {
+    if (S.data.attach[bn]) return out.fromArray(S.data.attach[bn].pos);
+    var t = base && findTrack(base, bn + ".position"); return t ? out.fromArray(t.createInterpolant().evaluate(f / FPS)) : out.copy(S.bones[bn].userData.restP);
+  }
+  /* action n's keys on frames a..b as a move: {bone: {rot: [{t 0..1, q absolute, e, st, h}], pos: [...]}} */
+  function segCut(n, a, b) {
+    var ed = S.data.edits[n] || {}, L = Math.max(1, b - a), base = lenBase(n), keys = {};
+    Object.keys(ed).forEach(function (bn) {
+      if (!S.bones[bn]) return; var o = {};
+      (ed[bn].rot || []).forEach(function (k) {
+        if (k.f < a || k.f > b) return;
+        var q = segBaseQ(base, bn, k.f, new THREE.Quaternion()).multiply(new THREE.Quaternion().fromArray(k.q)).normalize();
+        (o.rot || (o.rot = [])).push({t: (k.f - a) / L, q: q.toArray(), e: k.e, st: k.st, h: k.h});
+      });
+      (ed[bn].pos || []).forEach(function (k) {
+        if (k.f < a || k.f > b) return;
+        var v = segBaseP(base, bn, k.f, new THREE.Vector3()).add(new THREE.Vector3().fromArray(k.v));
+        (o.pos || (o.pos = [])).push({t: (k.f - a) / L, v: v.toArray(), e: k.e, st: k.st, h: k.h});
+      });
+      if (o.rot || o.pos) keys[bn] = o;
+    });
+    return keys;
+  }
+  /* lay blocks [{uid, name, len (frames), keys (as segCut)}] end to end on action n, B frames of tween between */
+  function segLayout(n, blocks, B) {
+    var at = 0, list = [];
+    blocks.forEach(function (bk, i) { if (i) at += B; list.push({uid: bk.uid, name: bk.name, a: at, b: at + bk.len}); at += bk.len; });
+    var N = Math.max(2, at), old = frameCount(S.clips[n]);
+    if (N !== old) {                                             /* longer / shorter, same ms a frame in the game */
+      var msF = gameMs(n) / Math.max(1, old);
+      S.data.len[n] = N; meta().frames[n] = N; meta().timing[n] = Math.round(N * msF);
+    }
+    var base = lenBase(n), ed = {};
+    blocks.forEach(function (bk, i) {
+      var A = list[i].a, L = bk.len, seam = i < blocks.length - 1;
+      Object.keys(bk.keys).forEach(function (bn) {
+        if (!S.bones[bn]) return;
+        ["rot", "pos"].forEach(function (kind) {
+          var src = bk.keys[bn][kind]; if (!src || !src.length) return;
+          var at2 = {}, last = -1;
+          src.forEach(function (k) {
+            var f = A + Math.max(0, Math.min(L, Math.round(k.t * L))), x = {f: f};
+            if (kind === "rot") x.q = segBaseQ(base, bn, f, new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().fromArray(k.q)).normalize().toArray();
+            else x.v = new THREE.Vector3().fromArray(k.v).sub(segBaseP(base, bn, f, new THREE.Vector3())).toArray();
+            if (k.e) x.e = k.e; if (k.st) x.st = k.st; if (k.h) x.h = k.h;
+            at2[f] = x; if (f > last) last = f;
+          });
+          if (seam && at2[last]) { at2[last].e = "smooth"; delete at2[last].st; delete at2[last].h; }   /* flows into the next move */
+          var o = ed[bn] || (ed[bn] = {}), cur = {};
+          (o[kind] || []).forEach(function (x) { cur[x.f] = x; });
+          Object.keys(at2).forEach(function (f) { cur[f] = at2[f]; });
+          o[kind] = Object.keys(cur).map(Number).sort(function (p, q) { return p - q; }).map(function (f) { return cur[f]; });
+        });
+      });
+    });
+    S.data.edits[n] = ed;
+    segAll()[n] = {n: N, list: list};
+    return list;
+  }
+  /* the action's current blocks, each with its keys cut out (no blocks yet: its keys = one block "Existing keys") */
+  function segBlocks(n) {
+    var segs = segsOf(n);
+    if (!segs.length) {
+      var kf = clipKeyFrames(n); if (!kf.length) return [];
+      segs = [{uid: segUid(), name: "Existing keys", a: S.keyMode[n] ? 0 : kf[0], b: S.keyMode[n] ? frameCount(S.clips[n]) : kf[kf.length - 1]}];
+    }
+    return segs.map(function (s) { return {uid: s.uid, name: s.name, len: Math.max(1, s.b - s.a), keys: segCut(n, s.a, s.b)}; });
+  }
+  /* the blend gap the action already uses (so re-laying keeps it), else the Blend box */
+  function segGap(n) { var s = segsOf(n); return s.length > 1 ? Math.max(1, s[1].a - s[0].b) : segBlend(); }
+  function libAdd(mirror) {
+    var it = libFind(LIB.sel); if (!it || it.kind !== "move" || !S.root || !S.clip) return;
+    libPreviewEnd(true);
+    var mv = it.stock ? stockMove(it) : it; if (!mv) return;
+    setPlaying(false);
+    var n = S.clip, blocks = segBlocks(n), B = segBlend(), uid = segUid();
+    if (blocks.length && blocks.every(function (b) { return !Object.keys(b.keys).length; })) blocks = [];
+    blocks.push({uid: uid, name: it.name + (mirror ? " (mirrored)" : ""), len: Math.max(2, Math.round(mv.ms / 1000 * FPS)), keys: mv.keys});
+    var undoLen = S.undo.length; pushUndo();
+    var list = segLayout(n, blocks, B), me = list[list.length - 1];
+    rebake(n, false); SEG.sel = uid;
+    if (mirror) {                                                /* mirror only the new move's key poses */
+      var keep = S.board;
+      poseFrames().filter(function (f) { return f >= me.a && f <= me.b; }).forEach(function (f) { setFrame(f); mirrorHere(); });
+      S.board = keep; boardOut();
+      while (S.undo.length > undoLen + 1) S.undo.pop();          /* one undo step */
+    }
+    afterKeys("Added the move “" + it.name + "”" + (mirror ? " mirrored" : "") + " after " + (list.length - 1) + " move" + (list.length === 2 ? "" : "s") +
+      " on " + n + " (f" + me.a + "-" + me.b + ", " + (list.length > 1 ? B + " f blend before it" : "first move") + "; " + frameCount(S.clips[n]) + " frames now).");
+    buildActs(); segBuild();
+    setFrame(list.length > 1 ? Math.max(0, list[list.length - 2].a) : 0); setPlaying(true);
+  }
+  $("libAdd").onclick = function () { libAdd(false); };
+  $("libAddM").onclick = function () { libAdd(true); };
+  function segPicked() { var r = -1; segsOf(S.clip).forEach(function (s, i) { if (s.uid === SEG.sel) r = i; }); return r; }
+  function segReorder(fn, what) {
+    var n = S.clip; if (!n) return;
+    var blocks = segBlocks(n), i = segPicked(); if (i < 0) return;
+    var B = segGap(n), out = fn(blocks, i); if (!out) return;
+    setPlaying(false); pushUndo();
+    if (!out.length) { S.data.edits[n] = {}; delete segAll()[n]; SEG.sel = null; }
+    else segLayout(n, out, B);
+    afterKeys(what); buildActs(); segBuild();
+    var s = segsOf(n).filter(function (x) { return x.uid === SEG.sel; })[0]; setFrame(s ? s.a : 0);
+  }
+  $("segLeft").onclick = function () { segReorder(function (b, i) { if (!i) return null; var t = b[i]; b[i] = b[i - 1]; b[i - 1] = t; return b; }, "Moved the move one place earlier."); };
+  $("segRight").onclick = function () { segReorder(function (b, i) { if (i >= b.length - 1) return null; var t = b[i]; b[i] = b[i + 1]; b[i + 1] = t; return b; }, "Moved the move one place later."); };
+  $("segDel").onclick = function () {
+    var i = segPicked(), s = segsOf(S.clip)[i]; if (!s) return;
+    if (!window.confirm("Take the move “" + s.name + "” (f" + s.a + "-" + s.b + ") off " + S.clip + "? The moves after it close the gap (undo-able).")) return;
+    segReorder(function (b, j) { var nm = b[j].name; b.splice(j, 1); SEG.sel = b[Math.min(j, b.length - 1)] ? b[Math.min(j, b.length - 1)].uid : null; return b; }, "Removed “" + s.name + "” from " + S.clip + ".");
+  };
+  function segBuild() {
+    var box = $("segs"), segs = S.root && S.clip ? segsOf(S.clip) : [];
+    if (SEG.sel && !segs.some(function (s) { return s.uid === SEG.sel; })) SEG.sel = null;
+    box.innerHTML = "";
+    if (!segs.length) box.appendChild(mk("span", "empty", "One action, one move: + Add after in the Pose + move library chains more."));
+    segs.forEach(function (s, i) {
+      if (i) { var g = mk("span", "blend", "~" + Math.max(0, s.a - segs[i - 1].b)); g.title = "Tween of " + Math.max(0, s.a - segs[i - 1].b) + " frames blending the two moves"; box.appendChild(g); }
+      var b = mk("button", "seg"); b.type = "button"; b.dataset.uid = s.uid; b.style.flexGrow = String(Math.max(1, s.b - s.a));
+      b.setAttribute("aria-pressed", String(s.uid === SEG.sel));
+      b.title = (i + 1) + ". " + s.name + " · f" + s.a + "-" + s.b + " (" + (s.b - s.a) + " frames): click to pick it and go to its start";
+      b.appendChild(document.createTextNode((i + 1) + ". " + s.name)); b.appendChild(mk("span", "ms", "f" + s.a + "-" + s.b));
+      b.onclick = function () { SEG.sel = s.uid === SEG.sel ? null : s.uid; setPlaying(false); setFrame(s.a); segBuild(); };
+      box.appendChild(b);
+    });
+    var i = segPicked();
+    $("segLeft").disabled = !(i > 0); $("segRight").disabled = !(i >= 0 && i < segs.length - 1); $("segDel").disabled = i < 0;
+    segMark();
+  }
+  function segMark() {
+    var f = S.frame;
+    Array.prototype.forEach.call($("segs").querySelectorAll(".seg"), function (b) {
+      var s = segsOf(S.clip).filter(function (x) { return x.uid === b.dataset.uid; })[0];
+      b.classList.toggle("here", !!s && f >= s.a && f <= s.b);
+    });
+  }
   $("libDel").onclick = function () {
     var it = libFind(LIB.sel); if (!it || it.stock) return;
     if (!window.confirm("Delete “" + it.name + "” from the library?")) return;
