@@ -270,7 +270,12 @@ class Source:
         for cr in (False, True):
             for cc in (False, True):
                 W, P = fk(self.parents, conj(self.q0, cr, cc, self.parents), self.p0)
-                scores.append((self._bend(P), cr, cc))
+                up = P[self.ix["head"]][2] - (P[self.ix["foot_l"]][2] + P[self.ix["foot_r"]][2]) / 2
+                scores.append((self._bend(P), cr, cc, up))
+        # a mirrored variant can be just as straight (bend ties within a degree, e.g. the UE5 reader's raw quats):
+        # then the one standing upright in Unreal's Z-up wins
+        best = min(sc[0] for sc in scores)
+        scores = [(sc[0] if sc[0] < best + 1.0 and sc[3] > 0 else sc[0] + 1.0, sc[1], sc[2]) for sc in scores]
         scores.sort()
         self.bend, self.conj_root, self.conj_child = scores[0]
         # the root's turn rarely matters (a still root bone); the margin that counts is the child bones' variant
@@ -432,16 +437,28 @@ def content_root(pack):
             parts = os.path.relpath(d, pack).replace("\\", "/").split("/")
             low = [x.lower() for x in parts]
             if "animations" in low:                     # <root>/<Pack>/Animations/... -> <root>
-                return os.path.normpath(os.path.join(pack, *parts[:max(0, low.index("animations") - 1)]))
+                i = low.index("animations")
+                if i == 0:                              # the <Pack> folder itself was given
+                    return os.path.dirname(pack)
+                return os.path.normpath(os.path.join(pack, *parts[:i - 1]))
     return os.path.dirname(pack)
 
 
 def convert(pack, out, game=UMODEL_GAME, umodel=None):
-    exe = find_umodel(umodel)
     root = content_root(pack)
     files = sorted(glob.glob(os.path.join(os.path.abspath(pack), "**", "*.uasset"), recursive=True))
     files = [f for f in files if not re.search(r"[\\/](demo|maps|materials|textures)[\\/]", f, re.I)]
     os.makedirs(out, exist_ok=True)
+    import ue5_asset
+    if ue5_asset.is_ue5_pack(files):                    # UE5 editor packages: UModel cannot read them
+        print("UE5 packages: built-in reader (ue5_asset.py), root %s, %d packages -> %s" % (root, len(files), out))
+        bad = ue5_asset.export_pack(root, files, out)
+        for f, why in bad[:20]:
+            print("  FAILED", os.path.relpath(f, pack), why[0][:160])
+        psa = glob.glob(os.path.join(out, "**", "*.psa"), recursive=True)
+        print("convert: %d .psa files, %d packages failed" % (len(psa), len(bad)))
+        return psa
+    exe = find_umodel(umodel)
     print("umodel %s, -game=%s, root %s, %d packages -> %s" % (exe, game, root, len(files), out))
     t0, bad = time.time(), []
     for i, f in enumerate(files):
@@ -481,6 +498,7 @@ def build(psa_dir, name, everything=False, keep_rx=None, check=False, limit=None
     files = sorted(glob.glob(os.path.join(psa_dir, "**", "*.psa"), recursive=True), key=str.lower)
     print("build: %d .psa files, %d rest skeletons (.psk)" % (len(files), len(psks)))
     srcs, clips, meta, cats, dropped, bad = {}, {}, {}, {}, {}, []
+    dupes = 0
     t0 = time.time()
     worst_all = 0.0
     for fi, f in enumerate(files):
@@ -512,7 +530,10 @@ def build(psa_dir, name, everything=False, keep_rx=None, check=False, limit=None
                 continue
             cid = clip_id(parts)
             if cid in clips:
-                cid = cid + "_%d" % fi
+                # the same clip in another Sequence<N>/ folder (Dual Sword: Sequence2 = the same moves on UE5 Manny);
+                # files are sorted, so the first folder's copy is kept
+                dupes += 1
+                continue
             times, poses, worst = tg.retarget(src, s["q"], s["p"], s["rate"], check)
             worst_all = max(worst_all, worst)
             clips[cid] = kr.reduce(tg.rig, times, poses)
@@ -530,6 +551,8 @@ def build(psa_dir, name, everything=False, keep_rx=None, check=False, limit=None
         print("  ... %d more skipped" % (len(bad) - 20))
     print("kept:    " + ", ".join("%s %d" % kv for kv in sorted(cats.items())))
     print("dropped: " + (", ".join("%s %d" % kv for kv in sorted(dropped.items())) or "none"))
+    if dupes:
+        print("same clip in another Sequence folder (kept the first): %d" % dupes)
     if check:
         print("check: worst limb / spine direction gap %.2f deg" % worst_all)
     if not clips:
