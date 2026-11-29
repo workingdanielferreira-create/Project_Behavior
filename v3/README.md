@@ -835,6 +835,10 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
 - `hits`: enemies the band sweeps through (its swept quads, the enemy body radius) take `damage` / `knockback`
   (`kb_dir` swing = along the swing, line, facing, auto), once per enemy per run of the action; a defended hit (dodge,
   parry, blink) can still land later in the swing. Through the same `onHit` as every FX (fxlive.js `fxHit`, melee).
+  Re-tick (Daniel 2026-11-29): `rehit_ms` > 0 = the same enemy can be hit again once that long has passed since the
+  band's last hit on it (while it keeps sweeping through it); `rehit_stroke` = each new stroke (crescent; with hand
+  both, each hand's own) can hit every enemy once more. `Runner.swHit` = Map enemy -> {t last hit ms, k stroke id}.
+  Both off (defaults 0 / false) = once per run, as before.
 
 **FX Studio 3D preset picker (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are
 in there, and allow categories to be collapsable").** "+ Add from preset…" is now a pop-out panel: only presets whose

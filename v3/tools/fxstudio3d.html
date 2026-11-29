@@ -1106,10 +1106,12 @@ const SWINGF = [
   {l: 'Opacity (%)', p: 'alpha_pct', t: 'rng', min: 0, max: 100, show: swOn},
   {l: 'Glows', p: 'glow', t: 'chk', show: swOn, h: 'Additive (lights up what is behind) instead of flat cel'},
   {l: 'Damage', t: 'h', show: swOn},
-  {l: 'It hits', p: 'hits', t: 'chk', s: true, show: swOn, h: 'Enemies the crescent sweeps through take damage, once each per run of the action'},
+  {l: 'It hits', p: 'hits', t: 'chk', s: true, show: swOn, h: 'Enemies the crescent sweeps through take damage, once each per run of the action (unless re-hit is set below)'},
   {l: 'Damage', p: 'damage', t: 'num', step: 1, min: 0, show: swHit},
   {l: 'Knockback', p: 'knockback', t: 'num', step: 1, min: 0, show: swHit},
-  {l: 'Knocked', p: 'kb_dir', t: 'sel', o: [['swing', 'along the swing'], ['line', 'away from the fighter'], ['facing', 'the way the fighter faces'], ['auto', 'game default']], show: swHit}
+  {l: 'Knocked', p: 'kb_dir', t: 'sel', o: [['swing', 'along the swing'], ['line', 'away from the fighter'], ['facing', 'the way the fighter faces'], ['auto', 'game default']], show: swHit},
+  {l: 'Re-hit every (ms)', p: 'rehit_ms', t: 'num', step: 10, min: 0, show: swHit, h: 'The same enemy can be hit again once this long has passed since its last hit, while the crescent keeps sweeping through it. 0 = once'},
+  {l: 'Each new stroke hits again', p: 'rehit_stroke', t: 'chk', show: swHit, h: 'Every new crescent (the blade slows below the slash speed, then swings again) can hit each enemy once more'}
 ];
 // Blade hop chain (action_settings[a].hop, bladehop3d.js; same keys as FX Studio's HOP_DEFAULTS)
 const HOP_DEF3 = {enabled: false, source: 'mix', field_pick: 'nearest', max_throws: 0, speed: 26, damage: 2, knockback: 4, spread_deg: 35, laser_trail: 14, after: 'hang',

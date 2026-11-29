@@ -418,7 +418,7 @@ const UPV = new THREE.Vector3(0, 1, 0);
         onHit(enemyRef, damage, knockback, inst), onHitstop(ticks), onShake(px)} */
 function Runner(o) {
   this.o = o; this.by = byAction(o.fx); this.lanes = []; this.cards = []; this.toons = []; this.auras = []; this.ctx = null; this.cur = null;
-  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null; this.cbl = []; this.tickN = 0; this.swS = {}; this.swStrokes = []; this.swPool = []; this.swT = 0; this.swKey = null; this.swHit = new Set();
+  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null; this.cbl = []; this.tickN = 0; this.swS = {}; this.swStrokes = []; this.swPool = []; this.swT = 0; this.swKey = null; this.swHit = new Map();
   const F = o.fx || {}, pal = o.palette || {}, rgb = h => FXK.hexRgb(h || '#ffffff', [255, 255, 255]), sp = F.space || {};
   this.lut = FXK.buildLut([rgb(pal.body), rgb(pal.accent)]);
   this.lib = {entry_sets: F.entry_sets || [], paths: F.paths || []};
@@ -716,16 +716,19 @@ Runner.prototype.blade3Orphans = function () {
    at >= spd_max (smooth), so a faster swing = a thicker crescent. Drawn from lag_ms behind the blade for trail_ms,
    tapering to its tail (eblade3d.js SwingStroke: white-hot cutting edge core_pct, colour, darker inner band shade_pct,
    alpha_pct, glow). hits: enemies the band sweeps through take damage / knockback (kb_dir swing = along the swing,
-   line / facing / auto), once per enemy per action run; a defended hit (dodge, parry, blink) can land later. */
+   line / facing / auto), once per enemy per action run; a defended hit (dodge, parry, blink) can land later.
+   Re-tick (Daniel 2026-11-29): rehit_ms > 0 = the band can hit the same enemy again once that long has passed since its
+   last hit on it (while it keeps sweeping through them); rehit_stroke = each new stroke (crescent) can hit everyone once
+   more. Both off (0 / false) = once per run, as before. */
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
-  hits: false, damage: 6, knockback: 6, kb_dir: 'swing'};
+  hits: false, damage: 6, knockback: 6, kb_dir: 'swing', rehit_ms: 0, rehit_stroke: false};
 const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick = a blink, not a swing
 const SWING_HANDS = ['R', 'L', 'both'], SWING_KB = ['swing', 'line', 'facing', 'auto'];
 function swingCfg(s) {
   s = s || {}; const c = {};
   for (const k in SWING_DEFAULTS) { const d = SWING_DEFAULTS[k], v = s[k] === undefined ? d : s[k]; c[k] = typeof d === 'number' ? num(v, d) : v; }
-  c.on = !!c.on; c.hits = !!c.hits; c.glow = !!c.glow;
+  c.on = !!c.on; c.hits = !!c.hits; c.glow = !!c.glow; c.rehit_stroke = !!c.rehit_stroke; c.rehit_ms = Math.max(0, c.rehit_ms);
   if (SWING_HANDS.indexOf(c.hand) < 0) c.hand = 'R'; if (SWING_KB.indexOf(c.kb_dir) < 0) c.kb_dir = 'swing';
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
   c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
@@ -766,7 +769,7 @@ Runner.prototype.swingStep = function (ctx) {
   const TK = FXK.TICK_MS, now = (this.swT += TK), a = ctx.action;
   const as = a && this.o.fx && this.o.fx.action_settings ? this.o.fx.action_settings[a.name] : null;
   const c = as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null;
-  if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Set(); }   // a new run of the action: everyone can be hit again
+  if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); }   // a new run of the action: everyone can be hit again (ref -> {t, k} = last hit time / stroke)
   const fr = num(ctx.frame, 0), live = !!c && !a.freeze && fr >= c.start_frame && (c.end_frame < 0 || fr <= c.end_frame);
   for (const side of ['R', 'L']) {
     const st = this.swS[side] || (this.swS[side] = {cur: null, prev: null, seg: {H: new THREE.Vector3(), D: new THREE.Vector3(), L: 0}});
@@ -785,7 +788,7 @@ Runner.prototype.swingStep = function (ctx) {
     const N = new THREE.Vector3().crossVectors(seg.D, vel); if (N.lengthSq() < 1e-10) N.set(0, 1, 0); N.normalize();
     const add = [];
     if (!st.cur) {   // a new stroke starts at where the blade was last tick
-      st.cur = {s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: this.swPool.pop() || new EB.SwingStroke(this.o.scene)}; st.cur.mesh.setVisible(!!this.ctx); this.swStrokes.push(st.cur);
+      st.cur = {id: (this.swId = (this.swId || 0) + 1), s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: this.swPool.pop() || new EB.SwingStroke(this.o.scene)}; st.cur.mesh.setVisible(!!this.ctx); this.swStrokes.push(st.cur);
       const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone()}; st.cur.s.push(q0); add.push(q0);
     } else st.cur.c = c;
     // sub-steps: a round arc even when the blade turns far in one tick
@@ -794,7 +797,7 @@ Runner.prototype.swingStep = function (ctx) {
       const f = i / n, q = {t: now - TK * (1 - f), H: P.H.clone().lerp(seg.H, f), D: P.D.clone().lerp(seg.D, f).normalize(), L: P.L + (seg.L - P.L) * f, w, N: N.clone()};
       st.cur.s.push(q); add.push(q);
     }
-    if (c.hits && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, st.cur.s, add.length, vel);
+    if (c.hits && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, st.cur, add.length, vel, now);
   }
   // age, draw, drop
   const keep = [];
@@ -820,13 +823,14 @@ Runner.prototype.swingRgb = function (c, side) {
   return FXK.hexRgb(h, [255, 255, 255]);
 };
 // hits of the band swept since last tick (the last m samples of the stroke + the one before them)
-Runner.prototype.swingHits = function (ctx, c, S, m, vel) {
-  const first = Math.max(1, S.length - m), O = new THREE.Vector3(), I = new THREE.Vector3(), O2 = new THREE.Vector3(), I2 = new THREE.Vector3(), Pp = new THREE.Vector3();
+Runner.prototype.swingHits = function (ctx, c, K, m, vel, now) {
+  const S = K.s, first = Math.max(1, S.length - m), O = new THREE.Vector3(), I = new THREE.Vector3(), O2 = new THREE.Vector3(), I2 = new THREE.Vector3(), Pp = new THREE.Vector3();
   const inst = this.swInst || (this.swInst = {fx: {prim: 'sprite', name: 'Swing slash', tag: 'blade', motion: {kind: 'attached'}, params: {}, battle: {}}});
   inst.fx.battle = {deals_damage: true, damage: c.damage, knockback: c.knockback, pierce: true, rehit_ticks: 0, armed: 1};
   inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: c.kb_dir === 'swing' ? 'travel' : c.kb_dir});
   for (const e of ctx.enemies) {
-    if (this.swHit.has(e.ref)) continue;
+    const last = this.swHit.get(e.ref);
+    if (last && !(c.rehit_ms > 0 && now - last.t >= c.rehit_ms) && !(c.rehit_stroke && last.k !== K.id)) continue;
     const rr = (e.r || 0.4) + 0.08; let hit = false;
     for (let i = first; i < S.length && !hit; i++) {
       swingBand(c, S[i - 1], 1, O, I); swingBand(c, S[i], 1, O2, I2);
@@ -840,7 +844,7 @@ Runner.prototype.swingHits = function (ctx, c, S, m, vel) {
     try { this.host.onHit(inst, c.damage, 1, 0, c.knockback); } catch (err) { console.error('fx3d swing hit', err); }
     this._ebDir = null; this.curEnemy = null;
     if (this.defended > 0 && !this.landed) continue;   // defended: it may still land later in the swing
-    this.swHit.add(e.ref);
+    this.swHit.set(e.ref, {t: now, k: K.id});
   }
 };
 /* Ethereal blade swarms (eblade3d.js): the first instance of a swarm effect in an action lane opens ONE 3D swarm (an
