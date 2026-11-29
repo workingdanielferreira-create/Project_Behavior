@@ -208,8 +208,6 @@ UE pack importer (Daniel 2026-11-29: Google Drive RAR "Dual Sword Animation Pack
 + a demo map, no FBX; "create scripted solution to convert files to correct format then import"). His picks: UModel /
 UE Viewer as converter, one pack per source ("Dual_Sword"), combat clips only. Done: `v3/tools/ue_pack.py` +
 `Import UE Pack.bat` (README "Unreal animation packs"), Rig Forge 3D lists `characters/ual_swordsman/packs/*.glb`.
-Runs on Daniel's PC (needs umodel.exe; this container has none). That RAR came via psdly.com, not Fab: the converted
-pack is NOT committed by Claude; a pack Daniel holds a licence for can be.
 Move classes (Daniel 2026-11-23): he likes the body's attack_normal / attack_normal_2 / attack_special / ultimate
 (Quaternius UAL2 mocap: urgency, decisiveness, fluidity) and wants many more at that level in classes Aggressive,
 Stylish, Defensive, Counter. Free capture is exhausted (UAL2 Standard's sword clips are all already used; UAL PRO is
