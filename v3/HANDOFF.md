@@ -709,3 +709,24 @@ merge it.
   ignores the 2D blade's own motion / anchor (it opens at the caster / target by formation).
 - **Next:** Daniel's verdict in FX Studio 3D (add a preset to an action) and in game; which character gets which swarm.
 
+## Blade hop in 3D (2026-11-29)
+
+- Daniel: "implement the blade hop feature to v3d". His picks: both kinds of blades are hop beacons (FX Studio blade
+  effects with Blade hop on + 3D swarm blades with a new "Hop beacons" switch); the chain throws real 3D blades; landing
+  at the blade's real 3D spot (planted = beside it on the ground, in the air = mid-air); move3d gets a "blinks onto a hop
+  blade" start.
+- Done: `v3/js/bladehop3d.js` (beacons, picks, the chain, vanish / land, finisher), eblade3d.js `HopBlade` + `Swarm.beacons`
+  + `eb_hop`, fx3d.js `Runner.hopBeacons` / `addHopBlade` + movePlan `start_mode: 'blade'` / `blade_pick`, fighter.js
+  (action loops while the chain runs, `hopTick`), realkits.js (`def.hop`, `k.defOf`, hop conditions read the new beacons),
+  fxlive.js mv3Start, index.html, FX Studio 3D section "Blade hop chain" + "Hop beacons" + the start option. README
+  "Blade hop in 3D".
+- Checked headless (Playwright + SwiftShader, Watch hooded_blades v tough): Sword Graveyard plants 16 hop blades, the
+  attack_special_2 chain throws them as 3D blades (hits land), blinks and lands behind the target on the next blade, all
+  three sources (blink / recall / ground) run, the chain ends and switch_out plays; planted swarm blades (Sky Gate Rain
+  with Hop beacons on) are field blades the chain throws; a move3d blade start lands exactly on the blade; conditions
+  true; FX Studio 3D loads, the new forms render; no page errors.
+- Picked by me (tell me if wrong): a hit on the fighter still cuts the chain like any action (no armour added); the
+  thrown blade uses the field blade's own shape / size / colour (2D blades thrown as lances); laser_trail = trail points
+  as in 2D (at Hooded Blades' speed 22 / trail 30 the trail is long, ~40 m); a fighter landing mid-air falls with gravity.
+- **Next:** Daniel's verdict in game (throw speed / trail length in 3D, whether the chain should have armour).
+

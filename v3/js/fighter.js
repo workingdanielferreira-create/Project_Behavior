@@ -14,7 +14,7 @@ function updFighter(f){
   if(!f.on||f.ko)return;const e=enemyOf(f);
   // own speed (conditions self / target_speed_*): ~0.1 s average, blinks / snaps > 60 2D px a tick ignored
   {const L=f.lpos,v=L?Math.hypot(f.x-L[0],f.y-L[1],f.z-L[2])/DT:0;if(L&&v*DT<=60*PX2D)f.spd+=(v-f.spd)*.25;f.lpos=[f.x,f.y,f.z];}
-  if(f.gone>0)f.gone--;if(f.iframe>0)f.iframe--;if(f.parry>0)f.parry--;if(f.block>0)f.block--;
+  hopTick(f);if(f.gone>0)f.gone--;if(f.iframe>0)f.iframe--;if(f.parry>0)f.parry--;if(f.block>0)f.block--;
   const started=f.startedNow||0;f.startedNow=0;const ended=f.justEnded;f.justEnded=false;
   const human=f.side===0&&level!=='watch';const handson=(f.side===0&&level==='handson')||!!e.phantom;   // no dummies: only your inputs
   if(!handson&&f.k.rhythm!==false)think(f,e,started,ended);
@@ -40,7 +40,8 @@ function updFighter(f){
     if(a.def.lunge&&!a.def.move3d)while(a.li<a.def.lunge.length&&a.def.lunge[a.li][0]<=tms){const L=a.def.lunge[a.li++];const d=Math.hypot(e.x-f.x,e.y-f.y);const want=Math.min(L[1],Math.max(0,d-f.k.reach*.55));if(want>15){const ang=Math.atan2(e.y-f.y,e.x-f.x);f.snapCd=0;snapTo(f,f.x+Math.cos(ang)*want,f.y+Math.sin(ang)*want,false,true,e.z);}}
     while(a.fi<a.def.fx.length&&a.def.fx[a.fi][0]<=tms){const F=a.def.fx[a.fi++];runFx(f,F[1],F[2]);if(!f.act)break;}
     if(f.act===a&&a.def.hits)while(a.hi<a.def.hits.length&&a.def.hits[a.hi][0]<=tms){const h=a.def.hits[a.hi++];if(training&&f.side===0&&h[3]>0)trainDummies().forEach(t=>hitResolve(f,t,h));else hitResolve(f,e,h);if(!f.act)break;}
-    if(f.act===a){if(a.hold)holdStep(f,a);else{a.t++;if(a.t*TICK>=a.def.dur){endAct(f);}}}}   // hold.js: charge / loop / repeat
+    if(f.act===a){if(a.hold)holdStep(f,a);else{a.t++;const hs=a.def.hop?hopStep(f,a):0;   // bladehop3d.js: 1 = the Blade hop chain runs (the action loops), 2 = it just ended
+      if(hs===2)hopFinish(f,a);else if(a.t*TICK>=a.def.dur){if(hs===1)a.t=0;else endAct(f);}}}}   // hold.js: charge / loop / repeat
   // movement: drift & snap, intent-driven
   const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0;
   let mx=0,my=0,drift=0,lv=1;

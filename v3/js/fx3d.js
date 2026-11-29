@@ -77,11 +77,11 @@ const TOON_NUMS = ['toon_bands', 'toon_core_pct', 'toon_shade_pct', 'toon_ink_m'
   'laser_width_pct', 'beam_bulb_pct', 'beam_flare_pct', 'beam_wobble_pct', 'beam_width_pct', 'impact_shell_pct', 'impact_spikes', 'impact_spike_pct',
   'chunk_spread_pct', 'chunk_size_pct', 'strike_glow_pct', 'strike_spin_deg', 'blade_thick_pct'];
 const MOVE_PATHS = ['none', 'line', 'leap', 'arc', 'zigzag', 'flank', 'hit_retreat'];
-const START_MODES = ['stay', 'blink', 'dash'];
+const START_MODES = ['stay', 'blink', 'dash', 'blade'];   // blade = blinks onto one of its own hop blades (bladehop3d.js)
 const MOVE_EASES = ['inout', 'linear', 'in', 'out'];
 const MOVE_DEFAULTS = {enabled: false, start_mode: 'stay', start_dist_m: 2.5, start_angle_deg: 0, start_height_m: 0, start_ms: 120,
   path: 'line', from_frame: 0, to_frame: -1, end_dist_m: 0.9, end_angle_deg: 0, end_height_m: 0, arc_m: 1.5, side: 'left', zigs: 3,
-  ease: 'inout', face: 'target'};
+  ease: 'inout', face: 'target', blade_pick: 'newest'};   // blade_pick: start_mode blade (newest / behind / nearest)
 
 function num(v, d) { v = +v; return isFinite(v) ? v : d; }
 // An effect's 3D block with every field filled (the file keeps only what was set).
@@ -2523,6 +2523,43 @@ Runner.prototype.worldFx = function () {
   return out;
 };
 
+/* Blade hop beacons (bladehop3d.js, Daniel 2026-11-29): the FX Studio blade effects with Blade hop on (FXK.hopIsBeacon) in
+   world space, plus every swarm / thrown blade that is one (eblade3d.js beacons). Entry: {kind, field, planted, launched,
+   seq, at (blade middle, m), feet (where a fighter lands), hilt, dir, shape, size, rgb, arriveMode, consume()}.
+   field = not thrown by a chain and planted or standing still (fully appeared), as laser/bladehop.py is_field. */
+Runner.prototype.hopBeacons = function () {
+  const out = [], xf = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false};
+  if (!this.ctx || !FXK.hopIsBeacon) return out;
+  for (const l of this.lanes) {
+    this.cur = l;
+    for (const inst of l.player.insts) {
+      try {
+        if (!FXK.hopIsBeacon(inst)) continue;
+        this.initInst(l, inst); if (inst._s3 === 'swarm') continue;
+        this.xform(l, inst, xf); this.axes(l, xf);
+        const P = inst.fx.params || {}, planted = !!(inst.lodge && inst.lodge.g), sp = FXK.hopSpot(inst);
+        const at = this.w3(inst, xf, inst.x, inst.y, 0, new THREE.Vector3()), S = this.w3(inst, xf, sp[0], sp[1], 0, new THREE.Vector3());
+        const still = Math.hypot(+inst.vx || 0, +inst.vy || 0) < 0.5, appeared = (P.spawn_style || 'none') === 'none' || !(+P.spawn_ms > 0) || inst.age * FXK.TICK_MS >= +P.spawn_ms;   // fxkit.js bladeSpawnU >= 1
+        const field = !inst.hopTh && !inst.hopRc && (planted || (still && appeared));
+        const gy = num(l.groundY, 0), feet = planted ? S.clone().setY(gy) : S.clone().setY(Math.max(gy, S.y - 0.9));
+        const dir = at.clone().sub(S); if (dir.lengthSq() < 1e-8) dir.set(0, -1, 0); dir.normalize();
+        const len = Math.max(0.4, (+P.radius || 2) * 2 * (+P.stretch || 4) * U);
+        out.push({kind: 'fx', inst, field, planted, launched: !!inst.hopL, seq: inst.hopL ? inst.hopLt : -inst.age, at: S.clone().lerp(at, 0.5), feet,
+          hilt: S, dir, shape: 'lance', size: Math.max(0.35, Math.min(2.5, len / 1.8)), rgb: FXK.colorPair(inst.fx, this.lut)[0], arriveMode: P.hop_arrive || 'catch',
+          consume() { inst.hopUsed = true; inst.age = Math.max(inst.age, inst.life); inst.lt = []; }});
+      } catch (err) { console.error('fx3d hopBeacons', err); }
+    }
+  }
+  this.cur = null;
+  (this.swarms || []).forEach(s => { if (s.beacons) try { s.beacons().forEach(b => out.push(b)); } catch (err) { console.error('eblade3d beacons', err); } });
+  return out;
+};
+// a Blade hop throw / shatter burst (eblade3d.js HopBlade), owned and ticked with the swarms; o = HopBlade's options
+Runner.prototype.addHopBlade = function (o) {
+  const EB = G.EBLADE3D; if (!EB || !EB.HopBlade || !this.ctx) return null;
+  try { const b = new EB.HopBlade(Object.assign({runner: this, ctx: this.ctx}, o)); this.swarms.push(b); return b; } catch (err) { console.error('hop blade', err); return null; }
+};
+
 /* ---------------------------------------------------------------- per-action body movement (move3d) */
 function easeU(k, u) { u = Math.max(0, Math.min(1, u)); return k === 'linear' ? u : k === 'in' ? u * u : k === 'out' ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u); }
 // a spot round the target T: dist from it, angle 0 = on the side S stands on, 180 = behind it; height over T's feet
@@ -2533,11 +2570,13 @@ function spotAround(T, S, dist, ang, h) {
 }
 /* cfg = move3d, S = the fighter's feet, T = the target's feet (world, m), frames / frameMs = the action's timing,
    rnd = random 0..1. Returns {at(ms, out) -> feet Vector3, total, face, P0, E, startEnd, t0, t1, samples(n)}. */
-function movePlan(cfg, S, T, frames, frameMs, rnd) {
+function movePlan(cfg, S, T, frames, frameMs, rnd, blade) {
   const c = moveCfg(cfg), sgn = c.side === 'right' ? -1 : c.side === 'random' ? ((rnd || Math.random)() < 0.5 ? 1 : -1) : 1;
   S = S.clone(); T = T.clone();
   const total = Math.max(1, frames) * frameMs;
-  const P0 = c.start_mode === 'stay' ? S.clone() : spotAround(T, S, num(c.start_dist_m, 2.5), num(c.start_angle_deg, 0) * sgn, num(c.start_height_m, 0));
+  // blade (bladehop3d.js): blade = the picked hop blade's landing spot (feet, same frame as S / T); none out = as blink
+  const P0 = c.start_mode === 'stay' ? S.clone() : c.start_mode === 'blade' && blade ? blade.clone()
+    : spotAround(T, S, num(c.start_dist_m, 2.5), num(c.start_angle_deg, 0) * sgn, num(c.start_height_m, 0));
   const startEnd = c.start_mode === 'dash' ? Math.max(16, num(c.start_ms, 120)) : 0;
   const E = c.path === 'none' ? P0.clone() : spotAround(T, P0, num(c.end_dist_m, 0.9), num(c.end_angle_deg, 0) * sgn, num(c.end_height_m, 0));
   let t0 = Math.max(0, num(c.from_frame, 0)) * frameMs, t1 = (num(c.to_frame, -1) < 0 ? frames : Math.min(frames, num(c.to_frame, frames))) * frameMs;
@@ -2565,7 +2604,7 @@ function movePlan(cfg, S, T, frames, frameMs, rnd) {
     return path((ms - t0) / (t1 - t0), out);
   }
   function samples(n) { const pts = []; n = n || 48; for (let i = 0; i <= n; i++) pts.push(at(total * i / n)); return pts; }
-  return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, blink: c.start_mode === 'blink'};
+  return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
 }
 
 G.FX3D = {hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,

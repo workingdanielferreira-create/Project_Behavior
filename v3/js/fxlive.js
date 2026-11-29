@@ -69,9 +69,12 @@ function fxClear(f){if(f.fx3){f.fx3.run.clear();f.fx3=null;}f.mv3=null;}
 // startAct (combat.js): plan the move from where the fighter and its target stand now (metres, y up).
 function mv3Start(f,def){f.mv3=null;const M=def&&def.move3d;if(!M||!window.FX3D)return;
   const e=enemyOf(f);if(!e||!e.on||e.ko)return;
-  const plan=FX3D.movePlan(M,new THREE.Vector3(f.x*K,f.z*K,f.y*K),new THREE.Vector3(e.x*K,e.z*K,e.y*K),def.frames||1,def.frameMs||16);
+  // start_mode blade (bladehop3d.js): onto one of its own hop blades (picked by blade_pick), at the blade's real 3D spot;
+  // the movement frame is the sim's (x*K, z*K, y*K) = the FX frame (renderer.js VA) + (W/2, 0, H/2) * K
+  let bb=null,bl;if(M.start_mode==='blade'&&typeof hopPick==='function'){bb=hopPick(f,M.blade_pick||'newest');if(bb)bl=new THREE.Vector3(bb.feet.x+W/2*K,bb.feet.y,bb.feet.z+H/2*K);}
+  const plan=FX3D.movePlan(M,new THREE.Vector3(f.x*K,f.z*K,f.y*K),new THREE.Vector3(e.x*K,e.z*K,e.y*K),def.frames||1,def.frameMs||16,undefined,bl);
   f.mv3={plan,act:f.act,last:null,dir:null};
-  if(plan.blink){fx_ghost(f,f.x,f.y);mv3Place(f,plan.P0);fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);}}
+  if(plan.blink){fx_ghost(f,f.x,f.y);mv3Place(f,plan.P0);fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);if(bb)hopArrive(f,bb,bb.arriveMode);}}
 function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
   if(f.mv3&&f.mv3.last){const dx=nx-f.x,dy=ny-f.y;if(Math.hypot(dx,dy)>.5)f.mv3.dir=Math.atan2(dy,dx);}
   f.x=nx;f.y=ny;f.z=clamp(p.y/K,0,ZMAX);f.vx=f.vy=0;f.vz=0;if(f.mv3)f.mv3.last=p;}
