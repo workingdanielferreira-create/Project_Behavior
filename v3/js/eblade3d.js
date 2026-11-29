@@ -1,0 +1,584 @@
+'use strict';
+/* Ethereal blades in 3D (Daniel 2026-11-29: "an energy sword of light, wielded magically; hundreds of them spawned
+   through portals and controlled magically"). Shared by the V3 game and FX Studio 3D through fx3d.js.
+   An FX Studio blade effect (prim sprite, shape blade) with fx3d.eb_swarm on becomes ONE 3D swarm instead of the 2D
+   blade on a card: its own 3D choreography (Daniel's pick: "new 3D choreography"), mix-and-match (his pick):
+     - eb_blade   the blade shape: lance / katana / great / feather / star
+     - eb_portal  how the portals look: runes / rift / ripple / mandala / star / none
+     - eb_form    the formation, which also places the portals: halo (rings behind the caster), storm (orbits round
+                  the caster), canopy (hanging under a gate over the target), wings (two wings on the caster's back),
+                  cage (a sphere round the target)
+     - eb_strike  how they attack: volley (straight, in order), drill (spiral in round the target, then dive), rain
+                  (fall onto the ground round the target), helix (spiralling streams), converge (all slam in at once,
+                  hold, then burst out)
+     - eb_end     after a hit: auto (by strike) / break / pierce / plant
+   Timeline (ms settings): blades pour out of the portals tip-first over eb_spawn_ms, take formation, hold eb_hold_ms,
+   strike over eb_strike_ms, stay eb_after_ms (planted ones), fade. Seeded chaos per blade (eb_chaos_pct) so no two
+   passes look alike.
+   Hits (Daniel's pick "3D blade hits"): only striking blades hit, each one with its own 3D segment (hilt to tip) against
+   every enemy body it touches. Damage / knockback = the effect's battle settings; rehit_ticks > 0 = the swarm hits one
+   enemy at most that often, else each blade hits each enemy once. A defended contact (dodge, parry, blink) does not
+   use the blade up. The 2D instance it came from is neither drawn nor hit-tested (fx3d.js skips it).
+   Look = V3's cel look: flat bands by facing, white-hot core (fx3d toon_*), inverted-hull ink, the planet bend.
+   Units: metres, y up. */
+(function (G) {
+const THREE = G.THREE, TAU = Math.PI * 2;
+const BLADES = ['lance', 'katana', 'great', 'feather', 'star'];
+const PORTALS = ['runes', 'rift', 'ripple', 'mandala', 'star', 'none'];
+const FORMS = ['halo', 'storm', 'canopy', 'wings', 'cage'];
+const STRIKES = ['volley', 'drill', 'rain', 'helix', 'converge'];
+const ENDS = ['auto', 'break', 'pierce', 'plant'];
+const HUES = ['own', 'prism'];
+const MAX = 400;
+const DEF = {eb_swarm: false, eb_blade: 'lance', eb_portal: 'runes', eb_form: 'halo', eb_strike: 'volley', eb_end: 'auto', eb_count: 160,
+  eb_size_pct: 100, eb_spawn_ms: 1600, eb_hold_ms: 900, eb_strike_ms: 1200, eb_after_ms: 1200, eb_chaos_pct: 100, eb_spin_pct: 100,
+  eb_reach_pct: 100, eb_portal_pct: 100, eb_hue: 'own', eb_hue_spread: 120, eb_invert: false, eb_threads: false, eb_streaks: true};
+const RANGE = {eb_count: [1, MAX], eb_size_pct: [10, 400], eb_spawn_ms: [0, 10000], eb_hold_ms: [0, 20000], eb_strike_ms: [0, 10000],
+  eb_after_ms: [0, 20000], eb_chaos_pct: [0, 300], eb_spin_pct: [0, 500], eb_reach_pct: [20, 400], eb_portal_pct: [0, 400], eb_hue_spread: [0, 360]};
+const ENUM = {eb_blade: BLADES, eb_portal: PORTALS, eb_form: FORMS, eb_strike: STRIKES, eb_end: ENDS, eb_hue: HUES};
+function num(v, d) { v = +v; return isFinite(v) ? v : d; }
+function norm(c) {
+  const o = {}; c = c || {};
+  for (const k in DEF) {
+    let v = c[k] === undefined ? DEF[k] : c[k];
+    if (typeof DEF[k] === 'number') { v = num(v, DEF[k]); if (RANGE[k]) v = Math.max(RANGE[k][0], Math.min(RANGE[k][1], v)); }
+    else if (typeof DEF[k] === 'boolean') v = !!v;
+    else if (ENUM[k] && ENUM[k].indexOf(v) < 0) v = DEF[k];
+    o[k] = v;
+  }
+  o.eb_count = Math.round(o.eb_count); return o;
+}
+// is this effect (fx) with its fx3d cfg (c) a 3D swarm?
+function isSwarm(fx, c) { return !!(fx && fx.prim === 'sprite' && fx.params && fx.params.shape === 'blade' && c && c.eb_swarm && c.render !== 'card'); }
+
+const clamp = (x, a, b) => Math.max(a == null ? 0 : a, Math.min(b == null ? 1 : b, x));
+const sm = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+function rng(seed) { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------------------------------------------------------------- blade meshes: lofted diamond sections, faceted */
+const S_ = (c, a, b) => ({c, a, b}), Z = [0, 0, 0];
+function loft(parts, top, bot) {
+  const P = [];
+  const add = (a, b, c, o) => {
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+    const m = [(a[0] + b[0] + c[0]) / 3 - o[0], (a[1] + b[1] + c[1]) / 3 - o[1], (a[2] + b[2] + c[2]) / 3 - o[2]];
+    if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) P.push(...a, ...c, ...b); else P.push(...a, ...b, ...c);
+  };
+  for (const st of parts) {
+    const rings = st.map(s => [0, 1, 2, 3].map(j => { const g = j < 2 ? 1 : -1, v = j % 2 ? s.b : s.a; return [s.c[0] + g * v[0], s.c[1] + g * v[1], s.c[2] + g * v[2]]; }));
+    for (let k = 0; k < st.length - 1; k++) {
+      const o = [(st[k].c[0] + st[k + 1].c[0]) / 2, (st[k].c[1] + st[k + 1].c[1]) / 2, (st[k].c[2] + st[k + 1].c[2]) / 2];
+      for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4; add(rings[k][j], rings[k + 1][j], rings[k + 1][j2], o); add(rings[k][j], rings[k + 1][j2], rings[k][j2], o); }
+    }
+    const f = rings[0], l = rings[rings.length - 1];
+    add(f[0], f[1], f[2], st[1].c); add(f[0], f[2], f[3], st[1].c);
+    add(l[0], l[1], l[2], st[st.length - 2].c); add(l[0], l[2], l[3], st[st.length - 2].c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.computeVertexNormals(); smoothN(g); g.userData = {top, bot}; return g;
+}
+// averaged normals for the ink hull (the faceted normals would split it at every edge)
+function smoothN(g) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, map = new Map(), out = new Float32Array(p.length);
+  const key = i => Math.round(p[i] * 1e4) + ',' + Math.round(p[i + 1] * 1e4) + ',' + Math.round(p[i + 2] * 1e4);
+  for (let i = 0; i < p.length; i += 3) { const k = key(i), s = map.get(k) || [0, 0, 0]; s[0] += n[i]; s[1] += n[i + 1]; s[2] += n[i + 2]; map.set(k, s); }
+  for (let i = 0; i < p.length; i += 3) { const s = map.get(key(i)), L = Math.hypot(s[0], s[1], s[2]) || 1; out[i] = s[0] / L; out[i + 1] = s[1] / L; out[i + 2] = s[2] / L; }
+  g.setAttribute('aSmooth', new THREE.BufferAttribute(out, 3));
+}
+const grip = (bot, w) => [S_([0, -bot, 0], Z, Z), S_([0, -bot + 0.05, 0], [w * 1.7, 0, 0], [0, 0, w * 1.7]), S_([0, -bot + 0.1, 0], [w, 0, 0], [0, 0, w]), S_([0, 0, 0], [w * 1.1, 0, 0], [0, 0, w * 1.1])];
+function guardX(half, h, bend) { const st = []; for (let k = 0; k <= 8; k++) { const x = -half + 2 * half * k / 8, q = Math.abs(x) / half, hh = h * (1 - 0.85 * q) + 0.002; st.push(S_([x, bend * q * q, 0], [0, hh, 0], [0, 0, hh * 0.8])); } return st; }
+// each blade: hilt / guard at y 0, tip up +y (top = tip height, bot = pommel depth), metres
+const SHAPES = {
+  lance() { const b = []; for (let k = 0; k <= 10; k++) { const u = k / 10, w = 0.045 * (1 - u ** 3) + 0.006; b.push(S_([0, u * 1.55, 0], [w, 0, 0], [0, 0, w * 0.32])); } b.push(S_([0, 1.8, 0], Z, Z));
+    return loft([b, guardX(0.22, 0.024, 0.1), grip(0.3, 0.015)], 1.8, 0.3); },
+  katana() { const b = []; for (let k = 0; k <= 12; k++) { const u = k / 12; b.push(S_([0.07 * u * u, u * 1.05, 0], [0.03 - 0.008 * u, 0, 0], [0, 0, 0.016 * (1 - 0.3 * u)])); } b.push(S_([0.09, 1.14, 0], Z, Z));
+    const ts = [S_([0, -0.02, 0], [0.035, 0, 0], [0, 0, 0.035]), S_([0, -0.004, 0], [0.06, 0, 0], [0, 0, 0.05]), S_([0, 0.012, 0], [0.03, 0, 0], [0, 0, 0.03])];
+    return loft([b, ts, grip(0.34, 0.015)], 1.14, 0.34); },
+  great() { const b = []; for (let k = 0; k <= 12; k++) { const u = k / 12; b.push(S_([0, u * 2.3, 0], [0.15 - 0.045 * u, 0, 0], [0, 0, 0.04])); } b.push(S_([0, 2.62, 0], Z, Z));
+    return loft([b, guardX(0.42, 0.05, -0.05), grip(0.62, 0.027)], 2.62, 0.62); },
+  feather() { const b = []; for (let k = 0; k <= 14; k++) { const u = k / 14, w = 0.012 + 0.1 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.02 + 0.02)), 0.7); b.push(S_([0.17 * u * u, u * 1.25, 0], [w, 0, 0], [0, 0, 0.012])); } b.push(S_([0.21, 1.32, 0], Z, Z));
+    return loft([b, grip(0.22, 0.011)], 1.32, 0.22); },
+  star() { const b = []; for (let k = 0; k <= 12; k++) { const u = k / 12, w = 0.028 + 0.055 * Math.sin(Math.PI * u * 0.85); b.push(S_([0, u * 1.3, 0], [w, 0, 0], [0, 0, 0.014])); } b.push(S_([0, 1.44, 0], Z, Z));
+    const gz = []; for (let k = 0; k <= 6; k++) { const z = -0.17 + 0.34 * k / 6, q = Math.abs(z) / 0.17, h = 0.03 * (1 - q) + 0.001; gz.push(S_([0, 0, z], [h, 0, 0], [0, h, 0])); }
+    return loft([b, guardX(0.17, 0.03, 0), gz, grip(0.24, 0.013)], 1.44, 0.24); }
+};
+const GEO = {};
+const bladeGeo = k => GEO[k] || (GEO[k] = SHAPES[k]());
+let STREAK = null;
+function streakGeo() {
+  if (STREAK) return STREAK;
+  const g = new THREE.CylinderGeometry(1, 0, 1, 6, 1, true); g.translate(0, -0.5, 0);
+  g.setAttribute('aSmooth', g.attributes.normal.clone()); return (STREAK = g);
+}
+
+/* ---------------------------------------------------------------- shaders (instanced cel look + the planet bend) */
+const BEND_GLSL = [
+  'uniform vec4 uBend;',
+  'vec3 bendP( vec3 p ) {',
+  '  if ( uBend.w <= 0.0 ) return p;',
+  '  vec2 d = p.xz - uBend.xz; float r = length( d ); if ( r < 1e-5 ) return p;',
+  '  float th = r / uBend.w, rr = uBend.w + p.y; vec2 dir = d / r;',
+  '  return vec3( uBend.x + dir.x * sin( th ) * rr, cos( th ) * rr - uBend.w, uBend.z + dir.y * sin( th ) * rr );',
+  '}'].join('\n');
+const VS = [
+  'uniform float uInk; uniform float uInflate;',
+  BEND_GLSL,
+  'attribute vec3 aSmooth;',
+  '#ifdef CLIP',
+  'attribute vec4 aClip;',
+  '#endif',
+  'varying float vF; varying vec3 vCol; varying float vClip; varying float vD;',
+  'void main() {',
+  '  mat4 im = modelMatrix * instanceMatrix;',
+  '  vec4 wp = im * vec4( position, 1.0 );',
+  '  vec3 wn = normalize( mat3( im ) * normal + vec3( 1e-6 ) );',
+  '  if ( uInk > 0.5 ) wp.xyz += normalize( mat3( im ) * aSmooth + vec3( 1e-6 ) ) * uInflate;',
+  '#ifdef CLIP',
+  '  vClip = dot( wp.xyz, aClip.xyz ) - aClip.w;',
+  '#else',
+  '  vClip = 1.0;',
+  '#endif',
+  '  vec3 bp = bendP( wp.xyz ), bn = normalize( bendP( wp.xyz + wn * 0.05 ) - bp );',
+  '  vec4 mv = viewMatrix * vec4( bp, 1.0 );',
+  '  vF = abs( dot( bn, normalize( cameraPosition - bp ) ) ); vD = -mv.z;',
+  '#ifdef USE_INSTANCING_COLOR',
+  '  vCol = instanceColor;',
+  '#else',
+  '  vCol = vec3( 1.0 );',
+  '#endif',
+  '  gl_Position = projectionMatrix * mv;',
+  '}'].join('\n');
+const FS = [
+  'uniform vec3 uCol; uniform vec3 uShade; uniform vec3 uCore; uniform vec3 uInkCol; uniform float uBands; uniform float uCoreT; uniform float uInk; uniform float uAlpha;',
+  'varying float vF; varying vec3 vCol; varying float vClip; varying float vD;',
+  'void main() {',
+  '  if ( vClip < 0.0 ) discard;',
+  '  float nf = smoothstep( 0.35, 1.8, vD );',   // fades near the camera like every 3D FX
+  '  if ( nf <= 0.0 ) discard;',
+  '  if ( uInk > 0.5 ) { gl_FragColor = vec4( uInkCol, uAlpha * nf ); return; }',
+  '  vec3 c;',
+  '  if ( uCoreT > 0.0 && vF >= 1.0 - uCoreT ) c = uCore;',
+  '  else { float k = vF / max( 0.001, 1.0 - uCoreT ); float i = min( uBands - 1.0, floor( k * uBands ) );',
+  '    c = mix( uShade, uCol, uBands > 1.0 ? i / ( uBands - 1.0 ) : 1.0 ) * vCol; }',
+  '  gl_FragColor = vec4( c, uAlpha * nf );',
+  '}'].join('\n');
+const FLAT = {x: 0, y: 0, z: 0, w: 0};
+const bendRef = () => (G.World3D && G.World3D.BEND) || FLAT;
+function celMat(ink, clip, alpha) {
+  return new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: FS, defines: clip ? {CLIP: 1} : {},
+    uniforms: {uCol: {value: new THREE.Color()}, uShade: {value: new THREE.Color()}, uCore: {value: new THREE.Color()}, uInkCol: {value: new THREE.Color(0.02, 0.027, 0.05)},
+      uBands: {value: 3}, uCoreT: {value: 0.3}, uInk: {value: ink ? 1 : 0}, uInflate: {value: 0.012}, uAlpha: {value: alpha}, uBend: {value: bendRef()}},
+    side: ink ? THREE.BackSide : THREE.FrontSide, transparent: true, depthWrite: alpha >= 0.99});
+}
+// portals: one flat disc, five looks (uMode), additive
+const PVS = ['varying vec2 vP;', BEND_GLSL, 'void main() { vP = uv * 2.0 - 1.0; vec4 wp = modelMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( bendP( wp.xyz ), 1.0 ); }'].join('\n');
+const PFS = [
+  'uniform float uOpen; uniform float uTime; uniform float uMode; uniform vec3 uA; uniform vec3 uB; varying vec2 vP;',
+  'float h1( float n ) { return fract( sin( n ) * 43758.5453 ); }',
+  'void main() {',
+  '  vec2 p = vP / max( uOpen, 0.02 ); float r = length( p ), an = atan( p.y, p.x ), t = uTime, v = 0.0, w = 0.0;',
+  '  if ( uMode < 0.5 ) {',
+  '    float hexd = 0.866 / cos( mod( an + t * 0.5, 1.0472 ) - 0.5236 ); float sg = floor( an * 3.8197 - t * 0.6 );',
+  '    float runes = step( 0.45, fract( an * 3.8197 - t * 0.6 ) ) * step( 0.35, h1( sg * 7.1 ) ) * smoothstep( 0.05, 0.0, abs( r - 0.82 ) );',
+  '    v = smoothstep( 0.05, 0.0, abs( r - 0.95 ) ) + 0.8 * smoothstep( 0.025, 0.0, abs( r - 0.7 ) ) + 0.9 * smoothstep( 0.03, 0.0, abs( r - 0.6 * hexd ) ) + runes;',
+  '    w = 0.35 * smoothstep( 0.95, 0.0, r );',
+  '  } else if ( uMode < 1.5 ) {',
+  '    float j = 0.07 * sin( p.y * 23.0 + t * 3.0 ) + 0.05 * sin( p.y * 47.0 - t * 5.0 ) + 0.03 * sin( p.y * 91.0 + t * 9.0 );',
+  '    float wd = 0.2 * ( 1.0 - p.y * p.y ) * ( 0.75 + 0.25 * sin( p.y * 13.0 + t * 2.0 ) ); float d = abs( p.x - j ) - wd;',
+  '    v = smoothstep( 0.06, 0.0, abs( d ) ) * step( abs( p.y ), 1.0 ) * 1.4;',
+  '    w = step( d, 0.0 ) * step( abs( p.y ), 1.0 ) * ( 0.35 + 0.4 * step( 0.985, h1( floor( p.y * 40.0 ) + floor( t * 8.0 ) ) ) ); r = abs( p.y );',
+  '  } else if ( uMode < 2.5 ) {',
+  '    v = pow( 0.5 + 0.5 * sin( r * 30.0 - t * 5.0 ), 6.0 ) * smoothstep( 1.0, 0.5, r ) * 0.8 + smoothstep( 0.05, 0.0, abs( r - 0.97 ) ) * 1.2;',
+  '    w = 0.3 * smoothstep( 1.0, 0.0, r );',
+  '  } else if ( uMode < 3.5 ) {',
+  '    float rr = 0.55 + 0.12 * cos( an * 12.0 ), tri = 0.35 * ( 1.0 + 0.18 * cos( 3.0 * ( an - t * 0.8 ) ) );',
+  '    v = smoothstep( 0.03, 0.0, abs( r - rr ) ) + step( 0.5, fract( an * 5.73 + t * 0.3 ) ) * smoothstep( 0.04, 0.0, abs( r - 0.92 ) ) + smoothstep( 0.03, 0.0, abs( r - tri ) ) + pow( max( 0.0, cos( an * 16.0 + t ) ), 40.0 ) * smoothstep( 1.0, 0.3, r ) * 0.7;',
+  '    w = 0.5 * smoothstep( 0.5, 0.0, r );',
+  '  } else {',
+  '    float c = cos( t * 0.4 ), s = sin( t * 0.4 ); vec2 q = mat2( c, -s, s, c ) * p;',
+  '    v = exp( -abs( q.y ) * 34.0 ) * exp( -abs( q.x ) * 2.6 ) + exp( -abs( q.x ) * 34.0 ) * exp( -abs( q.y ) * 2.6 ) + 0.5 * smoothstep( 0.03, 0.0, abs( r - 0.5 ) );',
+  '    w = smoothstep( 0.3, 0.0, r ) * 1.2;',
+  '  }',
+  '  gl_FragColor = vec4( ( uA * v + uB * w ) * smoothstep( 1.05, 0.9, r ) * clamp( uOpen * 1.5, 0.0, 1.0 ), 1.0 );',
+  '}'].join('\n');
+const PLANE = new THREE.PlaneGeometry(2, 2), RING = new THREE.RingGeometry(0.78, 1, 40);
+
+/* ---------------------------------------------------------------- formations
+   Local frame: x = sideways, y = height over the ground, z = forward (caster -> target). Caster-anchored formations use
+   the caster's feet, target-anchored ones the target's feet. slot() = the blade's hilt + tip direction (world) at t s;
+   order() = 0..1 when it strikes inside the strike window; portals() = where the portals open (world, fixed). */
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _q = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0), YA = new THREE.Vector3(0, 1, 0);
+const FORM = {
+  halo: {
+    portals(w) { const out = [], k = w.reach; for (let j = 0; j < 10; j++) { const a = Math.PI * (-0.12 + 1.24 * j / 9);
+      out.push({c: w.loc(new THREE.Vector3(), w.Cg, Math.cos(a) * 3.4 * k, 0.9 + 3.3 * k + Math.sin(a) * 2.5 * k, -2.8), n: w.dir(new THREE.Vector3(), 0, 0.12, 1).normalize(), r: 0.62}); }
+      return out; },
+    pick: i => ({pi: i % 10, fr: 0.55}),
+    order(w, i) { return (Math.floor(i / 3) / Math.ceil(w.N / 3) + (i % 3) * 0.17) % 1; },
+    slot(w, i, t, p, d) { const r = w.R[i], k = i % 3, ch = w.chaos, sp = w.spin;
+      const th = Math.floor(i / 3) / Math.ceil(w.N / 3) * TAU + r[0] * 0.15 + [0.22, -0.15, 0.09][k] * t * sp + 0.05 * ch * Math.sin(t * 1.3 + r[1] * 6);
+      const rad = [2.0, 3.1, 4.3][k] * w.reach * (1 + 0.035 * ch * Math.sin(t * 1.7 + i)) + (r[2] - 0.5) * 0.4 * ch;
+      w.loc(p, w.Cg, Math.cos(th) * rad, 0.9 + 3.3 * w.reach + Math.sin(th) * rad * 0.74, -2.6 + (r[3] - 0.5) * 0.6 * ch - Math.sin(th) * 0.5);
+      d.copy(w.Tc).addScaledVector(w.Rt, (r[4] - 0.5) * 1.6 * ch).add(_e.set(0, 0.4 + (r[5] - 0.5) * 1.2 * ch, 0)).sub(p).normalize();
+      d.addScaledVector(w.Rt, 0.05 * ch * Math.sin(t * 3.1 + r[6] * 9)); d.y += 0.05 * ch * Math.sin(t * 2.7 + r[7] * 9); d.normalize(); }
+  },
+  storm: {
+    portals(w) { const out = [], R = rng(w.seed + 11), k = w.reach; for (let j = 0; j < 9; j++) { const a = j / 9 * TAU + R() * 0.5, rr = (3.4 + R() * 0.9) * k;
+      out.push({c: w.loc(new THREE.Vector3(), w.Cg, Math.cos(a) * rr, 1.3 + R() * 3 * k, Math.sin(a) * rr), n: w.dir(new THREE.Vector3(), -Math.sin(a), 0, Math.cos(a)).normalize(), r: 0.9, sx: 0.8}); }
+      return out; },
+    pick: i => ({pi: i % 9, fr: 0.5}),
+    order(w, i) { return w.R[i][7]; },
+    slot(w, i, t, p, d) { const r = w.R[i], ch = w.chaos, q = w.tilt[i];
+      const rho0 = (1.3 + 3.1 * Math.pow(r[0], 0.8)) * w.reach, h = -0.9 + 3.6 * r[1] * w.reach;
+      const sg = r[3] < 0.12 ? -1 : 1, om = sg * (1.0 + 1.8 * (1 - rho0 / (4.4 * w.reach))) * w.spin;
+      const ph = r[4] * TAU + om * (t + 0.45 * ch * Math.sin(0.9 * t + r[5] * 6)), cs = Math.cos(ph), sn = Math.sin(ph);
+      _a.set(cs * rho0, h, sn * rho0).applyQuaternion(q); w.loc(p, w.Cg, _a.x, _a.y + 1.9, _a.z);
+      _b.set(-sn * sg, 0, cs * sg).addScaledVector(_c.set(cs, 0, sn), -0.28).normalize().applyQuaternion(q); w.dir(d, _b.x, _b.y, _b.z).normalize(); }
+  },
+  canopy: {
+    portals(w) { const k = w.reach, out = [{c: w.loc(new THREE.Vector3(), w.Tg, 0, 11 * k, -1), n: new THREE.Vector3(0, -1, 0), r: 5.6 * k}];
+      for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + 0.4; out.push({c: w.loc(new THREE.Vector3(), w.Tg, Math.cos(a) * 6.8 * k, (10 + (j % 2) * 0.6) * k, -1 + Math.sin(a) * 6.8 * k), n: new THREE.Vector3(0, -1, 0), r: 1.3 * k, t0: 0.4 + j * 0.1}); }
+      return out; },
+    pick: (i, w) => w.R[i][0] < 0.85 ? {pi: 0, fr: 0.88} : {pi: 1 + i % 6, fr: 0.7},
+    order(w, i) { const r = w.R[i]; return Math.floor(r[7] * 3) / 3 + r[8] * 0.25; },
+    scale(w, i) { const r = w.R[i]; return r[3] < 0.08 ? 1.7 : 0.62 + 0.8 * r[3] * r[3]; },
+    slot(w, i, t, p, d) { const r = w.R[i], ch = w.chaos, sp = w.sp[i];
+      p.copy(sp).add(_a.set(0.12 * ch * Math.sin(t * 0.9 + r[5] * 6), -0.4 - 1.3 * r[4], 0.12 * ch * Math.sin(t * 0.7 + r[6] * 6)));
+      d.set(0.06 * ch * Math.sin(t * 1.1 + r[7] * 6), -1, 0.06 * ch * Math.cos(t * 1.3 + r[7] * 6)).normalize(); }
+  },
+  wings: {
+    portals(w) { return [{c: w.loc(new THREE.Vector3(), w.Cg, 0, 1.95, -0.75), n: w.dir(new THREE.Vector3(), 0, 0.12, -1).normalize(), r: 1.35}]; },
+    pick: () => ({pi: 0, fr: 0.8}),
+    u(w, i) { const m = Math.floor(i / 2), cols = Math.ceil(Math.ceil(w.N / 2) / 3); return clamp((Math.floor(m / 3) + 0.5 * w.R[i][0]) / cols); },
+    order(w, i) { return clamp((1 - this.u(w, i)) * 0.85 + (Math.floor(i / 2) % 3) * 0.05); },
+    scale(w, i) { const k = Math.floor(i / 2) % 3; return [0.55, 0.8, 1.05 + 0.25 * this.u(w, i)][k]; },
+    roll(w, i) { return (i % 2 ? 0 : Math.PI) + 0.2; },
+    slot(w, i, t, p, d) { const r = w.R[i], side = i % 2 ? 1 : -1, k = Math.floor(i / 2) % 3, u = this.u(w, i), sp = w.spin, ch = w.chaos, rk = w.reach;
+      const fl = 0.32 * Math.sin(t * 2.0 * sp) * (0.3 + u) + 0.05 * ch * Math.sin(t * 5.3 + r[1] * 6) * u, cf = Math.cos(fl), sf = Math.sin(fl);
+      const bx = u * 3.6 * rk, by = (0.9 * Math.sin(u * Math.PI * 0.85) + u * 0.7) * rk, x = bx * cf - by * sf, y = bx * sf + by * cf;
+      const fx = 0.25 + 0.55 * u, fy = -1 + 0.75 * u, dx = fx * cf - fy * sf, dy = fx * sf + fy * cf;
+      w.dir(d, side * dx, dy, -0.25).normalize();
+      w.loc(p, w.Cg, side * (0.25 + x), 1.75 + y, -0.4 - 0.5 * u - k * 0.07).addScaledVector(d, k * 0.3); }
+  },
+  cage: {
+    M(w, out) { return out.copy(w.Tc).add(_e.set(0, 0.8, 0)); },
+    portals(w) { const out = [], R = rng(w.seed + 29), M = this.M(w, new THREE.Vector3());
+      for (let j = 0; j < 16; j++) { const y = R() * 0.9 - 0.1, a = R() * TAU, rr = Math.sqrt(1 - y * y), c = M.clone().addScaledVector(_a.set(Math.cos(a) * rr, y, Math.sin(a) * rr), 6.5 * w.reach);
+        c.y = Math.max(w.gy + 0.8, c.y); out.push({c, n: M.clone().sub(c).normalize(), r: 0.7, t0: 0.05 + R() * 0.6}); }
+      return out; },
+    pick: i => ({pi: i % 16, fr: 0.5}),
+    order(w, i) { return w.R[i][0] * 0.1; },
+    slot(w, i, t, p, d) { const N = w.N, y = 1 - 2 * (i + 0.5) / N, rr = Math.sqrt(Math.max(0, 1 - y * y)), ph = i * 2.399963, M = this.M(w, _d);
+      p.set(Math.cos(ph) * rr, y, Math.sin(ph) * rr).applyQuaternion(_q.setFromAxisAngle(w.ax, t * 0.28 * w.spin + 0.08 * w.chaos * Math.sin(t * 0.7)));
+      const R = (3.5 + 0.18 * w.chaos * Math.sin(t * 1.3 + i * 0.7)) * w.reach;
+      p.set(p.x * R, p.y * R * (p.y < 0 ? 0.5 : 0.9), p.z * R).add(M); if (p.y < w.gy + 0.2) p.y = w.gy + 0.2;
+      d.copy(M).sub(p).normalize(); }
+  }
+};
+const PORTAL_MODE = {runes: 0, rift: 1, ripple: 2, mandala: 3, star: 4};
+const AUTO_END = {volley: 'break', drill: 'break', rain: 'plant', helix: 'break', converge: 'burst'};
+
+/* ---------------------------------------------------------------- one swarm
+   o = {scene, runner, inst, ctx, rgb [0..255], c (fx3d cfg), S (world spawn), X (lane forward), seed} */
+function Swarm(o) {
+  const c = o.c, cf = norm(c);
+  this.t = 0; this.o = o; this.cf = cf; this.inst = o.inst; this.fx = o.inst.fx; this.N = cf.eb_count; this.seed = (o.seed >>> 0) || 1;
+  this.reach = cf.eb_reach_pct / 100; this.chaos = cf.eb_chaos_pct / 100; this.spin = cf.eb_spin_pct / 100; this.size = cf.eb_size_pct / 100;
+  this.form = FORM[cf.eb_form]; this.strike = cf.eb_strike; this.end = cf.eb_end === 'auto' ? AUTO_END[this.strike] : cf.eb_end;
+  if (this.strike === 'converge') this.end = 'burst';
+  const R = rng(this.seed); this.R = []; for (let i = 0; i < this.N; i++) { const a = new Float32Array(10); for (let k = 0; k < 10; k++) a[k] = R(); this.R.push(a); }
+  this.tilt = this.R.map(r => new THREE.Quaternion().setFromEuler(new THREE.Euler((r[2] - 0.5) * 0.8, 0, (r[6] - 0.5) * 0.5)));
+  this.ax = new THREE.Vector3(0.3, 1, 0.2).normalize();
+  this.Cg = new THREE.Vector3(); this.Tc = new THREE.Vector3(); this.Tg = new THREE.Vector3(); this.F = (o.X ? o.X.clone() : new THREE.Vector3(0, 0, 1)).setY(0);
+  if (this.F.lengthSq() < 1e-6) this.F.set(0, 0, 1); this.F.normalize(); this.Rt = new THREE.Vector3(); this.gy = 0;
+  this.frame(o.ctx);
+  // timeline (s)
+  this.spawnS = cf.eb_spawn_ms / 1000; this.A = this.spawnS + 0.6 + cf.eb_hold_ms / 1000; this.sw = cf.eb_strike_ms / 1000;
+  this.F0 = this.A + this.sw + 1.3 + (this.end === 'plant' ? cf.eb_after_ms / 1000 : 0.2); this.done = this.F0 + 0.6;
+  // portals (fixed where they open)
+  const sc = o.runner.o.scene, pk = cf.eb_portal_pct / 100, col = new THREE.Color(o.rgb[0] / 255, o.rgb[1] / 255, o.rgb[2] / 255);
+  this.portals = this.form.portals(this).map((p, j) => {
+    const e1 = new THREE.Vector3().crossVectors(p.n, Math.abs(p.n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP).normalize(), e2 = new THREE.Vector3().crossVectors(e1, p.n).normalize();
+    let mesh = null;
+    if (cf.eb_portal !== 'none' && pk > 0) {
+      mesh = new THREE.Mesh(PLANE, new THREE.ShaderMaterial({vertexShader: PVS, fragmentShader: PFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        uniforms: {uOpen: {value: 0.02}, uTime: {value: 0}, uMode: {value: PORTAL_MODE[cf.eb_portal]}, uA: {value: col.clone().lerp(new THREE.Color(1, 1, 1), 0.55)}, uB: {value: col.clone().multiplyScalar(0.6)}, uBend: {value: bendRef()}}}));
+      mesh.position.copy(p.c); mesh.lookAt(_a.copy(p.c).add(p.n)); mesh.scale.set(p.r * pk * (p.sx || 1), p.r * pk, 1); mesh.renderOrder = 3; mesh.frustumCulled = false; mesh.visible = false; sc.add(mesh);
+    }
+    return Object.assign({}, p, {e1, e2, mesh, t0: p.t0 != null ? p.t0 : 0.05 + j * 0.06, rift: cf.eb_portal === 'rift'});
+  });
+  // spawn points: a spot inside its portal (a rift: along its crack)
+  this.sp = []; this.spn = [];
+  for (let i = 0; i < this.N; i++) { const r = this.R[i], pick = this.form.pick(i, this), pt = this.portals[pick.pi % this.portals.length], v = new THREE.Vector3();
+    if (pt.rift) v.copy(pt.c).addScaledVector(pt.e2, (r[1] - 0.5) * 1.5 * pt.r).addScaledVector(pt.e1, (r[2] - 0.5) * 0.12 * pt.r);
+    else { const rr = Math.sqrt(r[1]) * pick.fr * pt.r, an = r[2] * TAU; v.copy(pt.c).addScaledVector(pt.e1, Math.cos(an) * rr).addScaledVector(pt.e2, Math.sin(an) * rr); }
+    this.sp.push(v); this.spn.push(pt.n); }
+  this.scl = this.R.map((r, i) => this.size * (this.form.scale ? this.form.scale(this, i) : 1));
+  // meshes
+  this.geo = bladeGeo(cf.eb_blade); const top = this.geo.userData.top;
+  this.top = top; this.bot = this.geo.userData.bot;
+  this.clip = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.clip.setUsage(THREE.DynamicDrawUsage);
+  this.geo2 = this.geo.clone(); this.geo2.setAttribute('aClip', this.clip);
+  this.tint = new THREE.InstancedBufferAttribute(new Float32Array(this.N * 3).fill(1), 3);
+  const alpha = Math.max(0.05, Math.min(1, num(c.toon_alpha_pct, 100) / 100));
+  this.mat = celMat(false, true, alpha); this.inkM = celMat(true, true, alpha); this.stM = celMat(false, false, 0.45);
+  this.mesh = new THREE.InstancedMesh(this.geo2, this.mat, this.N); this.ink = new THREE.InstancedMesh(this.geo2, this.inkM, this.N);
+  this.mesh.instanceColor = this.tint; this.ink.instanceColor = this.tint; this.ink.instanceMatrix = this.mesh.instanceMatrix;
+  this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  this.streak = new THREE.InstancedMesh(streakGeo(), this.stM, this.N); this.streak.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  [this.mesh, this.ink, this.streak].forEach((m, k) => { m.frustumCulled = false; m.renderOrder = 4 + k; sc.add(m); });
+  this.look(c, o.rgb);
+  // control threads, impact rings
+  this.thrPos = new Float32Array(this.N * 3 * 6); const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(this.thrPos, 3));
+  this.thr = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({color: col.clone().lerp(new THREE.Color(1, 1, 1), 0.5), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false}));
+  this.thr.frustumCulled = false; this.thr.visible = cf.eb_threads; sc.add(this.thr);
+  this.rings = []; this.ringN = 0; this.rcol = col.clone().lerp(new THREE.Color(1, 1, 1), 0.3);
+  for (let k = 0; k < 28; k++) { const m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({color: this.rcol, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+    m.visible = false; m.frustumCulled = false; m.userData = {age: 9, life: 0.4, size: 1}; sc.add(m); this.rings.push(m); }
+  // per blade strike state
+  this.st = new Uint8Array(this.N);                 // 0 waiting, 1 striking, 2 gone
+  this.L = new Float32Array(this.N); this.dur = new Float32Array(this.N);
+  this.P0 = this.R.map(() => new THREE.Vector3()); this.D0 = this.R.map(() => new THREE.Vector3()); this.H = this.R.map(() => new THREE.Vector3());
+  this.E = this.R.map(() => new THREE.Vector3()); this.Df = this.R.map(() => new THREE.Vector3(0, -1, 0)); this.cut = new Float32Array(this.N).fill(-1); this.cutP = this.R.map(() => new THREE.Vector3()); this.cutD = this.R.map(() => new THREE.Vector3());
+  this.prev = this.R.map(() => new THREE.Vector3()); this.seen = new Uint8Array(this.N); this.hitR = this.R.map(() => []); this.last = new Map();
+  this.pos = this.R.map(() => new THREE.Vector3()); this.dirv = this.R.map(() => new THREE.Vector3(0, 1, 0)); this.vis = new Uint8Array(this.N); this.k = new Float32Array(this.N);
+  for (let i = 0; i < this.N; i++) this.L[i] = this.strike === 'converge' ? this.A + 0.14 * this.R[i][0] ** 2 : this.A + this.sw * (this.form.order(this, i) * 0.85 + this.R[i][5] * 0.15);
+  this.tick(o.ctx, 0);
+}
+Swarm.prototype.loc = function (out, base, x, y, z) { return out.copy(base).addScaledVector(this.Rt, x).addScaledVector(UP, y).addScaledVector(this.F, z); };
+Swarm.prototype.dir = function (out, x, y, z) { return out.set(0, 0, 0).addScaledVector(this.Rt, x).addScaledVector(UP, y).addScaledVector(this.F, z); };
+Swarm.prototype.frame = function (ctx) {
+  if (!ctx) return;
+  this.gy = num(ctx.groundY, this.gy);
+  this.Cg.set(ctx.centre.x, this.gy, ctx.centre.z);
+  if (ctx.target && ctx.target.centre) this.Tc.copy(ctx.target.centre);
+  else if (!this._tSet) this.Tc.copy(ctx.centre).addScaledVector(this.F, 8);
+  this._tSet = true; this.Tg.set(this.Tc.x, this.gy, this.Tc.z);
+  _a.copy(this.Tc).sub(ctx.centre).setY(0); if (_a.lengthSq() > 0.04) this.F.lerp(_a.normalize(), this.t < 0.05 ? 1 : 0.15).normalize();
+  this.Rt.crossVectors(this.F, UP).normalize();
+};
+Swarm.prototype.look = function (c, rgb) {
+  const col = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255), sh = Math.max(0, num(c.toon_shade_pct, 55)) / 100, cf = this.cf;
+  const core = new THREE.Color(typeof c.toon_core === 'string' ? c.toon_core : '#ffffff'), bands = Math.max(1, Math.min(6, Math.round(num(c.toon_bands, 3)))), coreT = clamp(num(c.toon_core_pct, 30) / 100, 0, 0.95);
+  const inkM = Math.max(0, num(c.toon_ink_m, 0.02)) * 0.6;
+  const set = (m, cl, shd, cr, ink) => { const u = m.uniforms; u.uCol.value.copy(cl); u.uShade.value.copy(shd); u.uCore.value.copy(cr); u.uBands.value = bands; u.uCoreT.value = coreT; u.uInflate.value = inkM; if (ink) u.uInkCol.value.copy(ink); };
+  if (cf.eb_invert) {   // void blade: dark body, glowing rim, light ink line
+    const rim = col.clone().lerp(new THREE.Color(1, 1, 1), 0.25), dark = col.clone().multiplyScalar(0.07);
+    [this.mat, this.inkM].forEach(m => set(m, dark, rim, new THREE.Color(0.02, 0.012, 0.04), col.clone().lerp(new THREE.Color(1, 1, 1), 0.85)));
+    set(this.stM, col, col.clone().multiplyScalar(0.4), new THREE.Color(1, 1, 1));
+  } else if (cf.eb_hue === 'prism') {   // every blade its own hue round the effect's colour
+    const w = new THREE.Color(1, 1, 1); [this.mat, this.inkM].forEach(m => set(m, w, w.clone().multiplyScalar(sh), core)); set(this.stM, col, col.clone().multiplyScalar(sh), core);
+  } else { [this.mat, this.inkM].forEach(m => set(m, col, col.clone().multiplyScalar(sh), core)); set(this.stM, col, col.clone().multiplyScalar(sh), core); }
+  const hsl = {}, tc = new THREE.Color(); col.getHSL(hsl);
+  for (let i = 0; i < this.N; i++) {
+    if (cf.eb_hue === 'prism' && !cf.eb_invert) tc.setHSL((hsl.h + (this.R[i][9] - 0.5) * cf.eb_hue_spread / 360 + 1) % 1, 0.85, 0.72);
+    else tc.setScalar(0.9 + 0.1 * this.R[i][9]);
+    this.tint.setXYZ(i, tc.r, tc.g, tc.b);
+  }
+  this.tint.needsUpdate = true;
+};
+Swarm.prototype.ring = function (p, n, size, life) {
+  const m = this.rings[this.ringN++ % this.rings.length]; m.position.copy(p); m.lookAt(_e.copy(p).add(n)); Object.assign(m.userData, {age: 0, life: life || 0.4, size}); m.visible = true;
+};
+// the blade's strike path at time t (s) -> p (hilt), d (tip dir), returns k (scale 0..1) or -1 = gone
+Swarm.prototype.flight = function (i, t, p, d) {
+  const r = this.R[i], L = this.L[i], s = this.scl[i], top = this.top * s, P0 = this.P0[i], D0 = this.D0[i], H = this.H[i], E = this.E[i], dur = this.dur[i];
+  const cutT = this.cut[i];
+  if (cutT >= 0 && this.end !== 'pierce' && this.strike !== 'converge') {   // it hit a body
+    const u2 = (t - cutT) / 0.12; d.copy(this.cutD[i]);
+    if (this.end === 'plant') { p.copy(this.cutP[i]); return 1; }
+    p.copy(this.cutP[i]).addScaledVector(d, 0.4 * u2); return u2 > 1 ? -1 : 1 - u2;
+  }
+  const u = (t - L) / Math.max(1e-3, dur);
+  if (this.strike === 'converge') {
+    const B = this.A + 0.75;
+    if (t < B) { p.lerpVectors(P0, E, Math.min(1, u) ** 2); d.copy(D0); if (u >= 1) { p.x += 0.025 * Math.sin(t * 61 + i); p.y += 0.025 * Math.sin(t * 53 + i * 2); } return 1; }
+    const u3 = (t - B) / 0.4; d.copy(D0).negate(); p.copy(H).addScaledVector(d, 0.1 + 8 * this.reach * Math.pow(u3, 0.7)); return u3 > 1 ? -1 : 1 - u3;
+  }
+  if (u < 1) {
+    if (this.strike === 'volley') { p.lerpVectors(P0, E, Math.pow(u, 1.7)); d.copy(E).sub(P0).normalize(); return 1; }
+    if (this.strike === 'helix') { this.helixAt(i, u, p); this.helixAt(i, Math.min(1, u + 0.02), _c); d.copy(_c).sub(p); if (d.lengthSq() < 1e-10) d.copy(H).sub(P0); d.normalize().lerp(D0, Math.max(0, 1 - u * 6)).normalize(); return 1; }
+    if (this.strike === 'rain') { const v = u * u, w = 1 - v; _c.set(E.x, Math.max(P0.y, this.gy + 4 * this.reach), E.z);
+      p.set(w * w * P0.x + 2 * w * v * _c.x + v * v * E.x, w * w * P0.y + 2 * w * v * _c.y + v * v * E.y, w * w * P0.z + 2 * w * v * _c.z + v * v * E.z);
+      d.set(2 * w * (_c.x - P0.x) + 2 * v * (E.x - _c.x), 2 * w * (_c.y - P0.y) + 2 * v * (E.y - _c.y), 2 * w * (_c.z - P0.z) + 2 * v * (E.z - _c.z));
+      if (d.lengthSq() < 1e-8) d.set(0, -1, 0); d.normalize().lerp(D0, Math.max(0, 1 - u * 4)).normalize(); return 1; }
+    // drill: spiral in round the target, then a short dive
+    const dd = dur - 0.15, ut = (t - L) / dd;
+    if (ut < 1) { this.drillAt(i, ut, p); this.drillAt(i, Math.min(1, ut + 0.02), _c); d.copy(_c).sub(p); if (d.lengthSq() < 1e-10) d.copy(D0); d.normalize().lerp(D0, Math.max(0, 1 - ut * 5)).normalize(); return 1; }
+    this.drillAt(i, 1, _c); const v = (t - L - dd) / 0.15; d.copy(this.Df[i]); p.lerpVectors(_c, E, Math.min(1, v)); return 1;
+  }
+  // after the planned hit point
+  const u2 = t - L - dur;
+  const Df = this.Df[i];
+  if (this.end === 'plant') {
+    if (this.strike === 'rain') { const ang = 0.1 * Math.exp(-7 * u2) * Math.sin(38 * u2); d.copy(Df); d.x += ang; d.normalize(); p.copy(H).addScaledVector(d, -(top - (0.25 + 0.3 * r[4]) * top)); return 1; }
+    d.copy(Df); p.copy(E); return 1; }
+  d.copy(Df);
+  if (this.end === 'pierce') { const v = u2 / 0.3; p.copy(E).addScaledVector(d, 6 * this.reach * v); return v > 1 ? -1 : Math.min(1, 2 - 2 * v); }
+  const v = u2 / 0.14; p.copy(E).addScaledVector(d, 1.6 * v); return v > 1 ? -1 : 1 - v;
+};
+Swarm.prototype.helixAt = function (i, v, out) {
+  const r = this.R[i], P0 = this.P0[i], E = this.E[i], side = i % 2 ? 1 : -1;
+  const Ld = _a.copy(E).sub(P0).normalize(), e1 = _b.crossVectors(Ld, UP); if (e1.lengthSq() < 1e-6) e1.set(1, 0, 0); e1.normalize(); const e2 = _d.crossVectors(e1, Ld);
+  const rho = (1.2 + 0.8 * r[7]) * this.reach * Math.pow(Math.sin(Math.PI * v), 0.8), ps = r[8] * TAU + side * v * 3.5 * Math.PI * (0.6 + 0.4 * this.chaos + 0.0001);
+  return out.lerpVectors(P0, E, Math.pow(v, 1.3)).addScaledVector(e1, rho * Math.cos(ps)).addScaledVector(e2, rho * Math.sin(ps));
+};
+Swarm.prototype.drillAt = function (i, v, out) {
+  const r = this.R[i], P0 = this.P0[i], H = this.H[i], sg = r[3] < 0.12 ? -1 : 1;
+  const dx = P0.x - H.x, dz = P0.z - H.z, rho0 = Math.max(1.2, Math.min(6 * this.reach, Math.hypot(dx, dz))), ps0 = Math.atan2(dz, dx);
+  const rho = lerp(rho0, 0.9, sm(v)), ps = ps0 + sg * (v * 2.5 + v * v * 3) * Math.PI * this.spin;
+  const y = lerp(P0.y, H.y + (r[1] - 0.5) * 1.6, sm(v));
+  out.set(H.x + Math.cos(ps) * rho, y, H.z + Math.sin(ps) * rho);
+  if (v < 0.2) { const k = sm(v / 0.2); out.lerpVectors(_e.copy(P0), out, k); }
+  return out;
+};
+// lock blade i's strike: start where it is now, aim at the target as it stands now
+Swarm.prototype.launch = function (i) {
+  const r = this.R[i], ch = this.chaos, s = this.scl[i], top = this.top * s, P0 = this.P0[i].copy(this.pos[i]), D0 = this.D0[i].copy(this.dirv[i]), H = this.H[i], E = this.E[i];
+  const Tc = this.Tc;
+  if (this.strike === 'rain') {
+    _a.set(P0.x - Tc.x, 0, P0.z - Tc.z).multiplyScalar(0.5); const lim = 6 * this.reach; if (_a.length() > lim) _a.setLength(lim);
+    H.set(Tc.x + _a.x + (r[5] - 0.5) * 1.5 * ch, this.gy, Tc.z + _a.z + (r[6] - 0.5) * 1.5 * ch);
+    const Df = _b.set((r[5] - 0.5) * 0.5, -1, (r[6] - 0.5) * 0.5).normalize(), e = (0.25 + 0.3 * r[4]) * top;
+    E.copy(H).addScaledVector(Df, -(top - e)); this.Df[i].copy(Df);
+    this.dur[i] = 0.32 + 0.08 * r[9] + P0.distanceTo(E) * 0.012; return;
+  }
+  H.copy(Tc).add(_a.set((r[4] - 0.5) * 1.4 * ch, 0.2 + (r[5] - 0.5) * 1.6 * ch, (r[6] - 0.5) * 0.8 * ch)); if (H.y < this.gy + 0.05) H.y = this.gy + 0.05;
+  if (this.strike === 'converge') { H.copy(Tc); this.D0[i].copy(H).sub(P0).normalize(); this.Df[i].copy(this.D0[i]); E.copy(H).addScaledVector(this.D0[i], -(top + 0.08)); this.dur[i] = 0.22; return; }
+  if (this.strike === 'drill') { H.copy(Tc).add(_a.set((r[4] - 0.5) * 0.7 * ch, (r[5] - 0.5) * 0.8, (r[6] - 0.5) * 0.7 * ch)); this.drillAt(i, 1, _c); this.Df[i].copy(H).sub(_c).normalize(); E.copy(H).addScaledVector(this.Df[i], -top); this.dur[i] = 0.9 + 0.3 * r[8] + 0.15; return; }
+  _b.copy(H).sub(P0).normalize(); E.copy(H).addScaledVector(_b, -top); this.Df[i].copy(_b);
+  this.dur[i] = this.strike === 'helix' ? 0.75 + 0.2 * r[3] : 0.26 + 0.12 * r[7];
+};
+const _m = new THREE.Matrix4(), _qq = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), _hp = new THREE.Vector3(), _hd = new THREE.Vector3();
+const HIDE = new THREE.Matrix4().compose(new THREE.Vector3(0, -9999, 0), new THREE.Quaternion(), new THREE.Vector3(1e-4, 1e-4, 1e-4));
+/* One sim tick (dt s). Places every blade, runs the strike, then the hits. Returns false once the swarm is over. */
+Swarm.prototype.tick = function (ctx, dt) {
+  const t0 = this.t, t = (this.t += dt), cf = this.cf, N = this.N, A = this.A, top = this.top, bot = this.bot;
+  this.frame(ctx);
+  const fade = 1 - sm((t - this.F0) / 0.6);
+  for (const p of this.portals) { if (!p.mesh) continue; const op = sm((t - p.t0) / 0.45) * (1 - sm((t - (Math.min(A, this.spawnS + 0.9) + 0.6)) / 0.5));
+    p.mesh.material.uniforms.uOpen.value = Math.max(0.02, op); p.mesh.material.uniforms.uTime.value = t; p.mesh.visible = op > 0.01; }
+  const spawnEnd = this.spawnS, thr = cf.eb_threads && t < A + 0.25; let ti = 0; const hand = thr ? this.handAt(ctx) : null;
+  for (let i = 0; i < N; i++) {
+    const r = this.R[i], s = this.scl[i], ts = spawnEnd * (0.05 + 0.95 * Math.pow(i / N, 0.8)) + r[8] * 0.15, em = 0.2 + 0.12 * r[9], sp = this.sp[i], n = this.spn[i];
+    const p = this.pos[i], d = this.dirv[i]; let k = 1, roll = this.form.roll ? this.form.roll(this, i) : r[8] * 3;
+    this.vis[i] = 0;
+    if (t < ts || this.st[i] === 2) { this.mesh.setMatrixAt(i, HIDE); this.streak.setMatrixAt(i, HIDE); this.seen[i] = 0; continue; }
+    if (t < ts + em) {   // sliding out of the portal tip-first, cut by the portal's plane
+      const u = (t - ts) / em; d.copy(n); p.copy(sp).addScaledVector(n, lerp(-top, bot, u) * s);
+      this.clip.setXYZW(i, n.x, n.y, n.z, n.dot(sp));
+    } else {
+      this.clip.setXYZW(i, 0, 1, 0, -1e6);
+      if (this.st[i] === 0 && t >= this.L[i]) { this.launch(i); this.st[i] = 1; }
+      if (this.st[i] === 1) {
+        k = this.flight(i, t, p, d);
+        if (k < 0) { this.st[i] = 2; this.mesh.setMatrixAt(i, HIDE); this.streak.setMatrixAt(i, HIDE); continue; }
+        const hitT = this.L[i] + this.dur[i];
+        if (t0 < hitT && hitT <= t && this.cut[i] < 0 && i % (this.strike === 'converge' ? 12 : 2) === 0) this.ring(this.strike === 'rain' ? _p.copy(this.H[i]).setY(this.gy + 0.03) : this.H[i], this.strike === 'rain' ? UP : d, (this.strike === 'rain' ? 1.4 : 0.85) * s);
+      } else {
+        this.form.slot(this, i, t, p, d);
+        const b = (t - ts - em) / 0.75;
+        if (b < 1) { _v.copy(sp).addScaledVector(n, bot * s + 1.4 * b * (1 - b)); p.lerpVectors(_v, p, sm(b)); d.lerpVectors(n, d, sm(b)); if (d.lengthSq() < 1e-6) d.copy(n); d.normalize(); }
+        if (thr) { if (i % 2 === 0 && hand) { this.thrPos.set([hand.x, hand.y, hand.z, p.x, p.y, p.z], ti); ti += 6; }
+          for (const j of [13, 21]) if (i + j < N && this.st[i + j] === 0 && this.vis[i + j] === 0 && t > spawnEnd * (0.05 + 0.95 * Math.pow((i + j) / N, 0.8)) + 0.9) {
+            this.form.slot(this, i + j, t, _hp, _hd); this.thrPos.set([p.x, p.y, p.z, _hp.x, _hp.y, _hp.z], ti); ti += 6; } }
+      }
+    }
+    k *= fade; if (k <= 0.001) { this.mesh.setMatrixAt(i, HIDE); this.streak.setMatrixAt(i, HIDE); continue; }
+    this.vis[i] = 1; this.k[i] = k;
+    _qq.setFromUnitVectors(YA, d); _qr.setFromAxisAngle(YA, roll); _qq.multiply(_qr);
+    _m.compose(p, _qq, _s.setScalar(s * k)); this.mesh.setMatrixAt(i, _m);
+    if (!this.seen[i] || dt <= 0) { this.prev[i].copy(p); this.seen[i] = 1; }
+    _v.copy(p).sub(this.prev[i]); const spd = _v.length() / Math.max(dt, 1e-4); this.prev[i].copy(p);
+    if (cf.eb_streaks && spd > 7 && dt > 0) { _v.normalize(); _qq.setFromUnitVectors(YA, _v); _p.copy(p).addScaledVector(d, top * s * 0.5);
+      const wd = 0.08 * s; _m.compose(_p, _qq, _s.set(wd, Math.min(5, spd * 0.05), wd)); this.streak.setMatrixAt(i, _m); }
+    else this.streak.setMatrixAt(i, HIDE);
+  }
+  if (this.strike === 'converge' && t0 < A + 0.75 && t >= A + 0.75) { const M = this.Tc;
+    this.ring(M, UP, 6 * this.reach, 0.6); this.ring(M, this.Rt, 5 * this.reach, 0.55); this.ring(M, this.F, 4.5 * this.reach, 0.45); }
+  this.thrPos.fill(0, ti); this.thr.geometry.attributes.position.needsUpdate = true; this.thr.material.opacity = 0.22 * fade * (1 - sm((t - A) / 0.25));
+  this.mesh.instanceMatrix.needsUpdate = true; this.streak.instanceMatrix.needsUpdate = true; this.clip.needsUpdate = true;
+  for (const m of this.rings) { const u = m.userData; if (u.age > u.life) { m.visible = false; continue; } u.age += dt; const q = clamp(u.age / u.life); m.scale.setScalar(u.size * (0.2 + 0.8 * (1 - (1 - q) ** 3))); m.material.opacity = 1 - q; }
+  if (dt > 0) this.hits(ctx);
+  return t < this.done;
+};
+Swarm.prototype.handAt = function (ctx) {
+  const R = this.o.runner, v = R && R.anchorWorld ? R.anchorWorld('haR', new THREE.Vector3()) : null;
+  return v || new THREE.Vector3(ctx.centre.x, ctx.centre.y + 0.6, ctx.centre.z);
+};
+// striking blades against every enemy body: segment (hilt -> tip) to the body centre
+Swarm.prototype.hits = function (ctx) {
+  const b = this.fx.battle, en = ctx.enemies || [], R = this.o.runner;
+  if (!b || !b.deals_damage || !en.length || !((b.armed == null ? 1 : +b.armed) >= 0.5)) return;
+  const tick = Math.round(this.t * 1000 / ((G.FXK && G.FXK.TICK_MS) || 16)), every = +b.rehit_ticks || 0;
+  for (let i = 0; i < this.N; i++) {
+    if (this.st[i] !== 1 || !this.vis[i] || (this.cut[i] >= 0 && this.end !== 'pierce')) continue;
+    if (this.strike === 'rain' && this.t > this.L[i] + this.dur[i] + 0.05) continue;   // planted: no longer cutting
+    if (this.strike === 'converge' && this.t > this.A + 0.75) continue;
+    const s = this.scl[i] * this.k[i], p = this.pos[i], d = this.dirv[i], len = this.top * s;
+    for (const e of en) {
+      if (this.hitR[i].indexOf(e.ref) >= 0) continue;
+      const rr = (e.r || 0.4) + 0.06 * s;
+      _v.copy(e.centre).sub(p); const along = clamp(_v.dot(d), 0, len); _hp.copy(p).addScaledVector(d, along);
+      if (_hp.distanceToSquared(e.centre) > rr * rr) continue;
+      const lh = this.last.get(e.ref); if (every > 0 && lh != null && tick - lh < every) continue;
+      R.curEnemy = e; R.defended = 0; R.landed = 0; R._ebDir = d;
+      const gm = this.inst.ab_g || 1, X = this.o.X || this.F;
+      try { R.host.onHit(this.inst, b.damage * gm, d.x * X.x + d.z * X.z, -d.y, b.knockback * gm); } catch (err) { console.error('eblade3d hit', err); }
+      R._ebDir = null; R.curEnemy = null;
+      if (R.defended > 0 && !R.landed) continue;   // dodged / parried: the blade keeps going and may still land
+      this.hitR[i].push(e.ref); this.last.set(e.ref, tick);
+      if (this.end !== 'pierce' && this.strike !== 'converge' && this.cut[i] < 0) { this.cut[i] = this.t; this.cutP[i].copy(p); this.cutD[i].copy(d); this.ring(_hp, d, 0.8 * s); }
+      break;
+    }
+  }
+};
+Swarm.prototype.dispose = function () {
+  const sc = this.o.runner.o.scene;
+  [this.mesh, this.ink, this.streak, this.thr].forEach(m => { if (m.parent) m.parent.remove(m); });
+  this.portals.forEach(p => { if (p.mesh) { if (p.mesh.parent) p.mesh.parent.remove(p.mesh); p.mesh.material.dispose(); } });
+  this.rings.forEach(m => { if (m.parent) m.parent.remove(m); m.material.dispose(); });
+  [this.mat, this.inkM, this.stM, this.thr.material].forEach(m => m.dispose()); this.thr.geometry.dispose(); this.geo2.dispose();
+  void sc;
+};
+Swarm.prototype.setVisible = function (v) {
+  [this.mesh, this.ink, this.streak].forEach(m => { m.visible = v; }); this.thr.visible = v && this.cf.eb_threads;
+  if (!v) { this.portals.forEach(p => { if (p.mesh) p.mesh.visible = false; }); this.rings.forEach(m => { m.visible = false; }); }
+};
+// for the planet / conditions: striking blades as short beams {H tip, T hilt, r}
+Swarm.prototype.worldFx = function () {
+  const out = [], b = this.fx.battle || {}, dmg = b.deals_damage ? Math.max(0, +b.damage || 0) : 0;
+  for (let i = 0; i < this.N; i++) { if (this.st[i] !== 1 || !this.vis[i]) continue; const s = this.scl[i];
+    out.push({inst: this.inst, prim: 'beam', moving: true, T: this.pos[i].clone(), H: this.pos[i].clone().addScaledVector(this.dirv[i], this.top * s), r: 0.06 * s, dmg, rEnd: 0}); }
+  return out;
+};
+
+/* Starter presets (FX Studio 3D only, group "Ethereal blades 3D"): the five looks Daniel picked from the concept page,
+   each a mix of the dropdowns above, so any part can be swapped. One sprite blade = the swarm (its 2D copy is hidden). */
+const eff = (name, c1, fx3d, battle) => ({prim: 'sprite', name, tag: 'blade', anchor: 'figure', offset: [0, 0], motion: {kind: 'static'}, blend: 'normal',
+  color: {mode: 'solid', c1}, params: {shape: 'blade', radius: 2, stretch: 8, hot: true, fade: false, lodge_ms: 0},
+  battle: Object.assign({deals_damage: true, damage: 2, pierce: true, rehit_ticks: 6, knockback: 2}, battle || {}),   // rehit 6 = the swarm lands on one body at most every ~0.1 s
+  fx3d: Object.assign({eb_swarm: true, toon_core_pct: 34, toon_ink_m: 0.02}, fx3d)});
+const PRESETS = [
+  {name: 'Halo Lances', group: 'Ethereal blades 3D', desc: 'Ten rune circles open behind the shoulders; slim lances of light lock into three counter-turning halo rings, then fire ring by ring and break into light',
+   effects: [eff('Halo Lances', '#8fd8ff', {eb_blade: 'lance', eb_portal: 'runes', eb_form: 'halo', eb_strike: 'volley', eb_count: 180})]},
+  {name: 'Rift Storm', group: 'Ethereal blades 3D', desc: 'Rifts tear open round the caster; prism crystal katanas whirl in an uneven storm, then spiral in round the target and dive',
+   effects: [eff('Rift Storm', '#c69bff', {eb_blade: 'katana', eb_portal: 'rift', eb_form: 'storm', eb_strike: 'drill', eb_hue: 'prism', eb_hue_spread: 150, eb_count: 200, toon_core_pct: 30})]},
+  {name: 'Sky Gate Rain', group: 'Ethereal blades 3D', desc: 'A rippling gate opens over the target; spectral greatswords hang tip-down beneath it, fall in waves and stay planted as a sword field',
+   effects: [eff('Sky Gate Rain', '#9fe7ff', {eb_blade: 'great', eb_portal: 'ripple', eb_form: 'canopy', eb_strike: 'rain', eb_count: 120, eb_after_ms: 2000, toon_core_pct: 28}, {damage: 4, knockback: 3})]},
+  {name: 'Seraph Wings', group: 'Ethereal blades 3D', desc: 'A sun mandala on the back; feather sabres build two beating wings, then peel off from the tips and spiral down onto the target',
+   effects: [eff('Seraph Wings', '#ffd77a', {eb_blade: 'feather', eb_portal: 'mandala', eb_form: 'wings', eb_strike: 'helix', eb_count: 160, toon_core_pct: 32})]},
+  {name: 'Constellation Cage', group: 'Ethereal blades 3D', desc: 'Star points bloom round the target; void star blades form a turning cage tied to the hand by light threads, slam shut, hold, then burst out',
+   effects: [eff('Constellation Cage', '#b9a8ff', {eb_blade: 'star', eb_portal: 'star', eb_form: 'cage', eb_strike: 'converge', eb_invert: true, eb_threads: true, eb_count: 220}, {damage: 12, knockback: 4})]}
+];
+
+// how long a swarm with these settings lives (ms), same timeline as Swarm
+function lengthMs(c) { const o = norm(c), end = o.eb_strike === 'converge' ? 'burst' : o.eb_end === 'auto' ? AUTO_END[o.eb_strike] : o.eb_end;
+  return (o.eb_spawn_ms / 1000 + 0.6 + o.eb_hold_ms / 1000 + o.eb_strike_ms / 1000 + 1.3 + (end === 'plant' ? o.eb_after_ms / 1000 : 0.2) + 0.6) * 1000; }
+
+G.EBLADE3D = {DEF, RANGE, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm};
+})(window);

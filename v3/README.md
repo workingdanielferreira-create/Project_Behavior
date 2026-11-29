@@ -72,6 +72,7 @@ Settings and teams are saved between sessions.
 | `sprint.js` | **continuous movement + sprint**: speed levels Lv1 / Lv2 / Lv3, Shift (hold / double-tap), AI sprint choice, eased velocity |
 | `gravity.js` | jumps: R = jump / double jump, F = fast fall, gravity; flight (R / F climb / descend) only for kits that can fly |
 | `combat.js` | actions, triggers, hits, damage, stun, K.O., reactions, tagging, projectiles |
+| `eblade3d.js` | **Ethereal blade swarms** (shared with FX Studio 3D, hooked in by `fx3d.js`): a blade effect with `fx3d.eb_swarm` on = one 3D swarm: portals, hundreds of blades, formation, strike, 3D blade hits |
 | `fx3d.js` | **FX 3D runtime** (shared with FX Studio 3D): the basic FX kinds as 3D cel-shaded shapes, the rest as FX Studio's 2D drawings on cards placed in 3D, 3D anchors from the bones, every-enemy hits (3D shapes hit with their 3D shape), `move3d` planner |
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
 | `parry.js` | parry / deflect: Ctrl+Space timing windows, perfect-parry stagger + counter, shot reflect / deflect, AI rolls |
@@ -659,6 +660,36 @@ FX** / **3D · Impact FX** (and "Punching FX" / "Impact FX").
   within `radius`, `hitstop_ticks` on a hit, `shake_px` camera kick when it bursts. Debris lands on the floor.
 - Settings: `radius`, `length`, `swing_ticks`, `hold_ticks`, `density` (count x), `hitstop_ticks`, `shake_px`. Elemental
   styles keep their element colours unless Colour = palette (then tinted by the fighter's palette). Toon keys apply.
+
+**3D ethereal blades (Daniel 2026-11-29, batch 4: "an energy sword of light, wielded magically; hundreds of them
+spawned through portals and controlled magically").** Daniel chose from a five-look concept page (Halo Lances, Rift
+Storm, Sky Gate Rain, Seraph Wings, Constellation Cage), took all five, as mix-and-match settings, with their own 3D
+motion and 3D blade hits. `js/eblade3d.js`: an FX Studio blade effect (prim sprite, shape blade) with
+`fx3d.eb_swarm` on becomes ONE swarm (the first instance per action lane; its 2D copy is neither drawn nor hit-tested).
+Without the switch a blade stays the 2D card as before, so Hooded Blades is unchanged.
+
+| Key | What |
+|---|---|
+| `eb_blade` | blade shape: `lance` (slim, crescent guard), `katana` (faceted crystal, curved), `great` (broad greatsword), `feather` (curved sabre), `star` (leaf blade, star guard) |
+| `eb_portal` | portal look: `runes`, `rift`, `ripple`, `mandala`, `star`, `none` |
+| `eb_form` | formation (also places the portals): `halo` (3 counter-turning rings behind the caster), `storm` (orbits round the caster), `canopy` (hanging under a gate over the target), `wings` (two beating wings on the caster's back), `cage` (a turning sphere round the target) |
+| `eb_strike` | `volley` (straight, in formation order), `drill` (spiral in round the target, then dive), `rain` (fall onto the ground round the target), `helix` (spiralling streams), `converge` (all slam in, hold, burst out) |
+| `eb_end` | after a hit: `auto` (rain plants, converge bursts, the rest break), `break`, `pierce`, `plant` |
+| `eb_count`, `eb_size_pct`, `eb_reach_pct`, `eb_portal_pct` | blades (1-400), blade size, formation size, portal size |
+| `eb_spawn_ms`, `eb_hold_ms`, `eb_strike_ms`, `eb_after_ms` | pour out of the portals, hold formation, launch spread, stay planted |
+| `eb_chaos_pct`, `eb_spin_pct` | seeded per-blade wobble / spread / timing; formation speed |
+| `eb_hue` (+ `eb_hue_spread`), `eb_invert`, `eb_threads`, `eb_streaks` | prism hues per blade; void blades (dark body, glowing rim, light ink); light threads hand -> blades while in formation; speed streaks |
+
+Blades slide out of their portal tip-first (cut by the portal's plane), ease into formation, launch at the target as it
+stands at their launch tick (a side-step dodges). Caster formations follow the caster, target ones the target. Look =
+the effect's colour with the cel keys (`toon_bands`, `toon_core_pct`, `toon_shade_pct`, `toon_ink_m`,
+`toon_alpha_pct`), the planet bend and the near-camera fade. Hits: only striking blades, each as a 3D segment (hilt to
+tip) against every enemy body; damage / knockback = the effect's battle settings; `rehit_ticks` > 0 = the swarm lands
+on one body at most that often, else every blade hits each body once; a defended contact (dodge, parry, blink) leaves
+the blade going. `kb_dir` travel = the blade's own flight. Striking blades are also listed in `worldFx` (planet
+scenery, conditions) as short beams. The swarm lives on its own clock (`EBLADE3D.lengthMs`): FX Studio 3D's preview
+tail stretches to it. FX Studio 3D: section "Ethereal blade swarm" (on any blade effect), presets group
+"Ethereal blades 3D" (the five looks; also under "3D · Ethereal blades"); these presets exist only in FX Studio 3D.
 
 **Transformation FX: Golden ascension (Daniel 2026-11-26, "the super saiyan transformation 3D FX").** Technique style
 `tfx_golden_ascension` in `hyperfx.js` (`HYPERFX.TRANSFORM`, drawn by `fx3d.js drawHyper` as 3D cel shapes). Presets
