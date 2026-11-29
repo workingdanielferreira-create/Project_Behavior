@@ -787,3 +787,22 @@ merge it.
   blade presets each fly as 3D blades with slashes, every blade hits, all clean up; no page errors.
 - **Next:** Daniel's verdict in FX Studio 3D.
 
+## Weapon swing slash (2026-11-29)
+
+- Daniel: what he meant all along by "blade slashes": "slashing motion fx, like when a character swings their blade, a
+  visual crescent ... evidencing the swinging of a weapon which games typically use to damage targets with". I had
+  built thrown-blade trails instead (my misreading: I only offered him flying-blade options). That work is kept but
+  renamed "trail" (FX Studio 3D section "3D blade + trail", family "Blade throws & trails", group "3D blade + trail").
+- Plan he OK'd ("go"): held-weapon swing crescent, faster = thicker, distance settings, per action in FX Studio 3D,
+  optional hitbox.
+- Done: fx3d.js `SWING_DEFAULTS` / `swingCfg` / `weaponSeg` / `swingStep` / `swingHits` (per action `swing3d`),
+  eblade3d.js `SwingStroke`, FX Studio 3D section "Weapon swing slash". README "Weapon swing slash".
+- Checked headless: a scripted 1 m blade swung through an arc lays a crescent through the fast part only, hits the
+  dummy once with knockback along the swing, fades out; lag + out offsets show. Real game (Watch, hooded_blades v
+  tough, swing3d injected on attack_normal 1-5, both hands): crescents follow the two swords' real arcs, hits land;
+  first run showed map-long streaks from blinks -> fixed (relative swing speed, stroke ends on a > 1.2 m hand jump).
+  No page errors. Not changed: any character file (nobody has swing3d on yet).
+- Picked by me (tell me if wrong): defaults min swing 4 m/s, width 0.12 -> 0.85 m over 6 -> 30 m/s, lasts 170 ms,
+  edge at the tip, accent colour, core 30 %; hits off by default (damage 6 / knockback 6 when on).
+- **Next:** Daniel turns it on per action in FX Studio 3D and judges the look in game.
+

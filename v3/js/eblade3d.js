@@ -892,6 +892,40 @@ CardBlade.prototype.dispose = function () {
   [this.mat, this.inkM, this.sMat].forEach(m => m.dispose()); this.sg.dispose();
 };
 
+/* ---------------------------------------------------------------- weapon swing slash (one stroke)
+   Daniel 2026-11-29: "slashing motion fx, like when a character swings their blade, a visual crescent evidencing the
+   swinging of a weapon which games use to damage targets". fx3d.js Runner.swingStep lays the samples (the held
+   weapon's edge band each moment of the swing); this is the drawn crescent of ONE stroke: a strip of quads, outer edge
+   (uv.y 1) to inner edge (0), u = 0 at the newest sample .. 1 at the oldest. Flat cel bands: a white-hot core along the
+   outer (cutting) edge, the colour, a darker inner band; stepped fade to the tail; normal or additive. */
+const SW_MAX = 160;
+const SWFS = ['uniform vec3 uCol; uniform vec3 uShade; uniform vec3 uCore; uniform float uCoreW; uniform float uAlpha; varying vec2 vUV;',
+  'void main() { float u = vUV.x, y = vUV.y;',
+  '  float a = uAlpha * ( u < 0.35 ? 1.0 : u < 0.7 ? 0.72 : 0.42 ); if ( a <= 0.003 ) discard;',
+  '  vec3 c = y > 1.0 - uCoreW * ( 1.0 - 0.5 * u ) ? uCore : y > 0.28 ? uCol : uShade;',
+  '  gl_FragColor = vec4( c, a ); }'].join('\n');
+function SwingStroke(scene) {
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(SW_MAX * 6), uv = new Float32Array(SW_MAX * 4), ix = new Uint16Array((SW_MAX - 1) * 6);
+  for (let i = 0; i < SW_MAX - 1; i++) { const a = 2 * i; ix.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], i * 6); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2).setUsage(THREE.DynamicDrawUsage));
+  g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, 0); this.g = g;
+  this.mat = new THREE.ShaderMaterial({vertexShader: SVS, fragmentShader: SWFS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: {uCol: {value: new THREE.Color(1, 1, 1)}, uShade: {value: new THREE.Color(1, 1, 1)}, uCore: {value: new THREE.Color(1, 1, 1)}, uCoreW: {value: 0.3}, uAlpha: {value: 0.9}, uBend: {value: bendRef()}}});
+  this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
+}
+/* look = {rgb [0..255], core '#rrggbb', coreW 0..1, alpha 0..1, shade 0..1, glow}; quads = [[outer Vector3, inner Vector3, u], ...] newest first */
+SwingStroke.prototype.set = function (look, quads) {
+  const u = this.mat.uniforms; u.uCol.value.setRGB(look.rgb[0] / 255, look.rgb[1] / 255, look.rgb[2] / 255); u.uShade.value.copy(u.uCol.value).multiplyScalar(look.shade);
+  u.uCore.value.set(look.core); u.uCoreW.value = look.coreW; u.uAlpha.value = look.alpha; this.mat.blending = look.glow ? THREE.AdditiveBlending : THREE.NormalBlending;
+  const pos = this.g.attributes.position.array, uv = this.g.attributes.aUV.array, n = Math.min(SW_MAX, quads.length);
+  for (let k = 0; k < n; k++) { const q = quads[k], O = q[0], I = q[1];
+    pos[k * 6] = O.x; pos[k * 6 + 1] = O.y; pos[k * 6 + 2] = O.z; pos[k * 6 + 3] = I.x; pos[k * 6 + 4] = I.y; pos[k * 6 + 5] = I.z;
+    uv[k * 4] = q[2]; uv[k * 4 + 1] = 1; uv[k * 4 + 2] = q[2]; uv[k * 4 + 3] = 0; }
+  this.g.attributes.position.needsUpdate = true; this.g.attributes.aUV.needsUpdate = true; this.g.setDrawRange(0, n > 1 ? (n - 1) * 6 : 0);
+};
+SwingStroke.prototype.setVisible = function (v) { this.m.visible = !!v; };
+SwingStroke.prototype.dispose = function () { if (this.m.parent) this.m.parent.remove(this.m); this.mat.dispose(); this.g.dispose(); };
+
 /* Starter presets (FX Studio 3D only, group "Ethereal blades 3D"): the five looks Daniel picked from the concept page,
    each a mix of the dropdowns above, so any part can be swapped. One sprite blade = the swarm (its 2D copy is hidden). */
 const eff = (name, c1, fx3d, battle) => ({prim: 'sprite', name, tag: 'blade', anchor: 'figure', offset: [0, 0], motion: {kind: 'static'}, blend: 'normal',
@@ -919,15 +953,15 @@ const b3 = (name, c1, f, o) => ({prim: 'sprite', name, tag: 'blade', anchor: 'fi
   battle: Object.assign({deals_damage: true, damage: 4, pierce: false, rehit_ticks: 0, knockback: 3, blockable: true, deflectable: true, armed: 1}, o.battle || {}),
   fx3d: Object.assign({render: '3d', toon_core_pct: 34, toon_ink_m: 0.02}, o.fx3d || {})});
 const BLADE3_PRESETS = [
-  {name: 'Slash Throw', group: '3D blade + slash', desc: 'One crystal katana hurled at the target; it bows out of line in 3D and back in, leaving a cut that swells with its speed',
+  {name: 'Slash Throw', group: '3D blade + trail', desc: 'One crystal katana hurled at the target; it bows out of line in 3D and back in, leaving a trail that swells with its speed',
    effects: [b3('Slash Throw', '#8fd8ff', 2, {spd: 16, at: [10, -36], fx3d: {bs_shape: 'katana', bs_bow_m: 1.5}})]},
-  {name: 'Blade Fan', group: '3D blade + slash', desc: 'Five lances leave from round the shoulders a beat apart, each bowing out a different way in 3D, crossing as they converge on the target',
+  {name: 'Blade Fan', group: '3D blade + trail', desc: 'Five lances leave from round the shoulders a beat apart, each bowing out a different way in 3D, crossing as they converge on the target',
    effects: [[-26, -18, 0], [-10, -46, 2], [6, -60, 4], [18, -42, 6], [28, -16, 8]].map((q, i) => b3('Blade Fan ' + (i + 1), '#b9a8ff', 2 + q[2], {spd: 14 + (i % 2) * 3, at: [q[0], q[1]],
      fx3d: {bs_shape: 'lance', bs_bow_m: 2.6, bs_sheet_jit_deg: 45, bs_w_max_m: 0.7}}))},
-  {name: 'Thunder Volley', group: '3D blade + slash', desc: 'Six feather sabres fired at blistering, uneven speed; big bows, glowing slashes that flare thick wherever a blade is fastest',
+  {name: 'Thunder Volley', group: '3D blade + trail', desc: 'Six feather sabres fired at blistering, uneven speed; big bows, glowing trails that flare thick wherever a blade is fastest',
    effects: [[0, 14], [3, 26], [5, 18], [8, 30], [9, 22], [12, 34]].map((q, i) => b3('Thunder Volley ' + (i + 1), '#ffd77a', 2 + q[0], {spd: q[1], at: [4 * (i % 3) - 4, -30 - 9 * (i % 2)], trail: 22,
      battle: {damage: 3, knockback: 2}, fx3d: {bs_shape: 'feather', bs_bow_m: 3.2, bs_sheet_jit_deg: 60, bs_spd_min: 40, bs_spd_max: 120, bs_w_min_m: 0.08, bs_w_max_m: 1.4, bs_glow: true, bs_alpha_pct: 75}}))},
-  {name: 'Heavy Cleaver', group: '3D blade + slash', desc: 'A slow spinning-weight greatsword that ploughs through; a broad slash laid from its middle, set off to one side and a step behind it',
+  {name: 'Heavy Cleaver', group: '3D blade + trail', desc: 'A slow spinning-weight greatsword that ploughs through; a broad trail laid from its middle, set off to one side and a step behind it',
    effects: [b3('Heavy Cleaver', '#ff7a4a', 3, {spd: 9, r: 4, st: 7, at: [0, -50], life: 110, lodge: 900, battle: {damage: 14, knockback: 9, pierce: true},
      fx3d: {bs_shape: 'great', bs_bow_m: 0.8, bs_along_pct: 50, bs_side_m: 0.3, bs_gap_m: 0.5, bs_spd_min: 8, bs_spd_max: 40, bs_w_min_m: 0.3, bs_w_max_m: 1.6, bs_sheet_jit_deg: 10, blade_thick_pct: 45}})]}
 ];
@@ -936,5 +970,5 @@ const BLADE3_PRESETS = [
 function lengthMs(c) { const o = norm(c), end = o.eb_strike === 'converge' ? 'burst' : o.eb_end === 'auto' ? AUTO_END[o.eb_strike] : o.eb_end;
   return (o.eb_spawn_ms / 1000 + 0.6 + o.eb_hold_ms / 1000 + o.eb_strike_ms / 1000 + 1.3 + (end === 'plant' ? o.eb_after_ms / 1000 : 0.2) + 0.6) * 1000; }
 
-G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade, CardBlade, BLADE3_PRESETS};
+G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade, CardBlade, SwingStroke, SW_MAX, BLADE3_PRESETS};
 })(window);
