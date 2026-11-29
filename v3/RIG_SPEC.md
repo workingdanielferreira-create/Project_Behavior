@@ -117,6 +117,11 @@ bone; the importer lets you point each one at any bone.
 | `attack_special_hold` (K held) | | | `attack_special` |
 | `attack_special_2_hold` (L held) | | | `attack_special_2` |
 | `ultimate_hold` (I held) | | | `ultimate` |
+| `attack_air_normal` (J airborne; chain `_2`, `_3` ...) | | | `attack_normal` |
+| `attack_air_special` / `attack_air_special_2` / `attack_air_ultimate` (K / L / I airborne) | | | the plain key's clip |
+| `attack_dash_normal` (J dashing; chain `_2`, `_3` ...) | | | `attack_normal` |
+| `attack_dash_special` / `attack_dash_special_2` / `attack_dash_ultimate` (K / L / I dashing) | | | the plain key's clip |
+| `attack_air_dash` (any key, airborne + dashing) | | | `attack_normal` |
 | `idle_ultimate` | yes | | `idle` |
 | `defend` | | yes | |
 | `defend_reflect` | | | `defend` |
@@ -131,6 +136,12 @@ Hold actions (Daniel 2026-11-28): a held attack key plays its `*_hold` action (R
 versions `<hold>_<pos>`, `<hold>_<dir>` and `<hold>_<pos>_<dir>`, pos = `up` (R held) / `down` (F held) / `air`
 (airborne), dir = `fwd` / `bwd` / `left` / `right` (WASD against the facing), e.g. `attack_hold_air_bwd`. A missing
 clip falls back pos_dir > pos > dir > plain hold > the tap clip. Add the versions by hand (+ Action) in Rig Forge 3D.
+
+Air / dash attacks (Daniel 2026-11-29): `attack_air_<slot>` plays instead of the key's plain action while airborne,
+`attack_dash_<slot>` during a Space dash, `attack_air_dash_<slot>` when both; slot = `normal` (J, chain steps `_2`, `_3`
+...) / `special` (K) / `special_2` (L) / `ultimate` (I); the mode alone (`attack_air`, `attack_dash`, `attack_air_dash`) =
+any key (README "Air + dash attacks"). A missing clip falls back air_dash slot > air_dash > air slot > air > dash slot >
+dash > the plain key's clip (chain step N first at each level).
 
 ### Locomotion
 

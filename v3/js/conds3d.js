@@ -91,7 +91,25 @@
     'fall', 'land', 'turn', 'run_back', 'run_left', 'run_right', 'run_stop', 'jump_start', 'jump_air', 'jump_land', 'fly_forward', 'fly_back',
     'fly_left', 'fly_right', 'fly_incline', 'fly_decline', 'dodge', 'dodge_back', 'dodge_left', 'dodge_right', 'hit_light', 'hit_heavy', 'hit_air',
     'stagger', 'knockdown', 'getup', 'ko']);
-  const triggerable = a => !!a && !NONTRIG.has(a) && a.indexOf('@') < 0;   // name@N = a form's own clip, not an action
+  /* Air / dash attacks (Daniel 2026-11-29, game: airdash.js): attack_air_<slot> (played while airborne), attack_dash_<slot>
+     (during a Space dash) and attack_air_dash_<slot> (both), slot = normal (J; chain steps _2, _3 ...) / special (K) /
+     special_2 (L) / ultimate (I). The mode alone (attack_air / attack_dash / attack_air_dash) = any key in that state.
+     They REPLACE the plain action of their key when the state holds, so they are never triggers of their own. */
+  const VAR_RE = /^attack_(air_dash|air|dash)(?:_(normal|special_2|special|ultimate)(?:_(\d+))?)?$/;
+  const VAR_TAP = {normal: 'attack_normal', special: 'attack_special', special_2: 'attack_special_2', ultimate: 'ultimate'};
+  const VAR_KEY = {normal: 'J', special: 'K', special_2: 'L', ultimate: 'I', '': 'any key'};
+  function varInfo(a) { const m = VAR_RE.exec(a || ''); if (!m || (m[3] && m[2] !== 'normal')) return null;
+    return {mode: m[1], slot: m[2] || '', n: m[3] ? Math.max(1, +m[3]) : 1, key: VAR_KEY[m[2] || ''], tap: m[2] ? VAR_TAP[m[2]] : ''}; }
+  // [mode, slot] pairs to try in a state, most specific first ('' slot = the any-key action of that mode)
+  function varOrder(mode, slot) { const M = mode === 'air_dash' ? ['air_dash', 'air', 'dash'] : [mode], o = [];
+    for (const m of M) { o.push([m, slot]); o.push([m, '']); } return o; }
+  const varName = (m, s, n) => 'attack_' + m + (s ? '_' + s : '') + (s === 'normal' && n > 1 ? '_' + n : '');
+  // a variant's clip: its own, then the less specific variants, then the plain key's clip (null = not a variant)
+  function varClips(a) { const v = varInfo(a); if (!v) return null; const o = [];
+    for (const [m, s] of varOrder(v.mode, v.slot)) { if (s === 'normal' && v.n > 1) o.push(varName(m, s, v.n)); o.push(varName(m, s, 1)); }
+    if (v.tap) { if (v.n > 1) o.push(v.tap + '_' + v.n); o.push(v.tap); } else o.push('attack_normal');
+    return o.filter((x, i) => o.indexOf(x) === i); }
+  const triggerable = a => !!a && !NONTRIG.has(a) && a.indexOf('@') < 0 && !varInfo(a);   // name@N = a form's own clip, not an action
   const isTransform = a => /^transform(_\d+)?$/.test(a || '');
   const groups = [];
   Object.keys(T).forEach(k => { let gr = groups.find(x => x[0] === T[k].g); if (!gr) groups.push(gr = [T[k].g, []]); gr[1].push(k); });
@@ -120,5 +138,5 @@
     return {mode: HOLD_MODES.includes(r.mode) ? r.mode : 'once', charge_frame: fr(r.charge_frame, Math.floor((n - 1) / 2)),
       max_charge_ms: Math.max(0, num(r.max_charge_ms, 1500)), charge_dmg_pct: Math.max(0, num(r.charge_dmg_pct, 50)), loop_from: lf, loop_to: lt}; }
   G.COND3D = {TYPES: T, GROUPS: groups, PX_M, triggerable, isTransform, NONTRIG, blank, tags, tagMatch,
-    holdInfo, holdNames, holdClips, holdCfg, HOLD_MODES};
+    holdInfo, holdNames, holdClips, holdCfg, HOLD_MODES, varInfo, varOrder, varClips};
 })(typeof window !== 'undefined' ? window : globalThis);

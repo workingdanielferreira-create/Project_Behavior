@@ -3347,10 +3347,13 @@ details.adv[open] > summary { margin-bottom: 6px; }
     makeAct(src, nm, dup, true);
   }
   /* v3/rig_spec.json "clips.actions" (name -> fallback; null = none). Keep in step with the spec and glbody.js GLB_FALLBACK.
-     The _N chain steps and the hold actions' _up / _down / _air / _fwd / _bwd / _left / _right versions are left out: they are
-     added by hand (+ Action / Duplicate). */
+     The _N chain steps, the hold actions' _up / _down / _air / _fwd / _bwd / _left / _right versions and the air / dash chain
+     steps + attack_air_dash_<slot> (airdash.js) are left out: they are added by hand (+ Action / Duplicate). */
   var SPEC_ACTS = [["idle", null], ["run", null], ["attack_normal", null], ["attack_special", null], ["ultimate", null],
     ["attack_hold", "attack_normal"], ["attack_special_hold", "attack_special"], ["attack_special_2_hold", "attack_special"], ["ultimate_hold", "ultimate"],
+    ["attack_air_normal", "attack_normal"], ["attack_air_special", "attack_special"], ["attack_air_special_2", "attack_special"], ["attack_air_ultimate", "ultimate"],
+    ["attack_dash_normal", "attack_normal"], ["attack_dash_special", "attack_special"], ["attack_dash_special_2", "attack_special"], ["attack_dash_ultimate", "ultimate"],
+    ["attack_air_dash", "attack_normal"],
     ["idle_ultimate", "idle"], ["defend", null], ["defend_reflect", "defend"], ["defend_recovery", "stagger"], ["parry", "defend"],
     ["dodge", null], ["dodge_back", "dodge"], ["dodge_left", "dodge"], ["dodge_right", "dodge"], ["walk", "run"], ["sprint", "run"],
     ["dash", "dodge"], ["jump", "idle"], ["air", "idle"], ["air_move", "air"], ["fall", "air"], ["land", "idle"], ["turn", null],

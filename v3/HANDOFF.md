@@ -832,3 +832,21 @@ merge it.
   frame; plain Apply keeps replacing everything (one block).
 - **Next:** Daniel's verdict in Rig Forge 3D.
 
+
+## Air + dash attacks, fixed Space dash (2026-11-29)
+
+- Daniel: "add new action types that should be auto recognised by the game: attack_air_[] = triggered while in the air
+  (attack_air_normal, attack_air_normal_2, attack_air_special, attack_air_dash ...), attack_dash_[] = triggered during a
+  dash"; then "update the spacebar movement to only be a fixed distance dash at whichever direction the player wants".
+- His picks: dash = the Space snap only (not sprint); [] = the key's slot (normal J with its own chain, special K,
+  special_2 L, ultimate I), air + dash together = attack_air_dash_<slot> (falls back air, then dash), `attack_air_dash`
+  alone = any key; your keys + the AI automatically; air attacks HANG (no gravity while they play). Space: no WASD =
+  forward (facing), distance = a game setting (default 300 px), no random blinks, flyers keep R / F vertical dashes, AI
+  snaps unchanged (the juggle catch was not kept).
+- Done: `js/airdash.js` (vPick / vCut / airHang), conds3d.js `varInfo` / `varOrder` / `varClips` (+ variants not
+  triggerable), realkits.js `k.vars`, combat.js tryAttack / useSkill / fireTrigger, motion.js `snap.dash` / `snap.fixed` /
+  `f.dashEnd`, gravity.js hang, input.js Space, Settings "Dash (Space)", Controls text, glbody.js + FX Studio 3D clip
+  fallbacks, Rig Forge 3D Spec list, RIG_SPEC + rig_spec.json. README "Air + dash attacks" + "Dash (Space)".
+- Picked by me (tell me if wrong): `attack_air` / `attack_dash` alone also mean "any key" (same rule as attack_air_dash);
+  a dash counts for 150 ms after it ends (so a J pressed just after still plays the dash attack); the variants' own
+  conditions are ignored (they ride on their key / the plain action's triggers); the key's cooldown is shared.

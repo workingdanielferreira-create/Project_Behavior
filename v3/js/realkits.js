@@ -47,6 +47,12 @@ function realKit(R){
   // hold actions (hold.js, Daniel 2026-11-28): attack_hold, attack_special_hold ... + their _up / _down / _air / _fwd / _bwd /
   // _left / _right variants, played by a held J / K / L / I. With conditions they are also AI triggers (below, played once).
   k.holds={};for(const a of acts)if(COND3D.holdInfo(a))k.holds[a]=def(a,{name:prettyName(F,a),hold:COND3D.holdCfg(cfg(a).hold3d,T[a].frames)});
+  // air / dash attacks (airdash.js, Daniel 2026-11-29): k.vars[mode] = {normal: [chain in order], special, special_2,
+  // ultimate, any}; mode = air / dash / air_dash. They replace their key's plain action while airborne / dashing.
+  k.vars={};for(const a of acts){const v=COND3D.varInfo(a);if(!v)continue;const g=k.vars[v.mode]||(k.vars[v.mode]={normal:[]});
+    const d=def(a,{name:prettyName(F,a),vmode:v.mode,vn:v.n,lunge:v.slot==='normal'&&melee?[[0,Math.min(260,(+cfg(a).attack_px||120))]]:null});
+    if(v.slot==='normal')g.normal.push(d);else g[v.slot||'any']=d;}
+  for(const m in k.vars)k.vars[m].normal.sort((a,b)=>rank(a.n2d)-rank(b.n2d)||a.vn-b.vn);
   for(const s of['special','special2','ult'])if(!k[s])k[s]={name:'—',none:true,dur:1,hits:[],fx:[],mcd:1e9,cd:1e9};
   // any other action with conditions (attack_special_3, ultimate_2 ...) fires as a trigger
   for(const a of acts){if(normals.includes(a)||['attack_special','attack_special_2','ultimate','defend','switch_in'].includes(a)||!COND3D.triggerable(a))continue;

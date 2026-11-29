@@ -419,7 +419,8 @@ async function makeBody(ownGltf, col, melee, weapons) {
   return {root, model, clips, mixer, mat, cur: '', act: null,
     bone: n => { if (!(n in bones)) bones[n] = model.getObjectByName(n) || null; return bones[n]; }};
 }
-function clipName(B, name) { { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }   // hold actions: as glbody.js glbClip
+function clipName(B, name) { { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }
+  { const vc = COND3D.varClips(name); if (vc) { const own = vc.find(x => B.clips[x]); if (own) return own; name = vc[vc.length - 1]; } }   // hold + air / dash actions: as glbody.js glbClip
   let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
 // pose a body: clip of `name` at `ms` into an action of length `dur` (0 = natural speed, looped)
 function pose(B, name, ms, dur) {
