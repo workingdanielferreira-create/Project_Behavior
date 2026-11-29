@@ -1065,7 +1065,7 @@ const HIT = [
 const swOn = v => v.on, swHit = v => v.on && v.hits;
 const SWINGF = [
   {l: 'Swing slash', p: 'on', t: 'chk', s: true, h: 'The held weapon leaves a crescent along its swing while this action plays'},
-  {l: 'Hand', p: 'hand', t: 'sel', o: [['R', 'right hand'], ['L', 'left hand'], ['both', 'both hands']], show: swOn},
+  {l: 'Hand', p: 'hand', t: 'sel', s: true, o: [['R', 'right hand'], ['L', 'left hand'], ['both', 'both hands']], show: swOn},
   {l: 'From frame', p: 'start_frame', t: 'num', step: 1, min: 0, show: swOn},
   {l: 'To frame', p: 'end_frame', t: 'num', step: 1, min: -1, show: swOn, h: '-1 = to the end of the action'},
   {l: 'Thickness by swing speed', t: 'h', show: swOn},
@@ -1081,7 +1081,9 @@ const SWINGF = [
   {l: 'Behind the blade (ms)', p: 'lag_ms', t: 'rng', min: 0, max: 300, step: 5, show: swOn, h: 'The crescent starts this long behind the blade, leaving a gap between them'},
   {l: 'Lasts (ms)', p: 'trail_ms', t: 'rng', min: 30, max: 1000, step: 10, show: swOn, h: 'How long each part of the crescent hangs before it fades (= how long the arc is)'},
   {l: 'Look', t: 'h', show: swOn},
-  {l: 'Colour', p: 'color', t: 'col', show: swOn, h: 'Empty = the character\'s accent colour'},
+  {l: 'Colour', p: 'color', t: 'col', show: v => swOn(v) && v.hand !== 'both', h: 'Empty = the character\'s accent colour'},
+  {l: 'Colour (right hand)', p: 'color', t: 'col', show: v => swOn(v) && v.hand === 'both', h: 'The right weapon\'s slash. Empty = the character\'s accent colour'},
+  {l: 'Colour (left hand)', p: 'color_l', t: 'col', show: v => swOn(v) && v.hand === 'both', h: 'The left weapon\'s slash, set on its own. Empty = the same as the right hand'},
   {l: 'Cutting edge core (%)', p: 'core_pct', t: 'rng', min: 0, max: 100, show: swOn, h: 'White-hot band along the outer edge'},
   {l: 'Inner shade (%)', p: 'shade_pct', t: 'rng', min: 0, max: 100, show: swOn, h: 'Brightness of the inner band (100 = no darkening)'},
   {l: 'Opacity (%)', p: 'alpha_pct', t: 'rng', min: 0, max: 100, show: swOn},

@@ -794,7 +794,8 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   along it + `side_m` off the swing plane; width inward from the outer edge by the swing speed then: `w_min_m` at <=
   `spd_min` .. `w_max_m` at >= `spd_max` (smooth), so a faster swing = a thicker crescent.
 - Drawn from `lag_ms` behind the blade for `trail_ms`, tapering to the tail; flat cel bands: white-hot cutting edge
-  (`core_pct`), the colour (`color`, empty = the character's accent), darker inner band (`shade_pct`), `alpha_pct`,
+  (`core_pct`), the colour (`color`, empty = the character's accent; hand both: `color` = the right weapon's, `color_l` = the left
+  weapon's own, empty = same as the right, Daniel 2026-11-29), darker inner band (`shade_pct`), `alpha_pct`,
   `glow` = additive; stepped fade.
 - `hits`: enemies the band sweeps through (its swept quads, the enemy body radius) take `damage` / `knockback`
   (`kb_dir` swing = along the swing, line, facing, auto), once per enemy per run of the action; a defended hit (dodge,

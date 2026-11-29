@@ -718,7 +718,7 @@ Runner.prototype.blade3Orphans = function () {
    alpha_pct, glow). hits: enemies the band sweeps through take damage / knockback (kb_dir swing = along the swing,
    line / facing / auto), once per enemy per action run; a defended hit (dodge, parry, blink) can land later. */
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
-  w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
+  w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
   hits: false, damage: 6, knockback: 6, kb_dir: 'swing'};
 const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick = a blink, not a swing
 const SWING_HANDS = ['R', 'L', 'both'], SWING_KB = ['swing', 'line', 'facing', 'auto'];
@@ -727,7 +727,8 @@ function swingCfg(s) {
   for (const k in SWING_DEFAULTS) { const d = SWING_DEFAULTS[k], v = s[k] === undefined ? d : s[k]; c[k] = typeof d === 'number' ? num(v, d) : v; }
   c.on = !!c.on; c.hits = !!c.hits; c.glow = !!c.glow;
   if (SWING_HANDS.indexOf(c.hand) < 0) c.hand = 'R'; if (SWING_KB.indexOf(c.kb_dir) < 0) c.kb_dir = 'swing';
-  c.color = typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '';
+  const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
+  c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
   c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms);
   return c;
 }
@@ -784,8 +785,7 @@ Runner.prototype.swingStep = function (ctx) {
     const N = new THREE.Vector3().crossVectors(seg.D, vel); if (N.lengthSq() < 1e-10) N.set(0, 1, 0); N.normalize();
     const add = [];
     if (!st.cur) {   // a new stroke starts at where the blade was last tick
-      const pal = this.o.palette || {}, rgb = FXK.hexRgb(c.color || pal.accent || pal.body || '#ffffff', [255, 255, 255]);
-      st.cur = {s: [], c, rgb, open: true, mesh: this.swPool.pop() || new EB.SwingStroke(this.o.scene)}; st.cur.mesh.setVisible(!!this.ctx); this.swStrokes.push(st.cur);
+      st.cur = {s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: this.swPool.pop() || new EB.SwingStroke(this.o.scene)}; st.cur.mesh.setVisible(!!this.ctx); this.swStrokes.push(st.cur);
       const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone()}; st.cur.s.push(q0); add.push(q0);
     } else st.cur.c = c;
     // sub-steps: a round arc even when the blade turns far in one tick
@@ -799,7 +799,7 @@ Runner.prototype.swingStep = function (ctx) {
   // age, draw, drop
   const keep = [];
   for (const k of this.swStrokes) {
-    const kc = k.c, life = kc.lag_ms + kc.trail_ms;
+    const kc = k.c, life = kc.lag_ms + kc.trail_ms; k.rgb = this.swingRgb(kc, k.side);
     while (k.s.length && now - k.s[0].t > life) k.s.shift();
     if (!k.s.length && !k.open) { k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []); k.mesh.setVisible(false); this.swPool.push(k.mesh); continue; }
     const quads = [];
@@ -813,6 +813,11 @@ Runner.prototype.swingStep = function (ctx) {
     keep.push(k);
   }
   this.swStrokes = keep;
+};
+// a stroke's colour: hand both -> the left hand's own colour (color_l, empty = color); else color; empty = the accent
+Runner.prototype.swingRgb = function (c, side) {
+  const pal = this.o.palette || {}, h = (c.hand === 'both' && side === 'L' && c.color_l) || c.color || pal.accent || pal.body || '#ffffff';
+  return FXK.hexRgb(h, [255, 255, 255]);
 };
 // hits of the band swept since last tick (the last m samples of the stroke + the one before them)
 Runner.prototype.swingHits = function (ctx, c, S, m, vel) {
