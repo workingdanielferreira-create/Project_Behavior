@@ -734,6 +734,30 @@ a planted one, mid-air at one in the air); move3d also gets "blinks onto a hop b
   again for `eb_burst_stay_ms`, so a chain can throw it) or fade. FX Studio 3D: "Blade burst (finisher)" rows on every
   blade effect.
 
+**3D card blades + speed slash (Daniel 2026-11-29, "update the blade laser to act on a 3D plane instead of its current 2D
+plane ... blade slashes, the speed the weapon is moving creates thicker slashing fx ... configure how far the slash fx
+are from the weapon").** His picks: the FX Studio blade sprites with a Laser trail (were a flat card), a swept ribbon,
+all three distances (side, gap behind, point along the blade), a min / max speed range. Solo + Battle, game + FX Studio 3D.
+
+- Which: a blade sprite (`params.shape` blade, not a 3D swarm) with `params.laser_trail` > 0, or `fx3d.render` 3d
+  (`FX3D.blade3`); `render` card keeps the old card. It is no longer painted on a card: `eblade3d.js CardBlade` = a real
+  3D blade (`bs_shape`, the swarm's shapes; length = the 2D blade's radius x stretch; `blade_thick_pct`; cel look +
+  ink from the effect's toon settings) placed every tick by `fx3d.js Runner.blade3Step` from FX Studio's 2D tip and
+  angle (`FXK.hopSpot`; lodged = its lodge angle). FX Studio's own motion / hop / plant / lodge rules still drive it.
+- 3D route: `bs_bow_m` = its flight bows out of the aim plane (`inst._z3`): none where it started moving and at the
+  lane's target, most halfway (sin), a seeded side and 35-100 % of it per blade; the blade tilts with the bow. A lodged
+  / planted blade keeps its bow. `w3`, `hits3d` (the off-plane distance minus the bow), `worldFx` and `hopBeacons` all
+  read it, so it hits, scars the ground and is landed on where it is drawn. Hits = the 3D path (`hits3d`).
+- Slash ribbon (`bs_slash`): each tick it moves, a sample at `bs_along_pct` of the blade (0 hilt .. 100 tip) with its
+  width from that point's speed (`bs_w_min_m` at <= `bs_spd_min` m/s .. `bs_w_max_m` at >= `bs_spd_max`, smooth), so a
+  burst of speed leaves a thicker stretch; breadth square to the flight in the aim plane, turned `bs_sheet_deg` +
+  seeded +- `bs_sheet_jit_deg` about it. Drawn `bs_side_m` out along the breadth, starting `bs_gap_m` of path behind the
+  blade, `bs_trail` samples (0 = the Laser trail's count, else 14), tapering at both ends; flat cel bands (core
+  `bs_core_pct` in Core colour / colour / edge shade), stepped fade to the tail, `bs_alpha_pct`, `bs_glow` = additive.
+  Stopped = it runs out a sample a tick; the instance gone = the blade goes and the slash runs out (`blade3Orphans`).
+- Not carried over from the card: the 2D portal / flash spawn and the lens flare (spawn_ms still grows the 3D blade in).
+- FX Studio 3D: section **3D blade + slash** in the 3D look panel (blade effects with a Laser trail or Render 3D).
+
 **Transformation FX: Golden ascension (Daniel 2026-11-26, "the super saiyan transformation 3D FX").** Technique style
 `tfx_golden_ascension` in `hyperfx.js` (`HYPERFX.TRANSFORM`, drawn by `fx3d.js drawHyper` as 3D cel shapes). Presets
 **Golden ascension · Stage 1 / 2 / 3** in FX Studio 3D (group **Transformation FX**, also at the top as **3D · Transformation
