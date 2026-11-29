@@ -614,6 +614,9 @@ dash (`start_ms`) to a spot `start_dist_m` from the target at `start_angle_deg` 
 hit_retreat from `from_frame` to `to_frame` (-1 = the end) to the end spot (`end_dist_m`, `end_angle_deg`,
 `end_height_m`), shaped by `arc_m` / `zigs`, eased by `ease`; `face` target / travel. While it runs, the clip's root
 motion, the lunge, drift and gravity stand aside; afterwards a ground fighter falls back down. Solo + Battle.
+Heights have no floor (Daniel 2026-11-29; Studio sliders -8..8 m, any typed value): below 0 = under the baseline.
+A ground fighter left below it stays there (gravity.js `groundAltitude`) until it jumps (rises through the baseline,
+lands on the ground), is hit with stun (back on the ground) or a move / snap lifts it; a flyer flies back up.
 
 **3D cel-shaded FX (Daniel 2026-11-24: "3D in shape, 2D in cell shading", starting with the foundational kinds).**
 Per effect `fx3d.render`: `auto` (default) = a real 3D shape for the kinds below, a card for the rest; `3d`; `card` =

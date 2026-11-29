@@ -77,7 +77,7 @@ function mv3Start(f,def){f.mv3=null;const M=def&&def.move3d;if(!M||!window.FX3D)
   if(plan.blink){fx_ghost(f,f.x,f.y);mv3Place(f,plan.P0);fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);if(bb)hopArrive(f,bb,bb.arriveMode);}}
 function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
   if(f.mv3&&f.mv3.last){const dx=nx-f.x,dy=ny-f.y;if(Math.hypot(dx,dy)>.5)f.mv3.dir=Math.atan2(dy,dx);}
-  f.x=nx;f.y=ny;f.z=clamp(p.y/K,0,ZMAX);f.vx=f.vy=0;f.vz=0;if(f.mv3)f.mv3.last=p;}
+  f.x=nx;f.y=ny;f.z=Math.min(p.y/K,ZMAX);f.vx=f.vy=0;f.vz=0;if(f.mv3)f.mv3.last=p;}
 // updFighter, each tick of the action it belongs to.
 function mv3Step(f,a){const m=f.mv3;if(!m)return;if(m.act!==a){f.mv3=null;return;}
   mv3Place(f,m.plan.at((a.mt!=null?a.mt:a.t)*TICK,new THREE.Vector3()));}   // a.mt: a held continuous action holds at its loop's end (hold.js)

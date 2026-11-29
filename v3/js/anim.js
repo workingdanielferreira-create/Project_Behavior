@@ -24,7 +24,7 @@ function sync(f,rdt){if(!f.on)return;const vis=!f.ko&&f.gone<=0;f.g.visible=vis|
   if(rdt>0){const kv=Math.min(1,rdt*14);f.gvx=(f.gvx||0)+(mvx/rdt-(f.gvx||0))*kv;f.gvy=(f.gvy||0)+(mvy/rdt-(f.gvy||0))*kv;}   // smoothed ground velocity (2D px/s): glbody.js directional clips
   f.g.position.copy(p);if(f.ko&&!f.glb){f.pose.rotation.x=Math.max(-1.45,f.pose.rotation.x-rdt*5);}
   f.face3=Math.PI/2-f.face;f.g.rotation.y=f.face3;f.sh.position.set(p.x,.02,p.z);
-  airPivot(f,p,rdt);f.sh.visible=vis;{const hz=f.z*K;f.sh.scale.setScalar(Math.max(.35,1-hz*.035));f.sh.material.opacity=Math.max(.12,.42-hz*.012);f.aline.visible=vis&&hz>.8;if(f.aline.visible){f.aline.scale.y=hz;f.aline.position.set(f.g.position.x,hz/2,f.g.position.z);}}
+  airPivot(f,p,rdt);f.sh.visible=vis;{const hz=Math.max(0,f.z*K);f.sh.scale.setScalar(Math.max(.35,1-hz*.035));f.sh.material.opacity=Math.max(.12,.42-hz*.012);f.aline.visible=vis&&hz>.8;if(f.aline.visible){f.aline.scale.y=hz;f.aline.position.set(f.g.position.x,hz/2,f.g.position.z);}}
   const mv=!f.act&&f.stun<=0&&f.lean>.15;const ph=f.stepT/.24*TAU;f.legs[0].rotation.x=mv?Math.sin(ph)*.6:0;f.legs[1].rotation.x=-f.legs[0].rotation.x;
   // swing: slow wind-up, then a snap through the hit frame and a held follow-through
   let sw=0,twist=0;if(f.act&&f.act.kind!=='react'){const d=f.act.def;const hitAt=(d.hits&&d.hits.length?d.hits[0][0]:d.fx.length?d.fx[0][0]:d.dur*.4)||60;const tms=f.act.t*TICK;const sg=(f.ni%2?1:-1);
