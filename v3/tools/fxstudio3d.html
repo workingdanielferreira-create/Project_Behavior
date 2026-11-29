@@ -385,6 +385,19 @@ const anchorDots = new THREE.Group(); scene.add(anchorDots);
 const view = {planes: true, anchors: false, path: true};
 
 /* ---------------------------------------------------------------- body (.glb) */
+/* Clips that are NOT FX actions (Daniel 2026-11-29): locomotion + reactions, played by the game at their own clip length.
+   Keep in step with rigforge3d.html NON_FX. Every other clip of the character's own .glb is an action: one with no
+   fxkit timing yet (Rig Forge 3D Spec > Create before 2026-11-29, e.g. transform, attack_dash_normal) gets timing from
+   its clip length when the character opens (clipOnlyActs), so it shows here and the game can use it once saved. */
+const NON_FX = /^(idle|idle_ultimate|run|walk|sprint|dodge|dodge_back|dodge_left|dodge_right|dash|jump|jump_start|jump_air|jump_land|air|air_move|fall|land|turn|run_\w+|walk_\w+|fly_\w+|impact|hit_light|hit_heavy|hit_air|stagger|knockdown|getup|ko)$/;
+function clipOnlyActs(F, own) {
+  if (!own || !own.animations) return [];
+  const T = F.timing || (F.timing = {}), out = [];
+  own.animations.forEach(c => { const n = c.name;
+    if (!n || n.indexOf('@') >= 0 || NON_FX.test(n) || n in T) return;
+    const N = Math.max(1, Math.round(c.duration * 60)); T[n] = {frames: N, frame_ms: 16.667}; out.push(n); });
+  return out;
+}
 const GLB_DROP = /^(idle|run|walk|sprint|attack_normal(_\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|switch_in|switch_out|defend|parry)$/;
 const GLB_FALLBACK = {idle_ultimate: 'idle', defend_reflect: 'defend', defend_recovery: 'stagger', parry: 'defend', switch_in: 'dash', switch_out: 'dodge_back',
   transform: 'ultimate', dodge_back: 'dodge', dodge_left: 'dodge', dodge_right: 'dodge', walk: 'run', sprint: 'run', dash: 'dodge', jump: 'idle', air: 'idle',
@@ -508,7 +521,8 @@ async function openChar(i) {
     await bodyBuffer();
     let own = null; if (c.glb) try { own = await parseGlb(await readEntryBuf(c, c.glb)); } catch (e) { console.error(e); }
     clearScene();
-    S.F = F; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = false; S.undo = []; S.redo = [];
+    const fromClip = clipOnlyActs(F, own);   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
+    S.F = F; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip;
     const pal = (CH && CH.palette) || {}, melee = !(CH && CH.predicates && CH.predicates.uses_melee === false);
     const meta = own && own.scene.userData && own.scene.userData.pb_body || {}, rig = own && own.scene.userData && own.scene.userData.pb_rig3d || {};
     S.anchors3d = rig.anchors || null;
@@ -523,7 +537,8 @@ async function openChar(i) {
     $('bodyOut').textContent = 'Body: ' + BODY_NAME + (own ? (skinned(own) ? ' → its own ' + c.glb : ' + its clips from ' + c.glb) : ' (no ' + c.name + '.glb: the body\'s stock clips play)') +
       ' · ' + (melee ? 'melee' : 'ranged') + (S.anchors3d ? ' · ' + Object.keys(S.anchors3d).length + ' Rig Forge 3D anchors' : '');
     const acts = actions(); selAction(acts.indexOf('attack_normal') >= 0 ? 'attack_normal' : acts[0] || 'idle');
-    status('Opened ' + c.name + ' (' + (F.effects || []).length + ' effects).');
+    status('Opened ' + c.name + ' (' + (F.effects || []).length + ' effects).' + (fromClip.length ? ' Added ' + fromClip.length + ' action' + (fromClip.length > 1 ? 's' : '') +
+      ' from its Rig Forge 3D clips (' + fromClip.join(', ') + '), timed to the clip length: Save to keep them, the game uses them once saved.' : '')); syncUndo();
   } catch (e) { console.error(e); status('Could not open ' + c.name + ': ' + e.message, true); }
 }
 function clearScene() {
@@ -632,7 +647,8 @@ function buildActs() {
   const box = $('acts'); box.innerHTML = '';
   actions().forEach(a => { const n = fxOf(a).length, m = aset(a) && aset(a).move3d && aset(a).move3d.enabled;
     const d = document.createElement('div'); d.className = 'it' + (a === S.act ? ' sel' : ''); d.tabIndex = 0;
-    d.innerHTML = '<span>' + esc(a) + '</span><span class="m">' + (m ? '↝ ' : '') + n + ' fx · ' + actDur(a) + ' ms</span>';
+    const nw = S.fromClip && S.fromClip.indexOf(a) >= 0;   // added from its clip on open, not saved yet
+    d.innerHTML = '<span>' + esc(a) + (nw ? ' <span class="m" title="Made in Rig Forge 3D without FX timing: timed to its clip length here. Save to keep it.">· new</span>' : '') + '</span><span class="m">' + (m ? '↝ ' : '') + n + ' fx · ' + actDur(a) + ' ms</span>';
     d.onclick = () => selAction(a); d.onkeydown = e => { if (e.key === 'Enter') selAction(a); };
     d.draggable = true; d.dataset.n = a; d.title = 'Drag to move it in the list (sets the combo order and trigger priority)';
     d.ondragstart = e => { ACT_DRAG = a; d.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', a); } catch (x) {} };
