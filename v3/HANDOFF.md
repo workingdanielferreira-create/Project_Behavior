@@ -208,6 +208,12 @@ UE pack importer (Daniel 2026-11-29: Google Drive RAR "Dual Sword Animation Pack
 + a demo map, no FBX; "create scripted solution to convert files to correct format then import"). His picks: UModel /
 UE Viewer as converter, one pack per source ("Dual_Sword"), combat clips only. Done: `v3/tools/ue_pack.py` +
 `Import UE Pack.bat` (README "Unreal animation packs"), Rig Forge 3D lists `characters/ual_swordsman/packs/*.glb`.
+Dual Sword import (Daniel 2026-11-29, zip of the same pack: "unpack, convert, import to the move list in Rig Forge"):
+the files are UE 5.3 editor assets (ACL settings, keys in a Control Rig sequencer data model), which UModel cannot
+read -> new `v3/tools/ue5_asset.py` (pure Python reader -> .psa), used by `ue_pack.py convert` automatically for UE5
+packs; `content_root` fixed for a pack folder that holds Animations/ itself; Sequence2 (UE5 Manny copy) skipped as
+duplicates. Result `characters/ual_swordsman/packs/Dual_Sword.glb` = 209 combat moves (Rig Forge 3D: Move pack ->
+"Pack · Dual Sword"); `update_v3.py` GENERATED now includes packs/. Not yet looked at by Daniel in Rig Forge.
 Move classes (Daniel 2026-11-23): he likes the body's attack_normal / attack_normal_2 / attack_special / ultimate
 (Quaternius UAL2 mocap: urgency, decisiveness, fluidity) and wants many more at that level in classes Aggressive,
 Stylish, Defensive, Counter. Free capture is exhausted (UAL2 Standard's sword clips are all already used; UAL PRO is

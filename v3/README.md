@@ -288,6 +288,17 @@ folders + file name. `--check` = worst bone direction gap per clip. Tested on sy
 own clips in all four conventions (worst joint gap 0 - 2.7 cm = keyreduce's tolerance); a real UModel export not yet.
 If no .psa comes out, the pack's animations most likely use Epic's mannequin skeleton, which the pack does not ship:
 put the UE4 `Mannequin` folder next to the pack's own folder.
+**UE5 packs (2026-11-29):** UModel reads UE4 packages only. When the pack's files are UE5 (FileVersionUE5, editor
+assets), `convert` uses the built-in reader `v3/tools/ue5_asset.py` instead (no UModel needed): a UE 5.2+ editor
+AnimSequence keeps its keys in an AnimationSequencerDataModel (MovieScene + FKControlRig in Direct mode), one
+MovieSceneFloatChannel per bone axis = the bone's local transform (cm, FRotator roll / pitch / yaw degrees, unkeyed =
+rest); bones + rest pose from the Skeleton asset the sequence names. It writes the same .psa files, so `build` is
+unchanged. Reads up to UE 5.3 (FileVersionUE5 1009); newer packages and cooked packages are refused with a message.
+`ue5_asset.py <file.uasset> [out.psa]` = one file. Convention detection now breaks a bend tie (a mirrored variant is
+just as straight) by the body standing upright in Z. A clip already built from another `Sequence<N>/` folder is skipped
+(Dual Sword: Sequence2 = the same moves on UE5 Manny; Sequence1 = UE4 mannequin, kept). Built: `packs/Dual_Sword.glb`,
+209 moves (Attack 68, Dodge 50, Hit 57 incl. Block / Parry, Roll 34), worst bone direction gap 7.4 deg, audit: no
+backward / sideways knee or elbow.
 
 **Root motion (2026-11-23).** V3 clips were all in place; travelling moves are now allowed. `glbody.js glbPrepRM`
 (at load): a clip whose hips end >= 0.25 m (ground plane) from where they started, and whose name is not a sim-driven
