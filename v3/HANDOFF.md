@@ -817,6 +817,12 @@ merge it.
   3D shows "Colour (right hand)" + "Colour (left hand)" when Hand = both ("Colour" otherwise).
 - Checked headless (Watch, hooded_blades v tough, both hands red / green): each sword's crescent in its own colour.
 
+## Swing slash: re-tick (2026-11-29)
+
+- Daniel: "update weapon swing slash damage to have a re-tick setting". His pick: time + per stroke. Done: swing3d
+  `rehit_ms` (0 = off) + `rehit_stroke` (fx3d.js `swingCfg` / `swingHits`, stroke `id`, `swHit` now a Map), FX Studio
+  3D Damage rows "Re-hit every (ms)" + "Each new stroke hits again". Defaults = once per run (unchanged behaviour).
+
 ## Rig Forge 3D: several moves (presets) on one action (2026-11-29)
 
 - Daniel: "update rig forge timeline to allow for multiple presets to be loaded onto the same action". His picks: chain
