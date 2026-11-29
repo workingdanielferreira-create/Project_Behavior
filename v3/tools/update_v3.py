@@ -53,6 +53,7 @@ V3_PATHS = (
     "FX Studio 3D.bat",
     "World Studio 3D.bat",
     "Update V3.bat",
+    "Import UE Pack.bat",
     "tools/fx/studio/",
     "characters/",
 )
@@ -61,7 +62,7 @@ FXSTUDIO3D = ("v3/tools/fxstudio3d.html", "v3/js/fx3d.js", "v3/js/eblade3d.js", 
 WORLDSTUDIO3D = ("v3/tools/worldstudio3d.html", "v3/js/world3d.js", "World Studio 3D.bat")
 # Never written: local-only files (also gitignored, listed here to be safe).
 GENERATED = re.compile(r"characters/ual_swordsman/(ual_moves(_drafts)?|paragon/[^/]+)\.glb$")
-SKIP = ("v3/.window-profile/", "v3/data/kits.gen.js", "v3/data/world.gen.js", "characters/live_view.json",
+SKIP = ("v3/.window-profile/", "v3/tools/umodel/", "v3/data/kits.gen.js", "v3/data/world.gen.js", "characters/live_view.json",
         "characters/_baked/")
 
 
