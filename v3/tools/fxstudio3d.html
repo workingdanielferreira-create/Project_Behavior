@@ -236,6 +236,11 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div id="moveForm"></div>
     </section>
 
+    <section id="secHop"><h2>Blade hop chain <small>this action, game only</small></h2>
+      <p class="note">While this action plays, every field hop blade (planted or standing still) is thrown at the target one by one as a real 3D blade; the fighter blinks after each throw and lands on a blade. The action loops until the field is empty, then the finisher plays. Start it with the condition "own hop blades out ≥ count". Hop blades = blade FX with Blade hop on (2D) or 3D swarms with Hop beacons on.</p>
+      <div id="hopForm"></div>
+    </section>
+
     <section id="secCam"><h2>Camera shot <small id="camOut"></small></h2>
       <p class="note">How the game's camera plays this action, for your fighter and the opponent, in every camera mode. Pick a framing, then tune it; the line fighter → target is the reference (angle 0 = on the fighter's side of the pivot, 90 = to the right of the line, 180 = the far side). Turn on <b>Game camera</b> on the stage to watch it; with it off, the shot's camera shows as a frustum.</p>
       <div id="camForm"></div>
@@ -904,6 +909,7 @@ const TOON = [
   {l: 'Portals', p: 'fx3d.eb_portal', t: 'sel', show: ebV, o: [['runes', 'rune circles'], ['rift', 'rifts torn in the air'], ['ripple', 'rippling gates'], ['mandala', 'sun mandala'], ['star', 'star blooms'], ['none', 'none · out of thin air']]},
   {l: 'Formation', p: 'fx3d.eb_form', t: 'sel', show: ebV, o: [['halo', 'halo · rings behind the caster'], ['storm', 'storm · orbits round the caster'], ['canopy', 'canopy · hanging under a gate over the target'], ['wings', 'wings · on the caster\'s back'], ['cage', 'cage · a sphere round the target']], h: 'Where they gather after the portals (it also places the portals)'},
   {l: 'Strike', p: 'fx3d.eb_strike', t: 'sel', show: ebV, o: [['volley', 'volley · straight, one after another'], ['drill', 'drill · spiral in round the target, then dive'], ['rain', 'rain · fall onto the ground round the target'], ['helix', 'helix · spiralling streams'], ['converge', 'converge · all slam in, hold, burst out']]},
+  {l: 'Hop beacons', p: 'fx3d.eb_hop', t: 'chk', show: ebV, h: 'Blade hop: planted blades become hop blades a Blade hop chain throws and a blink lands beside; striking ones can be landed on mid-air. Counted by the hop blade conditions'},
   {l: 'After a hit', p: 'fx3d.eb_end', t: 'sel', show: ebV, o: [['auto', 'auto (rain plants, converge bursts, the rest break)'], ['break', 'break into light'], ['pierce', 'pierce through'], ['plant', 'stay planted']]},
   {l: 'Blades', p: 'fx3d.eb_count', t: 'rng', min: 1, max: 400, show: ebV},
   {l: 'Blade size (%)', p: 'fx3d.eb_size_pct', t: 'rng', min: 10, max: 400, show: ebV},
@@ -980,11 +986,43 @@ const HIT = [
   {l: 'Deflectable', p: 'battle.deflectable', t: 'chk', show: v => v.battle.deals_damage},
   {l: 'Hit depth (m)', p: 'fx3d.depth_m', t: 'rng', min: 0.1, max: 6, step: 0.1, show: v => v.battle.deals_damage, h: 'Card effects: how far from its plane an enemy can stand and still be hit. 3D shapes hit with their own 3D shape'},
 ];
+// Blade hop chain (action_settings[a].hop, bladehop3d.js; same keys as FX Studio's HOP_DEFAULTS)
+const HOP_DEF3 = {enabled: false, source: 'mix', field_pick: 'nearest', max_throws: 0, speed: 26, damage: 2, knockback: 4, spread_deg: 35, laser_trail: 14, after: 'hang',
+  past_px: 110, hold_ms: 1500, arrive: 'catch', blink_on: 'passes', delay_ms: 120, gone_ms: 40, land_pick: 'newest', gap_start_ms: 380, gap_end_ms: 60, finisher: ''};
+const hopCfg3 = h => Object.assign({}, HOP_DEF3, h || {});
+const HOPF = [
+  {l: 'Run the chain', p: 'enabled', t: 'chk', s: true},
+  {l: 'Taking each blade', t: 'h', show: v => v.enabled},
+  {l: 'Takes it by', p: 'source', t: 'sel', o: [['mix', 'mix (a random way each throw)'], ['recall', 'recall (it streaks to the hand, then is thrown)'], ['ground', 'ground (launched from where it stands)'], ['blink', 'blink (blinks onto it, pulls it out, throws it)']], show: v => v.enabled},
+  {l: 'Next blade', p: 'field_pick', t: 'sel', o: [['nearest', 'nearest'], ['farthest', 'farthest'], ['random', 'random']], show: v => v.enabled},
+  {l: 'Max throws', p: 'max_throws', t: 'num', step: 1, min: 0, show: v => v.enabled, h: '0 = every field blade'},
+  {l: 'The throw', t: 'h', show: v => v.enabled},
+  {l: 'Speed (px/tick)', p: 'speed', t: 'rng', min: 1, max: 80, show: v => v.enabled, h: '2D px a tick (28 px = one 1.8 m body)'},
+  {l: 'Damage', p: 'damage', t: 'num', step: 1, show: v => v.enabled},
+  {l: 'Knockback', p: 'knockback', t: 'num', step: 1, show: v => v.enabled},
+  {l: 'Spread (± °)', p: 'spread_deg', t: 'rng', min: 0, max: 120, show: v => v.enabled, h: 'A random turn at launch, then it curves back in through the target'},
+  {l: 'Laser trail', p: 'laser_trail', t: 'rng', min: 0, max: 60, show: v => v.enabled, h: 'Trail points behind it (0 = none)'},
+  {l: 'Past the target', p: 'after', t: 'sel', o: [['hang', 'hangs in the air'], ['plant', 'dives into the ground'], ['fly', 'flies on']], show: v => v.enabled},
+  {l: 'Past by (px)', p: 'past_px', t: 'num', step: 5, show: v => v.enabled},
+  {l: 'Hangs / stays (ms)', p: 'hold_ms', t: 'num', step: 50, show: v => v.enabled && v.after !== 'fly'},
+  {l: 'Blinks', t: 'h', show: v => v.enabled},
+  {l: 'Blinks when', p: 'blink_on', t: 'sel', o: [['passes', 'it passes the target'], ['stops', 'it stops (hangs / plants)'], ['delay', 'a delay after the throw']], show: v => v.enabled},
+  {l: 'Delay (ms)', p: 'delay_ms', t: 'num', step: 10, show: v => v.enabled && v.blink_on === 'delay'},
+  {l: 'Gone (ms)', p: 'gone_ms', t: 'num', step: 10, show: v => v.enabled},
+  {l: 'Lands on', p: 'land_pick', t: 'sel', o: [['newest', 'the blade just thrown'], ['behind', 'a blade behind the target'], ['nearest', 'the nearest blade']], show: v => v.enabled},
+  {l: 'Then the blade', p: 'arrive', t: 'sel', o: [['catch', 'is caught (vanishes into the hand)'], ['stay', 'stays (still a hop blade)'], ['shatter', 'shatters']], show: v => v.enabled},
+  {l: 'Rhythm', t: 'h', show: v => v.enabled},
+  {l: 'First gap (ms)', p: 'gap_start_ms', t: 'num', step: 10, show: v => v.enabled},
+  {l: 'Last gap (ms)', p: 'gap_end_ms', t: 'num', step: 10, show: v => v.enabled, h: 'The gaps ease from the first to the last: the chain speeds up'},
+  {l: 'Finisher', p: 'finisher', t: 'sel', o: () => [['', '— none —']].concat(actions().map(a => [a, a])), show: v => v.enabled, h: 'The action that plays once every field blade is thrown'},
+];
 const MOVE = [
   {l: 'Moves the body', p: 'enabled', t: 'chk', s: true},
   {l: 'Start', t: 'h', show: v => v.enabled},
-  {l: 'Begins', p: 'start_mode', t: 'sel', o: [['stay', 'where it stands'], ['blink', 'blinks to the start spot'], ['dash', 'dashes to the start spot']], s: true, show: v => v.enabled},
-  {l: 'Distance (m)', p: 'start_dist_m', t: 'rng', min: 0, max: 15, step: 0.1, show: v => v.enabled && v.start_mode !== 'stay'},
+  {l: 'Begins', p: 'start_mode', t: 'sel', o: [['stay', 'where it stands'], ['blink', 'blinks to the start spot'], ['dash', 'dashes to the start spot'], ['blade', 'blinks onto one of its hop blades']], s: true, show: v => v.enabled,
+    h: 'Blinks onto a hop blade: lands at one of its own hop blades (blade FX with Blade hop on, or 3D swarm blades with Hop beacons on) where it really is: beside a planted one, mid-air at one in the air. None out = blinks to the start spot below. Game only (the preview has no hop blades out)'},
+  {l: 'Which blade', p: 'blade_pick', t: 'sel', o: [['newest', 'newest (the last one launched)'], ['behind', 'behind the target'], ['nearest', 'nearest to the fighter']], show: v => v.enabled && v.start_mode === 'blade'},
+  {l: 'Distance (m)', p: 'start_dist_m', t: 'rng', min: 0, max: 15, step: 0.1, show: v => v.enabled && v.start_mode !== 'stay', h: 'Blade start: only used when no hop blade is out'},
   {l: 'Angle (°)', p: 'start_angle_deg', t: 'rng', min: -180, max: 180, show: v => v.enabled && v.start_mode !== 'stay'},
   {l: 'Height (m)', p: 'start_height_m', t: 'rng', min: 0, max: 8, step: 0.1, show: v => v.enabled && v.start_mode !== 'stay'},
   {l: 'Dash (ms)', p: 'start_ms', t: 'num', step: 10, show: v => v.enabled && v.start_mode === 'dash'},
@@ -1008,6 +1046,9 @@ function buildForms() {
     const mv = FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
     form($('moveForm'), MOVE, mv, (p, v) => { const as = aset(S.act, true); as.move3d = Object.assign(FX3D.moveCfg(as.move3d), as.move3d || {}); as.move3d[p] = v; }, r => { if (r.s) { buildForms(); buildActs(); } });
   } else $('moveForm').innerHTML = '';
+  if (S.F) {
+    form($('hopForm'), HOPF, hopCfg3(aset(S.act) && aset(S.act).hop), (p, v) => { const as = aset(S.act, true); as.hop = hopCfg3(as.hop); as.hop[p] = v; }, r => { if (r.s) buildForms(); });
+  } else $('hopForm').innerHTML = '';
   buildCam();
   if (!has) { $('secParts').hidden = true; if (S.runner) S.runner.o.solo = null; ['placeForm', 'toonForm', 'lookForm', 'motionForm', 'hitForm', 'params'].forEach(id => { $(id).innerHTML = '<p class="note">' + (S.F ? 'Pick or add an effect.' : '') + '</p>'; }); $('json').value = ''; buildBars(); return; }
   const v = fxView(e);

@@ -21,7 +21,7 @@ function realKit(R){
   const dur=a=>Math.max(120,Math.round((T[a].frames||1)*(T[a].frame_ms||16)));
   const cfg=a=>AS[a]||{};
   const def=(a,extra)=>Object.assign({n2d:a,name:a.replace(/_/g,' '),dur:dur(a),hits:[],fx:[],fx2d:true,frames:T[a].frames||1,frameMs:T[a].frame_ms||16,
-    mcd:+cfg(a).cooldown_ms||0,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),cam3d:ACTCAM.cfg(cfg(a).cam3d)},extra||{});   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
+    mcd:+cfg(a).cooldown_ms||0,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),hop:cfg(a).hop&&cfg(a).hop.enabled?cfg(a).hop:null,cam3d:ACTCAM.cfg(cfg(a).cam3d)},extra||{});   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
   const melee=pr.uses_melee!==false;
   const reach=clamp((+st.basic_attack_radius||(melee?120:400))*(melee?1:PX2D*.5),70,melee?260:900);
   const acts=Object.keys(T).filter(a=>!SKIP_ACTIONS[a]&&!TFORM_RE.test(a));
@@ -38,6 +38,7 @@ function realKit(R){
   for(const a of normals){const c=cfg(a);const lunge=melee?[[0,Math.min(260,(+c.attack_px||120))]]:null;
     if((c.conditions||[]).length&&a!=='attack_normal')addTrigger(k,'x:'+a,def(a,{lunge}),c);else k.normals.push(def(a,{lunge}));}
   if(!k.normals.length)k.normals.push({name:'—',dur:400,hits:[],fx:[],none:true});
+  k.defOf=a=>T[a]?def(a):null;   // any action of the file by its 2D name (bladehop3d.js: a Blade hop chain's finisher, e.g. switch_out)
   // named slots the HUD / keys use
   const slot=(s,a)=>{if(T[a]){k[s]=def(a,{name:prettyName(F,a)});const c=cfg(a);if((c.conditions||[]).length)addTrigger(k,s,null,c);}};
   slot('special','attack_special');slot('special2','attack_special_2');slot('ult','ultimate');
@@ -95,8 +96,8 @@ function threatDist(side,P,want){let best=Infinity;const T=COND3D.tagMatch;
   if(!want.length||T(want,'bullet'))for(const s of shots){if(s.side===side)continue;const dd=P.distanceTo(VA(s.x,s.y,s.z||0,1.1));if(dd<best)best=dd;}
   return Math.max(0,best);}
 // own hop blades (FX Studio Blade hop beacons) with their world spot
-function hopBlades(f){if(!window.FXK||!FXK.hopIsBeacon)return [];return fxWorld(f).filter(x=>FXK.hopIsBeacon(x.inst)).map(x=>{const i=x.inst;
-  const field=!!(i.lodge&&i.lodge.g)||!!i.hopStopped||(!i.hopL&&Math.hypot(i.vx||0,i.vy||0)<1);return {H:x.H,field};});}
+// (bladehop3d.js hopBeacons: FX Studio blades with Blade hop on + 3D swarm / thrown blades, Daniel 2026-11-29)
+function hopBlades(f){return (typeof hopBeacons==='function'?hopBeacons(f):[]).map(b=>({H:b.at,field:b.field,launched:b.launched}));}
 /* "just happened" events (hit_by_fx, bullet_deflected): the fighter is usually still busy (parry, hit stun) on the tick it
    happens, so the event holds for JUST_MS and is used up by the first action it starts (combat.js realTriggers -> justUse). */
 const JUST_MS=500,JUST_TYPES=['hit_by_fx','bullet_deflected'];
@@ -142,7 +143,7 @@ function realCond(f,e,c,trig,name){const d=Math.hypot(f.x-e.x,f.y-e.y),now=tick,
   // actions
   case'action_triggered':{const who=c.who==='self'||c.who==='own'?f:e;v=!!who.lastAct2d&&(!c.action||who.lastAct2d===c.action)&&now-who.lastActTick<=ms2t(cnum(c.ms,300))+1;break;}
   // blade hop
-  case'hop_blades':{const w=c.which||'field';v=hopBlades(f).filter(b=>w==='any'||(w==='field')===b.field).length>=cnum(c.count,1);break;}
+  case'hop_blades':{const w=c.which||'field';v=hopBlades(f).filter(b=>w==='any'||(w==='field'?b.field:b.launched&&!b.field)).length>=cnum(c.count,1);break;}
   case'hop_blade_near':{const C=bodyC(f),r=cnum(c.px,60)*P*K;v=hopBlades(f).some(b=>b.H.distanceTo(C)<=r);break;}
   // fight rhythm & team
   case'tempo_intent':v=f.tp.intent===(c.intent||'engage');break;

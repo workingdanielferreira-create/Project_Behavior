@@ -75,6 +75,7 @@ Settings and teams are saved between sessions.
 | `eblade3d.js` | **Ethereal blade swarms** (shared with FX Studio 3D, hooked in by `fx3d.js`): a blade effect with `fx3d.eb_swarm` on = one 3D swarm: portals, hundreds of blades, formation, strike, 3D blade hits |
 | `fx3d.js` | **FX 3D runtime** (shared with FX Studio 3D): the basic FX kinds as 3D cel-shaded shapes, the rest as FX Studio's 2D drawings on cards placed in 3D, 3D anchors from the bones, every-enemy hits (3D shapes hit with their 3D shape), `move3d` planner |
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
+| `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
 | `parry.js` | parry / deflect: Ctrl+Space timing windows, perfect-parry stagger + counter, shot reflect / deflect, AI rolls |
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
 | `fxlib.js` | **FX animation**: every action effect (`runFx`) |
@@ -690,6 +691,30 @@ the blade going. `kb_dir` travel = the blade's own flight. Striking blades are a
 scenery, conditions) as short beams. The swarm lives on its own clock (`EBLADE3D.lengthMs`): FX Studio 3D's preview
 tail stretches to it. FX Studio 3D: section "Ethereal blade swarm" (on any blade effect), presets group
 "Ethereal blades 3D" (the five looks; also under "3D · Ethereal blades"); these presets exist only in FX Studio 3D.
+
+**Blade hop in 3D (Daniel 2026-11-29, "implement the blade hop feature to v3d"; port of `laser/bladehop.py`).** His picks:
+both kinds of blades are hop beacons; the chain throws REAL 3D blades; a fighter lands where the blade really is (beside
+a planted one, mid-air at one in the air); move3d also gets "blinks onto a hop blade". Solo + Battle, game only.
+
+- **Beacons** (`FX3D.Runner.hopBeacons`, fx3d.js): FX Studio blade effects with Blade hop on (`params.hop`, e.g. Hooded
+  Blades' Sword Graveyard swords, still drawn on cards) placed in world space from their 2D spot; 3D swarm blades with
+  the new `fx3d.eb_hop` (FX Studio 3D "Hop beacons", eblade3d.js `Swarm.beacons`: planted blades = field, striking ones
+  = thrown); and the chain's own thrown blades. Field = planted or standing still and not thrown by a chain. The
+  conditions `hop_blades` / `hop_blade_near` count all of them (realkits.js `hopBlades`).
+- **The chain** (`action_settings[a].hop`, same keys as FX Studio's Blade hop chain; `bladehop3d.js hopStep` from the
+  fighter's action timeline): the action loops while it throws every field blade (max_throws) one by one - source
+  recall / ground / blink / mix, field_pick - as an `EBLADE3D.HopBlade` (eblade3d.js: the blade's own shape / size /
+  colour, launched at the target's centre, seeded spread about a random axis then curving back in, past_px past it:
+  hang / plant (dives 70 deg into the ground) / fly; hold_ms; pierce, hits each enemy once with a 3D hilt-to-tip
+  segment, kb along its flight; laser trail = laser_trail points), waits for blink_on, vanishes gone_ms, lands on
+  land_pick (arrive catch / stay / shatter = shards), then the gap (gap_start_ms easing to gap_end_ms). Done -> the
+  action ends and `finisher` plays (any action of the file, `k.defOf`, e.g. switch_out). No field blade when it starts
+  = the action plays once as normal. Cut off (a hit, K.O.) = the fighter reappears where it is. 2D px -> m: 28 px =
+  1.8 m, speed in px a tick.
+- **move3d start "blinks onto a hop blade"** (`start_mode: 'blade'`, `blade_pick` newest / behind / nearest): the start
+  spot is the picked blade's landing spot (it is then caught / stays / shatters by its own Blade hop arrival); none out
+  = as "blinks to the start spot".
+- FX Studio 3D: section **Blade hop chain** (per action), "Hop beacons" in the swarm section, the new start option.
 
 **Transformation FX: Golden ascension (Daniel 2026-11-26, "the super saiyan transformation 3D FX").** Technique style
 `tfx_golden_ascension` in `hyperfx.js` (`HYPERFX.TRANSFORM`, drawn by `fx3d.js drawHyper` as 3D cel shapes). Presets
