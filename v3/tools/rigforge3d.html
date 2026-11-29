@@ -219,6 +219,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <button id="kpMirror" disabled title="Mirror this key pose left / right (Shift: every key pose)">Mirror L/R</button>
         <button id="kpTurn" disabled title="Turn the body round to face the other way on this key pose (Shift: every key pose)">Turn around</button>
         <button id="kpCentre" disabled title="Put the hips back over the spot between the feet on this key pose (Shift: every key pose)">Centre</button>
+        <button id="allCentre" disabled title="Every key pose of this action: the whole body slides so the middle of its mesh (X / Z) is on the centre of the stage. Pose unchanged. One undo step.">All frame centre</button>
+        <button id="allGround" disabled title="Every key pose of this action: the whole body moves up / down so its lowest mesh point is on the ground (height 0). One undo step.">All frame grounded</button>
+        <button id="allForward" disabled title="Every key pose of this action: the body turns on the hips so it faces forward (the way the model faces at rest). Pose unchanged. One undo step.">All frame forward</button>
         <label for="kpEase" class="readout">Tween to next</label>
         <select id="kpEase" disabled>
           <option value="smooth">◆ Smooth</option><option value="linear">● Linear</option><option value="inout">◇ Strong in and out</option>
@@ -229,6 +232,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <label class="spread" title="On: a pivot you move (arrows) or pull puts that pivot on the SAME floor spot (world X / Z) on every key pose (or the picked frames); each frame keeps its own height (Y). Ring turns are not copied. Kept per action in this browser; turns Move all off."><input type="checkbox" id="moveXZ"> X-Z move all</label>
         <span class="readout" id="pickOut" title="Ctrl+click key-pose cards or frames below to pick the only frames that get your pose changes. Esc or Clear picks to drop them."></span>
         <button id="pickClear" hidden title="Drop the picked frames (Esc)">Clear picks</button>
+      </div>
+      <div class="tl-row" style="flex-wrap:wrap">
+        <span class="readout" title="In-betweens = the frames the tweening fills in between key poses. Deleting them makes the action shorter by the same ms a frame, so the movement plays at the same speed. Key poses are never deleted.">Delete tween frames</span>
+        <label for="twDelFrom" class="readout">f</label><input type="number" id="twDelFrom" min="0" step="1" value="0" style="width:60px" aria-label="Delete tween frames from frame">
+        <label for="twDelTo" class="readout">to f</label><input type="number" id="twDelTo" min="0" step="1" value="0" style="width:60px" aria-label="Delete tween frames to frame">
+        <button id="twDelRange" class="danger" disabled title="Delete every in-between from f(From) to f(To); key poses in the range are kept. One undo step.">Delete range</button>
+        <button id="twDelPick" class="danger" disabled title="Delete the picked in-betweens (Ctrl+click frames in the strip; Shift+click picks every frame from the last clicked one to this one). Picked key poses are kept. One undo step.">Delete picked</button>
+        <span class="readout" id="twDelOut"></span>
       </div>
       <div class="strip" id="strip" aria-label="Every frame: key poses and the in-betweens the tweening fills in"></div>
       <details class="adv" id="dopeBox"><summary>Pivot keys (advanced: one row per pivot)</summary>
@@ -2984,7 +2995,17 @@ details.adv[open] > summary { margin-bottom: 6px; }
     FILM.frame = -1; markFilm();
   }
   /* plain click = go to the frame (picks kept when it is a picked one, else dropped); Ctrl+click = pick / unpick */
+  /* Shift+click = pick every frame from the last clicked one to this one (Daniel 2026-11-29: many tweens at once;
+     the frames the strip skips when it shows every Nth one are picked too) */
   function frameClick(e, f) {
+    if (e.shiftKey && FILM.anchor != null && FILM.anchorClip === S.clip) {
+      e.preventDefault();
+      if (SPREAD.pick.clip !== S.clip) SPREAD.pick = {clip: S.clip, f: {}};
+      var a = Math.min(FILM.anchor, f), b = Math.max(FILM.anchor, f);
+      for (var x = a; x <= b; x++) SPREAD.pick.f[x] = 1;
+      spreadUi(); markFilm(); return;
+    }
+    FILM.anchor = f; FILM.anchorClip = S.clip;
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); togglePick(f); return; }
     if (picks().length && !SPREAD.pick.f[f]) clearPicks();
     setPlaying(false); setFrame(f);
@@ -2997,6 +3018,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
     Array.prototype.forEach.call($("strip").children, function (b) { var d = Math.abs(+b.dataset.f - f); if (d < bd) { bd = d; best = b; } b.classList.remove("here"); });
     if (best) best.classList.add("here");
     ["kpDup", "kpLeft", "kpRight", "kpDel", "kpEase", "kpMirror", "kpTurn", "kpCentre"].forEach(function (id) { $(id).disabled = !on; });
+    ["allCentre", "allGround", "allForward"].forEach(function (id) { $(id).disabled = !keys.length; });
+    twDelSync();
     syncTween();
     $("kpAdd").disabled = !S.clip;
     var e = on ? easeOfAll(f) : null; $("kpEase").value = e || "smooth";
@@ -3183,7 +3206,13 @@ details.adv[open] > summary { margin-bottom: 6px; }
       Object.keys(touched).forEach(function (n) {
         if (!S.clips[n] && !S.baseClips[n]) return;
         var ms = M.timing[n] != null ? M.timing[n] : gameMs(n), N = frameCount(S.clips[n] || lenBase(n));
-        var t = CF.fx.timing[n] || (CF.fx.timing[n] = {frames: N});
+        var had = CF.fx.timing[n], t = had || (CF.fx.timing[n] = {frames: N});
+        var cuts = M.cuts && M.cuts[n];
+        if (cuts && cuts.length) {   /* deleted tween frames: the FX frames after each cut move earlier (same moment of the move) */
+          var fn = had && had.frames ? had.frames : cuts[0].N;
+          cuts.forEach(function (c) { if (fn !== c.N) rescaleFxFrames(n, fn, c.N); cutFxFrames(n, c.del, c.N); fn = c.N - c.del.length; });
+          t.frames = fn;
+        }
         if (t.frames && t.frames !== N) rescaleFxFrames(n, t.frames, N);
         t.frames = N; t.frame_ms = Math.round(ms / N * 1000) / 1000;
         var a = CF.ch && CF.ch.actions && CF.ch.actions[n];
@@ -3323,7 +3352,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var a = S.clip, b = $("actName").value.trim(); if (!a || b === a) return;
     if (!validName(b)) { status("Name: letters, digits and _ only, not used by another action.", true); $("actName").value = a; return; }
     S.order[S.order.indexOf(a)] = b;
-    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames].forEach(function (o) { if (o && a in o) { o[b] = o[a]; delete o[a]; } });
+    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames, meta().cuts].forEach(function (o) { if (o && a in o) { o[b] = o[a]; delete o[a]; } });
     if (S.clips[b]) S.clips[b].name = b; if (S.baseClips[b]) S.baseClips[b].name = b;
     if (CF.fx) {
       ["timing", "action_settings"].forEach(function (k) { var o = CF.fx[k]; if (o && a in o) { o[b] = o[a]; delete o[a]; } });
@@ -3427,7 +3456,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var n = S.clip; if (!n || S.order.length < 2) return;
     if (!window.confirm("Remove the action " + n + " (its clip" + (CF.fx ? " and its FX timing" : "") + ")? Its FX effects stay in the FX file.")) return;
     S.order.splice(S.order.indexOf(n), 1);
-    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames].forEach(function (o) { if (o) delete o[n]; });
+    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames, meta().cuts].forEach(function (o) { if (o) delete o[n]; });
     if (CF.fx && CF.fx.timing && n in CF.fx.timing) { delete CF.fx.timing[n]; CF.dirty = true; }
     fillClipSelect(); setClip(S.order[0], 0); forgetUndo("Removed " + n);
   }
@@ -3630,6 +3659,151 @@ details.adv[open] > summary { margin-bottom: 6px; }
   $("kpMirror").onclick = function (e) { eachKeyPose(e.shiftKey, mirrorHere, "Mirrored left / right"); };
   $("kpTurn").onclick = function (e) { eachKeyPose(e.shiftKey, turnHere, "Turned around"); };
   $("kpCentre").onclick = function (e) { eachKeyPose(e.shiftKey, centreHere, "Centred the hips"); };
+
+  /* ---------------------------------------------------------------- all frame centre / grounded / forward (Daniel 2026-11-29)
+     On every key pose of the open action (a frame-by-frame clip: every frame); the in-betweens follow by tweening.
+     Each one only moves / turns the hips (the root of the body), so the pose itself is unchanged. One undo step.
+     Measured on the skinned body mesh in the character's own (root) space: ground = y 0, stage centre = x 0, z 0. */
+  function allFrames() {
+    if (!S.clip || !S.clips[S.clip]) return [];
+    if (S.keyMode[S.clip]) return poseFrames();
+    var n = frameCount(S.clips[S.clip]), out = []; for (var f = 0; f <= n; f++) out.push(f); return out;
+  }
+  function eachFrameAll(fn, what) {
+    var fr = allFrames(); if (!fr.length || !S.bones.Hips) { status("Nothing to do: no key poses (or no Hips bone) in this action.", true); return; }
+    setPlaying(false); var here = S.frame, keep = S.board, undoLen = S.undo.length, bad = 0;
+    pushUndo();
+    fr.forEach(function (f) { setFrame(f); if (fn(f) === false) bad++; });
+    S.board = keep; boardOut();
+    while (S.undo.length > undoLen + 1) S.undo.pop();
+    afterKeys(what + " on " + (fr.length - bad) + " " + (S.keyMode[S.clip] ? "key pose" : "frame") + (fr.length - bad === 1 ? "" : "s") + " of " + S.clip + "." +
+      (bad ? " " + bad + " skipped (no body mesh / leg bones found)." : ""));
+    setFrame(here);
+  }
+  /* the body mesh's box on the frame shown, in root space (same skinning maths as three's SkinnedMesh.boneTransform) */
+  function bodyBox() {
+    S.root.updateMatrixWorld(true);
+    var inv = S.root.matrixWorld.clone().invert(), box = new THREE.Box3(), p = new THREE.Vector3(), acc = new THREE.Vector3(),
+        t = new THREE.Vector3(), any = false;
+    S.skinned.forEach(function (m) {
+      var g = m.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+      if (!m.visible || !pos || !si || !sw || !m.skeleton) return;
+      var sk = m.skeleton, bm = sk.bones.map(function (b, i) { return new THREE.Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[i]); });
+      var W = inv.clone().multiply(m.matrixWorld).multiply(m.bindMatrixInverse);
+      for (var i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix); acc.set(0, 0, 0);
+        var ws = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)], is = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)];
+        for (var k = 0; k < 4; k++) if (ws[k] && bm[is[k]]) acc.addScaledVector(t.copy(p).applyMatrix4(bm[is[k]]), ws[k]);
+        box.expandByPoint(acc.applyMatrix4(W)); any = true;
+      }
+    });
+    return any ? box : null;
+  }
+  /* slide the whole body by d (root space) on frame f: the hips carry it */
+  function shiftBody(f, d) {
+    var b = S.bones.Hips, w = S.root.worldToLocal(b.getWorldPosition(new THREE.Vector3())).add(d);
+    keyHips(f, b.quaternion.clone(), b.parent.worldToLocal(S.root.localToWorld(w)));
+  }
+  function centreAll(f) {
+    var bx = bodyBox(); if (!bx) return false;
+    shiftBody(f, new THREE.Vector3(-(bx.min.x + bx.max.x) / 2, 0, -(bx.min.z + bx.max.z) / 2));
+  }
+  function groundAll(f) {
+    var bx = bodyBox(); if (!bx) return false;
+    shiftBody(f, new THREE.Vector3(0, -bx.min.y, 0));
+  }
+  /* facing on the floor = up x (left hip - right hip); "forward" = that facing in the bind (rest) pose */
+  function facingOf(l, r) { var s = l.clone().sub(r); return new THREE.Vector3(-s.z, 0, s.x); }
+  function forwardAll(f) {
+    var b = S.bones.Hips, L = S.bones.LeftUpLeg, R = S.bones.RightUpLeg; if (!b || !L || !R) return false;
+    var bl = bindWorldOf("LeftUpLeg"), br = bindWorldOf("RightUpLeg"); if (!bl || !br) return false;
+    S.root.updateMatrixWorld(true);
+    var rest = facingOf(new THREE.Vector3().setFromMatrixPosition(bl), new THREE.Vector3().setFromMatrixPosition(br));
+    var cur = facingOf(S.root.worldToLocal(L.getWorldPosition(new THREE.Vector3())), S.root.worldToLocal(R.getWorldPosition(new THREE.Vector3())));
+    if (rest.lengthSq() < 1e-10 || cur.lengthSq() < 1e-10) return false;
+    var d = Math.atan2(rest.x, rest.z) - Math.atan2(cur.x, cur.z);
+    var Rw = S.root.getWorldQuaternion(new THREE.Quaternion());
+    var Yw = Rw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d)).multiply(Rw.clone().invert());
+    var P = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    var q = P.clone().invert().multiply(Yw).multiply(P).multiply(b.quaternion).normalize();
+    keyHips(f, q, b.position.clone());
+  }
+  $("allCentre").onclick = function () { eachFrameAll(centreAll, "Body centred on the stage"); };
+  $("allGround").onclick = function () { eachFrameAll(groundAll, "Lowest mesh point put on the ground"); };
+  $("allForward").onclick = function () { eachFrameAll(forwardAll, "Body turned to face forward"); };
+
+  /* ---------------------------------------------------------------- delete tween frames (Daniel 2026-11-29)
+     Deletes in-betweens of a key-pose action: the key poses after them move earlier, the action gets shorter by the
+     same ms a frame (the movement plays at the same speed), each key's hold loses the deleted frames of its own gap,
+     chained move blocks follow. Key poses are never deleted. The FX file's frame numbers of this action move earlier
+     the same way on Save (meta().cuts, so Undo covers it). */
+  function tweenFramesIn(list) {
+    if (!S.clip || !S.keyMode[S.clip] || !S.clips[S.clip]) return [];
+    var n = frameCount(S.clips[S.clip]), isKey = {}, seen = {};
+    clipKeyFrames(S.clip).forEach(function (f) { isKey[f] = 1; });
+    return list.filter(function (f) { if (f < 0 || f > n || isKey[f] || seen[f]) return false; seen[f] = 1; return true; }).sort(function (a, b) { return a - b; });
+  }
+  function twDelRangeList() {
+    var a = Math.round(+$("twDelFrom").value || 0), b = Math.round(+$("twDelTo").value || 0), out = [];
+    if (a > b) { var t = a; a = b; b = t; }
+    for (var f = a; f <= b; f++) out.push(f); return out;
+  }
+  function twDelSync() {
+    var key = !!(S.clip && S.keyMode[S.clip] && S.clips[S.clip]), n = key ? frameCount(S.clips[S.clip]) : 0;
+    $("twDelFrom").max = $("twDelTo").max = n;
+    var r = key ? tweenFramesIn(twDelRangeList()).length : 0, p = key ? tweenFramesIn(picks()).length : 0;
+    $("twDelRange").disabled = !r; $("twDelPick").disabled = !p;
+    $("twDelOut").textContent = !S.clip ? "" : !key ? "Only key-pose actions have tween frames." :
+      r + " in the range" + (p ? ", " + p + " picked" : "") + " (" + n + " frames, " + gameMs(S.clip) + " ms)";
+  }
+  $("twDelFrom").oninput = $("twDelTo").oninput = twDelSync;
+  function deleteTweens(list) {
+    var n = S.clip, del = tweenFramesIn(list); if (!del.length) { status("No in-betweens to delete there (key poses are kept).", true); return; }
+    var N = frameCount(S.clips[n]), newN = N - del.length;
+    if (newN < 2) { status("That would leave fewer than 2 frames.", true); return; }
+    function to(f) { var c = 0; while (c < del.length && del[c] < f) c++; return f - c; }   /* old frame -> new frame */
+    setPlaying(false); pushUndo();
+    var P = clipKeyFrames(n), m = {}, hk = {};
+    P.forEach(function (f, i) {
+      m[f] = to(f);
+      if (i < P.length - 1) hk[f] = (to(P[i + 1]) - m[f]) / (P[i + 1] - f);
+    });
+    remapKeys(n, m, hk);
+    var r = segAll()[n];
+    if (r && r.list && r.list.length) {
+      var k = r.n ? N / r.n : 1;
+      r.list.forEach(function (s) { s.a = to(Math.round(s.a * k)); s.b = to(Math.round(s.b * k)); });
+      r.n = newN;
+    }
+    var msF = gameMs(n) / Math.max(1, N), M = meta();
+    S.data.len[n] = newN; M.timing[n] = Math.round(newN * msF); M.frames[n] = newN;
+    var cuts = M.cuts || (M.cuts = {}); (cuts[n] || (cuts[n] = [])).push({N: N, del: del});
+    var at = to(S.frame);
+    clearPicks(); rebake(n, false); setFrame(Math.max(0, Math.min(newN, at))); afterKeys(); buildActs();
+    status("Deleted " + del.length + " tween frame" + (del.length === 1 ? "" : "s") + " from " + n + ": now " + newN + " frames, " + M.timing[n] +
+      " ms (same " + msF.toFixed(2) + " ms a frame, the movement keeps its speed)." + (CF.fx ? " Its FX frames move earlier the same way on Save." : ""));
+  }
+  $("twDelRange").onclick = function () { deleteTweens(twDelRangeList()); };
+  $("twDelPick").onclick = function () { deleteTweens(picks()); };
+  /* FX / action-setting frame numbers of action n after deleting frames del (sorted, out of N): later ones move
+     earlier, a deleted one lands on the next kept frame; -1 and non-numbers stay (same keys as rescaleFxFrames) */
+  function cutFxFrames(n, del, N) {
+    if (!CF.fx) return;
+    var newN = N - del.length;
+    function to(f) { var c = 0; while (c < del.length && del[c] < f) c++; return f - c; }
+    function walk(o) {
+      if (Array.isArray(o)) { o.forEach(walk); return; }
+      if (!o || typeof o !== "object") return;
+      Object.keys(o).forEach(function (key) {
+        var v = o[key];
+        if (typeof v === "number" && /(^|_)frame$/.test(key) && key !== "impact_frame" && v >= 0) o[key] = Math.max(0, Math.min(newN - 1, to(Math.round(v))));
+        else if (v && typeof v === "object") walk(v);
+      });
+    }
+    (CF.fx.effects || []).forEach(function (e) { if (e && e.action === n) walk(e); });
+    if (CF.fx.action_settings && CF.fx.action_settings[n]) walk(CF.fx.action_settings[n]);
+    CF.dirty = true;
+  }
 
   /* ---------------------------------------------------------------- reference images (original Rig Forge's reference track)
      Per action: images on key poses (paste / load; shown from that key pose until the next one with an image) and / or

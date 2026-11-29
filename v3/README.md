@@ -213,6 +213,16 @@ early. Filmstrip **Duplicate** always works (v1): the copy goes right after the 
 a..b / All (copies the in-betweens too); stored per key (`st`, `h`) and in the file as `pb_keys` `s` / `h` per track (V3 keytween.js and
 keyreduce.seg_u play them the same). Filmstrip: **Mirror L/R**, **Turn around** (180 deg on the hips), **Centre** (hips
 over the feet spot); Shift = every key pose, one undo step.
+**All frame tools (Daniel 2026-11-29)**, filmstrip row, every key pose of the open action (frame-by-frame clip: every
+frame), one undo step, only the hips are keyed so the pose is unchanged; measured on the skinned body mesh in root
+space: **All frame centre** = the mesh box's X / Z middle onto the stage centre (0, 0); **All frame grounded** = the
+lowest mesh point onto height 0 (jumps are grounded too; in-betweens follow by tweening); **All frame forward** = the
+body turns on the hips so its facing (up x (left hip - right hip)) matches the bind pose's. **Delete tween frames**
+(row under the filmstrip, key-pose actions only): **Delete range** f From..To or **Delete picked** (Ctrl+click frames;
+Shift+click picks every frame from the last clicked one, including frames the strip doesn't show); key poses are never
+deleted. Later key poses move earlier, each key's hold shrinks with its gap, chained move blocks follow, Length drops by
+the same ms a frame (movement speed kept). On Save the FX file's frame numbers of that action move earlier the same way
+(`meta().cuts` [{N, del}], replayed in `saveCharFiles` via `cutFxFrames`, so Undo covers it).
 
 **Part 2: reference images.** Panel "Reference images": an image per key pose (load / paste / Ctrl+V; shown from that
 key pose until the next one with an image; Image → all key poses), or **Follow the character's 2D drawings**: its own
