@@ -715,6 +715,16 @@ a planted one, mid-air at one in the air); move3d also gets "blinks onto a hop b
   spot is the picked blade's landing spot (it is then caught / stays / shatters by its own Blade hop arrival); none out
   = as "blinks to the start spot".
 - FX Studio 3D: section **Blade hop chain** (per action), "Hop beacons" in the swarm section, the new start option.
+- **Blade burst (finisher)** (Daniel 2026-11-29: "when a blade of that fx hits its destination, an explosion from that
+  point knocks back all the blades away"): `fx3d.eb_burst` on any blade effect (3D swarm or 2D card) = off / first /
+  every / last blade to arrive (per cast). Arrival = a swarm blade reaching its strike point `H[i]` (rain: on the ground);
+  a 2D blade when it plants, lodges, hangs (hop) or passes its target with hop_after fly. At that point `Runner.hopBurst`
+  (fx3d.js) sets off a blast (rings + shards, `eb_burst_shake`) and takes every OWN hop blade within `eb_burst_r_m`:
+  each is blown straight out from the point as a scatter `HopBlade` (speed `eb_burst_speed`, closer = faster, seeded
+  jitter, `eb_burst_lift_pct` of it upward, tumbling under gravity), hits each enemy it crosses once
+  (`eb_burst_damage` / `eb_burst_kb`), then `eb_burst_after` replant (sticks in where it lands and is a FIELD hop blade
+  again for `eb_burst_stay_ms`, so a chain can throw it) or fade. FX Studio 3D: "Blade burst (finisher)" rows on every
+  blade effect.
 
 **Transformation FX: Golden ascension (Daniel 2026-11-26, "the super saiyan transformation 3D FX").** Technique style
 `tfx_golden_ascension` in `hyperfx.js` (`HYPERFX.TRANSFORM`, drawn by `fx3d.js drawHyper` as 3D cel shapes). Presets

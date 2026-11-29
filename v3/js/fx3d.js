@@ -547,7 +547,7 @@ const SHOT_MOVES = {travel: 1, homing: 1, zigzag: 1, boomerang: 1};
 Runner.prototype.detach = function (l, insts, ctx) {
   this.cur = l;
   const sl = {id: ++this.laneId, key: l.key + '~shot', name: l.name, active: false, shot: true, home: false, player: new FXK.Player(), t: l.t,
-    frames: l.frames, frameMs: l.frameMs, O: l.O.clone(), X: l.X.clone(), Y: l.Y.clone(), L: l.L.clone(), groundY: l.groundY, follow: false,
+    frames: l.frames, frameMs: l.frameMs, O: l.O.clone(), X: l.X.clone(), Y: l.Y.clone(), L: l.L.clone(), groundY: l.groundY, follow: false, cast: l.cast,
     fig: l.fig.slice(), figLat: l.figLat, target: l.target.slice(), tgtLat: l.tgtLat, facing: l.facing};
   sl.player.clock = l.player.clock; sl.player.t = l.player.t; sl.player.lastT = l.player.lastT;
   for (const inst of insts) {
@@ -586,7 +586,7 @@ Runner.prototype.tick = function (ctx) {
   this.ctx = ctx;
   const a = ctx.action, key = a ? a.key : ctx.moving ? '~run' : '~idle', name = a ? a.name : ctx.moving ? 'run' : 'idle';
   let lane = this.lanes.find(l => l.active);
-  if (!lane || lane.key !== key) { if (lane) lane.active = false; lane = this.newLane(key, name, a, ctx); this.lanes.push(lane); }
+  if (!lane || lane.key !== key) { if (lane) lane.active = false; lane = this.newLane(key, name, a, ctx); lane.cast = this.castN = (this.castN || 0) + 1; this.lanes.push(lane); }
   // a held action (game hold.js): freeze = charging, nothing new fires and the lane's clock stands still (live FX keep
   // going); seek = a continuous hold jumped back to its loop start / on to its loop end (lane ticks, the player re-fires)
   const frz = !!(a && a.freeze), seek = a && a.seek != null ? a.seek : null;
@@ -599,6 +599,7 @@ Runner.prototype.tick = function (ctx) {
     if (!hold) l.t++;
     this.hits(l, ctx);
   }
+  try { this.burstScan(); } catch (err) { console.error('fx3d burst', err); }   // Blade burst on 2D blade effects
   this.tickSwarms(ctx, frz);
   this.cur = null;
   this.sortShots(ctx);
@@ -632,7 +633,10 @@ Runner.prototype.tickSwarms = function (ctx, frz) {
   }
   this.cur = null;
   const dt = frz ? 0 : FXK.TICK_MS / 1000;
-  this.swarms = this.swarms.filter(s => { let ok = false; try { ok = s.tick(ctx, dt); } catch (err) { console.error('eblade3d tick', err); } if (!ok) s.dispose(); return ok; });
+  // a swarm may add blades while it ticks (a Blade burst's scatter blades, hopBurst): they join after this pass
+  const live = this.swarms; this.swarms = [];
+  const kept = live.filter(s => { let ok = false; try { ok = s.tick(ctx, dt); } catch (err) { console.error('eblade3d tick', err); } if (!ok) s.dispose(); return ok; });
+  this.swarms = kept.concat(this.swarms);
 };
 Runner.prototype.initInst = function (l, inst) {
   if (inst._c) return;
@@ -2553,6 +2557,59 @@ Runner.prototype.hopBeacons = function () {
   this.cur = null;
   (this.swarms || []).forEach(s => { if (s.beacons) try { s.beacons().forEach(b => out.push(b)); } catch (err) { console.error('eblade3d beacons', err); } });
   return out;
+};
+/* Blade burst (Daniel 2026-11-29: "a trigger for finisher: when a blade of that fx hits its destination, an explosion from
+   that point knocks back all the blades away"). c = the effect's fx3d (eb_burst_*), P = the destination (world m).
+   Every own hop blade within eb_burst_r_m is taken and blown straight out from P as a scatter HopBlade (closer = faster,
+   seeded jitter, eb_burst_lift_pct of the speed upward): it hits enemies it crosses (eb_burst_damage / _kb, once each),
+   then re-plants as a field hop blade for eb_burst_stay_ms or fades (eb_burst_after). */
+Runner.prototype.hopBurst = function (c, P, rgb) {
+  if (!this.ctx) return 0;
+  P = P.clone(); const r = Math.max(0.5, num(c.eb_burst_r_m, 10)), spd = Math.max(1, num(c.eb_burst_speed, 28)), lift = num(c.eb_burst_lift_pct, 45) / 100;
+  const bs = this.hopBeacons().filter(b => b.at.distanceTo(P) <= r);
+  const seed0 = (Math.random() * 4294967296) >>> 0;
+  this.addHopBlade({shards: true, P, dir: UPV, shape: 'lance', size: 1.2, rgb: rgb || (bs[0] && bs[0].rgb) || [200, 230, 255], cfg: {}, seed: seed0, blastR: Math.min(r, 14)});
+  if (this.o.onShake && num(c.eb_burst_shake, 10) > 0) this.o.onShake(num(c.eb_burst_shake, 10));
+  const cfg = {damage: num(c.eb_burst_damage, 6), knockback: num(c.eb_burst_kb, 8), laser_trail: 8, speed: 1};
+  bs.forEach((b, i) => {
+    const h = (seed0 + Math.imul(i + 1, 0x9E3779B1)) >>> 0, j = k => (((Math.imul(h ^ (h >>> 13), 0x85EBCA6B + k * 2) >>> 0) % 10000) / 10000);
+    const away = b.at.clone().sub(P); away.y = 0; if (away.lengthSq() < 1e-4) away.set(Math.cos(j(1) * Math.PI * 2), 0, Math.sin(j(1) * Math.PI * 2));
+    const dist = away.length(); away.normalize().applyAxisAngle(UPV, (j(2) - 0.5) * 0.5);
+    const v = away.multiplyScalar(spd * (0.55 + 0.45 * (1 - dist / r)) * (0.8 + 0.4 * j(3))); v.y = v.length() * lift * (0.6 + 0.8 * j(4));
+    b.consume(); b.gone = true;
+    this.addHopBlade({P: b.hilt.clone().setY(Math.max(b.hilt.y, num(this.ctx.groundY, 0) + 0.05)), dir: b.dir, shape: b.shape, size: b.size, rgb: b.rgb, cfg, seed: h,
+      scatter: {v, after: c.eb_burst_after || 'replant', stay: num(c.eb_burst_stay_ms, 8000) / 1000}});
+  });
+  return bs.length;
+};
+// 2D blade effects (cards) with eb_burst: a blade "arrives" when it plants / lodges / stops (hangs), or passes its target
+// with nowhere to stop (hop_after fly); the burst is at its world point then. first / every / last per effect, per lane.
+Runner.prototype.burstScan = function () {
+  const xf = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false}, groups = new Map();
+  for (const l of this.lanes) {
+    this.cur = l;
+    for (const inst of l.player.insts) {
+      const fx = inst.fx; if (fx.prim !== 'sprite' || (fx.params || {}).shape !== 'blade') continue;
+      this.initInst(l, inst); const c = inst._c; if (!c || !c.eb_burst || c.eb_burst === 'off' || inst._s3 === 'swarm') continue;
+      const src = inst.src || fx, gk = src.id + '|' + (src.name || '') + '|' + (l.cast || 0);
+      let g = groups.get(gk); if (!g) groups.set(gk, g = {wait: 0, hits: [], c, cast: l.cast || 0});
+      const P = fx.params, there = !!inst.lodge || !!inst.hopStopped || (!!inst.hopPassed && (P.hop_after || 'fly') === 'fly');
+      if (!there) { g.wait++; continue; }
+      if (inst._bz) continue; inst._bz = 1;
+      this.xform(l, inst, xf); this.axes(l, xf); g.hits.push({P: this.w3(inst, xf, inst.x, inst.y, 0, new THREE.Vector3()), rgb: FXK.colorPair(fx, this.lut)[0]});
+    }
+  }
+  this.cur = null;
+  const N = this._bzN || (this._bzN = new Map());   // bursts so far per effect per cast
+  groups.forEach((g, gk) => {
+    for (const h of g.hits) {
+      const how = g.c.eb_burst, n = (N.get(gk) || 0) + 1;
+      if ((how === 'first' || how === 'last') && N.get(gk)) continue;
+      if (how === 'last' && g.wait > 0) continue;
+      N.set(gk, n); this.hopBurst(g.c, h.P, h.rgb);
+    }
+  });
+  if (N.size > 200) N.clear();
 };
 // a Blade hop throw / shatter burst (eblade3d.js HopBlade), owned and ticked with the swarms; o = HopBlade's options
 Runner.prototype.addHopBlade = function (o) {

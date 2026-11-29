@@ -730,3 +730,22 @@ merge it.
   as in 2D (at Hooded Blades' speed 22 / trail 30 the trail is long, ~40 m); a fighter landing mid-air falls with gravity.
 - **Next:** Daniel's verdict in game (throw speed / trail length in 3D, whether the chain should have armour).
 
+## Blade burst: hop blades scatter from an explosion (2026-11-29)
+
+- Daniel: "add an explode setting which can trigger the accumulated blades to fly in the opposite direction from the
+  explosion". His picks: a setting on the ethereal blade FX, trigger "finisher" = when a blade of that FX reaches its
+  destination it explodes THERE; every own hop blade within a radius is blasted away from it; they hit enemies they
+  cross, then re-plant or fade (both offered, a dropdown).
+- Done: eblade3d.js `eb_burst*` keys (DEF / RANGE / ENUM), `Swarm.arrived`, HopBlade scatter phase (+ re-planted ones are
+  field beacons, `vanish`), fx3d.js `Runner.hopBurst` + `burstScan` (2D blade arrival, per-cast counters via `lane.cast`),
+  tickSwarms keeps blades added mid-tick (that bug dropped them), FX Studio 3D "Blade burst (finisher)". README "Blade
+  hop in 3D" (Blade burst bullet).
+- Checked headless (hooded_blades v tough): Sword Graveyard plants 16 swords; a Halo Lances swarm with burst "first"
+  lands at the target and blasts 14-16 swords outward, they arc out and re-plant, the field refills (0 -> 11 field
+  blades); the 2D path (a Grave sword with burst on, exploding as it plants) does the same; FX Studio 3D rows render on
+  2D card blades too; no page errors.
+- Picked by me (tell me if wrong): defaults radius 10 m, 28 m/s, 45 % upward, replant 8 s, 6 damage / 8 knockback a
+  blade, shake 10; only the caster's own HOP blades scatter (swarm blades need "Hop beacons" on to count); the blast
+  itself does no damage (the blades do).
+- **Next:** Daniel's verdict in game; which of Hooded Blades' effects gets the burst (no character file changed).
+

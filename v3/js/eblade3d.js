@@ -33,10 +33,16 @@ const HUES = ['own', 'prism'];
 const MAX = 400;
 const DEF = {eb_swarm: false, eb_blade: 'lance', eb_portal: 'runes', eb_form: 'halo', eb_strike: 'volley', eb_end: 'auto', eb_count: 160,
   eb_size_pct: 100, eb_spawn_ms: 1600, eb_hold_ms: 900, eb_strike_ms: 1200, eb_after_ms: 1200, eb_chaos_pct: 100, eb_spin_pct: 100,
-  eb_reach_pct: 100, eb_portal_pct: 100, eb_hue: 'own', eb_hue_spread: 120, eb_invert: false, eb_threads: false, eb_streaks: true, eb_hop: false};
-const RANGE = {eb_count: [1, MAX], eb_size_pct: [10, 400], eb_spawn_ms: [0, 10000], eb_hold_ms: [0, 20000], eb_strike_ms: [0, 10000],
+  eb_reach_pct: 100, eb_portal_pct: 100, eb_hue: 'own', eb_hue_spread: 120, eb_invert: false, eb_threads: false, eb_streaks: true, eb_hop: false,
+  // Blade burst (finisher, Daniel 2026-11-29): a blade of this effect reaching its destination explodes there and blasts the
+  // caster's hop blades within eb_burst_r_m outward (bladehop3d.js / fx3d.js Runner.hopBurst); also on 2D blade effects
+  eb_burst: 'off', eb_burst_r_m: 10, eb_burst_speed: 28, eb_burst_lift_pct: 45, eb_burst_after: 'replant', eb_burst_stay_ms: 8000,
+  eb_burst_damage: 6, eb_burst_kb: 8, eb_burst_shake: 10};
+const RANGE = {eb_burst_r_m: [0.5, 80], eb_burst_speed: [1, 200], eb_burst_lift_pct: [0, 200], eb_burst_stay_ms: [0, 60000], eb_burst_damage: [0, 100000], eb_burst_kb: [0, 1000], eb_burst_shake: [0, 60],
+  eb_count: [1, MAX], eb_size_pct: [10, 400], eb_spawn_ms: [0, 10000], eb_hold_ms: [0, 20000], eb_strike_ms: [0, 10000],
   eb_after_ms: [0, 20000], eb_chaos_pct: [0, 300], eb_spin_pct: [0, 500], eb_reach_pct: [20, 400], eb_portal_pct: [0, 400], eb_hue_spread: [0, 360]};
-const ENUM = {eb_blade: BLADES, eb_portal: PORTALS, eb_form: FORMS, eb_strike: STRIKES, eb_end: ENDS, eb_hue: HUES};
+const BURSTS = ['off', 'first', 'every', 'last'], BURST_AFTER = ['replant', 'fade'];
+const ENUM = {eb_burst: BURSTS, eb_burst_after: BURST_AFTER, eb_blade: BLADES, eb_portal: PORTALS, eb_form: FORMS, eb_strike: STRIKES, eb_end: ENDS, eb_hue: HUES};
 function num(v, d) { v = +v; return isFinite(v) ? v : d; }
 function norm(c) {
   const o = {}; c = c || {};
@@ -479,6 +485,7 @@ Swarm.prototype.tick = function (ctx, dt) {
         k = this.flight(i, t, p, d);
         if (k < 0) { this.st[i] = 2; this.mesh.setMatrixAt(i, HIDE); this.streak.setMatrixAt(i, HIDE); continue; }
         const hitT = this.L[i] + this.dur[i];
+        if (t0 < hitT && hitT <= t && this.cut[i] < 0) this.arrived(i);
         if (t0 < hitT && hitT <= t && this.cut[i] < 0 && i % (this.strike === 'converge' ? 12 : 2) === 0) this.ring(this.strike === 'rain' ? _p.copy(this.H[i]).setY(this.gy + 0.03) : this.H[i], this.strike === 'rain' ? UP : d, (this.strike === 'rain' ? 1.4 : 0.85) * s);
       } else {
         this.form.slot(this, i, t, p, d);
@@ -506,6 +513,14 @@ Swarm.prototype.tick = function (ctx, dt) {
   for (const m of this.rings) { const u = m.userData; if (u.age > u.life) { m.visible = false; continue; } u.age += dt; const q = clamp(u.age / u.life); m.scale.setScalar(u.size * (0.2 + 0.8 * (1 - (1 - q) ** 3))); m.material.opacity = 1 - q; }
   if (dt > 0) this.hits(ctx);
   return t < this.done;
+};
+// blade i reached its destination (H[i], its planned hit point): the Blade burst (eb_burst first / every / last)
+Swarm.prototype.arrived = function (i) {
+  const how = this.cf.eb_burst; if (how === 'off') return;
+  this.nArr = (this.nArr || 0) + 1;
+  if (how === 'first' && this.nArr > 1) return;
+  if (how === 'last') { for (let j = 0; j < this.N; j++) if (j !== i && (this.st[j] === 0 || (this.st[j] === 1 && this.cut[j] < 0 && this.t < this.L[j] + this.dur[j]))) return; if (this.burstDone) return; this.burstDone = true; }
+  const R = this.o.runner; if (R && R.hopBurst) R.hopBurst(this.cf, this.strike === 'rain' ? _p.copy(this.H[i]).setY(this.gy + 0.3) : this.H[i], this.o.rgb);
 };
 Swarm.prototype.handAt = function (ctx) {
   const R = this.o.runner, v = R && R.anchorWorld ? R.anchorWorld('haR', new THREE.Vector3()) : null;
@@ -601,7 +616,7 @@ function HopBlade(o) {
   this.shape = BLADES.indexOf(o.shape) >= 0 ? o.shape : 'lance'; this.geo = bladeGeo(this.shape); this.top = this.geo.userData.top;
   this.s = Math.max(0.2, num(o.size, 1)); this.p = o.P.clone(); this.v = new THREE.Vector3(); this.d = (o.dir ? o.dir.clone() : new THREE.Vector3(0, 1, 0)).normalize();
   this.spd = Math.max(0.05, num(cfg.speed, 26)) * HB_U * 1000 / ((G.FXK && G.FXK.TICK_MS) || 16);   // m/s
-  this.phase = o.shards ? 'shards' : o.recall ? 'recall' : 'launch'; this.launched = false; this.passed = false; this.stopped = false; this.planted = false;
+  this.phase = o.shards ? 'shards' : o.scatter ? 'scatter' : o.recall ? 'recall' : 'launch'; this.launched = false; this.passed = false; this.stopped = false; this.planted = false;
   this.hold = Math.max(0, num(cfg.hold_ms, 1500)) / 1000; this.endT = null; this.hitR = []; this.used = false; this.seq = 0;
   this.T0 = new THREE.Vector3(); this.dl = new THREE.Vector3(1, 0, 0); this.gy = 0; this.trail = []; this.trailN = Math.max(0, Math.min(HB_TRAIL_MAX, Math.round(num(cfg.laser_trail, 14))));
   const col = new THREE.Color(o.rgb[0] / 255, o.rgb[1] / 255, o.rgb[2] / 255); this.col = col;
@@ -616,7 +631,7 @@ function HopBlade(o) {
   for (let k = 0; k < HB_SHARDS; k++) { this.sh.setMatrixAt(k, HIDE); this.shP.push(new THREE.Vector3()); this.shV.push(new THREE.Vector3()); this.shQ.push(new THREE.Quaternion()); }
   for (let k = 0; k < HB_TRAIL_MAX; k++) this.tr.setMatrixAt(k, HIDE);
   this.rings = []; this.ringN = 0;
-  for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({color: col.clone().lerp(new THREE.Color(1, 1, 1), 0.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+  for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({color: col.clone().lerp(new THREE.Color(1, 1, 1), 0.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
     m.visible = false; m.frustumCulled = false; m.userData = {age: 9, life: 0.3, size: 1}; sc.add(m); this.rings.push(m); }
   [this.mesh, this.ink, this.tr, this.sh].forEach((m, k) => { m.frustumCulled = false; m.renderOrder = 4 + k; sc.add(m); });
   this.mesh.visible = this.ink.visible = !o.shards;
@@ -624,7 +639,11 @@ function HopBlade(o) {
   this.inst = {fx: {prim: 'sprite', name: 'Hop throw', tag: 'blade', motion: {kind: 'travel'}, params: {shape: 'blade', radius: 2},
     battle: {deals_damage: num(cfg.damage, 0) > 0, damage: num(cfg.damage, 0), knockback: num(cfg.knockback, 0), pierce: true, rehit_ticks: 0, armed: 1}}, ab_g: 1};
   if (G.FX3D && G.FX3D.cfg3d) { this.inst._c = Object.assign({}, G.FX3D.cfg3d(this.inst.fx), {kb_dir: 'travel'}); }
-  if (o.shards) this.shatter(this.p, this.d);
+  if (o.shards) this.shatter(this.p, this.d, o.blastR);
+  if (o.scatter) {   // blown out of a Blade burst: o.scatter = {v (m/s), after replant / fade, stay (s)}
+    this.v.copy(o.scatter.v); this.launched = true; this.seq = ++HB_SEQ; this.flyT = 0; this.after = o.scatter.after || 'replant'; this.hold = Math.max(0, num(o.scatter.stay, 8));
+    this.spinAx = new THREE.Vector3(this.R() - 0.5, this.R() - 0.5, this.R() - 0.5).normalize(); this.spinW = (8 + 14 * this.R()) * (this.R() < 0.5 ? -1 : 1);
+  }
   this.frame(o.ctx);
   if (this.phase === 'launch') this.launch(o.ctx);
   this.pose();
@@ -648,8 +667,11 @@ HopBlade.prototype.launch = function (ctx) {
   this.T0.copy(T); this.dl.copy(this.d); this.launched = true; this.phase = 'fly'; this.seq = ++HB_SEQ; this.flyT = this.t;
   this.ring(this.p.clone().addScaledVector(this.d, this.top * this.s), this.d, 0.6 * this.s, 0.22);   // launch flare
 };
-HopBlade.prototype.shatter = function (p, d) {
+HopBlade.prototype.shatter = function (p, d, blastR) {
   this.shT = 0; const R = this.R;
+  if (blastR > 0) {   // a Blade burst: the blast itself (big flat + upright rings, harder shards)
+    this.ring(_e.copy(p).setY(this.gy + 0.04), UP, blastR, 0.5); this.ring(p, _c.set(1, 0, 0), blastR * 0.6, 0.4); this.ring(p, _c.set(0, 0, 1), blastR * 0.45, 0.35);
+  }
   for (let k = 0; k < HB_SHARDS; k++) {
     this.shP[k].copy(p).add(_a.set((R() - 0.5) * 0.3, (R() - 0.5) * 0.3 + this.top * this.s * 0.4 * R(), (R() - 0.5) * 0.3));
     this.shV[k].set(R() - 0.5, R() * 0.9, R() - 0.5).normalize().multiplyScalar(3 + 6 * R());
@@ -665,13 +687,15 @@ HopBlade.prototype.arrive = function (mode) {
   if (mode === 'shatter') this.shatter(mid, this.d); else { this.ring(mid, UP, 0.7, 0.25); this.ring(mid, this.d, 0.45, 0.2); }
   this.endT = this.t + 0.6;
 };
-HopBlade.prototype.isBeacon = function () { return !this.used && this.phase !== 'shards' && this.phase !== 'recall' && this.launched && this.endT == null; };
+// taken by a chain throw / a burst: gone at once (the new blade takes over from here)
+HopBlade.prototype.vanish = function () { this.used = true; this.mesh.visible = this.ink.visible = false; this.trail.length = 0; if (this.endT == null) this.endT = this.t; };
+HopBlade.prototype.isBeacon = function () { return !this.used && this.phase !== 'shards' && this.phase !== 'recall' && this.phase !== 'dead' && this.launched && this.endT == null; };
 HopBlade.prototype.beacons = function () {
   if (!this.isBeacon()) return [];
   const mid = this.p.clone().addScaledVector(this.d, this.top * this.s * 0.5), me = this;
   const feet = this.planted ? new THREE.Vector3(mid.x, this.gy, mid.z).addScaledVector(_a.set(-this.dl.x, 0, -this.dl.z).normalize(), 0.45) : mid.clone().setY(Math.max(this.gy, mid.y - 0.9));
-  return [{kind: 'throw', field: false, planted: this.planted, launched: true, seq: 1e6 + this.seq, at: mid, feet, hilt: this.p.clone(), dir: this.d.clone(), shape: this.shape, size: this.s,
-    rgb: this.o.rgb, arriveMode: this.cfg.arrive || 'catch', obj: this, consume() { me.arrive('catch'); }}];
+  return [{kind: 'throw', field: !!this.o.scatter && this.planted, planted: this.planted, launched: true, seq: 1e6 + this.seq, at: mid, feet, hilt: this.p.clone(), dir: this.d.clone(), shape: this.shape, size: this.s,
+    rgb: this.o.rgb, arriveMode: this.cfg.arrive || 'catch', obj: this, consume() { me.vanish(); }}];
 };
 HopBlade.prototype.pose = function () {
   _qq.setFromUnitVectors(YA, this.d); _m.compose(this.p, _qq, _s.setScalar(this.s)); this.mesh.setMatrixAt(0, _m); this.mesh.instanceMatrix.needsUpdate = true;
@@ -683,6 +707,18 @@ HopBlade.prototype.tick = function (ctx, dt) {
     const H = this.o.hand ? this.o.hand() : null;
     if (!H || this.p.distanceTo(H) <= HB_CATCH || this.n >= HB_RECALL_MAX) { if (H) this.p.copy(H); this.trail.length = 0; this.launch(ctx); }
     else { this.aim(H, this.spd * HB_RECALL_K); this.p.addScaledVector(this.v, dt); }
+  } else if (this.phase === 'scatter') {   // a ballistic arc away from the blast, tumbling, then re-plants / fades
+    this.v.y -= 22 * dt; this.p.addScaledVector(this.v, dt); const sp = this.v.length(), u = clamp((t - this.flyT) / 0.5);
+    const tum = _c.copy(this.d).applyAxisAngle(this.spinAx, this.spinW * dt * (1 - u * 0.8));
+    if (sp > 1e-4) tum.lerp(_d.copy(this.v).normalize(), this.after === 'replant' ? u * 0.5 : 0); this.d.copy(tum.normalize()); this.passed = true;
+    if (tip().y <= this.gy && this.v.y < 0) {
+      if (this.after === 'replant') {   // sticks in tip-first, upright-ish, and is a field hop blade again
+        this.d.lerp(_d.set(this.v.x * 0.2, -1, this.v.z * 0.2).normalize(), 0.7).normalize(); if (this.d.y > -0.4) { this.d.y = -0.6; this.d.normalize(); }
+        tip(); const k0 = (this.gy - _p.y) / this.d.y; this.p.addScaledVector(this.d, k0 + this.top * this.s * 0.22);
+        this.v.set(0, 0, 0); this.planted = this.stopped = true; this.phase = 'planted'; this.holdTo = t + this.hold; this.dl.copy(this.d);
+        const tp = tip(); this.ring(_hd.set(tp.x, this.gy + 0.03, tp.z), UP, 0.8 * this.s, 0.3);
+      } else { this.p.y += this.gy - _p.y; this.v.set(0, 0, 0); this.endT = t + 0.3; this.phase = 'dead'; }
+    } else if (this.after === 'fade' && t - this.flyT > 0.9 && this.endT == null) this.endT = t + 0.3;
   } else if (this.phase === 'fly') {
     const T = this.tgt(ctx, _b);
     if (!this.passed && num(this.cfg.spread_deg, 0) > 0) {   // curve back in through the target
@@ -709,7 +745,7 @@ HopBlade.prototype.tick = function (ctx, dt) {
     if (this.phase === 'fly' && t - this.flyT > HB_FLY_S && this.endT == null) this.endT = t + 0.25;
   } else if ((this.phase === 'hang' || this.phase === 'planted') && t >= this.holdTo && this.endT == null) this.endT = t + 0.3;
   // trail
-  if (this.phase === 'fly' || this.phase === 'recall') { this.trail.unshift(tip().clone()); if (this.trail.length > this.trailN + 1) this.trail.length = this.trailN + 1; }
+  if (this.phase === 'fly' || this.phase === 'recall' || this.phase === 'scatter') { this.trail.unshift(tip().clone()); if (this.trail.length > this.trailN + 1) this.trail.length = this.trailN + 1; }
   else if (this.trail.length) this.trail.pop();
   const w = 0.05 * this.s, tc = this.tr.instanceColor;
   for (let k = 0; k < HB_TRAIL_MAX; k++) {
@@ -729,7 +765,7 @@ HopBlade.prototype.tick = function (ctx, dt) {
       _m.compose(this.shP[k], this.shQ[k], _s.setScalar(this.s * 0.22 * (1 - q))); this.sh.setMatrixAt(k, _m); }
     this.sh.instanceMatrix.needsUpdate = true; if (this.phase === 'shards' && q >= 1 && this.endT == null) this.endT = t; }
   for (const m of this.rings) { const u = m.userData; if (u.age > u.life) { m.visible = false; continue; } u.age += dt; const q = clamp(u.age / u.life); m.scale.setScalar(u.size * (0.2 + 0.8 * (1 - (1 - q) ** 3))); m.material.opacity = 1 - q; }
-  if (this.phase === 'fly' && !this.used) this.hits(ctx);
+  if ((this.phase === 'fly' || this.phase === 'scatter') && !this.used) this.hits(ctx);
   return this.endT == null || t < this.endT + 0.05 || (this.shT >= 0 && this.shT < 0.55);
 };
 HopBlade.prototype.hits = function (ctx) {
@@ -756,7 +792,7 @@ HopBlade.prototype.dispose = function () {
 HopBlade.prototype.worldFx = function () {
   if (this.used || !this.launched || this.phase === 'shards') return [];
   const b = this.inst.fx.battle;
-  return [{inst: this.inst, prim: 'beam', moving: this.phase === 'fly', T: this.p.clone(), H: this.p.clone().addScaledVector(this.d, this.top * this.s), r: 0.06 * this.s, dmg: b.deals_damage ? b.damage : 0, rEnd: 0}];
+  return [{inst: this.inst, prim: 'beam', moving: this.phase === 'fly' || this.phase === 'scatter', T: this.p.clone(), H: this.p.clone().addScaledVector(this.d, this.top * this.s), r: 0.06 * this.s, dmg: b.deals_damage ? b.damage : 0, rEnd: 0}];
 };
 
 /* Starter presets (FX Studio 3D only, group "Ethereal blades 3D"): the five looks Daniel picked from the concept page,
@@ -782,5 +818,5 @@ const PRESETS = [
 function lengthMs(c) { const o = norm(c), end = o.eb_strike === 'converge' ? 'burst' : o.eb_end === 'auto' ? AUTO_END[o.eb_strike] : o.eb_end;
   return (o.eb_spawn_ms / 1000 + 0.6 + o.eb_hold_ms / 1000 + o.eb_strike_ms / 1000 + 1.3 + (end === 'plant' ? o.eb_after_ms / 1000 : 0.2) + 0.6) * 1000; }
 
-G.EBLADE3D = {DEF, RANGE, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade};
+G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade};
 })(window);
