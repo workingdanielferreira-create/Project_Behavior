@@ -850,3 +850,13 @@ merge it.
 - Picked by me (tell me if wrong): `attack_air` / `attack_dash` alone also mean "any key" (same rule as attack_air_dash);
   a dash counts for 150 ms after it ends (so a J pressed just after still plays the dash attack); the variants' own
   conditions are ignored (they ride on their key / the plain action's triggers); the key's cooldown is shared.
+- Also: a melee air attack's lunge stays at the fighter's height unless the target is airborne (fighter.js), else the
+  air attack plunged to a ground target in the first frames.
+- Checked headless (Playwright + SwiftShader, Ronin (ronin_copy) with test variants added in memory, opponent frozen):
+  ground J = attack_normal; jump + J = attack_air_normal, z held at 514 for the whole action, then falls and lands;
+  Space with no WASD = a 300 px dash exactly along the facing, never a blink; Space + D = 300 px; J mid-dash =
+  attack_dash_normal and the dash is cut; K right after a dash = attack_dash_special; K airborne = attack_air_special;
+  Watch fight 25 s: the AI played attack_air_normal x10, attack_air_dash x3, attack_dash_normal x3; no page errors.
+  Not checked: FX Studio 3D / Rig Forge 3D pages after the edits (one-line changes), a real authored variant clip.
+- **Next:** Daniel makes attack_air_* / attack_dash_* actions (Rig Forge 3D Spec list + FX Studio 3D) and judges them
+  and the dash distance in game. Puck has flight on: flyers hold their height anyway (no gravity to hang from).

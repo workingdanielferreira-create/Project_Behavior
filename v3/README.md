@@ -966,7 +966,8 @@ character's fxkit, made like any other in Rig Forge 3D: the four plain ones are 
   the plain action. Nothing for the state = the plain action, as before. Transformations' **Usable in** applies.
 - An attack key pressed mid-dash cuts the dash into the dash attack at once (only when there is a variant to play).
 - An air attack HANGS the fighter: no gravity while it plays (gravity.js -> `airHang`), then it falls as usual; a hit
-  ends it as any action.
+  ends it as any action. A melee air attack's lunge stays at the fighter's height unless the target is airborne too
+  (then it closes in on it in 3D). An action's own FX Studio 3D movement (move3d) still goes where it is set to.
 - Who: your keys AND the AI (its normal chain, its condition-triggered specials / ultimate swap to the variant when
   airborne / dashing). The variants' own conditions are ignored (they ride on their key / the plain action's
   conditions), so FX Studio 3D shows no Conditions panel for them. Cooldown = the key's (shared with the plain one).
