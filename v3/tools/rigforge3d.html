@@ -3393,6 +3393,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
     ["switch_in", "dash"], ["switch_out", "dodge_back"], ["transform", "ultimate"], ["impact", "hit_light"],
     ["hit_light", null], ["hit_heavy", "hit_light"], ["hit_air", "hit_heavy"], ["stagger", "hit_heavy"],
     ["knockdown", "hit_heavy"], ["getup", "idle"], ["ko", null]];
+  /* spec clips that are NOT FX actions: locomotion + reactions, played by the game at their own clip length (no FX timing).
+     Keep in step with fxstudio3d.html NON_FX. */
+  var NON_FX = /^(idle|idle_ultimate|run|walk|sprint|dodge|dodge_back|dodge_left|dodge_right|dash|jump|jump_start|jump_air|jump_land|air|air_move|fall|land|turn|run_\w+|walk_\w+|fly_\w+|impact|hit_light|hit_heavy|hit_air|stagger|knockdown|getup|ko)$/;
   var SPEC_FB = {}; SPEC_ACTS.forEach(function (a) { SPEC_FB[a[0]] = a[1]; });
   /* the clip a missing spec action plays in the game today (its fallback chain, as glbody.js glbClip) */
   function specSource(nm) { var fm = String(nm).split("@"), base = fm[0];
@@ -3414,8 +3417,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function makeSpecAct() {
     var nm = $("specMiss").value; if (!S.root || !nm || S.order.indexOf(nm) >= 0) return;
     var src = specSource(nm);
-    if (src) makeAct(src, nm, true, false);
-    else { if (!S.clip) return; makeAct(S.clip, nm, false, false); }
+    var fx = nm.indexOf("@") < 0 && !NON_FX.test(nm);   /* triggerable actions (transform, attack_dash_*, defend ...) need FX timing: FX Studio 3D + the game only see actions in it */
+    if (src) makeAct(src, nm, true, fx);
+    else { if (!S.clip) return; makeAct(S.clip, nm, false, fx); }
   }
   /* src = clip to copy (dup) or to take the still pose's tracks from; timing = also write FX timing for it
      (spec locomotion / reaction clips are played by the game at their own length, so they get none) */
@@ -3449,7 +3453,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       CF.dirty = true;
     }
     rebake(nm, false); fillClipSelect(); setClip(nm, 0);
-    forgetUndo(SPEC_FB.hasOwnProperty(nm) && !timing ? "Added the spec action " + nm + (dup ? " (a copy of " + src + ")" : " (a still pose)") :
+    forgetUndo(SPEC_FB.hasOwnProperty(nm) ? "Added the spec action " + nm + (dup ? " (a copy of " + src + ")" : " (a still pose)") :
       (dup ? "Duplicated " + src + " as " : "Added the action ") + nm);
   }
   function removeAct() {

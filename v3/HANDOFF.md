@@ -860,3 +860,15 @@ merge it.
   Not checked: FX Studio 3D / Rig Forge 3D pages after the edits (one-line changes), a real authored variant clip.
 - **Next:** Daniel makes attack_air_* / attack_dash_* actions (Rig Forge 3D Spec list + FX Studio 3D) and judges them
   and the dash distance in game. Puck has flight on: flyers hold their height anyway (no gravity to hang from).
+
+## Rig Forge 3D actions missing in FX Studio 3D (2026-11-29)
+
+- Daniel: "fx studio is not picking up actions created in rig forge such as transform and attack_dash".
+- Cause: Rig Forge 3D's Spec > Create made the clip but wrote no fxkit `timing`; FX Studio 3D and the game
+  (realkits.js) only see actions that are in `timing`.
+- His picks: fix both sides; locomotion + reactions stay out of the FX list.
+- Done: shared list `NON_FX` (locomotion / reactions: idle, run*, walk*, sprint, dodge*, dash, jump*, air*, fall, land,
+  turn, fly_*, impact, hit_*, stagger, knockdown, getup, ko) in both tools. Rig Forge 3D Spec > Create now writes FX
+  timing for every other spec action (form clips `name@N` excluded). FX Studio 3D on open adds timing (clip length, 60 fps)
+  for every own-.glb clip that is an action but has none, marks it "· new" and sets Save •; the game uses it once saved.
+- Checked headless (Playwright): ronin_copy's clip-only `defend` shows in the list, 4 frames, Save •, no errors.
