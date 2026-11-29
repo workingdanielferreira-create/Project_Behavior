@@ -16,16 +16,16 @@
  },
  "timing": {
   "idle": {
-   "frame_ms": 33.333,
-   "frames": 6
+   "frame_ms": 150,
+   "frames": 12
   },
   "run": {
    "frame_ms": 250,
    "frames": 6
   },
   "attack_normal": {
-   "frame_ms": 200,
-   "frames": 10
+   "frame_ms": 25,
+   "frames": 80
   },
   "defend": {
    "frame_ms": 16.667,
@@ -5527,8 +5527,8 @@
    "blink": {
     "blinks": [
      {
-      "start_frame": 1,
-      "end_frame": 1,
+      "start_frame": 2,
+      "end_frame": 2,
       "anchor": "target",
       "direction": "away",
       "angle_deg": 0,
@@ -5823,8 +5823,8 @@
    "blink": {
     "blinks": [
      {
-      "start_frame": 1,
-      "end_frame": 1,
+      "start_frame": 9,
+      "end_frame": 9,
       "anchor": "target",
       "direction": "away",
       "angle_deg": 0,

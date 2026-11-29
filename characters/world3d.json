@@ -1,0 +1,133 @@
+{
+  "format": "pb_world3d",
+  "version": 1,
+  "planet": {
+    "enabled": true,
+    "radius_m": 60,
+    "seed": 0,
+    "looks": [
+      "crystal",
+      "ice",
+      "meadow",
+      "moon",
+      "lava",
+      "desert",
+      "dusk"
+    ],
+    "patches": 3,
+    "start_clear_m": 0,
+    "roll_ease": 1.5
+  },
+  "gravity": {
+    "gravity_pct": 100,
+    "jump_pct": 196,
+    "max_jumps": 2,
+    "fast_fall_pct": 100,
+    "bounce_pct": 22,
+    "splat_speed": 1500,
+    "launch_power_pct": 100,
+    "launch_carry_pct": 100,
+    "ground_slide_pct": 100
+  },
+  "sky": {
+    "enabled": true,
+    "stars": 250,
+    "nebula": true,
+    "moons": 3,
+    "moon_size_pct": 95,
+    "ring_chance": 22,
+    "ring_width_pct": 30
+  },
+  "atmosphere": {
+    "enabled": true,
+    "fog": true,
+    "fog_pct": 215,
+    "clouds": 18,
+    "cloud_height_m": 55,
+    "cloud_speed": 145,
+    "motes": 510
+  },
+  "cover": {
+    "enabled": true,
+    "grass": 0,
+    "stones": 59,
+    "crystals": 2.5,
+    "size_pct": 60
+  },
+  "landmarks": {
+    "enabled": true,
+    "count": 1,
+    "kinds": [
+      "monolith",
+      "rock_spire"
+    ],
+    "size_pct": 290,
+    "solid": true
+  },
+  "pillars": {
+    "enabled": true,
+    "density": 3,
+    "size_pct": 60,
+    "multi_chance": 7,
+    "hp": 120,
+    "break_speed": 1600,
+    "break_damage": 45,
+    "chip_pct": 60,
+    "block_shots": true,
+    "splat": true,
+    "regrow_s": 15
+  },
+  "ground": {
+    "enabled": true,
+    "craters": true,
+    "crater_pct": 110,
+    "crater_depth_pct": 45,
+    "lip_pct": 100,
+    "trenches": true,
+    "trench_depth_pct": 40,
+    "debris": true,
+    "scorch": true,
+    "fade_s": 25,
+    "max_marks": 90
+  },
+  "fxworld": {
+    "enabled": true,
+    "props": true,
+    "props_min_damage": 37,
+    "beam_trench": true,
+    "beam_min_damage": 30,
+    "beam_low_m": 1.6,
+    "beam_width_pct": 100,
+    "streaks": true,
+    "streak_min_damage": 40,
+    "streak_low_m": 0.9,
+    "streak_width_pct": 100,
+    "impacts": true,
+    "impact_min_damage": 37,
+    "impact_min_px": 90,
+    "impact_low_m": 0.8,
+    "impact_size_pct": 45
+  },
+  "scenery": {
+    "enabled": true,
+    "trees": 11.6,
+    "tree_kinds": [
+      "round",
+      "pine",
+      "dead"
+    ],
+    "forest": true,
+    "groves": 2,
+    "grove_radius_m": 3,
+    "grove_density": 0.5,
+    "grove_gap_m": 3.4,
+    "crystals": 0.3,
+    "columns": 1.1,
+    "size_pct": 70,
+    "hp": 49,
+    "break_speed": 900,
+    "break_damage": 25,
+    "solid": true,
+    "regrow_s": 66
+  }
+}
