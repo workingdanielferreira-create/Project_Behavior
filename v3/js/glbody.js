@@ -97,6 +97,7 @@ const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,idle_ul
   fly_forward:'air_move',fly_back:'air_move',fly_left:'air_move',fly_right:'air_move',fly_incline:'air_move',fly_decline:'air_move'};
 function glbClip(body,name){const C=body.clips;
   {const hc=COND3D.holdClips(name);if(hc){const own=hc.find(x=>C[x]);if(own)return own;name=hc[hc.length-1];}}   // hold actions (hold.js): own > less specific > the tap clip
+  {const vc=COND3D.varClips(name);if(vc){const own=vc.find(x=>C[x]);if(own)return own;name=vc[vc.length-1];}}   // air / dash attacks (airdash.js): own > less specific > the plain key's clip
   let n=name,guard=0;
   while(n&&!C[n]&&guard++<8){const m=n.match(/^(attack_normal|attack_special|ultimate)_\d+$/);n=m?m[1]:GLB_FALLBACK[n];}
   return n&&C[n]?n:'idle';}

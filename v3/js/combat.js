@@ -25,7 +25,8 @@ function fireTrigger(f,tr,e){const slot=tr.slot;const def=f.k[slot];if(!def)retu
   if(slot.startsWith('tform'))return formStart(f,+slot.slice(5),false);   // forms3d.js
   tr.conds.forEach(c=>{if(c[0]==='hp_below'&&f.hp/f.max*100<c[1])f.thr[c[1]]=1;});
   if(slot==='defend'){if(f.act)endAct(f);f.block=ms2t(def.dur);startAct(f,def,'react','defend');return true;}
-  startAct(f,def,slot,slot);stats.used[f.side][slot==='ult'?'ult':slot]++;if(slot==='ult'&&f.on)callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
+  const vp=['special','special2','ult'].includes(slot)?vPick(f,slot):null;   // airdash.js: its air / dash version
+  if(vp)vCutDash(f);startAct(f,vp?vp.def:def,slot,slot);stats.used[f.side][slot==='ult'?'ult':slot]++;if(slot==='ult'&&f.on)callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
 // An action's trigger distance (FX Studio 3D, Daniel 2026-11-26): the AI / auto triggers start it only while the target's
 // body centre is between min and max metres away (3D, height included; max 0 = no limit). Key presses ignore it.
 function inTrigDist(f,e,def){const t=def&&def.tdist;if(!t||!e)return true;const d=Math.hypot(f.x-e.x,f.y-e.y,(f.z||0)-(e.z||0))*K;return d>=t.min&&(!t.max||d<=t.max);}
@@ -50,7 +51,8 @@ function realTriggers(f,e){// 2D: a triggered action fires the tick its conditio
 function tryAttack(f,e,forced){
   if(f.k.real&&!forced&&realTriggers(f,e))return true;
   if(f.formChannel>=0)return false;
-  const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0;if(!free)return false;
+  const vp=vPick(f,'normal');   // airdash.js: airborne / dashing = attack_air_normal / attack_dash_normal ... (null = the plain chain)
+  const free=!f.act&&f.stun<=0&&(!f.snap||vCut(f,vp))&&f.gone<=0;if(!free)return false;
   const d=Math.hypot(f.x-e.x,f.y-e.y);
   const bu=burst();
   // 2D: triggered actions (specials, ultimate) are not gated by intent (gate_triggered defaults off)
@@ -63,20 +65,24 @@ function tryAttack(f,e,forced){
   }
   if(!forced&&(!allows(f)||tick<f.gapUntil))return false;
   if(f.k.rhythm===false&&!forced)f.gapUntil=tick+ms2t(rnd(150,450));
-  const nd=f.k.normals[f.ni%f.k.normals.length];
+  const nd=vp?vp.def:f.k.normals[f.ni%f.k.normals.length];
   // range: your key press (forced true) has none (Daniel 2026-11-28: the range is for the AI only, you fire anywhere);
   // the AI (and its parry counter, forced 'ai') uses the action's own trigger distance, else the reach check
   if(forced===true){}
   else if(nd&&nd.tdist){if(!inTrigDist(f,e,nd))return false;}
   else{const cr=comboReach(e);if(d>f.k.reach*(forced?1.9:(f.k.melee?1.7:1))*cr)return false;
   if(f.k.melee&&Math.abs(f.z-e.z)>f.k.reach*(forced?1.9:1.3)*cr+60)return false;}
+  if(vp){vCutDash(f);vUse(f,vp);startAct(f,vp.def,'normal','N'+(vp.i+1));stats.used[f.side].normal++;return true;}
   if(tick-f.lastNormal>ms2t(900))f.ni=0;
   {const L=f.k.normals.length;let g=0;while(g<L&&!formAllows(f,f.k.normals[f.ni%L])){f.ni++;g++;}if(g>=L)return false;}   // forms3d.js: chain hits not usable in this form are skipped
   const def=f.k.normals[f.ni%f.k.normals.length];f.ni++;f.lastNormal=tick;startAct(f,def,'normal','N'+f.ni);stats.used[f.side].normal++;return true;}
-function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0||!f.k[which]||f.k[which].none||!formAllows(f,f.k[which]))return false;const e=enemyOf(f);
+function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
+  const vp=vPick(f,which),sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
+  if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
   if(f.act&&f.act.kind!=='normal')return false;const cdk=which;if(f.cds[cdk]>tick){return false;}
-  if(f.k.real){if(f.act)endAct(f);const def=f.k[which];startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.mcd||2500);const st=f.trig[which]||(f.trig[which]={});st.last=tick;st.fired=tick;stats.used[f.side][which]++;if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
-  if(f.act)endAct(f);const def=f.k[which];startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.cd);stats.used[f.side][which==='ult'?'ult':which]++;
+  if(vp)vCutDash(f);
+  if(f.k.real){if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.mcd||2500);const st=f.trig[which]||(f.trig[which]={});st.last=tick;st.fired=tick;stats.used[f.side][which]++;if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
+  if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.cd);stats.used[f.side][which==='ult'?'ult':which]++;
   if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
 function hitResolve(a,t,h){ // h=[at,dmg,w,reach]
   if(t.ko||!t.on||t.gone>0)return false;

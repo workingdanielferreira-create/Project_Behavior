@@ -68,7 +68,8 @@ Settings and teams are saved between sessions.
 | `movestyle.js` | **movement styles** (FX Studio `movement_style` phases) + intent speed table |
 | `tempo.js` | fight rhythm intents (port of `laser/tempo.py`) |
 | `director.js` | director heat: calm / build / burst |
-| `motion.js` | drift & snap motion |
+| `motion.js` | drift & snap motion (+ the fixed Space dash's target, `input.js`) |
+| `airdash.js` | air + dash attacks: `attack_air_*` / `attack_dash_*` / `attack_air_dash_*` replace a key's plain action while airborne / dashing |
 | `sprint.js` | **continuous movement + sprint**: speed levels Lv1 / Lv2 / Lv3, Shift (hold / double-tap), AI sprint choice, eased velocity |
 | `gravity.js` | jumps: R = jump / double jump, F = fast fall, gravity; flight (R / F climb / descend) only for kits that can fly |
 | `combat.js` | actions, triggers, hits, damage, stun, K.O., reactions, tagging, projectiles |
@@ -957,6 +958,33 @@ character's fxkit, made like any other in Rig Forge 3D: the four plain ones are 
 - Who: your fighter (Commander / Hands-on). The AI starts a hold action only through its own Conditions, and plays it
   once. FX Studio 3D's preview plays it once.
 
+**Air + dash attacks (Daniel 2026-11-29).** `js/airdash.js`, names in `COND3D.varInfo` / `varOrder` / `varClips`
+(js/conds3d.js). Actions named after a key's slot are picked automatically instead of that key's plain action:
+- `attack_air_<slot>` while airborne (higher than 8 px, as the hold `_air`), `attack_dash_<slot>` during a Space dash (a
+  snap started outside an action, the AI's own dashes too) or up to 150 ms (`DASH_GRACE_MS`) after it, and
+  `attack_air_dash_<slot>` when both hold. slot = `normal` (J; a chain of its own: `attack_air_normal`,
+  `attack_air_normal_2` ..., in action_order, then by number), `special` (K), `special_2` (L), `ultimate` (I). The mode
+  alone (`attack_air`, `attack_dash`, `attack_air_dash`) = any key in that state.
+- Order (most specific first): air_dash slot > `attack_air_dash` > air slot > `attack_air` > dash slot > `attack_dash` >
+  the plain action. Nothing for the state = the plain action, as before. Transformations' **Usable in** applies.
+- An attack key pressed mid-dash cuts the dash into the dash attack at once (only when there is a variant to play).
+- An air attack HANGS the fighter: no gravity while it plays (gravity.js -> `airHang`), then it falls as usual; a hit
+  ends it as any action. A melee air attack's lunge stays at the fighter's height unless the target is airborne too
+  (then it closes in on it in 3D). An action's own FX Studio 3D movement (move3d) still goes where it is set to.
+- Who: your keys AND the AI (its normal chain, its condition-triggered specials / ultimate swap to the variant when
+  airborne / dashing). The variants' own conditions are ignored (they ride on their key / the plain action's
+  conditions), so FX Studio 3D shows no Conditions panel for them. Cooldown = the key's (shared with the plain one).
+- Clips: own, then the same fallback order, then the plain key's clip (glbody.js `glbClip`, FX Studio 3D `clipName`).
+  Rig Forge 3D's Spec list has the four air + four dash ones and `attack_air_dash`; chain steps and
+  `attack_air_dash_<slot>` are added by hand (+ Action).
+
+**Dash (Space, Daniel 2026-11-29).** Space dashes exactly **Dash distance** (game Settings, group "Dash (Space)",
+`settings.dashPx`, default 300 px = about 6 m) the way WASD points (camera-relative, lock-on axes when locked), or the way
+the fighter faces with no direction. Always a real dash (no random blink), no skid on arrival (`snap.fixed`). Flyers
+holding R / F dash straight up / down the same length (with WASD: diagonally). It no longer catches a juggled target in
+front of it or lunges through / behind the target. The i-frames and the perfect snap are unchanged; the AI's own snaps /
+blinks are unchanged.
+
 **Trigger distance (Daniel 2026-11-26).** Actions panel row **Trigger distance**: on / closest / farthest (m, 0 = no
 limit), saved as `action_settings[a].trigger_dist {enabled, min_m, max_m}`. The AI and FX Studio condition triggers start
 the action only while the target's body centre is in that range (3D, height included; `realkits.js trigDist` ->
@@ -1229,8 +1257,8 @@ so the glide back lands on them.
   **Break-free guard** (400 ms).
 - **Extra reach** (60 %): melee hit reach (`hitResolve`) and the attack reach check (`tryAttack`) on a juggled target.
 - **Auto chase** (default OFF): after a hit that knocks the target back, a melee attacker snaps (after **Chase delay**)
-  to the spot in front of where it will be, then goes to punish. Off: Space with no WASD catches a flying target in
-  front of it (instead of through / behind), and the AI chases only through its usual punish snaps.
+  to the spot in front of where it will be, then goes to punish. Off: you chase it yourself (Space is a plain
+  fixed dash since 2026-11-29, no longer a catch) or with the lock-on, and the AI chases only through its usual punish snaps.
 
 **Lock-on** (T or middle mouse, your fighter; not in Watch): Battle = the on-field enemy (follows tag-ins), Training =
 the dummy nearest when pressed (kept as your target, `trainPickTarget` -> `lockPinTraining`) until released / gone.

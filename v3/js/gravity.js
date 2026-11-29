@@ -27,6 +27,7 @@ function jumpPress(f){if(canFly(f)||f.ko||f.stun>0||f.gone>0||f.snap||f.leap>0)r
 // Altitude of a ground fighter (fighter.js updAltitude calls this instead of the flight code).
 function groundAltitude(f,e){f.zWant=f.zWantRaw=f.z;
   if(f.snap||f.leap>0||f.mv3)return;
+  if(airHang(f))return;   // an air attack (attack_air_* / attack_air_dash_*, airdash.js) hangs in the air while it plays
   const c=jcfg(f);
   // sunk below the baseline by a move3d height < 0 (fxlive.js mv3Place, Daniel 2026-11-29): stays there until it jumps,
   // is hit (stun -> back on the ground) or a move lifts it

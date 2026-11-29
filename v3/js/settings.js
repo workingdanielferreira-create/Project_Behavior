@@ -75,6 +75,7 @@ const DEFAULT_SETTINGS={
   comboLift:350,              // air juggle: upward speed each combo hit gives an airborne target (px/s, decays)
   lockTrack:false,            // locked on: the knockback tracking shot may still take the camera
   lockHomePx:900,             // locked on: attack keys snap in to the target from up to this far
+  dashPx:300,                 // Space dash length (input.js), 2D sim px (88 = one body)
   holdMs:250,                 // hold attacks (hold.js): an attack key still down this long plays its hold action
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']]
 };

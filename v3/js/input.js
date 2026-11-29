@@ -26,10 +26,14 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   if(code==='KeyR'){if(canFly(f))return;if(f.act&&f.act.kind!=='normal'){fail('KeyR');return;}if(f.stun>0||f.gone>0||f.snap||f.leap>0){fail('KeyR');return;}
     if(!canJump(f))return;if(f.act)endAct(f);if(jumpPress(f))f.buf=null;return;}
   if(code==='KeyF'){if(!canFly(f)&&f.z>.5&&f.stun<=0)f.ffall=true;return;}
-  if(code==='Space'){const dir=readDir();const fly=canFly(f);let tx,ty,tz=fly&&keys.KeyR?f.z+380:fly&&keys.KeyF?f.z-380:(dir?f.z:e.z);if(dir){tx=f.x+dir[0]*300;ty=f.y+dir[1]*300;}else if(fly&&(keys.KeyR||keys.KeyF)){tx=f.x;ty=f.y;}else if(comboJuggled(e)){const p=comboFront(f,e,.12);tx=p[0];ty=p[1];}   // combo.js: catch a flying target in front of it
-    else{const a=Math.atan2(e.y-f.y,e.x-f.x);tx=e.x+Math.cos(a)*90;ty=e.y+Math.sin(a)*90;}
+  // Space = a fixed-length dash (Daniel 2026-11-29): settings.dashPx the way WASD points (camera-relative / lock-on axes),
+  // no direction = the way the fighter faces. Always a real dash (no blink). Flyers holding R / F dash up / down (with WASD:
+  // diagonally), the same length. Pressing an attack key during it plays its attack_dash_* action (airdash.js).
+  if(code==='Space'){const D=settings.dashPx||300,fly=canFly(f),v=fly&&keys.KeyR?1:fly&&keys.KeyF?-1:0;let dir=readDir();
+    if(!dir&&!v)dir=[Math.cos(f.face),Math.sin(f.face)];
+    const l=Math.hypot(dir?1:0,v)||1,tx=f.x+(dir?dir[0]:0)*D/l,ty=f.y+(dir?dir[1]:0)*D/l,tz=f.z+v*D/l;
     if(f.stun>0||f.gone>0){fail('Space');return;}if(f.act&&f.act.kind!=='normal'&&f.act.kind!=='react'){fail('Space');return;}
-    if(f.act)endAct(f);f.snapCd=0;if(snapTo(f,tx,ty,Math.random()<Math.max(.3,f.k.blink),true,tz)){f.iframe=ms2t(160);f.perfectReady=incoming(f,e)!=null;stats.pSnaps++;f.buf=null;}else fail('Space');return;}
+    if(f.act)endAct(f);f.snapCd=0;if(snapTo(f,tx,ty,false,'fixed',tz)){f.iframe=ms2t(160);f.perfectReady=incoming(f,e)!=null;stats.pSnaps++;f.buf=null;}else fail('Space');return;}
   // locked on (combo.js): an attack key out of reach snaps in to the target first, the key waits for the snap
   if(!retry&&(code==='KeyJ'||((code==='KeyK'||code==='KeyL'||code==='KeyI')&&f.k.melee))&&lockHome(f,e,code==='KeyJ'||f.k.melee)){f.buf={code,until:tick+ms2t(500)};return;}
   if(code==='KeyJ'){if(f.act&&f.act.kind==='normal'){const a=f.act;const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;if(a.t*TICK>lastHit+20)endAct(f);else{f.bufChain=true;return;}}
