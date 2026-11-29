@@ -795,6 +795,103 @@ HopBlade.prototype.worldFx = function () {
   return [{inst: this.inst, prim: 'beam', moving: this.phase === 'fly' || this.phase === 'scatter', T: this.p.clone(), H: this.p.clone().addScaledVector(this.d, this.top * this.s), r: 0.06 * this.s, dmg: b.deals_damage ? b.damage : 0, rEnd: 0}];
 };
 
+/* ---------------------------------------------------------------- 3D card blade + speed slash
+   Daniel 2026-11-29: "update the blade laser to act on a 3D plane instead of its current 2D plane. Update its fx to create
+   blade slashes, whereby the speed the weapon is moving would create thicker slashing fx, it can also configure how far
+   the slash fx are from the weapon". His picks: the FX Studio blade sprites with a Laser trail (no longer a flat card),
+   a swept ribbon, side offset + gap behind + the point along the blade, a min / max speed range.
+   One blade = a real 3D blade (the swarm's blade shapes, cel look + ink) placed every tick by fx3d.js from FX Studio's
+   2D tip / angle (+ its sideways bow out of the aim plane), and a SLASH RIBBON: a crescent sheet swept along its world
+   path. Each tick it moves, a sample is laid at the emitter (bs_along_pct of the blade: 0 hilt .. 100 tip) with the
+   sheet's breadth direction (square to the flight in the aim plane, turned bs_sheet_deg + a seeded jitter about the
+   flight) and its width from the emitter's speed THAT tick (bs_w_min_m at <= bs_spd_min m/s .. bs_w_max_m at >=
+   bs_spd_max, smooth between), so a burst of speed leaves a thicker stretch. Drawn bs_side_m out along the breadth,
+   starting bs_gap_m (m of path) behind the blade, n samples long, tapering to a point at both ends; flat cel bands
+   (white core / colour / edge shade), stepped fade to the tail. Not moving = the ribbon runs out a sample a tick. */
+const SL_MAX = 61;
+const SVS = ['attribute vec2 aUV; varying vec2 vUV;', BEND_GLSL,
+  'void main() { vUV = aUV; vec4 wp = modelMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( bendP( wp.xyz ), 1.0 ); }'].join('\n');
+const SFS = ['uniform vec3 uCol; uniform vec3 uShade; uniform vec3 uCore; uniform float uCoreW; uniform float uAlpha; varying vec2 vUV;',
+  'void main() { float u = vUV.x, v = abs( vUV.y );',
+  '  float a = uAlpha * ( u < 0.4 ? 1.0 : u < 0.72 ? 0.7 : 0.4 ); if ( a <= 0.003 ) discard;',
+  '  vec3 c = v < uCoreW * ( 1.0 - 0.6 * u ) ? uCore : v < 0.74 ? uCol : uShade;',
+  '  gl_FragColor = vec4( c, a ); }'].join('\n');
+const _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3();
+/* o = {scene, rgb [r, g, b] 0..255, shape (BLADES), seed} */
+function CardBlade(o) {
+  this.R = rng(o.seed || 1); this.jit = this.R() * 2 - 1; this.trail = []; this.pool = []; this.pe = null; this.spd = 0;
+  this.shape = BLADES.indexOf(o.shape) >= 0 ? o.shape : 'lance'; this.geo = bladeGeo(this.shape); this.top = this.geo.userData.top;
+  this.col = new THREE.Color(o.rgb[0] / 255, o.rgb[1] / 255, o.rgb[2] / 255);
+  this.mat = celMat(false, false, 1); this.inkM = celMat(true, false, 1);
+  this.mesh = new THREE.InstancedMesh(this.geo, this.mat, 1); this.ink = new THREE.InstancedMesh(this.geo, this.inkM, 1); this.ink.instanceMatrix = this.mesh.instanceMatrix;
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(SL_MAX * 6), uv = new Float32Array(SL_MAX * 4), ix = new Uint16Array((SL_MAX - 1) * 6);
+  for (let i = 0; i < SL_MAX - 1; i++) { const a = 2 * i; ix.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], i * 6); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2).setUsage(THREE.DynamicDrawUsage));
+  g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, 0); this.sg = g;
+  this.sMat = new THREE.ShaderMaterial({vertexShader: SVS, fragmentShader: SFS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: {uCol: {value: this.col.clone()}, uShade: {value: this.col.clone()}, uCore: {value: new THREE.Color(1, 1, 1)}, uCoreW: {value: 0.35}, uAlpha: {value: 0.85}, uBend: {value: bendRef()}}});
+  this.slash = new THREE.Mesh(g, this.sMat);
+  [this.slash, this.mesh, this.ink].forEach((m, k) => { m.frustumCulled = false; m.renderOrder = 3 + k; o.scene.add(m); });
+  this.vis = true; this.mesh.setMatrixAt(0, HIDE);
+}
+/* s = {hilt, dir (unit), len (m), show, k (0..1 grow / fade), plane (the aim plane's normal), c (fx3d cfg), dt (s), n (samples), add (lay a sample)} */
+CardBlade.prototype.step = function (s) {
+  const c = s.c, dt = Math.max(1e-3, s.dt), sc = Math.max(0.02, s.len / this.top);
+  // the blade
+  [this.mat, this.inkM].forEach(m => { const u = m.uniforms; u.uCol.value.copy(this.col); u.uShade.value.copy(this.col).multiplyScalar(Math.max(0, c.toon_shade_pct) / 100);
+    u.uCore.value.set(c.toon_core); u.uBands.value = c.toon_bands; u.uCoreT.value = clamp(c.toon_core_pct / 100, 0, 0.95); u.uInflate.value = Math.max(0, c.toon_ink_m) / Math.max(0.2, sc); });
+  this.show = !!s.show && s.k > 0.001;
+  if (this.show) { _qq.setFromUnitVectors(YA, s.dir); const th = Math.max(0.05, num(c.blade_thick_pct, 35) / 35); _m.compose(s.hilt, _qq, _s.set(sc * s.k * th, sc * s.k, sc * s.k * th)); this.mesh.setMatrixAt(0, _m); }
+  else this.mesh.setMatrixAt(0, HIDE);
+  this.mesh.instanceMatrix.needsUpdate = true;
+  // the emitter and its speed this tick
+  const E = _sa.copy(s.hilt).addScaledVector(s.dir, sc * this.top * num(c.bs_along_pct, 70) / 100);
+  const v = this.pe ? E.distanceTo(this.pe) / dt : 0; this.pe = (this.pe || new THREE.Vector3()).copy(E);
+  this.spd = v;
+  const n = Math.max(0, Math.min(SL_MAX - 1, Math.round(s.n)));
+  if (s.add && c.bs_slash && n > 0 && v > 0.05) {
+    const a = _sb.crossVectors(s.dir, s.plane); if (a.lengthSq() < 1e-6) a.crossVectors(s.dir, UP); if (a.lengthSq() < 1e-6) a.set(1, 0, 0);
+    a.normalize().applyAxisAngle(s.dir, (num(c.bs_sheet_deg, 0) + this.jit * num(c.bs_sheet_jit_deg, 0)) * Math.PI / 180);
+    const lo = num(c.bs_spd_min, 10), hi = num(c.bs_spd_max, 100), q = hi > lo ? sm((v - lo) / (hi - lo)) : v >= hi ? 1 : 0;
+    const smp = this.pool.pop() || {p: new THREE.Vector3(), a: new THREE.Vector3(), w: 0};
+    smp.p.copy(E); smp.a.copy(a); smp.w = Math.max(0, lerp(num(c.bs_w_min_m, 0.06), num(c.bs_w_max_m, 0.9), q));
+    this.trail.unshift(smp);
+  } else if (this.trail.length) this.pool.push(this.trail.pop());
+  while (this.trail.length > n + 1) this.pool.push(this.trail.pop());
+  this.build(c);
+};
+CardBlade.prototype.build = function (c) {
+  const T = this.trail, g = this.sg, pos = g.attributes.position.array, uv = g.attributes.aUV.array;
+  this.sMat.uniforms.uCol.value.copy(this.col); this.sMat.uniforms.uShade.value.copy(this.col).multiplyScalar(Math.max(0, c.toon_shade_pct) / 100);
+  this.sMat.uniforms.uCore.value.set(c.toon_core); this.sMat.uniforms.uCoreW.value = clamp(num(c.bs_core_pct, 35) / 100, 0, 1);
+  this.sMat.uniforms.uAlpha.value = clamp(num(c.bs_alpha_pct, 85) / 100, 0, 1); this.sMat.blending = c.bs_glow ? THREE.AdditiveBlending : THREE.NormalBlending;
+  if (T.length < 2 || !c.bs_slash) { g.setDrawRange(0, 0); return; }
+  // arc length from the blade back; the drawn part starts gap m behind it
+  let tot = 0; const d = [0]; for (let i = 1; i < T.length; i++) { tot += T[i].p.distanceTo(T[i - 1].p); d.push(tot); }
+  const gap = Math.max(0, num(c.bs_gap_m, 0)), side = num(c.bs_side_m, 0), span = tot - gap;
+  if (span <= 1e-3) { g.setDrawRange(0, 0); return; }
+  let k = 0;
+  const put = (P, A, w, dd) => {
+    const u = clamp((dd - gap) / span), prof = Math.min(1, u / 0.14) * Math.pow(1 - u, 0.7), h = w * prof / 2;
+    const C = _sc.copy(P).addScaledVector(A, side);
+    pos[k * 6] = C.x + A.x * h; pos[k * 6 + 1] = C.y + A.y * h; pos[k * 6 + 2] = C.z + A.z * h;
+    pos[k * 6 + 3] = C.x - A.x * h; pos[k * 6 + 4] = C.y - A.y * h; pos[k * 6 + 5] = C.z - A.z * h;
+    uv[k * 4] = u; uv[k * 4 + 1] = 1; uv[k * 4 + 2] = u; uv[k * 4 + 3] = -1; k++;
+  };
+  for (let i = 1; i < T.length && k < SL_MAX; i++) {
+    if (d[i] <= gap) continue;
+    if (k === 0) { const f = (gap - d[i - 1]) / Math.max(1e-6, d[i] - d[i - 1]); put(_sb.copy(T[i - 1].p).lerp(T[i].p, f), T[i - 1].a, lerp(T[i - 1].w, T[i].w, f), gap); }
+    if (k < SL_MAX) put(T[i].p, T[i].a, T[i].w, d[i]);
+  }
+  g.attributes.position.needsUpdate = true; g.attributes.aUV.needsUpdate = true; g.setDrawRange(0, Math.max(0, k - 1) * 6);
+};
+CardBlade.prototype.live = function () { return this.show || this.trail.length > 1; };
+CardBlade.prototype.setVisible = function (v) { this.slash.visible = this.mesh.visible = this.ink.visible = !!v; };
+CardBlade.prototype.dispose = function () {
+  [this.slash, this.mesh, this.ink].forEach(m => { if (m.parent) m.parent.remove(m); });
+  [this.mat, this.inkM, this.sMat].forEach(m => m.dispose()); this.sg.dispose();
+};
+
 /* Starter presets (FX Studio 3D only, group "Ethereal blades 3D"): the five looks Daniel picked from the concept page,
    each a mix of the dropdowns above, so any part can be swapped. One sprite blade = the swarm (its 2D copy is hidden). */
 const eff = (name, c1, fx3d, battle) => ({prim: 'sprite', name, tag: 'blade', anchor: 'figure', offset: [0, 0], motion: {kind: 'static'}, blend: 'normal',
@@ -818,5 +915,5 @@ const PRESETS = [
 function lengthMs(c) { const o = norm(c), end = o.eb_strike === 'converge' ? 'burst' : o.eb_end === 'auto' ? AUTO_END[o.eb_strike] : o.eb_end;
   return (o.eb_spawn_ms / 1000 + 0.6 + o.eb_hold_ms / 1000 + o.eb_strike_ms / 1000 + 1.3 + (end === 'plant' ? o.eb_after_ms / 1000 : 0.2) + 0.6) * 1000; }
 
-G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade};
+G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade, CardBlade};
 })(window);

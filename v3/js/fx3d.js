@@ -47,7 +47,19 @@ const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn
   impact_shell: true, impact_shell_pct: 35, impact_ring: true, impact_spikes: 8, impact_spike_pct: 90, chunk_shape: 'shard', chunk_spread_pct: 60, chunk_size_pct: 120,
   strike_limb: 'auto', strike_glow_pct: 50, strike_spin_deg: 90, strike_ground: true, blade_thick_pct: 35,
   kb_dir: 'auto', kb_angle_deg: 0, kb_elev_deg: 0, kb_spread_deg: 0,
-  card_fit: 'fx', card_size: 'exact', card_res_pct: 100};
+  card_fit: 'fx', card_size: 'exact', card_res_pct: 100,
+  bs_shape: 'lance', bs_bow_m: 1.2, bs_slash: true, bs_trail: 0, bs_w_min_m: 0.06, bs_w_max_m: 0.9, bs_spd_min: 10, bs_spd_max: 100,
+  bs_side_m: 0, bs_gap_m: 0, bs_along_pct: 70, bs_sheet_deg: 0, bs_sheet_jit_deg: 25, bs_alpha_pct: 85, bs_core_pct: 35, bs_glow: false};
+/* 3D card blades (Daniel 2026-11-29, "the blade laser on a 3D plane" + speed slashes; eblade3d.js CardBlade): an FX Studio
+   blade sprite (not a 3D swarm) with a Laser trail (params.laser_trail > 0) or Render 3d is a real 3D blade instead of
+   a card. bs_shape = its 3D blade; bs_bow_m = how far its flight bows out of the aim plane (seeded side and 35-100 % of
+   it per blade, none at launch and at the target, most halfway; 0 = stays in the plane); the slash ribbon: bs_slash on,
+   bs_trail samples (0 = the Laser trail's count, else 14), width bs_w_min_m .. bs_w_max_m by the speed bs_spd_min ..
+   bs_spd_max (m/s), bs_side_m out sideways, bs_gap_m behind the blade, from bs_along_pct of the blade (0 hilt .. 100
+   tip), sheet turned bs_sheet_deg (+ seeded +- bs_sheet_jit_deg) about the flight, bs_alpha_pct, bs_core_pct, bs_glow. */
+const BS_NUMS = ['bs_bow_m', 'bs_trail', 'bs_w_min_m', 'bs_w_max_m', 'bs_spd_min', 'bs_spd_max', 'bs_side_m', 'bs_gap_m', 'bs_along_pct', 'bs_sheet_deg',
+  'bs_sheet_jit_deg', 'bs_alpha_pct', 'bs_core_pct'];
+const BS_SHAPES = ['lance', 'katana', 'great', 'feather', 'star'];
 /* Card performance (Daniel 2026-11-29, new_fighter's ultimate: two homing Ethereal blades each repainted + re-uploaded a
    2048 x 2048 card every frame). Per effect, card effects only: card_fit = what the card's canvas covers: fx = only the
    effect's own drawings (+ margin), centre = also the fighter's body centre (the old box: a shot far from the body
@@ -117,14 +129,23 @@ function cfg3d(fx) {
   c.impact_spikes = Math.max(0, Math.min(48, Math.round(c.impact_spikes)));
   c.impact_shell = c.impact_shell !== false; c.impact_ring = c.impact_ring !== false;
   if (typeof c.toon_core !== 'string' || !/^#[0-9a-f]{6}$/i.test(c.toon_core)) c.toon_core = DEF3D.toon_core;
+  BS_NUMS.forEach(k => { c[k] = num(c[k], DEF3D[k]); }); c.bs_trail = Math.max(0, Math.min(60, Math.round(c.bs_trail)));
+  if (BS_SHAPES.indexOf(c.bs_shape) < 0) c.bs_shape = 'lance'; c.bs_slash = c.bs_slash !== false; c.bs_glow = c.bs_glow === true;
   c.parts = s.parts && typeof s.parts === 'object' ? s.parts : {};   // per-part settings (partCfg)
   c.extra = s.extra && typeof s.extra === 'object' ? s.extra : {};   // style extras (Runner.xn)
   return c;
 }
-// Does this effect draw as a 3D cel-shaded shape? (render 3d / auto for the foundational kinds; blades stay cards)
+// A blade sprite drawn as a real 3D blade + slash ribbon (not a swarm): it has a Laser trail, or Render 3d.
+function blade3(fx, c) {
+  if (!fx || fx.prim !== 'sprite' || !fx.params || fx.params.shape !== 'blade') return false;
+  c = c || cfg3d(fx); if (c.render === 'card' || (G.EBLADE3D && G.EBLADE3D.isSwarm(fx, c))) return false;
+  return c.render === '3d' || num(fx.params.laser_trail, 0) > 0;
+}
+// Does this effect draw as a 3D cel-shaded shape? (render 3d / auto for the foundational kinds; a blade: a 3D swarm, or a
+// 3D blade with a slash when it has a Laser trail / Render 3d, else a card)
 function is3d(fx, c) {
   c = c || cfg3d(fx); if (!fx || c.render === 'card') return false;
-  if (fx.prim === 'sprite') return !(fx.params && fx.params.shape === 'blade') || !!(G.EBLADE3D && G.EBLADE3D.isSwarm(fx, c));   // a blade: only as a 3D swarm
+  if (fx.prim === 'sprite') return !(fx.params && fx.params.shape === 'blade') || !!(G.EBLADE3D && G.EBLADE3D.isSwarm(fx, c)) || blade3(fx, c);
   if (strikeKind(fx) || bladeKind(fx) || gunKind(fx) || hyperKind(fx)) return true;
   return TOON_PRIMS.indexOf(fx.prim) >= 0;
 }
@@ -397,7 +418,7 @@ const UPV = new THREE.Vector3(0, 1, 0);
         onHit(enemyRef, damage, knockback, inst), onHitstop(ticks), onShake(px)} */
 function Runner(o) {
   this.o = o; this.by = byAction(o.fx); this.lanes = []; this.cards = []; this.toons = []; this.auras = []; this.ctx = null; this.cur = null;
-  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null;
+  this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null; this.cbl = []; this.tickN = 0;
   const F = o.fx || {}, pal = o.palette || {}, rgb = h => FXK.hexRgb(h || '#ffffff', [255, 255, 255]), sp = F.space || {};
   this.lut = FXK.buildLut([rgb(pal.body), rgb(pal.accent)]);
   this.lib = {entry_sets: F.entry_sets || [], paths: F.paths || []};
@@ -440,7 +461,8 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
   return new THREE.Vector3(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el));
 };
 Runner.prototype.reload = function (fx) { this.o.fx = fx; this.by = byAction(fx); };
-Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { try { s.dispose(); } catch (err) { console.error('eblade3d', err); } }); this.swarms = []; };
+Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { try { s.dispose(); } catch (err) { console.error('eblade3d', err); } }); this.swarms = [];
+  (this.cbl || []).forEach(e => { try { e.cb.dispose(); } catch (err) { console.error('eblade3d card blade', err); } if (e.inst._cb === e.cb) e.inst._cb = null; }); this.cbl = []; };
 Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
 Runner.prototype.clear = function () {
   this.dropSwarms(); this.lanes = [];
@@ -610,8 +632,10 @@ Runner.prototype.tick = function (ctx) {
     try { l.player.tick(l.active ? (this.by[l.name] || []) : [], this.host, l.t, l.frames, l.frameMs, hold ? {hold: true} : {}); }
     catch (err) { console.error('fx3d tick', err); }
     if (!hold) l.t++;
+    try { this.blade3Step(l); } catch (err) { console.error('fx3d blade3', err); }
     this.hits(l, ctx);
   }
+  this.blade3Orphans();
   try { this.burstScan(); } catch (err) { console.error('fx3d burst', err); }   // Blade burst on 2D blade effects
   this.tickSwarms(ctx, frz);
   this.cur = null;
@@ -624,6 +648,59 @@ Runner.prototype.tick = function (ctx) {
   while (own.length > 8) { let i = own.findIndex(l => !l.active && !keep(l)); if (i < 0) i = own.findIndex(l => !l.active); if (i < 0) break; this.lanes.splice(this.lanes.indexOf(own[i]), 1); own.splice(i, 1); }
   let ns = this.lanes.length - own.length;
   while (ns > SHOT_LANES) { const i = this.lanes.findIndex(l => l.shot); this.lanes.splice(i, 1); ns--; }
+};
+/* 3D card blades (blade3, eblade3d.js CardBlade): after its lane ticked, each one's bow out of the aim plane (inst._z3, in
+   2D px; w3 / hits3d / worldFx / hopBeacons all read it, so it hits and is landed on where it is drawn) and its blade +
+   slash ribbon are placed from FX Studio's tip (inst.x / y) and angle (FXK.hopSpot = the blade's middle; lodged = its
+   lodge angle). Bow: progress u from where it started moving toward the lane's target, z = bs_bow_m x seeded k x sin(pi u). */
+const _b3 = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false};
+const _bt = new THREE.Vector3(), _bh = new THREE.Vector3(), _bd = new THREE.Vector3();
+Runner.prototype.blade3Step = function (l) {
+  const EB = G.EBLADE3D; if (!EB || !EB.CardBlade) return;
+  const dt = FXK.TICK_MS / 1000;
+  for (const inst of l.player.insts) {
+    this.initInst(l, inst); if (inst._s3 !== 'blade3') continue;
+    const c = inst._c, P = inst.fx.params || {}, ps = inst.ps || 1, xf = _b3;
+    this.xform(l, inst, xf); this.axes(l, xf);
+    const vx = +inst.vx || 0, vy = +inst.vy || 0, moving = !inst.lodge && vx * vx + vy * vy > 0.25, z0 = inst._z3 || 0;
+    if (moving && !inst._bs0) inst._bs0 = [inst.x, inst.y];
+    let z = z0;
+    if (!inst.lodge) {
+      z = 0;
+      if (inst._bs0 && c.bs_bow_m) {
+        if (inst._bsk == null) { const h = hash01((inst.seed | 0) >>> 0, 977, l.id); inst._bsk = (h < 0.5 ? -1 : 1) * (0.35 + 1.3 * Math.abs(h - 0.5)); }
+        const S = inst._bs0, T = l.target, dx = T[0] - S[0], dy = T[1] - S[1], L2 = dx * dx + dy * dy;
+        const u = L2 > 1 ? Math.max(0, Math.min(1, ((inst.x - S[0]) * dx + (inst.y - S[1]) * dy) / L2)) : 1;
+        z = c.bs_bow_m * inst._bsk * Math.sin(Math.PI * u) / xf.Us;
+      }
+    }
+    inst._z3 = z;
+    const mid = FXK.hopSpot ? FXK.hopSpot(inst) : [inst.x - 1, inst.y];
+    const ang = inst.lodge && inst.lodge.a != null ? inst.lodge.a : Math.atan2(inst.y - mid[1], inst.x - mid[0]);
+    const Lpx = 2 * Math.max(0.5, +P.radius || 0) * Math.max(1, +P.stretch || 1) * ps;
+    const d = _bd.copy(xf.ax).multiplyScalar(Math.cos(ang)).addScaledVector(xf.ay, -Math.sin(ang));
+    if (moving) { const st = Math.hypot(vx, vy), al = (Math.cos(ang) * vx + Math.sin(ang) * vy) / st; d.multiplyScalar(st).addScaledVector(xf.az, (z - z0) * al); }   // tilts with the bow (as far as it points along its flight)
+    if (d.lengthSq() < 1e-10) d.copy(xf.ax); d.normalize();
+    const tip = this.w3(inst, xf, inst.x, inst.y, 0, _bt), hilt = _bh.copy(tip).addScaledVector(d, -Lpx * xf.Us);
+    const spawn = +P.spawn_ms > 0 && (P.spawn_style || 'none') !== 'none' ? Math.max(0, Math.min(1, inst.age * FXK.TICK_MS / +P.spawn_ms)) : 1;
+    const show = !inst.dead && !inst.hopUsed && inst.age >= 0 && inst.age < inst.life, k = spawn * Math.max(0, Math.min(1, (inst.life - inst.age) / 4));
+    let cb = inst._cb;
+    if (!cb) { cb = inst._cb = new EB.CardBlade({scene: this.o.scene, rgb: FXK.colorPair(inst.fx, this.lut)[0], shape: c.bs_shape, seed: ((inst.seed || 1) ^ Math.imul(l.id, 7919)) >>> 0}); this.cbl.push({cb, inst}); }
+    const n = c.bs_trail > 0 ? c.bs_trail : num(P.laser_trail, 0) > 0 ? num(P.laser_trail, 0) : 14;
+    cb.step({hilt, dir: d, len: Lpx * xf.Us, show, k, plane: xf.az, c, dt, n, add: moving && show});
+    cb._tk = this.tickN + 1;
+  }
+};
+// blades whose instance is gone: the blade goes, the slash runs out, then they are dropped
+Runner.prototype.blade3Orphans = function () {
+  const tk = ++this.tickN, dt = FXK.TICK_MS / 1000;
+  this.cbl = this.cbl.filter(e => {
+    if (e.cb._tk === tk) return true;
+    const c = e.inst._c; let ok = false;
+    try { e.cb.step({hilt: e.cb.pe || _bh.set(0, -999, 0), dir: _bd.set(0, 1, 0), len: 1, show: false, k: 0, plane: _bd, c, dt, n: 60, add: false}); ok = e.cb.live(); } catch (err) { console.error('fx3d blade3', err); }
+    if (!ok) { e.cb.dispose(); if (e.inst._cb === e.cb) e.inst._cb = null; }
+    return ok;
+  });
 };
 /* Ethereal blade swarms (eblade3d.js): the first instance of a swarm effect in an action lane opens ONE 3D swarm (an
    emitter's other copies are ignored); the swarm then lives on its own clock (it outlives the 2D instance and its lane),
@@ -655,7 +732,7 @@ Runner.prototype.initInst = function (l, inst) {
   if (inst._c) return;
   const src = inst.src || inst.fx; inst._c = src._c3 || cfg3d(src); inst._r3 = is3d(inst.fx, inst._c); inst._lay = layOf(inst.fx, inst._c);
   // a 3D strike: drawn as 3D shapes (+ a card for its ink / gritty parts), hit by FX Studio's own punch / kick line
-  inst._s3 = inst._r3 ? (G.EBLADE3D && G.EBLADE3D.isSwarm(inst.fx, inst._c) ? 'swarm' : '') || strikeKind(inst.fx) || bladeKind(inst.fx) || gunKind(inst.fx) || hyperKind(inst.fx) : ''; if (inst._s3) { inst._r3 = false; inst._lay = inst._c.lay === 'auto' ? 'side' : inst._lay; }
+  inst._s3 = inst._r3 ? (G.EBLADE3D && G.EBLADE3D.isSwarm(inst.fx, inst._c) ? 'swarm' : '') || (blade3(inst.fx, inst._c) ? 'blade3' : '') || strikeKind(inst.fx) || bladeKind(inst.fx) || gunKind(inst.fx) || hyperKind(inst.fx) : ''; if (inst._s3) { inst._r3 = false; inst._lay = inst._c.lay === 'auto' ? 'side' : inst._lay; }
   inst._pv = inst._c.pivot === 'figure' ? l.fig.slice() : [inst.x, inst.y];
   const an = typeof inst.fx.anchor === 'string' ? inst.fx.anchor.replace(/^3d:/, '') : '';
   const W = an && an !== 'figure' && an !== 'target' && this.ctx ? this.anchorWorld(an, new THREE.Vector3()) : null;
@@ -756,7 +833,7 @@ Runner.prototype.hits = function (l, ctx) {
     let ended = false;
     for (const p of path || [[x1, y1]]) {
       inst.x = p[0]; inst.y = p[1];
-      if (inst._r3) this.hits3d(l, inst, en, xf); else this.hitsCard(l, inst, en, xf);
+      if (inst._r3 || inst._s3 === 'blade3') this.hits3d(l, inst, en, xf); else this.hitsCard(l, inst, en, xf);
       if (inst.dead || (!over && inst.age >= inst.life)) { ended = true; break; }   // it landed and ends there (non-piercing)
     }
     if (!ended) { inst.x = x1; inst.y = y1; }
@@ -782,7 +859,7 @@ Runner.prototype.axes = function (l, xf) {
 };
 // 2D frame point (+ px out of the plane) -> world
 Runner.prototype.w3 = function (inst, xf, x, y, z, out) {
-  return out.copy(xf.P).addScaledVector(xf.ax, (x - inst._pv[0]) * xf.Us).addScaledVector(xf.ay, -(y - inst._pv[1]) * xf.Us).addScaledVector(xf.az, (z || 0) * xf.Us);
+  return out.copy(xf.P).addScaledVector(xf.ax, (x - inst._pv[0]) * xf.Us).addScaledVector(xf.ay, -(y - inst._pv[1]) * xf.Us).addScaledVector(xf.az, ((z || 0) + (inst._z3 || 0)) * xf.Us);   // _z3 = a 3D blade's bow
 };
 // The 2D point of the shape an enemy at (ex, ey) is measured from (null = nothing to hit now).
 Runner.prototype.shapePoint = function (inst, ex, ey) {
@@ -799,7 +876,7 @@ Runner.prototype.hits3d = function (l, inst, en, xf) {
   const fold = (S, ex, ey, nn) => { let dx = ex - S[0], dy = ey - S[1], d = Math.hypot(dx, dy); if (d < 1e-6) { dx = 0; dy = -1; d = 1; }
     const D3 = Math.hypot(d, nn); return {x: S[0] + dx / d * D3, y: S[1] + dy / d * D3, r}; };
   for (const e of en) {
-    const dv = _d.copy(e.centre).sub(xf.P), ex = inst._pv[0] + dv.dot(xf.ax) / xf.Us, ey = inst._pv[1] - dv.dot(xf.ay) / xf.Us, nn = dv.dot(xf.az) / xf.Us;
+    const dv = _d.copy(e.centre).sub(xf.P), ex = inst._pv[0] + dv.dot(xf.ax) / xf.Us, ey = inst._pv[1] - dv.dot(xf.ay) / xf.Us, nn = dv.dot(xf.az) / xf.Us - (inst._z3 || 0);
     this.curEnemy = e;
     if (inst.fx.prim === 'particles') {   // each chunk is out of the plane by its own spread
       this.partHits(inst, q => fold([q.x, q.y], ex, ey, nn - (q._lv || 0) * (q.age || 0)));
@@ -2427,7 +2504,7 @@ Runner.prototype.drawKi = function (l, inst, xf) {
    opts.hidden: hide body-bound FX (blinked out). */
 Runner.prototype.draw = function (cam, H, opts) {
   const ctx = this.ctx; this.cards.forEach(c => { c.used = false; }); this.toons.forEach(t => { t.used = false; }); this.auras.forEach(a => { a.used = false; });
-  (this.swarms || []).forEach(s => s.setVisible(!!ctx));
+  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx));
   if (!ctx) { this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); return; }
   const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position;
   _cr.set(1, 0, 0).applyQuaternion(cam.quaternion); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cf.set(0, 0, 1).applyQuaternion(cam.quaternion);
@@ -2435,7 +2512,7 @@ Runner.prototype.draw = function (cam, H, opts) {
   for (const l of this.lanes) for (const inst of l.player.insts) {
     if (hidden && FXK.bodyBound(inst)) continue;
     this.initInst(l, inst);
-    if (inst._s3 === 'swarm') continue;   // drawn by its swarm (eblade3d.js)
+    if (inst._s3 === 'swarm' || inst._s3 === 'blade3') continue;   // drawn by its swarm / its 3D blade (eblade3d.js, placed each tick)
     if (inst._r3) { solid.push([l, inst]); continue; }   // 3D cel-shaded shape, no card
     if (inst._s3) { solid.push([l, inst]); if (!strikeCard(inst)) continue; }   // 3D strike (+ a card for its ink / gritty parts)
     const src = inst.src || inst.fx, k = l.id + '|' + (src.id || src.name) + (inst._c.pivot === 'spawn' ? '|' + inst.seed + '|' + (inst.ep == null ? '' : inst.ep) : '');
@@ -2563,7 +2640,7 @@ Runner.prototype.hopBeacons = function () {
         const dir = at.clone().sub(S); if (dir.lengthSq() < 1e-8) dir.set(0, -1, 0); dir.normalize();
         const len = Math.max(0.4, (+P.radius || 2) * 2 * (+P.stretch || 4) * U);
         out.push({kind: 'fx', inst, field, planted, launched: !!inst.hopL, seq: inst.hopL ? inst.hopLt : -inst.age, at: S.clone().lerp(at, 0.5), feet,
-          hilt: S, dir, shape: 'lance', size: Math.max(0.35, Math.min(2.5, len / 1.8)), rgb: FXK.colorPair(inst.fx, this.lut)[0], arriveMode: P.hop_arrive || 'catch',
+          hilt: S, dir, shape: inst._s3 === 'blade3' ? inst._c.bs_shape : 'lance', size: Math.max(0.35, Math.min(2.5, len / 1.8)), rgb: FXK.colorPair(inst.fx, this.lut)[0], arriveMode: P.hop_arrive || 'catch',
           consume() { inst.hopUsed = true; inst.age = Math.max(inst.age, inst.life); inst.lt = []; }});
       } catch (err) { console.error('fx3d hopBeacons', err); }
     }
@@ -2680,5 +2757,5 @@ function movePlan(cfg, S, T, frames, frameMs, rnd, blade) {
 
 G.FX3D = {hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
   PART_KEYS, PART_COLORS, PART_INKS, partsOf, extrasOf, partCfg,
-  strikeKind, bladeKind, gunKind, cfg3d, is3d, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
+  strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
 })(window);

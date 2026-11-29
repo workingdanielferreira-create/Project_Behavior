@@ -749,3 +749,21 @@ merge it.
   itself does no damage (the blades do).
 - **Next:** Daniel's verdict in game; which of Hooded Blades' effects gets the burst (no character file changed).
 
+## 3D card blades + speed slash (2026-11-29)
+
+- Daniel: "update the blade lazer to act on a 3D plane instead of its current 2D plane. Update its fx to create blade
+  slashes, whereby the speed the weapon is moving would create thicker slashing fx, it can also configure how far the
+  slash fx are from the weapon". His picks: (A) the FX Studio blade sprites with a Laser trail (not the hop chain's
+  thrown blades), swept ribbon, side offset + gap behind + point along the blade, min / max speed range.
+- Done: eblade3d.js `CardBlade` (3D blade + slash ribbon mesh, own shader with the planet bend), fx3d.js `blade3`,
+  `bs_*` keys in DEF3D / cfg3d, `Runner.blade3Step` / `blade3Orphans`, bow `inst._z3` read by `w3` / `hits3d`, hop
+  beacons use `bs_shape`; FX Studio 3D section "3D blade + slash" (Laser rows hidden for these blades). README "3D card
+  blades + speed slash".
+- Checked headless (Playwright + SwiftShader, the real Runner with Hooded Blades' Grave sword): a Laser-trail blade is
+  a 3D blade, bows ~1.2 m out of the plane and back in at the target, the hit lands, the slash grows to its length and
+  runs out when it lodges; three blades at 8 / 15 / 22 px a tick render thin -> thick slashes, gap and side offset
+  show; Laser trail 0 / Render card stay cards; FX Studio 3D and the game page load with no page errors.
+- Picked by me (tell me if wrong): defaults bow 1.2 m, width 0.06 -> 0.9 m over 10 -> 100 m/s, 70 % up the blade,
+  sheet jitter 25 deg, opacity 85 %; the 2D portal / flare extras are not drawn in 3D mode; no character file changed
+  (nobody uses a Laser trail yet; Grave swords use a fixed blade angle, so their 3D blades keep that angle).
+- **Next:** Daniel's verdict in FX Studio 3D / in game (turn on a Laser trail on a blade effect).
