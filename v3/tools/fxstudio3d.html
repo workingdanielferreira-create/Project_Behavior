@@ -102,6 +102,16 @@ input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var
 .list .it.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
 .list .it .m { font-family: var(--mono); font-size: 11px; opacity: .75; margin-left: auto; white-space: nowrap; }
 .list .it input { margin: 0; }
+/* preset picker (3D presets only, collapsible families) */
+.ppanel { margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow: auto; }
+.ppanel input[type=search] { width: 100%; box-sizing: border-box; }
+.ppanel details { border-top: 1px solid var(--line); padding-top: 4px; }
+.ppanel details:first-child { border-top: 0; padding-top: 0; }
+.ppanel summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 2px 0; }
+.ppanel summary small { font-weight: 400; opacity: .7; }
+.ppanel .pp { display: block; width: 100%; text-align: left; padding: 3px 8px; border-radius: 4px; font-size: 13px; background: none; border: 0; color: inherit; cursor: pointer; }
+.ppanel .pp:hover, .ppanel .pp:focus-visible { background: var(--accent-soft); }
+.ppanel .none { font-size: 12px; opacity: .7; }
 .cond { border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px; margin-bottom: 6px; }
 .cond .hd { display: flex; gap: 6px; align-items: center; }
 .cond .hd select { flex: 1; min-width: 0; }
@@ -251,9 +261,13 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
     <section id="secFx"><h2>FX of this action <small id="fxCount"></small></h2>
       <div class="list" id="fxList"></div>
       <div class="btns">
-        <select id="preset" aria-label="Add from preset"><option value="">+ Add from preset…</option></select>
+        <button id="presetBtn" type="button" aria-expanded="false" aria-controls="presetPanel">+ Add from preset…</button>
         <select id="newPrim" aria-label="Add a blank effect"><option value="">+ Blank…</option></select>
         <select id="copyFrom" aria-label="Copy an effect from another action"><option value="">Copy from…</option></select>
+      </div>
+      <div id="presetPanel" class="ppanel" hidden>
+        <input id="presetQ" type="search" placeholder="Search presets…" aria-label="Search presets">
+        <div id="presetList"></div>
       </div>
       <div class="btns"><button id="fxDup" type="button">Duplicate</button><button id="fxDel" type="button">Delete</button><button id="fxGo" type="button" title="Jump to its start frame">Go to start</button></div>
     </section>
@@ -761,25 +775,44 @@ function newId() { return 'E' + Date.now().toString(36) + Math.floor(Math.random
 function addEffects(list) { pushUndo(); S.F.effects = S.F.effects || []; let last = -1;
   list.forEach(src => { const e = clone(src); e.id = newId(); e.action = S.act; e.enabled = true; delete e._c3; S.F.effects.push(FXK.normalize(e)); last = S.F.effects.length - 1; });
   S.sel = last; changed(true); }
-{ const sel = $('preset'), groups = {};
-  if (window.EBLADE3D && window.FX_PRESETS && !window.FX_PRESETS.some(p => p.group === 'Ethereal blades 3D')) EBLADE3D.PRESETS.forEach(p => window.FX_PRESETS.push(p));   // V3-only presets (eblade3d.js)
-  (window.FX_PRESETS || []).forEach((p, i) => { const g = typeof p.group === 'string' ? p.group : 'Other'; (groups[g] || (groups[g] = [])).push([p, i]); });
-  // "3D" (Daniel 2026-11-26: "place all 3D enhanced FX into a 3D category so I can see what's been added"): every preset
-  // with an effect that draws as a 3D shape, copied to the top by family (they stay in their own groups too).
-  // "· part 3D" = some of it stays on a card (another effect, or a punch / kick's ink / gritty look).
-  const fam = e => window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
+/* Add from preset (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are in there, and
+   allow categories to be collapsable"): a pop-out panel listing ONLY presets whose every effect draws as a full 3D shape
+   (no card at all, no punch / kick ink or gritty card parts), by family, each family a collapsible group (closed at first;
+   the open ones are remembered in this browser), plus a search box. The 2D presets stay in tools/fx/studio/presets.js
+   (FX Studio) as reference; they are just not offered here. */
+{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + slash', EBLADE3D.BLADE3_PRESETS || []]].forEach(([g, L]) => {
+    if (!window.FX_PRESETS.some(p => p.group === g)) L.forEach(p => window.FX_PRESETS.push(p)); });   // V3-only presets (eblade3d.js)
+  const fam = e => window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? 'Blade throws & slashes' : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
   const energyOnly = e => !['punch', 'kick'].includes(FX3D.strikeKind(e)) || ['fx_motion', 'fx_impact', 'fx_env'].every(k => { const v = (e.params || {})[k]; return v === 'energy' || v === 'off'; });
+  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ethereal blades', 'Blade throws & slashes', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
   const g3 = {};
   (window.FX_PRESETS || []).forEach((p, i) => {
-    const ef = (p.effects || []).filter(e => e && e.enabled !== false), d3 = ef.filter(e => FX3D.is3d(e, e.fx3d)); if (!d3.length) return;
-    const part = d3.length < ef.length || !d3.every(energyOnly), f = fam(d3[0]);
-    (g3[f] || (g3[f] = [])).push([p, i, part]);
+    const ef = (p.effects || []).filter(e => e && e.enabled !== false);
+    if (!ef.length || !ef.every(e => FX3D.is3d(e, e.fx3d) && energyOnly(e))) return;   // fully 3D only
+    const f = fam(ef[0]); (g3[f] || (g3[f] = [])).push([p, i]);
   });
-  ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ethereal blades', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'].forEach(f => { if (!g3[f]) return;
-    sel.insertAdjacentHTML('beforeend', '<optgroup label="3D · ' + esc(f) + '">' + g3[f].map(([p, i, part]) => '<option value="' + i + '" title="' + esc(p.desc || '') + '">' + esc(p.name) + (part ? ' · part 3D' : '') + '</option>').join('') + '</optgroup>'); });
-  for (const g in groups) sel.insertAdjacentHTML('beforeend', '<optgroup label="' + esc(g) + '">' + groups[g].map(([p, i]) => '<option value="' + i + '" title="' + esc(p.desc || '') + '">' + esc(p.name) + '</option>').join('') + '</optgroup>');
-  sel.onchange = function () { const p = (window.FX_PRESETS || [])[+this.value]; this.value = ''; if (!p || !S.F) return;
-    addEffects(p.effects.map(e => Object.assign({name: p.name}, e))); status('Added preset “' + p.name + '” to ' + S.act + '.'); };
+  const OPEN_KEY = 'fxstudio3d.presetOpen';
+  let open = {}; try { open = JSON.parse(localStorage.getItem(OPEN_KEY) || '{}') || {}; } catch (err) { open = {}; }
+  const saveOpen = () => { try { localStorage.setItem(OPEN_KEY, JSON.stringify(open)); } catch (err) { /* storage off: not remembered */ } };
+  const panel = $('presetPanel'), btn = $('presetBtn'), q = $('presetQ'), box = $('presetList');
+  function render() {
+    const t = q.value.trim().toLowerCase(); let any = false;
+    box.innerHTML = FAMS.concat(Object.keys(g3).filter(f => FAMS.indexOf(f) < 0)).map(f => {
+      const L = (g3[f] || []).filter(([p]) => !t || (p.name + ' ' + (p.desc || '') + ' ' + f).toLowerCase().indexOf(t) >= 0); if (!L.length) return '';
+      any = true;
+      return '<details data-f="' + esc(f) + '"' + (t || open[f] ? ' open' : '') + '><summary>' + esc(f) + ' <small>(' + L.length + ')</small></summary>' +
+        L.map(([p, i]) => '<button type="button" class="pp" data-i="' + i + '" title="' + esc(p.desc || '') + '">' + esc(p.name) + '</button>').join('') + '</details>';
+    }).join('');
+    if (!any) box.innerHTML = '<p class="none">No 3D preset matches.</p>';
+    box.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (!q.value.trim()) { open[d.dataset.f] = d.open; saveOpen(); } }));
+  }
+  const show = v => { panel.hidden = !v; btn.setAttribute('aria-expanded', v ? 'true' : 'false'); if (v) { render(); q.focus(); } };
+  btn.onclick = () => show(panel.hidden);
+  q.oninput = render;
+  panel.addEventListener('keydown', ev => { if (ev.key === 'Escape') { show(false); btn.focus(); } });
+  box.addEventListener('click', ev => { const b = ev.target.closest('.pp'); if (!b) return; const p = (window.FX_PRESETS || [])[+b.dataset.i]; if (!p) return;
+    if (!S.F) { status('Load a character first.'); return; }
+    addEffects(p.effects.map(e => Object.assign({name: p.name}, e))); status('Added preset “' + p.name + '” to ' + S.act + '.'); });
   $('newPrim').insertAdjacentHTML('beforeend', FXK.PRIMS.map(p => '<option>' + p + '</option>').join(''));
   $('newPrim').onchange = function () { const p = this.value; this.value = ''; if (!p || !S.F) return; addEffects([FXK.newEffect(p, S.act)]); };
   $('copyFrom').onchange = function () { const e = S.F && S.F.effects[+this.value]; this.value = ''; if (e) addEffects([Object.assign(clone(e), {name: (e.name || e.prim) + ' copy'})]); }; }

@@ -911,9 +911,30 @@ const PRESETS = [
    effects: [eff('Constellation Cage', '#b9a8ff', {eb_blade: 'star', eb_portal: 'star', eb_form: 'cage', eb_strike: 'converge', eb_invert: true, eb_threads: true, eb_count: 220}, {damage: 12, knockback: 4})]}
 ];
 
+/* 3D blade + slash presets (Daniel 2026-11-29, FX Studio 3D only, group "3D blade + slash"): FX Studio blade sprites thrown
+   at the target with Render 3d, so each is a CardBlade (fx3d.js blade3) with its bowed 3D route and speed slash. */
+const b3 = (name, c1, f, o) => ({prim: 'sprite', name, tag: 'blade', anchor: 'figure', offset: o.at || [0, -30], start_frame: f, end_frame: f + 1, life_ticks: o.life || 70, blend: 'normal',
+  color: {mode: 'solid', c1}, motion: {kind: 'travel', aim: 'target', speed: o.spd},
+  params: {shape: 'blade', radius: o.r || 2.5, stretch: o.st || 7, hot: true, halo: false, fade: false, lodge_ms: o.lodge == null ? 500 : o.lodge, blade_orient: 'motion', spawn_style: 'none', laser_trail: o.trail || 18},
+  battle: Object.assign({deals_damage: true, damage: 4, pierce: false, rehit_ticks: 0, knockback: 3, blockable: true, deflectable: true, armed: 1}, o.battle || {}),
+  fx3d: Object.assign({render: '3d', toon_core_pct: 34, toon_ink_m: 0.02}, o.fx3d || {})});
+const BLADE3_PRESETS = [
+  {name: 'Slash Throw', group: '3D blade + slash', desc: 'One crystal katana hurled at the target; it bows out of line in 3D and back in, leaving a cut that swells with its speed',
+   effects: [b3('Slash Throw', '#8fd8ff', 2, {spd: 16, at: [10, -36], fx3d: {bs_shape: 'katana', bs_bow_m: 1.5}})]},
+  {name: 'Blade Fan', group: '3D blade + slash', desc: 'Five lances leave from round the shoulders a beat apart, each bowing out a different way in 3D, crossing as they converge on the target',
+   effects: [[-26, -18, 0], [-10, -46, 2], [6, -60, 4], [18, -42, 6], [28, -16, 8]].map((q, i) => b3('Blade Fan ' + (i + 1), '#b9a8ff', 2 + q[2], {spd: 14 + (i % 2) * 3, at: [q[0], q[1]],
+     fx3d: {bs_shape: 'lance', bs_bow_m: 2.6, bs_sheet_jit_deg: 45, bs_w_max_m: 0.7}}))},
+  {name: 'Thunder Volley', group: '3D blade + slash', desc: 'Six feather sabres fired at blistering, uneven speed; big bows, glowing slashes that flare thick wherever a blade is fastest',
+   effects: [[0, 14], [3, 26], [5, 18], [8, 30], [9, 22], [12, 34]].map((q, i) => b3('Thunder Volley ' + (i + 1), '#ffd77a', 2 + q[0], {spd: q[1], at: [4 * (i % 3) - 4, -30 - 9 * (i % 2)], trail: 22,
+     battle: {damage: 3, knockback: 2}, fx3d: {bs_shape: 'feather', bs_bow_m: 3.2, bs_sheet_jit_deg: 60, bs_spd_min: 40, bs_spd_max: 120, bs_w_min_m: 0.08, bs_w_max_m: 1.4, bs_glow: true, bs_alpha_pct: 75}}))},
+  {name: 'Heavy Cleaver', group: '3D blade + slash', desc: 'A slow spinning-weight greatsword that ploughs through; a broad slash laid from its middle, set off to one side and a step behind it',
+   effects: [b3('Heavy Cleaver', '#ff7a4a', 3, {spd: 9, r: 4, st: 7, at: [0, -50], life: 110, lodge: 900, battle: {damage: 14, knockback: 9, pierce: true},
+     fx3d: {bs_shape: 'great', bs_bow_m: 0.8, bs_along_pct: 50, bs_side_m: 0.3, bs_gap_m: 0.5, bs_spd_min: 8, bs_spd_max: 40, bs_w_min_m: 0.3, bs_w_max_m: 1.6, bs_sheet_jit_deg: 10, blade_thick_pct: 45}})]}
+];
+
 // how long a swarm with these settings lives (ms), same timeline as Swarm
 function lengthMs(c) { const o = norm(c), end = o.eb_strike === 'converge' ? 'burst' : o.eb_end === 'auto' ? AUTO_END[o.eb_strike] : o.eb_end;
   return (o.eb_spawn_ms / 1000 + 0.6 + o.eb_hold_ms / 1000 + o.eb_strike_ms / 1000 + 1.3 + (end === 'plant' ? o.eb_after_ms / 1000 : 0.2) + 0.6) * 1000; }
 
-G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade, CardBlade};
+G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade, CardBlade, BLADE3_PRESETS};
 })(window);
