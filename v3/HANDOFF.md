@@ -804,3 +804,10 @@ merge it.
   edge at the tip, accent colour, core 30 %; hits off by default (damage 6 / knockback 6 when on).
 - **Next:** Daniel turns it on per action in FX Studio 3D and judges the look in game.
 
+## Swing slash: a colour per weapon (2026-11-29)
+
+- Daniel: "if its set to both weapons, each slash's color can be changed independently of the other". Done: swing3d
+  `color_l` (left weapon, empty = same as the right), fx3d.js `Runner.swingRgb` (colour read live per stroke), FX Studio
+  3D shows "Colour (right hand)" + "Colour (left hand)" when Hand = both ("Colour" otherwise).
+- Checked headless (Watch, hooded_blades v tough, both hands red / green): each sword's crescent in its own colour.
+
