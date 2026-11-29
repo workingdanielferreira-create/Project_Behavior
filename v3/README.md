@@ -271,6 +271,16 @@ loaded at a time, last pick remembered; **Rename…** beside it sets the pack's 
 from its own clip, looping, without touching the action (↑ ↓ step through the list, Enter = Apply, Esc / Stop preview /
 Play / a frame step / another action = back to the action). Update V3 always overwrites the hero packs (generated).
 
+**Several moves on one action (Daniel 2026-11-29).** Pose + move library: **Apply** still replaces the action with one
+move; **+ Add after** / **+ Add mirrored after** chain the picked move AFTER the moves already on the action (the action
+gets longer, same ms a frame in the game), with a tween of **Blend** frames (default 6, kept in the browser) between two
+moves: each move's last key eases smooth into the next move's first. The timeline's **Moves** row shows one labelled
+block per move (+ the ~blend between them; gold underline = the block under the playhead); click one to pick it and
+jump to its start, then **◀ Earlier** / **Later ▶** / **Remove move** (one undo step each). Re-laying cuts each block
+from the action's OWN keys in its frame range, so pose changes made inside a move are kept (keys in a blend gap are
+dropped). Keys already on an action without blocks become a first block "Existing keys". Stored in `pb_rig3d.segs`
+{action: {n: frames when laid, list: [{uid, name, a, b}]}} (ranges scale when Frames changes later).
+
 **Unreal animation packs (Daniel 2026-11-29).** `Import UE Pack.bat` (drag a pack's folder onto it) =
 `v3/tools/ue_pack.py all <pack folder> [Name]`: turns a pack of Unreal `.uasset` animations into a move pack
 `characters/ual_swordsman/packs/<Name>.glb` (same format as the Paragon packs; Rig Forge 3D lists it as **Pack · <Name>**).
