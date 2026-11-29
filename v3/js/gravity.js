@@ -28,6 +28,9 @@ function jumpPress(f){if(canFly(f)||f.ko||f.stun>0||f.gone>0||f.snap||f.leap>0)r
 function groundAltitude(f,e){f.zWant=f.zWantRaw=f.z;
   if(f.snap||f.leap>0||f.mv3)return;
   const c=jcfg(f);
+  // sunk below the baseline by a move3d height < 0 (fxlive.js mv3Place, Daniel 2026-11-29): stays there until it jumps,
+  // is hit (stun -> back on the ground) or a move lifts it
+  if(f.z<0&&f.vz===0&&f.stun<=0){f.jumps=0;f.ffall=false;aiJump(f,e);return;}
   if(f.z<=0&&f.vz<=0){f.z=0;f.vz=0;f.jumps=0;f.ffall=false;if(f.jumpAfterSnap){f.jumpAfterSnap=false;jumpPress(f);}else aiJump(f,e);return;}
   if(f.jumpAfterSnap){f.jumpAfterSnap=false;}
   aiJump(f,e);
@@ -35,7 +38,7 @@ function groundAltitude(f,e){f.zWant=f.zWantRaw=f.z;
   if(ff&&f.vz>-c.fastVz)f.vz=-c.fastVz;
   f.vz-=c.gravity*(ff?c.fastFall:1)*DT;f.z+=f.vz*DT;
   if(f.z>ZMAX+200){f.z=ZMAX+200;f.vz=Math.min(0,f.vz);}
-  if(f.z<=0){const vz=f.vz;f.z=0;
+  if(f.z<=0&&f.vz<=0){const vz=f.vz;f.z=0;   // vz <= 0: a jump from below the baseline rises through it first
     if(vz<-GRAV.splat&&f.stun>0)groundSplat(f);
     if(f.stun>0&&vz<-700){f.vz=-vz*GRAV.bounce;return;}   // a thrown fighter bounces once
     f.vz=0;f.jumps=0;f.ffall=false;f.landT=tick+ms2t(160);

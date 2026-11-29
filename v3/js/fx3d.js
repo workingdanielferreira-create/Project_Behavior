@@ -2852,10 +2852,11 @@ Runner.prototype.addHopBlade = function (o) {
 /* ---------------------------------------------------------------- per-action body movement (move3d) */
 function easeU(k, u) { u = Math.max(0, Math.min(1, u)); return k === 'linear' ? u : k === 'in' ? u * u : k === 'out' ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u); }
 // a spot round the target T: dist from it, angle 0 = on the side S stands on, 180 = behind it; height over T's feet
+// (no floor, Daniel 2026-11-29: a negative height ends below the baseline)
 function spotAround(T, S, dist, ang, h) {
   let dx = S.x - T.x, dz = S.z - T.z, l = Math.hypot(dx, dz); if (l < 1e-4) { dx = -1; dz = 0; l = 1; } dx /= l; dz /= l;
   const c = Math.cos(ang * D), s = Math.sin(ang * D);
-  return new THREE.Vector3(T.x + (dx * c - dz * s) * dist, Math.max(0, T.y + h), T.z + (dx * s + dz * c) * dist);
+  return new THREE.Vector3(T.x + (dx * c - dz * s) * dist, T.y + h, T.z + (dx * s + dz * c) * dist);
 }
 /* cfg = move3d, S = the fighter's feet, T = the target's feet (world, m), frames / frameMs = the action's timing,
    rnd = random 0..1. Returns {at(ms, out) -> feet Vector3, total, face, P0, E, startEnd, t0, t1, samples(n)}. */

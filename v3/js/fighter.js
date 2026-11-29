@@ -90,5 +90,5 @@ function updAltitude(f,e){
   const dz=want-f.z;const manual=f.side===0&&f.manualZ!=null;
   // big height change = a 3D snap
   if(!manual&&Math.abs(rawWant-f.z)>280&&!f.act&&f.snapCd<=tick&&Math.random()<.25){snapTo(f,f.x+rnd(-80,80),f.y+rnd(-80,80),Math.random()<f.k.blink,false,rawWant);return;}
-  const vmax=f.k.speed*(manual?2.2:1.7)*(f.spdMul||1);f.vz=clamp(dz*7,-vmax,vmax);f.z=clamp(f.z+f.vz*DT,0,Math.max(ceil,0));}
+  const vmax=f.k.speed*(manual?2.2:1.7)*(f.spdMul||1);f.vz=clamp(dz*7,-vmax,vmax);f.z=clamp(f.z+f.vz*DT,Math.min(0,f.z),Math.max(ceil,0));}   // below the baseline (move3d): flies back up, never pops
 function wallSplat(f,name){f.vx=f.vy=0;f.stun=Math.max(f.stun,ms2t(700));f.hp=Math.max(0,f.hp-40);fx_ring(f.x,f.y,0xffc857,3,.35,1);fx_sparks(f.x,f.y,0xffc857,26,8);fx_dust(f.x,f.y,8);shake=Math.max(shake,.7);hitstopMs=Math.max(hitstopMs,(90));callout(name||'WALL SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
