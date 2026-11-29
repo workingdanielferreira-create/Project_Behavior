@@ -773,3 +773,17 @@ merge it.
   sheet jitter 25 deg, opacity 85 %; the 2D portal / flare extras are not drawn in 3D mode; no character file changed
   (nobody uses a Laser trail yet; Grave swords use a fixed blade angle, so their 3D blades keep that angle).
 - **Next:** Daniel's verdict in FX Studio 3D / in game (turn on a Laser trail on a blade effect).
+
+## FX Studio 3D: 3D-only collapsible preset picker + 3D blade presets (2026-11-29)
+
+- Daniel: "is it a preset in the fx list? also, can you remove all the old fx from the selectable fx ... keep them in
+  your repository as reference ... only ensure 3d fx are in there, and allow categories to be collapsable". Also:
+  **never do any 2D changes for the old version again, only 3D**. His picks: a few 3D blade presets, hide part-3D
+  presets too, a pop-out panel, "+ Blank…" left as is.
+- Done: eblade3d.js `BLADE3_PRESETS` (Slash Throw, Blade Fan, Thunder Volley, Heavy Cleaver); fxstudio3d.html preset
+  `<select>` -> `#presetBtn` + `#presetPanel` (search, `<details>` per family, open state in localStorage), fully-3D
+  filter, new family "Blade throws & slashes". No 2D file touched (presets.js unchanged).
+- Checked headless: 129 of 216 presets listed in 9 collapsed families, open state remembered, search filters; the four
+  blade presets each fly as 3D blades with slashes, every blade hits, all clean up; no page errors.
+- **Next:** Daniel's verdict in FX Studio 3D.
+

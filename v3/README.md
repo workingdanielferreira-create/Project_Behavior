@@ -775,6 +775,16 @@ all three distances (side, gap behind, point along the blade), a min / max speed
   Stopped = it runs out a sample a tick; the instance gone = the blade goes and the slash runs out (`blade3Orphans`).
 - Not carried over from the card: the 2D portal / flash spawn and the lens flare (spawn_ms still grows the 3D blade in).
 - FX Studio 3D: section **3D blade + slash** in the 3D look panel (blade effects with a Laser trail or Render 3D).
+- Presets (eblade3d.js `BLADE3_PRESETS`, FX Studio 3D family **Blade throws & slashes**): Slash Throw (one katana),
+  Blade Fan (five lances a beat apart, big seeded bows), Thunder Volley (six fast feather sabres, glowing slashes,
+  40 -> 120 m/s width range), Heavy Cleaver (slow piercing greatsword, slash from its middle, side 0.3 m, gap 0.5 m).
+
+**FX Studio 3D preset picker (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are
+in there, and allow categories to be collapsable").** "+ Add from preset…" is now a pop-out panel: only presets whose
+EVERY effect draws as a full 3D shape (no card, no punch / kick ink or gritty card parts; his pick: part-3D ones hidden
+too) by family, each family a collapsible group (closed at first, the open ones remembered in this browser,
+`fxstudio3d.presetOpen`), with a search box (opens every matching family). The 2D presets stay in
+`tools/fx/studio/presets.js` untouched as reference; they are just not offered here. "+ Blank…" is unchanged.
 
 **Transformation FX: Golden ascension (Daniel 2026-11-26, "the super saiyan transformation 3D FX").** Technique style
 `tfx_golden_ascension` in `hyperfx.js` (`HYPERFX.TRANSFORM`, drawn by `fx3d.js drawHyper` as 3D cel shapes). Presets
