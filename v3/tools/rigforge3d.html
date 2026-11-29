@@ -281,7 +281,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <div class="row"><button id="libSavePose">+ Save pose</button><button id="libSaveMove">+ Save action as move</button><button id="libDel" class="danger" disabled>Delete</button></div>
       <div class="row"><button id="libExport">Export…</button><button id="libImport">Import…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
       <div class="row"><label for="libPackSel">Move pack</label><select id="libPackSel" class="grow" aria-label="Move pack" disabled><option value="">— connect the characters folder —</option></select><button id="libPackRen" title="Rename the selected move pack (display name only: the file is not touched, so Update V3 keeps working; saved in this browser; an empty name puts the default back)" disabled>Rename…</button></div>
-      <div class="row"><button id="libPack" title="characters/ual_swordsman/ual_moves.glb (weapon moves) or characters/ual_swordsman/paragon/&lt;Hero&gt;.glb (one Paragon hero's moves). Read from the characters folder by itself once it is connected; pick one in the list above">Load move pack…</button><span class="readout" id="libPackOut">Move pack: not loaded</span><input type="file" id="libPackFile" accept=".glb,model/gltf-binary" hidden></div>
+      <div class="row"><button id="libPack" title="characters/ual_swordsman/ual_moves.glb (weapon moves) or characters/ual_swordsman/paragon/&lt;Hero&gt;.glb (one Paragon hero's moves) or characters/ual_swordsman/packs/&lt;Name&gt;.glb (an Unreal pack, v3/tools/ue_pack.py). Read from the characters folder by itself once it is connected; pick one in the list above">Load move pack…</button><span class="readout" id="libPackOut">Move pack: not loaded</span><input type="file" id="libPackFile" accept=".glb,model/gltf-binary" hidden></div>
     </section>
 
     <section aria-labelledby="h-part">
@@ -2810,7 +2810,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function chFill(list, folderName) {
     // move packs are never characters: ual_moves.glb and ual_moves_drafts.glb (the same moves + the authored moves
     // still waiting for approval) are hidden from the dropdown; the drafts pack is loaded when present (it has both)
-    var packs = list.filter(function (c) { return /(^|\/)ual_moves(_drafts)?\.glb$/i.test(c.rel) || /(^|\/)ual_swordsman\/paragon\/[^\/]+\.glb$/i.test(c.rel); });
+    var packs = list.filter(function (c) { return /(^|\/)ual_moves(_drafts)?\.glb$/i.test(c.rel) || /(^|\/)ual_swordsman\/(paragon|packs)\/[^\/]+\.glb$/i.test(c.rel); });
     list = list.filter(function (c) { return packs.indexOf(c) < 0; });
     // modelled weapons (characters/weapons3d/<id>.glb, weapons3d.js shape "mesh") are not characters either: they
     // feed the weapon editor's "Modelled" list and are read from here when a character holds one
@@ -3788,14 +3788,15 @@ details.adv[open] > summary { margin-bottom: 6px; }
     $("libPackOut").textContent = "Move pack: " + (PACK.rel ? packLabel(PACK.rel) : PACK.name) + " (" + PACK.anims.length + " moves)";
   }
   function packDefault(rel) {
-    var m = /paragon\/([^\/]+)\.glb$/i.exec(rel);
+    var m = /paragon\/([^\/]+)\.glb$/i.exec(rel), u = /ual_swordsman\/packs\/([^\/]+)\.glb$/i.exec(rel);
+    if (u) return "Pack · " + u[1].replace(/_/g, " ");     // v3/tools/ue_pack.py (Unreal animation packs)
     return m ? "Paragon · " + m[1].replace(/_/g, " ") : /_drafts/i.test(rel) ? "Weapon moves (with drafts)" : "Weapon moves";
   }
   function packList(packs) {
     var drafts = packs.some(function (c) { return /ual_moves_drafts\.glb$/i.test(c.rel); });
     PACKS = packs.filter(function (c) { return !(drafts && /ual_moves\.glb$/i.test(c.rel)); });
     PACKS.sort(function (a, b) {
-      var x = /paragon\//i.test(a.rel), y = /paragon\//i.test(b.rel);
+      var x = /(paragon|packs)\//i.test(a.rel), y = /(paragon|packs)\//i.test(b.rel);
       if (x !== y) return x - y;
       var u = packLabel(a.rel).toLowerCase(), v = packLabel(b.rel).toLowerCase(); return u < v ? -1 : u > v ? 1 : 0;
     });

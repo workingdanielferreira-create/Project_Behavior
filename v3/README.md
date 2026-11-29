@@ -271,6 +271,24 @@ loaded at a time, last pick remembered; **Rename…** beside it sets the pack's 
 from its own clip, looping, without touching the action (↑ ↓ step through the list, Enter = Apply, Esc / Stop preview /
 Play / a frame step / another action = back to the action). Update V3 always overwrites the hero packs (generated).
 
+**Unreal animation packs (Daniel 2026-11-29).** `Import UE Pack.bat` (drag a pack's folder onto it) =
+`v3/tools/ue_pack.py all <pack folder> [Name]`: turns a pack of Unreal `.uasset` animations into a move pack
+`characters/ual_swordsman/packs/<Name>.glb` (same format as the Paragon packs; Rig Forge 3D lists it as **Pack · <Name>**).
+Step 1 `convert`: UModel / UE Viewer (unzipped into `v3/tools/umodel/`, gitignored; or `--umodel`, `%UMODEL%`, PATH)
+exports every AnimSequence to ActorX `.psa` (+ `.psk` meshes) in `v3/tools/umodel/_export/<Name>/` (`-game` = `--game`,
+default ue4.27; the export is reused unless `--reconvert`). Step 2 `build` (numpy only, no Blender): each sequence is
+retargeted onto the shared body with `paragon_moves.py`'s maths (world rotation change from rest x a rest
+alignment of each bone's direction; Hips = pelvis path x hip height ratio, root motion kept), UE4 mannequin (spine_01..03)
+or UE5 Manny (spine_01..05) detected, then key poses (`keyreduce.reduce`). ActorX does not record its quaternion
+or axis conventions, so they are detected from the rest skeleton (straightest legs / arms / spine; frame from feet ->
+head, foot -> ball, the _l side) and printed per skeleton (`ue_pack.py info <file>` for one file). Clips: combat only by
+default (Daniel: attacks, executions, blocks, dodges, hit reactions; `COMBAT` / `LOCO` regexes on the folders below
+`Animations/`), `--all` = every clip, `--keep REGEX`; category = the first folder (number prefix dropped), name = sub
+folders + file name. `--check` = worst bone direction gap per clip. Tested on synthetic .psa files made from the body's
+own clips in all four conventions (worst joint gap 0 - 2.7 cm = keyreduce's tolerance); a real UModel export not yet.
+If no .psa comes out, the pack's animations most likely use Epic's mannequin skeleton, which the pack does not ship:
+put the UE4 `Mannequin` folder next to the pack's own folder.
+
 **Root motion (2026-11-23).** V3 clips were all in place; travelling moves are now allowed. `glbody.js glbPrepRM`
 (at load): a clip whose hips end >= 0.25 m (ground plane) from where they started, and whose name is not a sim-driven
 clip (`GLB_RM_SKIP`: idle / run / ko / getup / hit_* / dodge / switch_* / jump / defend ...), has its hips' ground path
