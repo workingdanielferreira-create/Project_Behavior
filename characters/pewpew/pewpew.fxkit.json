@@ -16,16 +16,12 @@
  },
  "timing": {
   "idle": {
-   "frame_ms": 50.001,
-   "frames": 4
+   "frame_ms": 83.333,
+   "frames": 12
   },
   "run": {
-   "frame_ms": 20.513,
-   "frames": 78
-  },
-  "attack_normal": {
-   "frame_ms": 33.333,
-   "frames": 18
+   "frame_ms": 16.659,
+   "frames": 91
   },
   "defend": {
    "frame_ms": 500,
@@ -40,12 +36,20 @@
    "frames": 16
   },
   "attack_normal_2": {
-   "frame_ms": 66.667,
-   "frames": 9
+   "frame_ms": 33.333,
+   "frames": 36
   },
-  "attack_normal_3": {
-   "frame_ms": 85.714,
-   "frames": 7
+  "run_bwd": {
+   "frame_ms": 6.593,
+   "frames": 91
+  },
+  "attack_hold_bwd": {
+   "frame_ms": 33.333,
+   "frames": 36
+  },
+  "attack_hold": {
+   "frame_ms": 66.667,
+   "frames": 36
   }
  },
  "palette_lut": {
@@ -12040,138 +12044,6 @@
     "afterimages": true
    }
   },
-  "attack_normal": {
-   "logic": "any",
-   "cooldown_ms": 0,
-   "conditions": [],
-   "chain_next": "",
-   "chain_reset_ms": 0,
-   "fx_continuous": false,
-   "movement": "move",
-   "move_speed_pct": 100,
-   "anim_loops": 1,
-   "back_stop_pct": 80,
-   "attack_px": 1100,
-   "leap": {
-    "start_frame": 0,
-    "land_frame": -1,
-    "height_px": 40,
-    "hit_px": null,
-    "height_max_px": null,
-    "dist_min_px": 300,
-    "dist_max_px": 900,
-    "damage_mode": "fixed",
-    "damage_min": 5,
-    "damage_max": 20,
-    "dist_px": 0,
-    "side": "left",
-    "hop_px": 0,
-    "arc_radius_px": 120,
-    "arc_curve_pct": 0,
-    "turn_frame": -1,
-    "retreat_px": 150,
-    "return_angle_deg": 0,
-    "flip": false,
-    "zig_count": 3,
-    "zig_angle_deg": 45,
-    "zig_len_px": 120,
-    "zig_turn": "sharp",
-    "zig_turn_pct": 50,
-    "fake_angle_deg": -20,
-    "fake_len_px": 120,
-    "flank_radius_px": 100,
-    "bf_points": [
-     {
-      "dist_px": 150,
-      "angle_deg": -60,
-      "ms": 0,
-      "pause_ms": 0,
-      "act": "",
-      "dash_act": "",
-      "dash_fit": true
-     },
-     {
-      "dist_px": 150,
-      "angle_deg": 60,
-      "ms": 0,
-      "pause_ms": 0,
-      "act": "",
-      "dash_act": "",
-      "dash_fit": true
-     }
-    ],
-    "bf_order": "pingpong",
-    "bf_seq": "",
-    "bf_loops": 2,
-    "bf_fwd_ms": 250,
-    "bf_ret_ms": 250,
-    "bf_entry_ms": 200,
-    "bf_strike": true,
-    "bf_strike_ms": 200,
-    "bf_face": "target"
-   },
-   "blink": {
-    "blinks": [],
-    "enabled": false,
-    "cooldown_ms": 0
-   },
-   "time": {
-    "enabled": false,
-    "start_frame": 0,
-    "end_frame": -1,
-    "scope": "enemy_fighters",
-    "speed": 0,
-    "keys": [],
-    "logic": "any",
-    "conditions": []
-   },
-   "attack_gap_ms": 0,
-   "hop": {
-    "enabled": false,
-    "source": "mix",
-    "field_pick": "nearest",
-    "max_throws": 0,
-    "speed": 26,
-    "damage": 2,
-    "knockback": 4,
-    "spread_deg": 35,
-    "laser_trail": 14,
-    "after": "hang",
-    "past_px": 110,
-    "hold_ms": 1500,
-    "arrive": "catch",
-    "blink_on": "passes",
-    "delay_ms": 120,
-    "gone_ms": 40,
-    "land_pick": "newest",
-    "gap_start_ms": 380,
-    "gap_end_ms": 60,
-    "finisher": ""
-   },
-   "defend": {
-    "type": "",
-    "radius_px": 0,
-    "reduce_pct": 70,
-    "kb_keep_pct": 0,
-    "drain_pct": 100,
-    "hurts": true,
-    "counter_pct": 50,
-    "absorb_pct": 100,
-    "heal_pct": 50,
-    "share_pct": 0,
-    "cover_px": 46,
-    "follow": true,
-    "follow_speed_pct": 180
-   },
-   "ally": {
-    "speed_pct": 320,
-    "place": "between",
-    "stop_px": 46,
-    "max_ms": 900,
-    "hold_frame": 0,
-    "afterimages": true
-   }
-  },
   "defend": {
    "logic": "any",
    "cooldown_ms": 0,
@@ -12725,7 +12597,7 @@
     "afterimages": true
    }
   },
-  "attack_normal_3": {
+  "attack_hold_bwd": {
    "logic": "any",
    "cooldown_ms": 0,
    "conditions": [
@@ -12817,6 +12689,138 @@
     "logic": "any",
     "conditions": []
    },
+   "hop": {
+    "enabled": false,
+    "source": "mix",
+    "field_pick": "nearest",
+    "max_throws": 0,
+    "speed": 26,
+    "damage": 2,
+    "knockback": 4,
+    "spread_deg": 35,
+    "laser_trail": 14,
+    "after": "hang",
+    "past_px": 110,
+    "hold_ms": 1500,
+    "arrive": "catch",
+    "blink_on": "passes",
+    "delay_ms": 120,
+    "gone_ms": 40,
+    "land_pick": "newest",
+    "gap_start_ms": 380,
+    "gap_end_ms": 60,
+    "finisher": ""
+   },
+   "defend": {
+    "type": "",
+    "radius_px": 0,
+    "reduce_pct": 70,
+    "kb_keep_pct": 0,
+    "drain_pct": 100,
+    "hurts": true,
+    "counter_pct": 50,
+    "absorb_pct": 100,
+    "heal_pct": 50,
+    "share_pct": 0,
+    "cover_px": 46,
+    "follow": true,
+    "follow_speed_pct": 180
+   },
+   "ally": {
+    "speed_pct": 320,
+    "place": "between",
+    "stop_px": 46,
+    "max_ms": 900,
+    "hold_frame": 0,
+    "afterimages": true
+   }
+  },
+  "attack_hold": {
+   "logic": "any",
+   "cooldown_ms": 0,
+   "conditions": [],
+   "chain_next": "",
+   "chain_reset_ms": 0,
+   "fx_continuous": false,
+   "movement": "move",
+   "move_speed_pct": 100,
+   "anim_loops": 1,
+   "back_stop_pct": 80,
+   "attack_px": 1100,
+   "leap": {
+    "start_frame": 0,
+    "land_frame": -1,
+    "height_px": 40,
+    "hit_px": null,
+    "height_max_px": null,
+    "dist_min_px": 300,
+    "dist_max_px": 900,
+    "damage_mode": "fixed",
+    "damage_min": 5,
+    "damage_max": 20,
+    "dist_px": 0,
+    "side": "left",
+    "hop_px": 0,
+    "arc_radius_px": 120,
+    "arc_curve_pct": 0,
+    "turn_frame": -1,
+    "retreat_px": 150,
+    "return_angle_deg": 0,
+    "flip": false,
+    "zig_count": 3,
+    "zig_angle_deg": 45,
+    "zig_len_px": 120,
+    "zig_turn": "sharp",
+    "zig_turn_pct": 50,
+    "fake_angle_deg": -20,
+    "fake_len_px": 120,
+    "flank_radius_px": 100,
+    "bf_points": [
+     {
+      "dist_px": 150,
+      "angle_deg": -60,
+      "ms": 0,
+      "pause_ms": 0,
+      "act": "",
+      "dash_act": "",
+      "dash_fit": true
+     },
+     {
+      "dist_px": 150,
+      "angle_deg": 60,
+      "ms": 0,
+      "pause_ms": 0,
+      "act": "",
+      "dash_act": "",
+      "dash_fit": true
+     }
+    ],
+    "bf_order": "pingpong",
+    "bf_seq": "",
+    "bf_loops": 2,
+    "bf_fwd_ms": 250,
+    "bf_ret_ms": 250,
+    "bf_entry_ms": 200,
+    "bf_strike": true,
+    "bf_strike_ms": 200,
+    "bf_face": "target"
+   },
+   "blink": {
+    "blinks": [],
+    "enabled": false,
+    "cooldown_ms": 0
+   },
+   "time": {
+    "enabled": false,
+    "start_frame": 0,
+    "end_frame": -1,
+    "scope": "enemy_fighters",
+    "speed": 0,
+    "keys": [],
+    "logic": "any",
+    "conditions": []
+   },
+   "attack_gap_ms": 0,
    "hop": {
     "enabled": false,
     "source": "mix",
@@ -13382,7 +13386,7 @@
     "df_heal": 30
    },
    "id": "Emvau20m57",
-   "action": "attack_normal",
+   "action": "attack_hold",
    "flip": {
     "enabled": true,
     "facing": -1
@@ -13575,13 +13579,13 @@
     "df_heal": 30
    },
    "id": "Emvau3w0w8",
-   "action": "attack_normal",
+   "action": "attack_hold",
    "flip": {
     "enabled": true,
     "facing": -1
    },
    "enabled": true,
-   "start_frame": 9,
+   "start_frame": 19,
    "end_frame": -1,
    "life_ticks": 0,
    "continuous": false,
@@ -14650,7 +14654,7 @@
     "facing": 1
    },
    "enabled": true,
-   "start_frame": 5,
+   "start_frame": 22,
    "end_frame": -1,
    "life_ticks": 0,
    "continuous": false,
@@ -15034,7 +15038,7 @@
     "facing": -1
    },
    "enabled": true,
-   "start_frame": 1,
+   "start_frame": 6,
    "end_frame": -1,
    "life_ticks": 0,
    "continuous": false,
@@ -15076,7 +15080,7 @@
     "solo_contact_pct": 50
    },
    "id": "Emwlxr3u81",
-   "action": "attack_normal_3"
+   "action": "attack_hold_bwd"
   },
   {
    "prim": "technique",
@@ -15269,7 +15273,7 @@
     "solo_contact_pct": 50
    },
    "id": "Emwlxsrlu2",
-   "action": "attack_normal_3"
+   "action": "attack_hold_bwd"
   }
  ],
  "groups": [],
@@ -16218,5 +16222,16 @@
   "aggression_pct": 100,
   "momentum_pct": 35,
   "gate_triggered": false
- }
+ },
+ "action_order": [
+  "idle",
+  "run",
+  "run_bwd",
+  "attack_hold",
+  "attack_special",
+  "ultimate",
+  "defend",
+  "attack_normal_2",
+  "attack_hold_bwd"
+ ]
 }

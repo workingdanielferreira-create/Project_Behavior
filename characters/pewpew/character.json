@@ -58,8 +58,8 @@
  "actions": {
   "idle": {
    "trigger": "always",
-   "duration_ms": 200.004,
-   "frame_ms": 50.001,
+   "duration_ms": 1000,
+   "frame_ms": 250,
    "frames": [
     "idle_01.png",
     "idle_02.png",
@@ -69,8 +69,8 @@
   },
   "run": {
    "trigger": "moving",
-   "duration_ms": 1600,
-   "frame_ms": 20.513,
+   "duration_ms": 1516,
+   "frame_ms": 19.436,
    "frames": [
     "run_01.png",
     "run_02.png",
@@ -152,31 +152,6 @@
     "run_78.png"
    ]
   },
-  "attack_normal": {
-   "trigger": "in_range",
-   "duration_ms": 600,
-   "frame_ms": 33.333,
-   "frames": [
-    "attack_normal_01.png",
-    "attack_normal_02.png",
-    "attack_normal_03.png",
-    "attack_normal_04.png",
-    "attack_normal_05.png",
-    "attack_normal_06.png",
-    "attack_normal_07.png",
-    "attack_normal_08.png",
-    "attack_normal_09.png",
-    "attack_normal_10.png",
-    "attack_normal_11.png",
-    "attack_normal_12.png",
-    "attack_normal_13.png",
-    "attack_normal_14.png",
-    "attack_normal_15.png",
-    "attack_normal_16.png",
-    "attack_normal_17.png",
-    "attack_normal_18.png"
-   ]
-  },
   "defend": {
    "trigger": "incoming",
    "duration_ms": 500,
@@ -226,8 +201,8 @@
   },
   "attack_normal_2": {
    "trigger": "in_range",
-   "duration_ms": 600,
-   "frame_ms": 66.667,
+   "duration_ms": 1200,
+   "frame_ms": 133.333,
    "frames": [
     "attack_normal_2_01.png",
     "attack_normal_2_02.png",
@@ -240,10 +215,10 @@
     "attack_normal_2_09.png"
    ]
   },
-  "attack_normal_3": {
+  "attack_hold_bwd": {
    "trigger": "on_hit",
-   "duration_ms": 600,
-   "frame_ms": 85.714,
+   "duration_ms": 1200,
+   "frame_ms": 171.429,
    "frames": [
     "attack_normal_3_01.png",
     "attack_normal_3_02.png",
@@ -252,6 +227,31 @@
     "attack_normal_3_05.png",
     "attack_normal_3_06.png",
     "attack_normal_3_07.png"
+   ]
+  },
+  "attack_hold": {
+   "trigger": "in_range",
+   "duration_ms": 2400,
+   "frame_ms": 133.333,
+   "frames": [
+    "attack_normal_01.png",
+    "attack_normal_02.png",
+    "attack_normal_03.png",
+    "attack_normal_04.png",
+    "attack_normal_05.png",
+    "attack_normal_06.png",
+    "attack_normal_07.png",
+    "attack_normal_08.png",
+    "attack_normal_09.png",
+    "attack_normal_10.png",
+    "attack_normal_11.png",
+    "attack_normal_12.png",
+    "attack_normal_13.png",
+    "attack_normal_14.png",
+    "attack_normal_15.png",
+    "attack_normal_16.png",
+    "attack_normal_17.png",
+    "attack_normal_18.png"
    ]
   }
  },

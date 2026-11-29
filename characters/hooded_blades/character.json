@@ -43,8 +43,8 @@
  "actions": {
   "idle": {
    "trigger": "always",
-   "duration_ms": 300,
-   "frame_ms": 16.667,
+   "duration_ms": 2000,
+   "frame_ms": 111.111,
    "frames": [
     "idle_01.png",
     "idle_02.png",
@@ -68,8 +68,8 @@
   },
   "run": {
    "trigger": "moving",
-   "duration_ms": 440,
-   "frame_ms": 24.444,
+   "duration_ms": 583,
+   "frame_ms": 32.389,
    "frames": [
     "run_01.png",
     "run_02.png",
@@ -93,8 +93,8 @@
   },
   "attack_normal": {
    "trigger": "in_range",
-   "duration_ms": 500,
-   "frame_ms": 26.316,
+   "duration_ms": 683,
+   "frame_ms": 35.947,
    "frames": [
     "attack_normal_01.png",
     "attack_normal_02.png",
@@ -201,8 +201,8 @@
   },
   "attack_normal_5": {
    "trigger": "in_range",
-   "duration_ms": 806,
-   "frame_ms": 44.778,
+   "duration_ms": 1806,
+   "frame_ms": 100.333,
    "frames": [
     "attack_normal_5_01.png",
     "attack_normal_5_02.png",
