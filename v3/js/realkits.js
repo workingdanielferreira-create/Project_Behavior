@@ -50,12 +50,16 @@ function realKit(R){
   // air / dash attacks (airdash.js, Daniel 2026-11-29): k.vars[mode] = {normal: [chain in order], special, special_2,
   // ultimate, any}; mode = air / dash / air_dash. They replace their key's plain action while airborne / dashing.
   k.vars={};for(const a of acts){const v=COND3D.varInfo(a);if(!v)continue;const g=k.vars[v.mode]||(k.vars[v.mode]={normal:[]});
-    const d=def(a,{name:prettyName(F,a),vmode:v.mode,vn:v.n,lunge:v.slot==='normal'&&melee?[[0,Math.min(260,(+cfg(a).attack_px||120))]]:null});
+    // air attacks (air / air_dash) are independent (airdash.js): no built-in lunge, their own Conditions = an AI trigger
+    // (played only while airborne), their own cooldown. Dash attacks keep the lunge and ride on their key as before.
+    const air=v.mode!=='dash',c=cfg(a),vt=air&&(c.conditions||[]).length>0;
+    const d=def(a,{name:prettyName(F,a),vmode:v.mode,vn:v.n,vtrig:vt,lunge:!air&&v.slot==='normal'&&melee?[[0,Math.min(260,(+c.attack_px||120))]]:null});
+    if(vt)addTrigger(k,'x:'+a,d,c);
     if(v.slot==='normal')g.normal.push(d);else g[v.slot||'any']=d;}
   for(const m in k.vars)k.vars[m].normal.sort((a,b)=>rank(a.n2d)-rank(b.n2d)||a.vn-b.vn);
   for(const s of['special','special2','ult'])if(!k[s])k[s]={name:'—',none:true,dur:1,hits:[],fx:[],mcd:1e9,cd:1e9};
   // any other action with conditions (attack_special_3, ultimate_2 ...) fires as a trigger
-  for(const a of acts){if(normals.includes(a)||['attack_special','attack_special_2','ultimate','defend','switch_in'].includes(a)||!COND3D.triggerable(a))continue;
+  for(const a of acts){if(normals.includes(a)||['attack_special','attack_special_2','ultimate','defend','switch_in'].includes(a)||COND3D.varInfo(a)||!COND3D.triggerable(a))continue;   // air attacks: added above
     const c=cfg(a);if((c.conditions||[]).length)addTrigger(k,'x:'+a,def(a,{name:prettyName(F,a)}),c);}
   // transformations (FX Studio 3D, Daniel 2026-11-27): transform3d.forms = Form 1..N on top of the base. The change into
   // form i plays transform_i (transform for form 1, or when transform_i is missing); its conditions = when the AI steps up.

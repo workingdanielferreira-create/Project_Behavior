@@ -884,3 +884,18 @@ merge it.
   His picks: X ms from the start; own actions only (hits still cut it); attempts are buffered and fire when free; player + AI.
 - Done: FX Studio 3D Actions row "Uninterruptible (ms)" = `action_settings[a].uninterruptible_ms`; README "Uninterruptible time".
 - Checked headless (Playwright): normal with a 600 ms lock, K pressed at once -> buffered (lock), special played right after.
+
+## Air attacks as independent attacks (2026-11-30)
+- Daniel: "update air attacks so that they are also independent attacks rather than homing movement actions".
+  His picks: no auto lunge (play in place, hanging; only their own move3d moves them); own Conditions + own cooldown;
+  air only (attack_air_* + attack_air_dash_*), dash attacks unchanged.
+- Done: realkits.js (air variants: no lunge, Conditions -> trigger `x:<name>`, `vtrig`), airdash.js (`vAir`,
+  `vCooling`, `vStartCd`, `vTrigOk`, `vPick(f, s, ai)` skips cooling ones / returns `{cool}` / leaves conditioned
+  ones to their trigger for the AI), combat.js (trigger gate + own cooldown on K / L / I, J chain), input.js (denied
+  key shake), conds3d.js `triggerable` (air variants yes, dash no), FX Studio 3D Conditions note. README updated.
+- Picked by me (tell me if wrong): a cooling air attack falls through to a less specific air variant, never to the
+  plain ground action (key denied / AI waits); an air attack with no Conditions still swaps in for the AI's chain /
+  plain triggers as before; cooldown 0 = none.
+- Checked headless (Playwright + SwiftShader, ronin_copy with test air variants in memory): air lunge null, dash lunge
+  kept; Watch fight: attack_air_special fired by its own trigger only airborne (z 323 / 518), 3.6 s apart with a 3 s
+  cooldown; attack_air_normal still from the chain; no page errors. Not checked: a real authored air clip, FX Studio 3D page.

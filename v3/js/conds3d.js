@@ -94,7 +94,9 @@
   /* Air / dash attacks (Daniel 2026-11-29, game: airdash.js): attack_air_<slot> (played while airborne), attack_dash_<slot>
      (during a Space dash) and attack_air_dash_<slot> (both), slot = normal (J; chain steps _2, _3 ...) / special (K) /
      special_2 (L) / ultimate (I). The mode alone (attack_air / attack_dash / attack_air_dash) = any key in that state.
-     They REPLACE the plain action of their key when the state holds, so they are never triggers of their own. */
+     They REPLACE the plain action of their key when the state holds. Air ones (air / air_dash) are independent attacks
+     (Daniel 2026-11-29): their own Conditions make them AI triggers (only while airborne) and their own cooldown; dash
+     ones ride on their key / the plain action's conditions, so they are never triggers of their own. */
   const VAR_RE = /^attack_(air_dash|air|dash)(?:_(normal|special_2|special|ultimate)(?:_(\d+))?)?$/;
   const VAR_TAP = {normal: 'attack_normal', special: 'attack_special', special_2: 'attack_special_2', ultimate: 'ultimate'};
   const VAR_KEY = {normal: 'J', special: 'K', special_2: 'L', ultimate: 'I', '': 'any key'};
@@ -109,7 +111,7 @@
     for (const [m, s] of varOrder(v.mode, v.slot)) { if (s === 'normal' && v.n > 1) o.push(varName(m, s, v.n)); o.push(varName(m, s, 1)); }
     if (v.tap) { if (v.n > 1) o.push(v.tap + '_' + v.n); o.push(v.tap); } else o.push('attack_normal');
     return o.filter((x, i) => o.indexOf(x) === i); }
-  const triggerable = a => !!a && !NONTRIG.has(a) && a.indexOf('@') < 0 && !varInfo(a);   // name@N = a form's own clip, not an action
+  const triggerable = a => { if (!a || NONTRIG.has(a) || a.indexOf('@') >= 0) return false; const v = varInfo(a); return !v || v.mode !== 'dash'; };   // name@N = a form's own clip, not an action
   const isTransform = a => /^transform(_\d+)?$/.test(a || '');
   const groups = [];
   Object.keys(T).forEach(k => { let gr = groups.find(x => x[0] === T[k].g); if (!gr) groups.push(gr = [T[k].g, []]); gr[1].push(k); });

@@ -983,11 +983,18 @@ character's fxkit, made like any other in Rig Forge 3D: the four plain ones are 
   the plain action. Nothing for the state = the plain action, as before. Transformations' **Usable in** applies.
 - An attack key pressed mid-dash cuts the dash into the dash attack at once (only when there is a variant to play).
 - An air attack HANGS the fighter: no gravity while it plays (gravity.js -> `airHang`), then it falls as usual; a hit
-  ends it as any action. A melee air attack's lunge stays at the fighter's height unless the target is airborne too
-  (then it closes in on it in 3D). An action's own FX Studio 3D movement (move3d) still goes where it is set to.
+  ends it as any action. An air attack has no lunge; its own FX Studio 3D movement (move3d) goes where it is set to.
 - Who: your keys AND the AI (its normal chain, its condition-triggered specials / ultimate swap to the variant when
-  airborne / dashing). The variants' own conditions are ignored (they ride on their key / the plain action's
-  conditions), so FX Studio 3D shows no Conditions panel for them. Cooldown = the key's (shared with the plain one).
+  airborne / dashing).
+- **Air attacks are independent attacks** (Daniel 2026-11-29; `attack_air_*` and `attack_air_dash_*`, not the dash
+  ones): no built-in lunge / homing toward the target (only their own FX Studio 3D Movement moves them); their own
+  **Conditions** (FX Studio 3D shows the panel): the AI starts one on its own while airborne (air_dash: airborne and
+  dashing), and one with Conditions is no longer swapped in for the AI's chain / plain triggers (your key still plays
+  it); their own **cooldown** (`cooldown_ms`, 0 = none) instead of the key's, shared by the trigger and the key. While
+  every air attack for the state is cooling, the key is denied / the AI waits: no ground action is played in the air.
+- Dash attacks: their own conditions are ignored (they ride on their key / the plain action's conditions), so FX
+  Studio 3D shows no Conditions panel for them. Cooldown = the key's (shared with the plain one); a melee dash
+  `attack_dash_normal` lunges at the target as before.
 - Clips: own, then the same fallback order, then the plain key's clip (glbody.js `glbClip`, FX Studio 3D `clipName`).
   Rig Forge 3D's Spec list has the four air + four dash ones and `attack_air_dash`; chain steps and
   `attack_air_dash_<slot>` are added by hand (+ Action).
