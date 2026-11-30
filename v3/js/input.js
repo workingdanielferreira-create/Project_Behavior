@@ -40,7 +40,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   if(code==='KeyJ'){if(actLocked(f)){fail('KeyJ');return;}if(f.act&&f.act.kind==='normal'){const a=f.act;const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;if(a.t*TICK>lastHit+20)endAct(f);else{f.bufChain=true;return;}}
     if(!tryAttack(f,e,true))fail('KeyJ');else{stats.pChains++;f.buf=null;}return;}
   if(code==='KeyG'){if(formPress(f))f.buf=null;else if(!formReady(f))deny(code);else fail(code);return;}   // transform (forms3d.js)
-  if(code==='KeyK'||code==='KeyL'||code==='KeyI'){const w=code==='KeyK'?'special':code==='KeyL'?'special2':'ult';if(!useSkill(f,w)){if(f.cds[w]>tick&&!busy())deny(code);else fail(code);}else{stats.pSkills++;f.buf=null;}return;}
+  if(code==='KeyK'||code==='KeyL'||code==='KeyI'){const w=code==='KeyK'?'special':code==='KeyL'?'special2':'ult';if(!useSkill(f,w)){if((f.cds[w]>tick||f.vdeny===tick)&&!busy())deny(code);else fail(code);}else{stats.pSkills++;f.buf=null;}return;}
   if(code.startsWith('Digit')){const n=+code[5];const map={1:'engage',2:'punish',3:'reset',4:'feint'};const it=map[n];
     if(level==='handson'){deny(code);return;}
     if(it==='punish'&&!isOpen(e)){deny(code);callout('Not open','Punish only works on a stunned or whiffing target','#ff6a80',.6,true);return;}

@@ -30,8 +30,8 @@ function fireTrigger(f,tr,e){const slot=tr.slot;const def=f.k[slot];if(!def)retu
   if(slot.startsWith('tform'))return formStart(f,+slot.slice(5),false);   // forms3d.js
   tr.conds.forEach(c=>{if(c[0]==='hp_below'&&f.hp/f.max*100<c[1])f.thr[c[1]]=1;});
   if(slot==='defend'){if(f.act)endAct(f);f.block=ms2t(def.dur);startAct(f,def,'react','defend');return true;}
-  const vp=['special','special2','ult'].includes(slot)?vPick(f,slot):null;   // airdash.js: its air / dash version
-  if(vp)vCutDash(f);startAct(f,vp?vp.def:def,slot,slot);stats.used[f.side][slot==='ult'?'ult':slot]++;if(slot==='ult'&&f.on)callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
+  let vp=['special','special2','ult'].includes(slot)?vPick(f,slot,true):null;if(vp&&!vp.def)vp=null;   // airdash.js: its air / dash version (air ones with own Conditions fire on their own)
+  if(vp){vCutDash(f);vStartCd(f,vp.def);}startAct(f,vp?vp.def:def,slot,slot);stats.used[f.side][slot==='ult'?'ult':slot]++;if(slot==='ult'&&f.on)callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
 // An action's trigger distance (FX Studio 3D, Daniel 2026-11-26): the AI / auto triggers start it only while the target's
 // body centre is between min and max metres away (3D, height included; max 0 = no limit). Key presses ignore it.
 function inTrigDist(f,e,def){const t=def&&def.tdist;if(!t||!e)return true;const d=Math.hypot(f.x-e.x,f.y-e.y,(f.z||0)-(e.z||0))*K;return d>=t.min&&(!t.max||d<=t.max);}
@@ -45,18 +45,21 @@ function realTriggers(f,e){// 2D: a triggered action fires the tick its conditio
     if(tr.slot==='defend'&&(f.block>0||f.stun>0||actLocked(f)))continue;
     // real kits: FX Studio conditions (realkits.js realCond), logic any / all; with no conditions = never on its own
     if(tr.slot.startsWith('tform')&&formReady(f)!==+tr.slot.slice(5))continue;   // forms3d.js: only the next form, once ready
+    if(!vTrigOk(f,f.k[tr.slot]))continue;   // airdash.js: an air attack's own trigger only while airborne
+    if(['special','special2','ult'].includes(tr.slot)){const vp=vPick(f,tr.slot,true);if(vp&&!vp.def)continue;}   // airdash.js: its air attack is cooling: no ground action in the air
     if(!formAllows(f,f.k[tr.slot]))continue;   // in_forms
     const nm=(f.k[tr.slot]&&f.k[tr.slot].n2d)||tr.slot;
     const ok=f.k.fx2d?(tr.conds.length&&(tr.logic==='all'?tr.conds.every(c=>realCond(f,e,c,st,nm)):tr.conds.some(c=>realCond(f,e,c,st,nm)))):tr.conds.some(c=>condTrue(f,e,c,st));
     if(ok){if(f.k.fx2d&&f.k[tr.slot]&&f.k[tr.slot].mcd&&tick<(st.cdUntil||0))continue;if(!inTrigDist(f,e,f.k[tr.slot]))continue;st.last=tick;st.fired=tick;if(f.k.fx2d&&f.k[tr.slot])st.cdUntil=tick+ms2t(f.k[tr.slot].mcd||0);
       // hp_below fires once per crossing (unless repeat): mark the ones that hold now (laser/actions.py mark_fired)
       if(f.k.fx2d)for(const c of tr.conds)if(c.type==='hp_below'&&!c.not&&!c.repeat&&f.hp/f.max*100<=cnum(c.pct,50))f.thr[nm+':'+cnum(c.pct,50)]=1;
-      if(f.k.fx2d)justUse(f,tr.conds);const r=fireTrigger(f,tr,e);st.starts0=f.nStarts||0;return r;}}
+      if(f.k.fx2d)justUse(f,tr.conds);vStartCd(f,f.k[tr.slot]);const r=fireTrigger(f,tr,e);st.starts0=f.nStarts||0;return r;}}
   return false;}
 function tryAttack(f,e,forced){
   if(f.k.real&&!forced&&realTriggers(f,e))return true;
   if(f.formChannel>=0)return false;
-  const vp=vPick(f,'normal');   // airdash.js: airborne / dashing = attack_air_normal / attack_dash_normal ... (null = the plain chain)
+  const vp=vPick(f,'normal',forced!==true);   // airdash.js: airborne / dashing = attack_air_normal / attack_dash_normal ... (null = the plain chain)
+  if(vp&&!vp.def)return false;   // every air attack for the state is cooling (own cooldowns): no ground chain hit in the air
   const free=!f.act&&f.stun<=0&&(!f.snap||vCut(f,vp))&&f.gone<=0;if(!free)return false;
   const d=Math.hypot(f.x-e.x,f.y-e.y);
   const bu=burst();
@@ -82,9 +85,12 @@ function tryAttack(f,e,forced){
   {const L=f.k.normals.length;let g=0;while(g<L&&!formAllows(f,f.k.normals[f.ni%L])){f.ni++;g++;}if(g>=L)return false;}   // forms3d.js: chain hits not usable in this form are skipped
   const def=f.k.normals[f.ni%f.k.normals.length];f.ni++;f.lastNormal=tick;startAct(f,def,'normal','N'+f.ni);stats.used[f.side].normal++;return true;}
 function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
-  const vp=vPick(f,which),sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
+  const vp=vPick(f,which);if(vp&&!vp.def){f.vdeny=tick;return false;}   // airdash.js: every air attack for the state is cooling
+  const sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
-  if(f.act&&(f.act.kind!=='normal'||actLocked(f)))return false;const cdk=which;if(f.cds[cdk]>tick){return false;}
+  if(f.act&&(f.act.kind!=='normal'||actLocked(f)))return false;const cdk=which;
+  if(vp&&vAir(sk)){vCutDash(f);if(f.act)endAct(f);vStartCd(f,sk);startAct(f,sk,which,which);stats.used[f.side][which==='ult'?'ult':which]++;if(which==='ult')callout(sk.name,f.k.name,cssc(f.k.fx),.9);return true;}   // an air attack: its own cooldown, not the key's
+  if(f.cds[cdk]>tick){return false;}
   if(vp)vCutDash(f);
   if(f.k.real){if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.mcd||2500);const st=f.trig[which]||(f.trig[which]={});st.last=tick;st.fired=tick;stats.used[f.side][which]++;if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
   if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.cd);stats.used[f.side][which==='ult'?'ult':which]++;

@@ -7,26 +7,42 @@
    slot = normal (J, a chain of its own: attack_air_normal, attack_air_normal_2 ...), special (K), special_2 (L),
    ultimate (I). The mode alone (attack_air / attack_dash / attack_air_dash) = any key in that state.
    Names / order: COND3D.varInfo / varOrder (js/conds3d.js); clips fall back the same way, then to the plain key's clip.
-   No variant for the state = the plain action, exactly as before. Your keys AND the AI use them (its normal attacks,
-   condition-triggered specials / ultimate). An air variant HANGS the fighter: no gravity while it plays (gravity.js
-   groundAltitude -> airHang), then it falls as usual. The kit slot's cooldown is shared with the plain action. */
+   No variant for the state = the plain action, exactly as before. An air variant HANGS the fighter: no gravity while
+   it plays (gravity.js groundAltitude -> airHang), then it falls as usual.
+   Air attacks are INDEPENDENT attacks (Daniel 2026-11-29, air + air_dash only; dash attacks unchanged):
+   - no built-in lunge toward the target (realkits.js); only their own FX Studio 3D movement (move3d) moves them
+   - their own Conditions: the AI starts one on its own while airborne (realkits.js trigger, combat.js vTrigOk);
+     one with Conditions is left out of the AI's chain / its plain triggers' swap (your keys still play it)
+   - their own cooldown (cooldown_ms, 0 = none), not the key's: f.trig['x:'+name].cdUntil, shared by trigger + key.
+     A cooling air attack is skipped for the next variant of the state, never for the plain ground action.
+   Dash variants keep the old rules (key's cooldown, plain action's conditions, lunge). */
 const DASH_GRACE_MS=150;
 const VAR_SLOT={normal:'normal',special:'special',special2:'special_2',ult:'ultimate'};   // kit slot -> name slot
 function vDash(f){return !!(f.snap&&f.snap.dash)||tick-(f.dashEnd==null?-1e9:f.dashEnd)<=ms2t(DASH_GRACE_MS);}
 function vMode(f){const a=f.z>8,d=vDash(f);return a&&d?'air_dash':a?'air':d?'dash':'';}
-// The variant kit slot s (normal / special / special2 / ult) plays now: {def, mode, i (chain index, normals)} or null.
-function vPick(f,s){const V=f.k.vars;if(!V)return null;const m=vMode(f);if(!m)return null;
+const vAir=d=>!!(d&&d.vmode&&d.vmode!=='dash');   // an independent air attack (attack_air_* / attack_air_dash_*)
+const vSt=(f,d)=>f.trig['x:'+d.n2d]||(f.trig['x:'+d.n2d]={});
+function vCooling(f,d){return vAir(d)&&tick<(vSt(f,d).cdUntil||0);}
+// an air attack just started (key or trigger): its own cooldown runs from now
+function vStartCd(f,d){if(!vAir(d))return;const st=vSt(f,d);st.last=tick;st.fired=tick;st.cdUntil=tick+ms2t(d.mcd||0);}
+// combat.js realTriggers: an air attack's own trigger only fires in its state (airborne; air_dash also dashing)
+function vTrigOk(f,d){if(!vAir(d))return true;const m=vMode(f);return m===d.vmode||(d.vmode==='air'&&m==='air_dash');}
+/* The variant kit slot s (normal / special / special2 / ult) plays now: {def, mode, i (chain index, normals)}, or
+   {cool: true} (every air attack for the state is cooling: the key waits, no ground action), or null (plain action).
+   ai = the AI's own pick (chain / plain trigger swap): air attacks with their own Conditions are left to their trigger. */
+function vPick(f,s,ai){const V=f.k.vars;if(!V)return null;const m=vMode(f);if(!m)return null;let cool=false;
+  const ok=d=>{if(!formAllows(f,d)||(ai&&d.vtrig))return false;if(vCooling(f,d)){cool=true;return false;}return true;};
   for(const [mm,sl] of COND3D.varOrder(m,VAR_SLOT[s])){const g=V[mm];if(!g)continue;
     if(sl==='normal'){const L=g.normal,n=L.length;if(!n)continue;const vi=f.vni||(f.vni={});
       let i=tick-f.lastNormal>ms2t(900)||f.vchain!==mm?0:(vi[mm]||0);
-      for(let t=0;t<n;t++,i++)if(formAllows(f,L[i%n]))return {def:L[i%n],mode:mm,i:i%n};}
-    else{const d=g[sl||'any'];if(d&&formAllows(f,d))return {def:d,mode:mm,i:0};}}
-  return null;}
+      for(let t=0;t<n;t++,i++)if(ok(L[i%n]))return {def:L[i%n],mode:mm,i:i%n};}
+    else{const d=g[sl||'any'];if(d&&ok(d))return {def:d,mode:mm,i:0};}}
+  return cool?{cool:true}:null;}
 // a normal-chain variant is played: the chain moves on (its own counter per mode)
-function vUse(f,vp){if(!vp||!f.k.vars[vp.mode].normal.includes(vp.def))return;
+function vUse(f,vp){if(!vp||!vp.def)return;vStartCd(f,vp.def);if(!f.k.vars[vp.mode].normal.includes(vp.def))return;
   (f.vni||(f.vni={}))[vp.mode]=vp.i+1;f.vchain=vp.mode;f.lastNormal=tick;}
 // may this pick cut the running dash (snap)? Only a real dash (not blinking out) with a variant to play
-function vCut(f,vp){return !!(vp&&f.snap&&f.snap.dash&&!f.snap.blink&&f.gone<=0);}
+function vCut(f,vp){return !!(vp&&vp.def&&f.snap&&f.snap.dash&&!f.snap.blink&&f.gone<=0);}
 function vCutDash(f){if(f.snap){f.dashEnd=tick;f.snap=null;}}
 // gravity.js: an air variant holds the fighter where it is while it plays
 function airHang(f){const a=f.act;if(!a||!a.def.vmode||a.def.vmode==='dash'||f.stun>0||f.z<=0)return false;f.vz=0;return true;}

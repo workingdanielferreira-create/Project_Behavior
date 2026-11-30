@@ -757,7 +757,8 @@ function buildConds() {
     : 'Add forms under Transformations (top of the panel) first: without forms this action never plays in V3.') :
     (list.length ? 'The AI starts this action on its own when the conditions hold (cooldown, trigger distance and its rhythm still apply). Your key presses ignore them.'
     : 'No conditions: the AI never starts this action on its own; only your key press does.') +
-    (chainN ? ' Note: a chain hit (attack_normal_2+) with conditions leaves the J chain and becomes a triggered action.' : '');
+    (chainN ? ' Note: a chain hit (attack_normal_2+) with conditions leaves the J chain and becomes a triggered action.' : '') +
+    (COND3D.varInfo(S.act) ? ' Air attack: the AI only starts it while airborne; it has its own cooldown (not the key\'s) and no automatic lunge (use Movement to move it).' + (list.length ? ' With conditions the AI no longer plays it in place of its ' + COND3D.varInfo(S.act).key + ' action; your key still does.' : '') : '');
   list.forEach((c, i) => {
     const m = COND3D.TYPES[c.type], card = document.createElement('div'); card.className = 'cond';
     const hd = document.createElement('div'); hd.className = 'hd';
