@@ -911,3 +911,17 @@ merge it.
   the next hit's start pose, moving holds, eases, height changes; Velina's look). Linked from CLAUDE.md and the
   v3-animation skill. Reference footage stays out of the repo (public; ZZZ is all rights reserved).
 - **Next:** Daniel re-sends Ye Shunguang's special attack (pacing / intention), then his "first big implementation".
+
+## FX Studio 3D free movement (2026-12-01)
+
+- Daniel: "a movement setting function within FX Studio 3D to make it easier to set up movements that don't involve
+  homing in on the target"; then "a flexible and dynamic movement configuration system", forward = toward the target
+  locked at the start, presets as foundations: jump up; start in the sky then fall into landing; start in the sky then
+  dashes (distance, count, pause between, each dash its own delay); rotation round an adjustable pivot; more.
+- Done: `move3d.frame` 'self' + `steps` list (fx3d.js `selfPlan`, `STEP_DEFAULTS`; README "Free movement"), game
+  (fxlive.js: runs without a target, blink steps ghost + ring, face `forward`; fighter.js / anim.js treat `forward`
+  like `travel`), FX Studio 3D (Measured from, start offsets, Steps window / fit, step cards with up / down /
+  duplicate / delete / on-off, 20 presets with Use / + steps, steps-vs-action-length note). Target mode unchanged.
+- Checked: planner numbers in Node; Studio headless (hooded_blades attack_normal, Sky dashes preset: 2 step cards,
+  body at y 5 -> 2.6 m over 40 ticks, no page errors). Not checked in the game on Windows yet.
+- Note: a "landing animation" is the action's own frames: line the fall up with them (or Fit steps + To frame).

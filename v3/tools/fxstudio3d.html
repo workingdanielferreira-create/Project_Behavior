@@ -243,8 +243,9 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
     </section>
 
     <section id="secMove"><h2>Action movement <small>body, in 3D</small></h2>
-      <p class="note">Where the fighter stands when the action begins and where it ends up, round the target. Angle 0 = on the fighter's side of the target, 180 = behind it.</p>
+      <p class="note">Where the fighter stands when the action begins and where it goes. Measured from the target = spots round it (angle 0 = on the fighter's side of the target, 180 = behind it). Measured from itself = free movement built from steps (jumps, falls, dashes, orbits, blinks), no homing.</p>
       <div id="moveForm"></div>
+      <div id="moveSteps"></div>
     </section>
 
     <section id="secSwing"><h2>Weapon swing slash <small>this action</small></h2>
@@ -1149,27 +1150,131 @@ const HOPF = [
 ];
 const MOVE = [
   {l: 'Moves the body', p: 'enabled', t: 'chk', s: true},
+  {l: 'Measured from', p: 'frame', t: 'sel', o: [['target', 'the target (homes in: spots round it)'], ['self', 'itself (free movement: steps, no homing)']], s: true, show: v => v.enabled,
+    h: 'Itself: every spot is an offset from the fighter along a forward locked when the action starts (toward the target then, or its facing with no target); the target moving afterwards changes nothing. Build the move from steps below, or start from a preset'},
   {l: 'Start', t: 'h', show: v => v.enabled},
   {l: 'Begins', p: 'start_mode', t: 'sel', o: [['stay', 'where it stands'], ['blink', 'blinks to the start spot'], ['dash', 'dashes to the start spot'], ['blade', 'blinks onto one of its hop blades']], s: true, show: v => v.enabled,
     h: 'Blinks onto a hop blade: lands at one of its own hop blades (blade FX with Blade hop on, or 3D swarm blades with Hop beacons on) where it really is: beside a planted one, mid-air at one in the air. None out = blinks to the start spot below. Game only (the preview has no hop blades out)'},
   {l: 'Which blade', p: 'blade_pick', t: 'sel', o: [['newest', 'newest (the last one launched)'], ['behind', 'behind the target'], ['nearest', 'nearest to the fighter']], show: v => v.enabled && v.start_mode === 'blade'},
-  {l: 'Distance (m)', p: 'start_dist_m', t: 'rng', min: 0, max: 15, step: 0.1, show: v => v.enabled && v.start_mode !== 'stay', h: 'Blade start: only used when no hop blade is out'},
-  {l: 'Angle (°)', p: 'start_angle_deg', t: 'rng', min: -180, max: 180, show: v => v.enabled && v.start_mode !== 'stay'},
-  {l: 'Height (m)', p: 'start_height_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => v.enabled && v.start_mode !== 'stay', h: 'Over the target\'s feet. Below 0 = under the baseline (type any value)'},
+  {l: 'Distance (m)', p: 'start_dist_m', t: 'rng', min: 0, max: 15, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.start_mode !== 'stay', h: 'Blade start: only used when no hop blade is out'},
+  {l: 'Angle (°)', p: 'start_angle_deg', t: 'rng', min: -180, max: 180, show: v => v.enabled && v.frame !== 'self' && v.start_mode !== 'stay'},
+  {l: 'Forward (m)', p: 'self_fwd_m', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.frame === 'self' && ['blink', 'dash', 'blade'].indexOf(v.start_mode) >= 0, h: 'Start spot: ahead of where it stands (- = behind). Type any value'},
+  {l: 'Sideways (m)', p: 'self_side_m', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.frame === 'self' && ['blink', 'dash', 'blade'].indexOf(v.start_mode) >= 0, h: '+ = toward Side (left / right / random), - = the other way'},
+  {l: 'Up (m)', p: 'self_up_m', t: 'rng', min: -8, max: 20, step: 0.1, show: v => v.enabled && v.frame === 'self' && ['blink', 'dash', 'blade'].indexOf(v.start_mode) >= 0, h: 'Over where it stands: e.g. 6 = starts in the sky. Type any value'},
+  {l: 'Height (m)', p: 'start_height_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.start_mode !== 'stay', h: 'Over the target\'s feet. Below 0 = under the baseline (type any value)'},
   {l: 'Dash (ms)', p: 'start_ms', t: 'num', step: 10, show: v => v.enabled && v.start_mode === 'dash'},
-  {l: 'Path', t: 'h', show: v => v.enabled},
-  {l: 'Path', p: 'path', t: 'sel', o: [['none', 'none (stays at the start spot)'], ['line', 'line'], ['leap', 'leap'], ['arc', 'arc (curves to a side)'], ['zigzag', 'zigzag'], ['flank', 'flank (round the target)'], ['hit_retreat', 'hit & retreat (there and back)']], s: true, show: v => v.enabled},
-  {l: 'From frame', p: 'from_frame', t: 'num', step: 1, min: 0, show: v => v.enabled && v.path !== 'none'},
-  {l: 'To frame', p: 'to_frame', t: 'num', step: 1, show: v => v.enabled && v.path !== 'none', h: '-1 = the end of the action'},
-  {l: 'Ends (m)', p: 'end_dist_m', t: 'rng', min: -3, max: 15, step: 0.1, show: v => v.enabled && v.path !== 'none', h: 'Distance from the target where it ends'},
-  {l: 'End angle (°)', p: 'end_angle_deg', t: 'rng', min: -180, max: 180, show: v => v.enabled && v.path !== 'none', h: '0 = this side of the target, 180 = behind it'},
-  {l: 'End height (m)', p: 'end_height_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => v.enabled && v.path !== 'none', h: 'Over the target\'s feet. Below 0 = ends under the baseline and stays there until it jumps, is hit or a move lifts it (type any value)'},
-  {l: 'Arc / leap (m)', p: 'arc_m', t: 'rng', min: 0, max: 8, step: 0.1, show: v => v.enabled && ['leap', 'arc', 'zigzag', 'flank'].indexOf(v.path) >= 0},
-  {l: 'Zigs', p: 'zigs', t: 'num', step: 1, min: 1, show: v => v.enabled && v.path === 'zigzag'},
-  {l: 'Side', p: 'side', t: 'sel', o: ['left', 'right', 'random'], show: v => v.enabled},
-  {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => v.enabled && v.path !== 'none'},
-  {l: 'Faces', p: 'face', t: 'sel', o: [['target', 'the target'], ['travel', 'where it travels']], show: v => v.enabled},
+  {l: 'Path', t: 'h', show: v => v.enabled && v.frame !== 'self'},
+  {l: 'Steps window', t: 'h', show: v => v.enabled && v.frame === 'self'},
+  {l: 'Path', p: 'path', t: 'sel', o: [['none', 'none (stays at the start spot)'], ['line', 'line'], ['leap', 'leap'], ['arc', 'arc (curves to a side)'], ['zigzag', 'zigzag'], ['flank', 'flank (round the target)'], ['hit_retreat', 'hit & retreat (there and back)']], s: true, show: v => v.enabled && v.frame !== 'self'},
+  {l: 'From frame', p: 'from_frame', t: 'num', step: 1, min: 0, show: v => v.enabled && (v.frame === 'self' || v.path !== 'none'), h: 'Free movement: the steps begin here (after a start dash)'},
+  {l: 'To frame', p: 'to_frame', t: 'num', step: 1, show: v => v.enabled && (v.frame === 'self' ? v.steps_fit : v.path !== 'none'), h: '-1 = the end of the action'},
+  {l: 'Fit steps to window', p: 'steps_fit', t: 'chk', s: true, show: v => v.enabled && v.frame === 'self', h: 'On: the whole step list (delays included) is stretched or squeezed to run exactly from From frame to To frame. Off: steps use their own ms (anything past the action\'s end is cut)'},
+  {l: 'Ends (m)', p: 'end_dist_m', t: 'rng', min: -3, max: 15, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none', h: 'Distance from the target where it ends'},
+  {l: 'End angle (°)', p: 'end_angle_deg', t: 'rng', min: -180, max: 180, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none', h: '0 = this side of the target, 180 = behind it'},
+  {l: 'End height (m)', p: 'end_height_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none', h: 'Over the target\'s feet. Below 0 = ends under the baseline and stays there until it jumps, is hit or a move lifts it (type any value)'},
+  {l: 'Arc / leap (m)', p: 'arc_m', t: 'rng', min: 0, max: 8, step: 0.1, show: v => v.enabled && v.frame !== 'self' && ['leap', 'arc', 'zigzag', 'flank'].indexOf(v.path) >= 0},
+  {l: 'Zigs', p: 'zigs', t: 'num', step: 1, min: 1, show: v => v.enabled && v.frame !== 'self' && v.path === 'zigzag'},
+  {l: 'Side', p: 'side', t: 'sel', o: ['left', 'right', 'random'], show: v => v.enabled, h: 'Mirrors the move. Free movement: + sideways / + orbit degrees go toward this side'},
+  {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none'},
+  {l: 'Faces', p: 'face', t: 'sel', o: v => [['target', 'the target'], ['travel', 'where it travels']].concat(v.frame === 'self' ? [['forward', 'the start forward (locked)']] : []), show: v => v.enabled},
 ];
+/* ---- free movement steps (move3d.frame 'self', Daniel 2026-12-01) ---- */
+const STEP_SPEC = [
+  {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)']], s: true},
+  {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
+  {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '+ = toward Side'},
+  {l: 'Up (m)', p: 'up', t: 'rng', min: -15, max: 15, step: 0.1, show: v => ['dash', 'jump', 'blink', 'orbit'].indexOf(v.kind) >= 0, h: 'Height change (- = down). Orbit: rises by this while it turns (spiral). Fall always ends on the ground'},
+  {l: 'Turns (°)', p: 'deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'orbit', h: '+ = toward Side. 360 = a full circle'},
+  {l: 'Pivot at', p: 'pivot_from', t: 'sel', o: [['self', 'where it is when the step begins'], ['start', 'where it stood at the action start'], ['target', 'the target (locked at the start)']], show: v => v.kind === 'orbit'},
+  {l: 'Pivot forward (m)', p: 'pivot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit', h: 'Pivot offset from "Pivot at" along the forward. Distance to the fighter = the orbit radius'},
+  {l: 'Pivot sideways (m)', p: 'pivot_side', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit'},
+  {l: 'Takes (ms)', p: 'ms', t: 'num', step: 10, min: 0},
+  {l: 'Delay before (ms)', p: 'delay_ms', t: 'num', step: 10, min: 0, h: 'Pause before this step (every repeat waits it again)'},
+  {l: 'Repeat', p: 'repeat', t: 'num', step: 1, min: 1, s: true, h: 'Runs this step this many times in a row (e.g. 3 dashes)'},
+  {l: 'Alternate side', p: 'alt_side', t: 'chk', show: v => +v.repeat > 1, h: 'Every other repeat goes to the other side (zigzag)'},
+  {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => ['blink', 'wait'].indexOf(v.kind) < 0, h: 'Default: jump = out (slows at the top), fall = in (speeds up like gravity), others = inout'},
+  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall'].indexOf(v.kind) >= 0, h: 'Arcs up on the way (a backflip / hop)'},
+  {l: 'Directions from', p: 'dir_from', t: 'sel', o: [['forward', 'the start forward'], ['last', 'the way the last step went']], h: 'The way the last step went: chained dashes keep turning off each other'},
+  {l: 'Turn after (°)', p: 'turn', t: 'rng', min: -180, max: 180, show: v => v.dir_from === 'last', h: 'Turns the heading after this step (toward Side) for the next "last step" one'},
+  {l: 'Angle wobble (°)', p: 'jitter_deg', t: 'rng', min: 0, max: 90, h: 'Random turn of this step each run (seeded per action start: never twice alike)'},
+  {l: 'Distance wobble (m)', p: 'jitter_m', t: 'rng', min: 0, max: 5, step: 0.1, h: 'Random +- on the offsets each run'},
+];
+const mstep = (o) => Object.assign({}, o);
+const MOVE_PRESETS = [
+  {n: 'Jump up', h: 'Rises 3 m and stays up (gravity brings it down after the action)', m: {start_mode: 'stay', steps: [mstep({kind: 'jump', fwd: 0, up: 3, ms: 350})]}},
+  {n: 'Jump up & land', h: 'Rises, hangs a moment, drops back to the ground', m: {start_mode: 'stay', steps: [mstep({kind: 'jump', fwd: 0.5, up: 2.5, ms: 320}), mstep({kind: 'wait', ms: 90}), mstep({kind: 'fall', fwd: 0.5, ms: 300})]}},
+  {n: 'Sky drop (starts in the sky, falls to land)', h: 'Blinks 6 m up, falls onto the ground. Put the clip\'s landing frames right after the fall (or tick "Fit steps" with To frame = the landing frame)', m: {start_mode: 'blink', self_fwd_m: 0, self_up_m: 6, steps: [mstep({kind: 'fall', fwd: 0, ms: 420})]}},
+  {n: 'Sky dashes (repeat, one timer)', h: 'Starts 5 m up, 3 diving dashes zigzagging forward (each waits the same delay), then falls', m: {start_mode: 'blink', self_up_m: 5, steps: [mstep({kind: 'dash', fwd: 3, side: 1.5, up: -1.2, ms: 140, delay_ms: 120, repeat: 3, alt_side: true, jitter_deg: 8}), mstep({kind: 'fall', fwd: 0.5, ms: 260})]}},
+  {n: 'Sky dash chain (each its own timer)', h: 'Starts 5 m up; three dashes, each with its own distance, direction and delay; then falls', m: {start_mode: 'blink', self_up_m: 5, steps: [mstep({kind: 'dash', fwd: 3, side: 2, up: -1, ms: 120, delay_ms: 150}), mstep({kind: 'dash', fwd: 2, side: -3, up: -1, ms: 140, delay_ms: 90}), mstep({kind: 'dash', fwd: 4, side: 1, up: -1.5, ms: 110, delay_ms: 200}), mstep({kind: 'fall', fwd: 0, ms: 240})]}},
+  {n: 'Orbit (pivot ahead)', h: 'A full circle round a pivot 1.5 m ahead', m: {start_mode: 'stay', face: 'travel', steps: [mstep({kind: 'orbit', deg: 360, pivot_from: 'self', pivot_fwd: 1.5, ms: 600, ease: 'linear'})]}},
+  {n: 'Spiral rise', h: 'Turns 540° round a pivot while rising 3 m', m: {start_mode: 'stay', face: 'travel', steps: [mstep({kind: 'orbit', deg: 540, pivot_fwd: 1, up: 3, ms: 700, ease: 'inout'})]}},
+  {n: 'Circle the target', h: 'Half a circle round where the target stood (locked: it does not follow)', m: {start_mode: 'stay', face: 'target', steps: [mstep({kind: 'orbit', deg: 180, pivot_from: 'target', pivot_fwd: 0, ms: 500})]}},
+  {n: 'Dash forward', h: 'A straight 4 m dash ahead', m: {start_mode: 'stay', steps: [mstep({kind: 'dash', fwd: 4, ms: 160})]}},
+  {n: 'Step back', h: 'A quick 2 m step back', m: {start_mode: 'stay', steps: [mstep({kind: 'dash', fwd: -2, ms: 180, ease: 'out'})]}},
+  {n: 'Side step', h: 'A 2 m side step with a little hop', m: {start_mode: 'stay', steps: [mstep({kind: 'dash', fwd: 0, side: 2, ms: 150, arc_m: 0.3})]}},
+  {n: 'Backflip', h: 'Flips 2.5 m back in a 2 m arc', m: {start_mode: 'stay', steps: [mstep({kind: 'dash', fwd: -2.5, arc_m: 2, ms: 450})]}},
+  {n: 'Retreat hop', h: 'Hops 3 m back', m: {start_mode: 'stay', steps: [mstep({kind: 'dash', fwd: -3, arc_m: 1, ms: 300, ease: 'out'})]}},
+  {n: 'Cross-up', h: 'Leaps 6 m forward (past a target ~3 m away) in a 1.5 m arc', m: {start_mode: 'stay', face: 'travel', steps: [mstep({kind: 'dash', fwd: 6, arc_m: 1.5, ms: 350})]}},
+  {n: 'Rise & hover', h: 'Rises 2 m and hangs there', m: {start_mode: 'stay', steps: [mstep({kind: 'jump', fwd: 0, up: 2, ms: 400}), mstep({kind: 'wait', ms: 400})]}},
+  {n: 'Drop down', h: 'Drops straight to the ground from wherever it is', m: {start_mode: 'stay', steps: [mstep({kind: 'fall', fwd: 0, ms: 300})]}},
+  {n: 'Dive bomb', h: 'Jumps 4 m, hangs, dives down and forward', m: {start_mode: 'stay', steps: [mstep({kind: 'jump', fwd: 1, up: 4, ms: 300}), mstep({kind: 'wait', ms: 120}), mstep({kind: 'dash', fwd: 4, up: -4, ms: 180, ease: 'in'})]}},
+  {n: 'Zigzag advance', h: '4 short zigzag dashes forward with a little chaos', m: {start_mode: 'stay', face: 'travel', steps: [mstep({kind: 'dash', fwd: 1.5, side: 1.2, ms: 110, delay_ms: 40, repeat: 4, alt_side: true, jitter_deg: 10, jitter_m: 0.3})]}},
+  {n: 'Blink chain', h: '3 blinks hopping side to side forward', m: {start_mode: 'stay', steps: [mstep({kind: 'blink', fwd: 2, side: 2, ms: 120, repeat: 3, alt_side: true, jitter_deg: 15})]}},
+  {n: 'Wild sky storm', h: 'Starts high; 5 dashes that each turn off the last, wobbling; then drops', m: {start_mode: 'blink', self_up_m: 6, face: 'travel', steps: [mstep({kind: 'dash', fwd: 3, side: 0, up: -0.8, ms: 120, delay_ms: 70, repeat: 5, dir_from: 'last', turn: 110, jitter_deg: 25, jitter_m: 0.6}), mstep({kind: 'fall', fwd: 0, ms: 240})]}},
+];
+function mvObj() {   // the action's own move3d (made if needed), every field filled, steps an own list
+  const as = aset(S.act, true); as.move3d = Object.assign(FX3D.moveCfg(as.move3d), as.move3d || {});
+  if (!Array.isArray(as.move3d.steps) || as.move3d.steps === FX3D.MOVE_DEFAULTS.steps) as.move3d.steps = (as.move3d.steps || []).slice();
+  return as.move3d;
+}
+function buildSteps() {
+  const box = $('moveSteps'); box.innerHTML = '';
+  const mv = S.F && FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
+  if (!mv || !mv.enabled || mv.frame !== 'self') return;
+  box.insertAdjacentHTML('beforeend', '<h3>Presets</h3>');
+  const pr = document.createElement('div'); pr.className = 'row';
+  pr.innerHTML = '<label for="mvPreset">Start from</label>'; const w = document.createElement('div'); w.className = 'pair';
+  const sel = document.createElement('select'); sel.id = 'mvPreset'; sel.style.flex = '1'; sel.style.minWidth = '0';
+  sel.insertAdjacentHTML('beforeend', '<option value="">— pick a preset —</option>');
+  MOVE_PRESETS.forEach((p, i) => sel.insertAdjacentHTML('beforeend', '<option value="' + i + '" title="' + esc(p.h) + '">' + esc(p.n) + '</option>'));
+  const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Use'; use.title = 'Replace this action\'s movement with the preset (undo brings it back)';
+  const add = document.createElement('button'); add.type = 'button'; add.textContent = '+ steps'; add.title = 'Add the preset\'s steps to the end of the list (keeps the start)';
+  const pick = () => MOVE_PRESETS[+sel.value];
+  sel.onchange = () => { const p = pick(); status(p ? p.n + ': ' + p.h : ''); };
+  use.onclick = () => { const p = pick(); if (!p) return; pushUndo(); const as = aset(S.act, true);
+    as.move3d = Object.assign(FX3D.moveCfg({}), {enabled: true, frame: 'self', side: mv.side, from_frame: 0, to_frame: -1, steps_fit: false}, clone(p.m));
+    as.move3d.steps = clone(p.m.steps); changed(true); status('Preset "' + p.n + '" set. ' + p.h); };
+  add.onclick = () => { const p = pick(); if (!p) return; pushUndo(); const m = mvObj(); clone(p.m.steps).forEach(x => m.steps.push(x)); changed(true); status('Added the steps of "' + p.n + '".'); };
+  w.append(sel, use, add); pr.appendChild(w); box.appendChild(pr);
+  const steps = mv.steps || [], P = plan();
+  box.insertAdjacentHTML('beforeend', '<h3>Steps</h3>');
+  if (P && P.self) { const t = timing(S.act), win = t.frames * t.fms, over = P.stepsEnd > win + 1;
+    box.insertAdjacentHTML('beforeend', '<p class="note"' + (over ? ' style="color:var(--key)"' : '') + '>Steps run ' + Math.round(P.t0) + ' → ' + Math.round(P.stepsEnd) + ' ms; the action lasts ' + Math.round(win) + ' ms' +
+      (over ? ' (the rest is cut in the game: shorten the steps, slow the clip or tick "Fit steps to window")' : '') + '.</p>'); }
+  if (!steps.length) box.insertAdjacentHTML('beforeend', '<p class="note">No steps yet: it only takes its start spot. Add one or start from a preset.</p>');
+  steps.forEach((raw, i) => {
+    const card = document.createElement('div'); card.className = 'cond'; const hd = document.createElement('div'); hd.className = 'hd';
+    const on = document.createElement('input'); on.type = 'checkbox'; on.checked = raw.enabled !== false; on.title = 'Step on / off'; on.setAttribute('aria-label', 'Step ' + (i + 1) + ' on');
+    on.onchange = () => { pushUndo(); mvObj().steps[i].enabled = on.checked; changed(true); };
+    const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
+    const lab = document.createElement('label'); lab.style.flex = '1';
+    lab.textContent = (i + 1) + '. ' + c.kind + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.delay_ms ? ' after ' + c.delay_ms : '');
+    const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
+      b.onclick = () => { pushUndo(); f(mvObj().steps); changed(true); }; return b; };
+    hd.append(on, lab,
+      btn('↑', 'Move step up', L => L.splice(i - 1, 0, L.splice(i, 1)[0]), i === 0),
+      btn('↓', 'Move step down', L => L.splice(i + 1, 0, L.splice(i, 1)[0]), i === steps.length - 1),
+      btn('⧉', 'Duplicate step', L => L.splice(i + 1, 0, clone(L[i]))),
+      btn('×', 'Delete step', L => L.splice(i, 1)));
+    card.appendChild(hd);
+    const fb = document.createElement('div'); fb.style.display = 'flex'; fb.style.flexDirection = 'column'; fb.style.gap = '4px';
+    form(fb, STEP_SPEC, c, (p, v) => { const m = mvObj(); m.steps[i][p] = v; });
+    card.appendChild(fb); box.appendChild(card);
+  });
+  const nb = document.createElement('button'); nb.type = 'button'; nb.textContent = '+ Add step';
+  nb.onclick = () => { pushUndo(); mvObj().steps.push({kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200}); changed(true); };
+  box.appendChild(nb);
+}
 function buildForms() {
   const e = curFx(), has = !!e;
   ['secPlace', 'secToon', 'secLook', 'secMotion', 'secHit', 'secAll', 'secJson'].forEach(id => { $(id).style.opacity = has ? '' : '.5'; });
@@ -1177,6 +1282,7 @@ function buildForms() {
     const mv = FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
     form($('moveForm'), MOVE, mv, (p, v) => { const as = aset(S.act, true); as.move3d = Object.assign(FX3D.moveCfg(as.move3d), as.move3d || {}); as.move3d[p] = v; }, r => { if (r.s) { buildForms(); buildActs(); } });
   } else $('moveForm').innerHTML = '';
+  buildSteps();
   if (S.F) {
     form($('swingForm'), SWINGF, FX3D.swingCfg(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); as.swing3d[p] = v; }, r => { if (r.s) buildForms(); });
   } else $('swingForm').innerHTML = '';
@@ -1310,8 +1416,9 @@ function buildBars() {
   const t = timing(S.act), tot = totalMs(), list = fxOf(S.act), pct = ms => (ms / tot * 100).toFixed(2) + '%';
   let row = 0;
   const mv = FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
-  if (mv.enabled) { const b = document.createElement('div'); b.className = 'b mv'; const s = 0, e2 = (mv.to_frame < 0 ? t.frames : mv.to_frame) * t.fms;
-    b.style.left = pct(s); b.style.width = pct(Math.max(t.fms, e2 - s)); b.style.top = '2px'; b.textContent = '↝ body ' + mv.path; box.appendChild(b); row = 1; }
+  if (mv.enabled) { const b = document.createElement('div'); b.className = 'b mv'; const P = plan(), free = P && P.self;
+    const s = 0, e2 = free ? Math.min(tot, P.stepsEnd) : (mv.to_frame < 0 ? t.frames : mv.to_frame) * t.fms;
+    b.style.left = pct(s); b.style.width = pct(Math.max(t.fms, e2 - s)); b.style.top = '2px'; b.textContent = '↝ body ' + (free ? 'free · ' + (mv.steps || []).length + ' steps' : mv.path); box.appendChild(b); row = 1; }
   list.forEach(([e, i], j) => { const s = Math.max(0, +e.start_frame || 0) * t.fms, en = (+e.end_frame >= 0 ? (+e.end_frame + 1) : t.frames) * t.fms;
     const b = document.createElement('div'); b.className = 'b' + (i === S.sel ? ' sel' : '') + (e.enabled === false ? ' off' : '');
     b.style.left = pct(s); b.style.width = pct(Math.max(t.fms, en - s)); b.style.top = (2 + (row + j) * 18) + 'px'; b.textContent = e.name || e.prim; b.title = (e.name || e.prim) + ' · frames ' + fxLabel(e);
@@ -1355,7 +1462,8 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
   const feet = P ? P.at(Math.min(ms, P.total)) : figFeet();
   // facing
   let face;
-  if (P && P.face === 'travel') { const a = P.at(Math.max(0, ms - TICK)), b = P.at(ms + TICK); const dx = b.x - a.x, dz = b.z - a.z; face = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : lastFace; }
+  if (P && P.face === 'forward' && P.F) face = Math.atan2(P.F.x, P.F.z);
+  else if (P && P.face === 'travel') { const a = P.at(Math.max(0, ms - TICK)), b = P.at(ms + TICK); const dx = b.x - a.x, dz = b.z - a.z; face = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : lastFace; }
   else { const dx = T.x - feet.x, dz = T.z - feet.z; face = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : lastFace; }
   lastBase = face; face += FIG.turn * Math.PI / 180;   // the preview turn (0 = as the game would face it)
   lastFace = face;

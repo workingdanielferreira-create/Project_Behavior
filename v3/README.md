@@ -630,6 +630,22 @@ Heights have no floor (Daniel 2026-11-29; Studio sliders -8..8 m, any typed valu
 A ground fighter left below it stays there (gravity.js `groundAltitude`) until it jumps (rises through the baseline,
 lands on the ground), is hit with stun (back on the ground) or a move / snap lifts it; a flyer flies back up.
 
+**Free movement (`move3d.frame: 'self'`, Daniel 2026-12-01: movement that doesn't home in on the target).** "Measured
+from: itself" in FX Studio 3D. Every spot is an offset from the fighter along a forward locked when the action starts
+(toward the target then; with no target, its facing, so it also runs without one; the target moving later changes
+nothing). Start: stay / blink / dash to `self_fwd_m` / `self_side_m` / `self_up_m` (e.g. up 6 = starts in the sky). Then
+`steps` run in order from `from_frame` (`fx3d.js selfPlan`): `dash` (moves by fwd / side / up, `arc_m` hop),
+`jump` (rises, eases out), `fall` (drops to the ground, eases in like gravity), `orbit` (`deg` round a pivot at
+self / start / target + `pivot_fwd` / `pivot_side`, rising by `up` = spiral), `blink` (vanishes, reappears at the offset;
+game: ghost + ring; `ms` = hidden time), `wait`. Per step: `ms`, `delay_ms`, `repeat` (+ `alt_side` zigzag),
+`ease`, `dir_from` forward / last (offsets along the way the last step went, + `turn`), `jitter_deg` / `jitter_m`
+(seeded wobble per run), `enabled`. Side mirrors + sideways / + degrees. `steps_fit` squeezes the list into
+from_frame .. to_frame; otherwise steps past the action's end are cut (the Studio says so). Face adds `forward` (the
+locked forward). The Studio has 20 presets as foundations (Jump up, Jump up & land, Sky drop, Sky dashes, Sky dash
+chain (each its own delay), Orbit, Spiral rise, Circle the target, Dash forward, Step back, Side step, Backflip,
+Retreat hop, Cross-up, Rise & hover, Drop down, Dive bomb, Zigzag advance, Blink chain, Wild sky storm): "Use" replaces
+the movement, "+ steps" appends their steps. Steps can be reordered, duplicated, switched off. Solo + Battle.
+
 **3D cel-shaded FX (Daniel 2026-11-24: "3D in shape, 2D in cell shading", starting with the foundational kinds).**
 Per effect `fx3d.render`: `auto` (default) = a real 3D shape for the kinds below, a card for the rest; `3d`; `card` =
 the 2D drawing as before. Blades and the other technique / gun / defender styles stay cards for now; punches and kicks are
