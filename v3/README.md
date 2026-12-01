@@ -110,9 +110,9 @@ kits only, in the hands the character's file names (`blade` right, `blade_L` lef
 Clips: an action whose own clip is in the body (own bodies have one per 2D action, e.g. `attack_normal_basic`) plays it;
 otherwise action -> `attack_normal(_N)` / `attack_special(_N)` /
 `ultimate` / `transform` / `switch_in` / `defend`, stretched to the action's length; stun -> `hit_light` / `hit_heavy` /
-`hit_air` / `knockdown`; K.O. -> `ko`; parry / block -> `parry` / `defend`; snap -> `dash` (the body's dodge when it has no
-`dash`; neither = `sprint`), `dodge_back` going away; a DODGE snap (auto dodge / sidestep, Space dash) -> by its way vs the
-facing `dodge` (Space: `dash`) / `dodge_back` / `dodge_left` / `dodge_right`, each falling back to `dodge`; moving -> `run`, still -> `idle`, in the air -> `air_move` / `air`. Missing clips fall back as in `rig_spec.json`.
+`hit_air` / `knockdown`; K.O. -> `ko`; parry / block (and every parry window: Ctrl+Space, the AI's parry rolls) -> `parry` / `defend`; snap -> `dash` (the body's dodge when it has no
+`dash`; neither = `sprint`), `dodge_back` going away; a DODGE snap (auto dodge / sidestep, Space) -> by its way vs the
+facing `dodge` (Space + forward: `dash`) / `dodge_back` / `dodge_left` / `dodge_right`, each falling back to `dodge`; moving -> `run`, still -> `idle`, in the air -> `air_move` / `air`. Missing clips fall back as in `rig_spec.json`.
 
 `RIG_SPEC.md` (+ `rig_spec.json`) is the rig + animation spec for 3D fighters: Mixamo bone
 names, fingers, face set, weapon bones, FX anchor → bone map, clip list with fallbacks, glb export.

@@ -130,6 +130,7 @@ function glbPick(f,body){
     else c=nm||'idle';
     return [c,a,(a.def&&a.def.dur||0)/1000];}
   if(f.parry>0)return ['parry','parry',0];
+  {const pw=f.pw;if(pw&&pw.until>=tick&&glbHas(body,'parry'))return ['parry','pw'+pw.start,0];}   // a parry window (parry.js: Ctrl+Space, AI rolls) plays the parry clip, restarting per parry
   if(f.block>0)return ['defend','block',0];
   if(f.snap){const s=f.snap;
     /* a dodge snap (auto dodge / sidestep, your Space dash): the dodge clip for the way it moves compared to the facing
