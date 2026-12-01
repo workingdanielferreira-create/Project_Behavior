@@ -67,7 +67,48 @@ Lessons (apply to every chain):
 Caveat: the 0.75-1 s holds may be partly the viewer pausing between clips; in the game they are combo-input windows.
 The pose continuity is the lesson, not the exact hold lengths.
 
-### ZZZ · Ye Shunguang · special attack (pending)
+### ZZZ · Ye Shunguang · in-game string + special, FX in sync (Daniel 2026-12-02)
+
+Source: Daniel's own screen recording (13.3 s, 30 fps): the basic string twice (0-3.0 s, 3.6-6.7 s) against a
+training dummy, a calm walk-in (6.8-9.0 s), then her specials (9.0-13.3 s). Daniel: "look at how beautiful the fx
+synchronises with her fluid animations". Measured with per-frame motion + screen brightness (flash peaks).
+
+**One hit, frame by frame (string hit at 1.80-2.57 s):**
+
+| Time | Body | FX |
+|---|---|---|
+| 1.80-1.93 s | spinning wind-up in the air | petals / shards + red sparks swirl round the body (the anticipation has its own FX, riding the body) |
+| 1.97 s | blade comes through | the slash streak appears ONE frame before the peak |
+| 2.00 s | contact | one full-screen bloom flash frame (brightness peak) |
+| 2.03-2.07 s | (frozen) | near-identical frames = 1-2 frame hit-stop right after the flash |
+| 2.03-2.20 s | body drops through the cut | the diagonal slash line STAYS, fading, ~0.25 s after the blade has moved on; a ground crack under it |
+| 2.20 s | lands, sword planted | an orange shock ring at the exact landing frame |
+| 2.23-2.57 s | holds beside the sword | dust / shock ring expands, a magic circle forms on the ground, a vertical light pillar rises at the plant |
+
+**The special (10.40-11.37 s):** quiet coil (body low, hair / cloth swirling, FX almost dark) -> a 2-frame HELD
+cross-glint at the blade (anime sword glint) -> the glint opens into a gold ring at her feet -> a huge star flare
+(the clip's brightest frame) -> ~0.5 s of hundreds of radial blade-light streaks flying past a close over-the-shoulder
+camera while she sweeps -> a white crescent trails the final sweep. Then a near-empty calm beat (12.0-12.2 s) before
+the finale: an orange charge ball -> a big explosion with light beams raining down.
+
+Lessons (FX <-> animation sync):
+
+1. **FX are keyed to the body's beats, not a timer:** anticipation = small FX riding the body; the cut appears 1
+   frame before contact; the flash sits ON the contact frame; the ground ring sits ON the landing frame; the pillar
+   ON the sword plant.
+2. **Layers hand over, never cut:** each FX starts while the previous one is fading (slash line fades as the ring
+   blooms, the ring as the circle / pillar grows). Small motif particles (petals, sparks) linger as glue across the
+   gap to the next hit.
+3. **The cut outlives the blade:** the slash path stays ~0.2-0.5 s, exaggerated far past the body (screen-long
+   streaks), so the eye reads the shape of the swing after it is gone.
+4. **Contrast in time:** dark / quiet anticipation -> 1-2 frame held glint -> a single bloom frame -> 1-2 frame
+   hit-stop -> big burst -> slow fade. Big moments are preceded by calm beats (the walk-in, the 0.2 s empty beat
+   before the finale): that is the "takes its time with intention" pacing.
+5. **One identity in every FX:** her colours (red / pink + white-hot core, gold for specials) and her motif (petals /
+   shards) appear in every effect, so all FX read as hers.
+6. **Camera joins the big moments:** specials move the camera in close behind her, with speed streaks flying past it.
+
+### ZZZ · Ye Shunguang · special attack (model viewer clip, pending)
 
 Daniel: "look at the pacing and flow. It's not rushed, it takes its time with intention, not simply for the sake of
 it." The clip did not arrive (both uploads were the basic attack); analyse it when re-sent.
