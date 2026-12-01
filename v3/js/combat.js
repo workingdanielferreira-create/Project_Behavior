@@ -181,10 +181,10 @@ function incoming(f,e){// real kits: an attack action starting within reach coun
 function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.reactCd>tick||actLocked(f)||(f.act&&!(side&&f.act.kind==='normal'))||f.stun>0||f.snap||f.ko)return;let inc=r.shotsOnly?null:incoming(f,e);if(inc==null&&(side||r.kind==='dodge'))inc=incomingShot(f,r.trig);if(inc==null)return;
   if(f.side===0&&level==='handson')return;
   if(Math.random()>r.p)return;f.reactCd=tick+ms2t(r.cd||1400);
-  if(side){if(f.act)endAct(f);const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.5:-1.5);const dd=r.dist||320;if(!f.k.real)f.iframe=ms2t(230);f.snapCd=0;snapTo(f,f.x+Math.cos(a)*dd,f.y+Math.sin(a)*dd,false,true,f.z+rnd(-140,140));fx_ring(f.x,f.y,0xffffff,2,.2,1);if(r.counter||!f.k.real)f.counterAt=tick+ms2t(140);director.cnt++;return;}
+  if(side){if(f.act)endAct(f);const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.5:-1.5);const dd=r.dist||320;if(!f.k.real)f.iframe=ms2t(230);f.snapCd=0;snapTo(f,f.x+Math.cos(a)*dd,f.y+Math.sin(a)*dd,false,true,f.z+rnd(-140,140));if(f.snap)f.snap.dodge=true;fx_ring(f.x,f.y,0xffffff,2,.2,1);if(r.counter||!f.k.real)f.counterAt=tick+ms2t(140);director.cnt++;return;}
   if(r.kind==='parry'){f.parry=ms2t(300);startAct(f,{dur:300,hits:[],fx:[]},'react','parry');}
   else if(r.kind==='block'){f.block=ms2t(420);startAct(f,{dur:420,hits:[],fx:[]},'react','block');}
-  else{const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.2:-1.2);f.iframe=ms2t(220);snapTo(f,f.x+Math.cos(a)*200,f.y+Math.sin(a)*200,Math.random()<f.k.blink);}}
+  else{const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.2:-1.2);f.iframe=ms2t(220);snapTo(f,f.x+Math.cos(a)*200,f.y+Math.sin(a)*200,Math.random()<f.k.blink);if(f.snap)f.snap.dodge=true;}}
 
 /* ---- tagging ---- */
 function tagIn(side,idx,kind){if(training)return;const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}setOn(out,false);
