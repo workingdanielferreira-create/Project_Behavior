@@ -9807,6 +9807,38 @@
     "gap_start_ms": 380,
     "gap_end_ms": 60,
     "finisher": ""
+   },
+   "cam3d": {
+    "enabled": false,
+    "shot": "tele",
+    "pivot": "target",
+    "angle_deg": 90,
+    "dist_m": 18,
+    "height_m": 2.2,
+    "side_m": 0,
+    "look": "fighter",
+    "look_h_m": 1,
+    "fov": 20,
+    "dutch_deg": 0,
+    "orbit_dps": 0,
+    "push_pct": 0,
+    "rise_m": 0,
+    "fov_end": 0,
+    "flip": "always",
+    "lock_line": false,
+    "length_ms": 0,
+    "hold_ms": 250,
+    "in_ms": 0,
+    "out_ms": 3000,
+    "priority": "normal",
+    "slow_pct": 100,
+    "slow_at_ms": 0,
+    "slow_ms": 400,
+    "shake": 0,
+    "shake_at_ms": 0,
+    "crash_pct": 0,
+    "crash_at_ms": 0,
+    "letterbox": false
    }
   },
   "defend": {
@@ -10262,6 +10294,11 @@
     "gap_start_ms": 380,
     "gap_end_ms": 60,
     "finisher": ""
+   },
+   "trigger_dist": {
+    "enabled": true,
+    "min_m": 0,
+    "max_m": 0
    }
   },
   "attack_special": {
@@ -10930,142 +10967,6 @@
    "prim": "sprite",
    "name": "Ethereal blade",
    "tag": "blade",
-   "anchor": "set:Pmutzwdig66x",
-   "offset": [
-    0,
-    0
-   ],
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "solid",
-    "c1": "#a9c1ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 2.2,
-    "stretch": 9,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 0,
-    "glow": 100,
-    "glow_size": 90,
-    "lodge_ms": 1500,
-    "blade_orient": "motion",
-    "blade_angle_deg": 0,
-    "spawn_style": "portal",
-    "spawn_ms": 300,
-    "flare": false,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop": false,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "id": "Emutzsdvy1",
-   "action": "ultimate",
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 7,
-   "end_frame": 131,
-   "life_ticks": 163,
-   "continuous": true,
-   "always_on": false,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 46,
-    "count": 1,
-    "fan_deg": 35
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": true,
-    "damage": 1,
-    "pierce": true,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": true,
-   "keys": [
-    {
-     "frame": 76,
-     "ease": "inout",
-     "set": {
-      "motion.kind": "homing"
-     }
-    },
-    {
-     "frame": 83,
-     "ease": "inout",
-     "set": {
-      "motion.speed": 26.5,
-      "battle.damage": 20
-     }
-    }
-   ],
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "sprite",
-   "name": "Ethereal blade",
-   "tag": "blade",
    "anchor": "set:Pmuu248h25jt",
    "offset": [
     -13.5,
@@ -11637,1395 +11538,6 @@
     "ms": 6000,
     "solo_contact_pct": 50
    }
-  },
-  {
-   "prim": "glow",
-   "name": "Ethereal aura",
-   "tag": "blade",
-   "anchor": "figure",
-   "start_frame": 0,
-   "end_frame": 131,
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "layer": "behind",
-   "blend": "additive",
-   "color": {
-    "mode": "solid",
-    "c1": "#4f6dff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "r_start": 24,
-    "r_end": 28,
-    "a_center": 80,
-    "a_mid": 34,
-    "mid": 0.45,
-    "core_r": 0,
-    "fade": "none",
-    "pulse_hz": 2
-   },
-   "id": "Emux5n7op34",
-   "action": "ultimate",
-   "flip": {
-    "enabled": false,
-    "facing": -1
-   },
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "offset": [
-    0,
-    0
-   ],
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": [],
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "sprite",
-   "name": "Heaven-cleaving blade",
-   "tag": "blade",
-   "anchor": "target",
-   "offset": [
-    0,
-    -500
-   ],
-   "start_frame": 97,
-   "life_ticks": 60,
-   "battle": {
-    "deals_damage": true,
-    "damage": 5,
-    "pierce": true,
-    "rehit_ticks": 1,
-    "knockback": 50,
-    "blockable": false,
-    "deflectable": false,
-    "armed": 1
-   },
-   "blend": "additive",
-   "motion": {
-    "kind": "travel",
-    "aim": "angle",
-    "angle_deg": 90,
-    "speed": 6,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#d4e0ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 26,
-    "stretch": 11.2,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 6,
-    "glow": 120,
-    "glow_size": 100,
-    "lodge_ms": 1800,
-    "blade_orient": "motion",
-    "blade_angle_deg": 90,
-    "spawn_style": "flash",
-    "spawn_ms": 300,
-    "flare": false,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop": false,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 103,
-     "ease": "inout",
-     "set": {
-      "params.trail_len": 6,
-      "params.lodge_ms": 1850,
-      "params.glow_size": 40,
-      "params.glow": 45,
-      "motion.speed": 50,
-      "offset.1": 500
-     }
-    },
-    {
-     "frame": 117,
-     "ease": "inout",
-     "set": {
-      "motion.speed": 4.3,
-      "battle.damage": 30
-     }
-    },
-    {
-     "frame": 131,
-     "ease": "strong_in",
-     "set": {
-      "motion.speed": 22
-     }
-    }
-   ],
-   "id": "Emux5n7op45",
-   "action": "ultimate",
-   "flip": {
-    "enabled": true,
-    "facing": -1
-   },
-   "enabled": true,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "arc",
-   "name": "Spectral sweep",
-   "tag": "blade",
-   "anchor": "figure",
-   "start_frame": 97,
-   "life_ticks": 12,
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 2,
-    "pierce": true,
-    "rehit_ticks": 0,
-    "knockback": 10,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "travel",
-    "aim": "target",
-    "speed": 9,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "gradient",
-    "c1": "#ffffff",
-    "c2": "#6c8bff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "start_fraction": 0
-   },
-   "params": {
-    "radius": 64,
-    "span": 200,
-    "width": 9,
-    "tail": 0.95,
-    "segs": 24,
-    "grow": 0.8,
-    "core_alpha": 0.85,
-    "core_width": 0.35,
-    "orient": "motion",
-    "placement": "through_target",
-    "lead": 30,
-    "angle_deg": 0,
-    "back": 51
-   },
-   "keys": [
-    {
-     "frame": 131,
-     "ease": "out",
-     "set": {
-      "params.radius": 84,
-      "params.width": 3
-     }
-    }
-   ],
-   "id": "Emux5n7op46",
-   "action": "ultimate",
-   "flip": {
-    "enabled": false,
-    "facing": -1
-   },
-   "enabled": true,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "glow",
-   "name": "Impact flash",
-   "tag": "blade",
-   "anchor": "target",
-   "start_frame": 97,
-   "life_ticks": 18,
-   "motion": {
-    "kind": "static",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "solid",
-    "c1": "#9fb6ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "r_start": 10,
-    "r_end": 60,
-    "a_center": 220,
-    "a_mid": 90,
-    "mid": 0.35,
-    "core_r": 8,
-    "fade": "out",
-    "pulse_hz": 0
-   },
-   "id": "Emux5n7op47",
-   "action": "ultimate",
-   "flip": {
-    "enabled": false,
-    "facing": -1
-   },
-   "enabled": true,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": [],
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "particles",
-   "name": "Blade shards",
-   "tag": "blade",
-   "anchor": "target",
-   "start_frame": 97,
-   "life_ticks": 1,
-   "motion": {
-    "kind": "static",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "gradient",
-    "c1": "#ffffff",
-    "c2": "#6c8bff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "start_fraction": 0
-   },
-   "params": {
-    "mode": "burst",
-    "count": 40,
-    "angle_deg": -90,
-    "spread_deg": 200,
-    "speed_min": 80,
-    "speed_max": 320,
-    "gravity": 260,
-    "drag": 0.93,
-    "size_min": 1,
-    "size_max": 2.5,
-    "size_over_life": "shrink",
-    "life_min_ms": 250,
-    "life_max_ms": 700,
-    "rate_per_s": 60
-   },
-   "id": "Emux5n7oq48",
-   "action": "ultimate",
-   "flip": {
-    "enabled": false,
-    "facing": -1
-   },
-   "enabled": true,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "blend": "normal",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": [],
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "glow",
-   "name": "Blowout flash",
-   "tag": "clash",
-   "anchor": "target",
-   "life_ticks": 10,
-   "motion": {
-    "kind": "static",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "solid",
-    "c1": "#ffffff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "r_start": 20,
-    "r_end": 44,
-    "a_center": 255,
-    "a_mid": 120,
-    "mid": 0.4,
-    "fade": "out",
-    "core_r": 0,
-    "pulse_hz": 0
-   },
-   "id": "Emux68tgp53",
-   "action": "ultimate",
-   "flip": {
-    "enabled": false,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 110,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": [],
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "pulse",
-   "name": "Blowout cone",
-   "tag": "clash",
-   "anchor": "target",
-   "offset": [
-    0,
-    0
-   ],
-   "life_ticks": 40,
-   "motion": {
-    "kind": "static",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "solid",
-    "c1": "#e0edff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "r_start": 10,
-    "r_end": 306,
-    "width": 33.5,
-    "width_end": 4,
-    "expand_ms": 420,
-    "rings": 1,
-    "ease": "out",
-    "fade": "out",
-    "glow": 14,
-    "fill_alpha": 131,
-    "stretch_x": 2.95,
-    "stretch_y": 0.2,
-    "gap_ms": 200,
-    "tilt_deg": 0
-   },
-   "id": "Emux68tgp54",
-   "action": "ultimate",
-   "flip": {
-    "enabled": false,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 110,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": [],
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "particles",
-   "name": "Blowout jet",
-   "tag": "clash",
-   "anchor": "target",
-   "life_ticks": 1,
-   "motion": {
-    "kind": "static",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "gradient",
-    "c1": "#ffffff",
-    "c2": "#4696ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "start_fraction": 0
-   },
-   "params": {
-    "mode": "burst",
-    "count": 70,
-    "angle_deg": 0,
-    "spread_deg": 680,
-    "speed_min": 300,
-    "speed_max": 860,
-    "gravity": -70,
-    "drag": 0.96,
-    "size_min": 1.6,
-    "size_max": 8.5,
-    "size_over_life": "shrink",
-    "life_min_ms": 280,
-    "life_max_ms": 580,
-    "rate_per_s": 59
-   },
-   "id": "Emux68tgp55",
-   "action": "ultimate",
-   "flip": {
-    "enabled": false,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 110,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": [],
-   "char_every_ms": 0,
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   }
-  },
-  {
-   "prim": "technique",
-   "name": "Forward sweep copy",
-   "tag": "slash",
-   "anchor": "target",
-   "blend": "additive",
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "battle": {
-    "deals_damage": true,
-    "damage": 30,
-    "pierce": true,
-    "rehit_ticks": 0,
-    "knockback": 10,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "palette",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c1": "#ffffff",
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "style": "rising_slash",
-    "radius": 52,
-    "span": 183,
-    "thickness": 29.5,
-    "swing_ticks": 7,
-    "density": 1,
-    "length": 300,
-    "hold_ticks": 48,
-    "rotation_deg": 5,
-    "lightning": false,
-    "lightning_rate": 1.5,
-    "small_ticks": 0,
-    "aura_burst": true,
-    "aura_debris": true,
-    "aura_surges": true,
-    "aura_cracks": false,
-    "aura_part": "all",
-    "gap_px": 18,
-    "w_mode": "signature",
-    "w_scale": 1,
-    "w_flip_x": 1,
-    "w_flip_y": 1,
-    "w_yaw": 0,
-    "w_pitch": 0,
-    "w_spin": 0,
-    "w_depth": 0,
-    "w_weight": 0,
-    "w_plane": 0,
-    "w_plane_roll": 0,
-    "w_side": "front",
-    "w_blade": "both",
-    "w_grip": 0,
-    "w_flip_at": "anchor",
-    "w_move": 100,
-    "w_turn": 100,
-    "w_aim": "auto",
-    "w_follow": "off",
-    "w_hand1": "right",
-    "w_hand2": "left",
-    "w_b1_x": 0,
-    "w_b1_y": 0,
-    "w_b1_ang": 0,
-    "w_b2_x": 0,
-    "w_b2_y": 0,
-    "w_b2_ang": 0,
-    "ext_pivot": 0,
-    "ext_spin": 0,
-    "ext_sweep": 0,
-    "ext_spin_dir": "clockwise",
-    "ext_slide": 0,
-    "ext_slide_deg": 0,
-    "hitstop": false,
-    "hitstop_ticks": 4,
-    "kb_dir": "aim",
-    "kb_angle_deg": 0,
-    "impact_frame": "off",
-    "impact_frame_r": 90,
-    "fx_motion": "ink",
-    "motion_smear": true,
-    "motion_arcs": true,
-    "fx_impact": "ink",
-    "fx_env": "ink",
-    "shake": false,
-    "shake_px": 6,
-    "shake_ticks": 8,
-    "squash": false,
-    "squash_amt": 0.3,
-    "squash_ticks": 6,
-    "squash_flash": true,
-    "kick_sweep": "high_low",
-    "axe_dir": "screen_down",
-    "axe_crater": "contact",
-    "spin_mode": "centered",
-    "spin_turns": 2,
-    "spin_vertical": false,
-    "rise_dir": "screen_up",
-    "kick_angle_deg": 0,
-    "flip_h": false,
-    "flip_v": false,
-    "moons": 5,
-    "weaves": 2,
-    "split_pct": 45,
-    "ground_px": 30,
-    "spin_deg": 34,
-    "scatter_path": "fan",
-    "fall_angle_deg": 18,
-    "cut_deg": -30,
-    "curve_pct": 25,
-    "slash_from": "start"
-   },
-   "enabled": true,
-   "start_frame": 0,
-   "end_frame": -1,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "offset": [
-    60,
-    7.5
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": true,
-   "follow_each": true,
-   "keys": [],
-   "id": "Emwgzm67x375",
-   "action": "attack_normal_4"
-  },
-  {
-   "prim": "sprite",
-   "name": "Ethereal blade",
-   "tag": "blade",
-   "anchor": "haR",
-   "offset": [
-    0,
-    0
-   ],
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "solid",
-    "c1": "#a9c1ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 2.2,
-    "stretch": 9,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 0,
-    "glow": 100,
-    "glow_size": 90,
-    "lodge_ms": 1500,
-    "blade_orient": "motion",
-    "blade_angle_deg": 90,
-    "spawn_style": "flash",
-    "spawn_ms": 260,
-    "flare": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop": false,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "id": "Emwh04o1x399",
-   "action": "attack_normal_2",
-   "flip": {
-    "enabled": false,
-    "facing": -1
-   },
-   "enabled": true,
-   "start_frame": 0,
-   "end_frame": -1,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": true,
-    "damage": 30,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": []
-  },
-  {
-   "prim": "technique",
-   "name": "Rising kick (launcher)",
-   "tag": "energy",
-   "anchor": "figure",
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 30,
-    "pierce": true,
-    "rehit_ticks": 0,
-    "knockback": 1600,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "palette",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c1": "#ffffff",
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "style": "rising_kick",
-    "radius": 10,
-    "span": 150,
-    "thickness": 15,
-    "length": 70,
-    "swing_ticks": 6,
-    "hold_ticks": 4,
-    "density": 1,
-    "kb_dir": "aim",
-    "rise_dir": "screen_up",
-    "rotation_deg": 0,
-    "lightning": false,
-    "lightning_rate": 1.5,
-    "small_ticks": 0,
-    "aura_burst": true,
-    "aura_debris": true,
-    "aura_surges": true,
-    "aura_cracks": false,
-    "aura_part": "all",
-    "gap_px": 18,
-    "w_mode": "signature",
-    "w_scale": 1,
-    "w_flip_x": 1,
-    "w_flip_y": 1,
-    "w_yaw": 0,
-    "w_pitch": 0,
-    "w_spin": 0,
-    "w_depth": 0,
-    "w_weight": 0,
-    "w_plane": 0,
-    "w_plane_roll": 0,
-    "w_side": "front",
-    "w_blade": "both",
-    "w_grip": 0,
-    "w_flip_at": "anchor",
-    "w_move": 100,
-    "w_turn": 100,
-    "w_aim": "auto",
-    "w_follow": "off",
-    "w_hand1": "right",
-    "w_hand2": "left",
-    "w_b1_x": 0,
-    "w_b1_y": 0,
-    "w_b1_ang": 0,
-    "w_b2_x": 0,
-    "w_b2_y": 0,
-    "w_b2_ang": 0,
-    "ext_pivot": 0,
-    "ext_spin": 0,
-    "ext_sweep": 0,
-    "ext_spin_dir": "clockwise",
-    "ext_slide": 0,
-    "ext_slide_deg": 0,
-    "hitstop": true,
-    "hitstop_ticks": 4,
-    "kb_angle_deg": 0,
-    "impact_frame": "full",
-    "impact_frame_r": 90,
-    "fx_motion": "energy",
-    "motion_smear": true,
-    "motion_arcs": true,
-    "fx_impact": "energy",
-    "fx_env": "energy",
-    "shake": false,
-    "shake_px": 6,
-    "shake_ticks": 8,
-    "squash": false,
-    "squash_amt": 0.3,
-    "squash_ticks": 6,
-    "squash_flash": true,
-    "kick_sweep": "high_low",
-    "axe_dir": "screen_down",
-    "axe_crater": "contact",
-    "spin_mode": "centered",
-    "spin_turns": 2,
-    "spin_vertical": false,
-    "kick_angle_deg": 0,
-    "flip_h": false,
-    "flip_v": false,
-    "moons": 5,
-    "weaves": 2,
-    "split_pct": 45,
-    "ground_px": 30,
-    "spin_deg": 34,
-    "scatter_path": "fan",
-    "fall_angle_deg": 18,
-    "cut_deg": -30,
-    "curve_pct": 25,
-    "slash_from": "start"
-   },
-   "id": "Emwh077jb465",
-   "action": "attack_normal_3",
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 0,
-   "end_frame": -1,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": true,
-   "follow_each": false,
-   "keys": []
   },
   {
    "prim": "glow",
@@ -14020,23 +12532,16 @@
    "action": "@stack"
   },
   {
-   "prim": "glow",
-   "name": "Treasury presence",
+   "name": "Halo Lances",
+   "prim": "sprite",
    "tag": "blade",
    "anchor": "figure",
    "offset": [
-    -40,
-    -70
+    0,
+    0
    ],
-   "start_frame": 0,
-   "end_frame": 17,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "layer": "behind",
    "motion": {
-    "kind": "attached",
+    "kind": "static",
     "aim": "target",
     "angle_deg": 0,
     "aim_offset_deg": 0,
@@ -14053,10 +12558,10 @@
     "return_style": "curve",
     "catch_px": 28
    },
-   "blend": "additive",
+   "blend": "normal",
    "color": {
     "mode": "solid",
-    "c1": "#4f6dff",
+    "c1": "#8fd8ff",
     "lut_index": 128,
     "lut_index2": 128,
     "lut_offset": 0,
@@ -14065,22 +12570,75 @@
     "start_fraction": 0
    },
    "params": {
-    "r_start": 40,
-    "r_end": 60,
-    "a_center": 30,
-    "a_mid": 12,
-    "mid": 0.5,
-    "core_r": 0,
-    "fade": "none",
-    "pulse_hz": 1.5
+    "shape": "blade",
+    "radius": 2,
+    "stretch": 8,
+    "hot": true,
+    "fade": false,
+    "lodge_ms": 0,
+    "halo": false,
+    "trail_len": 5,
+    "glow": 100,
+    "glow_size": 100,
+    "blade_orient": "motion",
+    "blade_angle_deg": 90,
+    "spawn_style": "none",
+    "spawn_ms": 300,
+    "flare": false,
+    "plant_on": "off",
+    "plant_px": 28,
+    "plant_ms": 2500,
+    "hop": false,
+    "hop_spread_deg": 0,
+    "hop_after": "fly",
+    "hop_past_px": 90,
+    "hop_hold_ms": 2500,
+    "hop_arrive": "catch",
+    "laser_trail": 0
    },
-   "id": "Emwij9kso63",
-   "action": "attack_normal_5",
+   "battle": {
+    "deals_damage": true,
+    "damage": 20,
+    "pierce": true,
+    "rehit_ticks": 6,
+    "knockback": 0,
+    "blockable": true,
+    "deflectable": true,
+    "armed": 1
+   },
+   "fx3d": {
+    "eb_swarm": true,
+    "toon_core_pct": 13,
+    "toon_ink_m": 0,
+    "eb_blade": "lance",
+    "eb_portal": "runes",
+    "eb_form": "canopy",
+    "eb_strike": "drill",
+    "eb_count": 2,
+    "eb_hold_ms": 0,
+    "eb_spawn_ms": 0,
+    "eb_size_pct": 54,
+    "eb_strike_ms": 0,
+    "eb_end": "auto",
+    "eb_after_ms": 200,
+    "eb_spin_pct": 165,
+    "eb_reach_pct": 36,
+    "eb_portal_pct": 25,
+    "toon_shade_pct": 100,
+    "eb_threads": false,
+    "laser_max_m": 12,
+    "toon_sides": 3
+   },
+   "id": "Emx16reoe3iz",
+   "action": "attack_normal_2",
    "enabled": true,
+   "start_frame": 0,
+   "end_frame": -1,
    "life_ticks": 0,
    "continuous": false,
    "always_on": false,
    "char_every_ms": 0,
+   "layer": "front",
    "emit": {
     "every_ticks": 0,
     "count": 1,
@@ -14089,16 +12647,6 @@
    "cycles": {
     "enabled": false,
     "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
    },
    "intercept": {
     "enabled": false,
@@ -14118,43 +12666,310 @@
     "ms": 6000,
     "solo_contact_pct": 50
    },
+   "flip": {
+    "enabled": false,
+    "facing": 1
+   },
    "follow_dir": false,
    "follow_each": false,
    "keys": []
   },
   {
+   "name": "Halo Lances",
    "prim": "sprite",
-   "name": "Treasury sword 1",
    "tag": "blade",
    "anchor": "figure",
    "offset": [
-    -18,
-    -19
+    0,
+    0
    ],
-   "start_frame": 0,
-   "end_frame": 17,
-   "flip": {
-    "enabled": true,
-    "facing": 1
+   "motion": {
+    "kind": "static",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 8,
+    "turn_deg": 6,
+    "amplitude": 55,
+    "freq": 0.18,
+    "orbit_rx": 46,
+    "orbit_ry": 46,
+    "orbit_deg": 1.12,
+    "orbit_dir": "clockwise",
+    "path": "",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
    },
-   "follow_each": true,
-   "blend": "additive",
+   "blend": "normal",
+   "color": {
+    "mode": "solid",
+    "c1": "#8fd8ff",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "c2": "#ff2200",
+    "start_fraction": 0
+   },
+   "params": {
+    "shape": "blade",
+    "radius": 2,
+    "stretch": 8,
+    "hot": true,
+    "fade": false,
+    "lodge_ms": 0,
+    "halo": false,
+    "trail_len": 5,
+    "glow": 100,
+    "glow_size": 100,
+    "blade_orient": "motion",
+    "blade_angle_deg": 90,
+    "spawn_style": "none",
+    "spawn_ms": 300,
+    "flare": false,
+    "plant_on": "off",
+    "plant_px": 28,
+    "plant_ms": 2500,
+    "hop": false,
+    "hop_spread_deg": 0,
+    "hop_after": "fly",
+    "hop_past_px": 90,
+    "hop_hold_ms": 2500,
+    "hop_arrive": "catch",
+    "laser_trail": 0
+   },
    "battle": {
     "deals_damage": true,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
+    "damage": 5,
+    "pierce": true,
+    "rehit_ticks": 6,
+    "knockback": 0,
+    "blockable": true,
+    "deflectable": true,
+    "armed": 1
+   },
+   "fx3d": {
+    "eb_swarm": true,
+    "toon_core_pct": 34,
+    "toon_ink_m": 0.02,
+    "eb_blade": "lance",
+    "eb_portal": "none",
+    "eb_form": "halo",
+    "eb_strike": "volley",
+    "eb_count": 2,
+    "eb_reach_pct": 47,
+    "eb_portal_pct": 45,
+    "eb_spawn_ms": 0,
+    "eb_invert": false,
+    "eb_threads": false,
+    "eb_hold_ms": 0,
+    "eb_spin_pct": 0,
+    "eb_after_ms": 0,
+    "eb_strike_ms": 0,
+    "eb_chaos_pct": 28
+   },
+   "id": "Emx16rygp22t",
+   "action": "attack_normal",
+   "enabled": true,
+   "start_frame": 0,
+   "end_frame": -1,
+   "life_ticks": 0,
+   "continuous": false,
+   "always_on": false,
+   "char_every_ms": 0,
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "intercept": {
+    "enabled": false,
+    "radius": 90,
+    "turn_deg": 10,
+    "contact": 10,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": false,
+    "drag_pct": 100,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "flip": {
+    "enabled": false,
+    "facing": 1
+   },
+   "follow_dir": false,
+   "follow_each": false,
+   "keys": []
+  },
+  {
+   "name": "Halo Lances",
+   "prim": "sprite",
+   "tag": "blade",
+   "anchor": "figure",
+   "offset": [
+    0,
+    0
+   ],
+   "motion": {
+    "kind": "static",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 8,
+    "turn_deg": 6,
+    "amplitude": 55,
+    "freq": 0.18,
+    "orbit_rx": 46,
+    "orbit_ry": 46,
+    "orbit_deg": 1.12,
+    "orbit_dir": "clockwise",
+    "path": "",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
+   },
+   "blend": "normal",
+   "color": {
+    "mode": "solid",
+    "c1": "#8fd8ff",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "c2": "#ff2200",
+    "start_fraction": 0
+   },
+   "params": {
+    "shape": "blade",
+    "radius": 2,
+    "stretch": 8,
+    "hot": true,
+    "fade": false,
+    "lodge_ms": 0,
+    "halo": false,
+    "trail_len": 5,
+    "glow": 100,
+    "glow_size": 100,
+    "blade_orient": "motion",
+    "blade_angle_deg": 90,
+    "spawn_style": "none",
+    "spawn_ms": 300,
+    "flare": false,
+    "plant_on": "off",
+    "plant_px": 28,
+    "plant_ms": 2500,
+    "hop": false,
+    "hop_spread_deg": 0,
+    "hop_after": "fly",
+    "hop_past_px": 90,
+    "hop_hold_ms": 2500,
+    "hop_arrive": "catch",
+    "laser_trail": 0
+   },
+   "battle": {
+    "deals_damage": true,
+    "damage": 5,
+    "pierce": true,
+    "rehit_ticks": 6,
     "knockback": 2,
     "blockable": true,
     "deflectable": true,
     "armed": 1
    },
+   "fx3d": {
+    "eb_swarm": true,
+    "toon_core_pct": 34,
+    "toon_ink_m": 0.02,
+    "eb_blade": "lance",
+    "eb_portal": "none",
+    "eb_form": "storm",
+    "eb_strike": "drill",
+    "eb_count": 5,
+    "eb_end": "plant",
+    "eb_strike_ms": 0,
+    "eb_threads": false,
+    "parts": {
+     "streak": {
+      "size_pct": 127
+     }
+    },
+    "eb_spawn_ms": 0,
+    "eb_hold_ms": 0,
+    "eb_spin_pct": 216
+   },
+   "id": "Emx17avhj6m2",
+   "action": "attack_normal_3",
+   "enabled": true,
+   "start_frame": 0,
+   "end_frame": -1,
+   "life_ticks": 0,
+   "continuous": false,
+   "always_on": false,
+   "char_every_ms": 0,
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "intercept": {
+    "enabled": false,
+    "radius": 90,
+    "turn_deg": 10,
+    "contact": 10,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": false,
+    "drag_pct": 100,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "flip": {
+    "enabled": false,
+    "facing": 1
+   },
+   "follow_dir": false,
+   "follow_each": false,
+   "keys": []
+  },
+  {
+   "name": "Rift Storm",
+   "prim": "sprite",
+   "tag": "blade",
+   "anchor": "figure",
+   "offset": [
+    0,
+    0
+   ],
    "motion": {
     "kind": "static",
     "aim": "target",
-    "speed": 26,
     "angle_deg": 0,
     "aim_offset_deg": 0,
+    "speed": 8,
     "turn_deg": 6,
     "amplitude": 55,
     "freq": 0.18,
@@ -14167,9 +12982,10 @@
     "return_style": "curve",
     "catch_px": 28
    },
+   "blend": "normal",
    "color": {
     "mode": "solid",
-    "c1": "#ffffff",
+    "c1": "#94bdff",
     "lut_index": 128,
     "lut_index2": 128,
     "lut_offset": 0,
@@ -14179,24 +12995,24 @@
    },
    "params": {
     "shape": "blade",
-    "radius": 1.5,
-    "stretch": 9,
+    "radius": 2,
+    "stretch": 8,
     "hot": true,
-    "halo": false,
     "fade": false,
-    "trail_len": 0,
+    "lodge_ms": 0,
+    "halo": false,
+    "trail_len": 5,
     "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 900,
+    "glow_size": 100,
     "blade_orient": "motion",
     "blade_angle_deg": 90,
-    "spawn_style": "portal",
-    "spawn_ms": 320,
-    "flare": true,
-    "hop": true,
+    "spawn_style": "none",
+    "spawn_ms": 300,
+    "flare": false,
     "plant_on": "off",
     "plant_px": 28,
     "plant_ms": 2500,
+    "hop": false,
     "hop_spread_deg": 0,
     "hop_after": "fly",
     "hop_past_px": 90,
@@ -14204,1518 +13020,40 @@
     "hop_arrive": "catch",
     "laser_trail": 0
    },
-   "keys": [
-    {
-     "frame": 8,
-     "ease": "inout",
-     "set": {
-      "offset.1": -50,
-      "offset.0": -91.5
-     }
-    },
-    {
-     "frame": 11,
-     "ease": "linear",
-     "set": {
-      "motion.kind": "travel",
-      "battle.damage": 30
-     }
-    }
-   ],
-   "id": "Emwij9kso64",
-   "action": "attack_normal_5",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false
-  },
-  {
-   "name": "Ethereal aura",
-   "prim": "glow",
-   "tag": "blade",
-   "anchor": "figure",
-   "start_frame": 0,
-   "end_frame": 24,
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "layer": "behind",
-   "blend": "additive",
-   "color": {
-    "mode": "solid",
-    "c1": "#4f6dff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "r_start": 24,
-    "r_end": 28,
-    "a_center": 80,
-    "a_mid": 34,
-    "mid": 0.45,
-    "core_r": 0,
-    "fade": "none",
-    "pulse_hz": 2
-   },
-   "id": "Emx140zby1p1",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "offset": [
-    0,
-    0
-   ],
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "flip": {
-    "enabled": false,
-    "facing": 1
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": []
-  },
-  {
-   "name": "Summon ring",
-   "prim": "pulse",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    0,
-    -24
-   ],
-   "start_frame": 0,
-   "life_ticks": 24,
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "gradient",
-    "c1": "#ffffff",
-    "c2": "#6c8bff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "start_fraction": 0
-   },
-   "params": {
-    "r_start": 6,
-    "r_end": 70,
-    "width": 4,
-    "width_end": 1,
-    "expand_ms": 320,
-    "rings": 2,
-    "gap_ms": 80,
-    "ease": "out",
-    "fade": "out",
-    "glow": 6,
-    "stretch_x": 1,
-    "stretch_y": 0.3,
-    "fill_alpha": 0,
-    "tilt_deg": 0
-   },
-   "id": "Emx140zby39u",
-   "action": "attack_normal",
-   "enabled": true,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "flip": {
-    "enabled": false,
-    "facing": 1
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": []
-  },
-  {
-   "name": "Fan sword 1",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    -35,
-    -33
-   ],
-   "start_frame": 0,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
    "battle": {
     "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#d4e0ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -174,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 8,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -174
-     }
-    },
-    {
-     "frame": 10,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 11,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz1mx",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Fan sword 2",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    -32,
-    -42
-   ],
-   "start_frame": 0,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#b8ccff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -156,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 10,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -156
-     }
-    },
-    {
-     "frame": 12,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 13,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz18w",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Fan sword 3",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    -28,
-    -49
-   ],
-   "start_frame": 1,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#b8ccff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -138,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 11,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -138
-     }
-    },
-    {
-     "frame": 13,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 14,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz6le",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Fan sword 4",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    -20,
-    -55
-   ],
-   "start_frame": 1,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#d4e0ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -120,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 13,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -120
-     }
-    },
-    {
-     "frame": 15,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 16,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz4p4",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Fan sword 5",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    -12,
-    -58
-   ],
-   "start_frame": 2,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#b8ccff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -102,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 14,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -102
-     }
-    },
-    {
-     "frame": 16,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 17,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz7e9",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Fan sword 6",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    -3,
-    -59
-   ],
-   "start_frame": 2,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#b8ccff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -84,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 16,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -84
-     }
-    },
-    {
-     "frame": 18,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 19,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz2mg",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Fan sword 7",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    6,
-    -56
-   ],
-   "start_frame": 3,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#d4e0ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -66,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 17,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -66
-     }
-    },
-    {
-     "frame": 19,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 20,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz3nh",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Fan sword 8",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "figure",
-   "offset": [
-    13,
-    -52
-   ],
-   "start_frame": 3,
-   "end_frame": 30,
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 3,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 3,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "speed": 20,
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "solid",
-    "c1": "#b8ccff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 1.5,
-    "stretch": 8,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 3,
-    "glow": 100,
-    "glow_size": 85,
-    "lodge_ms": 1200,
-    "blade_orient": "angle",
-    "blade_angle_deg": -48,
-    "spawn_style": "flash",
-    "spawn_ms": 220,
-    "flare": true,
-    "hop": true,
-    "plant_on": "off",
-    "plant_px": 28,
-    "plant_ms": 2500,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 19,
-     "ease": "linear",
-     "set": {
-      "params.blade_angle_deg": -48
-     }
-    },
-    {
-     "frame": 21,
-     "ease": "strong_out",
-     "set": {
-      "params.blade_angle_deg": 0
-     }
-    },
-    {
-     "frame": 22,
-     "ease": "linear",
-     "set": {
-      "params.blade_orient": "motion",
-      "motion.kind": "travel",
-      "motion.aim": "target"
-     }
-    }
-   ],
-   "id": "Emx140zbz2d1",
-   "action": "attack_normal",
-   "enabled": true,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "follow_dir": false,
-   "follow_each": false
-  },
-  {
-   "name": "Heaven-cleaving blade",
-   "prim": "sprite",
-   "tag": "blade",
-   "anchor": "target",
-   "offset": [
-    0,
-    -150
-   ],
-   "start_frame": 18,
-   "end_frame": 30,
-   "blend": "additive",
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "battle": {
-    "deals_damage": true,
-    "damage": 10,
+    "damage": 5,
     "pierce": true,
-    "rehit_ticks": 0,
-    "knockback": 16,
+    "rehit_ticks": 6,
+    "knockback": 2,
     "blockable": true,
     "deflectable": true,
     "armed": 1
    },
-   "motion": {
-    "kind": "static",
-    "aim": "angle",
-    "angle_deg": 90,
-    "speed": 24,
-    "aim_offset_deg": 0,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
+   "fx3d": {
+    "eb_swarm": true,
+    "toon_core_pct": 30,
+    "toon_ink_m": 0.02,
+    "eb_blade": "lance",
+    "eb_portal": "rift",
+    "eb_form": "storm",
+    "eb_strike": "drill",
+    "eb_hue": "own",
+    "eb_hue_spread": 0,
+    "eb_count": 3,
+    "eb_hold_ms": 0,
+    "eb_spin_pct": 139,
+    "eb_strike_ms": 100,
+    "eb_spawn_ms": 0,
+    "eb_portal_pct": 45,
+    "eb_reach_pct": 130,
+    "eb_threads": false
    },
-   "color": {
-    "mode": "solid",
-    "c1": "#d4e0ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "shape": "blade",
-    "radius": 5,
-    "stretch": 14,
-    "hot": true,
-    "halo": false,
-    "fade": false,
-    "trail_len": 0,
-    "glow": 120,
-    "glow_size": 100,
-    "lodge_ms": 0,
-    "blade_orient": "angle",
-    "blade_angle_deg": 90,
-    "spawn_style": "portal",
-    "spawn_ms": 350,
-    "flare": true,
-    "plant_on": "target",
-    "plant_px": 28,
-    "plant_ms": 2200,
-    "hop": true,
-    "hop_spread_deg": 0,
-    "hop_after": "fly",
-    "hop_past_px": 90,
-    "hop_hold_ms": 2500,
-    "hop_arrive": "catch",
-    "laser_trail": 0
-   },
-   "keys": [
-    {
-     "frame": 25,
-     "ease": "linear",
-     "set": {
-      "motion.kind": "travel"
-     }
-    }
-   ],
-   "id": "Emx140zbz67e",
-   "action": "attack_normal",
+   "id": "Emx17kw126ed",
+   "action": "attack_normal_4",
    "enabled": true,
+   "start_frame": 0,
+   "end_frame": -1,
    "life_ticks": 0,
    "continuous": false,
    "always_on": false,
@@ -15748,16 +13086,23 @@
     "ms": 6000,
     "solo_contact_pct": 50
    },
+   "flip": {
+    "enabled": false,
+    "facing": 1
+   },
    "follow_dir": false,
-   "follow_each": false
+   "follow_each": false,
+   "keys": []
   },
   {
-   "name": "Impact flash",
-   "prim": "glow",
+   "name": "Sky Gate Rain",
+   "prim": "sprite",
    "tag": "blade",
-   "anchor": "target",
-   "start_frame": 26,
-   "life_ticks": 18,
+   "anchor": "figure",
+   "offset": [
+    0,
+    0
+   ],
    "motion": {
     "kind": "static",
     "aim": "target",
@@ -15776,10 +13121,10 @@
     "return_style": "curve",
     "catch_px": 28
    },
-   "blend": "additive",
+   "blend": "normal",
    "color": {
     "mode": "solid",
-    "c1": "#9fb6ff",
+    "c1": "#9fe7ff",
     "lut_index": 128,
     "lut_index2": 128,
     "lut_offset": 0,
@@ -15788,132 +13133,82 @@
     "start_fraction": 0
    },
    "params": {
-    "r_start": 10,
-    "r_end": 70,
-    "a_center": 230,
-    "a_mid": 90,
-    "mid": 0.35,
-    "core_r": 8,
-    "fade": "out",
-    "pulse_hz": 0
-   },
-   "id": "Emx140zbz2ck",
-   "action": "attack_normal",
-   "enabled": true,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
+    "shape": "blade",
+    "radius": 2,
+    "stretch": 8,
+    "hot": true,
+    "fade": false,
+    "lodge_ms": 0,
+    "halo": false,
+    "trail_len": 5,
+    "glow": 100,
+    "glow_size": 100,
+    "blade_orient": "motion",
+    "blade_angle_deg": 90,
+    "spawn_style": "none",
+    "spawn_ms": 300,
+    "flare": false,
+    "plant_on": "off",
+    "plant_px": 28,
+    "plant_ms": 2500,
+    "hop": false,
+    "hop_spread_deg": 0,
+    "hop_after": "fly",
+    "hop_past_px": 90,
+    "hop_hold_ms": 2500,
+    "hop_arrive": "catch",
+    "laser_trail": 0
    },
    "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
+    "deals_damage": true,
+    "damage": 40,
+    "pierce": true,
+    "rehit_ticks": 7,
+    "knockback": 3,
     "blockable": true,
     "deflectable": true,
     "armed": 1
    },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
+   "fx3d": {
+    "eb_swarm": true,
+    "toon_core_pct": 28,
+    "toon_ink_m": 0.02,
+    "eb_blade": "star",
+    "eb_portal": "ripple",
+    "eb_form": "cage",
+    "eb_strike": "converge",
+    "eb_count": 87,
+    "eb_after_ms": 2450,
+    "eb_size_pct": 74,
+    "eb_reach_pct": 181,
+    "eb_chaos_pct": 0,
+    "eb_spawn_ms": 0,
+    "eb_portal_pct": 70,
+    "parts": {
+     "head": {
+      "size_pct": 400,
+      "on": true
+     }
+    },
+    "eb_end": "plant",
+    "eb_spin_pct": 0,
+    "depth_m": 5.2,
+    "eb_burst": "last",
+    "eb_burst_after": "fade",
+    "eb_burst_kb": 160,
+    "eb_burst_damage": 80,
+    "eb_burst_lift_pct": 39,
+    "eb_burst_r_m": 28.5,
+    "eb_burst_speed": 50,
+    "eb_invert": false,
+    "eb_strike_ms": 800
    },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "flip": {
-    "enabled": false,
-    "facing": 1
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": []
-  },
-  {
-   "name": "Ground shock",
-   "prim": "pulse",
-   "tag": "blade",
-   "anchor": "target",
-   "offset": [
-    0,
-    28
-   ],
-   "start_frame": 26,
-   "life_ticks": 30,
-   "motion": {
-    "kind": "static",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "gradient",
-    "c1": "#ffffff",
-    "c2": "#6c8bff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "start_fraction": 0
-   },
-   "params": {
-    "r_start": 10,
-    "r_end": 170,
-    "width": 7,
-    "width_end": 1,
-    "expand_ms": 380,
-    "rings": 2,
-    "gap_ms": 90,
-    "ease": "out",
-    "fade": "out",
-    "glow": 8,
-    "stretch_x": 1,
-    "stretch_y": 0.3,
-    "fill_alpha": 0,
-    "tilt_deg": 0
-   },
-   "id": "Emx140zbz1bw",
-   "action": "attack_normal",
+   "id": "Emx18pkptz1",
+   "action": "ultimate",
    "enabled": true,
+   "start_frame": 0,
    "end_frame": -1,
+   "life_ticks": 0,
    "continuous": false,
    "always_on": false,
    "char_every_ms": 0,
@@ -15926,125 +13221,6 @@
    "cycles": {
     "enabled": false,
     "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "escort": {
-    "enabled": false,
-    "ms": 6000,
-    "solo_contact_pct": 50
-   },
-   "flip": {
-    "enabled": false,
-    "facing": 1
-   },
-   "follow_dir": false,
-   "follow_each": false,
-   "keys": []
-  },
-  {
-   "name": "Blade shards",
-   "prim": "particles",
-   "tag": "blade",
-   "anchor": "target",
-   "offset": [
-    0,
-    20
-   ],
-   "start_frame": 26,
-   "life_ticks": 1,
-   "motion": {
-    "kind": "static",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 8,
-    "turn_deg": 6,
-    "amplitude": 55,
-    "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "blend": "additive",
-   "color": {
-    "mode": "gradient",
-    "c1": "#ffffff",
-    "c2": "#6c8bff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "start_fraction": 0
-   },
-   "params": {
-    "mode": "burst",
-    "count": 40,
-    "angle_deg": -90,
-    "spread_deg": 160,
-    "speed_min": 90,
-    "speed_max": 340,
-    "gravity": 300,
-    "drag": 0.93,
-    "size_min": 1,
-    "size_max": 2.5,
-    "size_over_life": "shrink",
-    "life_min_ms": 250,
-    "life_max_ms": 700,
-    "rate_per_s": 60
-   },
-   "id": "Emx140zbz1uh",
-   "action": "attack_normal",
-   "enabled": true,
-   "end_frame": -1,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "battle": {
-    "deals_damage": false,
-    "damage": 1,
-    "pierce": false,
-    "rehit_ticks": 0,
-    "knockback": 0,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
    },
    "intercept": {
     "enabled": false,
@@ -16960,5 +14136,30 @@
   "aggression_pct": 100,
   "momentum_pct": 35,
   "gate_triggered": false
+ },
+ "action_order": [
+  "idle",
+  "run",
+  "attack_normal",
+  "defend",
+  "ultimate",
+  "attack_normal_2",
+  "attack_normal_3",
+  "attack_normal_4",
+  "attack_normal_5",
+  "attack_special",
+  "run_bwd",
+  "run_left",
+  "run_right",
+  "jump",
+  "jump_land"
+ ],
+ "flight": {
+  "enabled": true
+ },
+ "sprint": {
+  "lv2_pct": 255,
+  "lv3": true,
+  "lv3_pct": 300
  }
 }

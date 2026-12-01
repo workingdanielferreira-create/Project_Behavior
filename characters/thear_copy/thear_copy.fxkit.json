@@ -16,8 +16,8 @@
  },
  "timing": {
   "idle": {
-   "frame_ms": 100,
-   "frames": 6
+   "frame_ms": 44.444,
+   "frames": 36
   },
   "run": {
    "frame_ms": 35.714,
@@ -14083,7 +14083,7 @@
   },
   "attack_special": {
    "logic": "all",
-   "cooldown_ms": 6000,
+   "cooldown_ms": 0,
    "conditions": [
     {
      "type": "every_ms",
