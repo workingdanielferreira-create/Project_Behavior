@@ -25700,7 +25700,7 @@
  },
  "dodge": {
   "enabled": true,
-  "style": "parry",
+  "style": "sidestep",
   "action": "",
   "react_to": "all",
   "trigger_px": 140,
