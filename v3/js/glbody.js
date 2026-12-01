@@ -101,6 +101,8 @@ function glbClip(body,name){const C=body.clips;
   let n=name,guard=0;
   while(n&&!C[n]&&guard++<8){const m=n.match(/^(attack_normal|attack_special|ultimate)_\d+$/);n=m?m[1]:GLB_FALLBACK[n];}
   return n&&C[n]?n:'idle';}
+/* the body has a clip of its own for this name or along its fallback chain (not just the idle every name ends on) */
+function glbHas(body,name){const c=glbClip(body,name);return !!body.clips[c]&&(c!=='idle'||name==='idle');}
 const GLB_LOOPS={idle:1,run:1,walk:1,sprint:1,air:1,air_move:1,fall:1,idle_ultimate:1,
   run_back:1,run_left:1,run_right:1,jump_air:1,fly_forward:1,fly_back:1,fly_left:1,fly_right:1,fly_incline:1,fly_decline:1};
 const GLB_STOP_MS=250;          // run_stop: plays this long when a running fighter comes to a stop on the ground
@@ -129,8 +131,14 @@ function glbPick(f,body){
     return [c,a,(a.def&&a.def.dur||0)/1000];}
   if(f.parry>0)return ['parry','parry',0];
   if(f.block>0)return ['defend','block',0];
-  if(f.snap){if(Math.cos(Math.atan2(f.snap.ty-f.y,f.snap.tx-f.x)-f.face)<-.3)return ['dodge_back','snap',0];
-    return [body.clips.dash?'dash':'sprint','snap',0];}   // forward snap = the body's own dash clip; without one, the sprint as before
+  if(f.snap){const s=f.snap;
+    /* a dodge snap (auto dodge / sidestep, your Space dash): the dodge clip for the way it moves compared to the facing
+       (frozen during a snap): dodge (forward; Space: dash) / dodge_back / dodge_left / dodge_right; a missing one falls back to dodge */
+    if(s.dodge){const r=((Math.atan2(s.ty-s.sy,s.tx-s.sx)-f.face+Math.PI)%TAU+TAU)%TAU-Math.PI,a=Math.abs(r)*180/Math.PI;
+      const n=a<45?(s.dodge==='dash'?'dash':'dodge'):a>135?'dodge_back':r>0?'dodge_right':'dodge_left';
+      if(glbHas(body,n))return [n,'snap',0];}
+    if(Math.cos(Math.atan2(s.ty-f.y,s.tx-f.x)-f.face)<-.3)return ['dodge_back','snap',0];
+    return [glbHas(body,'dash')?'dash':'sprint','snap',0];}   // forward snap = the dash clip (own, else the body's dodge); without either, the sprint as before
   if(!canFly(f)&&f.z>8){   // jumps (gravity.js): start while rising fast, then airborne; fast fall keeps `fall`
     if(f.vz>120)return ['jump_start','jump'+(f.jumps||0),0];
     return f.ffall?['fall','fall',0]:['jump_air','fall',0];}
