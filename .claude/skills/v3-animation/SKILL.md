@@ -9,6 +9,10 @@ Daniel's bar (2026-11-22): clips that "rival Zenless Zone Zero and Kingdom Heart
 (`v3/tools/retarget2d.py`) break that: knees / elbows bend backward or sideways, limbs flip, the body floats off
 balance. Authored clips replace them one by one.
 
+**Read `v3/STYLE.md` first**: Daniel's references with measured lessons. For chains (attack_normal_N ...): each
+hit's last key = the next hit's first key (never back through idle), holds are moving holds carried by secondary
+motion, every hit changes height / angle, the finisher gets a planted ending.
+
 ## Before posing anything: ASK
 
 Daniel asked for this explicitly: if you are not sure what the character is doing in a move, ask (pop-up

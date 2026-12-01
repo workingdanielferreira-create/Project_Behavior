@@ -899,3 +899,15 @@ merge it.
 - Checked headless (Playwright + SwiftShader, ronin_copy with test air variants in memory): air lunge null, dash lunge
   kept; Watch fight: attack_air_special fired by its own trigger only airborne (z 323 / 518), 3.6 s apart with a 3 s
   cooldown; attack_air_normal still from the chain; no page errors. Not checked: a real authored air clip, FX Studio 3D page.
+
+## Style guide + Rig Forge 3D still-pose fix (2026-12-01)
+
+- Rig Forge 3D (PR #446): Spec > Create / + Action failed silently on characters whose clips also key the
+  `Armature` / `Mannequin` root node (hooded_blades, pewpew): the still pose now keys bones only; refused names say
+  why; failures are rolled back and shown in the status line.
+- Daniel: "first understand the type of style and theme I want". Confirmed: fighters become full anime characters
+  (ZZZ quality, 2D colour = theme colour), hyper-action + weight, 2.5D cel look, camera = anime director, world mood
+  per world. New `v3/STYLE.md` holds this + his references (Ye Shunguang basic-attack string measured: each hit ends in
+  the next hit's start pose, moving holds, eases, height changes; Velina's look). Linked from CLAUDE.md and the
+  v3-animation skill. Reference footage stays out of the repo (public; ZZZ is all rights reserved).
+- **Next:** Daniel re-sends Ye Shunguang's special attack (pacing / intention), then his "first big implementation".
