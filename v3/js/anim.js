@@ -10,7 +10,7 @@ const AIR_PIVOT_C=.9,AIR_PIVOT_EASE=10;
 function airPivot(f,p,rdt){
   if(f.g.rotation.order!=='YXZ')f.g.rotation.order='YXZ';   // pitch in the fighter's own (yawed) frame
   let want=0;const a=f.act,e=enemyOf(f);
-  if(a&&a.kind!=='react'&&!f.ko&&f.stun<=0&&f.z>8&&e&&e.on&&!e.ko&&!e.phantom&&!(f.mv3&&f.mv3.plan.face==='travel')){
+  if(a&&a.kind!=='react'&&!f.ko&&f.stun<=0&&f.z>8&&e&&e.on&&!e.ko&&!e.phantom&&!(f.mv3&&(f.mv3.plan.face==='travel'||f.mv3.plan.face==='forward'))){
     const dh=Math.hypot(e.x-f.x,e.y-f.y)*K,dz=(e.z-f.z)*K;if(dh>1e-4||Math.abs(dz)>1e-4)want=Math.atan2(-dz,dh);}   // + = nose down
   f.pitch=(f.pitch||0)+(want-(f.pitch||0))*Math.min(1,rdt*AIR_PIVOT_EASE);if(Math.abs(f.pitch)<1e-4)f.pitch=0;
   f.g.rotation.x=f.pitch;if(!f.pitch)return;

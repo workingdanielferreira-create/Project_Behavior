@@ -97,11 +97,22 @@ const TOON_NUMS = ['toon_bands', 'toon_core_pct', 'toon_shade_pct', 'toon_ink_m'
   'laser_width_pct', 'beam_bulb_pct', 'beam_flare_pct', 'beam_wobble_pct', 'beam_width_pct', 'impact_shell_pct', 'impact_spikes', 'impact_spike_pct',
   'chunk_spread_pct', 'chunk_size_pct', 'strike_glow_pct', 'strike_spin_deg', 'blade_thick_pct'];
 const MOVE_PATHS = ['none', 'line', 'leap', 'arc', 'zigzag', 'flank', 'hit_retreat'];
+// Free movement (Daniel 2026-12-01): `frame` 'self' = no homing. Spots are measured from the fighter itself along a
+// forward locked at the action's start (toward the target then, else its facing) and the move is a list of `steps`.
+const MOVE_FRAMES = ['target', 'self'];
+const STEP_KINDS = ['dash', 'jump', 'fall', 'orbit', 'blink', 'wait'];
+const STEP_DEFAULTS = {kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200, delay_ms: 0, repeat: 1, alt_side: false, ease: 'inout',
+  arc_m: 0, deg: 360, pivot_from: 'self', pivot_fwd: 1.5, pivot_side: 0, pivot_up: 0, turn: 0, jitter_deg: 0, jitter_m: 0, dir_from: 'forward'};
+const STEP_PIVOTS = ['self', 'start', 'target'];   // orbit centre: the fighter's spot when the step begins / the action's start spot / the target
+const STEP_DIRS = ['forward', 'last'];             // offsets along the locked forward / along the way the last step went
+function stepCfg(s) { const c = {}; s = s || {}; for (const k in STEP_DEFAULTS) c[k] = s[k] === undefined ? STEP_DEFAULTS[k] : s[k]; return c; }
 const START_MODES = ['stay', 'blink', 'dash', 'blade'];   // blade = blinks onto one of its own hop blades (bladehop3d.js)
 const MOVE_EASES = ['inout', 'linear', 'in', 'out'];
 const MOVE_DEFAULTS = {enabled: false, start_mode: 'stay', start_dist_m: 2.5, start_angle_deg: 0, start_height_m: 0, start_ms: 120,
   path: 'line', from_frame: 0, to_frame: -1, end_dist_m: 0.9, end_angle_deg: 0, end_height_m: 0, arc_m: 1.5, side: 'left', zigs: 3,
-  ease: 'inout', face: 'target', blade_pick: 'newest'};   // blade_pick: start_mode blade (newest / behind / nearest)
+  ease: 'inout', face: 'target', blade_pick: 'newest',
+  frame: 'target', self_fwd_m: 0, self_side_m: 0, self_up_m: 0, steps: [], steps_fit: false, seed_mode: 'random'};
+// face: 'target' / 'travel' / 'forward' (the forward locked at the start; free movement)   // blade_pick: start_mode blade (newest / behind / nearest)
 
 function num(v, d) { v = +v; return isFinite(v) ? v : d; }
 // An effect's 3D block with every field filled (the file keeps only what was set).
@@ -152,7 +163,7 @@ function is3d(fx, c) {
 // auto: soft / round FX (glows, particles, rings, afterimages) face the camera, everything else lies in the aim plane
 function autoLay(fx) { return ['glow', 'particles', 'pulse', 'ghost'].indexOf(fx.prim) >= 0 ? 'billboard' : 'side'; }
 function layOf(fx, c) { c = c || cfg3d(fx); const l = c.lay === 'auto' ? autoLay(fx) : c.lay; return l === 'billboard' && is3d(fx, c) ? 'side' : l; }
-function moveCfg(m) { const c = {}; m = m || {}; for (const k in MOVE_DEFAULTS) c[k] = m[k] === undefined ? MOVE_DEFAULTS[k] : m[k]; return c; }
+function moveCfg(m) { const c = {}; m = m || {}; for (const k in MOVE_DEFAULTS) c[k] = m[k] === undefined ? (Array.isArray(MOVE_DEFAULTS[k]) ? [] : MOVE_DEFAULTS[k]) : m[k]; return c; }
 // effects of a fxkit file, per action, normalised (runtime copies; the 3D anchor rides as "3d:<id>")
 function byAction(F) {
   const by = {};
@@ -2864,7 +2875,8 @@ function spotAround(T, S, dist, ang, h) {
 }
 /* cfg = move3d, S = the fighter's feet, T = the target's feet (world, m), frames / frameMs = the action's timing,
    rnd = random 0..1. Returns {at(ms, out) -> feet Vector3, total, face, P0, E, startEnd, t0, t1, samples(n)}. */
-function movePlan(cfg, S, T, frames, frameMs, rnd, blade) {
+function movePlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
+  if (cfg && cfg.frame === 'self') return selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw);
   const c = moveCfg(cfg), sgn = c.side === 'right' ? -1 : c.side === 'random' ? ((rnd || Math.random)() < 0.5 ? 1 : -1) : 1;
   S = S.clone(); T = T.clone();
   const total = Math.max(1, frames) * frameMs;
@@ -2901,7 +2913,99 @@ function movePlan(cfg, S, T, frames, frameMs, rnd, blade) {
   return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
 }
 
-G.FX3D = {hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
+/* Free movement (frame 'self'): forward F = level from S toward T at the start (locked), else fallbackYaw (radians,
+   world x = cos, z = sin), L = F turned toward `side`. Start: stay / blink / dash to S + self_fwd/side/up (blade as
+   before). Then `steps` run one after another from from_frame (after the start dash): each waits delay_ms, then
+     dash  = moves by fwd / side / up over ms (ease, arc_m = hop height on the way)
+     jump  = rises by up (+ fwd / side drift), decelerating; stays up
+     fall  = drops to the ground (y 0) (+ fwd / side drift), accelerating like gravity
+     orbit = turns deg round a pivot (self / start / target + pivot offsets) over ms, rising by up
+     blink = vanishes and reappears fwd / side / up away at once (ms = time it stays hidden before the next step)
+     wait  = hovers / stands ms
+   repeat runs a step n times (alt_side flips side every other one), jitter_deg / jitter_m = seeded wobble per run (a
+   flame, never twice alike), dir_from 'last' = offsets along the way the previous step travelled (chains turn).
+   steps_fit = the whole list is stretched / squeezed into from_frame .. to_frame. Heights have no floor. */
+function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
+  const c = moveCfg(cfg), R = rnd || Math.random, sgn = c.side === 'right' ? -1 : c.side === 'random' ? (R() < 0.5 ? 1 : -1) : 1;
+  S = S.clone(); T = T.clone();
+  const total = Math.max(1, frames) * frameMs;
+  let fx = T.x - S.x, fz = T.z - S.z, fl = Math.hypot(fx, fz);
+  if (fl < 1e-4 || !isFinite(fl)) { const y = isFinite(fallbackYaw) ? fallbackYaw : 0; fx = Math.cos(y); fz = Math.sin(y); fl = 1; }
+  fx /= fl; fz /= fl;
+  const F = new THREE.Vector3(fx, 0, fz), L = new THREE.Vector3(fz, 0, -fx).multiplyScalar(sgn);
+  const off = (base, f, l, u, dF, dL) => new THREE.Vector3(base.x + dF.x * f + dL.x * l, base.y + u, base.z + dF.z * f + dL.z * l);
+  const P0 = c.start_mode === 'stay' ? S.clone() : c.start_mode === 'blade' && blade ? blade.clone()
+    : off(S, num(c.self_fwd_m, 0), num(c.self_side_m, 0), num(c.self_up_m, 0), F, L);
+  const startEnd = c.start_mode === 'dash' ? Math.max(16, num(c.start_ms, 120)) : 0;
+  // build the segments
+  const segs = [], blinks = [];
+  let t = Math.max(startEnd, Math.max(0, num(c.from_frame, 0)) * frameMs), at0 = t, cur = P0.clone(), dF = F.clone(), dL = L.clone();
+  (Array.isArray(c.steps) ? c.steps : []).forEach(raw => {
+    if (!raw || raw.enabled === false) return;
+    const st = stepCfg(raw), n = Math.max(1, Math.min(64, Math.round(num(st.repeat, 1))));
+    for (let r = 0; r < n; r++) {
+      t += Math.max(0, num(st.delay_ms, 0));
+      if (st.dir_from !== 'last') { dF = F.clone(); dL = L.clone(); }
+      const jd = num(st.jitter_deg, 0) * (R() * 2 - 1) * D, jm = num(st.jitter_m, 0);
+      const cj = Math.cos(jd), sj = Math.sin(jd);
+      const eF = new THREE.Vector3(dF.x * cj + dL.x * sj, 0, dF.z * cj + dL.z * sj), eL = new THREE.Vector3(dL.x * cj - dF.x * sj, 0, dL.z * cj - dF.z * sj);
+      const flip = st.alt_side && r % 2 ? -1 : 1;
+      const f = num(st.fwd, 0) + jm * (R() * 2 - 1), l = num(st.side, 0) * flip + jm * (R() * 2 - 1), u = num(st.up, 0) + jm * 0.5 * (R() * 2 - 1);
+      const ms = st.kind === 'blink' ? 0 : Math.max(16, num(st.ms, 200));
+      const g = {kind: st.kind, t0: t, t1: t + ms, A: cur.clone(), ease: st.ease, arc: num(st.arc_m, 0)};
+      if (st.kind === 'wait') g.B = cur.clone();
+      else if (st.kind === 'fall') { g.B = off(cur, f, l, 0, eF, eL); g.B.y = 0; g.ease = raw.ease === undefined ? 'in' : st.ease; }
+      else if (st.kind === 'jump') { g.B = off(cur, f, l, raw.up === undefined ? 3 : u, eF, eL); g.ease = raw.ease === undefined ? 'out' : st.ease; }
+      else if (st.kind === 'orbit') {
+        const pb = st.pivot_from === 'start' ? S : st.pivot_from === 'target' ? T : cur;
+        g.C = off(pb, num(st.pivot_fwd, 0), num(st.pivot_side, 0) * flip, 0, eF, eL); g.C.y = cur.y;
+        g.deg = num(st.deg, 360) * flip * D; g.up = u; g.eF = eF; g.eL = eL;
+        const vx = cur.x - g.C.x, vz = cur.z - g.C.z;   // cur in (F, L) round C, turned toward L as the angle grows
+        g.vf = vx * eF.x + vz * eF.z; g.vl = vx * eL.x + vz * eL.z;
+        g.B = orbitAt(g, 1, new THREE.Vector3());
+      } else g.B = off(cur, f, l, u, eF, eL);   // dash / blink
+      if (st.kind === 'blink') { blinks.push(t); g.t1 = t; t += Math.max(0, num(st.ms, 0)); }
+      else t = g.t1;
+      // the way this step went (for dir_from 'last'); turn = extra turn of that heading (deg, toward side)
+      const mx = g.B.x - g.A.x, mz = g.B.z - g.A.z, ml = Math.hypot(mx, mz);
+      if (ml > 1e-3 && st.kind !== 'orbit') { dF.set(mx / ml, 0, mz / ml); dL.set(dF.z * sgn, 0, -dF.x * sgn); }
+      const tr = num(st.turn, 0) * D; if (tr) { const a = dF.clone(); dF.set(a.x * Math.cos(tr) + dL.x * Math.sin(tr), 0, a.z * Math.cos(tr) + dL.z * Math.sin(tr)); dL.set(dF.z * sgn, 0, -dF.x * sgn); }
+      segs.push(g); cur = g.B.clone();
+    }
+  });
+  // fit into from_frame .. to_frame
+  const w1 = (num(c.to_frame, -1) < 0 ? frames : Math.min(frames, num(c.to_frame, frames))) * frameMs;
+  if (c.steps_fit && segs.length && t > at0 && w1 > at0) {
+    const k = (w1 - at0) / (t - at0), m = x => at0 + (x - at0) * k;
+    segs.forEach(g => { g.t0 = m(g.t0); g.t1 = m(g.t1); }); for (let i = 0; i < blinks.length; i++) blinks[i] = m(blinks[i]); t = w1;
+  }
+  const E = cur.clone(), stepsEnd = t;
+  function seg(g, u, out) {
+    if (g.kind === 'orbit') return orbitAt(g, easeU(g.ease, u), out);
+    const v = easeU(g.ease, u); out.copy(g.A).lerp(g.B, v);
+    if (g.arc) out.y += g.arc * 4 * v * (1 - v);
+    return out;
+  }
+  function at(ms, out) {
+    out = out || new THREE.Vector3();
+    if (ms < startEnd) return out.copy(S).lerp(P0, easeU('out', ms / startEnd));
+    let p = P0;
+    for (let i = 0; i < segs.length; i++) { const g = segs[i];
+      if (ms < g.t0) return out.copy(p);
+      if (ms < g.t1) return seg(g, (ms - g.t0) / (g.t1 - g.t0), out);
+      p = g.B; }
+    return out.copy(p);
+  }
+  function samples(n) { const pts = []; n = n || 48; const end = Math.max(total, stepsEnd); for (let i = 0; i <= n; i++) pts.push(at(end * i / n)); return pts; }
+  return {at, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, self: true,
+    fwdYaw: Math.atan2(F.z, F.x), blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
+}
+function orbitAt(g, v, out) {
+  const a = g.deg * v, ca = Math.cos(a), sa = Math.sin(a), f = g.vf * ca - g.vl * sa, l = g.vf * sa + g.vl * ca;
+  return out.set(g.C.x + g.eF.x * f + g.eL.x * l, g.A.y + g.up * v, g.C.z + g.eF.z * f + g.eL.z * l);
+}
+
+G.FX3D = {MOVE_FRAMES, STEP_KINDS, STEP_DEFAULTS, STEP_PIVOTS, STEP_DIRS, stepCfg, selfPlan, hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
   PART_KEYS, PART_COLORS, PART_INKS, partsOf, extrasOf, partCfg,
   strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, SWING_DEFAULTS, SWING_HANDS, SWING_KB, swingCfg, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
 })(window);
