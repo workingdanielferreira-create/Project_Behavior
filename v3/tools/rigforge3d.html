@@ -3346,11 +3346,18 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!S.action || !S.clip) return;
     var ms = gameMs(S.clip), c = clipMs(S.clip); S.action.timeScale = ms > 0 && c > 0 ? c / ms : 1;
   }
-  function validName(nm) { return /^[A-Za-z0-9_]+(@[1-5])?$/.test(nm) && S.order.indexOf(nm) < 0; }   // name@N = a form's own clip (V3 transformations)
+  function validName(nm) { return !nameProblem(nm); }
+  /* why an action name can't be used ("" = it can) */
+  function nameProblem(nm) {
+    if (!nm) return "Type a name for the action.";
+    if (S.order.indexOf(nm) >= 0) return "This character already has an action called " + nm + ". Pick it in the action list to edit it, or Remove it first to make a new one.";
+    if (!/^[A-Za-z0-9_]+(@[1-5])?$/.test(nm)) return "The name " + nm + " can't be used: only letters, digits and _ (spaces and other signs aren't allowed; a form's own clip ends in @1..@5).";
+    return "";
+  }   // name@N = a form's own clip (V3 transformations)
   function forgetUndo(why) { S.undo = []; S.redo = []; uiUndo(); markDirty(); status(why + " (can't be undone; Save to keep it)."); }
   function renameAct() {
     var a = S.clip, b = $("actName").value.trim(); if (!a || b === a) return;
-    if (!validName(b)) { status("Name: letters, digits and _ only, not used by another action.", true); $("actName").value = a; return; }
+    if (!validName(b)) { status(nameProblem(b), true); $("actName").value = a; return; }
     S.order[S.order.indexOf(a)] = b;
     [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, meta().timing, meta().trigger, meta().cool, meta().frames, meta().cuts].forEach(function (o) { if (o && a in o) { o[b] = o[a]; delete o[a]; } });
     if (S.clips[b]) S.clips[b].name = b; if (S.baseClips[b]) S.baseClips[b].name = b;
@@ -3372,8 +3379,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!S.root || !S.clip) return;
     var src = S.clip, nm = window.prompt(dup ? "Name of the copy:" : "Name of the new action (letters, digits, _):", newActName(dup ? src + "_copy" : "new_action"));
     if (nm == null) return; nm = nm.trim();
-    if (!validName(nm)) { status("Name: letters, digits and _ only, not used by another action.", true); return; }
-    makeAct(src, nm, dup, true);
+    if (!validName(nm)) { status(nameProblem(nm), true); return; }
+    safeMakeAct(src, nm, dup, true);
   }
   /* v3/rig_spec.json "clips.actions" (name -> fallback; null = none). Keep in step with the spec and glbody.js GLB_FALLBACK.
      The _N chain steps, the hold actions' _up / _down / _air / _fwd / _bwd / _left / _right versions and the air / dash chain
@@ -3415,11 +3422,27 @@ details.adv[open] > summary { margin-bottom: 6px; }
       " missing in this character (the game plays each one's fallback until it has its own clip)." : "Every spec action has a clip.";
   }
   function makeSpecAct() {
-    var nm = $("specMiss").value; if (!S.root || !nm || S.order.indexOf(nm) >= 0) return;
+    var nm = $("specMiss").value;
+    if (!S.root) { status("Open a character first.", true); return; }
+    if (!nm) { status("Pick a spec action in the list first.", true); return; }
+    if (S.order.indexOf(nm) >= 0) { status(nameProblem(nm), true); return; }
     var src = specSource(nm);
     var fx = nm.indexOf("@") < 0 && !NON_FX.test(nm);   /* triggerable actions (transform, attack_dash_*, defend ...) need FX timing: FX Studio 3D + the game only see actions in it */
-    if (src) makeAct(src, nm, true, fx);
-    else { if (!S.clip) return; makeAct(S.clip, nm, false, fx); }
+    if (src) safeMakeAct(src, nm, true, fx);
+    else { if (!S.clip) { status(nm + " starts as a still pose of the action you have open: pick any action in the list first, then Create.", true); return; }
+      safeMakeAct(S.clip, nm, false, fx); }
+  }
+  /* makeAct, but a failure is reported instead of silently doing nothing */
+  function safeMakeAct(src, nm, dup, timing) {
+    try { makeAct(src, nm, dup, timing); }
+    catch (e) {
+      [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll()].forEach(function (o) { if (o) delete o[nm]; });
+      var i = S.order.indexOf(nm); if (i >= 0) S.order.splice(i, 1);
+      if (CF.fx && CF.fx.timing) delete CF.fx.timing[nm];
+      fillClipSelect();
+      status("Couldn't add " + nm + ": " + e.message + ". Try Duplicate on an existing action and rename the copy to " + nm + ".", true);
+      console.error(e);
+    }
   }
   /* src = clip to copy (dup) or to take the still pose's tracks from; timing = also write FX timing for it
      (spec locomotion / reaction clips are played by the game at their own length, so they get none) */
@@ -3436,7 +3459,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var tpl = keySrc ? S.baseClips[keySrc] : lenBase(src), times = [], i;
       for (i = 0; i <= N; i++) times.push(i / FPS);
       var ed = {};
-      S.baseClips[nm] = new THREE.AnimationClip(nm, N / FPS, tpl.tracks.filter(function (t) { return /\.(quaternion|position)$/.test(t.name); }).map(function (t) {
+      S.baseClips[nm] = new THREE.AnimationClip(nm, N / FPS, tpl.tracks.filter(function (t) { var b = S.bones[t.name.slice(0, t.name.lastIndexOf("."))];   /* bones only: some clips also key the Armature / Mannequin root node */
+          return /\.(quaternion|position)$/.test(t.name) && b && b.userData.restQ; }).map(function (t) {
         var dot = t.name.lastIndexOf("."), bn = t.name.slice(0, dot), prop = t.name.slice(dot + 1), b = S.bones[bn];
         var restV = prop === "quaternion" ? b.userData.restQ.toArray() : b.userData.restP.toArray();
         var e = ed[bn] || (ed[bn] = {});
