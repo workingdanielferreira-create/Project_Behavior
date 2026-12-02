@@ -17,7 +17,10 @@ const add=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o
 // fighter standing there (FXF = the fighter whose action is spawning FX wins a tie).
 let FXF=null;
 function altAt(x,y){let best=null,bd=1e9;for(const sd of (typeof sides!=='undefined'?sides:[]))for(const f of sd.team){if(!f||!f.on)continue;const d=Math.hypot(f.x-x,f.y-y);if(d<80){if(f===FXF)return f.z;if(d<bd){bd=d;best=f;}}}return best?best.z:0;}
-const V=(x,y,h)=>new THREE.Vector3((x-W/2)*K,(h||0)+((h||0)>.3?altAt(x,y)*K:0),(y-H/2)*K);
-const VA=(x,y,z,h)=>new THREE.Vector3((x-W/2)*K,(h||0)+z*K,(y-H/2)*K);
+// Mountains & valleys (Daniel 2026-12-02): the sim's heights (f.z, shot z ...) stay over the LOCAL ground; everything drawn
+// through V / VA stands on the planet's terrain at its (x, y). gH = ground height there (m), set by planet.js (0 = none).
+let terrHook=null;const gH=(x,y)=>terrHook?terrHook(x,y):0;
+const V=(x,y,h)=>new THREE.Vector3((x-W/2)*K,(h||0)+((h||0)>.3?altAt(x,y)*K:0)+gH(x,y),(y-H/2)*K);
+const VA=(x,y,z,h)=>new THREE.Vector3((x-W/2)*K,(h||0)+z*K+gH(x,y),(y-H/2)*K);
 // Render resolution (Settings > Quality): high = up to 2x on high-DPI screens.
 function applyQuality(){renderer.setPixelRatio(settings.quality==='low'?.75:settings.quality==='medium'?1:Math.min(2,devicePixelRatio||1));resize();}

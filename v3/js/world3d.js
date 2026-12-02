@@ -29,6 +29,25 @@ const SECTIONS = [
     ['patches', 'Ground patchiness (%)', 'num', 60, 0, 100, 1, 'How blotchy the ground colours are.'],
     ['start_clear_m', 'Open ground at the start (m)', 'num', 14, 0, 80, 1, 'Nothing is placed this close to where the fight starts.'],
     ['roll_ease', 'Globe turn speed', 'num', 3, 0.5, 20, 0.5, 'How quickly the globe turns to keep the fight on top (higher = tighter).']]},
+  {id: 'terrain', title: 'Mountains & valleys', help: 'Real ground height: mountains, valleys and small hills built from stacked layers (terraces). Fighters walk on it, fall off ledges, slide along cliffs (the AI jumps up them) and splat into them when thrown. Needs the planet on.', fields: [
+    ['enabled', 'Mountains & valleys on', 'bool', true, 0, 0, 0, 'Off = the smooth round globe as before.'],
+    ['mountains', 'Mountains', 'num', 8, 0, 30, 1, 'Over the whole planet. Each is a main peak with a few shoulders round it.'],
+    ['mountain_height_m', 'Mountain height (m)', 'num', 16, 0, 80, 0.5, 'A fighter is 1.8 m tall. Each mountain is 65-125 % of this.'],
+    ['mountain_size_m', 'Mountain radius (m)', 'num', 18, 3, 80, 1, ''],
+    ['valleys', 'Valleys', 'num', 6, 0, 30, 1, 'Long hollows sunk into the planet.'],
+    ['valley_depth_m', 'Valley depth (m)', 'num', 9, 0, 60, 0.5, ''],
+    ['valley_size_m', 'Valley radius (m)', 'num', 15, 3, 80, 1, ''],
+    ['hills', 'Small hills & dips', 'num', 24, 0, 80, 1, 'Low bumps and hollows for variety.'],
+    ['hill_height_m', 'Hill height (m)', 'num', 1.6, 0, 10, 0.1, ''],
+    ['layer_m', 'Layer height (m)', 'num', 2.5, 0, 10, 0.1, 'Height of each ground layer (terrace). 0 = smooth slopes, no layers.'],
+    ['cliff_pct', 'Cliff steepness (%)', 'num', 80, 0, 98, 1, 'How much of each layer is flat ledge; the rest is the cliff face up to the next layer. Higher = narrower, steeper cliffs.'],
+    ['strata', 'Layer colours', 'bool', true, 0, 0, 0, 'Each layer gets its own colour band (deep valley floors, rocky heights, pale peaks); cliff faces show striped rock.'],
+    ['flat_start_m', 'Flat ground at the start (m)', 'num', 16, 0, 80, 1, 'The fight starts on level ground; mountains and valleys rise and fall beyond this.'],
+    ['max_slope_deg', 'Steepest walkable slope (deg)', 'num', 50, 5, 89, 1, 'Steeper than this is a cliff.'],
+    ['cliffs_block', 'Cliffs block', 'bool', true, 0, 0, 0, 'Fighters cannot walk up a cliff: they slide along it and the AI jumps up. Off = walk up anything.'],
+    ['step_up_m', 'Step-up height (m)', 'num', 0.4, 0, 3, 0.05, 'A ledge this low is stepped onto without a jump.'],
+    ['cliff_splat', 'Cliff splat', 'bool', true, 0, 0, 0, 'A fighter thrown hard into a cliff gets a CLIFF SPLAT.'],
+    ['block_shots', 'Terrain blocks shots', 'bool', true, 0, 0, 0, 'Shots flying into a mountain side or a cliff hit it.']]},
   {id: 'gravity', title: 'Gravity', help: 'Jumps, falls and throws. Used on the planet AND the flat arena; 100 % = as before.', fields: [
     ['gravity_pct', 'Gravity (%)', 'num', 100, 10, 400, 1, 'How hard everything falls back down.'],
     ['jump_pct', 'Jump height (%)', 'num', 100, 10, 400, 1, 'First jump and double jump height.'],
@@ -178,13 +197,13 @@ function bendV(v) {
 
 /* ------------------------------------------------------------------ looks (palettes) */
 const PAL = {
-  meadow: {ground: [0x4f8f3e, 0x6aa84a, 0x3b7134], dirt: 0x7a5c3a, rock: [0x8a8c98, 0x6c6f7d], grass: [0x7cc957, 0x5aa845], leaf: [0x3f9a4a, 0x2f7d3f, 0x7fb84a], trunk: 0x5a3d26, crystal: [0x7fe3ff, 0xa58bff], sky: [0x2b62b8, 0xa8d6f5], fog: 0xb4d4ec, neb: [0xffffff, 0xbfe0ff], ring: 0xdfe8f5, cloud: 0xffffff, moon: [0xf2f0e6, 0xd9d4c6]},
-  dusk: {ground: [0x1a2148, 0x232c5c, 0x141a3a], dirt: 0x2c2552, rock: [0x2f3668, 0x242a52], grass: [0x3b4d8f, 0x4a3f8f], leaf: [0x3a3f8a, 0x2c3170, 0x5a4aa0], trunk: 0x1c1838, crystal: [0x9a7aff, 0x5fd0ff], sky: [0x0a0d24, 0x3a2f6a], fog: 0x1c1f44, neb: [0x7a4ad0, 0x3a6ad0], ring: 0x8a86c8, cloud: 0x8a86c8, moon: [0xe8e4ff, 0xb8b0e8]},
-  moon: {ground: [0x8d8f96, 0x9fa1a8, 0x76787f], dirt: 0x5e6068, rock: [0x6e7079, 0x55575f], grass: [0x9a9ca4, 0x85878f], leaf: [0x7d7f88, 0x6a6c75, 0x92949c], trunk: 0x4a4c53, crystal: [0xcfe8ff, 0xffffff], sky: [0x02030a, 0x1a1c2a], fog: 0x14151f, neb: [0x40508a, 0x8a5070], ring: 0xb8b8c0, cloud: 0x9a9aa4, moon: [0x6aa0ff, 0xffa060]},
-  crystal: {ground: [0x3b2a6a, 0x4d3a8a, 0x2c2054], dirt: 0x5a3f8f, rock: [0x5c4a9a, 0x463a7a], grass: [0x8a6aff, 0x5fd0e0], leaf: [0x6a5aff, 0x40c0e0, 0xb070ff], trunk: 0x2c2054, crystal: [0x70f0ff, 0xff7af0, 0xb0a0ff], sky: [0x120a30, 0x6a3fa0], fog: 0x40306a, neb: [0xff60d0, 0x60c0ff], ring: 0xc0a0ff, cloud: 0xd0c0ff, moon: [0xffd0f8, 0xc0f0ff]},
-  lava: {ground: [0x2a1a1a, 0x3a2220, 0x1c1212], dirt: 0x6a2a10, rock: [0x3a2a28, 0x2a1e1c], grass: [0xff6a1a, 0x9a3a10], leaf: [0x5a2a1a, 0x3a1c14, 0xff7a2a], trunk: 0x1a1010, crystal: [0xff8a2a, 0xffd04a], sky: [0x1a0606, 0x8a2a10], fog: 0x4a1a10, neb: [0xff4a1a, 0xffa040], ring: 0xff9a5a, cloud: 0x5a4a48, moon: [0xffc080, 0xff7040]},
-  ice: {ground: [0xdde8f2, 0xc4d8ea, 0xeef4fa], dirt: 0x9ab8d4, rock: [0xa8c4dc, 0x86a6c4], grass: [0xffffff, 0xcfe4f4], leaf: [0xbfe0f0, 0x9cc8e4, 0xe8f6ff], trunk: 0x6a7f94, crystal: [0x9fe8ff, 0xd0f4ff], sky: [0x3a6aa8, 0xcfe6f8], fog: 0xdcecf8, neb: [0xa0e0ff, 0xffffff], ring: 0xe8f4ff, cloud: 0xffffff, moon: [0xffffff, 0xd8e8ff]},
-  desert: {ground: [0xd9a860, 0xe4b874, 0xc6924c], dirt: 0xa8703a, rock: [0xb07a4a, 0x8f5f38], grass: [0xa8a040, 0xc0b060], leaf: [0x6f8f3a, 0x5a7a30, 0x9aa848], trunk: 0x6a4a2a, crystal: [0x60e0d0, 0xffe080], sky: [0x3a7ac8, 0xf0d8a8], fog: 0xf0d8b0, neb: [0xffd0a0, 0xffffff], ring: 0xf0e0c0, cloud: 0xffffff, moon: [0xfff4e0, 0xe8d8c0]}
+  meadow: {deep: 0x2f6a58, peak: 0xf2f5fa, ground: [0x4f8f3e, 0x6aa84a, 0x3b7134], dirt: 0x7a5c3a, rock: [0x8a8c98, 0x6c6f7d], grass: [0x7cc957, 0x5aa845], leaf: [0x3f9a4a, 0x2f7d3f, 0x7fb84a], trunk: 0x5a3d26, crystal: [0x7fe3ff, 0xa58bff], sky: [0x2b62b8, 0xa8d6f5], fog: 0xb4d4ec, neb: [0xffffff, 0xbfe0ff], ring: 0xdfe8f5, cloud: 0xffffff, moon: [0xf2f0e6, 0xd9d4c6]},
+  dusk: {deep: 0x0d1130, peak: 0x8e96d8, ground: [0x1a2148, 0x232c5c, 0x141a3a], dirt: 0x2c2552, rock: [0x2f3668, 0x242a52], grass: [0x3b4d8f, 0x4a3f8f], leaf: [0x3a3f8a, 0x2c3170, 0x5a4aa0], trunk: 0x1c1838, crystal: [0x9a7aff, 0x5fd0ff], sky: [0x0a0d24, 0x3a2f6a], fog: 0x1c1f44, neb: [0x7a4ad0, 0x3a6ad0], ring: 0x8a86c8, cloud: 0x8a86c8, moon: [0xe8e4ff, 0xb8b0e8]},
+  moon: {deep: 0x55575e, peak: 0xd8dae0, ground: [0x8d8f96, 0x9fa1a8, 0x76787f], dirt: 0x5e6068, rock: [0x6e7079, 0x55575f], grass: [0x9a9ca4, 0x85878f], leaf: [0x7d7f88, 0x6a6c75, 0x92949c], trunk: 0x4a4c53, crystal: [0xcfe8ff, 0xffffff], sky: [0x02030a, 0x1a1c2a], fog: 0x14151f, neb: [0x40508a, 0x8a5070], ring: 0xb8b8c0, cloud: 0x9a9aa4, moon: [0x6aa0ff, 0xffa060]},
+  crystal: {deep: 0x24184a, peak: 0xd8c8ff, ground: [0x3b2a6a, 0x4d3a8a, 0x2c2054], dirt: 0x5a3f8f, rock: [0x5c4a9a, 0x463a7a], grass: [0x8a6aff, 0x5fd0e0], leaf: [0x6a5aff, 0x40c0e0, 0xb070ff], trunk: 0x2c2054, crystal: [0x70f0ff, 0xff7af0, 0xb0a0ff], sky: [0x120a30, 0x6a3fa0], fog: 0x40306a, neb: [0xff60d0, 0x60c0ff], ring: 0xc0a0ff, cloud: 0xd0c0ff, moon: [0xffd0f8, 0xc0f0ff]},
+  lava: {deep: 0xff5a10, peak: 0x5a3a34, ground: [0x2a1a1a, 0x3a2220, 0x1c1212], dirt: 0x6a2a10, rock: [0x3a2a28, 0x2a1e1c], grass: [0xff6a1a, 0x9a3a10], leaf: [0x5a2a1a, 0x3a1c14, 0xff7a2a], trunk: 0x1a1010, crystal: [0xff8a2a, 0xffd04a], sky: [0x1a0606, 0x8a2a10], fog: 0x4a1a10, neb: [0xff4a1a, 0xffa040], ring: 0xff9a5a, cloud: 0x5a4a48, moon: [0xffc080, 0xff7040]},
+  ice: {deep: 0x8fb8dc, peak: 0xffffff, ground: [0xdde8f2, 0xc4d8ea, 0xeef4fa], dirt: 0x9ab8d4, rock: [0xa8c4dc, 0x86a6c4], grass: [0xffffff, 0xcfe4f4], leaf: [0xbfe0f0, 0x9cc8e4, 0xe8f6ff], trunk: 0x6a7f94, crystal: [0x9fe8ff, 0xd0f4ff], sky: [0x3a6aa8, 0xcfe6f8], fog: 0xdcecf8, neb: [0xa0e0ff, 0xffffff], ring: 0xe8f4ff, cloud: 0xffffff, moon: [0xffffff, 0xd8e8ff]},
+  desert: {deep: 0xa86e3a, peak: 0xf4dcb0, ground: [0xd9a860, 0xe4b874, 0xc6924c], dirt: 0xa8703a, rock: [0xb07a4a, 0x8f5f38], grass: [0xa8a040, 0xc0b060], leaf: [0x6f8f3a, 0x5a7a30, 0x9aa848], trunk: 0x6a4a2a, crystal: [0x60e0d0, 0xffe080], sky: [0x3a7ac8, 0xf0d8a8], fog: 0xf0d8b0, neb: [0xffd0a0, 0xffffff], ring: 0xf0e0c0, cloud: 0xffffff, moon: [0xfff4e0, 0xe8d8c0]}
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -212,7 +231,7 @@ class World {
     this.root = new THREE.Group(); this.root.name = 'pb_planet'; scene.add(this.root);   // rolls with Q
     this.sky = new THREE.Group(); this.sky.name = 'pb_sky'; scene.add(this.sky);          // follows the camera
     this.area = 4 * Math.PI * this.R * this.R;
-    this._buildGround(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
+    this._buildTerrain(); this._buildGround(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
     this._buildPillars(); this._buildScenery(); this._place();
   }
   // ---------------------------------------------------------------- materials
@@ -226,10 +245,10 @@ class World {
   // u far enough from the start spot (top, u = +Y at fight start) and from other solids
   freeU(rad, tries) { const clear = this.cfg.planet.start_clear_m / this.R;
     for (let i = 0; i < (tries || 30); i++) { const u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear + rad / this.R) continue;
-      if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; return u; }
+      if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; if (this.steepU(u, rad)) continue; return u; }
     return null; }
   // orient obj so its +Y is u, random spin, base lifted
-  orient(obj, u, lift, spin) { obj.position.copy(u).multiplyScalar(this.R + (lift || 0)); obj.quaternion.setFromUnitVectors(UP, u);
+  orient(obj, u, lift, spin, foot) { obj.position.copy(u).multiplyScalar(this.R + (foot ? this.hBase(u, foot) : this.hU(u)) + (lift || 0)); obj.quaternion.setFromUnitVectors(UP, u);
     if (spin !== 0) obj.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin == null ? this.r(0, Math.PI * 2) : spin)); }
   // planet space u -> spot on the flat sim plane, scene units {x, z} (valid near the anchor)
   flatOf(u) { const v = u.clone().applyQuaternion(this.Q); const th = Math.acos(Math.max(-1, Math.min(1, v.y))), h = Math.hypot(v.x, v.z);
@@ -240,22 +259,91 @@ class World {
     return v.applyQuaternion(this.Q.clone().invert()); }
   // flat direction (dx, dz) at spot u -> planet-space tangent
   tangentAt(u, dx, dz) { const w = new THREE.Vector3(dx, 0, dz).applyQuaternion(this.Q.clone().invert()); w.addScaledVector(u, -w.dot(u)); return w.lengthSq() > 1e-9 ? w.normalize() : null; }
+  /* ---------------------------------------------------------------- terrain: mountains, valleys, layers (Daniel 2026-12-02)
+     Ground height h (m, + up) over the round globe, made of blobs: each mountain = a main peak + 2-3 shoulders, each valley =
+     2-3 sunk blobs in a line, plus small hills / dips. Summed, flattened round the start spot (flat_start_m), then cut into
+     layers (terraces): each layer_m band is a flat ledge for cliff_pct % of it and a cliff face up to the next one.
+     Planet things stand on it (orient), the ground mesh is displaced by it, and the game reads it on the flat sim plane
+     (hFlat: renderer.js VA / V lift everything drawn by it, planet.js walks fighters / shots over it).
+     Feature table: 6 floats each (centre x y z, radius m, height m, sharpness); tp = planet space, ts = turned by Q
+     (scene frame, updated in _place) so the flat-plane lookup needs no quaternion per call. */
+  _buildTerrain() {
+    const T = this.cfg.terrain, P = this.cfg.planet, R = this.R; this.terrOn = false; this.tn = 0;
+    if (!T || !T.enabled || !P.enabled) return;
+    const f = [], rnd = rngOf(this.seed * 7 + 13), r = (a, b) => a + rnd() * (b - a);
+    const randU = () => { const z = r(-1, 1), a = r(0, Math.PI * 2), q = Math.sqrt(1 - z * z); return new THREE.Vector3(Math.cos(a) * q, z, Math.sin(a) * q); };
+    const flat = Math.max(0, T.flat_start_m);
+    const away = (c, d) => { const t = new THREE.Vector3(r(-1, 1), r(-1, 1), r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) t.set(1, 0, 0).addScaledVector(c, -c.x);
+      t.normalize(); return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
+    const spot = rad => { for (let k = 0; k < 40; k++) { const c = randU(); if (Math.acos(Math.min(1, c.y)) * R >= flat + rad * .5) return c; } return null; };
+    const add = (c, rad, H, sh) => { if (f.length < 160 * 6 && rad > .2 && Math.abs(H) > 1e-3) f.push(c.x, c.y, c.z, rad, H, sh); };
+    for (let i = 0; i < Math.round(T.mountains); i++) { const rad = T.mountain_size_m * r(.7, 1.3), H = T.mountain_height_m * r(.65, 1.25), c = spot(rad); if (!c) continue;
+      add(c, rad, H, r(1.05, 1.35)); const n = 2 + (rnd() * 2 | 0);
+      for (let k = 0; k < n; k++) add(away(c, rad * r(.3, .8)), rad * r(.4, .65), H * r(.35, .75), r(1, 1.5)); }
+    for (let i = 0; i < Math.round(T.valleys); i++) { const rad = T.valley_size_m * r(.7, 1.3), H = -T.valley_depth_m * r(.7, 1.2), c = spot(rad); if (!c) continue;
+      const n = 2 + (rnd() * 2 | 0); let prev = c, p = away(c, rad * r(.5, .8)); add(c, rad * r(.6, .9), H * r(.7, 1), 1);   // a line of sunk blobs
+      for (let k = 1; k < n; k++) { add(p, rad * r(.6, .9), H * r(.7, 1), 1); const nx = p.clone().multiplyScalar(2).sub(prev).normalize(); prev = p; p = away(nx, rad * r(0, .25)); } }
+    for (let i = 0; i < Math.round(T.hills); i++) { const rad = r(4, 9), c = spot(rad * .5); if (!c) continue; add(c, rad, T.hill_height_m * r(.6, 1) * (rnd() < .55 ? 1 : -1), 1); }
+    this.tn = f.length / 6; this.tp = new Float32Array(f); this.ts = new Float32Array(f);
+    this.tStep = Math.max(0, T.layer_m); this.tRamp = Math.max(.02, 1 - T.cliff_pct / 100); this.tFlat = flat; this.tBlend = Math.max(6, flat * .6);
+    this.tS = new THREE.Vector3(0, 1, 0); this.tSs = new THREE.Vector3(0, 1, 0);   // the start spot: planet space / scene frame
+    this.tMax = Math.max(1, T.mountain_height_m); this.tMin = Math.max(1, T.valley_depth_m);
+    this.terrOn = this.tn > 0;
+  }
+  // height (m) at unit vector n (nx, ny, nz) with table t (tp or ts) and start spot s
+  _th(nx, ny, nz, t, s) {
+    const R = this.R; let h = 0;
+    for (let j = 0, n = this.tn * 6; j < n; j += 6) { const dx = nx - t[j], dy = ny - t[j + 1], dz = nz - t[j + 2], rad = t[j + 3];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) * R; if (d >= rad) continue; const k = 1 - d / rad, e = k * k * (3 - 2 * k);
+      h += t[j + 4] * (t[j + 5] === 1 ? e : Math.pow(e, t[j + 5])); }
+    if (this.tFlat > 0 || this.tBlend > 0) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, a = this.tFlat, b = a + this.tBlend;
+      const q = Math.max(0, Math.min(1, (sd - a) / (b - a))); h *= q * q * (3 - 2 * q); }
+    const st = this.tStep; if (st > 0) { const q = h / st, fl = Math.floor(q), x = Math.max(0, Math.min(1, (q - fl - (1 - this.tRamp)) / this.tRamp)); h = (fl + x * x * (3 - 2 * x)) * st; }
+    return h; }
+  // planet-space unit vector u -> ground height (m)
+  hU(u) { if (!this.terrOn) return 0; const l = Math.hypot(u.x, u.y, u.z) || 1; return this._th(u.x / l, u.y / l, u.z / l, this.tp, this.tS); }
+  // flat sim-plane spot (scene units x, z) -> ground height (m) there right now
+  hFlat(x, z) { if (!this.terrOn) return 0; const dx = x - this.A.x, dz = z - this.A.z, d = Math.hypot(dx, dz), th = d / this.R;
+    if (d < 1e-6) return this._th(0, 1, 0, this.ts, this.tSs); const s = Math.sin(th) / d; return this._th(dx * s, Math.cos(th), dz * s, this.ts, this.tSs); }
+  // n points on a ring of radius r (m) round u
+  _ring(u, r, n) { const t1 = new THREE.Vector3(Math.abs(u.y) < .9 ? 0 : 1, Math.abs(u.y) < .9 ? 1 : 0, 0).cross(u).normalize(), t2 = new THREE.Vector3().crossVectors(u, t1), out = [];
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; out.push(u.clone().addScaledVector(t1, Math.cos(a) * r / this.R).addScaledVector(t2, Math.sin(a) * r / this.R).normalize()); }
+    return out; }
+  // the lowest ground under a footprint of radius r round u (things stand on it without hanging off a ledge)
+  hBase(u, r) { if (!this.terrOn) return 0; let h = this.hU(u); for (const q of this._ring(u, Math.max(.3, r * .8), 6)) h = Math.min(h, this.hU(q)); return h; }
+  // ground too uneven under a footprint of radius r (placement skips it)
+  steepU(u, r) { if (!this.terrOn) return false; const h = this.hU(u), lim = Math.max(.6, r * .35); return this._ring(u, Math.max(.6, r), 6).some(q => Math.abs(this.hU(q) - h) > lim); }
+  _tScene() { if (!this.terrOn) return; const q = this.Q, v = new THREE.Vector3(), a = this.tp, b = this.ts;
+    for (let j = 0, n = this.tn * 6; j < n; j += 6) { v.set(a[j], a[j + 1], a[j + 2]).applyQuaternion(q); b[j] = v.x; b[j + 1] = v.y; b[j + 2] = v.z; }
+    this.tSs.copy(this.tS).applyQuaternion(q); }
   // ---------------------------------------------------------------- anchor + roll
   setAnchor(x, z, snap, dt) {
     const k = snap ? 1 : 1 - Math.exp(-this.cfg.planet.roll_ease * (dt || 0.016));
     const nx = this.A.x + (x - this.A.x) * k, nz = this.A.z + (z - this.A.z) * k; const dx = nx - this.A.x, dz = nz - this.A.z, d = Math.hypot(dx, dz);
     if (d > 1e-7) { const axis = new THREE.Vector3(-dz / d, 0, dx / d); this.Q.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, d / this.R)).normalize(); }
     this.A.set(nx, 0, nz); this._place(); }
-  _place() { this.root.position.set(this.A.x, -this.R, this.A.z); this.root.quaternion.copy(this.Q);
+  _place() { this._tScene(); this.root.position.set(this.A.x, -this.R, this.A.z); this.root.quaternion.copy(this.Q);
     BEND.x = this.A.x; BEND.z = this.A.z; BEND.w = this.studio ? 0 : this.R; }
   // ---------------------------------------------------------------- ground
   _buildGround() {
-    const P = this.cfg.planet, pal = this.pal, R = this.R;
-    const det = Math.max(6, Math.min(60, Math.round(1.05 * R / 2.2) - 1));
+    const P = this.cfg.planet, T = this.cfg.terrain, pal = this.pal, R = this.R, tOn = this.terrOn;
+    // finer with terrain (~0.8 m edges) so the layer cliffs read as cliffs
+    const det = tOn ? Math.max(6, Math.min(90, Math.round(1.1 * R / .8) - 1)) : Math.max(6, Math.min(60, Math.round(1.05 * R / 2.2) - 1));
     const g = new THREE.IcosahedronGeometry(R, det); this.geos.push(g);
     const pos = g.attributes.position, col = []; const c0 = new THREE.Color(pal.ground[0]), c1 = new THREE.Color(pal.ground[1]), c2 = new THREE.Color(pal.ground[2]), cd = new THREE.Color(pal.dirt);
     const K = []; for (let i = 0; i < 5; i++) K.push([this.randU().multiplyScalar(this.r(1.5, 5)), this.r(0, 6.28)]);
     const pt = P.patches / 100; const tmp = new THREE.Color(), v = new THREE.Vector3();
+    // terrain: push every vertex out by the ground height (shared corners are worked out once)
+    const hv = new Float32Array(pos.count);
+    if (tOn) { const seen = new Map();
+      for (let i = 0; i < pos.count; i++) { v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).normalize(); const key = Math.round(v.x * 4e4) + ',' + Math.round(v.y * 4e4) + ',' + Math.round(v.z * 4e4);
+        let h = seen.get(key); if (h === undefined) { h = this.hU(v); seen.set(key, h); } hv[i] = h; pos.setXYZ(i, v.x * (R + h), v.y * (R + h), v.z * (R + h)); } }
+    // layer colours (Daniel 2026-12-02): deep valley floors, rocky heights, pale peaks, a light / dark band per layer and
+    // striped rock on the cliff faces between layers
+    const strata = tOn && T.strata, st = this.tStep || 1, cliffCos = Math.cos((T ? T.max_slope_deg : 50) * Math.PI / 180);
+    const deep = new THREE.Color(pal.deep || pal.ground[2]), peak = new THREE.Color(pal.peak || pal.rock[0]), rk0 = new THREE.Color(pal.rock[0]), rk1 = new THREE.Color(pal.rock[1]);
+    const rockBands = [cd.clone().multiplyScalar(.9), rk0.clone().multiplyScalar(.85), rk1.clone().multiplyScalar(.8), cd.clone().lerp(rk0, .5).multiplyScalar(.75)];
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nrm = new THREE.Vector3(), pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3();
     // per face (non-indexed): one colour per triangle -> faceted toon patches
     for (let i = 0; i < pos.count; i += 3) {
       v.set((pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3, (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3).normalize();
@@ -263,10 +351,21 @@ class World {
       const j = (Math.sin(i * 12.9898) * 43758.5453) % 1;   // a little per-face jitter
       tmp.copy(c0).lerp(n > 0 ? c1 : c2, Math.min(1, Math.abs(n) * 2.2 * pt));
       if (n > 0.55 && pt > 0) tmp.lerp(cd, Math.min(1, (n - 0.55) * 3 * pt));
+      if (strata) { const hf = (hv[i] + hv[i + 1] + hv[i + 2]) / 3;
+        pa.fromBufferAttribute(pos, i); pb.fromBufferAttribute(pos, i + 1); pc.fromBufferAttribute(pos, i + 2);
+        nrm.crossVectors(e1.subVectors(pb, pa), e2.subVectors(pc, pa)).normalize();
+        if (Math.abs(nrm.dot(v)) < cliffCos && Math.max(hv[i], hv[i + 1], hv[i + 2]) - Math.min(hv[i], hv[i + 1], hv[i + 2]) > .15) {   // a cliff face: striped rock
+          const b = Math.floor(hf / (st * .34)); tmp.copy(rockBands[((b % 4) + 4) % 4]);
+          if (this.lookName === 'lava' && hf < 0) tmp.lerp(deep, .35); }
+        else { const t = hf >= 0 ? hf / this.tMax : hf / this.tMin, b = Math.round(hf / st);
+          if (t > 0) { tmp.lerp(rk0, Math.min(.7, t * .85)); if (t > .7) tmp.lerp(peak, Math.min(1, (t - .7) / .3)); }
+          else if (t < 0) tmp.lerp(deep, Math.min(.85, -t * 1.05));
+          if (b) tmp.offsetHSL(0, 0, (b % 2 ? -.035 : .03)); } }
       tmp.offsetHSL(0, 0, (j - 0.5) * 0.03);
       for (let q = 0; q < 3; q++) col.push(tmp.r, tmp.g, tmp.b);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (tOn) { g.computeVertexNormals(); g.computeBoundingSphere(); }
     const m = new THREE.Mesh(g, nb(new THREE.MeshToonMaterial({vertexColors: true, gradientMap: this.grad})));
     const ink = new THREE.Mesh(g, this.inkMat); ink.scale.setScalar(1.0015); m.add(ink);
     m.renderOrder = -8;   // before the crater masks (-7) and bowls (-6): see _bowl
@@ -334,6 +433,7 @@ class World {
       const mat = k === 'crystals' ? nb(new THREE.MeshBasicMaterial({color: 0xffffff})) : nb(new THREE.MeshToonMaterial({color: 0xffffff, gradientMap: this.grad}));
       const im = new THREE.InstancedMesh(geo, mat, k === 'grass' ? n * 3 : n); let j = 0; const us = new Float32Array(im.count * 3);
       for (let i = 0; i < n; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
+        if (this.terrOn && this.steepU(u, .4)) continue;   // nothing sticks out of a cliff face
         const blades = k === 'grass' ? 3 : 1;
         for (let b = 0; b < blades; b++) { us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; this.orient(o, u, lift, null); if (k === 'grass') { o.translateX((b - 1) * .1 * s); o.rotateZ((b - 1) * .3); o.scale.setScalar(this.r(.7, 1.3)); }
           else if (k === 'stones') { o.scale.set(this.r(.6, 1.6), this.r(.4, .9), this.r(.6, 1.6)); }
@@ -397,7 +497,7 @@ class World {
     const L = this.cfg.landmarks; if (!L.enabled || !L.count || !L.kinds.length) return; const s = L.size_pct / 100, pal = this.pal;
     for (let i = 0; i < L.count; i++) { const kind = this.pick(L.kinds); const u = this.freeU(6 * s, 60); if (!u) continue;
       const g = new THREE.Group(); const rock = this.toon(pal.rock[0]), rock2 = this.toon(pal.rock[1]); let cols = [];
-      const spin = this.r(0, Math.PI * 2); this.orient(g, u, 0, spin);
+      const spin = this.r(0, Math.PI * 2); this.orient(g, u, 0, spin, 3 * s);
       const colAt = (lx, lz, r, h) => { const p = new THREE.Vector3(lx, 0, lz).applyQuaternion(g.quaternion).add(g.position).normalize(); return {u: p, r, h}; };
       if (kind === 'arch') { const h = this.r(7, 10) * s, sp = this.r(4, 6) * s;
         for (const x of [-sp, sp]) { const leg = this.inked(new THREE.BoxGeometry(1.4 * s, h, 1.4 * s), rock); leg.position.set(x, h / 2, 0); g.add(leg); cols.push(colAt(x, 0, .9 * s, h)); }
@@ -427,7 +527,7 @@ class World {
   _buildPillars() {
     const P = this.cfg.pillars; if (!P.enabled) return; const s = P.size_pct / 100; const n = Math.min(400, Math.round(P.density * this.area / 1000));
     for (let i = 0; i < n; i++) { const stack = this.rnd() * 100 < P.multi_chance; const pm = this._pillarMesh(s, stack); const u = this.freeU(pm.r); if (!u) continue;
-      this.orient(pm.g, u, -.1); this._addItem('pillar', 'pillars', u, pm.g, [{r: pm.r, h: pm.h}], {hp: P.hp, maxHp: P.hp, color: this.pal.rock[0], height: pm.h, parts: pm.parts}); }
+      this.orient(pm.g, u, -.1, undefined, pm.r); this._addItem('pillar', 'pillars', u, pm.g, [{r: pm.r, h: pm.h}], {hp: P.hp, maxHp: P.hp, color: this.pal.rock[0], height: pm.h, parts: pm.parts}); }
   }
   _treeMesh(kind, s) { const pal = this.pal, g = new THREE.Group(); const trunk = this.toon(pal.trunk); let h;
     if (kind === 'pine') { h = this.r(4, 7) * s; const t = this.inked(new THREE.CylinderGeometry(.18 * s, .28 * s, h * .4, 6), trunk); t.position.y = h * .2; g.add(t);
@@ -439,7 +539,7 @@ class World {
     return {g, h, r: .45 * s}; }
   _buildScenery() {
     const S = this.cfg.scenery; if (!S.enabled) return; const s = S.size_pct / 100, per = this.area / 1000, pal = this.pal;
-    const add = (kind, n, make) => { for (let i = 0; i < Math.min(500, Math.round(n * per)); i++) { const m = make(); const u = this.freeU(m.r + .5); if (!u) continue; this.orient(m.g, u, -.05);
+    const add = (kind, n, make) => { for (let i = 0; i < Math.min(500, Math.round(n * per)); i++) { const m = make(); const u = this.freeU(m.r + .5); if (!u) continue; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem(kind, 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h}); } };
     const tree = () => { const k = this.pick(S.tree_kinds); const m = this._treeMesh(k, s); m.col = pal.leaf[0]; return m; };
     if (S.tree_kinds.length && S.forest) this._buildGroves(S, tree);
@@ -466,8 +566,8 @@ class World {
       let u = null; for (let k = 0; k < 14 && !u; k++) { const d = rad * Math.sqrt(this.rnd()) * (this.rnd() < .7 ? 1 : this.r(.3, .7)); const q = near(c, d); if (!q) continue;
         if (Math.acos(Math.min(1, q.y)) < clear + (m.r + .5) / R) continue;
         if (placed.some(p => p.u.angleTo(q) * R < p.r + m.r + S.grove_gap_m)) continue;
-        if (this.solids.some(s => s.item.kind !== 'tree' && s.u.angleTo(q) * R < s.r + m.r + .6)) continue; u = q; }
-      if (!u) continue; placed.push({u, r: m.r}); made++; this.orient(m.g, u, -.05);
+        if (this.solids.some(s => s.item.kind !== 'tree' && s.u.angleTo(q) * R < s.r + m.r + .6)) continue; if (this.steepU(q, m.r + .3)) continue; u = q; }
+      if (!u) continue; placed.push({u, r: m.r}); made++; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem('tree', 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h, grove: true}); } }
   }
   // ---------------------------------------------------------------- hits on items
@@ -486,7 +586,7 @@ class World {
     if (this.onBreak) { try { this.onBreak(it, dir, power); } catch (e) { console.error(e); } }   // the game's camera (destruction shot)
     it.regrowAt = C && C.regrow_s > 0 ? this.time + C.regrow_s : 0;
     // debris: chunks of the item fly off (planet gravity pulls them back), dust
-    const n = it.kind === 'pillar' ? 12 : it.kind === 'tree' ? 8 : 7; const base = it.u.clone().multiplyScalar(this.R);
+    const n = it.kind === 'pillar' ? 12 : it.kind === 'tree' ? 8 : 7; const base = it.u.clone().multiplyScalar(this.R + this.hU(it.u));
     const col = it.kind === 'tree' ? [this.pal.trunk, it.color] : [it.color, this.pal.rock[1]];
     for (let i = 0; i < n; i++) { const sz = this.r(.2, .55) * (it.kind === 'pillar' ? 1.4 : 1); const geo = new THREE.DodecahedronGeometry(sz, 0); this.geos.push(geo);
       const m = this.inked(geo, it.kind === 'crystal' ? this.basic(it.color) : this.toon(col[i % 2]));
@@ -496,7 +596,7 @@ class World {
       this.debris.push({m, v, life: this.r(1.4, 2.4), t: 0, spin: new THREE.Vector3(this.r(-8, 8), this.r(-8, 8), this.r(-8, 8)), sz}); }
     for (let i = 0; i < 6; i++) this._puff(it.u, this.r(.2, it.height * .7), this.pal.fog || 0xaaaaaa); }
   _puff(u, h, col) { const g = new THREE.IcosahedronGeometry(this.r(.5, 1), 0); this.geos.push(g); const m = new THREE.Mesh(g, nb(this.basic(col, {transparent: true, opacity: .45, depthWrite: false}).clone()));
-    m.position.copy(u).multiplyScalar(this.R + h); this.root.add(m); const t = new THREE.Vector3(this.r(-1, 1), this.r(-1, 1), this.r(-1, 1)); t.addScaledVector(u, -t.dot(u));
+    m.position.copy(u).multiplyScalar(this.R + this.hU(u) + h); this.root.add(m); const t = new THREE.Vector3(this.r(-1, 1), this.r(-1, 1), this.r(-1, 1)); t.addScaledVector(u, -t.dot(u));
     this.debris.push({m, v: t.multiplyScalar(this.r(1, 3)).addScaledVector(u, this.r(.5, 2)), life: this.r(.6, 1.1), t: 0, puff: true}); }
   // blast at planet spot u: radius m, damage. Returns how many items it broke.
   blastU(u, radius, dmg) { let n = 0; for (const it of this.items) { if (it.dead || !it.breakable) continue; const d = it.u.angleTo(u) * this.R; if (d > radius + 1) continue;
@@ -529,7 +629,10 @@ class World {
     const g = new THREE.Group(); this.orient(g, u, 0, dir ? 0 : null);
     if (dir) { const local = dir.clone().applyQuaternion(g.quaternion.clone().invert()); g.rotateY(Math.atan2(-local.z, local.x)); }
     const R = this.R, crater = kind === 'crater';
-    const gy = (x, z) => Math.sqrt(Math.max(0, R * R - x * x - z * z)) - R;   // the sphere's surface in the bowl's frame
+    const sph = (x, z) => Math.sqrt(Math.max(0, R * R - x * x - z * z)) - R;   // the sphere's surface in the bowl's frame
+    // + the terrain under that spot, measured from the ground at the middle (where the group stands)
+    const hc = this.terrOn ? this.hU(u) : 0, gq = g.quaternion.clone(), gc = u.clone().normalize().multiplyScalar(R), tv = new THREE.Vector3();
+    const gy = this.terrOn ? (x, z) => { const y = sph(x, z); tv.set(x, y, z).applyQuaternion(gq).add(gc); return y + this.hU(tv) - hc; } : sph;
     const across = (a, b, n) => { const o = []; for (let i = 0; i <= n; i++) o.push(a + (b - a) * i / n); return o; };
     const own = {geos: [], mats: []}, fadeGeos = [], M = this._digMats();
     const dirt = new THREE.Color(this.pal.dirt), floor = dirt.clone().multiplyScalar(.42), ink = new THREE.Color(0x0c0a10), burnt = new THREE.Color(0x1c130d);
@@ -612,7 +715,7 @@ class World {
     return mk; }
   // dirt kicked up at u: n small rocks thrown (along dir when given, else all round) + a puff of dust; power ~ m/s
   kick(u, dir, n, power) { n = Math.round(n) || 0; if (n <= 0) return;
-    const base = u.clone().multiplyScalar(this.R + .1), col = [this.pal.dirt, this.pal.rock[1]];
+    const base = u.clone().multiplyScalar(this.R + this.hU(u) + .1), col = [this.pal.dirt, this.pal.rock[1]];
     for (let i = 0; i < n; i++) { const sz = this.r(.07, .2) * Math.min(2, (power || 8) / 10 + .5), geo = new THREE.DodecahedronGeometry(sz, 0); this.geos.push(geo);
       const m = this.inked(geo, this.toon(col[i % 2])); m.position.copy(base); this.root.add(m);
       const t = new THREE.Vector3(this.r(-1, 1), this.r(-1, 1), this.r(-1, 1)); t.addScaledVector(u, -t.dot(u)); if (t.lengthSq() > 1e-9) t.normalize();
@@ -632,7 +735,7 @@ class World {
     for (let i = this.debris.length - 1; i >= 0; i--) { const d = this.debris[i]; d.t += dt; const p = d.m.position; const len = p.length();
       if (d.puff) { p.addScaledVector(d.v, dt); d.m.scale.setScalar(1 + d.t * 2); d.m.material.opacity = .45 * (1 - d.t / d.life); }
       else { d.v.addScaledVector(p, -g * dt / len); p.addScaledVector(d.v, dt); d.m.rotation.x += d.spin.x * dt; d.m.rotation.y += d.spin.y * dt;
-        const L = p.length(); if (L < this.R + d.sz * .5) { p.multiplyScalar((this.R + d.sz * .5) / L); const n = p.clone().normalize(); const vn = d.v.dot(n); if (vn < 0) d.v.addScaledVector(n, -vn * 1.35); d.v.multiplyScalar(.6); d.spin.multiplyScalar(.6); }
+        const L = p.length(), gr = this.R + (this.terrOn ? this.hU(p) : 0) + d.sz * .5; if (L < gr) { p.multiplyScalar(gr / L); const n = p.clone().normalize(); const vn = d.v.dot(n); if (vn < 0) d.v.addScaledVector(n, -vn * 1.35); d.v.multiplyScalar(.6); d.spin.multiplyScalar(.6); }
         if (d.t > d.life - .4) d.m.scale.setScalar(Math.max(.01, (d.life - d.t) / .4)); }
       if (d.t >= d.life) { this.root.remove(d.m); if (d.puff) d.m.material.dispose(); this.debris.splice(i, 1); } }
     for (const it of this.items) {

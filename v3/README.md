@@ -1184,6 +1184,25 @@ the game builds.
   numbers; also used on the flat arena), Sky (stars, nebula, moons, ring chance / width), Atmosphere (haze + distance,
   clouds, cloud height / speed, dust motes), Ground cover (grass, stones, small crystals per 1,000 m², size), Landmarks
   (count, kinds: arch / ruined wall / giant crystal / monolith / rock spire, size, solid).
+- **Mountains & valleys** (Daniel 2026-12-02, section `terrain`, on by default, needs the planet): real ground height built
+  from stacked **layers** (terraces). `world3d.js _buildTerrain` lays blobs over the globe from the seed: `mountains` (a main
+  peak + 2-3 shoulders, `mountain_height_m` x 65-125 %, `mountain_size_m`), `valleys` (a line of 2-3 sunk blobs,
+  `valley_depth_m`, `valley_size_m`) and `hills` (small bumps / dips, `hill_height_m`); summed, flattened round the start
+  (`flat_start_m`: the fight starts on level ground), then cut into `layer_m` bands, each a flat ledge for `cliff_pct` % of
+  it and a cliff face up to the next (`_th`; 0 = smooth slopes). The ground mesh is finer (~0.8 m) and pushed out by it;
+  `strata` colours each layer (deep valley floors `PAL.deep`, rocky heights, pale peaks `PAL.peak`, a light / dark band per
+  layer, striped rock on cliff faces). Everything planet-fixed stands on it (`orient`, lowest ground under its footprint
+  `hBase`; placement skips uneven spots `steepU`; craters / trenches follow it, debris lands on it).
+  - **In the fight**: sim heights stay over the LOCAL ground (`f.z` 0 = standing). `renderer.js V / VA` add the ground
+    height `gH` (planet.js `terrHook` -> `world.hFlat`), so fighters, FX anchors (`groundY` too), shots, dust, labels and
+    the camera framing stand on the terrain. `planet.js planetTerrain` (each tick, before solids): a slope up to
+    `max_slope_deg` is walked; stepping off a ledge leaves you that high over the ground below (you fall); a cliff higher
+    than `step_up_m` blocks when `cliffs_block` (`terrBlock`: slide along it, speed into it removed, a throw > 700 px/s =
+    CLIFF SPLAT if `cliff_splat`, the AI jumps up a ledge it can reach); snaps / leaps / move3d / blinks keep their own
+    height. Shots keep their TRUE height (`planetShot`: level over a valley, stopped by a mountain side when
+    `block_shots`); `combat.js` aims shots by true height. FX ground marks read heights over the ground under them.
+  - **Camera**: `planetCam` keeps the camera above the ground and eases it up until the line to the fight clears the
+    terrain between.
 - **Destructibles** (each type on / off, each with its own regrow time; 0 = stays broken until the next fight):
   - *Pillars & boulders*: block bodies and shots; break on a single hit / shot / blast of at least `break_damage`, or a
     thrown fighter at least `break_speed` fast (smashes through, keeps 70 % speed); weaker hits chip `chip_pct` %; a thrown

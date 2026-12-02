@@ -942,3 +942,22 @@ merge it.
 - Checked: planner numbers in Node; Studio headless (hooded_blades attack_normal, Sky dashes preset: 2 step cards,
   body at y 5 -> 2.6 m over 40 ticks, no page errors). Not checked in the game on Windows yet.
 - Note: a "landing animation" is the action's own frames: line the fall up with them (or Fit steps + To frame).
+
+## Mountains & valleys: layered ground (2026-12-02)
+
+- Daniel: "update the world studio 3d planet field to have different layers of the ground, with there being large
+  mountains or deep valleys". His picks: **real ground** (fighters walk on it), **stepped terraces / strata** look,
+  **cliffs block, slopes walk** (AI jumps up, thrown = CLIFF SPLAT), **flat start, features random elsewhere**.
+- Done: World Studio 3D section "Mountains & valleys" (`terrain`, 18 settings), `world3d.js` terrain engine (`_buildTerrain`
+  / `_th` / `hU` / `hFlat` / `hBase` / `steepU`, displaced + strata-coloured ground, everything stands on it), `renderer.js`
+  V / VA lift by `gH`, `planet.js planetTerrain` / `terrBlock` / shot true height / FX heights / camera clearance,
+  `combat.js` shot aim by true height, `anim.js` shadow, `fxlive.js` groundY. README "The little planet" (Mountains &
+  valleys).
+- Checked headless (Playwright + SwiftShader): game + studio load with no errors; Watch fights started at the foot of a
+  22 m mountain climb it (cliff blocks + AI jumps seen), fighters always stand on the terrain; studio preview shows the
+  terraced mountains and valleys. Planet rebuild ~0.4-0.6 s with terrain (was ~0.15 s).
+- Not done / known: melee reach still compares heights over each fighter's own ground (fine within a layer or two);
+  ground never dithers out like items (the camera rises over it instead); the AI does not path round mountains (it
+  slides along cliffs and jumps up what it can reach).
+- **Next:** Daniel's verdict in game + studio (sizes, layer height, how often the camera ends up overhead).
+
