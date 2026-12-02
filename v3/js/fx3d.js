@@ -733,7 +733,30 @@ Runner.prototype.blade3Orphans = function () {
    more. Both off (0 / false) = once per run, as before. */
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
-  hits: false, damage: 6, knockback: 6, kb_dir: 'swing', rehit_ms: 0, rehit_stroke: false};
+  hits: false, damage: 6, knockback: 6, kb_dir: 'swing', rehit_ms: 0, rehit_stroke: false, hide_orig: false};
+/* Copies (Daniel 2026-12-02: "multiple of the same slash fx at the same time, scaled up or down on all axes and
+   measurements, repositioned to play out at set locations while still matching the original's movement"). swing3d.copies
+   = list; each copy replays every sample of the original stroke, moved and reshaped:
+   from fighter = offset right / up / forward of the fighter (x_m, y_m, z_m, turns with it); target = the swing replayed
+   with the fighter's body centre put on the target (+ the same offsets); slash = offset along the blade (x) / off the
+   swing plane (y) / ahead along the swing (z), so it runs beside the original. Scaled about the weapon's grip (the
+   hand): size_pct x sx / sy / sz_pct (right / up / forward of the fighter), width_pct = the band's width, length_pct = how
+   long it hangs (trail_ms); turned about the grip by yaw / pitch / roll (deg). delay_ms = plays that long after the
+   original. color '' = the original's colour, alpha_pct -1 = the original's, glow same / on / off. hits same (= the
+   original's hits + damage) / own (own damage / knockback) / off; each copy is its own hitbox (once per enemy per run,
+   the original's re-hit rules). swing3d.hide_orig = only the copies show (the hidden original neither draws nor hits). */
+const SWING_COPY_DEFAULTS = {on: true, from: 'fighter', x_m: 0, y_m: 0, z_m: 1, size_pct: 100, sx_pct: 100, sy_pct: 100, sz_pct: 100,
+  width_pct: 100, length_pct: 100, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, delay_ms: 0, color: '', alpha_pct: -1, glow: 'same',
+  hits: 'same', damage: 6, knockback: 6};
+const SWING_FROM = ['fighter', 'target', 'slash'], SWING_TRI = ['same', 'on', 'off'], SWING_CHITS = ['same', 'own', 'off'];
+function swingCopyCfg(s) {
+  s = s || {}; const c = {};
+  for (const k in SWING_COPY_DEFAULTS) { const d = SWING_COPY_DEFAULTS[k], v = s[k] === undefined ? d : s[k]; c[k] = typeof d === 'number' ? num(v, d) : v; }
+  c.on = c.on !== false; if (SWING_FROM.indexOf(c.from) < 0) c.from = 'fighter'; if (SWING_TRI.indexOf(c.glow) < 0) c.glow = 'same'; if (SWING_CHITS.indexOf(c.hits) < 0) c.hits = 'same';
+  c.color = typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '';
+  c.delay_ms = Math.max(0, c.delay_ms); c.length_pct = Math.max(1, c.length_pct); c.width_pct = Math.max(0, c.width_pct);
+  return c;
+}
 const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick = a blink, not a swing
 const SWING_HANDS = ['R', 'L', 'both'], SWING_KB = ['swing', 'line', 'facing', 'auto'];
 function swingCfg(s) {
@@ -743,7 +766,8 @@ function swingCfg(s) {
   if (SWING_HANDS.indexOf(c.hand) < 0) c.hand = 'R'; if (SWING_KB.indexOf(c.kb_dir) < 0) c.kb_dir = 'swing';
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
   c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
-  c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms);
+  c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms); c.hide_orig = !!c.hide_orig;
+  c.copies = Array.isArray(s.copies) ? s.copies.map(swingCopyCfg) : [];
   return c;
 }
 const _sw1 = new THREE.Vector3(), _sw2 = new THREE.Vector3(), _sw3 = new THREE.Vector3(), _swq = new THREE.Quaternion(), _sws = new THREE.Vector3();
@@ -770,60 +794,101 @@ Runner.prototype.weaponSeg = function (side, out) {
   b.updateWorldMatrix(true, false); t.updateWorldMatrix(true, false);
   b.getWorldPosition(out.H); t.getWorldPosition(_sw1); out.D.copy(_sw1).sub(out.H); out.L = out.D.length(); if (out.L < 0.05) return null; out.D.divideScalar(out.L); return out;
 };
-// a sample's edge band (outer, inner) at width factor k
+// a sample's edge band (outer, inner) at width factor k; a copy's sample (q.M) is then moved / reshaped about its grip
 function swingBand(c, q, k, O, I) {
   O.copy(q.H).addScaledVector(q.D, q.L * c.along_pct / 100 + c.out_m).addScaledVector(q.N, c.side_m);
-  return I.copy(O).addScaledVector(q.D, -q.w * k);
+  I.copy(O).addScaledVector(q.D, -q.w * k);
+  if (q.M) { O.sub(q.H).applyMatrix3(q.M).add(q.H2); I.sub(q.H).applyMatrix3(q.M).add(q.H2); }
+  return I;
+}
+const _swE = new THREE.Euler(), _swR = new THREE.Matrix4(), _swB = new THREE.Matrix4(), _swS3 = new THREE.Matrix4();
+const _swF = new THREE.Vector3(), _swRt = new THREE.Vector3(), _swUp = new THREE.Vector3(0, 1, 0), _swO = new THREE.Vector3();
+// a copy of one original sample q (cc = the copy's settings): grip moved by its offset, the rest scaled / turned about it
+function swingCopySample(q, cc, ctx, now) {
+  const F = _swF.copy(ctx.facing || _swF.set(0, 0, 1)).setY(0); if (F.lengthSq() < 1e-8) F.set(0, 0, 1); F.normalize();
+  const Rt = _swRt.crossVectors(_swUp, F).normalize();   // the fighter's right (the lane's L is its left)
+  _swB.makeBasis(Rt, _swUp, F);
+  const k = cc.size_pct / 100;
+  _swE.set(cc.pitch_deg * D, cc.yaw_deg * D, cc.roll_deg * D, 'YXZ'); _swR.makeRotationFromEuler(_swE);
+  _swS3.makeScale(k * cc.sx_pct / 100, k * cc.sy_pct / 100, k * cc.sz_pct / 100);
+  const W = new THREE.Matrix4().copy(_swB).multiply(_swR).multiply(_swS3).multiply(_swM.copy(_swB).transpose());
+  const H2 = q.H.clone();
+  if (cc.from === 'slash') {
+    const Sd = _swO.crossVectors(q.N, q.D); if (Sd.lengthSq() > 1e-10) Sd.normalize();
+    H2.addScaledVector(q.D, cc.x_m).addScaledVector(q.N, cc.y_m).addScaledVector(Sd, cc.z_m);
+  } else {
+    if (cc.from === 'target' && ctx.target && ctx.target.centre) H2.sub(ctx.centre).add(ctx.target.centre);
+    H2.addScaledVector(Rt, cc.x_m).addScaledVector(_swUp, cc.y_m).addScaledVector(F, cc.z_m);
+  }
+  const M = new THREE.Matrix3().setFromMatrix4(W);
+  return {t: q.t + cc.delay_ms, H: q.H, D: q.D, L: q.L, w: q.w * cc.width_pct / 100, N: q.N, H2, M,
+    V: q.V ? q.V.clone().applyMatrix3(M).normalize() : null};
 }
 Runner.prototype.swingStep = function (ctx) {
   const EB = G.EBLADE3D; if (!EB || !EB.SwingStroke) return;
   const TK = FXK.TICK_MS, now = (this.swT += TK), a = ctx.action;
   const as = a && this.o.fx && this.o.fx.action_settings ? this.o.fx.action_settings[a.name] : null;
   const c = as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null;
-  if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); }   // a new run of the action: everyone can be hit again (ref -> {t, k} = last hit time / stroke)
+  if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); }   // a new run of the action: everyone can be hit again (hitbox -> ref -> {t, k} = last hit time / stroke)
   const fr = num(ctx.frame, 0), live = !!c && !a.freeze && fr >= c.start_frame && (c.end_frame < 0 || fr <= c.end_frame);
+  const endStroke = st => { if (st.cur) { st.cur.open = false; (st.cur.cps || []).forEach(k => { k.open = false; }); } st.cur = null; };
+  const newMesh = () => { const m = this.swPool.pop() || new EB.SwingStroke(this.o.scene); m.setVisible(!!this.ctx); return m; };
   for (const side of ['R', 'L']) {
     const st = this.swS[side] || (this.swS[side] = {cur: null, prev: null, seg: {H: new THREE.Vector3(), D: new THREE.Vector3(), L: 0}});
     const seg = live && !ctx.gone && (c.hand === 'both' || c.hand === side) ? this.weaponSeg(side, st.seg) : null;
-    if (!seg) { if (st.cur) st.cur.open = false; st.cur = null; st.prev = null; continue; }
+    if (!seg) { endStroke(st); st.prev = null; continue; }
     const tip = _sw2.copy(seg.H).addScaledVector(seg.D, seg.L);
     const P = st.prev; st.prev = {H: seg.H.clone(), D: seg.D.clone(), L: seg.L, T: tip.clone(), C: ctx.centre.clone()};
     if (!P) continue;
     // a blink / teleport / snap (the hand jumps): the stroke ends there, never an arc across the map
-    if (P.H.distanceTo(seg.H) > SWING_JUMP_M) { if (st.cur) st.cur.open = false; st.cur = null; continue; }
+    if (P.H.distanceTo(seg.H) > SWING_JUMP_M) { endStroke(st); continue; }
     // swing speed = the tip's speed relative to the body (a dash or knockback alone never thickens it)
     const vel = _sw3.copy(tip).sub(P.T).sub(_sw1.copy(ctx.centre).sub(P.C)), v = vel.length() / (TK / 1000);
-    if (v < c.min_speed) { if (st.cur) st.cur.open = false; st.cur = null; continue; }   // too slow: this stroke ends
+    if (v < c.min_speed) { endStroke(st); continue; }   // too slow: this stroke ends
     const q01 = c.spd_max > c.spd_min ? Math.max(0, Math.min(1, (v - c.spd_min) / (c.spd_max - c.spd_min))) : v >= c.spd_max ? 1 : 0;
     const w = Math.max(0, c.w_min_m + (c.w_max_m - c.w_min_m) * q01 * q01 * (3 - 2 * q01));
     const N = new THREE.Vector3().crossVectors(seg.D, vel); if (N.lengthSq() < 1e-10) N.set(0, 1, 0); N.normalize();
+    const V = vel.lengthSq() > 1e-10 ? vel.clone().normalize() : null;
     const add = [];
     if (!st.cur) {   // a new stroke starts at where the blade was last tick
-      st.cur = {id: (this.swId = (this.swId || 0) + 1), s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: this.swPool.pop() || new EB.SwingStroke(this.o.scene)}; st.cur.mesh.setVisible(!!this.ctx); this.swStrokes.push(st.cur);
-      const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone()}; st.cur.s.push(q0); add.push(q0);
+      st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh(), cps: []}; this.swStrokes.push(st.cur);
+      // its copies: one stroke each, fed the original's samples moved / reshaped (made with the stroke; copies added later join the next stroke)
+      c.copies.forEach((cc, ci) => { if (!cc.on) return;
+        const k = {id: (this.swId = this.swId + 1), hb: 'c' + ci, ci, cc, s: [], pend: [], c, side, rgb: null, open: true, mesh: newMesh()}; st.cur.cps.push(k); this.swStrokes.push(k); });
+      const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone(), V}; st.cur.s.push(q0); add.push(q0);
     } else st.cur.c = c;
     // sub-steps: a round arc even when the blade turns far in one tick
     const ang = Math.acos(Math.max(-1, Math.min(1, P.D.dot(seg.D)))), n = Math.max(1, Math.min(8, Math.ceil(ang / (5 * D))));
     for (let i = 1; i <= n; i++) {
-      const f = i / n, q = {t: now - TK * (1 - f), H: P.H.clone().lerp(seg.H, f), D: P.D.clone().lerp(seg.D, f).normalize(), L: P.L + (seg.L - P.L) * f, w, N: N.clone()};
+      const f = i / n, q = {t: now - TK * (1 - f), H: P.H.clone().lerp(seg.H, f), D: P.D.clone().lerp(seg.D, f).normalize(), L: P.L + (seg.L - P.L) * f, w, N: N.clone(), V};
       st.cur.s.push(q); add.push(q);
     }
-    if (c.hits && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, st.cur, add.length, vel, now);
+    for (const k of st.cur.cps) { k.c = c; if (c.copies[k.ci]) k.cc = c.copies[k.ci]; for (const q of add) k.pend.push(swingCopySample(q, k.cc, ctx, now)); }
+    if (c.hits && !c.hide_orig && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, c, st.cur, add.length, now);
+  }
+  // copies: samples whose delay has run join their stroke (and hit then)
+  for (const k of this.swStrokes) {
+    if (!k.pend || !k.pend.length) continue;
+    let m = 0; while (k.pend.length && k.pend[0].t <= now) { k.s.push(k.pend.shift()); m++; }
+    const cc = k.cc, kc = k.c, hc = cc.hits === 'off' ? null : cc.hits === 'own' ? {damage: cc.damage, knockback: cc.knockback, kb_dir: kc.kb_dir, rehit_ms: kc.rehit_ms, rehit_stroke: kc.rehit_stroke} : kc.hits ? kc : null;
+    if (m && hc && hc.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, kc, hc, k, m, now);
   }
   // age, draw, drop
   const keep = [];
   for (const k of this.swStrokes) {
-    const kc = k.c, life = kc.lag_ms + kc.trail_ms; k.rgb = this.swingRgb(kc, k.side);
+    const kc = k.c, cc = k.cc, trail = kc.trail_ms * (cc ? cc.length_pct / 100 : 1), life = kc.lag_ms + trail;
+    k.rgb = cc && cc.color ? FXK.hexRgb(cc.color, [255, 255, 255]) : this.swingRgb(kc, k.side);
     while (k.s.length && now - k.s[0].t > life) k.s.shift();
-    if (!k.s.length && !k.open) { k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []); k.mesh.setVisible(false); this.swPool.push(k.mesh); continue; }
+    if (!k.s.length && !k.open && !(k.pend && k.pend.length)) { k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []); k.mesh.setVisible(false); this.swPool.push(k.mesh); continue; }
     const quads = [];
-    for (let i = k.s.length - 1; i >= 0; i--) {
+    if (cc || !kc.hide_orig) for (let i = k.s.length - 1; i >= 0; i--) {
       const q = k.s[i], age = now - q.t; if (age < kc.lag_ms) continue;
-      const u = Math.max(0, Math.min(1, (age - kc.lag_ms) / kc.trail_ms));
+      const u = Math.max(0, Math.min(1, (age - kc.lag_ms) / trail));
       const O = new THREE.Vector3(), I = new THREE.Vector3(); swingBand(kc, q, Math.pow(1 - u, 0.6), O, I); quads.push([O, I, u]);
     }
-    k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: Math.max(0, Math.min(1, kc.core_pct / 100)), alpha: Math.max(0, Math.min(1, kc.alpha_pct / 100)),
-      shade: Math.max(0, kc.shade_pct) / 100, glow: kc.glow}, quads);
+    const al = cc && cc.alpha_pct >= 0 ? cc.alpha_pct : kc.alpha_pct, gl = cc && cc.glow !== 'same' ? cc.glow === 'on' : kc.glow;
+    k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: Math.max(0, Math.min(1, kc.core_pct / 100)), alpha: Math.max(0, Math.min(1, al / 100)),
+      shade: Math.max(0, kc.shade_pct) / 100, glow: gl}, quads);
     keep.push(k);
   }
   this.swStrokes = keep;
@@ -833,15 +898,18 @@ Runner.prototype.swingRgb = function (c, side) {
   const pal = this.o.palette || {}, h = (c.hand === 'both' && side === 'L' && c.color_l) || c.color || pal.accent || pal.body || '#ffffff';
   return FXK.hexRgb(h, [255, 255, 255]);
 };
-// hits of the band swept since last tick (the last m samples of the stroke + the one before them)
-Runner.prototype.swingHits = function (ctx, c, K, m, vel, now) {
+// hits of the band swept since last tick (the last m samples of stroke K + the one before them). c = the band's settings,
+// hc = damage / knockback / kb_dir / re-hit rules; each hitbox (K.hb: the original 'o', copy i 'c<i>') keeps its own hit list
+Runner.prototype.swingHits = function (ctx, c, hc, K, m, now) {
   const S = K.s, first = Math.max(1, S.length - m), O = new THREE.Vector3(), I = new THREE.Vector3(), O2 = new THREE.Vector3(), I2 = new THREE.Vector3(), Pp = new THREE.Vector3();
   const inst = this.swInst || (this.swInst = {fx: {prim: 'sprite', name: 'Swing slash', tag: 'blade', motion: {kind: 'attached'}, params: {}, battle: {}}});
-  inst.fx.battle = {deals_damage: true, damage: c.damage, knockback: c.knockback, pierce: true, rehit_ticks: 0, armed: 1};
-  inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: c.kb_dir === 'swing' ? 'travel' : c.kb_dir});
+  inst.fx.battle = {deals_damage: true, damage: hc.damage, knockback: hc.knockback, pierce: true, rehit_ticks: 0, armed: 1};
+  inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: hc.kb_dir === 'swing' ? 'travel' : hc.kb_dir});
+  let hm = this.swHit.get(K.hb); if (!hm) this.swHit.set(K.hb, hm = new Map());
+  const V = S.length ? S[S.length - 1].V : null;
   for (const e of ctx.enemies) {
-    const last = this.swHit.get(e.ref);
-    if (last && !(c.rehit_ms > 0 && now - last.t >= c.rehit_ms) && !(c.rehit_stroke && last.k !== K.id)) continue;
+    const last = hm.get(e.ref);
+    if (last && !(hc.rehit_ms > 0 && now - last.t >= hc.rehit_ms) && !(hc.rehit_stroke && last.k !== K.id)) continue;
     const rr = (e.r || 0.4) + 0.08; let hit = false;
     for (let i = first; i < S.length && !hit; i++) {
       swingBand(c, S[i - 1], 1, O, I); swingBand(c, S[i], 1, O2, I2);
@@ -851,11 +919,11 @@ Runner.prototype.swingHits = function (ctx, c, K, m, vel, now) {
       }
     }
     if (!hit) continue;
-    this.curEnemy = e; this.defended = 0; this.landed = 0; this._ebDir = vel.lengthSq() > 1e-10 ? vel.clone().normalize() : null;
-    try { this.host.onHit(inst, c.damage, 1, 0, c.knockback); } catch (err) { console.error('fx3d swing hit', err); }
+    this.curEnemy = e; this.defended = 0; this.landed = 0; this._ebDir = V ? V.clone() : null;
+    try { this.host.onHit(inst, hc.damage, 1, 0, hc.knockback); } catch (err) { console.error('fx3d swing hit', err); }
     this._ebDir = null; this.curEnemy = null;
     if (this.defended > 0 && !this.landed) continue;   // defended: it may still land later in the swing
-    this.swHit.set(e.ref, {t: now, k: K.id});
+    hm.set(e.ref, {t: now, k: K.id});
   }
 };
 /* Ethereal blade swarms (eblade3d.js): the first instance of a swarm effect in an action lane opens ONE 3D swarm (an
@@ -3007,5 +3075,5 @@ function orbitAt(g, v, out) {
 
 G.FX3D = {MOVE_FRAMES, STEP_KINDS, STEP_DEFAULTS, STEP_PIVOTS, STEP_DIRS, stepCfg, selfPlan, hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
   PART_KEYS, PART_COLORS, PART_INKS, partsOf, extrasOf, partCfg,
-  strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, SWING_DEFAULTS, SWING_HANDS, SWING_KB, swingCfg, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
+  strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, SWING_DEFAULTS, SWING_HANDS, SWING_KB, swingCfg, SWING_COPY_DEFAULTS, swingCopyCfg, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
 })(window);

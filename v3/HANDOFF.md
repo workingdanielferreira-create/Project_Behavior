@@ -823,6 +823,23 @@ merge it.
   `rehit_ms` (0 = off) + `rehit_stroke` (fx3d.js `swingCfg` / `swingHits`, stroke `id`, `swHit` now a Map), FX Studio
   3D Damage rows "Re-hit every (ms)" + "Each new stroke hits again". Defaults = once per run (unchanged behaviour).
 
+## Swing slash: copies (2026-12-02)
+
+- Daniel: "multiple of the same slash fx can be created at the same time, able to be scaled up or down on all axis and
+  measurements, repositioned to play out at different set locations while still matching the original's movement".
+  His picks: "Measured from" dropdown per copy (fighter / target / the original slash); scaled about the hand with size,
+  x / y / z stretch, width, length and turn / tilt / roll; per copy delay, own colour + look, own hitbox + damage, and a
+  "Hide the original" box.
+- Done: swing3d `copies` + `hide_orig` (fx3d.js `SWING_COPY_DEFAULTS` / `swingCopyCfg` / `swingCopySample`, `swingStep` /
+  `swingHits` reworked: per-hitbox hit lists), FX Studio 3D copy cards in "Weapon swing slash". README "Weapon swing slash".
+- Checked: Node harness on the real runtime (offsets exact, x2 about the grip, stretch + turn, target move, 100 ms delay =
+  6 ticks, hidden original draws / hits nothing, own damage 3 vs same 5, strokes pooled after); FX Studio 3D headless
+  (hooded_blades attack_normal, 2 copies added through the cards: both hands draw the original + 2 copies, saves into
+  swing3d.copies, no page errors). Not checked in the game on Windows yet.
+- Picked by me (tell me if wrong): target copies put the fighter's body centre on the target (so a swing reaching 1 m in
+  front lands 1 m past the target: use Forward -1); scale / turn axes are always the fighter's right / up / forward; a copy
+  added mid-stroke joins from the next stroke; new copies start 1 m forward of the fighter.
+
 ## Rig Forge 3D: several moves (presets) on one action (2026-11-29)
 
 - Daniel: "update rig forge timeline to allow for multiple presets to be loaded onto the same action". His picks: chain

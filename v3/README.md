@@ -856,6 +856,20 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   band's last hit on it (while it keeps sweeping through it); `rehit_stroke` = each new stroke (crescent; with hand
   both, each hand's own) can hit every enemy once more. `Runner.swHit` = Map enemy -> {t last hit ms, k stroke id}.
   Both off (defaults 0 / false) = once per run, as before.
+- Copies (Daniel 2026-12-02: "multiple of the same slash fx at the same time, scaled up or down on all axes and
+  measurements, repositioned to play out at set locations while still matching the original's movement"): `swing3d.copies`
+  (fx3d.js `SWING_COPY_DEFAULTS` / `swingCopyCfg` / `swingCopySample`), FX Studio 3D cards under **Copies** (on / off, up /
+  down, duplicate, delete, **+ Add copy**). Each copy replays every sample of the original stroke (its own stroke + mesh),
+  so it follows the same arc, speed-width and timing. `from` fighter = offset right / up / forward of the fighter (`x_m` /
+  `y_m` / `z_m`, turns with it); target = the swing replayed with the fighter's body centre on the target, + the offsets;
+  slash = offset out along the blade / off the swing plane / ahead along the swing. Scaled about the weapon's grip:
+  `size_pct` x `sx_pct` / `sy_pct` / `sz_pct` (fighter right / up / forward; negative mirrors), `width_pct` (band width),
+  `length_pct` (how long it hangs = arc length); turned about the grip by `yaw_deg` / `pitch_deg` / `roll_deg`. `delay_ms`
+  = plays that long after the original. Look: `color` ('' = the original's), `alpha_pct` (-1 = the original's), `glow`
+  same / on / off. `hits` same (the original's hits + damage) / own (`damage` / `knockback`) / off; each copy is its own
+  hitbox (`Runner.swHit` is now hitbox -> enemy -> {t, k}, original `o`, copy i `c<i>`; the original's re-hit rules).
+  `swing3d.hide_orig` = only the copies show (the hidden original neither draws nor hits). A copy added mid-stroke joins
+  from the next stroke.
 
 **FX Studio 3D preset picker (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are
 in there, and allow categories to be collapsable").** "+ Add from preset…" is now a pop-out panel: only presets whose

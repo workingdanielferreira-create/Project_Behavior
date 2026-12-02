@@ -251,6 +251,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
     <section id="secSwing"><h2>Weapon swing slash <small>this action</small></h2>
       <p class="note">The held 3D weapon leaves a crescent along the arc of its swing while this action plays: a faster swing = a thicker crescent. It can also be the action's hitbox.</p>
       <div id="swingForm"></div>
+      <div id="swingCopies"></div>
     </section>
 
     <section id="secHop"><h2>Blade hop chain <small>this action, game only</small></h2>
@@ -1116,8 +1117,72 @@ const SWINGF = [
   {l: 'Knockback', p: 'knockback', t: 'num', step: 1, min: 0, show: swHit},
   {l: 'Knocked', p: 'kb_dir', t: 'sel', o: [['swing', 'along the swing'], ['line', 'away from the fighter'], ['facing', 'the way the fighter faces'], ['auto', 'game default']], show: swHit},
   {l: 'Re-hit every (ms)', p: 'rehit_ms', t: 'num', step: 10, min: 0, show: swHit, h: 'The same enemy can be hit again once this long has passed since its last hit, while the crescent keeps sweeping through it. 0 = once'},
-  {l: 'Each new stroke hits again', p: 'rehit_stroke', t: 'chk', show: swHit, h: 'Every new crescent (the blade slows below the slash speed, then swings again) can hit each enemy once more'}
+  {l: 'Each new stroke hits again', p: 'rehit_stroke', t: 'chk', show: swHit, h: 'Every new crescent (the blade slows below the slash speed, then swings again) can hit each enemy once more'},
+  {l: 'Copies', t: 'h', show: swOn},
+  {l: 'Hide the original', p: 'hide_orig', t: 'chk', show: swOn, h: 'Only the copies below show; the hidden original neither draws nor hits'}
 ];
+// Swing slash copies (swing3d.copies, fx3d.js swingCopySample; Daniel 2026-12-02)
+const swNotSlash = v => v.from !== 'slash';
+const SWCOPYF = [
+  {l: 'Measured from', p: 'from', t: 'sel', s: true, o: [['fighter', 'the fighter (turns with it)'], ['target', 'the target (the swing replayed on it)'], ['slash', 'the original slash (beside it)']],
+    h: 'Fighter: offsets right / up / forward of the fighter. Target: the whole swing replayed with the fighter\'s body centre on the target, + the offsets. Slash: offsets along the blade / off the swing plane / ahead along the swing'},
+  {l: 'Right (m)', p: 'x_m', t: 'num', step: 0.05, show: swNotSlash},
+  {l: 'Up (m)', p: 'y_m', t: 'num', step: 0.05, show: swNotSlash},
+  {l: 'Forward (m)', p: 'z_m', t: 'num', step: 0.05, show: swNotSlash},
+  {l: 'Out along the blade (m)', p: 'x_m', t: 'num', step: 0.05, show: v => !swNotSlash(v)},
+  {l: 'Off the swing plane (m)', p: 'y_m', t: 'num', step: 0.05, show: v => !swNotSlash(v)},
+  {l: 'Ahead along the swing (m)', p: 'z_m', t: 'num', step: 0.05, show: v => !swNotSlash(v), h: 'Negative = behind it'},
+  {l: 'Delay (ms)', p: 'delay_ms', t: 'num', step: 10, min: 0, h: 'Plays this long after the original (0 = the same moment)'},
+  {l: 'Size (%)', p: 'size_pct', t: 'num', step: 5, h: 'Scales the whole copy about the weapon\'s grip (the hand): 200 = a swing twice as big'},
+  {l: 'Stretch right (%)', p: 'sx_pct', t: 'num', step: 5, h: 'Scale along the fighter\'s right (x), on top of Size. Negative mirrors it'},
+  {l: 'Stretch up (%)', p: 'sy_pct', t: 'num', step: 5},
+  {l: 'Stretch forward (%)', p: 'sz_pct', t: 'num', step: 5},
+  {l: 'Width (%)', p: 'width_pct', t: 'num', step: 5, min: 0, h: 'The crescent band\'s width'},
+  {l: 'Length (%)', p: 'length_pct', t: 'num', step: 5, min: 1, h: 'How long each part hangs (Lasts), so how long the arc is'},
+  {l: 'Turn (°)', p: 'yaw_deg', t: 'num', step: 5, h: 'Turned about the grip round the up axis'},
+  {l: 'Tilt (°)', p: 'pitch_deg', t: 'num', step: 5, h: 'Round the fighter\'s right axis'},
+  {l: 'Roll (°)', p: 'roll_deg', t: 'num', step: 5, h: 'Round the fighter\'s forward axis'},
+  {l: 'Own colour', p: 'own_col', t: 'chk', s: true, h: 'Off = the original\'s colour'},
+  {l: 'Colour', p: 'color', t: 'col', show: v => v.own_col},
+  {l: 'Opacity (%)', p: 'alpha_pct', t: 'num', step: 5, min: -1, h: '-1 = the original\'s'},
+  {l: 'Glows', p: 'glow', t: 'sel', o: [['same', 'same as the original'], ['on', 'yes'], ['off', 'no']]},
+  {l: 'It hits', p: 'hits', t: 'sel', s: true, o: [['same', 'same as the original'], ['own', 'yes, own damage'], ['off', 'no (look only)']], h: 'Each copy is its own hitbox: once per enemy per run (the original\'s re-hit rules)'},
+  {l: 'Damage', p: 'damage', t: 'num', step: 1, min: 0, show: v => v.hits === 'own'},
+  {l: 'Knockback', p: 'knockback', t: 'num', step: 1, min: 0, show: v => v.hits === 'own'}
+];
+function swObj() {   // the action's own swing3d (made if needed), every field filled, copies an own list
+  const as = aset(S.act, true), raw = as.swing3d || {}; as.swing3d = Object.assign(FX3D.swingCfg(raw), raw);
+  as.swing3d.copies = Array.isArray(raw.copies) ? raw.copies : [];
+  return as.swing3d;
+}
+function buildSwingCopies() {
+  const box = $('swingCopies'); box.innerHTML = '';
+  const sw = S.F && FX3D.swingCfg(aset(S.act) && aset(S.act).swing3d);
+  if (!sw || !sw.on) return;
+  if (!sw.copies.length) box.insertAdjacentHTML('beforeend', '<p class="note">No copies: add one to play the same slash again at another spot, bigger / smaller / turned, matching the original\'s movement.</p>');
+  sw.copies.forEach((c, i) => {
+    const card = document.createElement('div'); card.className = 'cond'; const hd = document.createElement('div'); hd.className = 'hd';
+    const on = document.createElement('input'); on.type = 'checkbox'; on.checked = c.on; on.title = 'Copy on / off'; on.setAttribute('aria-label', 'Copy ' + (i + 1) + ' on');
+    on.onchange = () => { pushUndo(); swObj().copies[i].on = on.checked; changed(true); };
+    const lab = document.createElement('label'); lab.style.flex = '1';
+    lab.textContent = 'Copy ' + (i + 1) + ' · ' + c.from + ' ' + [c.x_m, c.y_m, c.z_m].map(x => +(+x).toFixed(2)).join(' / ') + ' m · ' + c.size_pct + ' %' + (c.delay_ms ? ' · +' + c.delay_ms + ' ms' : '');
+    const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
+      b.onclick = () => { pushUndo(); f(swObj().copies); changed(true); }; return b; };
+    hd.append(on, lab,
+      btn('↑', 'Move copy up', L => L.splice(i - 1, 0, L.splice(i, 1)[0]), i === 0),
+      btn('↓', 'Move copy down', L => L.splice(i + 1, 0, L.splice(i, 1)[0]), i === sw.copies.length - 1),
+      btn('⧉', 'Duplicate copy', L => L.splice(i + 1, 0, clone(L[i]))),
+      btn('×', 'Delete copy', L => L.splice(i, 1)));
+    card.appendChild(hd);
+    const fb = document.createElement('div'); fb.style.display = 'flex'; fb.style.flexDirection = 'column'; fb.style.gap = '4px';
+    form(fb, SWCOPYF, Object.assign({own_col: !!c.color}, c), (p, v) => { const L = swObj().copies; L[i] = Object.assign(FX3D.swingCopyCfg(L[i]), L[i]);
+      if (p === 'own_col') L[i].color = v ? (sw.color || (S.runner && S.runner.o.palette && S.runner.o.palette.accent) || '#ffffff') : ''; else L[i][p] = v; }, r => { if (r.s) buildForms(); });
+    card.appendChild(fb); box.appendChild(card);
+  });
+  const nb = document.createElement('button'); nb.type = 'button'; nb.textContent = '+ Add copy';
+  nb.onclick = () => { pushUndo(); swObj().copies.push({from: 'fighter', x_m: 0, y_m: 0, z_m: 1}); changed(true); };
+  box.appendChild(nb);
+}
 // Blade hop chain (action_settings[a].hop, bladehop3d.js; same keys as FX Studio's HOP_DEFAULTS)
 const HOP_DEF3 = {enabled: false, source: 'mix', field_pick: 'nearest', max_throws: 0, speed: 26, damage: 2, knockback: 4, spread_deg: 35, laser_trail: 14, after: 'hang',
   past_px: 110, hold_ms: 1500, arrive: 'catch', blink_on: 'passes', delay_ms: 120, gone_ms: 40, land_pick: 'newest', gap_start_ms: 380, gap_end_ms: 60, finisher: ''};
@@ -1286,6 +1351,7 @@ function buildForms() {
   if (S.F) {
     form($('swingForm'), SWINGF, FX3D.swingCfg(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); as.swing3d[p] = v; }, r => { if (r.s) buildForms(); });
   } else $('swingForm').innerHTML = '';
+  buildSwingCopies();
   if (S.F) {
     form($('hopForm'), HOPF, hopCfg3(aset(S.act) && aset(S.act).hop), (p, v) => { const as = aset(S.act, true); as.hop = hopCfg3(as.hop); as.hop[p] = v; }, r => { if (r.s) buildForms(); });
   } else $('hopForm').innerHTML = '';
