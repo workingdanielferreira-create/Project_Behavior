@@ -48,7 +48,7 @@ function fxTick(f){const S=fxRunner(f);if(!S)return;
     bone:S.bone,target:tg?{centre:VA(tg.x,tg.y,tg.z,.9+(tg.h||0))}:null,
     enemies:foes.map(t=>({centre:VA(t.x,t.y,t.z,.9+(t.h||0)),r:.45,ref:t})),
     action:a?{key:a,name:a.def.n2d,frames:a.def.frames,frameMs:a.def.frameMs,freeze:!!a.freeze,seek:a.seek}:null,   // freeze / seek: a held action (hold.js)
-    moving:!!(f.snap||f.lean>.2),gone:f.gone>0,frame:a?Math.floor(a.t*TICK/a.def.frameMs):0,groundY:0});
+    moving:!!(f.snap||f.lean>.2),gone:f.gone>0,frame:a?Math.floor(a.t*TICK/a.def.frameMs):0,groundY:gH(f.x,f.y)});
   if(a)a.seek=undefined;
   // the planet: moving FX hit scenery, low beams / flyers dig the ground, big impacts crater (planet.js planetFx)
   S.wt=-1;   // fxWorld cache is stale now

@@ -164,7 +164,7 @@ function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, 
 
 function distSeg(px,py,ax,ay,bx,by){const abx=bx-ax,aby=by-ay,L=abx*abx+aby*aby;const t=L?clamp(((px-ax)*abx+(py-ay)*aby)/L,0,1):0;return Math.hypot(px-ax-abx*t,py-ay-aby*t);}
 function shoot(f,vx,vy,dmg,r){const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:f.k.core}));const gl=new THREE.Mesh(new THREE.SphereGeometry(r*2.4,10,8),add(f.k.fx,.35));m.add(gl);
-  const x=f.x+Math.cos(f.face)*40,y=f.y+Math.sin(f.face)*40;const e=enemyOf(f);const tt=Math.max(.05,Math.hypot(e.x-x,e.y-y)/(Math.hypot(vx,vy)||1));const vz=clamp((e.z-f.z)/tt,-2500,2500);
+  const x=f.x+Math.cos(f.face)*40,y=f.y+Math.sin(f.face)*40;const e=enemyOf(f);const tt=Math.max(.05,Math.hypot(e.x-x,e.y-y)/(Math.hypot(vx,vy)||1));const vz=clamp((e.z+terrPx(e.x,e.y)-f.z-terrPx(x,y))/tt,-2500,2500);   // aimed by true height (mountains & valleys)
   m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f});}
 function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const px=s.x,py=s.y;s.x+=s.vx*DT;s.y+=s.vy*DT;s.z=clamp((s.z||0)+(s.vz||0)*DT,0,ZMAX+200);s.life--;s.m.position.copy(VA(s.x,s.y,s.z,1.1));
   let dead=s.life<=0||s.x<0||s.x>W||s.y<0||s.y>H;

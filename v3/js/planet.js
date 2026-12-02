@@ -15,6 +15,15 @@ if(PLANET)arenaG.visible=false;
 const BODY_R=16;   // fighter body radius on the ground (px)
 const pX=x=>(x-W/2)*K, pZ=y=>(y-H/2)*K;          // sim px -> scene units
 const bendP=v=>PLANET?World3D.bendV(v):v;          // a flat scene point -> where it is drawn
+/* Mountains & valleys (World Studio 3D "Mountains & valleys", Daniel 2026-12-02). The sim's heights stay over the LOCAL
+   ground (f.z = 0 is standing, whatever the terrain); renderer.js V / VA add the ground height when drawing. Walking from
+   one spot to the next (planetTerrain) moves the height the other way: walk off a ledge = you are that high over the
+   ground below and fall; a gentle slope is walked; a cliff (steeper than max_slope_deg and higher than step_up_m) blocks
+   (slide along it, the AI jumps up it, a hard throw = CLIFF SPLAT). Shots keep their true height (a level shot flies out
+   over a valley, a mountain side stops it). */
+const terrM=(x,z)=>PLANET&&world&&world.terrOn?world.hFlat(x,z):0;   // scene units -> ground height (m)
+const terrPx=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y))/K:0;   // sim px -> ground height (px)
+terrHook=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y)):0;
 // the inverse: a drawn (bent) point -> the flat scene point that bends onto it (camera framing in drawn space)
 function unbendP(q){const B=World3D.BEND;if(!PLANET||!(B.w>0))return q.clone();const R=B.w,cx=q.x-B.x,cy=q.y+R,cz=q.z-B.z,r=Math.hypot(cx,cy,cz)||1e-6;
   const th=Math.acos(Math.max(-1,Math.min(1,cy/r))),h=Math.hypot(cx,cz);
@@ -24,7 +33,8 @@ function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='funct
   world.onBreak=it=>{if(typeof camBreak==='function')camBreak(it);};   // cinecam.js: destruction shot
   scene.background=new THREE.Color(world.pal.sky[1]);const fr=world.fogRange();
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
-  planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;}
+  planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
+  if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f)f.tgP=null;}));}   // new ground: walk from here
 let planetFog=null;
 // the spot the globe keeps on top (Daniel 2026-11-24): the knockback tracking shot's fighter while the camera rides with
 // it (camera.js track), else the midpoint of the two on-field fighters measured the SHORT way round the planet.
@@ -43,7 +53,15 @@ function planetFrame(rdt,idle){if(!PLANET||!world)return;
 function planetIdleCam(){const t=performance.now()/1000*.08,R=world.R,D=R*1.25+28,A=world.A;
   cam.position.set(A.x+Math.sin(t)*D,D*.5,A.z+Math.cos(t)*D);cam.lookAt(A.x,-R*.28,A.z);}
 // camera: the shot is framed on the flat plane, then bent like everything else
-function planetCam(look){const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);}
+// Mountains & valleys: the camera never sits inside the ground, and rises until its line of sight to the fight clears the
+// terrain between (eased, so it glides up over a ridge instead of popping).
+let camTerrLift=0;
+function planetCam(look){
+  if(world&&world.terrOn){const c=cam.position;let need=Math.max(0,terrM(c.x,c.z)+1.6-c.y);
+    for(let i=1;i<10;i++){const t=i/10,x=c.x+(look.x-c.x)*t,z=c.z+(look.z-c.z)*t,y=c.y+(look.y-c.y)*t,d=terrM(x,z)+.9-y;if(d>0)need=Math.max(need,d/(1-t));}
+    camTerrLift+=(need-camTerrLift)*(need>camTerrLift?.25:.06);c.y+=Math.max(camTerrLift,terrM(c.x,c.z)+1.6-c.y);}
+  else camTerrLift=0;
+  const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);}
 /* Sight lines (cinecam.js, Daniel 2026-11-26): the standing items near the fight as the camera sees them, in DRAWN
    (bent) space: base B, up n, side axes e1 / e2, sight shapes (upright cylinders, item.sight, x the regrow scale).
    Cached per frame. */
@@ -76,7 +94,35 @@ function planetWrap(){const C=planetCirc(),ax=world.A.x/K+W/2,ay=world.A.z/K+H/2
     f.lx+=m[0];f.ly+=m[1];if(f.snap){f.snap.tx+=m[0];f.snap.ty+=m[1];f.snap.sx+=m[0];f.snap.sy+=m[1];}
     if(f===a||f===b)planetWrapped=true;}));
   shots.forEach(s=>wrap(s));}
-function planetTick(){if(!PLANET||!world)return;planetWrap();const L=nearSolids();
+const TERR_TELE=160;   // moved more than this in one tick (px) = a blink / wrap / bench: keep the height over the ground
+function terrSlope(){const T=WORLD_CFG.terrain;return Math.tan(Math.min(89,Math.max(1,T.max_slope_deg))*Math.PI/180);}
+function planetTerrain(f){const T=WORLD_CFG.terrain,h=terrPx(f.x,f.y),P=f.tgP;
+  if(!P||f.snap||f.leap>0||f.mv3||f.ko){f.tgP={x:f.x,y:f.y,h};return;}   // scripted moves set their own height
+  const dx=f.x-P.x,dy=f.y-P.y,d=Math.hypot(dx,dy),dh=h-P.h;
+  if(d>TERR_TELE||Math.abs(dh)<1e-3){P.x=f.x;P.y=f.y;P.h=h;return;}
+  const grounded=f.z<=.5&&f.vz<=0,steep=Math.abs(dh)>d*terrSlope(),up=(T.step_up_m||0)/K;
+  if(grounded){
+    if(dh<0){if(steep)f.z=-dh;}   // off a ledge: now that high over the ground below, gravity takes over
+    else if(steep&&T.cliffs_block){const L=24,ux=dx/(d||1),uy=dy/(d||1),rise=Math.max(h,terrPx(f.x+ux*L,f.y+uy*L))-P.h;
+      if(rise>up){terrBlock(f,P,dx,dy,rise);return;}}}
+  else{const nz=f.z-dh;
+    if(nz>=0)f.z=nz;
+    else if(!steep||!T.cliffs_block||-nz<=up)f.z=0;   // lands on the slope / steps onto the ledge
+    else{terrBlock(f,P,dx,dy,-nz);return;}}
+  P.x=f.x;P.y=f.y;P.h=terrPx(f.x,f.y);}
+// a cliff in the way: slide along it (or stay), push the speed off it; a hard throw splats; the AI jumps up it
+function terrBlock(f,P,dx,dy,rise){const T=WORLD_CFG.terrain,e=6;
+  let gx=terrPx(P.x+e,P.y)-terrPx(P.x-e,P.y),gy=terrPx(P.x,P.y+e)-terrPx(P.x,P.y-e);const gl=Math.hypot(gx,gy);
+  if(gl<1e-6){gx=dx;gy=dy;}const gn=Math.hypot(gx,gy)||1;gx/=gn;gy/=gn;   // uphill (into the cliff)
+  const m=dx*gx+dy*gy;let sx=P.x,sy=P.y;
+  if(m>0){const tx=P.x+dx-gx*m,ty=P.y+dy-gy*m,th=terrPx(tx,ty),td=Math.hypot(tx-P.x,ty-P.y);   // the slide along the cliff
+    if(td>.01&&(th-P.h<=Math.max((T.step_up_m||0)/K,td*terrSlope())))[sx,sy]=[tx,ty];}
+  f.x=sx;f.y=sy;const into=f.vx*gx+f.vy*gy;
+  if(into>0){if(f.stun>0&&into>700&&T.cliff_splat)wallSplat(f,'CLIFF SPLAT');else{f.vx-=gx*into;f.vy-=gy*into;}}
+  f.tgP={x:f.x,y:f.y,h:terrPx(f.x,f.y)};if(f.z<0)f.z=0;
+  // the AI hops up a ledge it can reach (not your own fighter, not while stunned)
+  if(f.stun<=0&&!f.ko&&typeof playerDriven==='function'&&!playerDriven(f)&&typeof jumpPress==='function'&&tick>=(f.jumpCd||0)&&rise<=(JUMP.h1+JUMP.h2)*.9){if(jumpPress(f))f.jumpCd=tick+ms2t(450);}}
+function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for(const f of allFighters())planetTerrain(f);const L=nearSolids();
   for(const f of allFighters()){
     for(const s of L){if(f.z>s.h)continue;const dx=f.x-s.x,dy=f.y-s.y,d=Math.hypot(dx,dy)||.001,rr=s.r+BODY_R;if(d>=rr)continue;
       const nx=dx/d,ny=dy/d,sp=Math.hypot(f.vx,f.vy),into=-(f.vx*nx+f.vy*ny);const C=cfgOf(s.it);
@@ -93,6 +139,13 @@ function planetTick(){if(!PLANET||!world)return;planetWrap();const L=nearSolids(
       L.ch=digChain(L.ch,pX(L.x),pZ(L.y),pX(f.x),pZ(f.y),L.w,{});f.trL={x:f.x,y:f.y,t:tick,w:L.w,ch:L.ch};}}}
 // a shot this tick: true = blocked (the shot dies)
 function planetShot(s){if(!PLANET||!world)return false;
+  if(world.terrOn){const h=terrPx(s.x,s.y);
+    if(s.tgA==null){s.tgA=s.z+h;s.tgP=[s.x,s.y,h];}
+    else{s.tgA+=(s.vz||0)*DT;const P=s.tgP,d=Math.hypot(s.x-P[0],s.y-P[1]);s.z=s.tgA-h;   // keeps its true height (stepShots' floor clamp ignored)
+      if(s.z*K+1.1<.15){if(WORLD_CFG.terrain.block_shots&&h-P[2]>d*terrSlope()*.5&&d<=TERR_TELE){   // into a mountain side / cliff
+          fx_sparks(s.x,s.y,0xffc857,8,4,.4);fx_dust(s.x,s.y,2);world.scorch(world.surfaceU(pX(s.x),pZ(s.y)),.5);return true;}
+        s.tgA=h+(.15-1.1)/K;s.z=s.tgA-h;}   // skims a gentle slope
+      P[0]=s.x;P[1]=s.y;P[2]=h;}}
   for(const o of nearSolids()){if((s.z||0)>o.h)continue;if(Math.hypot(s.x-o.x,s.y-o.y)>o.r+10)continue;const it=o.it;
     if(it.group==='pillars'&&!WORLD_CFG.pillars.block_shots)continue;
     const res=world.hitItem(it,s.dmg,0,world.tangentAt(it.u,s.vx,s.vy));
@@ -119,7 +172,8 @@ const FX_STEP=8;   // a furrow jump longer than this (m) = a new start (teleport
 function fxSegDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L>1e-9?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/L)):0;
   return [Math.hypot(ax+dx*t-px,ay+dy*t-py),t];}
 function planetFx(list){if(!PLANET||!world||!list||!list.length)return;const C=WORLD_CFG.fxworld;if(!C||!C.enabled)return;
-  for(const e of list){const I=e.inst;
+  const rel=p=>{if(!p||!world.terrOn)return p;const q=p.clone();q.y-=terrM(p.x,p.z);return q;};   // height over the ground under it
+  for(const e0 of list){const I=e0.inst,e=world.terrOn?Object.assign({},e0,{H:rel(e0.H),T:rel(e0.T)}):e0;
     if(C.props&&e.moving&&e.dmg>0&&e.dmg>=C.props_min_damage)fxProps(e,I);
     if(e.prim==='beam'){if(C.beam_trench&&e.dmg>=C.beam_min_damage)fxFurrow(e,I,C.beam_low_m,Math.max(.25,Math.min(2.5,e.r*1.3*C.beam_width_pct/100)),{kind:'trench',depth:1,lip:1,debris:2});}
     else if(e.prim==='pulse'){
