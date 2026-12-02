@@ -926,6 +926,21 @@ const PLACE = [
   {l: 'Card covers', p: 'fx3d.card_fit', t: 'sel', show: cardV, o: [['fx', 'only the FX (fast)'], ['centre', 'the FX + the body centre (old)']], h: 'The 2D card is repainted and sent to the GPU every frame: the smaller it is, the cheaper. Old = a shot far from the body stretches its card back to the body'},
   {l: 'Card canvas', p: 'fx3d.card_size', t: 'sel', show: cardV, o: [['exact', 'exact size (fast)'], ['pow2', 'power of two (old)']], h: 'Exact = the size needed, made smaller again once it is too big. Power of two = rounded up, rarely made smaller'},
   {l: 'Card resolution (%)', p: 'fx3d.card_res_pct', t: 'rng', min: 10, max: 100, show: cardV, h: '100 = full sharpness up close (3 card px per screen px). Lower = softer up close, cheaper'},
+  // spin & turn on its own centre (fx3d.js ROT_AXES / Runner.rotate, Daniel 2026-12-02)
+  {l: 'Spin & turn (on its centre)', t: 'h'},
+  {l: 'Turn axis', p: 'fx3d.rot_axis', t: 'sel', o: [['facing', 'facing · in its own plane (saw blade)'], ['up', 'up · round the vertical (spinning top)'], ['aim', 'aim line · along the aim (drill)'], ['tumble', 'tumble · a seeded tilted axis per copy']], h: 'The axis it spins / turns about, through its centre. A billboard always turns in the screen'},
+  {l: 'Centre', p: 'fx3d.rot_centre', t: 'sel', o: [['middle', 'its middle (its own point; a two-ended effect: between the ends)'], ['spawn', 'its start point'], ['figure', 'the body centre']], h: 'The middle follows a flying shot, so it spins in place as it flies'},
+  {l: 'Centre offset (m)', p: 'fx3d.rot_off', t: 'xyz', h: 'Moves the centre: fwd = along the aim, up, side (m)'},
+  {l: 'Spin (°/s)', p: 'fx3d.spin_deg_s', t: 'rng', min: -3600, max: 3600, step: 10, h: '0 = no spin. 360 = one turn a second. The card, the 3D shapes and the hits all turn together'},
+  {l: 'Spin direction', p: 'fx3d.spin_dir', t: 'sel', o: [['cw', 'as set'], ['ccw', 'reversed'], ['random', 'random per copy (seeded)']]},
+  {l: 'Speed jitter (%)', p: 'fx3d.spin_jit_pct', t: 'rng', min: 0, max: 100, h: 'Each copy spins a seeded +- this much faster / slower, so no two copies match'},
+  {l: 'Wobble (%)', p: 'fx3d.spin_wobble_pct', t: 'rng', min: 0, max: 200, h: 'Uneven seeded surges and stalls in the spin speed (a flame, not a metronome). Above 100 it can briefly stop'},
+  {l: 'Spin-up (ms)', p: 'fx3d.spin_ramp_ms', t: 'rng', min: 0, max: 3000, step: 10, h: 'Speeds up from still to full spin over this long'},
+  {l: 'Slow to stop (ms)', p: 'fx3d.spin_stop_ms', t: 'rng', min: 0, max: 3000, step: 10, h: 'Slows to a stop over this long before the end of its life'},
+  {l: 'Turn from (°)', p: 'fx3d.turn_from_deg', t: 'rng', min: -720, max: 720, h: 'A turn over time, on top of the spin: from this angle ...'},
+  {l: 'Turn to (°)', p: 'fx3d.turn_to_deg', t: 'rng', min: -720, max: 720, h: '... to this one. Same value = a fixed angle'},
+  {l: 'Turn over (ms)', p: 'fx3d.turn_ms', t: 'rng', min: 0, max: 5000, step: 10, h: '0 = its whole life'},
+  {l: 'Turn ease', p: 'fx3d.turn_ease', t: 'sel', o: [['inout', 'ease in-out'], ['linear', 'linear'], ['in', 'ease in (slow start)'], ['out', 'ease out (slow end)']]},
 ];
 function cardV(v) { return !is3dV(v) || !!FX3D.strikeKind(v) || !!FX3D.hyperKind(v); }   // effects drawn on a card (3D strikes keep one for their ink parts)
 const is3dV = v => FX3D.is3d(v, v.fx3d);

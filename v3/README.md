@@ -587,6 +587,25 @@ is the cost. new_fighter's ultimate (two homing Ethereal blades) used two 2048 x
 defaults above it is ~1 MPx per frame instead of ~9.4 (measured ~70 % less render time). FX Studio 3D: Place panel,
 "Card performance" (card effects only).
 
+**Spin & turn on its centre (Daniel 2026-12-02).** FX Studio 3D Place panel, section "Spin & turn (on its centre)", per
+effect (`fx3d` keys, all off by default so old files play the same; `fx3d.js` `Runner.rotate` inside `xform`, so the card,
+the 3D shapes and the hits all turn together):
+
+| `fx3d` key | Meaning (default) |
+|---|---|
+| `rot_axis` | `facing` = in its own plane (saw blade), `up` = round the vertical (spinning top), `aim` = along the aim line (drill), `tumble` = a seeded tilted axis per copy (`facing`). A billboard always turns in the screen |
+| `rot_centre` | `middle` = the effect's own point (two-ended effects: between the ends; follows a flying shot), `spawn` = its start point, `figure` = the body centre (`middle`) |
+| `rot_off` | [fwd, up, side] metres added to the centre ([0, 0, 0]) |
+| `spin_deg_s` | spin speed, deg/s (0 = none) |
+| `spin_dir` | `cw` as set / `ccw` reversed / `random` per copy, seeded (`cw`) |
+| `spin_jit_pct` | seeded +- speed per copy (0) |
+| `spin_wobble_pct` | seeded uneven surges / stalls in the speed, two mixed waves per copy (0) |
+| `spin_ramp_ms` / `spin_stop_ms` | spin up from still / slow to a stop before the end of its life (0 / 0) |
+| `turn_from_deg` / `turn_to_deg` / `turn_ms` / `turn_ease` | a turn over time on top of the spin (`turn_ms` 0 = its life; ease inout / linear / in / out) |
+
+The spin is summed tick by tick (`rotDeg`, cached on the instance, recounted when the studio rewinds). A spinning card gets
+its own card per copy. Ethereal blade swarms only take the turn at their spawn.
+
 Hits: every enemy within `depth_m` (+ its body) of the plane is tested in that plane with FX Studio's own rules
 (`FXK.resolveHits`, exported for this), each enemy with its own hit count, so a slash can cut through a crowd and a
 non-piercing shot stops at the first. In training every dummy can be hit.

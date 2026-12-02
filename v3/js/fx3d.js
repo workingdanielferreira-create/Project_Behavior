@@ -40,6 +40,15 @@ const ANCHORS = {root: ['Hips', 'ground'], hip: ['Hips', 'head'], chest: ['Spine
   knR: ['RightLeg', 'head'], ftL: ['LeftFoot', 'head'], ftR: ['RightFoot', 'head'],
   wtip: ['WeaponTip_R', 'head', 'RightHandMiddle4'], wtip2: ['WeaponTip_L', 'head', 'LeftHandMiddle4']};
 const LAYS = ['auto', 'side', 'flat', 'ground', 'billboard'];
+/* Spin & turn on the effect's own centre (Daniel 2026-12-02, "rotate on their center axis"): per effect fx3d.rot_axis
+   facing (in its own plane, a saw blade) / up (a spinning top) / aim (the aim line, a drill) / tumble (a seeded tilted
+   axis per copy), about rot_centre middle (the effect's own point; two-ended effects the middle of the two) / spawn (its
+   start point) / figure (the body centre), + rot_off [fwd, up, side] m. Spin = spin_deg_s (spin_dir cw / ccw / random
+   per copy, seeded +- spin_jit_pct speed per copy, spin_wobble_pct = seeded uneven surges, spin_ramp_ms spin-up,
+   spin_stop_ms slows to a stop at the end of its life); Turn = turn_from_deg -> turn_to_deg over turn_ms (0 = its life),
+   turn_ease. Applied in Runner.xform, so the card, the 3D shapes AND the hits all turn together. */
+const ROT_AXES = ['facing', 'up', 'aim', 'tumble'], ROT_CENTRES = ['middle', 'spawn', 'figure'], SPIN_DIRS = ['cw', 'ccw', 'random'];
+const ROT_NUMS = ['spin_deg_s', 'spin_jit_pct', 'spin_wobble_pct', 'spin_ramp_ms', 'spin_stop_ms', 'turn_from_deg', 'turn_to_deg', 'turn_ms'];
 const PIVOTS = ['spawn', 'figure'];
 const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn', anchor: '', offset: [0, 0, 0], size_pct: 100, ink_px: 0, depth_m: 0.8,
   render: 'auto', toon_bands: 3, toon_core_pct: 30, toon_shade_pct: 55, toon_core: '#ffffff', toon_ink_m: 0.02, toon_alpha_pct: 100, toon_sides: 12,
@@ -48,6 +57,8 @@ const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn
   strike_limb: 'auto', strike_glow_pct: 50, strike_spin_deg: 90, strike_ground: true, blade_thick_pct: 35,
   kb_dir: 'auto', kb_angle_deg: 0, kb_elev_deg: 0, kb_spread_deg: 0,
   card_fit: 'fx', card_size: 'exact', card_res_pct: 100,
+  rot_axis: 'facing', rot_centre: 'middle', rot_off: [0, 0, 0], spin_deg_s: 0, spin_dir: 'cw', spin_jit_pct: 0, spin_wobble_pct: 0,
+  spin_ramp_ms: 0, spin_stop_ms: 0, turn_from_deg: 0, turn_to_deg: 0, turn_ms: 0, turn_ease: 'inout',
   bs_shape: 'lance', bs_bow_m: 1.2, bs_slash: true, bs_trail: 0, bs_w_min_m: 0.06, bs_w_max_m: 0.9, bs_spd_min: 10, bs_spd_max: 100,
   bs_side_m: 0, bs_gap_m: 0, bs_along_pct: 70, bs_sheet_deg: 0, bs_sheet_jit_deg: 25, bs_alpha_pct: 85, bs_core_pct: 35, bs_glow: false};
 /* 3D card blades (Daniel 2026-11-29, "the blade laser on a 3D plane" + speed slashes; eblade3d.js CardBlade): an FX Studio
@@ -142,6 +153,15 @@ function cfg3d(fx) {
   if (typeof c.toon_core !== 'string' || !/^#[0-9a-f]{6}$/i.test(c.toon_core)) c.toon_core = DEF3D.toon_core;
   BS_NUMS.forEach(k => { c[k] = num(c[k], DEF3D[k]); }); c.bs_trail = Math.max(0, Math.min(60, Math.round(c.bs_trail)));
   if (BS_SHAPES.indexOf(c.bs_shape) < 0) c.bs_shape = 'lance'; c.bs_slash = c.bs_slash !== false; c.bs_glow = c.bs_glow === true;
+  if (ROT_AXES.indexOf(c.rot_axis) < 0) c.rot_axis = 'facing';
+  if (ROT_CENTRES.indexOf(c.rot_centre) < 0) c.rot_centre = 'middle';
+  if (SPIN_DIRS.indexOf(c.spin_dir) < 0) c.spin_dir = 'cw';
+  if (MOVE_EASES.indexOf(c.turn_ease) < 0) c.turn_ease = 'inout';
+  c.rot_off = [0, 1, 2].map(i => num((c.rot_off || [])[i], 0));
+  ROT_NUMS.forEach(k => { c[k] = num(c[k], 0); });
+  c.spin_jit_pct = Math.max(0, Math.min(100, c.spin_jit_pct)); c.spin_wobble_pct = Math.max(0, c.spin_wobble_pct);
+  c.spin_ramp_ms = Math.max(0, c.spin_ramp_ms); c.spin_stop_ms = Math.max(0, c.spin_stop_ms); c.turn_ms = Math.max(0, c.turn_ms);
+  c._rot = c.spin_deg_s !== 0 || c.turn_from_deg !== 0 || c.turn_to_deg !== 0;
   c.parts = s.parts && typeof s.parts === 'object' ? s.parts : {};   // per-part settings (partCfg)
   c.extra = s.extra && typeof s.extra === 'object' ? s.extra : {};   // style extras (Runner.xn)
   return c;
@@ -958,6 +978,7 @@ Runner.prototype.initInst = function (l, inst) {
   // a 3D strike: drawn as 3D shapes (+ a card for its ink / gritty parts), hit by FX Studio's own punch / kick line
   inst._s3 = inst._r3 ? (G.EBLADE3D && G.EBLADE3D.isSwarm(inst.fx, inst._c) ? 'swarm' : '') || (blade3(inst.fx, inst._c) ? 'blade3' : '') || strikeKind(inst.fx) || bladeKind(inst.fx) || gunKind(inst.fx) || hyperKind(inst.fx) : ''; if (inst._s3) { inst._r3 = false; inst._lay = inst._c.lay === 'auto' ? 'side' : inst._lay; }
   inst._pv = inst._c.pivot === 'figure' ? l.fig.slice() : [inst.x, inst.y];
+  inst._sp = [inst.x, inst.y];   // its start point (rot_centre spawn)
   const an = typeof inst.fx.anchor === 'string' ? inst.fx.anchor.replace(/^3d:/, '') : '';
   const W = an && an !== 'figure' && an !== 'target' && this.ctx ? this.anchorWorld(an, new THREE.Vector3()) : null;
   inst._tgt = an === 'target';   // started ON the target: it lies where the target is, not in the fighter's plane
@@ -990,7 +1011,60 @@ Runner.prototype.xform = function (l, inst, out) {
   P.addScaledVector(l.X, c.offset[0]).addScaledVector(l.Y, c.offset[1]).addScaledVector(l.L, c.offset[2]);
   const roll = (lay === 'flat' || lay === 'ground' ? 90 : 0) + c.tilt_deg;
   out.q.setFromAxisAngle(l.Y, c.yaw_deg * D).multiply(_qa.setFromAxisAngle(l.L, c.pitch_deg * D)).multiply(_q.setFromAxisAngle(l.X, roll * D));
-  out.Us = Us; out.bill = lay === 'billboard'; return out;
+  out.Us = Us; out.bill = lay === 'billboard'; out.rb = 0;
+  if (c._rot) this.rotate(l, inst, out);
+  return out;
+};
+/* Spin & turn (see ROT_AXES): the effect's 2D frame turns by R about a local axis through its centre C, so every frame
+   point p maps to P + q (C + R (p - C)) = [P + q C - q R C] + (q R) p: P and q are rewritten and everything that places
+   or hit-tests through xform / axes / w3 (card, 3D shapes, hits) turns with it. A billboard only turns in the screen:
+   out.rb (radians) + out.rc (centre, 2D) are read by draw / hurtFor. */
+const _rv = new THREE.Vector3(), _rw = new THREE.Vector3(), _rx = new THREE.Vector3(), _rq = new THREE.Quaternion();
+function rotEase(k, u) { u = Math.max(0, Math.min(1, u)); return k === 'linear' ? u : k === 'in' ? u * u * u : k === 'out' ? 1 - Math.pow(1 - u, 3) : u * u * (3 - 2 * u); }
+// degrees turned at the instance's age (spin integrated tick by tick so ramps / stops / wobble add up; cached, rewinds recount)
+function rotDeg(inst, c) {
+  const age = Math.max(0, inst.age | 0), TK = FXK.TICK_MS || 16, seed = ((inst.seed | 0) >>> 0) ^ 0x5bd1e995;
+  let a = 0;
+  if (c.spin_deg_s) {
+    if (inst._rsT == null || age < inst._rsT) { inst._rsT = 0; inst._rsA = 0; }
+    const h = k => hash01(seed, k, 71), dir = c.spin_dir === 'ccw' ? -1 : c.spin_dir === 'random' ? (h(1) < 0.5 ? -1 : 1) : 1;
+    const w = c.spin_deg_s * dir * (1 + (h(2) * 2 - 1) * c.spin_jit_pct / 100) * TK / 1000;
+    const f1 = 0.6 + 1.6 * h(3), f2 = 2.3 + 3.1 * h(4), p1 = 6.283 * h(5), p2 = 6.283 * h(6), wob = c.spin_wobble_pct / 100;
+    const life = isFinite(inst.life) && inst.life > 0 ? inst.life : Infinity, ramp = c.spin_ramp_ms / TK, stop = c.spin_stop_ms / TK;
+    for (let t = inst._rsT; t < age; t++) {
+      let f = ramp > 0 ? Math.min(1, (t + 0.5) / ramp) : 1;
+      if (stop > 0 && life < Infinity) f = Math.min(f, Math.max(0, (life - t - 0.5) / stop));
+      if (wob) { const s = t * TK / 1000; f *= Math.max(0, 1 + wob * (0.62 * Math.sin(6.283 * f1 * s + p1) + 0.38 * Math.sin(6.283 * f2 * s + p2))); }
+      inst._rsA += w * f;
+    }
+    inst._rsT = age; a += inst._rsA;
+  }
+  if (c.turn_from_deg || c.turn_to_deg) {
+    const T = c.turn_ms > 0 ? c.turn_ms / TK : Math.max(1, isFinite(inst.life) ? inst.life : 60);
+    a += c.turn_from_deg + (c.turn_to_deg - c.turn_from_deg) * rotEase(c.turn_ease, age / T);
+  }
+  return a;
+}
+// the 2D point an instance turns about (rot_centre), before rot_off
+function rotCentre(l, inst, c) {
+  if (c.rot_centre === 'figure') return l.fig;
+  if (c.rot_centre === 'spawn') return inst._sp || inst._pv;
+  return inst.x2 != null && isFinite(inst.x2) ? [(inst.x + inst.x2) / 2, (inst.y + inst.y2) / 2] : [inst.x, inst.y];
+}
+Runner.prototype.rotate = function (l, inst, out) {
+  const c = inst._c, deg = rotDeg(inst, c); if (!deg) return;
+  const C = rotCentre(l, inst, c), Us = out.Us, cx = C[0] + c.rot_off[0] / Us, cy = C[1] - c.rot_off[1] / Us;
+  if (out.bill) { out.rb = deg * D; out.rc = [cx, cy]; return; }
+  let ax;
+  if (c.rot_axis === 'up') ax = l.Y; else if (c.rot_axis === 'aim') ax = l.X; else if (c.rot_axis === 'facing') ax = l.L;
+  else {   // tumble: a seeded tilted axis per copy
+    const seed = ((inst.seed | 0) >>> 0) ^ 0x2f6b, u = hash01(seed, 1, 73) * 2 - 1, th = hash01(seed, 2, 73) * 6.283, r = Math.sqrt(1 - u * u);
+    ax = _rx.set(0, 0, 0).addScaledVector(l.X, r * Math.cos(th)).addScaledVector(l.Y, r * Math.sin(th)).addScaledVector(l.L, u).normalize();
+  }
+  const vc = _rv.set(0, 0, 0).addScaledVector(l.X, (cx - inst._pv[0]) * Us).addScaledVector(l.Y, -(cy - inst._pv[1]) * Us).addScaledVector(l.L, c.rot_off[2]);
+  _rq.setFromAxisAngle(ax, deg * D);
+  _rw.copy(vc).applyQuaternion(_rq).sub(vc).applyQuaternion(out.q);   // q R C - q C
+  out.P.sub(_rw); out.q.multiply(_rq);
 };
 // an enemy body in an instance's plane: its 2D hurt circle, or null (too far from the plane)
 Runner.prototype.hurtFor = function (l, inst, e, xf) {
@@ -999,7 +1073,12 @@ Runner.prototype.hurtFor = function (l, inst, e, xf) {
   if (!xf.bill) d.applyQuaternion(_q.copy(xf.q).invert());
   const n = Math.abs(d.dot(l.L)), tol = (xf.bill ? inst._c.depth_m * 2 : inst._c.depth_m) + (e.r || 0.4);
   if (n > tol) return null;
-  return {x: inst._pv[0] + d.dot(l.X) / xf.Us, y: inst._pv[1] - d.dot(l.Y) / xf.Us, r: HURT * U / xf.Us};
+  let x = inst._pv[0] + d.dot(l.X) / xf.Us, y = inst._pv[1] - d.dot(l.Y) / xf.Us;
+  if (xf.bill && xf.rb) {   // a spinning billboard: back into its turned drawing (the inverse of draw's screen turn)
+    const sx = l.X.dot(_cr) < 0 ? -1 : 1, cs = Math.cos(xf.rb), sn = Math.sin(xf.rb) * sx, X = x - xf.rc[0], Y = y - xf.rc[1];
+    x = xf.rc[0] + cs * X - sn * Y; y = xf.rc[1] + sn * X + cs * Y;
+  }
+  return {x, y, r: HURT * U / xf.Us};
 };
 /* One hit test against this.curEnemy / this.hurtNow; st = that enemy's own hit count for the instance (null for a
    particle chunk: the chunk keeps its own). A contact the target DEFENDS (dodge i-frames, a parry window, a blink:
@@ -2724,6 +2803,7 @@ Runner.prototype.drawKi = function (l, inst, xf) {
       this.tube(nc, Bq.clone().addScaledVector(d3, -sp * dk * 1.6 * Us), Bq, 0, 0.7 * Us, Lb.mix(HOTc, col, qq), 1 - qq, 0); }
   }
 };
+let RID = 0;
 /* Paint every live effect onto its card(s) and place them. cam = the THREE camera, H = drawing buffer height (px).
    opts.hidden: hide body-bound FX (blinked out). */
 Runner.prototype.draw = function (cam, H, opts) {
@@ -2739,7 +2819,8 @@ Runner.prototype.draw = function (cam, H, opts) {
     if (inst._s3 === 'swarm' || inst._s3 === 'blade3') continue;   // drawn by its swarm / its 3D blade (eblade3d.js, placed each tick)
     if (inst._r3) { solid.push([l, inst]); continue; }   // 3D cel-shaded shape, no card
     if (inst._s3) { solid.push([l, inst]); if (!strikeCard(inst)) continue; }   // 3D strike (+ a card for its ink / gritty parts)
-    const src = inst.src || inst.fx, k = l.id + '|' + (src.id || src.name) + (inst._c.pivot === 'spawn' ? '|' + inst.seed + '|' + (inst.ep == null ? '' : inst.ep) : '');
+    const src = inst.src || inst.fx, k = l.id + '|' + (src.id || src.name) + (inst._c.pivot === 'spawn' ? '|' + inst.seed + '|' + (inst.ep == null ? '' : inst.ep) : '')
+      + (inst._c._rot ? '|r' + (inst._rid || (inst._rid = ++RID)) : '');   // a spinning effect turns on its own card
     let g = groups.get(k); if (!g) { g = {l, insts: []}; groups.set(k, g); } g.insts.push(inst);
   }
   let ci = 0;
@@ -2759,7 +2840,13 @@ Runner.prototype.draw = function (cam, H, opts) {
     let ax, ay, sx = 1;
     if (xf.bill) { ax = _cr.clone(); ay = _cu.clone(); sx = l.X.dot(_cr) < 0 ? -1 : 1; }
     else { ax = l.X.clone().applyQuaternion(xf.q); ay = l.Y.clone().applyQuaternion(xf.q); }
-    const C = xf.P.clone().addScaledVector(ax, (cx - i0._pv[0]) * Us * sx).addScaledVector(ay, -(cy - i0._pv[1]) * Us);
+    let C = xf.P.clone().addScaledVector(ax, (cx - i0._pv[0]) * Us * sx).addScaledVector(ay, -(cy - i0._pv[1]) * Us);
+    if (xf.bill && xf.rb) {   // a spinning billboard turns in the screen about its centre (rotate)
+      const cs = Math.cos(xf.rb), sn = Math.sin(xf.rb), rc = xf.rc;
+      const Cc = xf.P.clone().addScaledVector(ax, (rc[0] - i0._pv[0]) * Us * sx).addScaledVector(ay, -(rc[1] - i0._pv[1]) * Us);
+      const ax2 = ax.clone().multiplyScalar(cs).addScaledVector(ay, sn), ay2 = ay.clone().multiplyScalar(cs).addScaledVector(ax, -sn);
+      C = Cc.addScaledVector(ax2, (cx - rc[0]) * Us * sx).addScaledVector(ay2, -(cy - rc[1]) * Us);
+    }
     const dist = Math.max(0.5, _w.copy(C).sub(cam.position).dot(_cf) * -1);
     let dens = Math.max(0.4, Math.min(3 * cc.card_res_pct / 100, H / (2 * tanH * dist) * Us)); dens = Math.min(dens, MAX_TEX / bw, MAX_TEX / bh);
     const cw = Math.ceil(bw * dens), ch = Math.ceil(bh * dens);
@@ -2776,7 +2863,7 @@ Runner.prototype.draw = function (cam, H, opts) {
       c.tex.repeat.set(cw / c.cv.width, ch / c.cv.height); c.tex.offset.set(0, 1 - ch / c.cv.height); c.tex.needsUpdate = true;
       c.u.uInk.value = Math.max(0, i0._c.ink_px);
       const m = c.mesh; m.visible = true;
-      if (xf.bill) { m.quaternion.copy(cam.quaternion); m.position.copy(C).addScaledVector(_cf, li ? 0.38 : -0.38); }
+      if (xf.bill) { m.quaternion.copy(cam.quaternion); if (xf.rb) m.quaternion.multiply(_q.setFromAxisAngle(ZV, xf.rb)); m.position.copy(C).addScaledVector(_cf, li ? 0.38 : -0.38); }
       else { const az = new THREE.Vector3().crossVectors(ax, ay); m.quaternion.setFromRotationMatrix(_m.makeBasis(ax, ay, az)); m.position.copy(C); }
       m.scale.set(bw * Us * sx, bh * Us, 1);
     });
