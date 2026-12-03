@@ -22,6 +22,7 @@ function jumpPress(f){if(canFly(f)||f.ko||f.stun>0||f.gone>0||f.snap||f.leap>0)r
   if(onGround(f))f.jumps=0;
   if((f.jumps||0)>=c.maxJumps)return false;
   const second=(f.jumps||0)>0;f.vz=Math.sqrt(2*c.gravity*(second?c.h2:c.h1));f.jumps=(f.jumps||0)+1;f.ffall=false;f.z=Math.max(f.z,1);
+  SND.jump(f,second);
   if(second){FXF=f;fx_ring(f.x,f.y,f.k.fx,1.6,.22,.4);fx_sparks(f.x,f.y,f.k.fx,8,4,.6);}else fx_dust(f.x,f.y,3);
   return true;}
 // Altitude of a ground fighter (fighter.js updAltitude calls this instead of the flight code).
@@ -43,6 +44,7 @@ function groundAltitude(f,e){f.zWant=f.zWantRaw=f.z;
     if(vz<-GRAV.splat&&f.stun>0)groundSplat(f);
     if(f.stun>0&&vz<-700){f.vz=-vz*GRAV.bounce;return;}   // a thrown fighter bounces once
     f.vz=0;f.jumps=0;f.ffall=false;f.landT=tick+ms2t(160);
+    if(vz<-350)SND.land(f,vz<-c.landDustVz);   // sfx.js
     if(vz<-c.landDustVz){fx_dust(f.x,f.y,6);fx_ring(f.x,f.y,0x7a80a8,1.6,.25,.05);planetCrater(f.x,f.y,.8);}else fx_dust(f.x,f.y,2);}}
 // AI jumps (not while you drive your fighter, not for dummies that only stand / guard, not with no target).
 function aiJump(f,e){

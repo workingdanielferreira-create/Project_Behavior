@@ -1043,3 +1043,29 @@ break = dazed + finisher; everyone has a bar; drains after 2 s, slowly).
 - Tested (headless): mashing J on a stand dummy dazed it, the ultimate then played as a finisher (1,135 damage) with the
   daze stretched; perfect parry = +25 on the attacker's bar; a dazed hit 30 -> 39 (+30 %); a dazed fighter cannot parry;
   drain 50 -> 35 in 1 s.
+
+## Hit sounds + gamepad (2026-12-03)
+
+`v3/js/sfx.js` + `v3/js/pad.js` (Daniel's picks: synthesized sound, no files; hits + impacts, movement, attacks + FX (no UI
+sounds); gamepad "action layout"; Master + Effects volume + on / off).
+- Sound: Web Audio, every sound built from filtered noise + oscillators (`SND.*`). AudioContext starts on the first key /
+  mouse / touch / pad button (`sfxInit`). Placed from the camera (`sfxOut`): quieter, low-passed and panned with distance.
+  Hit-stop hits (`SND.hit(..., big)`) get the loudest layer. Voice cap `SFX.MAXV` 28. Hooks: combat.js `damage` (hit /
+  block, held-beam repeats every 6th tick), old parry path, `perfect` (snap), `ko`, `shoot`; parry.js normal / perfect;
+  stagger.js break / finisher; fighter.js ground / wall splat; motion.js `snapTo` (dash > 120 px / blink; AI quieter);
+  gravity.js jump / landing (falls faster than 350); hittime.js tell glint; forms3d.js transform; `sfxTick` (main.js
+  simTick after htTick) = strike whooshes on each hit moment (`htMoments`) + Lv3 rush. Settings "Sound": `sfxOn`,
+  `sfxMaster`, `sfxVol` (squared to gain).
+- Gamepad (standard mapping): buttons are sent as the matching keys (`PAD_MAP`) to the focused element, so buffer / holds /
+  cancel windows / menus are the same as the keyboard. Sending them to `window` itself broke Start: the pause menu's
+  window listener saw the same Escape that opened it. A jump · B dash · X J · Y K · RB L · RT I · LB parry (Ctrl+Space) · LT
+  held lock-on (T on press / release) · D-pad up G, down F, left / right Q / E · View C · Start Esc. Left stick ->
+  `readDir` (`padDir`; `inputMag` = push depth scales the player's drift in fighter.js; `dirHold` mask 16 + 45 deg
+  sector). L3 = sprint Lv2, double-click (`SPRINT.tapMs`) Lv3, until the stick centres (`padSprintLv` in sprint.js
+  `playerLv`). Right stick = orbit (`padCamApply` in camera.js `camStep` before shake; eases back after 2 s); locked on in
+  Training a flick switches dummy (`padLockSwitch`). Menus: D-pad / stick arrows (repeat), A clicks the focused button,
+  B / Start back. Rumble on hits you deal / take (`padRumble`). Settings "Gamepad": `padDead`, `padCamSens`,
+  `padInvertY`, `padRumble`. Controls screen lists the layout.
+- Tested (headless, mocked `navigator.getGamepads`): full stick moved ~2x as far as a 45 % push; L3 -> Lv2; A jumped;
+  LT locked / released; right stick orbited; X attacked; Start paused, D-pad moved menu focus; rumble fired; a watched
+  fight played dash / swing / hit / parry / KO / land sounds with no errors.

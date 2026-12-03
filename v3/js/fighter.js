@@ -45,7 +45,7 @@ function updFighter(f){
   // movement: drift & snap, intent-driven
   const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0;
   let mx=0,my=0,drift=0,lv=1;
-  if(f.side===0&&human&&inputDir&&playerDriven(f)){lv=playerLv(f);mx=inputDir[0];my=inputDir[1];drift=f.k.speed*1.25*lvMul(f,lv);f.manualUntil=tick+ms2t(600);}
+  if(f.side===0&&human&&inputDir&&playerDriven(f)){lv=playerLv(f);mx=inputDir[0];my=inputDir[1];drift=f.k.speed*1.25*lvMul(f,lv)*inputMag;f.manualUntil=tick+ms2t(600);}
   else if(!handson&&!(f.side===0&&tick<f.manualUntil)){const sty=styleTarget(f,e);const tgt=sty||moveTarget(f,e);if(tgt){const dx=tgt[0]-f.x,dy=tgt[1]-f.y,d=Math.hypot(dx,dy);
       const it=sty?'style':f.tp.intent;
       if(free&&(d>170||(f.k.blink>.5&&d>f.k.reach*1.3))&&['engage','punish','reset','feint','pressure'].includes(it)&&f.snapCd<=tick&&Math.random()<.35){const over=Math.min(d,rnd(260,520));snapTo(f,f.x+dx/d*over,f.y+dy/d*over,Math.random()<f.k.blink,false,['engage','punish','pressure'].includes(it)?e.z:f.zWant);}
@@ -67,7 +67,7 @@ function updFighter(f){
   if(!handson&&!(f.side===0&&f.manualNoAttack))tryAttack(f,e,false);
   autoReact(f,e);
   parryTick(f);}   // AI parry roll on incoming shots (parry.js)
-function groundSplat(f){f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
+function groundSplat(f){SND.splat(f);f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
 // Altitude. Ground fighters (everyone for now): jumps, double jumps and gravity (gravity.js groundAltitude).
 // Flight fighters (kit.flight): attack intents close the height gap to the target; neutral / reset spread out
 // vertically; big height changes are 3D snaps; R / F (held) climb / descend and the height stays where you let go;
@@ -91,4 +91,4 @@ function updAltitude(f,e){
   // big height change = a 3D snap
   if(!manual&&Math.abs(rawWant-f.z)>280&&!f.act&&f.snapCd<=tick&&Math.random()<.25){snapTo(f,f.x+rnd(-80,80),f.y+rnd(-80,80),Math.random()<f.k.blink,false,rawWant);return;}
   const vmax=f.k.speed*(manual?2.2:1.7)*(f.spdMul||1);f.vz=clamp(dz*7,-vmax,vmax);f.z=clamp(f.z+f.vz*DT,Math.min(0,f.z),Math.max(ceil,0));}   // below the baseline (move3d): flies back up, never pops
-function wallSplat(f,name){f.vx=f.vy=0;f.stun=Math.max(f.stun,ms2t(700));f.hp=Math.max(0,f.hp-40);fx_ring(f.x,f.y,0xffc857,3,.35,1);fx_sparks(f.x,f.y,0xffc857,26,8);fx_dust(f.x,f.y,8);shake=Math.max(shake,.7);hitstopMs=Math.max(hitstopMs,(90));callout(name||'WALL SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
+function wallSplat(f,name){SND.splat(f);f.vx=f.vy=0;f.stun=Math.max(f.stun,ms2t(700));f.hp=Math.max(0,f.hp-40);fx_ring(f.x,f.y,0xffc857,3,.35,1);fx_sparks(f.x,f.y,0xffc857,26,8);fx_dust(f.x,f.y,8);shake=Math.max(shake,.7);hitstopMs=Math.max(hitstopMs,(90));callout(name||'WALL SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}

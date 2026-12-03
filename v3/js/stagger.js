@@ -27,7 +27,7 @@ function stgHit(a,t,wv,k,rep,jug){let g=STG_GAIN[wv]||STG_GAIN[1];
   stgAdd(t,g,a);}
 // perfect parry (parry.js) / perfect snap (combat.js perfect): a big chunk of the attacker's bar
 function stgPerfect(a,by){if(a)stgAdd(a,stgCfg(a).max*settings.stagPerfectPct/100,by);}
-function stgBreak(t,src,C){t.stg=0;t.dazeUntil=tick+ms2t(C.dazeMs);stun(t,C.dazeMs,t.z>25?'air':'daze');stats.breaks&&stats.breaks[t.side]++;
+function stgBreak(t,src,C){SND.brk(t);t.stg=0;t.dazeUntil=tick+ms2t(C.dazeMs);stun(t,C.dazeMs,t.z>25?'air':'daze');stats.breaks&&stats.breaks[t.side]++;
   FXF=t;fx_ring(t.x,t.y,0xffc857,3.4,.35,1.2);fx_ring(t.x,t.y,0xffffff,2.4,.25,1.2);fx_sparks(t.x,t.y,0xffe7a0,30,9);flash(.18);
   hitstopMs=Math.max(hitstopMs,130);shake=Math.max(shake,.6);camPunch=Math.max(camPunch,.06);camEvent('heavy',t,src);
   if(t.side===0||(src&&src.side===0))callout(t.side===0?'STAGGERED':'BREAK',t.side===0?'You are dazed':t.k.name+' is dazed · finish it (I)',t.side===0?'#ff6a80':'#ffc857',.8,true);}
@@ -36,7 +36,7 @@ function stgTick(f){if(!settings.stagOn){f.stg=0;f.dazeUntil=0;return;}const C=s
   if(dazed(f)){const left=f.dazeUntil-tick;if(f.stun<left)f.stun=left;if(f.stunKind!=='air'&&f.z<=25)f.stunKind='daze';return;}
   if(f.stg>0&&tick-(f.stgT||0)>ms2t(C.delayMs))f.stg=Math.max(0,f.stg-C.max*C.drainPct/100*DT);}
 // combat.js startAct: an ultimate on a dazed target = a finisher
-function stgFinisher(f,a){if(a.kind!=='ult'||!settings.stagOn)return;const e=enemyOf(f);if(!dazed(e))return;a.finisher=true;
+function stgFinisher(f,a){if(a.kind!=='ult'||!settings.stagOn)return;const e=enemyOf(f);if(!dazed(e))return;a.finisher=true;SND.finisher(f);
   e.dazeUntil=Math.max(e.dazeUntil,tick+ms2t(Math.min(a.def.dur||0,FIN_HOLD_MS)+300));e.stun=Math.max(e.stun,e.dazeUntil-tick);
   slowmo=Math.max(slowmo,ms2t(320));flash(.3);shake=Math.max(shake,.5);
   callout('FINISHER',a.def.name||f.k.name,cssc(f.k.fx),1.1);}

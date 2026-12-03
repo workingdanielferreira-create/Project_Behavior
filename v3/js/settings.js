@@ -80,6 +80,14 @@ const DEFAULT_SETTINGS={
   tellOn:true,                // hittime.js: a glint on the attacker before a hit that will reach your fighter
   tellMs:250,                 // how long before the hit (ms)
   windupOn:true,              // hittime.js: an AI attack on you that would land sooner than tellMs holds its coil pose until it can be read
+  // sound (sfx.js) + gamepad (pad.js), Daniel 2026-12-03
+  sfxOn:true,                 // sound on / off
+  sfxMaster:80,               // master volume %
+  sfxVol:80,                  // effects volume %
+  padDead:20,                 // stick dead zone %
+  padCamSens:100,             // right stick camera speed %
+  padInvertY:false,           // right stick up / down inverted
+  padRumble:true,             // rumble on hits
   // stagger bar (stagger.js, Daniel 2026-12-03): per character overrides in FX Studio 3D
   stagOn:true,                // every fighter has a stagger bar; full = dazed
   stagDelayMs:2000,           // no stagger added this long -> it drains

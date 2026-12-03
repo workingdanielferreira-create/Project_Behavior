@@ -133,7 +133,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   if(t.ko||!t.on||t.gone>0)return false;
   if(!shot&&!fx3&&Math.abs(a.z-t.z)>(isShot?520:420)&&t.stun<=0)return false; // too far above / below
   if(t.iframe>0){if(t.side===0&&t.perfectReady&&tick<=(t.perfectUntil||0)){t.perfectReady=false;perfect(t,a);}return false;}   // perfect snap: a hit that really reaches you during your dash's i-frames (Daniel 2026-12-03)
-  if(t.parry>0&&!isShot&&!unblock){t.parry=0;stun(a,450,'stag');a.lastWhiff=true;fx_ring(t.x,t.y,0xffffff,2.6,.3,1.1);fx_sparks(t.x,t.y,0xffffff,24,8);hitstopMs=Math.max(hitstopMs,(70));shake=Math.max(shake,.4);director.cnt++;
+  if(t.parry>0&&!isShot&&!unblock){SND.parry(t);t.parry=0;stun(a,450,'stag');a.lastWhiff=true;fx_ring(t.x,t.y,0xffffff,2.6,.3,1.1);fx_sparks(t.x,t.y,0xffffff,24,8);hitstopMs=Math.max(hitstopMs,(70));shake=Math.max(shake,.4);director.cnt++;
     if(t.side===0||a.side===0)callout('PARRY',t.k.name+' turns it aside',cssc(t.k.fx),.6,true);stats.parries[t.side]++;return false;}
   if(t.parry>0&&isShot&&!unblock){t.parry=0;t.deflT=tick;if(shot){shot.side=t.side;shot.vx*=-1.2;shot.vy*=-1.2;shot.dmg*=1.2;}fx_ring(t.x,t.y,0xffffff,2,.25,1.1);director.cnt++;return false;}
   // Parry / deflect (parry.js): a perfect parry takes the hit, a normal one cuts damage and knockback.
@@ -147,6 +147,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   // HIT FEEL: freeze on every hit (by weight), target flashes / shakes / recoils, directional shake, camera punch, impact star, numbers
   const rep=!!(fx3&&fx3.rep);   // fxlive.js fxRepeat: a held beam's later hits = steady rumble only (Daniel 2026-11-28)
   FXF=t;const HS=rep?0:[0,55,95,145,190][wv];hitstopMs=Math.max(hitstopMs,HS*(k<1?.6:1));t.flashT=.11;t.jitT=HS/1000+.05;t.recoil=Math.min(1.2,t.recoil+.22*wv);
+  if(!rep||tick%6===0){if(t.block>0&&k<1)SND.block(t);else SND.hit(t,rep?1:wv,!rep);}if(!rep&&level!=='watch'&&(a.side===0||t.side===0))padRumble(wv,a.side===0);   // sfx.js / pad.js
   if(rep){fx_sparks(t.x,t.y,a.k.fx,4+wv*2,6+wv*2.5);shake=Math.max(shake,.05+.025*wv);}
   else{fx_sparks(t.x,t.y,a.k.fx,10+wv*9,6+wv*2.5);fx_sparks(t.x,t.y,0xffffff,6+wv*3,9+wv*2);fx_ring(t.x,t.y,a.k.core,1.4+wv*.9,.26,1);fx_star(t,a,wv);
   if(wv>=3&&k===1){flash(.1*wv);fx_crack(t.x,t.y,wv);}
@@ -179,14 +180,14 @@ function kbLift(t,vz,big){if(vz>300){t.vz=Math.max(t.vz,vz);t.stunKind='air';t.s
     if(big){callout('LAUNCH','','#8fd3ff',.5,true);camEvent('launch',t);}}
   else if(vz<-300&&t.z>10){t.vz=Math.min(t.vz,vz);if(t.stun>0)t.stunKind='air';if(big){callout('SPIKE','','#ffc857',.5,true);camEvent('launch',t);}}}
 function stun(f,ms,kind){f.stun=Math.max(f.stun,ms2t(ms));f.stunKind=kind;f.stunId=(f.stunId||0)+1;f.snap=null;if(f.act)endAct(f);}
-function perfect(t,a){stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
+function perfect(t,a){SND.snap(t);stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
 function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
-  f.ko=true;camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
+  f.ko=true;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
   callout('K.O.',f.k.name,'#ff3b55',.9);fx_dome(f.x,f.y,0xffffff,5);planetCrater(f.x,f.y,2.6);planetBlast(f.x,f.y,f.z,220,80);flash(.3);shake=1;slowmo=ms2t(400);
   later(450,()=>{const alive=s.team.map((g,i)=>i).filter(i=>!s.team[i].ko);if(!alive.length){endGame(f.side===1);return;}tagIn(f.side,alive[0],'rescue');});}
 
 function distSeg(px,py,ax,ay,bx,by){const abx=bx-ax,aby=by-ay,L=abx*abx+aby*aby;const t=L?clamp(((px-ax)*abx+(py-ay)*aby)/L,0,1):0;return Math.hypot(px-ax-abx*t,py-ay-aby*t);}
-function shoot(f,vx,vy,dmg,r){const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:f.k.core}));const gl=new THREE.Mesh(new THREE.SphereGeometry(r*2.4,10,8),add(f.k.fx,.35));m.add(gl);
+function shoot(f,vx,vy,dmg,r){SND.fire(f,f.side===0?1:.7);const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:f.k.core}));const gl=new THREE.Mesh(new THREE.SphereGeometry(r*2.4,10,8),add(f.k.fx,.35));m.add(gl);
   const x=f.x+Math.cos(f.face)*40,y=f.y+Math.sin(f.face)*40;const e=enemyOf(f);const tt=Math.max(.05,Math.hypot(e.x-x,e.y-y)/(Math.hypot(vx,vy)||1));const vz=clamp((e.z+terrPx(e.x,e.y)-f.z-terrPx(x,y))/tt,-2500,2500);   // aimed by true height (mountains & valleys)
   m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f});}
 function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const px=s.x,py=s.y;s.x+=s.vx*DT;s.y+=s.vy*DT;s.z=clamp((s.z||0)+(s.vz||0)*DT,0,ZMAX+200);s.life--;s.m.position.copy(VA(s.x,s.y,s.z,1.1));
