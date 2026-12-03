@@ -34,7 +34,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   // Ctrl+Space: parry / deflect (parry.js). Works while staggered too (parry the counter back).
   if(code==='Parry'){if(f.gone>0||!parryReady(f)){deny('Parry');return;}if(parryPress(f)){flashKey('Parry');f.buf=null;}else deny('Parry');return;}
   // R = jump / double jump, F = fast fall (ground fighters, gravity.js). Flyers hold R / F to climb / descend (main.js).
-  if(code==='KeyR'){if(canFly(f))return;if(f.act&&(f.act.kind!=='normal'||actLocked(f))){fail('KeyR');return;}if(f.stun>0||f.gone>0||f.snap||f.leap>0){fail('KeyR');return;}
+  if(code==='KeyR'){if(canFly(f))return;if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'jump'))){fail('KeyR');return;}if(f.stun>0||f.gone>0||f.snap||f.leap>0){fail('KeyR');return;}
     if(!canJump(f))return;if(f.act)endAct(f);if(jumpPress(f))f.buf=null;return;}
   if(code==='KeyF'){if(!canFly(f)&&f.z>.5&&f.stun<=0)f.ffall=true;return;}
   // Space = a fixed-length dash (Daniel 2026-11-29): settings.dashPx the way WASD points (camera-relative / lock-on axes),
@@ -43,7 +43,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   if(code==='Space'){const D=settings.dashPx||300,fly=canFly(f),v=fly&&keys.KeyR?1:fly&&keys.KeyF?-1:0;let dir=readDir();const held=!!dir;
     if(!dir&&!v)dir=[Math.cos(f.face),Math.sin(f.face)];
     const l=Math.hypot(dir?1:0,v)||1,tx=f.x+(dir?dir[0]:0)*D/l,ty=f.y+(dir?dir[1]:0)*D/l,tz=f.z+v*D/l;
-    if(f.stun>0||f.gone>0){fail('Space');return;}if(f.act&&((f.act.kind!=='normal'&&f.act.kind!=='react')||actLocked(f))){fail('Space');return;}
+    if(f.stun>0||f.gone>0){fail('Space');return;}if(f.act&&((f.act.kind!=='normal'&&f.act.kind!=='react')||actLocked(f)||!cancelOk(f,'dash'))){fail('Space');return;}   // cancelOk: the action's cancel window (combat.js)
     if(f.act)endAct(f);f.snapCd=0;if(snapTo(f,tx,ty,false,'fixed',tz)){f.snap.dodge=held?'dash':true;f.iframe=ms2t(160);f.perfectReady=true;f.perfectUntil=tick+ms2t(160);stats.pSnaps++;f.buf=null;}else fail('Space');return;}
   // locked on (combo.js): an attack key out of reach snaps in to the target first, the key waits for the snap
   if(!retry&&(code==='KeyJ'||((code==='KeyK'||code==='KeyL'||code==='KeyI')&&f.k.melee))&&lockHome(f,e,code==='KeyJ'||f.k.melee)){f.buf={code,until:tick+ms2t(500)};return;}

@@ -4,7 +4,7 @@
 function onField(){return [sides[0].team[sides[0].on],sides[1].team[sides[1].on]];}
 function enemyOf(f){return sides[1-f.side].team[sides[1-f.side].on];}
 function startAct(f,def,kind,name){if(kind==='ult')camEvent('ult',f);const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
-  if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;mv3Start(f,def);actCamStart(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
+  if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;htWindup(f,a);mv3Start(f,def);actCamStart(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
   if(f.on&&f.side===0)stats.actions++;return a;}
 // uninterruptible time (FX Studio 3D action_settings[a].uninterruptible_ms, Daniel 2026-11-29): for lockMs from its start the
 // action cannot be cut by the fighter's own other actions (triggers, defend, keys, holds, forms, jump, dash, chain, auto dodge);
@@ -15,6 +15,18 @@ function actLocked(f){return actLockLeft(f)>0;}
 // hit is past its cancel point, else it waits (buffered). Real kits: FX Studio 3D action_settings[a].chain_cancel_pct (% of the
 // action's length, default 60; their hits / FX timing live in the FX runner, so the old "after the last hit" check read 0 and
 // cut every attack ~20 ms in). Stand-in kits: just after their last hit, as before.
+// Cancel windows (Daniel 2026-12-03): what may cut a chain hit (kind normal) short, per action (FX Studio 3D "Cancel window",
+// action_settings[a].cancel = {dash|jump|skill: {from_pct, on_hit}}): a route opens once the action has played from_pct % of its
+// length, or at once after it landed a hit when on_hit. skill = K / L / I (specials + ultimate). You and the AI (sidestep =
+// dash, AI jump = jump). Other kinds keep their own rules (specials / ultimates are never cut; reactions can be dashed out of).
+const CANCEL_DEFAULTS={dash:{from_pct:0,on_hit:true},jump:{from_pct:50,on_hit:true},skill:{from_pct:70,on_hit:true}};
+function cancelCfg(def,route){const c=def&&def.cancel&&def.cancel[route];const d=CANCEL_DEFAULTS[route];
+  return {from_pct:c&&isFinite(+c.from_pct)?clamp(+c.from_pct,0,100):d.from_pct,on_hit:c&&c.on_hit!=null?!!c.on_hit:d.on_hit};}
+function cancelOk(f,route){const a=f&&f.act;if(!a||a.kind!=='normal')return true;const C=cancelCfg(a.def,route);
+  if(C.on_hit&&f.landedThisAct)return true;return a.t*TICK>=(a.def.dur||0)*C.from_pct/100;}
+// a key waiting in the buffer (main.js): its route's window just opened
+const CANCEL_ROUTE={Space:'dash',KeyR:'jump',KeyK:'skill',KeyL:'skill',KeyI:'skill'};
+function cancelOpenFor(f,code){const r=CANCEL_ROUTE[code];return !!(r&&f.act&&f.act.kind==='normal'&&!actLocked(f)&&cancelOk(f,r));}
 function chainReady(f){const a=f&&f.act;if(!a)return true;const tms=a.t*TICK;
   if(a.def.fx2d)return tms>=a.def.dur*(a.def.cancelPct!=null?a.def.cancelPct:60)/100;
   const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;return tms>lastHit+20;}
@@ -95,7 +107,7 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   const vp=vPick(f,which);if(vp&&!vp.def){f.vdeny=tick;return false;}   // airdash.js: every air attack for the state is cooling
   const sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
-  if(f.act&&(f.act.kind!=='normal'||actLocked(f)))return false;const cdk=which;
+  if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'skill')))return false;const cdk=which;
   if(vp&&vAir(sk)){vCutDash(f);if(f.act)endAct(f);vStartCd(f,sk);startAct(f,sk,which,which);stats.used[f.side][which==='ult'?'ult':which]++;if(which==='ult')callout(sk.name,f.k.name,cssc(f.k.fx),.9);return true;}   // an air attack: its own cooldown, not the key's
   if(f.cds[cdk]>tick){return false;}
   if(vp)vCutDash(f);
@@ -185,7 +197,7 @@ function incomingShot(f,trig){for(const s of shots){if(s.side===f.side)continue;
 function incoming(f,e,lead){// real kits: the real hit moments of e's action (hittime.js: data + measured), within lead ms (150)
   if(e.act&&e.act.def.fx2d){if(e.act.kind==='react')return null;const n=htNext(e,f,lead||150);return n?n.dt:null;}
   if(!e.act||!e.act.def.hits)return null;const a=e.act;for(const h of a.def.hits){const dt=h[0]-a.t*TICK;if(dt>0&&dt<=150){const d=Math.hypot(f.x-e.x,f.y-e.y);if(h[3]===0||d<=h[3]+40)return dt;}}return null;}
-function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.reactCd>tick||actLocked(f)||(f.act&&!(side&&f.act.kind==='normal'))||f.stun>0||f.snap||f.ko)return;let inc=r.shotsOnly?null:incoming(f,e);if(inc==null&&(side||r.kind==='dodge'))inc=incomingShot(f,r.trig);if(inc==null)return;
+function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.reactCd>tick||actLocked(f)||(f.act&&!(side&&f.act.kind==='normal'&&cancelOk(f,'dash')))||f.stun>0||f.snap||f.ko)return;let inc=r.shotsOnly?null:incoming(f,e);if(inc==null&&(side||r.kind==='dodge'))inc=incomingShot(f,r.trig);if(inc==null)return;
   if(f.side===0&&level==='handson')return;
   if(Math.random()>r.p)return;f.reactCd=tick+ms2t(r.cd||1400);
   if(side){if(f.act)endAct(f);const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.5:-1.5);const dd=r.dist||320;if(!f.k.real)f.iframe=ms2t(230);f.snapCd=0;snapTo(f,f.x+Math.cos(a)*dd,f.y+Math.sin(a)*dd,false,true,f.z+rnd(-140,140));if(f.snap)f.snap.dodge=true;fx_ring(f.x,f.y,0xffffff,2,.2,1);if(r.counter||!f.k.real)f.counterAt=tick+ms2t(140);director.cnt++;return;}

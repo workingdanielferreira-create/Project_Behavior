@@ -35,25 +35,27 @@ function htMoments(f){const a=f.act;if(!a||!a.def)return null;const d=a.def;
   if(own&&own.length)return own.map(ms=>({ms,travel:0})).concat(plan.filter(q=>q.travel));
   return plan;}
 /* The next hit of f's running action on t: {dt (ms from now), i (moment index), travel} or null.
-   lead = how far ahead to look (ms). Body-bound hits only count while t is near enough for them to reach it. */
-function htNext(f,t,lead){const M=htMoments(f);if(!M||!M.length||!t)return null;const a=f.act;if(a.kind==='react')return null;
+   lead = how far ahead to look (ms); skip = {moment index: 1} to pass over (moments already told). Body-bound hits only count while t is near enough for them to reach it. */
+function htNext(f,t,lead,skip){const M=htMoments(f);if(!M||!M.length||!t)return null;const a=f.act;if(a.kind==='react')return null;
   const now=a.t*TICK,d=Math.hypot(f.x-t.x,f.y-t.y),dz=Math.abs((f.z||0)-(t.z||0));let best=null;
   for(let i=0;i<M.length;i++){const q=M[i];let dt=q.ms-now;
     if(q.travel){if(dt<-1500)continue;dt=Math.max(dt,0)+d/q.travel*1000;if(d>3200)continue;}
-    else{const mv=a.def.move3d||a.def.lunge||f.snap;const r=q.reach>0?q.reach+40:mv?1400:Math.max((f.k.reach||120)*1.6,260);if(d>r||dz>(mv?900:420))continue;}   // an action that moves (move3d / lunge / a dash) closes the gap itself
-    if(dt<=0||dt>lead)continue;if(!best||dt<best.dt)best={dt,i,travel:q.travel};}
+    else{const mv=a.def.move3d||a.def.lunge||f.snap;const r=q.reach>0?q.reach+40:mv?1400:Math.max((f.k.reach||120)*1.6,260);if(d>r||dz>(mv?3000:420))continue;}   // an action that moves (move3d / lunge / a dash) closes the gap itself
+    if(a.wu&&a.wu.left>0&&q.ms>=a.wu.at*TICK)dt+=a.wu.left*TICK;   // a wind-up still holding delays it
+    if(dt<=0||dt>lead||skip&&skip[i])continue;if(!best||dt<best.dt)best={dt,i,travel:q.travel};}
   return best;}
-// fxlive.js fxHit: a real-kit effect just landed on a target (first contact): learn the moment
+// fxlive.js fxHit: a real-kit effect just landed on a target: learn the moment of each new beat of the action
 function htNote(f,inst){const a=f&&f.act;if(!a||!a.def||!a.def.fx2d||a.kind==='react'||a.hold&&a.hold.mode!=='once')return;
   const M=inst&&inst.fx&&inst.fx.motion;if(M&&!HT_STILL[M.kind||'static'])return;   // travelling: its time depends on the distance
-  const ms=a.t*TICK,n=a.def.n2d,K=htLearn[f.key]||(htLearn[f.key]={}),L=K[n]||(K[n]=[]);
+  const ms=a.t*TICK,prev=a.htLast;a.htLast=ms;if(prev!=null&&ms-prev<HT_MERGE_MS)return;   // one beat: hits less than HT_MERGE_MS after the action's last landed hit (a beam, a flurry) are the same beat
+  const n=a.def.n2d,K=htLearn[f.key]||(htLearn[f.key]={}),L=K[n]||(K[n]=[]);
   let j=L.findIndex(m=>Math.abs(m-ms)<HT_MERGE_MS);
   if(j>=0)L[j]=Math.round(L[j]+(ms-L[j])*HT_EASE);else{L.push(ms);L.sort((x,y)=>x-y);if(L.length>HT_MAX)L.shift();}
   htDirty=htDirty||tick;}
 /* ---- the tell: a cross glint on the attacker before a hit that will reach your fighter ---- */
 function htTick(){htSave();if(!settings.tellOn||level==='watch')return;const me=sides[0].team[sides[0].on];if(!me||me.ko||!me.on)return;
   for(const a of foesOf(0)){if(!a||a.ko||!a.on||a.phantom||!a.act||a.gone>0)continue;
-    const n=htNext(a,me,settings.tellMs);if(!n)continue;const seen=a.act.tells||(a.act.tells={});if(seen[n.i])continue;seen[n.i]=1;htGlint(a,n.dt);}}
+    const seen=a.act.tells||(a.act.tells={});let n;while((n=htNext(a,me,settings.tellMs,seen))){seen[n.i]=1;htGlint(a,n.dt);}}}   // every moment due within the lead, once each
 // is a hit on your fighter due within the tell time? (HUD keys light up)
 function htThreat(me){if(!me)return false;for(const a of foesOf(0))if(a&&!a.ko&&a.on&&a.act&&htNext(a,me,settings.tellMs))return true;return false;}
 const _htP=new THREE.Vector3();
@@ -64,3 +66,13 @@ function htGlint(f,dt){const b=f.glb&&f.glb.model&&(f.glb.model.getObjectByName(
   const dur=Math.max(.12,dt/1000);
   const place=()=>{if(b){b.getWorldPosition(_htP);g.position.copy(_htP);}else g.position.copy(VA(f.x,f.y,f.z,1.4));g.quaternion.copy(cam.quaternion);};
   place();temp(g,dur,u=>{place();const s=u<.25?u/.25:u<.6?1:1-(u-.6)/.4;g.scale.setScalar(.25+.85*s);g.rotation.z=0;core.opacity=s;rim.opacity=.9*s;});}
+/* ---- enemy wind-up (Daniel 2026-12-03): an AI attack on your fighter whose first hit would land sooner than the tell lead
+   plays normally to halfway to that hit, then HOLDS the coil pose (body clip, FX lane and 3D movement paused: a.freeze)
+   until the glint has had settings.tellMs, then strikes. Your own attacks and AI vs AI (Watch) keep full speed. ---- */
+function htWindup(f,a){if(!settings.windupOn||!settings.tellOn||level==='watch'||!a||a.kind==='react'||a.hold)return;
+  const me=sides[0].team[sides[0].on];if(!me||me===f||me.ko||f.side===me.side&&!f.dummy||enemyOf(f)!==me)return;
+  const n=htNext(f,me,1e9);if(!n||n.travel)return;   // shots: their flight gives the lead
+  const lack=settings.tellMs-n.dt;if(lack<TICK)return;
+  a.wu={at:Math.floor(n.dt/2/TICK),left:ms2t(lack)};}
+// fighter.js action timeline: true while the wind-up holds (the action's clock stands still)
+function htWindStep(f,a){const w=a.wu;if(!w)return false;if(w.left>0&&a.t>=w.at){w.left--;a.freeze=true;return true;}a.freeze=false;if(w.left<=0)a.wu=null;return false;}

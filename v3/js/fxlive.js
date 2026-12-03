@@ -20,7 +20,7 @@ function fxHit(f,e,dmg,kb,inst,dir){if(!e||e.ko||!e.on)return;const fx=inst.fx||
   const w0=fxDefendTicks(e),dodging=e.iframe>0;
   HIT_TAG=String(fx.tag||fx.prim||'fx').toLowerCase();   // condition hit_by_fx (realkits.js)
   const rep=fxRepeat(inst,e);
-  if(damage(f,e,dmg,w,shot,null,kb>0?kb*PX2D*.35:0,false,kd||rep?{dir:kd,rep}:true)!==false){if(!rep)htNote(f,inst);return;}   // hittime.js: learn the real hit moment
+  if(damage(f,e,dmg,w,shot,null,kb>0?kb*PX2D*.35:0,false,kd||rep?{dir:kd,rep}:true)!==false){htNote(f,inst);return;}   // hittime.js: learn the real hit moment
   // Defended (dodge i-frames, a parry window, a blink): the effect keeps its hit (fx3d.js tryHit) and may land once the
   // defence is over (Daniel 2026-11-26: FX phasing through the body). The dodge shows, so it never reads as a miss.
   if(e.ko||!e.on)return;

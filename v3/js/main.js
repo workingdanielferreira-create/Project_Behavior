@@ -14,7 +14,7 @@ function simTick(){
   else{updFighter(a);updFighter(b);
   fxTick(a);fxTick(b);}   // real kits' FX laid in 3D (fxlive.js / fx3d.js)
   if(a.bufChain&&(!a.act||(a.act.kind==='normal'&&!a.snap&&!actLocked(a)&&chainReady(a)))){a.bufChain=false;if(a.act)endAct(a);tryAttack(a,b,true);}   // a buffered J: the next chain hit at the cancel point
-  if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a)))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
+  if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a))||cancelOpenFor(a,a.buf.code))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
   stepShots();
   htTick();   // hittime.js: the tell glint before a hit on your fighter
   planetTick();   // planet.js: pillars / scenery / landmarks vs fighters, trenches
