@@ -961,3 +961,19 @@ merge it.
   slides along cliffs and jumps up what it can reach).
 - **Next:** Daniel's verdict in game + studio (sizes, layer height, how often the camera ends up overhead).
 
+
+## Hands-on is the core + quick fixes (2026-12-03)
+
+Daniel picked **Hands-on as the core game** (after a gameplay analysis: Commander / Watch stay as modes on Tab). First quick fixes:
+- **Chain cancel point**: J during a chain hit starts the next one only once the hit reaches its cancel point; earlier presses
+  wait (buffered). Real kits: FX Studio 3D **Chain cancel at (%)** = `action_settings[a].chain_cancel_pct` (default 60 % of the
+  action's length; `realkits.js cancelPct`, `combat.js chainReady`, `input.js` J, `main.js` buffered chain). Before, real kits
+  have no hit / FX timing in the sim (`hits` / `fx` empty), so the "after the last hit" check read 0 and every mashed J cut the
+  attack ~20 ms in. Stand-in kits keep "just after their last hit". Note: a chain hit that lifts the body (move3d) over 8 px
+  makes the next J pick the air chain (`attack_air_normal`), as airdash.js says.
+- **Direction held through camera cuts** (`input.js readDir`, `dirHold`): while the same WASD keys stay down, a heading jump of
+  more than 25 deg between two reads (a cut / whip) is cancelled by an offset, so you keep running the same world way; gradual
+  camera swings still steer; new keys / let go = the live camera frame. Lock-on axes unchanged.
+- **Parry on right mouse** (Ctrl+Space still works; the in-fight context menu is blocked). HUD key label RMB.
+- **Defaults**: control level Hands-on; intent labels + the "Feel vs 2D duel" panel off. Saved settings are moved once
+  (`settings.handsOnCore`: Commander -> Hands-on, both overlays off); later choices stay. FIGHT callout: "Your fighter, your moves".

@@ -5,7 +5,7 @@
    storage is blocked the game still runs on the defaults. */
 const SETTINGS_KEY='pb3.settings.v1';
 const DEFAULT_SETTINGS={
-  level:'commander',          // watch | commander | handson
+  level:'handson',            // watch | commander | handson (Hands-on = the core game, Daniel 2026-12-03)
   pace:100,                   // game speed %, 25..100
   cam:'shoulder',             // shoulder | dynamic | wide | cinematic
   // sight lines (cinecam.js, every camera mode, planet): move round obstacles, then fade, X-ray what is still hidden
@@ -32,8 +32,8 @@ const DEFAULT_SETTINGS={
   cineBreakS:1.2,             // break shot length (s)
   cineBreakSlowMs:450,        // slow-mo during it (ms of sim slowmo)
   cineBreakCdS:4,             // cooldown between two break shots (s)
-  labels:true,                // rhythm intent above each fighter
-  feel:true,                  // live numbers vs the 2D duel
+  labels:false,               // rhythm intent above each fighter (dev overlay, off by default 2026-12-03)
+  feel:false,                 // live numbers vs the 2D duel (dev overlay, off by default 2026-12-03)
   quality:'high',             // low | medium | high (render resolution)
   aiParry:true,               // AI fighters parry by chance (parry.js)
   // knockback tracking shot (camera.js, over the shoulder + dynamic)
@@ -82,7 +82,10 @@ const DEFAULT_SETTINGS={
 function loadSettings(){
   const out=JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
   try{const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
-    for(const k in out)if(s[k]!==undefined&&typeof s[k]===typeof out[k])out[k]=s[k];}catch(e){}
+    for(const k in out)if(s[k]!==undefined&&typeof s[k]===typeof out[k])out[k]=s[k];
+    // once (Daniel 2026-12-03, Hands-on is the core): saved settings move to Hands-on with the dev overlays off; later choices stay
+    if(!s.handsOnCore&&Object.keys(s).length){if(out.level==='commander')out.level='handson';out.labels=false;out.feel=false;}}catch(e){}
+  out.handsOnCore=true;
   return out;}
 const settings=loadSettings();
 function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch(e){}}

@@ -40,6 +40,8 @@ no more than 1.1 s apart), its damage, the best combo, the last hit and damage p
 dummy; FX hit every dummy they touch (FX Studio 3D, 2026-11-24), and so do shots and the stand-in kits' melee. Pause → Training settings edits the dummies live (Back rebuilds them, your fighter keeps its state);
 Restart training starts over. With no dummies your fighter only acts on your inputs and faces the way you move.
 
+Hands-on is the core game and the default control level (Daniel 2026-12-03; Tab cycles Watch / Commander / Hands-on). Parry = right mouse (or Ctrl+Space). A J pressed during a chain hit waits for that hit's **Chain cancel at (%)** (FX Studio 3D, default 60 %). Held WASD keeps its world direction through a camera cut until you change keys.
+
 Menus work with the mouse or the keyboard:
 
 - Up / Down: move between items
