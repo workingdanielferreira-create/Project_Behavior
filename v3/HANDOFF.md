@@ -1069,3 +1069,19 @@ sounds); gamepad "action layout"; Master + Effects volume + on / off).
 - Tested (headless, mocked `navigator.getGamepads`): full stick moved ~2x as far as a 45 % push; L3 -> Lv2; A jumped;
   LT locked / released; right stick orbited; X attacked; Start paused, D-pad moved menu focus; rumble fired; a watched
   fight played dash / swing / hit / parry / KO / land sounds with no errors.
+
+## Clashes + beam struggles (2026-12-03)
+
+Battle overhaul idea #1 (of the top-10 list: 1 clashes, 2 daze -> team chain attack, 3 assists, 4 energy meter + EX + flash cancel,
+5 style rank + directional moves, 6 dodge counter, 7 AI that reads you, 8 guard bar / defend types from the character data,
+9 the planet as a weapon, 10 climax phase + adaptive music). Daniel's picks: all four kinds (melee, slash FX, shots, beams);
+melee = timing press; beams = mash, winner overwhelms; a cooldown between clashes. `v3/js/clash3d.js`, README "Clashes + beam
+struggles". Hooks: `main.js` / `training.js` (`clashTick` before the fighters, `clashPin` after them, `clashAfterFx` after the
+FX), `fighter.js` (`clashHoldStep` holds the action, no hold attacks while locked), `combat.js` (`actLocked` + `damage`
+blocked while locked), `input.js` (`clashPress` takes J / parry / K first), `glbody.js` (clip frozen on `A.clash`), `sfx.js`
+(`SND.clash`, `SND.grind`), Settings "Clashes", Controls, results "Clashes won".
+Tested (headless): watched fights 6 melee locks / 2 min (ronin_copy, hooded_blades vs tough), shooter fights 5 shot clashes;
+pressing 3 ticks after the flash won (counter window on, loser staggered + stagger), pressing early lost, no press lost at the
+AI's reaction (320 ms); Puck vs Puck special beams struggled (real camera), mashing J overwhelmed (+12 % max HP, launch).
+**Next:** Daniel's verdict in game (frequency, flash timing, AI reaction, mash strength).
+

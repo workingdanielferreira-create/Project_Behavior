@@ -62,6 +62,8 @@ const SND={
   // a strike / swing whoosh, k = weight 1..3
   swing(f,k,vol){sfxPlay(V=>sfxNoise(V,'bandpass',(900+k*200)*vr(.2),k>=3?350:2200*vr(.15),1.6,.025,.07+k*.04,.3+k*.08),f.x,f.y,f.z,vol);},
   fire(f,vol){sfxPlay(V=>Math.max(sfxTone(V,'square',700*vr(.1),180,.001,.08,.15),sfxNoise(V,'bandpass',1800,600,1.5,.001,.1,.35)),f.x,f.y,f.z,vol);},
+  clash(f,vol){sfxPlay(V=>Math.max(sfxRing(V,1700*vr(.05),.8,.45),sfxRing(V,2550*vr(.05),.6,.25,.02),sfxNoise(V,'highpass',5000,2500,.8,.001,.15,.55)),f.x,f.y,f.z,vol);},   // clash3d.js: blades / FX meeting
+  grind(f,vol){sfxPlay(V=>sfxNoise(V,'bandpass',3000*vr(.2),3500,4,.005,.05,.25),f.x,f.y,f.z,vol);},   // clash3d.js: a lock / beam struggle grinding
   glint(f){sfxPlay(V=>sfxRing(V,2600*vr(.03),.28,.22),f.x,f.y,f.z);},
   transform(f){sfxPlay(V=>Math.max(sfxNoise(V,'bandpass',200,4000,1,.4,.6,.55),sfxTone(V,'sawtooth',60,240,.4,.6,.2),sfxTone(V,'sine',50,25,.5,.8,.8)),f.x,f.y,f.z);}};
 /* ---- per sim tick: strike whooshes ON each hit moment of every fielded fighter's action, shots leaving (hittime.js), Lv3 rush ---- */

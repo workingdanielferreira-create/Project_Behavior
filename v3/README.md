@@ -83,6 +83,7 @@ Settings and teams are saved between sessions.
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
+| `clash3d.js` | **clashes**: melee hits landing together lock (press J / parry on the flash, raced against the AI), slash FX touching lock the same way, shots meeting burst (the stronger flies on), held / travelling beams meeting head on = **beam struggle** (mash J / K, the winner overwhelms); Settings "Clashes" |
 | `sfx.js` | **sound**: synthesized Web Audio effects (hits, blocks, parries, breaks, KO, dashes, jumps, landings, strike whooshes, shots, transform, tell glint), quieter + duller with distance from the camera; Settings "Sound" |
 | `pad.js` | **gamepad**: buttons sent as keys (A jump, B dash, X J, Y K, RB L, RT I, LB parry, LT hold lock-on, D-pad G / F / Q / E, View C, Start pause), left stick move (depth = speed, L3 sprint), right stick camera orbit, menus, rumble; Settings "Gamepad" |
 | `fxlib.js` | **FX animation**: every action effect (`runFx`) |
@@ -1419,4 +1420,15 @@ over with its own shot)
 - View only, except the destruction shot's slow-mo (the same `slowmo` the K.O. uses).
 - Not covered: the flat arena (planet off) has no sight-line handling; ground damage (crater lips) is not in the sight
   model, so low shots stay at least 0.75 m up.
+
+## Clashes + beam struggles (Daniel 2026-12-03)
+
+`js/clash3d.js`, Battle + Training ("fight back" dummies), you and the AI. Settings group **Clashes** (each kind its own toggle).
+
+- **Melee lock**: two fighters' body-bound hit moments (`hittime.js htNext`) due within *Melee timing window* (110 ms) of each other, both in reach -> the blades lock: both actions hold (clock, FX lane, .glb clip, 3D movement), both bodies are pinned and untouchable (`combat.js damage` / `actLocked`), sparks grind at the contact point. A white flash comes 350-800 ms later (random). Press **J or parry** on it: your reaction races the AI's (*AI reaction* 240 +- 90 ms). Too early = you lose. Commander: your AI answers if you don't. AI vs AI: action weight (normal 1, specials 2, ultimate 3) + momentum + a roll. Winner: its action resumes and its strike lands, a parry counter window opens. Loser: its live FX are cut, staggered 700 ms, pushed back, + the perfect-parry share of its stagger bar. Too close to call = STALEMATE (both thrown back).
+- **Slash FX**: two damaging non-travelling FX of the two fighters touching in 3D -> the same lock at the touching point.
+- **Shots**: two damaging travelling FX (or stand-in shots) meeting: within 25 % damage both burst, else the weaker bursts and the stronger flies on.
+- **Beam struggle**: two beams (held or travelling) of the two fighters meeting head on. Both fighters hold; each beam is cut at a contact point (`inst.cap`, a travelling beam stops with its tail in place). Mash **J / K** (4 % per press); the AI pushes at 6 presses/s (more with HP / momentum); the beam with more damage drifts it slowly. A meter shows the contact point (your colour on the left). Reaching the other fighter = OVERWHELMED: their beam is swallowed, yours runs on into them (a travelling one flies on from the contact point) + 12 % of their max HP, a launch, stagger. Time limit 6 s (the side ahead wins).
+- One clash at a time, *Time between clashes* 3.5 s (shots excepted). Results: Clashes won.
+- Note: beams lie on FX cards placed by the camera / `fx3d` plane, so whether two beams meet in 3D depends on how they are laid out (Puck's special vs Puck's special met head on in a test; Puck's ultimate and Thear's sky beam point up and never struggle).
 
