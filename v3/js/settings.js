@@ -79,6 +79,7 @@ const DEFAULT_SETTINGS={
   holdMs:250,                 // hold attacks (hold.js): an attack key still down this long plays its hold action
   tellOn:true,                // hittime.js: a glint on the attacker before a hit that will reach your fighter
   tellMs:250,                 // how long before the hit (ms)
+  windupOn:true,              // hittime.js: an AI attack on you that would land sooner than tellMs holds its coil pose until it can be read
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']]
 };
 function loadSettings(){

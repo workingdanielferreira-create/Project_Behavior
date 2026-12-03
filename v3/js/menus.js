@@ -95,6 +95,7 @@ const Menu=(function(){
       num('skyOutMs','Glide-back time',100,3000,50,' ms','')+
       '<h3 class="sgroup">Hit timing</h3>'+
       row('Tell glint',tog('tellOn'),'A white-hot glint flashes on the attacker\'s weapon just before a hit that will reach you (the Parry / Space keys light up then too). The hit moment comes from the character\'s FX file, then from where its hits really land.')+
+      row('Enemy wind-up',tog('windupOn'),'An AI attack on you that would land sooner than the lead time plays to halfway to its hit, then holds that coil pose while the glint shines, so every hit can be read. Your own attacks keep full speed.')+
       num('tellMs','Tell lead time',100,600,10,' ms','How long before the hit the glint shows. The parry window is 330 ms (perfect: its first 130 ms).')+
       '<h3 class="sgroup">Knockback combos</h3>'+
       row('Combos',tog('comboOn'),'A fighter still stunned by a hit can be hit again. Each hit redirects its flight: a light hit holds it near you, a heavy one throws it the new way. You and the AI.')+

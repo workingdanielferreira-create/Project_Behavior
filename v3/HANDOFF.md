@@ -997,3 +997,25 @@ Daniel picked **Hands-on as the core game** (after a gameplay analysis: Commande
 - Measured in a fight vs Puck: after the first hit of each move, every glint's predicted moment matched the real hit to the
   tick. Note: many normals land 80-130 ms after they start (Puck), so the glint can only be as early as the attack's start;
   a full 250 ms warning needs enemy wind-ups (not done).
+
+## Enemy wind-up + cancel windows (2026-12-03)
+
+**Enemy wind-up** (`hittime.js htWindup` / `htWindStep`, Daniel's picks: hold the coil pose, AI attacks on you only):
+an AI action aimed at your on-field fighter whose first body-bound hit would land sooner than `settings.tellMs` plays to
+halfway to that hit, then HOLDS (`a.wu` = {at tick, left ticks}; `a.freeze` pauses the FX lane, the .glb clip (glbody.js now
+also for `A.wu`) and move3d) until the glint has had the full lead, then strikes. `htNext` adds the hold still to come.
+Your own attacks, AI vs AI (Watch), shots (their flight gives the lead) and hold actions are not slowed. Settings "Hit
+timing" > Enemy wind-up (`windupOn`). Also: the tell now glints EVERY hit moment due within the lead (was only the nearest),
+moving actions (move3d / lunge / dash) count up to 1400 px away and 3000 px height apart, and learning is per BEAT (a landed
+hit less than 80 ms after the action's last one is the same beat), so a weapon swing slash's later strokes are learned too.
+Measured (headless fights): vs Puck 14 / 16 hit beats glinted within 2 ticks (the 2 = first uses), every lead 240-250 ms;
+vs Hooded Blades 18 / 25 within 2 ticks, 20 within 64 ms (4 first uses; its air special's timing varies by ~30-50 ms per use).
+
+**Cancel windows** (`combat.js CANCEL_DEFAULTS` / `cancelOk` / `cancelOpenFor`, Daniel's picks: per action, safe defaults,
+you and the AI): what may cut a chain hit (kind normal) short. FX Studio 3D rows "Cancel: Dash / Jump / Specials from (%)"
++ "on hit" = `action_settings[a].cancel = {dash|jump|skill: {from_pct, on_hit}}` (realkits.js `def.cancel`). A route opens
+once the action has played from_pct % of its length, or at once after it landed a hit (on_hit). Defaults: dash 0 %, jump
+50 %, specials + ultimate (K / L / I) 70 %, all on hit. Checks: `input.js` Space / R, `useSkill`, AI sidestep (`autoReact`,
+dash route), AI jump (`aiJump`, jump route). A press before the window waits in the input buffer and fires the tick it opens
+(`main.js` retries on `cancelOpenFor`), within the usual 400 ms buffer. Tested: K pressed 48 ms into a 500 ms whiff fired at
+352 ms, R at 256 ms, Space at once; a landed hit at 144 ms opened K at once.

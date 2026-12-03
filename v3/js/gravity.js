@@ -48,7 +48,7 @@ function groundAltitude(f,e){f.zWant=f.zWantRaw=f.z;
 function aiJump(f,e){
   if(playerDriven(f)&&(level==='handson'||tick<f.manualUntil))return;   // you jump yourself (Commander: the AI may, while you leave it be)
   if(f.dummy&&f.dummy.beh!=='fight'||!e||e.phantom||e.ko)return;
-  if(f.stun>0||f.gone>0||f.snap||(f.act&&f.act.kind!=='normal'))return;
+  if(f.stun>0||f.gone>0||f.snap||(f.act&&(f.act.kind!=='normal'||!cancelOk(f,'jump'))))return;
   const c=jcfg(f);if(tick<(f.jumpCd||0))return;
   const d=Math.hypot(f.x-e.x,f.y-e.y),it=f.tp.intent,hunt=f.k.rhythm===false||['engage','pressure','punish'].includes(it);
   const near=d<=f.k.reach*2.2+220;
