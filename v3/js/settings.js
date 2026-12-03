@@ -96,6 +96,23 @@ const DEFAULT_SETTINGS={
   stagTakenPct:30,            // % more damage taken while dazed
   stagPerfectPct:25,          // % of the bar a perfect parry / perfect snap adds to the attacker
   stagFinisherPct:150,        // an ultimate on a dazed target: its damage %
+  // clashes + beam struggles (clash3d.js, Daniel 2026-12-03)
+  clashOn:true,               // clashes at all
+  clashMelee:true,            // melee hits landing together lock
+  clashFx:true,               // slash FX touching lock
+  clashShots:true,            // shots meeting in flight burst
+  clashBeams:true,            // held beams meeting = beam struggle
+  clashWindowMs:110,          // melee: how close the two hit moments must be
+  clashCdMs:3500,             // no new clash this long after one
+  clashFlashMinMs:350,        // the flash comes this long after the lock ...
+  clashFlashMaxMs:800,        // ... up to this (random each time)
+  clashAiReactMs:240,         // AI reaction to the flash
+  clashAiJitterMs:90,         // +- this
+  clashStaggerMs:700,         // the loser's stagger
+  clashMashPct:4,             // beam struggle: push per press (% of the gap)
+  clashAiMashHz:6,            // beam struggle: AI presses per second (more with HP / momentum)
+  clashBeamMaxMs:6000,        // beam struggle time limit (the side ahead wins)
+  clashBeamWinPct:12,         // overwhelm damage: % of the loser's max HP
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']]
 };
 function loadSettings(){

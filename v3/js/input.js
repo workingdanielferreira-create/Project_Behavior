@@ -23,7 +23,8 @@ window.addEventListener('mousedown',ev=>{if((ev.button!==1&&ev.button!==2)||Menu
 window.addEventListener('contextmenu',ev=>{if(running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();});   // right mouse is the parry in a fight
 window.addEventListener('keyup',ev=>{keys[ev.code]=false;holdRelease(ev.code);if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
-function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;const e=enemyOf(f);
+function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;if(code!=='KeyT'&&code!=='KeyC'&&code!=='Tab'&&clashPress(code))return;   // clash3d.js: J / parry on the flash, J / K mash a beam struggle
+  const e=enemyOf(f);
   const busy=()=>!!(f.act||f.stun>0||f.gone>0||f.snap||f.leap>0);
   // a press during an action's uninterruptible time waits until it is up (+400 ms); if the action is still busy then, the usual 400 ms wait
   const fail=c=>{if(busy()&&(!retry||(f.buf&&f.buf.lock&&!actLocked(f)))){const L=retry?0:actLockLeft(f);f.buf={code:c,until:tick+ms2t(400+L),lock:L>0};return;}if(!retry||tick>=(f.buf&&f.buf.until||0))deny(c);};

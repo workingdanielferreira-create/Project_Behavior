@@ -10,7 +10,7 @@ function startAct(f,def,kind,name){if(kind==='ult')camEvent('ult',f);const a={de
 // action cannot be cut by the fighter's own other actions (triggers, defend, keys, holds, forms, jump, dash, chain, auto dodge);
 // getting hit / K.O. still cut it. actLockLeft = ms left (0 = free)
 function actLockLeft(f){const a=f&&f.act;if(!a||!a.def||!(a.def.lockMs>0))return 0;return Math.max(0,a.def.lockMs-a.t*TICK);}
-function actLocked(f){return actLockLeft(f)>0;}
+function actLocked(f){return actLockLeft(f)>0||clashLocked(f);}   // clash3d.js: a clash holds both actions
 // Chain cancel point (Daniel 2026-12-03, Hands-on quick fixes): a J pressed during a chain hit starts the next one only once the
 // hit is past its cancel point, else it waits (buffered). Real kits: FX Studio 3D action_settings[a].chain_cancel_pct (% of the
 // action's length, default 60; their hits / FX timing live in the FX runner, so the old "after the last hit" check read 0 and
@@ -131,6 +131,7 @@ let HIT_TAG='';   // the tag of the FX about to hit (fxlive.js fxHit), for condi
 // Daniel 2026-11-28): the push goes that way and replaces the random launch / spike / blowback lift (weight still sets stun).
 function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const kd=fx3&&fx3.dir||null;
   if(t.ko||!t.on||t.gone>0)return false;
+  if(clashLocked(t))return false;   // clash3d.js: locked in a clash / beam struggle = untouchable until it resolves
   if(!shot&&!fx3&&Math.abs(a.z-t.z)>(isShot?520:420)&&t.stun<=0)return false; // too far above / below
   if(t.iframe>0){if(t.side===0&&t.perfectReady&&tick<=(t.perfectUntil||0)){t.perfectReady=false;perfect(t,a);}return false;}   // perfect snap: a hit that really reaches you during your dash's i-frames (Daniel 2026-12-03)
   if(t.parry>0&&!isShot&&!unblock){SND.parry(t);t.parry=0;stun(a,450,'stag');a.lastWhiff=true;fx_ring(t.x,t.y,0xffffff,2.6,.3,1.1);fx_sparks(t.x,t.y,0xffffff,24,8);hitstopMs=Math.max(hitstopMs,(70));shake=Math.max(shake,.4);director.cnt++;
