@@ -77,6 +77,8 @@ const DEFAULT_SETTINGS={
   lockHomePx:900,             // locked on: attack keys snap in to the target from up to this far
   dashPx:300,                 // Space dash length (input.js), 2D sim px (88 = one body)
   holdMs:250,                 // hold attacks (hold.js): an attack key still down this long plays its hold action
+  tellOn:true,                // hittime.js: a glint on the attacker before a hit that will reach your fighter
+  tellMs:250,                 // how long before the hit (ms)
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']]
 };
 function loadSettings(){

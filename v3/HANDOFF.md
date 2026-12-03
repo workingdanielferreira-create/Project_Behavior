@@ -977,3 +977,23 @@ Daniel picked **Hands-on as the core game** (after a gameplay analysis: Commande
 - **Parry on right mouse** (Ctrl+Space still works; the in-fight context menu is blocked). HUD key label RMB.
 - **Defaults**: control level Hands-on; intent labels + the "Feel vs 2D duel" panel off. Saved settings are moved once
   (`settings.handsOnCore`: Commander -> Hands-on, both overlays off); later choices stay. FIGHT callout: "Your fighter, your moves".
+
+## Real hit timing + tell glint (2026-12-03)
+
+`v3/js/hittime.js` (Daniel's picks: data + measured, a glint on the attacker, 250 ms lead, perfect snap on real contact).
+- **Hit moments** (ms into an action): DATA from the character's FX file (damaging effects at `start_frame` x frame ms,
+  + `swing_ticks` x 16 for a technique; the weapon swing slash `swing3d` at its start frame; travelling effects = spawn +
+  distance / speed), then MEASURED: `fxlive.js fxHit` -> `htNote` learns each real first contact of a body-bound effect
+  (merge 80 ms, eased 35 %), saved per character in localStorage `pb3.hittime.v1`. Measured moments replace the data for
+  body-bound hits; travelling ones keep data + live distance. Stand-in kits keep `def.hits`.
+- `htNext(f, t, lead)` = the next hit of f's action on t within lead ms (body-bound: only while t is in reach; an action that
+  moves = move3d / lunge / a dash may close up to 1400 px). `combat.js incoming(f, e, lead=150)` uses it for real kits (AI
+  dodges / sidesteps / hops), the HUD Parry / Space keys light up on `htThreat` (a hit on you within the tell time).
+- **Tell**: `htTick` (main.js after stepShots): a white-hot cross glint (+ the attacker's colour) on its `WeaponTip_R` (else
+  `RightHand`, else body) `settings.tellMs` (250, Settings "Hit timing") before each hit that will reach your fighter; once
+  per moment per action. Settings toggle `tellOn`.
+- **Perfect snap** = an enemy hit that really reaches you during your Space dash's 160 ms i-frames (`f.perfectUntil`); no
+  longer granted at press time. Dashing away early = a plain dodge.
+- Measured in a fight vs Puck: after the first hit of each move, every glint's predicted moment matched the real hit to the
+  tick. Note: many normals land 80-130 ms after they start (Puck), so the glint can only be as early as the attack's start;
+  a full 250 ms warning needs enemy wind-ups (not done).
