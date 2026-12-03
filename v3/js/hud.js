@@ -9,7 +9,7 @@ function stepNums(rdt){const r=host.getBoundingClientRect();for(let i=nums.lengt
 function flash(a){const el=$('flash');el.style.transition='none';el.style.opacity=a;requestAnimationFrame(()=>{el.style.transition='opacity .22s';el.style.opacity=0;});}
 /* ================= HUD ================= */
 const CMDS=[['Space','Snap'],['Parry','Parry'],['KeyJ','Chain'],['KeyK','Special'],['KeyL','Special 2'],['KeyI','Ultimate'],['KeyG','Transform'],['Digit1','1 Pressure'],['Digit2','2 Punish'],['Digit3','3 Reset'],['Digit4','4 Feint'],['KeyQ','Q Tag'],['KeyE','E Tag']];
-const KEYLBL={Parry:'Ctrl+Space',Space:'Space',KeyJ:'J',KeyK:'K',KeyL:'L',KeyI:'I',KeyG:'G'};
+const KEYLBL={Parry:'RMB',Space:'Space',KeyJ:'J',KeyK:'K',KeyL:'L',KeyI:'I',KeyG:'G'};
 const cmdEls={};
 (function(){const bar=$('cmdbar');const r1=document.createElement('div');r1.className='crow';const r2=document.createElement('div');r2.className='crow';bar.appendChild(r1);bar.appendChild(r2);
   CMDS.forEach((c,i)=>{const el=document.createElement('div');el.className='ck';el.innerHTML=(KEYLBL[c[0]]?'<kbd>'+KEYLBL[c[0]]+'</kbd>':'')+'<span>'+c[1]+'</span><i class="cd"></i>';

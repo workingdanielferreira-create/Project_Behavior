@@ -11,6 +11,13 @@ function startAct(f,def,kind,name){if(kind==='ult')camEvent('ult',f);const a={de
 // getting hit / K.O. still cut it. actLockLeft = ms left (0 = free)
 function actLockLeft(f){const a=f&&f.act;if(!a||!a.def||!(a.def.lockMs>0))return 0;return Math.max(0,a.def.lockMs-a.t*TICK);}
 function actLocked(f){return actLockLeft(f)>0;}
+// Chain cancel point (Daniel 2026-12-03, Hands-on quick fixes): a J pressed during a chain hit starts the next one only once the
+// hit is past its cancel point, else it waits (buffered). Real kits: FX Studio 3D action_settings[a].chain_cancel_pct (% of the
+// action's length, default 60; their hits / FX timing live in the FX runner, so the old "after the last hit" check read 0 and
+// cut every attack ~20 ms in). Stand-in kits: just after their last hit, as before.
+function chainReady(f){const a=f&&f.act;if(!a)return true;const tms=a.t*TICK;
+  if(a.def.fx2d)return tms>=a.def.dur*(a.def.cancelPct!=null?a.def.cancelPct:60)/100;
+  const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;return tms>lastHit+20;}
 function endAct(f){if(!f.act)return;
   {const n=f.act.def&&f.act.def.n2d;if(n){(f.endAt||(f.endAt={}))[n]=tick;const h=f.hist||(f.hist=[]);h.push(n);if(h.length>8)h.shift();}}   // conditions since_action / after_actions
   f.mv3=null;f.lastEnd=tick;f.lastWhiff=!f.landedThisAct&&f.act.kind!=='react';f.act=null;f.armor=0;f.justEnded=true;}

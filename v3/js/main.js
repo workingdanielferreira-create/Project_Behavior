@@ -13,7 +13,7 @@ function simTick(){
   if(training)trainSimTick();   // training.js: you + every dummy
   else{updFighter(a);updFighter(b);
   fxTick(a);fxTick(b);}   // real kits' FX laid in 3D (fxlive.js / fx3d.js)
-  if(a.bufChain&&!a.act){a.bufChain=false;tryAttack(a,b,true);}
+  if(a.bufChain&&(!a.act||(a.act.kind==='normal'&&!a.snap&&!actLocked(a)&&chainReady(a)))){a.bufChain=false;if(a.act)endAct(a);tryAttack(a,b,true);}   // a buffered J: the next chain hit at the cancel point
   if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a)))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
   stepShots();
   planetTick();   // planet.js: pillars / scenery / landmarks vs fighters, trenches
@@ -64,7 +64,7 @@ function endGame(win){if(ended)return;ended=true;const secs=(tick*DT).toFixed(0)
   setTimeout(()=>Menu.results(win,rows),800);}
 function setPaused(v){if(!running||ended)return;paused=v;if(v)Menu.show('pause',true);else{Menu.close();host.focus();}}
 function begin(){newGame();running=true;paused=false;Menu.close();host.focus();document.body.classList.add('playing');
-  callout('FIGHT',level==='watch'?'Watching AI vs AI':'The AI fights; your inputs take over','#e8ecfb',1.6);}
+  callout('FIGHT',level==='watch'?'Watching AI vs AI':level==='commander'?'Commander: the AI fights, your inputs take over':'Your fighter, your moves','#e8ecfb',1.6);}
 function toTitle(){running=false;paused=false;ended=false;document.body.classList.remove('playing');newGame();Menu.show('title',true);}
 function setLevel(v){level=v;settings.level=v;saveSettings();if(running&&!ended)callout(v==='watch'?'Watch':v==='commander'?'Commander':'Hands-on',v==='watch'?'AI vs AI':v==='commander'?'AI fights, your inputs take over':'Your fighter acts only when you press','#e8ecfb',.8,true);}
 function setCam(v){camMode=v;settings.cam=v;saveSettings();cut.t=0;if(running&&!ended)callout('Camera: '+(v==='shoulder'?'over the shoulder':v),'','#e8ecfb',.6,true);}
