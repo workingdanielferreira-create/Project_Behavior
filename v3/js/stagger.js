@@ -26,7 +26,8 @@ function stgHit(a,t,wv,k,rep,jug){let g=STG_GAIN[wv]||STG_GAIN[1];
   const kd=a&&a.act&&a.act.kind;if(kd==='special'||kd==='special2')g*=1.5;else if(kd==='ult')g*=2;
   stgAdd(t,g,a);}
 // perfect parry (parry.js) / perfect snap (combat.js perfect): a big chunk of the attacker's bar
-function stgPerfect(a,by){if(a)stgAdd(a,stgCfg(a).max*settings.stagPerfectPct/100,by);}
+function stgPerfect(a,by){enSkill(by);   // energy.js: perfect parry / perfect snap / clash win earn energy
+  if(a)stgAdd(a,stgCfg(a).max*settings.stagPerfectPct/100,by);}
 function stgBreak(t,src,C){SND.brk(t);t.stg=0;t.dazeUntil=tick+ms2t(C.dazeMs);stun(t,C.dazeMs,t.z>25?'air':'daze');stats.breaks&&stats.breaks[t.side]++;
   FXF=t;fx_ring(t.x,t.y,0xffc857,3.4,.35,1.2);fx_ring(t.x,t.y,0xffffff,2.4,.25,1.2);fx_sparks(t.x,t.y,0xffe7a0,30,9);flash(.18);
   hitstopMs=Math.max(hitstopMs,130);shake=Math.max(shake,.6);camPunch=Math.max(camPunch,.06);camEvent('heavy',t,src);

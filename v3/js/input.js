@@ -18,12 +18,16 @@ function readDir(){let x=0,y=0;const ps=padDir();inputMag=1;if(ps){x=ps[0];y=ps[
 const DIR_CUT_RAD=25*Math.PI/180;   // a heading change bigger than this between two reads = a cut
 const dirHold={mask:0,off:0,cam:null};
 window.addEventListener('keydown',ev=>{if(ev.code==='ShiftLeft'||ev.code==='ShiftRight'){if(!ev.repeat&&!Menu.isOpen()&&running&&!ended&&!paused)sprintKeyDown();return;}   // sprint (sprint.js)
-  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(!ev.repeat)command('Parry');return;}keys[ev.code]=true;if(ev.repeat)return;holdPress(ev.code);command(ev.code);});   // holdPress: hold attacks (hold.js)
+  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(!ev.repeat)command('Parry');return;}
+  if(ev.shiftKey&&(ev.code==='KeyK'||ev.code==='KeyL'||ev.code==='Space')){if(!ev.repeat)command(ev.code==='KeyK'?'ExK':ev.code==='KeyL'?'ExL':'Flash');return;}   // energy.js: Shift+K / L = EX, Shift+Space = flash cancel / break free
+  keys[ev.code]=true;if(ev.repeat)return;holdPress(ev.code);command(ev.code);});   // holdPress: hold attacks (hold.js)
 window.addEventListener('mousedown',ev=>{if((ev.button!==1&&ev.button!==2)||Menu.isOpen()||!running||ended||paused)return;ev.preventDefault();command(ev.button===2?'Parry':'KeyT');});   // middle mouse = lock-on, right mouse = parry (Daniel 2026-12-03)
 window.addEventListener('contextmenu',ev=>{if(running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();});   // right mouse is the parry in a fight
 window.addEventListener('keyup',ev=>{keys[ev.code]=false;holdRelease(ev.code);if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;if(code!=='KeyT'&&code!=='KeyC'&&code!=='Tab'&&clashPress(code))return;   // clash3d.js: J / parry on the flash, J / K mash a beam struggle
+  if(code==='ExK'||code==='ExL'){if(enEx(f,code==='ExK'?'special':'special2'))f.buf=null;else deny(code==='ExK'?'KeyK':'KeyL');return;}   // energy.js
+  if(code==='Flash'){if(!enFlash(f))deny('Space');return;}
   const e=enemyOf(f);
   const busy=()=>!!(f.act||f.stun>0||f.gone>0||f.snap||f.leap>0);
   // a press during an action's uninterruptible time waits until it is up (+400 ms); if the action is still busy then, the usual 400 ms wait
@@ -52,7 +56,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   if(code==='KeyJ'){if(actLocked(f)){fail('KeyJ');return;}if(f.act&&f.act.kind==='normal'){if(chainReady(f))endAct(f);else{f.bufChain=true;return;}}   // chainReady: the hit's cancel point (combat.js)
     if(!tryAttack(f,e,true))fail('KeyJ');else{stats.pChains++;f.buf=null;}return;}
   if(code==='KeyG'){if(formPress(f))f.buf=null;else if(!formReady(f))deny(code);else fail(code);return;}   // transform (forms3d.js)
-  if(code==='KeyK'||code==='KeyL'||code==='KeyI'){const w=code==='KeyK'?'special':code==='KeyL'?'special2':'ult';if(!useSkill(f,w)){if((f.cds[w]>tick||f.vdeny===tick)&&!busy())deny(code);else fail(code);}else{stats.pSkills++;f.buf=null;}return;}
+  if(code==='KeyK'||code==='KeyL'||code==='KeyI'){const w=code==='KeyK'?'special':code==='KeyL'?'special2':'ult';if(!useSkill(f,w)){if((f.cds[w]>tick||f.vdeny===tick||w==='ult'&&!enUltReady(f))&&!busy())deny(code);else fail(code);}else{stats.pSkills++;f.buf=null;}return;}
   if(code.startsWith('Digit')){const n=+code[5];const map={1:'engage',2:'punish',3:'reset',4:'feint'};const it=map[n];
     if(level==='handson'){deny(code);return;}
     if(it==='punish'&&!isOpen(e)){deny(code);callout('Not open','Punish only works on a stunned or whiffing target','#ff6a80',.6,true);return;}

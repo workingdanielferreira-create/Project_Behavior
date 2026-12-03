@@ -1085,3 +1085,20 @@ pressing 3 ticks after the flash won (counter window on, loser staggered + stagg
 AI's reaction (320 ms); Puck vs Puck special beams struggled (real camera), mashing J overwhelmed (+12 % max HP, launch).
 **Next:** Daniel's verdict in game (frequency, flash timing, AI reaction, mash strength).
 
+## Energy meter (2026-12-03)
+
+Battle overhaul idea #4. Daniel's picks: earn from hits, skill moments, damage taken AND a trickle; spend on EX specials, the
+ultimate (full meter REPLACES its cooldown), flash cancel and break free; EX = the character's own `attack_special_ex` /
+`attack_special_2_ex`, else the special boosted; 3 bars (EX / flash / break 1 bar each, ultimate all); Shift+K / L = EX,
+Shift+Space = flash cancel, or break free while stunned; the AI uses all of it. `v3/js/energy.js`, README "Energy meter".
+Hooks: `combat.js` (`startAct` -> `enStart` / `enMark`, `damage` -> `enDmgMul` + `enHit`, `useSkill` / `realTriggers` /
+`tryAttack` ultimate gate), `stagger.js stgPerfect` -> `enSkill`, `input.js` (Shift keys -> ExK / ExL / Flash), `pad.js` (R3
+held = Shift), `hud.js` + `index.html` + `css/game.css` (meter `.enb`), `main.js` / `training.js` (`enTick`), `realkits.js`
+(`k.ex`), `conds3d.js` NONTRIG, `glbody.js` fallbacks, `rig_spec.json` / RIG_SPEC.md / Rig Forge 3D spec list (the 2 EX
+actions). No character has an EX action yet: every EX is the boosted special for now.
+Tested (headless): I with an empty meter refused, full -> played and emptied; Shift+K with 150 -> boosted EX (x1.4, armour 2,
+cooldown set, 50 left); Shift+Space cut a J at once (time-slow); Shift+Space stunned -> broke free (iframes, attacker
+staggered), with no energy refused. Watched 150 s (ronin_copy vs tough): meters filled / emptied, 6 EX, 14 flash cancels, 12
+break frees, 1 ultimate; tough sat on a full meter (its ultimate's conditions rarely hold). No errors.
+**Next:** Daniel's verdict (gain rates, costs, how often the AI breaks free).
+

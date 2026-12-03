@@ -111,6 +111,8 @@ bone; the importer lets you point each one at any bone.
 | `attack_normal_N` (N = 2..9, chain steps) | | | `attack_normal` |
 | `attack_special` | | yes | |
 | `attack_special_N` | | | `attack_special` |
+| `attack_special_ex` (Shift+K, EX: one energy bar) | | | `attack_special` (played boosted) |
+| `attack_special_2_ex` (Shift+L, EX) | | | `attack_special_2` (played boosted) |
 | `ultimate` | | yes | |
 | `ultimate_N` | | | `ultimate` |
 | `attack_hold` (J held) | | | `attack_normal` |

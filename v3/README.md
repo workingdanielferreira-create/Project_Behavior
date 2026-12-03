@@ -83,6 +83,7 @@ Settings and teams are saved between sessions.
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
+| `energy.js` | **energy meter** (3 bars): earned by hits, perfect parries / snaps / clash wins, damage taken and a trickle; spent on EX specials (Shift+K / L), the ultimate (full meter, replaces its cooldown), flash cancel and break free (Shift+Space); you and the AI; Settings "Energy" |
 | `clash3d.js` | **clashes**: melee hits landing together lock (press J / parry on the flash, raced against the AI), slash FX touching lock the same way, shots meeting burst (the stronger flies on), held / travelling beams meeting head on = **beam struggle** (mash J / K, the winner overwhelms); Settings "Clashes" |
 | `sfx.js` | **sound**: synthesized Web Audio effects (hits, blocks, parries, breaks, KO, dashes, jumps, landings, strike whooshes, shots, transform, tell glint), quieter + duller with distance from the camera; Settings "Sound" |
 | `pad.js` | **gamepad**: buttons sent as keys (A jump, B dash, X J, Y K, RB L, RT I, LB parry, LT hold lock-on, D-pad G / F / Q / E, View C, Start pause), left stick move (depth = speed, L3 sprint), right stick camera orbit, menus, rumble; Settings "Gamepad" |
@@ -1431,4 +1432,26 @@ over with its own shot)
 - **Beam struggle**: two beams (held or travelling) of the two fighters meeting head on. Both fighters hold; each beam is cut at a contact point (`inst.cap`, a travelling beam stops with its tail in place). Mash **J / K** (4 % per press); the AI pushes at 6 presses/s (more with HP / momentum); the beam with more damage drifts it slowly. A meter shows the contact point (your colour on the left). Reaching the other fighter = OVERWHELMED: their beam is swallowed, yours runs on into them (a travelling one flies on from the contact point) + 12 % of their max HP, a launch, stagger. Time limit 6 s (the side ahead wins).
 - One clash at a time, *Time between clashes* 3.5 s (shots excepted). Results: Clashes won.
 - Note: beams lie on FX cards placed by the camera / `fx3d` plane, so whether two beams meet in 3D depends on how they are laid out (Puck's special vs Puck's special met head on in a test; Puck's ultimate and Thear's sky beam point up and never struggle).
+
+## Energy meter (Daniel 2026-12-03)
+
+`js/energy.js`, Battle + Training, you and the AI. Each fighter has its own meter (`f.en`, 100 units = one bar, Settings
+*Bars* 3), drawn under the stagger bar (segments, white when full). Settings group **Energy** (every number below).
+
+- **Earn:** landed hits by weight (light 3 / medium 5 / heavy 8 / blowback 12, x1.5 in a juggle combo or a parry counter, a
+  held beam's repeat hits x0.2), damage taken (0.6 per 1 % of max HP lost), skill moments (perfect parry, perfect snap, clash
+  win: +35, through `stagger.js stgPerfect`), a trickle (1.5 / s).
+- **EX special** (1 bar): **Shift+K / Shift+L** (pad: hold R3 + Y / RB). Plays the character's own `attack_special_ex` /
+  `attack_special_2_ex` (new optional RIG_SPEC actions, made in Rig Forge 3D / FX Studio 3D like any action; key-only, never
+  auto-triggered), else the plain special **boosted**: 140 % damage, armour (medium hits do not interrupt it), a burst in its
+  colour, "EX". Ignores the key's cooldown (the meter pays), then restarts it.
+- **Ultimate** = a **full meter**, which it empties; its own cooldown is ignored. The AI still needs its conditions too. The I key
+  on the HUD fills with the meter.
+- **Flash cancel** (1 bar): **Shift+Space** (pad: R3 + B). Cuts your current move or dash at once (uninterruptible time too; not
+  an ultimate or a transformation), 220 ms time-slow, a flash; chain straight into anything.
+- **Break free** (1 bar): **Shift+Space while in hit-stun** (not while dazed). The stun ends, invulnerable 450 ms, enemies within
+  320 px are pushed away and staggered.
+- **AI:** EX on a special when it can keep a bar after or the target is open (50 %); flash cancels a landed normal into a punish
+  when it holds two bars; breaks free from a combo of 3+ hits; ultimate when full and its conditions hold.
+- Results: EX · flash cancels · break frees. Energy off = ultimates back on their cooldowns.
 

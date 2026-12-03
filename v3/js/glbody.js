@@ -88,7 +88,7 @@ function glbBuild(k,g){const body=glbBodyOf(k);const model=glbClone(body.scene);
   return {model,mat,mixer,body,cur:'',curId:null,act:null};}
 
 /* clip fallbacks (v3/rig_spec.json clips) */
-const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,idle_ultimate:'idle',defend_reflect:'defend',defend_recovery:'stagger',
+const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,attack_special_ex:'attack_special',attack_special_2_ex:'attack_special_2',idle_ultimate:'idle',defend_reflect:'defend',defend_recovery:'stagger',
   parry:'defend',switch_in:'dash',switch_out:'dodge_back',transform:'ultimate',dodge_back:'dodge',dodge_left:'dodge',dodge_right:'dodge',
   walk:'run',sprint:'run',dash:'dodge',jump:'idle',air:'idle',air_move:'air',fall:'air',land:'idle',hit_heavy:'hit_light',hit_air:'hit_heavy',
   stagger:'hit_heavy',knockdown:'hit_heavy',getup:'idle',
