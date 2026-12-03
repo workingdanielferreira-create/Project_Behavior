@@ -81,6 +81,7 @@ Settings and teams are saved between sessions.
 | `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
 | `parry.js` | parry / deflect: Ctrl+Space timing windows, perfect-parry stagger + counter, shot reflect / deflect, AI rolls |
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
+| `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `fxlib.js` | **FX animation**: every action effect (`runFx`) |
 | `fighter.js` | fighter creation, per-tick update, altitude, wall / ground splats |
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |

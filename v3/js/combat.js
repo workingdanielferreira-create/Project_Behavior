@@ -117,7 +117,7 @@ let HIT_TAG='';   // the tag of the FX about to hit (fxlive.js fxHit), for condi
 function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const kd=fx3&&fx3.dir||null;
   if(t.ko||!t.on||t.gone>0)return false;
   if(!shot&&!fx3&&Math.abs(a.z-t.z)>(isShot?520:420)&&t.stun<=0)return false; // too far above / below
-  if(t.iframe>0){if(t.side===0&&t.perfectReady){t.perfectReady=false;perfect(t,a);}return false;}
+  if(t.iframe>0){if(t.side===0&&t.perfectReady&&tick<=(t.perfectUntil||0)){t.perfectReady=false;perfect(t,a);}return false;}   // perfect snap: a hit that really reaches you during your dash's i-frames (Daniel 2026-12-03)
   if(t.parry>0&&!isShot&&!unblock){t.parry=0;stun(a,450,'stag');a.lastWhiff=true;fx_ring(t.x,t.y,0xffffff,2.6,.3,1.1);fx_sparks(t.x,t.y,0xffffff,24,8);hitstopMs=Math.max(hitstopMs,(70));shake=Math.max(shake,.4);director.cnt++;
     if(t.side===0||a.side===0)callout('PARRY',t.k.name+' turns it aside',cssc(t.k.fx),.6,true);stats.parries[t.side]++;return false;}
   if(t.parry>0&&isShot&&!unblock){t.parry=0;t.deflT=tick;if(shot){shot.side=t.side;shot.vx*=-1.2;shot.vy*=-1.2;shot.dmg*=1.2;}fx_ring(t.x,t.y,0xffffff,2,.25,1.1);director.cnt++;return false;}
@@ -182,8 +182,8 @@ function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const p
 
 /* ---- auto reactions (2D: rare) ---- */
 function incomingShot(f,trig){for(const s of shots){if(s.side===f.side)continue;if(Math.abs((s.z||0)-f.z)>160)continue;const dx=f.x-s.x,dy=f.y-s.y,sp=Math.hypot(s.vx,s.vy)||1;const along=(dx*s.vx+dy*s.vy)/sp;if(along<0||along>(trig||300))continue;const perp=Math.abs(dx*s.vy-dy*s.vx)/sp;if(perp<60)return along/sp*1000;}return null;}
-function incoming(f,e){// real kits: an attack action starting within reach counts as incoming for its first 150 ms
-  if(e.act&&e.act.def.fx2d&&e.act.kind!=='react'){const tm=e.act.t*TICK,d=Math.hypot(f.x-e.x,f.y-e.y);return tm<150&&d<=e.k.reach+80?150-tm:null;}
+function incoming(f,e,lead){// real kits: the real hit moments of e's action (hittime.js: data + measured), within lead ms (150)
+  if(e.act&&e.act.def.fx2d){if(e.act.kind==='react')return null;const n=htNext(e,f,lead||150);return n?n.dt:null;}
   if(!e.act||!e.act.def.hits)return null;const a=e.act;for(const h of a.def.hits){const dt=h[0]-a.t*TICK;if(dt>0&&dt<=150){const d=Math.hypot(f.x-e.x,f.y-e.y);if(h[3]===0||d<=h[3]+40)return dt;}}return null;}
 function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.reactCd>tick||actLocked(f)||(f.act&&!(side&&f.act.kind==='normal'))||f.stun>0||f.snap||f.ko)return;let inc=r.shotsOnly?null:incoming(f,e);if(inc==null&&(side||r.kind==='dodge'))inc=incomingShot(f,r.trig);if(inc==null)return;
   if(f.side===0&&level==='handson')return;
