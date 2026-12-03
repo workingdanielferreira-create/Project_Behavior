@@ -96,6 +96,20 @@ const DEFAULT_SETTINGS={
   stagTakenPct:30,            // % more damage taken while dazed
   stagPerfectPct:25,          // % of the bar a perfect parry / perfect snap adds to the attacker
   stagFinisherPct:150,        // an ultimate on a dazed target: its damage %
+  // energy meter (energy.js, Daniel 2026-12-03): units, 100 = one bar
+  enOn:true,                  // energy meter on (off = ultimates on their cooldowns, no EX / flash cancel / break free)
+  enBars:3,                   // bars in the meter (the ultimate needs them all)
+  enHitL:3,enHitM:5,enHitH:8,enHitB:12,   // units per landed hit by weight (x1.5 combo / counter)
+  enTakenPct:60,              // units per 1 % of max HP lost x this / 100
+  enSkill:35,                 // perfect parry / perfect snap / clash win
+  enRegen:1.5,                // units per second, always
+  enExCost:100,               // EX special
+  enExDmgPct:140,             // a boosted EX special's damage %
+  enFlashCost:100,            // flash cancel
+  enFlashSlowMs:220,          // flash cancel time-slow
+  enBreakCost:100,            // break free
+  enBreakIframeMs:450,        // invulnerable after breaking free
+  enAiBreakHits:3,            // the AI breaks free from a combo of this many hits
   // clashes + beam struggles (clash3d.js, Daniel 2026-12-03)
   clashOn:true,               // clashes at all
   clashMelee:true,            // melee hits landing together lock

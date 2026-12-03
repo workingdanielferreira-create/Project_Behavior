@@ -22,7 +22,9 @@ const cssc=c=>'#'+c.toString(16).padStart(6,'0');
 let hudFor=-1;const labels=[];
 function hud(rdt){const [a,b]=onField();
   [a,b].forEach((f,i)=>{const none=!!f.phantom;$('h'+i).style.width=(none?0:f.hp/f.max*100)+'%';$('h'+i+'t').textContent=none?'':Math.round(f.hp)+' / '+f.max;
-    {const C=stgCfg(f),dz=dazed(f);$('s'+i).style.width=(none?0:dz?100:Math.min(100,(f.stg||0)/C.max*100))+'%';$('s'+i+'w').classList.toggle('dz',dz);$('s'+i+'w').style.visibility=settings.stagOn?'':'hidden';}   // stagger.js
+    {const C=stgCfg(f),dz=dazed(f);$('s'+i).style.width=(none?0:dz?100:Math.min(100,(f.stg||0)/C.max*100))+'%';$('s'+i+'w').classList.toggle('dz',dz);$('s'+i+'w').style.visibility=settings.stagOn?'':'hidden';}
+    {const u=none?0:Math.min(1,(f.en||0)/enMax()),el=$('e'+i+'w');$('e'+i).style.width=(u*100)+'%';el.classList.toggle('full',u>=1);el.style.visibility=settings.enOn?'':'hidden';   // energy.js
+      const nb=Math.max(1,settings.enBars|0);if(el.dataset.n!=nb){el.dataset.n=nb;el.querySelectorAll('b').forEach(b=>b.remove());for(let j=1;j<nb;j++){const b=document.createElement('b');b.style.left=(j/nb*100)+'%';el.appendChild(b);}}}   // stagger.js
     $('n'+i).textContent=none?'NO DUMMIES':f.dummy?trainDummyName(f):f.k.name;
     const bench=$('b'+i);const s=sides[i];const html=s.team.map((g,j)=>j===s.on||g.phantom?'':'<div class="'+(g.ko?'ko':'')+'">'+(g.dummy?'D'+g.dummy.n:g.k.short)+'<i><b style="width:'+(g.hp/g.max*100)+'%;background:'+cssc(g.k.fx)+'"></b></i></div>').join('');if(bench.innerHTML!==html)bench.innerHTML=html;});
   if(training)trainHud();
@@ -35,7 +37,7 @@ function hud(rdt){const [a,b]=onField();
   setCk('KeyJ',!f.act||f.act.kind==='normal',f.tp.intent==='pressure'&&Math.hypot(e.x-f.x,e.y-f.y)<f.k.reach*1.6);
   setCk('KeyK',f.cds.special<=tick,false,cdf('special',f.k.special.cd));cmdEls.KeyK.querySelector('span').textContent=f.k.special.name;
   setCk('KeyL',f.cds.special2<=tick,false,cdf('special2',f.k.special2.cd));cmdEls.KeyL.querySelector('span').textContent=f.k.special2.name;
-  setCk('KeyI',f.cds.ult<=tick,burst(),cdf('ult',f.k.ult.cd));cmdEls.KeyI.querySelector('span').textContent=f.k.ult.name;
+  setCk('KeyI',enOn()?enUltReady(f):f.cds.ult<=tick,burst(),enOn()?1-Math.min(1,(f.en||0)/enMax()):cdf('ult',f.k.ult.cd));   // energy.js: full meter = readycmdEls.KeyI.querySelector('span').textContent=f.k.ult.name;
   {const K=f.k.forms3d,el=cmdEls.KeyG;el.style.display=K?'':'none';   // transformations (forms3d.js): the next form, or the top one reached
     if(K){const i=(f.form3||0)+1,d=f.k['tform'+i];setCk('KeyG',formReady(f)>0,false,d&&f.cds['tform'+i]>tick?(f.cds['tform'+i]-tick)/ms2t(d.mcd||1):0);
       el.querySelector('span').textContent=i>K.length?K[K.length-1].name+' (max)':'→ '+K[i-1].name;}}

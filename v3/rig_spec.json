@@ -128,6 +128,8 @@
       {"name": "attack_normal_N",   "group": "core",       "loop": false, "required": false, "fallback": "attack_normal", "note": "chain step N = 2..9 (attack_normal_2, _3 ...)"},
       {"name": "attack_special",    "group": "core",       "loop": false, "required": true},
       {"name": "attack_special_N",  "group": "core",       "loop": false, "required": false, "fallback": "attack_special"},
+      {"name": "attack_special_ex", "group": "core",       "loop": false, "required": false, "fallback": "attack_special", "note": "Shift+K EX special (energy.js, Daniel 2026-12-03): costs one energy bar; missing = attack_special played boosted"},
+      {"name": "attack_special_2_ex", "group": "core",     "loop": false, "required": false, "fallback": "attack_special_2", "note": "Shift+L EX special 2 (energy.js): costs one energy bar; missing = attack_special_2 played boosted"},
       {"name": "ultimate",          "group": "core",       "loop": false, "required": true},
       {"name": "ultimate_N",        "group": "core",       "loop": false, "required": false, "fallback": "ultimate"},
       {"name": "attack_hold",        "group": "core",       "loop": false, "required": false, "fallback": "attack_normal", "note": "J hold action (Daniel 2026-11-28): plays when the key is held past the hold time. Versions <name>_<pos>_<dir> / _<pos> / _<dir>, pos = up | down | air, dir = fwd | bwd | left | right; fallback pos_dir > pos > dir > plain > the tap clip"},

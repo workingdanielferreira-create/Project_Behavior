@@ -3,9 +3,10 @@
 /* ================= combat ================= */
 function onField(){return [sides[0].team[sides[0].on],sides[1].team[sides[1].on]];}
 function enemyOf(f){return sides[1-f.side].team[sides[1-f.side].on];}
-function startAct(f,def,kind,name){if(kind==='ult')camEvent('ult',f);const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
+function startAct(f,def,kind,name){def=enStart(f,def,kind);if(kind==='ult')camEvent('ult',f);   // energy.js: EX swap / boost, the ultimate empties the meter
+  const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
   if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;htWindup(f,a);stgFinisher(f,a);mv3Start(f,def);actCamStart(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
-  if(f.on&&f.side===0)stats.actions++;return a;}
+  enMark(f,a);if(f.on&&f.side===0)stats.actions++;return a;}
 // uninterruptible time (FX Studio 3D action_settings[a].uninterruptible_ms, Daniel 2026-11-29): for lockMs from its start the
 // action cannot be cut by the fighter's own other actions (triggers, defend, keys, holds, forms, jump, dash, chain, auto dodge);
 // getting hit / K.O. still cut it. actLockLeft = ms left (0 = free)
@@ -72,7 +73,8 @@ function realTriggers(f,e){// 2D: a triggered action fires the tick its conditio
     if(!formAllows(f,f.k[tr.slot]))continue;   // in_forms
     const nm=(f.k[tr.slot]&&f.k[tr.slot].n2d)||tr.slot;
     const ok=f.k.fx2d?(tr.conds.length&&(tr.logic==='all'?tr.conds.every(c=>realCond(f,e,c,st,nm)):tr.conds.some(c=>realCond(f,e,c,st,nm)))):tr.conds.some(c=>condTrue(f,e,c,st));
-    if(ok){if(f.k.fx2d&&f.k[tr.slot]&&f.k[tr.slot].mcd&&tick<(st.cdUntil||0))continue;if(!inTrigDist(f,e,f.k[tr.slot]))continue;st.last=tick;st.fired=tick;if(f.k.fx2d&&f.k[tr.slot])st.cdUntil=tick+ms2t(f.k[tr.slot].mcd||0);
+    if(ok){if(tr.slot==='ult'&&enOn()){if(!enUltReady(f))continue;}else if(f.k.fx2d&&f.k[tr.slot]&&f.k[tr.slot].mcd&&tick<(st.cdUntil||0))continue;   // energy.js: a full meter, not the cooldown
+      if(!inTrigDist(f,e,f.k[tr.slot]))continue;st.last=tick;st.fired=tick;if(f.k.fx2d&&f.k[tr.slot])st.cdUntil=tick+ms2t(f.k[tr.slot].mcd||0);
       // hp_below fires once per crossing (unless repeat): mark the ones that hold now (laser/actions.py mark_fired)
       if(f.k.fx2d)for(const c of tr.conds)if(c.type==='hp_below'&&!c.not&&!c.repeat&&f.hp/f.max*100<=cnum(c.pct,50))f.thr[nm+':'+cnum(c.pct,50)]=1;
       if(f.k.fx2d)justUse(f,tr.conds);vStartCd(f,f.k[tr.slot]);const r=fireTrigger(f,tr,e);st.starts0=f.nStarts||0;return r;}}
@@ -89,7 +91,7 @@ function tryAttack(f,e,forced){
   // Commander: specials / ultimate are yours; the AI only uses one left ready and unused for 6 s (ultimate 8 s)
   const mine=f.side===0&&level==='commander';const aiOk=(k,ms)=>!mine||tick-f.cds[k]>ms2t(ms);
   if(!forced&&tick>=f.gapUntil&&!f.k.real){
-  if(f.cds.ult<=tick&&aiOk('ult',8000)&&(bu||f.hp/f.max<.4)&&Math.random()<.35&&d<=Math.max(f.k.reach*2.2,240)){startAct(f,f.k.ult,'ult','ult');f.cds.ult=tick+ms2t(f.k.ult.cd);stats.used[f.side].ult++;if(f.on)callout(f.k.ult.name,f.k.name,cssc(f.k.fx),.9);return true;}
+  if((enOn()?enUltReady(f):f.cds.ult<=tick)&&aiOk('ult',8000)&&(bu||f.hp/f.max<.4)&&Math.random()<.35&&d<=Math.max(f.k.reach*2.2,240)){startAct(f,f.k.ult,'ult','ult');f.cds.ult=tick+ms2t(f.k.ult.cd);stats.used[f.side].ult++;if(f.on)callout(f.k.ult.name,f.k.name,cssc(f.k.fx),.9);return true;}
   if(f.cds.special<=tick&&aiOk('special',6000)&&Math.random()<.22&&d<=(f.k.melee?260:f.k.reach)){startAct(f,f.k.special,'special','special');f.cds.special=tick+ms2t(f.k.special.cd);stats.used[f.side].special++;return true;}
   if(f.cds.special2<=tick&&aiOk('special2',6000)&&Math.random()<.16&&d<=(f.k.melee?320:f.k.reach*1.2)){startAct(f,f.k.special2,'special2','special2');f.cds.special2=tick+ms2t(f.k.special2.cd);stats.used[f.side].special2++;return true;}
   }
@@ -111,8 +113,9 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   const sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
   if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'skill')))return false;const cdk=which;
+  if(which==='ult'&&enOn()&&!enUltReady(f))return false;   // energy.js: the ultimate needs a full meter (its cooldown is ignored)
   if(vp&&vAir(sk)){vCutDash(f);if(f.act)endAct(f);vStartCd(f,sk);startAct(f,sk,which,which);stats.used[f.side][which==='ult'?'ult':which]++;if(which==='ult')callout(sk.name,f.k.name,cssc(f.k.fx),.9);return true;}   // an air attack: its own cooldown, not the key's
-  if(f.cds[cdk]>tick){return false;}
+  if(f.cds[cdk]>tick&&!(which==='ult'&&enOn())){return false;}
   if(vp)vCutDash(f);
   if(f.k.real){if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.mcd||2500);const st=f.trig[which]||(f.trig[which]={});st.last=tick;st.fired=tick;stats.used[f.side][which]++;if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
   if(f.act)endAct(f);const def=sk;startAct(f,def,which,which);f.cds[cdk]=tick+ms2t(def.cd);stats.used[f.side][which==='ult'?'ult':which]++;
@@ -141,12 +144,12 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
   let k=pk;if(t.block>0&&!unblock){k=Math.min(k,.3);fx_ring(t.x,t.y,t.k.fx,1.8,.25,1);director.cnt++;}
   const jug=comboBefore(t);   // combo.js: juggled = still stunned by an earlier hit; its old flight is dropped (redirect)
-  dmg*=(a.dmgMul||1)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
+  dmg*=(a.dmgMul||1)*enDmgMul(a)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
   trainNoteHit(a,t,dm);a.landedThisAct=true;a.lastLanded=tick;a.tp.mom=Math.min(1,a.tp.mom+.15);
   director.hits++;director.dmg+=dm;director.taken+=dm;director.lastHitTick=tick;metr.hits.push(tick);stats.dealt[a.side]+=dm;
   const wv={L:1,M:2,H:3,B:4}[w]||1;
   // HIT FEEL: freeze on every hit (by weight), target flashes / shakes / recoils, directional shake, camera punch, impact star, numbers
-  const rep=!!(fx3&&fx3.rep);   // fxlive.js fxRepeat: a held beam's later hits = steady rumble only (Daniel 2026-11-28)
+  const rep=!!(fx3&&fx3.rep);enHit(a,t,wv,dm,jug,rep);   // energy.js   // fxlive.js fxRepeat: a held beam's later hits = steady rumble only (Daniel 2026-11-28)
   FXF=t;const HS=rep?0:[0,55,95,145,190][wv];hitstopMs=Math.max(hitstopMs,HS*(k<1?.6:1));t.flashT=.11;t.jitT=HS/1000+.05;t.recoil=Math.min(1.2,t.recoil+.22*wv);
   if(!rep||tick%6===0){if(t.block>0&&k<1)SND.block(t);else SND.hit(t,rep?1:wv,!rep);}if(!rep&&level!=='watch'&&(a.side===0||t.side===0))padRumble(wv,a.side===0);   // sfx.js / pad.js
   if(rep){fx_sparks(t.x,t.y,a.k.fx,4+wv*2,6+wv*2.5);shake=Math.max(shake,.05+.025*wv);}

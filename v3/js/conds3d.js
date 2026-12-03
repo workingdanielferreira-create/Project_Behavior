@@ -87,7 +87,7 @@
     counter_ready: {g: '3D (V3 only)', l: 'counter window after a perfect parry', f: [], h: 'This fighter perfect-parried the target and its counter window (hits x counter bonus) is still open.'}
   };
   // actions V3 never starts from conditions (locomotion, poses, hit reactions; attack_normal = first chain hit; switch_in plays on a tag-in)
-  const NONTRIG = new Set(['idle', 'run', 'attack_normal', 'switch_in', 'switch_out', 'walk', 'sprint', 'dash', 'jump', 'air', 'air_move',
+  const NONTRIG = new Set(['attack_special_ex', 'attack_special_2_ex', 'idle', 'run', 'attack_normal', 'switch_in', 'switch_out', 'walk', 'sprint', 'dash', 'jump', 'air', 'air_move',
     'fall', 'land', 'turn', 'run_back', 'run_left', 'run_right', 'run_stop', 'jump_start', 'jump_air', 'jump_land', 'fly_forward', 'fly_back',
     'fly_left', 'fly_right', 'fly_incline', 'fly_decline', 'dodge', 'dodge_back', 'dodge_left', 'dodge_right', 'hit_light', 'hit_heavy', 'hit_air',
     'stagger', 'knockdown', 'getup', 'ko']);

@@ -95,7 +95,7 @@ function trainSimTick(){trainPickTarget();const p=trainPlayer();
   for(const d of sides[1].team){if(d.phantom||d.dummy.beh!=='fight')updDummy(d);else updFighter(d);}
   clashPin();   // clash3d.js
   fxTick(p);for(const d of sides[1].team)if(!d.phantom)fxTick(d);
-  clashAfterFx();
+  clashAfterFx();enTick(p);for(const d of sides[1].team)if(!d.phantom)enTick(d);   // energy.js
   trainRefill();}
 function trainDummyName(f){return 'DUMMY '+f.dummy.n+' · '+(TRAIN_BEH.find(b=>b[0]===f.dummy.beh)||['',''])[1].toUpperCase()+' · '+f.k.name;}
 function trainHud(){const L=trainLog,el=$('trn');if(!el)return;

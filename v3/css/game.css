@@ -26,6 +26,11 @@ body:not(.playing) .hud{display:none}
 .stb{width:100%;height:.28em;margin-top:2px;background:#232946;border-radius:2px;overflow:hidden}
 .stb i{display:block;height:100%;width:0;background:#ffc857;transition:width .1s linear}
 .tm.r .stb i{margin-left:auto}
+.enb{position:relative;width:100%;height:.42em;margin-top:2px;background:#1b2140;border-radius:2px;overflow:hidden}
+.enb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ad2ff,#9ff0ff);transition:width .12s linear}
+.tm.r .enb i{margin-left:auto}
+.enb b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#0b0f22}
+.enb.full i{background:#fff;animation:stbp .3s ease-in-out infinite alternate}
 .stb.dz i{background:#fff;animation:stbp .35s ease-in-out infinite alternate}
 @keyframes stbp{from{opacity:.45}to{opacity:1}}
 .bench{display:flex;gap:.5em}

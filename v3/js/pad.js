@@ -15,7 +15,7 @@ const PAD_MENU={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'En
 const pad={idx:-1,prev:[],stick:null,mag:0,sprint:0,l3At:-1e9,cam:{yaw:0,pitch:0,idle:0},flick:0,menuRep:0,menuDir:null,locked:false};
 // sent to the focused element (as a real key press is), not window: a key dispatched on window itself reaches every window listener in
 // registration order, so the pause menu would see the same Escape that opened it and close it again
-const padFire=(type,code,ctrl)=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent(type,{code,key:code,ctrlKey:!!ctrl,bubbles:true,cancelable:true}));
+const padFire=(type,code,ctrl,shift)=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent(type,{code,key:code,ctrlKey:!!ctrl,shiftKey:!!shift,bubbles:true,cancelable:true}));
 function padGet(){const P=navigator.getGamepads?navigator.getGamepads():[];if(pad.idx>=0&&P[pad.idx]&&P[pad.idx].connected)return P[pad.idx];
   for(const p of P)if(p&&p.connected&&p.buttons.length>=16){pad.idx=p.index;return p;}pad.idx=-1;return null;}
 const padDead=()=>clamp((settings.padDead||20)/100,.05,.6);
@@ -39,6 +39,7 @@ function padFrame(rdt){const p=padGet();if(!p){pad.stick=null;pad.mag=0;return;}
     if(k==='L3'){if(on){const now=performance.now();pad.sprint=now-pad.l3At<=SPRINT.tapMs?3:2;pad.l3At=now;}continue;}
     if(k==='Lock'){if(on&&!lockOn)padFire('keydown','KeyT');else if(!on&&lockOn)padFire('keydown','KeyT');continue;}
     if(k==='Parry'){if(on)padFire('keydown','Space',true);continue;}
+    if(on&&B[11]&&(k==='KeyK'||k==='KeyL'||k==='Space')){padFire('keydown',k,false,true);continue;}   // energy.js: R3 held + Y / RB = EX, + B = flash cancel / break free
     padFire(on?'keydown':'keyup',k);}
   pad.prev=B;
   // menus: left stick as arrows (with repeat)
