@@ -1019,3 +1019,27 @@ once the action has played from_pct % of its length, or at once after it landed 
 dash route), AI jump (`aiJump`, jump route). A press before the window waits in the input buffer and fires the tick it opens
 (`main.js` retries on `cancelOpenFor`), within the usual 400 ms buffer. Tested: K pressed 48 ms into a 500 ms whiff fired at
 352 ms, R at 256 ms, Space at once; a landed hit at 144 ms opened K at once.
+
+## Stagger bar, daze + finisher (2026-12-03)
+
+`v3/js/stagger.js` (Daniel's picks: fills from hits by weight + perfect parry / snap + combo / counter bonus + specials;
+break = dazed + finisher; everyone has a bar; drains after 2 s, slowly).
+- Fill: each landed hit `STG_GAIN` by weight (L 5 / M 9 / H 14 / B 20 of a 100 bar), x1.5 juggle combo or parry counter
+  window, x1.5 specials, x2 ultimate; blocked / normal-parried x0.5; a held beam's repeat hits x0.2 (`combat.js damage` ->
+  `stgHit`). Perfect parry (parry.js, melee) / perfect snap (`perfect`) -> `stgPerfect`: 25 % of the ATTACKER's bar.
+- Drain: nothing added for 2 s -> 15 % of the bar / s (`stgTick`, from `updFighter`).
+- Break: dazed 3 s = a stun of kind `daze` kept standing by `stgTick` (body clip `stagger`, falls back to `hit_heavy`;
+  `air` while thrown), no parrying (player or AI roll), +30 % damage taken, no combo cap (combo.js). Gold stars circle the
+  head (`stgDraw`). Callout BREAK / STAGGERED. Stats + results: Breaks.
+- Finisher: an ultimate started on a dazed target (`stgFinisher` from `startAct`, you or the AI): FINISHER callout, slow-mo,
+  flash, the daze stretched over it (up to 2.5 s + 0.3 s), its hits x1.5 (`stgFinMul`).
+- Settings group "Stagger" (`stagOn`, `stagDelayMs`, `stagDrainPct`, `stagDazeMs`, `stagTakenPct`, `stagPerfectPct`,
+  `stagFinisherPct`); per character in FX Studio 3D's Character section = fxkit `stagger` {max_pct (bar size, 100 =
+  normal), delay_ms, drain_pct, daze_ms} (0 = the global; `build_kits.py` packs `stagger`). HUD: a thin gold bar under
+  each HP bar (white pulsing while dazed).
+- Chain fix found while testing: the 60 % chain cancel could cut an attack before its strike (ronin_copy's attack_normal
+  strikes at ~470 ms of 500), so mashing J never landed. `chainReady` now never opens before the action's last hit moment
+  (`htMoments`, data or measured) + one tick.
+- Tested (headless): mashing J on a stand dummy dazed it, the ultimate then played as a finisher (1,135 damage) with the
+  daze stretched; perfect parry = +25 on the attacker's bar; a dazed hit 30 -> 39 (+30 %); a dazed fighter cannot parry;
+  drain 50 -> 35 in 1 s.

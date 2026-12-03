@@ -97,6 +97,14 @@ const Menu=(function(){
       row('Tell glint',tog('tellOn'),'A white-hot glint flashes on the attacker\'s weapon just before a hit that will reach you (the Parry / Space keys light up then too). The hit moment comes from the character\'s FX file, then from where its hits really land.')+
       row('Enemy wind-up',tog('windupOn'),'An AI attack on you that would land sooner than the lead time plays to halfway to its hit, then holds that coil pose while the glint shines, so every hit can be read. Your own attacks keep full speed.')+
       num('tellMs','Tell lead time',100,600,10,' ms','How long before the hit the glint shows. The parry window is 330 ms (perfect: its first 130 ms).')+
+      '<h3 class="sgroup">Stagger</h3>'+
+      row('Stagger bar',tog('stagOn'),'Every fighter (you too) has a stagger bar under its HP. Hits fill it by weight (more in a combo, a counter, from specials and the ultimate); a perfect parry or perfect snap fills a big chunk of the attacker\'s. Full = dazed: cannot act, takes more damage, no combo cap. An ultimate on a dazed target is a FINISHER.')+
+      num('stagDelayMs','Drain delay',0,10000,100,' ms','No stagger added for this long: the bar drains.')+
+      num('stagDrainPct','Drain rate',0,100,1,'%/s','Share of the bar drained per second.')+
+      num('stagDazeMs','Daze time',500,8000,100,' ms','How long a full bar dazes.')+
+      num('stagTakenPct','Dazed damage bonus',0,200,5,'%','Extra damage a dazed fighter takes.')+
+      num('stagPerfectPct','Perfect parry / snap',0,100,1,'%','Share of the attacker\'s bar a perfect parry or perfect snap fills.')+
+      num('stagFinisherPct','Finisher damage',100,400,5,'%','An ultimate started on a dazed target deals this much.')+
       '<h3 class="sgroup">Knockback combos</h3>'+
       row('Combos',tog('comboOn'),'A fighter still stunned by a hit can be hit again. Each hit redirects its flight: a light hit holds it near you, a heavy one throws it the new way. You and the AI.')+
       row('Auto chase',tog('comboChase'),'A melee attacker snaps after the fighter it knocked back. Off: catch it yourself (dash in with Space) or with the lock-on.')+

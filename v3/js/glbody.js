@@ -117,7 +117,7 @@ function glbDir(f){const G=f.glb,vx=f.gvx||0,vy=f.gvy||0;if(Math.hypot(vx,vy)<1)
 /* state -> [clip, id that restarts it when it changes, length to fit in s (0 = natural speed)] */
 function glbPick(f,body){
   if(f.ko)return ['ko','ko',0];
-  if(f.stun>0){const n=f.stunKind==='down'?'knockdown':f.stunKind==='air'?'hit_air':f.recoil>.45?'hit_heavy':'hit_light';return [n,'stun'+f.stunKind+(f.stunId||0),0];}
+  if(f.stun>0){const n=f.stunKind==='daze'?'stagger':f.stunKind==='down'?'knockdown':f.stunKind==='air'?'hit_air':f.recoil>.45?'hit_heavy':'hit_light';return [n,'stun'+f.stunKind+(f.stunId||0),0];}
   const a=f.act;
   if(a){const nm=String(a.name||''),id=a.def&&a.def.n2d;let c;
     if(id&&body.clips[id])c=id;                        // the body has this very action's clip (own bodies: one per 2D action)

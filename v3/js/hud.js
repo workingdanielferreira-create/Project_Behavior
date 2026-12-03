@@ -22,6 +22,7 @@ const cssc=c=>'#'+c.toString(16).padStart(6,'0');
 let hudFor=-1;const labels=[];
 function hud(rdt){const [a,b]=onField();
   [a,b].forEach((f,i)=>{const none=!!f.phantom;$('h'+i).style.width=(none?0:f.hp/f.max*100)+'%';$('h'+i+'t').textContent=none?'':Math.round(f.hp)+' / '+f.max;
+    {const C=stgCfg(f),dz=dazed(f);$('s'+i).style.width=(none?0:dz?100:Math.min(100,(f.stg||0)/C.max*100))+'%';$('s'+i+'w').classList.toggle('dz',dz);$('s'+i+'w').style.visibility=settings.stagOn?'':'hidden';}   // stagger.js
     $('n'+i).textContent=none?'NO DUMMIES':f.dummy?trainDummyName(f):f.k.name;
     const bench=$('b'+i);const s=sides[i];const html=s.team.map((g,j)=>j===s.on||g.phantom?'':'<div class="'+(g.ko?'ko':'')+'">'+(g.dummy?'D'+g.dummy.n:g.k.short)+'<i><b style="width:'+(g.hp/g.max*100)+'%;background:'+cssc(g.k.fx)+'"></b></i></div>').join('');if(bench.innerHTML!==html)bench.innerHTML=html;});
   if(training)trainHud();

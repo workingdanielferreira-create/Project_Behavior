@@ -80,6 +80,14 @@ const DEFAULT_SETTINGS={
   tellOn:true,                // hittime.js: a glint on the attacker before a hit that will reach your fighter
   tellMs:250,                 // how long before the hit (ms)
   windupOn:true,              // hittime.js: an AI attack on you that would land sooner than tellMs holds its coil pose until it can be read
+  // stagger bar (stagger.js, Daniel 2026-12-03): per character overrides in FX Studio 3D
+  stagOn:true,                // every fighter has a stagger bar; full = dazed
+  stagDelayMs:2000,           // no stagger added this long -> it drains
+  stagDrainPct:15,            // % of the bar per second
+  stagDazeMs:3000,            // how long a break dazes
+  stagTakenPct:30,            // % more damage taken while dazed
+  stagPerfectPct:25,          // % of the bar a perfect parry / perfect snap adds to the attacker
+  stagFinisherPct:150,        // an ultimate on a dazed target: its damage %
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']]
 };
 function loadSettings(){
