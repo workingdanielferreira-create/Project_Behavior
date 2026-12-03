@@ -9,7 +9,7 @@
    body plays `<clip>@<form>` (e.g. idle@1) where the character has one (glbody.js). */
 function formReady(f){const K=f.k.forms3d;if(!K||f.ko)return 0;const i=(f.form3||0)+1;if(i>K.length||f.tfPending)return 0;
   const d=f.k['tform'+i];if(!d)return 0;if((f.cds['tform'+i]||0)>tick)return 0;return i;}
-function formStart(f,i,byKey){const d=f.k['tform'+i];if(!d||actLocked(f))return false;if(f.act)endAct(f);
+function formStart(f,i,byKey){const d=f.k['tform'+i];if(!d||actLocked(f))return false;SND.transform(f);if(f.act)endAct(f);
   startAct(f,d,'transform','transform');f.tfPending=i;f.cds['tform'+i]=tick+ms2t(d.mcd||0);
   const st=f.trig['tform'+i]||(f.trig['tform'+i]={});st.last=tick;st.fired=tick;if(byKey)stats.pSkills++;
   if(f.on)callout('TRANSFORM',f.k.name+' → '+d.name,cssc(f.k.fx),.8);return true;}

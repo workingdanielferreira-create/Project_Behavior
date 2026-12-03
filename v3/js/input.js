@@ -2,14 +2,15 @@
 /* Input: keyboard state, camera-relative WASD, commands (snap, chain, skills, intents, tag, jump / fast fall or fly, sprint, camera, control level). */
 /* ================= input ================= */
 const keys={};let inputDir=null;const GAMEK={KeyR:1,KeyF:1,KeyC:1,KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Space:1,KeyJ:1,KeyK:1,KeyL:1,KeyI:1,Digit1:1,Digit2:1,Digit3:1,Digit4:1,KeyQ:1,KeyE:1,KeyT:1,KeyG:1,Tab:1,Escape:1,KeyP:1};
-function readDir(){let x=0,y=0;if(keys.KeyW||keys.ArrowUp)y-=1;if(keys.KeyS||keys.ArrowDown)y+=1;if(keys.KeyA||keys.ArrowLeft)x-=1;if(keys.KeyD||keys.ArrowRight)x+=1;const l=Math.hypot(x,y);if(!l){dirHold.mask=0;dirHold.off=0;return null;}x/=l;y/=l;
+let inputMag=1;   // how far the move input is pushed (0..1): keys = 1, the pad's left stick = its depth (pad.js)
+function readDir(){let x=0,y=0;const ps=padDir();inputMag=1;if(ps){x=ps[0];y=ps[1];inputMag=pad.mag;}else{if(keys.KeyW||keys.ArrowUp)y-=1;if(keys.KeyS||keys.ArrowDown)y+=1;if(keys.KeyA||keys.ArrowLeft)x-=1;if(keys.KeyD||keys.ArrowRight)x+=1;}const l=Math.hypot(x,y);if(!l){dirHold.mask=0;dirHold.off=0;return null;}x/=l;y/=l;
   // locked on (combo.js): W = toward the target, S = away, A / D = circle it
   const LA=lockAxes();if(LA){dirHold.cam=null;dirHold.off=0;}if(LA)return [LA[0][0]*(-y)+LA[1][0]*x,LA[0][1]*(-y)+LA[1][1]*x];
   // camera-relative: W = away from the camera along the ground. Held across camera cuts (Daniel 2026-12-03): while the same
   // keys stay down, a jump in the camera's heading (a cut / whip) is cancelled by an offset, so you keep running the same world
   // way; gradual swings still steer. New keys / let go = the live camera frame again.
   const fx=camLook.x-cam.position.x,fz=camLook.z-cam.position.z;let ca=Math.atan2(fz,fx);
-  const mask=(x<0?1:0)|(x>0?2:0)|(y<0?4:0)|(y>0?8:0);
+  const mask=ps?16+((Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8):(x<0?1:0)|(x>0?2:0)|(y<0?4:0)|(y>0?8:0);   // the stick: its 45 deg sector
   if(mask!==dirHold.mask){dirHold.mask=mask;dirHold.off=0;}
   else if(dirHold.cam!=null){const d=((ca-dirHold.cam+Math.PI)%TAU+TAU)%TAU-Math.PI;if(Math.abs(d)>DIR_CUT_RAD)dirHold.off-=d;}
   dirHold.cam=ca;ca+=dirHold.off;

@@ -83,6 +83,8 @@ Settings and teams are saved between sessions.
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
+| `sfx.js` | **sound**: synthesized Web Audio effects (hits, blocks, parries, breaks, KO, dashes, jumps, landings, strike whooshes, shots, transform, tell glint), quieter + duller with distance from the camera; Settings "Sound" |
+| `pad.js` | **gamepad**: buttons sent as keys (A jump, B dash, X J, Y K, RB L, RT I, LB parry, LT hold lock-on, D-pad G / F / Q / E, View C, Start pause), left stick move (depth = speed, L3 sprint), right stick camera orbit, menus, rumble; Settings "Gamepad" |
 | `fxlib.js` | **FX animation**: every action effect (`runFx`) |
 | `fighter.js` | fighter creation, per-tick update, altitude, wall / ground splats |
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |

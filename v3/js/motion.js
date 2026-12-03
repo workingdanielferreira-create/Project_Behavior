@@ -6,6 +6,7 @@ function snapTo(f,tx,ty,blink,quick,tz){if(f.snapCd>tick||f.stun>0)return false;
   const sv=blink?0:rnd(2800,3900)*(f.spdMul||1);tz=snapZ(f,tz);   // gravity.js: a snap never lifts a ground fighter
   const d=Math.hypot(tx-f.x,ty-f.y,tz-f.z);if(d<30)return false;
   f.snap={tx,ty,tz,v:sv,blink,sx:f.x,sy:f.y,sz:f.z,dash:!f.act,fixed:quick==='fixed'};if(!blink&&!quick)f.antic=ms2t(45);f.snapCd=tick+ms2t(blink?220:160);stats.snaps[f.side]++;metr.snaps.push([tick,f.side]);
+  if(f.on){const me=f.side===0&&f===sides[0].team[sides[0].on];if(blink)SND.blink(f,me?1:.6);else if(d>120)SND.dash(f,me?1:.55);}   // sfx.js
   if(blink){f.gone=ms2t(rnd(50,90));fx_ring(f.x,f.y,f.k.fx,2.4,.25,1);fx_sparks(f.x,f.y,f.k.fx,10,5);}
   return true;}
 function stepSnap(f){const s=f.snap;if(!s)return;

@@ -152,6 +152,7 @@ function camStep(rdt,idle){sightFrame++;
   // the sky shot owns the camera over everything (Daniel 2026-11-28)
   const skyed=skyStep(rdt,a,b,tracked?cam.fov:cineOn?camBaseFov:BASE_FOV);
   const aw=acamStep(rdt);   // an action's own camera shot (FX Studio 3D), blended over whatever shot is underneath
+  padCamApply(camLookT);   // pad.js: the right stick orbits the shot
   if(!reduce&&shake>0){const j=(Math.random()-.5);cam.position.x+=shakeDir[0]*j*shake*.9+(Math.random()-.5)*shake*.3;cam.position.z+=shakeDir[1]*j*shake*.9;cam.position.y+=(Math.random()-.5)*shake*.35;}
   if(camPunch>0){cam.position.lerp(camLookT,camPunch);camPunch=Math.max(0,camPunch-rdt*.6);}
   cam.up.set(0,1,0);cam.lookAt(camLookT);if(PLANET)planetCam(camLookT);

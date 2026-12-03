@@ -59,7 +59,7 @@ function htTick(){htSave();if(!settings.tellOn||level==='watch')return;const me=
 // is a hit on your fighter due within the tell time? (HUD keys light up)
 function htThreat(me){if(!me)return false;for(const a of foesOf(0))if(a&&!a.ko&&a.on&&a.act&&htNext(a,me,settings.tellMs))return true;return false;}
 const _htP=new THREE.Vector3();
-function htGlint(f,dt){const b=f.glb&&f.glb.model&&(f.glb.model.getObjectByName('WeaponTip_R')||f.glb.model.getObjectByName('RightHand'));
+function htGlint(f,dt){SND.glint(f);const b=f.glb&&f.glb.model&&(f.glb.model.getObjectByName('WeaponTip_R')||f.glb.model.getObjectByName('RightHand'));
   const g=new THREE.Group(),core=add(0xffffff,1),rim=add(f.k.fx,.9);
   const mk=(w,h,m,r)=>{const s=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);s.rotation.z=r;g.add(s);};
   mk(.05,1.5,core,0);mk(.05,1.5,core,Math.PI/2);mk(.11,.7,rim,Math.PI/4);mk(.11,.7,rim,-Math.PI/4);

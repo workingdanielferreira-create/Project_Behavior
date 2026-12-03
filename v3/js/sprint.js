@@ -15,7 +15,7 @@ function lvMul(f,lv){const s=f.k.sprint||{};if(lv>=3&&hasLv3(f))return (+s.lv3Pc
 let shiftDown=false,shiftLast=-1e9,shiftLv=1;
 function sprintKeyDown(){shiftLv=performance.now()-shiftLast<=SPRINT.tapMs?3:2;shiftDown=true;}
 function sprintKeyUp(){if(shiftDown)shiftLast=performance.now();shiftDown=false;shiftLv=1;}
-function playerLv(f){return shiftDown?(shiftLv>=3&&hasLv3(f)?3:2):1;}
+function playerLv(f){const p=padSprintLv();if(shiftDown||p){const L=shiftDown?shiftLv:p;return L>=3&&hasLv3(f)?3:2;}return 1;}   // pad.js: L3 sprint
 // AI: the level for a move toward a target d px away with intent it
 function aiLv(f,it,d){if(!['engage','pressure','punish','feint','reset','style'].includes(it))return 1;
   if(hasLv3(f)&&(d>SPRINT.aiLv3Px||(it==='punish'&&d>SPRINT.aiLv2Px)))return 3;return d>SPRINT.aiLv2Px?2:1;}

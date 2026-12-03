@@ -39,10 +39,10 @@ function parryAiHit(t){if(!settings.aiParry||playerFig(t)||t.dummy&&t.dummy.beh=
 // Called first in damage() for a blockable hit. Returns {k, kb} (damage / knockback kept) or null when the hit is
 // parried outright (perfect).
 function parryOnHit(a,t,isShot,shot){parryAiHit(t);const w=parryWindow(t);if(!w)return {k:1,kb:1};const c=parryCfg(t);
-  if(w==='normal'){fx_ring(t.x,t.y,0x9fc8ff,1.8,.22,1);fx_sparks(t.x,t.y,0x9fc8ff,8,5);director.cnt++;if(t.side===0&&level!=='watch')callout('PARRY','','#9fc8ff',.4,true);
+  if(w==='normal'){SND.parry(t);fx_ring(t.x,t.y,0x9fc8ff,1.8,.22,1);fx_sparks(t.x,t.y,0x9fc8ff,8,5);director.cnt++;if(t.side===0&&level!=='watch')callout('PARRY','','#9fc8ff',.4,true);
     return {k:Math.max(0,1-c.normalReducePct/100),kb:Math.max(0,c.normalKbPct/100)};}
   // perfect
-  const st=pstate(t);stats.parries[t.side]++;if(t.side===0)stats.perfectParries++;director.cnt++;
+  SND.perfect(t);const st=pstate(t);stats.parries[t.side]++;if(t.side===0)stats.perfectParries++;director.cnt++;
   FXF=t;fx_ring(t.x,t.y,0xffc857,3.2,.3,1.1);fx_ring(t.x,t.y,0xffffff,2.2,.2,1.1);fx_sparks(t.x,t.y,0xffe7a0,26,9);fx_star(t,t,3);
   hitstopMs=Math.max(hitstopMs,95);shake=Math.max(shake,.45);camPunch=Math.max(camPunch,.06);flash(.12);
   if(isShot)t.deflT=tick;   // condition bullet_deflected (realkits.js)

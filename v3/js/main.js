@@ -17,6 +17,7 @@ function simTick(){
   if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a))||cancelOpenFor(a,a.buf.code))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
   stepShots();
   htTick();   // hittime.js: the tell glint before a hit on your fighter
+  sfxTick();   // sfx.js: strike whooshes on hit moments, shots, Lv3 rush
   planetTick();   // planet.js: pillars / scenery / landmarks vs fighters, trenches
   for(let i=fieldBlades.length-1;i>=0;i--){const b=fieldBlades[i];if(tick>b.until){scene.remove(b.m);fieldBlades.splice(i,1);}}
   stepDirector();
@@ -34,6 +35,7 @@ function simTick(){
 }
 let last=performance.now(),acc2=0;
 function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-last)/1000);last=now;
+  try{padFrame(rdt);}catch(err){console.error(err);}   // pad.js
   try{
     if(running&&!paused&&!ended){
       let sp=pace*acamSlow();if(slowmo>0){sp*=.35;}   // acamSlow: an action camera shot's slow-mo (camera.js)
