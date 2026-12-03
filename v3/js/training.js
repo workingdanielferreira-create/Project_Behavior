@@ -39,7 +39,7 @@ function newTraining(){clearAll();planetReset();trackReset();lockRelease();train
   sides.forEach(s=>s.tagCd=0);sides[0].on=0;
   tick=0;hitstopMs=0;slowmo=0;shake=0;ended=false;Object.assign(director,{I:0,phase:'calm',left:0,at:.8,quiet:0,hits:0,dmg:0,cnt:0,taken:0,ko:0});
   for(const k in metr)metr[k]=[];
-  stats={starts:[0,0],used:[{normal:0,special:0,special2:0,ult:0},{normal:0,special:0,special2:0,ult:0}],snaps:[0,0],dealt:[0,0],kos:[0,0],tags:[0,0],parries:[0,0],perfect:0,inputs:0,pSnaps:0,pChains:0,pSkills:0,pIntents:0,pTags:0,actions:0,t0:0,pParries:0,perfectParries:0};
+  stats={starts:[0,0],used:[{normal:0,special:0,special2:0,ult:0},{normal:0,special:0,special2:0,ult:0}],snaps:[0,0],dealt:[0,0],kos:[0,0],tags:[0,0],parries:[0,0],breaks:[0,0],perfect:0,inputs:0,pSnaps:0,pChains:0,pSkills:0,pIntents:0,pTags:0,actions:0,t0:0,pParries:0,perfectParries:0};
   Object.assign(trainLog,{combo:0,comboDmg:0,last:-1e9,lastDmg:0,best:0,bestDmg:0,recent:[]});
   sides.forEach(s=>s.team.forEach(f=>{f._ls=0;}));hudFor=-1;trainPickTarget();
   sides.forEach(s=>s.team.forEach(f=>sync(f,0)));}

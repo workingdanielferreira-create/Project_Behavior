@@ -187,6 +187,10 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div class="row"><label for="spLv2" title="Lv2 = sprint (hold Shift in V3), % of the base speed">Sprint Lv2 (%)</label><input id="spLv2" type="number" min="100" step="5"></div>
       <div class="row"><label for="spLv3">Lv3 speed</label><div class="pair"><input id="spLv3" type="checkbox"><span class="note">heightened speed beyond sprint (double-tap + hold Shift; the AI uses it to close / punish)</span></div></div>
       <div class="row"><label for="spLv3Pct" title="% of the base speed">Lv3 speed (%)</label><input id="spLv3Pct" type="number" min="100" step="5"></div>
+      <div class="row"><label for="stMax" title="Size of this character's stagger bar, % of the normal bar: bigger = harder to daze. 0 = 100 % (V3 stagger.js)">Stagger bar (%)</label><input id="stMax" type="number" min="0" step="10"></div>
+      <div class="row"><label for="stDelay" title="No stagger added this long and the bar drains. 0 = the game's Settings (V3 stagger.js)">Stagger drain delay (ms)</label><input id="stDelay" type="number" min="0" step="100"></div>
+      <div class="row"><label for="stDrain" title="Share of the bar drained per second. 0 = the game's Settings (V3 stagger.js)">Stagger drain (%/s)</label><input id="stDrain" type="number" min="0" step="1"></div>
+      <div class="row"><label for="stDaze" title="How long a full bar dazes this character. 0 = the game's Settings (V3 stagger.js)">Daze time (ms)</label><input id="stDaze" type="number" min="0" step="100"></div>
       <p class="note" id="bodyOut"></p>
     </section>
 
@@ -580,8 +584,9 @@ $('save').onclick = save;
 $('flight').onchange = function () { pushUndo(); S.F.flight = Object.assign({}, S.F.flight || {}, {enabled: this.checked}); changed(false); };
 /* sprint levels (V3 sprint.js): fxkit sprint {lv2_pct, lv3, lv3_pct}; defaults = V3's SPRINT (185 % / 300 %) */
 const SPRINT_DEF = {lv2_pct: 185, lv3: false, lv3_pct: 300};
+const STAGGER_FIELDS = [['stMax', 'max_pct'], ['stDelay', 'delay_ms'], ['stDrain', 'drain_pct'], ['stDaze', 'daze_ms']];
 function syncSprint() { const sp = Object.assign({}, SPRINT_DEF, (S.F && S.F.sprint) || {});
-  $('spLv2').value = sp.lv2_pct; $('spLv3').checked = !!sp.lv3; $('spLv3Pct').value = sp.lv3_pct; $('spLv3Pct').disabled = !sp.lv3; buildTforms(); }
+  $('spLv2').value = sp.lv2_pct; $('spLv3').checked = !!sp.lv3; $('spLv3Pct').value = sp.lv3_pct; $('spLv3Pct').disabled = !sp.lv3; syncStagger(); buildTforms(); }
 
 /* ---------------------------------------------------------------- transformations (Daniel 2026-11-27)
    transform3d.forms [{name, speed_pct, damage_pct, taken_pct, lasts_ms}] (Form 1..5 over the base); game: js/forms3d.js.
@@ -626,6 +631,11 @@ function putSprint(k, v) { if (!S.F) return; pushUndo(); S.F.sprint = Object.ass
 $('spLv2').onchange = function () { putSprint('lv2_pct', Math.max(100, +this.value || SPRINT_DEF.lv2_pct)); };
 $('spLv3').onchange = function () { putSprint('lv3', this.checked); };
 $('spLv3Pct').onchange = function () { putSprint('lv3_pct', Math.max(100, +this.value || SPRINT_DEF.lv3_pct)); };
+/* stagger bar (V3 stagger.js, Daniel 2026-12-03): fxkit stagger {max_pct, delay_ms, drain_pct, daze_ms}; 0 = the game's Settings */
+function syncStagger() { const st = (S.F && S.F.stagger) || {}; STAGGER_FIELDS.forEach(([id, k]) => { $(id).value = +st[k] > 0 ? +st[k] : (k === 'max_pct' ? 100 : 0); }); }
+STAGGER_FIELDS.forEach(([id, k]) => { $(id).onchange = function () { if (!S.F) return; pushUndo(); const st = Object.assign({}, S.F.stagger || {}), v = Math.max(0, +this.value || 0);
+  if (v > 0 && !(k === 'max_pct' && v === 100)) st[k] = v; else delete st[k];
+  if (Object.keys(st).length) S.F.stagger = st; else delete S.F.stagger; syncStagger(); changed(false); }; });
 
 /* ---------------------------------------------------------------- actions */
 /* Action order (Daniel 2026-11-28): fxkit "action_order" = the list order set by drag & drop in Rig Forge 3D / FX Studio 3D;

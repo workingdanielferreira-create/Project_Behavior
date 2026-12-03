@@ -34,7 +34,8 @@ function comboAfter(a,t,jug,wv,st0,vz0){if(!settings.comboOn||t.ko)return;
     if(t.z>25&&t.vz===vz0){t.vz=settings.comboLift*keep;if(t.stunKind==='stag')t.stunKind='air';}   // air juggle: a small lift, less each hit
     t.cmbN++;
     if((a.side===0||t.side===0)&&!training&&t.cmbN>=3)callout(t.cmbN+' HIT','combo','#ffc857',.35,true);
-    if(t.cmbN>=settings.comboCap){t.cmbN=0;t.iframe=Math.max(t.iframe,t.stun+ms2t(settings.comboBreakMs));fx_ring(t.x,t.y,0xffffff,2.2,.3,1);
+    if(t.cmbN>=settings.comboCap&&!dazed(t)){   // stagger.js: a dazed target has no combo cap
+     t.cmbN=0;t.iframe=Math.max(t.iframe,t.stun+ms2t(settings.comboBreakMs));fx_ring(t.x,t.y,0xffffff,2.2,.3,1);
       if(a.side===0||t.side===0)callout('BREAK FREE',t.k.name+' escapes the combo','#8fd3ff',.5,true);return;}}
   else if(t.stun>0)t.cmbN=1;   // the opener
   if(settings.comboChase&&t.stun>0&&a.k.melee&&!(a.side===0&&level==='handson')&&Math.hypot(t.vx,t.vy)>300)

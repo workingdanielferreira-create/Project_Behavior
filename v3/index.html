@@ -13,9 +13,9 @@
   <div class="hud" id="hud">
     <div class="labels" id="labels"></div>
     <div class="teams">
-      <div class="tm"><div class="nm"><span id="n0">—</span><small id="h0t"></small></div><div class="hpb"><i id="h0" style="background:#ff3b55"></i></div><div class="bench" id="b0"></div></div>
+      <div class="tm"><div class="nm"><span id="n0">—</span><small id="h0t"></small></div><div class="hpb"><i id="h0" style="background:#ff3b55"></i></div><div class="stb" id="s0w"><i id="s0"></i></div><div class="bench" id="b0"></div></div>
       <div class="dir"><span class="ph" id="dph">CALM</span><div class="bar"><i id="dbar"></i><u id="dmark"></u></div></div>
-      <div class="tm r"><div class="nm"><small id="h1t"></small><span id="n1">—</span></div><div class="hpb"><i id="h1" style="background:#a98cff"></i></div><div class="bench" id="b1"></div></div>
+      <div class="tm r"><div class="nm"><small id="h1t"></small><span id="n1">—</span></div><div class="hpb"><i id="h1" style="background:#a98cff"></i></div><div class="stb" id="s1w"><i id="s1"></i></div><div class="bench" id="b1"></div></div>
     </div>
     <div class="trn" id="trn"></div>
     <div class="callout" id="callout"><b></b><span></span></div>
@@ -74,7 +74,8 @@
 <script src="js/combat.js"></script>     <!-- actions, hits, damage, reactions, tagging, shots -->
 <script src="js/parry.js"></script>      <!-- parry / deflect (Ctrl+Space + AI) -->
 <script src="js/combo.js"></script>
-<script src="js/hittime.js"></script>   <!-- real hit timing: when actions land (data + measured), the tell glint -->
+<script src="js/hittime.js"></script>
+<script src="js/stagger.js"></script>    <!-- stagger bar, daze, finisher -->   <!-- real hit timing: when actions land (data + measured), the tell glint -->
 <script src="js/airdash.js"></script>   <!-- air / dash attacks: attack_air_* / attack_dash_* / attack_air_dash_* replace a key's plain action while airborne / dashing -->
 <script src="js/hold.js"></script>      <!-- hold attacks: a held J / K / L / I plays its hold action + _up / _down / _air / _fwd / _bwd / _left / _right variants -->     <!-- knockback combos (juggle, redirect, decay + cap, auto chase) + lock-on -->
 <script src="js/eblade3d.js"></script>   <!-- ethereal blade swarms in 3D: portals, formations, strikes, blade hits (fx3d.js eb_*, shared with FX Studio 3D) -->

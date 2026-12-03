@@ -30,6 +30,7 @@ function realKit(R){
     speed:clamp((+st.chase_speed||2.5)*95,160,560),blink:0,gate:false,
     t:{neutral:[350,1200],feint:20,string:[3,6],gap:[320,80],spacing:melee?40:200,reset:180},
     normals:[],triggers:[],flight:!!(F.flight&&F.flight.enabled),
+    stagger:F.stagger&&typeof F.stagger==='object'?F.stagger:null,   // stagger.js: per character bar size / drain / daze (FX Studio 3D)
     sprint:F.sprint?{lv3:!!F.sprint.lv3,lv2Pct:+F.sprint.lv2_pct||0,lv3Pct:+F.sprint.lv3_pct||0}:null};   // sprint levels (sprint.js; FX Studio 3D)   // can fly (gravity.js); set by the future FX Studio 3D
   // normals: attack_normal, _2, _3 ... in chain order (those with their own conditions become triggers)
   // action_order (Rig Forge 3D / FX Studio 3D list, drag & drop, Daniel 2026-11-28): the combo plays in it, triggers are checked in it

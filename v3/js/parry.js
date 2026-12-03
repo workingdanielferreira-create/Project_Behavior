@@ -28,10 +28,10 @@ function parryWindow(f){const st=f.pw;if(!st||tick>st.until)return null;if(st.gr
 function parryReady(f){return !f.pw||tick>=f.pw.cd;}
 
 // Player: Ctrl+Space.
-function parryPress(f){if(!f||f.ko||f.gone>0)return false;if(!parryReady(f))return false;parryOpen(f,null,true);stats.pParries++;return true;}
+function parryPress(f){if(!f||f.ko||f.gone>0||dazed(f))return false;if(!parryReady(f))return false;parryOpen(f,null,true);stats.pParries++;return true;}
 
 // AI roll for a hit about to land on t.
-function parryAiHit(t){if(!settings.aiParry||playerFig(t)||t.dummy&&t.dummy.beh==='stand')return;const st=pstate(t);if(st.rolled===tick||tick<=st.until||!parryReady(t))return;st.rolled=tick;
+function parryAiHit(t){if(!settings.aiParry||playerFig(t)||t.dummy&&t.dummy.beh==='stand')return;const st=pstate(t);if(st.rolled===tick||tick<=st.until||!parryReady(t))return;st.rolled=tick;if(dazed(t))return;
   const c=parryCfg(t),r=Math.random()*100;
   if(t.stun>0){if(r<c.recoverPct)parryOpen(t,'perfect');return;}
   if(r<c.aiPerfectPct)parryOpen(t,'perfect');else if(r<c.aiPerfectPct+c.aiNormalPct)parryOpen(t,'normal');}
@@ -47,7 +47,7 @@ function parryOnHit(a,t,isShot,shot){parryAiHit(t);const w=parryWindow(t);if(!w)
   hitstopMs=Math.max(hitstopMs,95);shake=Math.max(shake,.45);camPunch=Math.max(camPunch,.06);flash(.12);
   if(isShot)t.deflT=tick;   // condition bullet_deflected (realkits.js)
   if(isShot&&shot){parryShot(t,shot,c);}
-  else if(!isShot&&a&&a!==t&&!a.ko){stun(a,c.staggerMs,'stag');a.lastWhiff=true;a.recoil=Math.min(1.2,a.recoil+.6);
+  else if(!isShot&&a&&a!==t&&!a.ko){stgPerfect(a,t);stun(a,c.staggerMs,'stag');a.lastWhiff=true;a.recoil=Math.min(1.2,a.recoil+.6);
     const dx=a.x-t.x,dy=a.y-t.y,d=Math.hypot(dx,dy)||1;a.vx+=dx/d*260;a.vy+=dy/d*260;
     st.counterOn=a;st.counterUntil=tick+ms2t(c.counterMs);t.tp.mom=1;t.gapUntil=0;
     if(!playerFig(t))later(70,()=>{if(t.on&&!t.ko&&!a.ko&&!t.act){if(t.k.rhythm!==false)enter(t,'punish');tryAttack(t,a,'ai');}});}
