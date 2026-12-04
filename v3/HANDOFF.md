@@ -214,6 +214,12 @@ read -> new `v3/tools/ue5_asset.py` (pure Python reader -> .psa), used by `ue_pa
 packs; `content_root` fixed for a pack folder that holds Animations/ itself; Sequence2 (UE5 Manny copy) skipped as
 duplicates. Result `characters/ual_swordsman/packs/Dual_Sword.glb` = 209 combat moves (Rig Forge 3D: Move pack ->
 "Pack · Dual Sword"); `update_v3.py` GENERATED now includes packs/. Not yet looked at by Daniel in Rig Forge.
+Katana import (Daniel 2026-12-04, Google Drive `Katana_Sword_Animation_Pack_v1.0.2.unitypackage`: "convert to be
+compatible as we did with the dual sword pack"): a Unity package this time (FBX clips on the UE4 mannequin + an A-pose
+model FBX, no .uasset). Same picks as Dual Sword (one pack, combat only). Done: `v3/tools/unity_pack.py` (unpack) +
+`v3/tools/blender/fbx_psa.py` (bpy: FBX -> .psa, rest = the model) -> `ue_pack.build` + `Import Unity Pack.bat`
+(README "Unity animation packs"). Result `characters/ual_swordsman/packs/Katana.glb` (Rig Forge 3D: "Pack · Katana").
+Built here with the PyPI `bpy` wheel (Blender 5.3). Not yet looked at by Daniel in Rig Forge.
 Nodachi import (Daniel 2026-12-04, Google Drive RAR "Nodachi Sword Animation Pack (5.0 - 5.6)": "just like the dual
 wielding pack, convert to be compatible"): UE 5.0 editor assets (raw tracks in AnimDataModel, no sequencer model) ->
 `ue5_asset.py` reads them now (`_read_raw_model`), `_locate` picks the right one of two `SK_Mannequin`. Same defaults as
