@@ -1102,3 +1102,17 @@ staggered), with no energy refused. Watched 150 s (ronin_copy vs tough): meters 
 break frees, 1 ultimate; tough sat on a full meter (its ultimate's conditions rarely hold). No errors.
 **Next:** Daniel's verdict (gain rates, costs, how often the AI breaks free).
 
+## Team chain attack (2026-12-04)
+
+Battle overhaul idea #2. Daniel's picks: every break you cause opens the prompt; partners LEAVE again after their strike (your
+fighter stays and finishes); the strike = the character's own new `chain_attack` action, else `switch_in`; up to 2 cut-ins
+then the finisher; pick with Q / E; the finisher still needs a full meter; the AI chains too; no pick = the chain ends, the
+daze runs on. `v3/js/chain3d.js`, README "Team chain attack". New optional action `chain_attack` in `rig_spec.json` /
+RIG_SPEC.md / Rig Forge 3D's spec list (no character has one yet: every cut-in plays its `switch_in`, or the stand-in slash
+for a character without one, e.g. thear_copy).
+Tested (headless): you: break -> Q (Hooded Blades cut in, struck, left, Ronin back) -> E (Puck) -> FINISHER prompt -> I =
+ultimate as a finisher, meter emptied, daze held throughout; a late E after the window = a normal tag. AI breaking you: it
+picked the healthiest partner, then the other, after its reaction delay. No errors.
+**Next:** Daniel's verdict in game (window length, slow-mo, cut-in placement, damage). Next ideas on the list: #3 assists,
+#7 AI that reads you.
+

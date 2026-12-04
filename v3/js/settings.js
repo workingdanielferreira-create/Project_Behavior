@@ -127,6 +127,13 @@ const DEFAULT_SETTINGS={
   clashAiMashHz:6,            // beam struggle: AI presses per second (more with HP / momentum)
   clashBeamMaxMs:6000,        // beam struggle time limit (the side ahead wins)
   clashBeamWinPct:12,         // overwhelm damage: % of the loser's max HP
+  // team chain attack (chain3d.js, Daniel 2026-12-04)
+  chainOn:true,               // a break you cause opens the chain prompt (Battle; needs a standing bench partner)
+  chainMax:2,                 // partner cut-ins per chain (each partner once), then the finisher prompt
+  chainWindowMs:2000,         // time to pick a partner / press I (slow-mo)
+  chainDmgPct:100,            // chain strikes' damage % (on top of the dazed bonus)
+  chainStrikeMaxMs:2500,      // a partner leaves after this at the latest
+  chainAiReactMs:450,         // AI pick delay
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']]
 };
 function loadSettings(){

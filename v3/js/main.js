@@ -13,7 +13,7 @@ function simTick(){
   clashTick();   // clash3d.js: a clash in progress, else melee hits about to meet
   if(training)trainSimTick();   // training.js: you + every dummy
   else{updFighter(a);updFighter(b);clashPin();
-  fxTick(a);fxTick(b);clashAfterFx();enTick(a);enTick(b);}   // energy.js   // clash3d.js: beams / slash FX / shots meeting   // real kits' FX laid in 3D (fxlive.js / fx3d.js)
+  fxTick(a);fxTick(b);clashAfterFx();enTick(a);enTick(b);chainTick();}   // chain3d.js: the team chain attack   // energy.js   // clash3d.js: beams / slash FX / shots meeting   // real kits' FX laid in 3D (fxlive.js / fx3d.js)
   if(a.bufChain&&(!a.act||(a.act.kind==='normal'&&!a.snap&&!actLocked(a)&&chainReady(a)))){a.bufChain=false;if(a.act)endAct(a);tryAttack(a,b,true);}   // a buffered J: the next chain hit at the cancel point
   if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a))||cancelOpenFor(a,a.buf.code))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
   stepShots();
@@ -23,9 +23,9 @@ function simTick(){
   for(let i=fieldBlades.length-1;i>=0;i--){const b=fieldBlades[i];if(tick>b.until){scene.remove(b.m);fieldBlades.splice(i,1);}}
   stepDirector();
   // enemy AI tagging
-  const s1=sides[1];if(!training&&s1.tagCd<=tick&&!b.ko&&b.hp/b.max<.35&&!b.act&&Math.random()<.01){const opts=[0,1,2].filter(i=>i!==s1.on&&!s1.team[i].ko&&s1.team[i].hp/s1.team[i].max>.5);if(opts.length)tagIn(1,opts[0],'tag');}
+  const s1=sides[1];if(!training&&!CHAIN&&s1.tagCd<=tick&&!b.ko&&b.hp/b.max<.35&&!b.act&&Math.random()<.01){const opts=[0,1,2].filter(i=>i!==s1.on&&!s1.team[i].ko&&s1.team[i].hp/s1.team[i].max>.5);if(opts.length)tagIn(1,opts[0],'tag');}
   // AI tagging for player side in watch mode
-  const s0=sides[0];if(!training&&level==='watch'&&s0.tagCd<=tick&&!a.ko&&a.hp/a.max<.35&&!a.act&&Math.random()<.01){const opts=[0,1,2].filter(i=>i!==s0.on&&!s0.team[i].ko&&s0.team[i].hp/s0.team[i].max>.5);if(opts.length)tagIn(0,opts[0],'tag');}
+  const s0=sides[0];if(!training&&!CHAIN&&level==='watch'&&s0.tagCd<=tick&&!a.ko&&a.hp/a.max<.35&&!a.act&&Math.random()<.01){const opts=[0,1,2].filter(i=>i!==s0.on&&!s0.team[i].ko&&s0.team[i].hp/s0.team[i].max>.5);if(opts.length)tagIn(0,opts[0],'tag');}
   // bench regen
   sides.forEach(s=>s.team.forEach((g,i)=>{if(i!==s.on&&!g.ko)g.hp=Math.min(g.max,g.hp+g.max*.01*DT);}));
   // metrics
@@ -49,7 +49,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
 /* ================= flow ================= */
 // Game flow: new fight, end of fight, pause, back to the title. The screens
 // themselves live in menus.js; this file only says which one to open.
-function clearAll(){stgClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
+function clearAll(){stgClear();chainClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
 function newGame(){clearAll();planetReset();trackReset();lockRelease();training=false;document.body.classList.remove('training');
   const T0=validTeam(settings.teams[0],DEFAULT_SETTINGS.teams[0]),T1=validTeam(settings.teams[1],DEFAULT_SETTINGS.teams[1]);
   sides[0].team=T0.map(k=>mkFighter(k,0));sides[1].team=T1.map(k=>mkFighter(k,1));
@@ -64,7 +64,7 @@ function newGame(){clearAll();planetReset();trackReset();lockRelease();training=
   sides.forEach(s=>s.team.forEach(f=>sync(f,0)));}
 function validTeam(t,def){return [0,1,2].map(i=>(t&&KITS[t[i]])?t[i]:def[i]);}
 function endGame(win){if(ended)return;ended=true;const secs=(tick*DT).toFixed(0);
-  const rows=[['Fight length',secs+' s'],['Your inputs',stats.inputs],['  Snaps · chains · skills',stats.pSnaps+' · '+stats.pChains+' · '+stats.pSkills],['  Intent calls · tags',stats.pIntents+' · '+stats.pTags],['Perfect snaps',stats.perfect],['Your parries · perfect',stats.pParries+' · '+stats.perfectParries],['Parries (you · enemy)',stats.parries[0]+' · '+stats.parries[1]],['Breaks (you · enemy)',stats.breaks[1]+' · '+stats.breaks[0]],['EX · flash cancels · break frees (you)',(stats.ex||[0])[0]+' · '+(stats.flash||[0])[0]+' · '+(stats.brk||[0])[0]],['Clashes won (you · enemy)',(stats.clashW||[0,0])[0]+' · '+(stats.clashW||[0,0])[1]],['Damage dealt (you · enemy)',Math.round(stats.dealt[0])+' · '+Math.round(stats.dealt[1])],['K.O.s (you · enemy)',stats.kos[1]+' · '+stats.kos[0]]];
+  const rows=[['Fight length',secs+' s'],['Your inputs',stats.inputs],['  Snaps · chains · skills',stats.pSnaps+' · '+stats.pChains+' · '+stats.pSkills],['  Intent calls · tags',stats.pIntents+' · '+stats.pTags],['Perfect snaps',stats.perfect],['Your parries · perfect',stats.pParries+' · '+stats.perfectParries],['Parries (you · enemy)',stats.parries[0]+' · '+stats.parries[1]],['Breaks (you · enemy)',stats.breaks[1]+' · '+stats.breaks[0]],['EX · flash cancels · break frees (you)',(stats.ex||[0])[0]+' · '+(stats.flash||[0])[0]+' · '+(stats.brk||[0])[0]],['Chain cut-ins · finishers (you · enemy)',((stats.chain||[0,0])[0])+' · '+((stats.chainFin||[0,0])[0])+'  |  '+((stats.chain||[0,0])[1])+' · '+((stats.chainFin||[0,0])[1])],['Clashes won (you · enemy)',(stats.clashW||[0,0])[0]+' · '+(stats.clashW||[0,0])[1]],['Damage dealt (you · enemy)',Math.round(stats.dealt[0])+' · '+Math.round(stats.dealt[1])],['K.O.s (you · enemy)',stats.kos[1]+' · '+stats.kos[0]]];
   setTimeout(()=>Menu.results(win,rows),800);}
 function setPaused(v){if(!running||ended)return;paused=v;if(v)Menu.show('pause',true);else{Menu.close();host.focus();}}
 function begin(){newGame();running=true;paused=false;Menu.close();host.focus();document.body.classList.add('playing');
