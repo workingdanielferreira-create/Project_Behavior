@@ -1171,6 +1171,9 @@ const SWINGF = [
   {l: 'Knocked', p: 'kb_dir', t: 'sel', o: [['swing', 'along the swing'], ['line', 'away from the fighter'], ['facing', 'the way the fighter faces'], ['auto', 'game default']], show: swHit},
   {l: 'Re-hit every (ms)', p: 'rehit_ms', t: 'num', step: 10, min: 0, show: swHit, h: 'The same enemy can be hit again once this long has passed since its last hit, while the crescent keeps sweeping through it. 0 = once'},
   {l: 'Each new stroke hits again', p: 'rehit_stroke', t: 'chk', show: swHit, h: 'Every new crescent (the blade slows below the slash speed, then swings again) can hit each enemy once more'},
+  {l: 'Burst on hit', p: 'burst', t: 'sel', o: [['none', 'none'], ['frost', 'frost (ice shards, spikes, frost ring)']], show: swHit, h: 'Each hit the slash lands bursts there (visual only; the slash deals the damage). Frost = a white flash, ice shards flung along the swing, a crown of ice spikes and a frost ring on the ground (a ring round the contact when the enemy is high in the air), frost motes'},
+  {l: 'Burst colour', p: 'burst_color', t: 'col', show: v => swHit(v) && v.burst !== 'none', h: 'Empty = the slash\'s own colour'},
+  {l: 'Burst size (%)', p: 'burst_size_pct', t: 'rng', min: 10, max: 300, step: 5, show: v => swHit(v) && v.burst !== 'none'},
   {l: 'Copies', t: 'h', show: swOn},
   {l: 'Hide the original', p: 'hide_orig', t: 'chk', show: swOn, h: 'Only the copies below show; the hidden original neither draws nor hits'}
 ];
