@@ -361,6 +361,10 @@ incl. Block / Parry, Roll 68; idle / walk / run / jump / turn dropped), UE5 Mann
 check's worst gap (29 deg) is the Spine segment only (Manny's 5 spine bones on the body's 3). Audit: the pack's own
 stylised poses twist the knees (sideways knee flags in ~100 clips, right elbow past straight in ~20 attacks); these are in
 the source keys, not added by the import.
+**Every clip (Daniel 2026-12-04):** both packs rebuilt with `--all` (non-combat clips added): `Dual_Sword.glb` 506 moves
+(+ Idle 22, Jump 84, Run 84, Turn 12, Walk 95), `Nodachi_Sword.glb` 740 moves (+ Idle 22, Jump 42, Run 184, Turn 12,
+Walk 172). Combat moves unchanged. Dual Sword's new worst gap (18 deg, jump landings) is the neck segment only (2 source
+neck bones on the body's 1); limbs 0 - 2 deg. Re-run: `ue_pack.py all <pack folder> <Name> --all`.
 
 **UE 4.x packs (2026-12-04):** a 4.26 / 4.27 editor AnimSequence keeps its keys as UAnimSequence's native `RawAnimationData` right after the tagged properties (strip flags, int32 track count, per track PosKeys / RotKeys / ScaleKeys bulk arrays, float; track i = `AnimationTrackNames[i]`); `ue5_asset.py` reads those too (`_read_ue4_raw`, block found by its signature and must parse to the end; rate = (frames - 1) / SequenceLength), so a mixed 4.27 + 5.0 pack needs no UModel. Built: `packs/Great_Sword.glb`, ALL 402 clips of the "Great Sword Animation Pack (4.27 and 5.0 - 5.8)" (`--all`, Daniel: "include all non-combat animations too": Attack 55, Dodge 50, Hit 49, Roll 34, Idle 4, Jump 22, Run 84, Turn 12, Walk 92), UE4 mannequin, worst bone direction gap 11.7 deg (air combo 04), the rest within 7.4.
 
