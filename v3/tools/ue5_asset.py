@@ -8,6 +8,9 @@ the bone's LOCAL transform (Translation xyz in cm, Rotation xyz = FRotator roll 
 Unkeyed channels use their default value (= the rest pose). The bone list and the rest pose come from the Skeleton
 asset the sequence points at (its ReferenceSkeleton, UE5 doubles).
 
+UE 5.0 / 5.1 editor sequences (Nodachi pack, 2026-12-04) keep raw keys in an AnimDataModel instead
+(BoneAnimationTracks: PosKeys / RotKeys / ScaleKeys per bone, local, float), read by _read_raw_model.
+
 Written for UE 5.3 packages (FileVersionUE5 1009, old property tags) and checked on the Dual Sword pack: Euler order
 verified by forward kinematics (rest feet land on the rest ankle height). Newer packages (5.4+: complete type names in
 property tags, script serialization offsets) are refused with a message instead of being misread.
@@ -285,7 +288,7 @@ def read_anim(path, find_skeleton):
     rate = _rate(pk, tags) or 30.0
     sec = pk.export("MovieSceneControlRigParameterSection")
     if sec is None:
-        raise ValueError("no sequencer data model (pre-5.2 raw tracks are not supported by this reader; use UModel)")
+        return _read_raw_model(pk, path, sk_path, find_skeleton)
     stags, _ = pk.props(sec)
     tp = next((x for x in stags if x[0] == "TransformParameterNamesAndCurves"), None)
     if tp is None:
@@ -334,6 +337,92 @@ def read_anim(path, find_skeleton):
         raise ValueError("only %d of %d bones have curves" % (used, B))
     return {"name": os.path.splitext(os.path.basename(path))[0], "skeleton": sk_path, "rate": rate, "q": q, "p": p,
             "names": names, "parents": parents, "rest": rest}
+
+
+def _struct_array(pk, off):
+    """ArrayProperty of a native struct at off -> (count, inner struct name, data offset)."""
+    r = _R(pk.d, off)
+    n = r.i32()
+    if n == 0:
+        return 0, None, r.o
+    inner = pk.tags(r, r.o + 256)[0]
+    return n, inner[2], inner[4]
+
+
+def _read_raw_model(pk, path, sk_path, find_skeleton):
+    """UE 5.0 / 5.1 editor AnimSequence (Daniel 2026-12-04, Nodachi pack): keys in an AnimDataModel export,
+    BoneAnimationTracks = [{InternalTrackData: {PosKeys Vector3f[], RotKeys Quat4f[], ScaleKeys Vector3f[]},
+    BoneTreeIndex, Name}], tagged properties; each key array holds NumberOfKeys keys or 1 (constant). LOCAL bone
+    transforms (cm, quat xyzw), the same as the 5.2+ sequencer channels."""
+    dm = pk.export("AnimDataModel")
+    if dm is None:
+        raise ValueError("no animation data model (neither 5.0-5.1 raw tracks nor a 5.2+ sequencer model)")
+    tags, _ = pk.props(dm)
+    tr = next((x for x in tags if x[0] == "BoneAnimationTracks"), None)
+    if tr is None:
+        raise ValueError("data model has no bone tracks")
+    nkeys = next((struct.unpack_from("<i", pk.d, x[4])[0] for x in tags if x[0] == "NumberOfKeys"), 0)
+    rate = _rate_raw(pk, tags) or 30.0
+    skel_file = find_skeleton(sk_path)
+    if not skel_file:
+        raise ValueError("skeleton %s not found in the pack" % sk_path)
+    names, parents, rest = read_skeleton(skel_file)
+    low = {n.lower(): i for i, n in enumerate(names)}
+    r = _R(pk.d, tr[4])
+    count = r.i32()
+    inner = pk.tags(r, r.o + 256)[0]
+    r = _R(pk.d, inner[4])
+    tracks = []
+    for _ in range(count):
+        el = pk.tags(r, inner[4] + inner[5])
+        nm, keys = None, {}
+        for (name, typ, extra, idx, off, size) in el:
+            if typ == "NameProperty":
+                nm = pk.fname(_R(pk.d, off))
+            elif extra == "RawAnimSequenceTrack":
+                for (kn, _kt, _ke, _ki, ko, _ks) in pk.tags(_R(pk.d, off), off + size):
+                    n, sname, do = _struct_array(pk, ko)
+                    if n == 0:
+                        continue
+                    if sname in ("Vector3f", "Quat4f"):
+                        w = 4 if sname == "Quat4f" else 3
+                        keys[kn] = np.frombuffer(pk.d, "<f4", n * w, do).reshape(n, w).astype(float)
+                    elif sname in ("Vector", "Quat"):
+                        w = 4 if sname == "Quat" else 3
+                        keys[kn] = np.frombuffer(pk.d, "<f8", n * w, do).reshape(n, w).astype(float)
+                    else:
+                        raise ValueError("unexpected key struct %s" % sname)
+        if nm:
+            tracks.append((nm, keys))
+    F = max([nkeys] + [len(k) for _n, ks in tracks for k in ks.values()])
+    B = len(names)
+    q = np.tile(rest[None, :, :4], (F, 1, 1))
+    p = np.tile(rest[None, :, 4:7], (F, 1, 1))
+    used = 0
+    for nm, ks in tracks:
+        bi = low.get(nm.lower())
+        if bi is None:
+            continue
+        used += 1
+        for kn, arr, dst in (("PosKeys", None, p), ("RotKeys", None, q)):
+            a = ks.get(kn)
+            if a is None:
+                continue
+            dst[:, bi] = a[np.minimum(np.arange(F), len(a) - 1)] if len(a) < F else a[:F]
+    if used < B // 3:
+        raise ValueError("only %d of %d bones have tracks" % (used, B))
+    nq = np.linalg.norm(q, axis=-1, keepdims=True)
+    q = q / np.maximum(nq, 1e-9)
+    return {"name": os.path.splitext(os.path.basename(path))[0], "skeleton": sk_path, "rate": rate, "q": q, "p": p,
+            "names": names, "parents": parents, "rest": rest}
+
+
+def _rate_raw(pk, tags):
+    t = next((x for x in tags if x[0] == "FrameRate"), None)
+    if t is None:
+        return None
+    sub = {x[0]: struct.unpack_from("<i", pk.d, x[4])[0] for x in pk.tags(_R(pk.d, t[4]), t[4] + t[5])}
+    return sub.get("Numerator", 0) / max(1, sub.get("Denominator", 1)) or None
 
 
 # ---------------------------------------------------------------- .psa writer
@@ -385,11 +474,21 @@ def _locate(root, game_path):
             return f
         d = os.path.dirname(d)
     want = rel[-1].lower() + ".uasset"
+    best, score = None, -1
     for d, _subs, files in os.walk(root):
         for f in files:
             if f.lower() == want:
-                return os.path.join(d, f)
-    return None
+                # same-named assets in several folders (Nodachi: Mannequins/ and Mannequin_UE4/ SK_Mannequin):
+                # the one whose folders match the game path's trailing folders wins
+                parts = os.path.relpath(d, root).replace("\\", "/").lower().split("/")
+                k = 0
+                for a, b in zip(reversed(parts), reversed([x.lower() for x in rel[:-1]])):
+                    if a != b:
+                        break
+                    k += 1
+                if k > score:
+                    best, score = os.path.join(d, f), k
+    return best
 
 
 def export_pack(root, files, out, log=print):

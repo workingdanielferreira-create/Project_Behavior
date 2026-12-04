@@ -214,6 +214,11 @@ read -> new `v3/tools/ue5_asset.py` (pure Python reader -> .psa), used by `ue_pa
 packs; `content_root` fixed for a pack folder that holds Animations/ itself; Sequence2 (UE5 Manny copy) skipped as
 duplicates. Result `characters/ual_swordsman/packs/Dual_Sword.glb` = 209 combat moves (Rig Forge 3D: Move pack ->
 "Pack · Dual Sword"); `update_v3.py` GENERATED now includes packs/. Not yet looked at by Daniel in Rig Forge.
+Nodachi import (Daniel 2026-12-04, Google Drive RAR "Nodachi Sword Animation Pack (5.0 - 5.6)": "just like the dual
+wielding pack, convert to be compatible"): UE 5.0 editor assets (raw tracks in AnimDataModel, no sequencer model) ->
+`ue5_asset.py` reads them now (`_read_raw_model`), `_locate` picks the right one of two `SK_Mannequin`. Same defaults as
+Dual Sword (combat only). Result `characters/ual_swordsman/packs/Nodachi_Sword.glb` = 308 moves (Rig Forge 3D: Move
+pack -> "Pack · Nodachi Sword"). Source poses twist knees / right elbow (audit flags them); not yet looked at by Daniel.
 Move classes (Daniel 2026-11-23): he likes the body's attack_normal / attack_normal_2 / attack_special / ultimate
 (Quaternius UAL2 mocap: urgency, decisiveness, fluidity) and wants many more at that level in classes Aggressive,
 Stylish, Defensive, Counter. Free capture is exhausted (UAL2 Standard's sword clips are all already used; UAL PRO is
