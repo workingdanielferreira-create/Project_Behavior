@@ -1132,6 +1132,8 @@ centred on their hips (hooded_blades' and sync's idle stand off the origin).
 Tested (headless Chromium, 1920x1080 + 1280x720): 6 picks by mouse, right-click, keyboard arrows + Enter + Delete, a move
 tooltip, preset save / load, Fight starts with the chosen teams and the preview's GL context is freed; FX Studio 3D Description
 / Icon write and clear the fields. No errors. Not tested on a real gamepad.
+Change (Daniel 2026-12-04): the showcase (info, moves, 3D) changes ONLY on a click (card or filled slot; Enter / pad A);
+hovering or moving keyboard focus over cards / slots changes nothing. Move icons still show their tooltip on hover / focus.
 **Next:** Daniel's verdict in game; write descriptions / pick icons per move in FX Studio 3D where the auto text is weak
 (many actions are still named "Attack Special" etc. because their FX have no damaging effect to name them).
 

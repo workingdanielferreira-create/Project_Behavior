@@ -31,8 +31,9 @@ pauses (Resume, Restart, Settings, Controls, Quit to title). After a fight:
 Results (Rematch, Change teams, Title).
 
 **Teams = the character select** (Daniel 2026-12-04, design `docs/superpowers/specs/2026-12-04-v3-character-select-design.md`):
-your 3 slots and the enemy's 3 on the left, a portrait grid of every fighter in the middle, the hovered fighter standing in
-its idle clip on the right (its own small WebGL renderer, `teamview.js`, freed when you leave the screen; drag / right stick
+your 3 slots and the enemy's 3 on the left, a portrait grid of every fighter in the middle, the selected fighter standing in
+its idle clip on the right (the shown fighter changes only when you CLICK a card or a filled slot, Enter / pad A; hovering
+changes nothing) (its own small WebGL renderer, `teamview.js`, freed when you leave the screen; drag / right stick
 turns it). Under the grid: the fighter's description, HP / speed / reach bars and EVERY move as an icon, grouped (Combo,
 Specials, Ultimate, Holds, Air & dash, Defence, Forms, Tag); hover / focus an icon = name, description, damage (sum of the
 move's effects' `battle.damage`), cooldown, or "Triggers when ..." for a move gated by conditions. Picking fills the active
