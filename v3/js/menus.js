@@ -24,7 +24,7 @@ const Menu=(function(){
   /* ---------- teams: the character select (Daniel 2026-12-04) ----------
      Portrait grid of every fighter, your 3 slots + the enemy's 3, the hovered fighter standing in 3D (teamview.js)
      with every move as an icon (moveicons.js) and a tooltip: description, damage, cooldown / triggers (movedesc.js).
-     The showcase stays on the last fighter hovered / focused (so the mouse can travel down to its moves).
+     The showcase (info, moves, 3D) changes only when a card or a filled slot is CLICKED (Enter / pad A), never on hover.
      Picking fills the ACTIVE slot and moves on to the next empty one; right-click fills the enemy's next slot;
      drag a card onto a slot / a slot onto a slot (swap). The edit is a draft: settings.teams only takes it once all
      six slots are filled, and the scene is rebuilt when leaving the screen. Presets = settings.teamPresets. */
@@ -108,7 +108,6 @@ const Menu=(function(){
     scope.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.act)));
     scope.querySelectorAll('.sslot').forEach(b=>{const s=+b.dataset.side,i=+b.dataset.i;
       b.addEventListener('click',ev=>{if(ev.target.closest('[data-clr]')){selSet(s,i,null);SEL.act=[s,i];}else SEL.act=[s,i];selRefresh();selShow(selActiveKey());});
-      b.addEventListener('mouseenter',()=>{const k=selDraft()[s][i];if(k)selShow(k);});
       b.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/pb-slot',s+','+i);ev.dataTransfer.effectAllowed='move';});
       b.addEventListener('dragover',ev=>{ev.preventDefault();b.classList.add('drop');});b.addEventListener('dragleave',()=>b.classList.remove('drop'));
       b.addEventListener('drop',ev=>{ev.preventDefault();b.classList.remove('drop');const D=selDraft();const k=ev.dataTransfer.getData('text/pb-card');const from=ev.dataTransfer.getData('text/pb-slot');
@@ -122,9 +121,8 @@ const Menu=(function(){
   function selSetup(){selWire(root.querySelector('.selslots'));selWire(root.querySelector('.selpre'));
     const grid=root.querySelector('.selgrid');
     grid.querySelectorAll('.card').forEach(c=>{const k=c.dataset.k;
-      c.addEventListener('click',()=>selPick(k,false));
-      c.addEventListener('contextmenu',ev=>{ev.preventDefault();selPick(k,true);});
-      c.addEventListener('mouseenter',()=>selShow(k));c.addEventListener('focus',()=>selShow(k));
+      c.addEventListener('click',()=>{selPick(k,false);selShow(k);});   // the showcase changes on a click only (Daniel 2026-12-04), never on hover / focus
+      c.addEventListener('contextmenu',ev=>{ev.preventDefault();selPick(k,true);selShow(k);});
       c.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/pb-card',k);ev.dataTransfer.effectAllowed='copy';});});
     const v=root.querySelector('.selview');selShow(v.dataset.k);selPortraits();selHint();}
   // arrow keys / D-pad: move to the nearest item that way (cards, slots, moves, buttons are one 2D field)
