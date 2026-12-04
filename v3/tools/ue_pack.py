@@ -89,7 +89,8 @@ def clip_parts(rel, seq_name=None):
     low = [x.lower() for x in p]
     if "animations" in low:
         p = p[low.index("animations") + 1:]
-    while len(p) > 1 and re.match(r"^sequence\d*$", p[0], re.I):
+    # Sequence<N>/ (Dual Sword) and a file-format folder (Unity packs: Animations/FBX/, Humanoid/) say nothing
+    while len(p) > 1 and re.match(r"^(sequence\d*|fbx|humanoid|generic)$", p[0], re.I):
         p = p[1:]
     if seq_name and clean(seq_name) != clean(p[-1]):
         p = p + [seq_name]
@@ -245,7 +246,7 @@ class Source:
     NEED = ("pelvis", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r",
             "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "neck_01", "head")
 
-    def __init__(self, bones, rest_bones=None):
+    def __init__(self, bones, rest_bones=None, conv=None):
         self.names = [b["name"] for b in bones]
         self.parents = [b["parent"] for b in bones]
         low = [n.lower() for n in self.names]
@@ -277,6 +278,8 @@ class Source:
         best = min(sc[0] for sc in scores)
         scores = [(sc[0] if sc[0] < best + 1.0 and sc[3] > 0 else sc[0] + 1.0, sc[1], sc[2]) for sc in scores]
         scores.sort()
+        if conv is not None:                            # the writer knows its convention (unity_pack: Blender's)
+            scores.sort(key=lambda sc: (sc[1], sc[2]) != tuple(conv))
         self.bend, self.conj_root, self.conj_child = scores[0]
         # the root's turn rarely matters (a still root bone); the margin that counts is the child bones' variant
         self.bend_next = min(sc for sc, cr, cc in scores if cc != self.conj_child)
@@ -484,7 +487,9 @@ def convert(pack, out, game=UMODEL_GAME, umodel=None):
 
 
 # ---------------------------------------------------------------- step 2: build the move pack
-def build(psa_dir, name, everything=False, keep_rx=None, check=False, limit=None, out=None):
+def build(psa_dir, name, everything=False, keep_rx=None, check=False, limit=None, out=None, conv=None, pack_set="UE pack"):
+    """conv = (conjugate root, conjugate child bones) when the .psa writer's quaternion convention is known (else
+    detected); pack_set = pb_pack.set (the kind of source pack)."""
     import keyreduce as kr
     tg = Target()
     psks = {}
@@ -512,7 +517,7 @@ def build(psa_dir, name, everything=False, keep_rx=None, check=False, limit=None
         if key not in srcs:
             rest = next((v for k, v in psks.items() if set(key) <= set(k)), None)
             try:
-                srcs[key] = Source(bones, rest)
+                srcs[key] = Source(bones, rest, conv)
                 print("  skeleton: " + srcs[key].describe())
             except ValueError as e:
                 srcs[key] = e
@@ -561,7 +566,7 @@ def build(psa_dir, name, everything=False, keep_rx=None, check=False, limit=None
     out = os.path.abspath(out or os.path.join(OUT_DIR, safe + ".glb"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     o, ob = r.pack(tg.j, tg.b, meshes=False, keep_anims=False, new_clips=clips, rig=tg.rig,
-                   extras={"pb_moves": meta, "pb_pack": {"hero": name.replace("_", " "), "set": "UE pack"},
+                   extras={"pb_moves": meta, "pb_pack": {"hero": name.replace("_", " "), "set": pack_set},
                            "pb_body": {"body": "ual_swordsman", "library": True}})
     total = r.save_glb(out, o, ob)
     print("wrote %s (%d KB, %d moves)" % (out, total // 1024, len(clips)))

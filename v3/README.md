@@ -353,6 +353,25 @@ just as straight) by the body standing upright in Z. A clip already built from a
 209 moves (Attack 68, Dodge 50, Hit 57 incl. Block / Parry, Roll 34), worst bone direction gap 7.4 deg, audit: no
 backward / sideways knee or elbow.
 
+**Unity animation packs (Daniel 2026-12-04).** `Import Unity Pack.bat` (drag a `.unitypackage` onto it) =
+`v3/tools/unity_pack.py all <pack.unitypackage> [Name]`: same result as the Dual Sword pack,
+`characters/ual_swordsman/packs/<Name>.glb` (Rig Forge 3D: **Pack · <Name>**). A .unitypackage is a tar.gz of
+`<guid>/asset` + `<guid>/pathname`; only its `.fbx` files are written out (under their Unity paths, in
+`v3/tools/umodel/_export/<Name>/fbx/`, gitignored; the Unity-only .anim / .controller / .prefab are ignored). Then
+`v3/tools/blender/fbx_psa.py` (Blender: the running Python if it has `bpy`, else blender.exe from `--blender`,
+`%BLENDER%` or PATH) writes one ActorX .psa per combat clip (the same `keep_clip` test as build): every frame of the
+armature's action at the file's rate, each bone's transform local to its parent taken from WORLD matrices (the model
+FBX is Z-up, the clip FBX Y-up turned 90 deg, so armature spaces never have to agree), rest = the pack's model FBX
+bind pose (first .fbx under a Model / Mesh / Character folder; the clip files' own rest is a posed frame). Blender
+gives each bone the FBX node's frame, the same in every file of one rig; every file is checked (parent-local bone
+offsets vs the model's, warned past 5 cm). Then `ue_pack.py build` with the quaternion convention given
+(`build(conv=(False, False))`: an A-pose rest makes the straightest-limbs detection a near tie) and `pb_pack.set`
+"Unity pack". `clip_parts` also drops a leading `FBX/` / `Humanoid/` / `Generic/` folder. Built:
+`packs/Katana.glb` from "Katana Sword Animation Pack v1.0.2" (UE4 mannequin, 547 clips + model):
+280 moves (Attack 132 incl. Execution / Parry Counter / Air, Dodge 50, Hit 64 incl. Block / Parry, Roll 34; walk /
+run / jump / idle / turn / potion dropped), worst bone direction gap 7.7 deg; three bone-set variants in the pack,
+all read the same way. Checked body vs source joint by joint (stick figures, roll / hit / execution / air combo).
+
 **Root motion (2026-11-23).** V3 clips were all in place; travelling moves are now allowed. `glbody.js glbPrepRM`
 (at load): a clip whose hips end >= 0.25 m (ground plane) from where they started, and whose name is not a sim-driven
 clip (`GLB_RM_SKIP`: idle / run / ko / getup / hit_* / dodge / switch_* / jump / defend ...), has its hips' ground path

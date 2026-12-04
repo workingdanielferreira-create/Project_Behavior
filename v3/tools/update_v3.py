@@ -54,6 +54,7 @@ V3_PATHS = (
     "World Studio 3D.bat",
     "Update V3.bat",
     "Import UE Pack.bat",
+    "Import Unity Pack.bat",
     "tools/fx/studio/",
     "characters/",
 )
