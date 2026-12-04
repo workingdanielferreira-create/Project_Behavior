@@ -1,5 +1,5 @@
 {
- "sha": "b12943c90930f719289502e4cddf3e4086d2bef1",
- "message": "V3: dodges play their direction clip (dodge / dodge_back / dodge_left / dodge_right); a dash without its own clip plays the dodge (#449)",
- "date": "2026-12-01T23:04:06Z"
+ "sha": "a9eb4fa39fc9665b6f30d27549073c2f9d44f1b2",
+ "message": "Merge pull request #470 from workingdanielferreira-create/claude/busy-dijkstra-9yswj4",
+ "date": "2026-12-04T22:33:52Z"
 }
