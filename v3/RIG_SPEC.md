@@ -130,6 +130,7 @@ bone; the importer lets you point each one at any bone.
 | `defend_recovery` (guard break) | | | `stagger` |
 | `parry` | | | `defend` |
 | `switch_in` | | | `dash` |
+| `chain_attack` (team chain attack: a partner cuts in on a dazed target, then leaves) | | | `switch_in` |
 | `switch_out` | | | `dodge_back` |
 | `transform` (the change into Form 1, and into any form without its own) | | | `ultimate` |
 | `transform_N` (N = 2..5, the change into Form N) | | | `transform` |

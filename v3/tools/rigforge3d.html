@@ -3386,7 +3386,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
      The _N chain steps, the hold actions' _up / _down / _air / _fwd / _bwd / _left / _right versions and the air / dash chain
      steps + attack_air_dash_<slot> (airdash.js) are left out: they are added by hand (+ Action / Duplicate). */
   var SPEC_ACTS = [["idle", null], ["run", null], ["attack_normal", null], ["attack_special", null], ["ultimate", null],
-    ["attack_special_ex", "attack_special"], ["attack_special_2_ex", "attack_special"],
+    ["attack_special_ex", "attack_special"], ["attack_special_2_ex", "attack_special"], ["chain_attack", "attack_special"],
     ["attack_hold", "attack_normal"], ["attack_special_hold", "attack_special"], ["attack_special_2_hold", "attack_special"], ["ultimate_hold", "ultimate"],
     ["attack_air_normal", "attack_normal"], ["attack_air_special", "attack_special"], ["attack_air_special_2", "attack_special"], ["attack_air_ultimate", "ultimate"],
     ["attack_dash_normal", "attack_normal"], ["attack_dash_special", "attack_special"], ["attack_dash_special_2", "attack_special"], ["attack_dash_ultimate", "ultimate"],

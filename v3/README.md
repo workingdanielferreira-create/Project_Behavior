@@ -84,6 +84,7 @@ Settings and teams are saved between sessions.
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
 | `energy.js` | **energy meter** (3 bars): earned by hits, perfect parries / snaps / clash wins, damage taken and a trickle; spent on EX specials (Shift+K / L), the ultimate (full meter, replaces its cooldown), flash cancel and break free (Shift+Space); you and the AI; Settings "Energy" |
+| `chain3d.js` | **team chain attack**: a break you cause slows time and shows your bench partners (Q / E); the one you pick cuts in with its `chain_attack` (else `switch_in`) on the dazed target and leaves again, up to 2, then I = the ultimate finisher (full meter); the AI chains too |
 | `clash3d.js` | **clashes**: melee hits landing together lock (press J / parry on the flash, raced against the AI), slash FX touching lock the same way, shots meeting burst (the stronger flies on), held / travelling beams meeting head on = **beam struggle** (mash J / K, the winner overwhelms); Settings "Clashes" |
 | `sfx.js` | **sound**: synthesized Web Audio effects (hits, blocks, parries, breaks, KO, dashes, jumps, landings, strike whooshes, shots, transform, tell glint), quieter + duller with distance from the camera; Settings "Sound" |
 | `pad.js` | **gamepad**: buttons sent as keys (A jump, B dash, X J, Y K, RB L, RT I, LB parry, LT hold lock-on, D-pad G / F / Q / E, View C, Start pause), left stick move (depth = speed, L3 sprint), right stick camera orbit, menus, rumble; Settings "Gamepad" |
@@ -1455,3 +1456,26 @@ over with its own shot)
   when it holds two bars; breaks free from a combo of 3+ hits; ultimate when full and its conditions hold.
 - Results: EX · flash cancels · break frees. Energy off = ultimates back on their cooldowns.
 
+## Team chain attack (Daniel 2026-12-04)
+
+`js/chain3d.js`, Battle only (not Training), you and the AI (battle overhaul idea #2).
+- **Start:** every break a fighter causes (`stagger.js stgBreak` -> `chainBreak`: the enemy's stagger bar fills, it is dazed),
+  if it has a standing bench partner. Time slows (the global slow-mo, x0.35) and the prompt shows the two partners as cards
+  (Q / E = the tag keys, same order; pad D-pad left / right) with a timer (`chainWindowMs`, 2 s real time).
+- **Cut-in:** the picked partner appears beside the target (a new angle each time, never the same side twice) and blinks in,
+  then plays its **`chain_attack`** action (new optional RIG_SPEC action, group tag; Rig Forge 3D's list; fallback clip
+  `switch_in`), else its `switch_in`, else the stand-in cut-in slash. Its hits deal `chainDmgPct` % (on top of the dazed
+  bonus). When the action ends (or `chainStrikeMaxMs`), the partner LEAVES (back to the bench) and the fighter that broke the
+  target blinks back in. Keys are ignored while your partner strikes; no tagging while any chain runs.
+- **Length:** up to `chainMax` (2) cut-ins, each partner once. Then the **finisher** prompt: I = the ultimate (needs a full
+  energy meter as always; `stgFinisher` makes it a FINISHER on the dazed target). No full meter = the chain ends after the
+  last cut-in.
+- **No pick in time:** the chain ends, the daze runs on. The target's daze is held while the chain runs (it resumes with the
+  time it had left at the break).
+- **AI** (the enemy, and your team in Watch): picks after `chainAiReactMs` (+-), the healthiest partner first; finishes when
+  its meter is full. Commander / Hands-on: you pick.
+- Hooks: `stagger.js stgBreak`, `main.js` (`chainTick` after the fighters, AI tagging skipped while `CHAIN`, `clearAll` ->
+  `chainClear`, results row "Chain cut-ins · finishers"), `input.js` (`chainKey` for Q / E, `chainHold`), `combat.js damage`
+  (`chainDmgMul`), `realkits.js` (`k.chainAtk`), `conds3d.js` NONTRIG, `glbody.js` + FX Studio 3D fallback
+  `chain_attack` -> `switch_in`, `css/game.css` `#chainbox`. Settings group "Chain attack" (`chainOn`, `chainMax`,
+  `chainWindowMs`, `chainDmgPct`, `chainStrikeMaxMs`, `chainAiReactMs`); Controls screen (Q / E line).

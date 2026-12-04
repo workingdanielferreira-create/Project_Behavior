@@ -177,6 +177,7 @@
       {"name": "fly_incline",       "group": "flight",     "loop": true,  "required": false, "fallback": "air_move", "note": "climbing; wins when the climb is faster than the ground speed"},
       {"name": "fly_decline",       "group": "flight",     "loop": true,  "required": false, "fallback": "air_move", "note": "descending; wins when the descent is faster than the ground speed"},
       {"name": "switch_in",         "group": "tag",        "loop": false, "required": false, "fallback": "dash"},
+      {"name": "chain_attack",      "group": "tag",        "loop": false, "required": false, "fallback": "switch_in", "note": "team chain attack strike (chain3d.js, Daniel 2026-12-04): a bench partner cuts in on a dazed target, then leaves; missing = switch_in"},
       {"name": "switch_out",        "group": "tag",        "loop": false, "required": false, "fallback": "dodge_back"},
       {"name": "transform",         "group": "state",      "loop": false, "required": false, "fallback": "ultimate"},
       {"name": "impact",            "group": "hit",        "loop": false, "required": false, "fallback": "hit_light", "note": "kept for FX Studio files that use it"},

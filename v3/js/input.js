@@ -26,6 +26,7 @@ window.addEventListener('contextmenu',ev=>{if(running&&!ended&&!paused&&!Menu.is
 window.addEventListener('keyup',ev=>{keys[ev.code]=false;holdRelease(ev.code);if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;if(code!=='KeyT'&&code!=='KeyC'&&code!=='Tab'&&clashPress(code))return;   // clash3d.js: J / parry on the flash, J / K mash a beam struggle
+  if((code==='KeyQ'||code==='KeyE')&&chainKey(code))return;if(chainHold()&&code!=='KeyC'&&code!=='Tab')return;   // chain3d.js: pick a partner; keys wait while one strikes
   if(code==='ExK'||code==='ExL'){if(enEx(f,code==='ExK'?'special':'special2'))f.buf=null;else deny(code==='ExK'?'KeyK':'KeyL');return;}   // energy.js
   if(code==='Flash'){if(!enFlash(f))deny('Space');return;}
   const e=enemyOf(f);

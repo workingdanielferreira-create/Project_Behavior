@@ -31,7 +31,8 @@ function stgPerfect(a,by){enSkill(by);   // energy.js: perfect parry / perfect s
 function stgBreak(t,src,C){SND.brk(t);t.stg=0;t.dazeUntil=tick+ms2t(C.dazeMs);stun(t,C.dazeMs,t.z>25?'air':'daze');stats.breaks&&stats.breaks[t.side]++;
   FXF=t;fx_ring(t.x,t.y,0xffc857,3.4,.35,1.2);fx_ring(t.x,t.y,0xffffff,2.4,.25,1.2);fx_sparks(t.x,t.y,0xffe7a0,30,9);flash(.18);
   hitstopMs=Math.max(hitstopMs,130);shake=Math.max(shake,.6);camPunch=Math.max(camPunch,.06);camEvent('heavy',t,src);
-  if(t.side===0||(src&&src.side===0))callout(t.side===0?'STAGGERED':'BREAK',t.side===0?'You are dazed':t.k.name+' is dazed · finish it (I)',t.side===0?'#ff6a80':'#ffc857',.8,true);}
+  if(t.side===0||(src&&src.side===0))callout(t.side===0?'STAGGERED':'BREAK',t.side===0?'You are dazed':t.k.name+' is dazed · finish it (I)',t.side===0?'#ff6a80':'#ffc857',.8,true);
+  chainBreak(t,src);}   // chain3d.js: a break opens the team chain attack
 // per sim tick, every fielded fighter (fighter.js): drain, keep a daze standing
 function stgTick(f){if(!settings.stagOn){f.stg=0;f.dazeUntil=0;return;}const C=stgCfg(f);
   if(dazed(f)){const left=f.dazeUntil-tick;if(f.stun<left)f.stun=left;if(f.stunKind!=='air'&&f.z<=25)f.stunKind='daze';return;}

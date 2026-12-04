@@ -164,3 +164,16 @@ body.training .dir{visibility:hidden}
 .trside .mb{padding:.5em 1em;font-size:.9em}
 @media (max-width:760px){.trgrid{grid-template-columns:1fr}}
 @media (max-width:760px){.teams2{grid-template-columns:1fr}.vs{text-align:center}.srow{grid-template-columns:1fr}}
+/* team chain attack prompt (chain3d.js) */
+#chainbox{position:fixed;left:50%;bottom:15%;transform:translateX(-50%);z-index:20;pointer-events:none;text-align:center;font-family:var(--f-mono);color:#e8ecfb;animation:chin .18s ease-out}
+#chainbox .chh{font-weight:700;letter-spacing:.18em;color:#ffc857;text-shadow:0 0 10px rgba(255,200,87,.7);margin-bottom:.4em}
+#chainbox .chc{display:flex;gap:1em;justify-content:center}
+#chainbox .chp{min-width:11em;padding:.5em .8em;border:2px solid #fff;border-radius:6px;background:rgba(11,15,34,.82);display:flex;flex-direction:column;gap:.2em;box-shadow:0 0 16px rgba(0,0,0,.5)}
+#chainbox .chp b{font-size:1.6em;line-height:1}
+#chainbox .chp small{opacity:.7;font-size:.72em}
+#chainbox .chp i{display:block;height:.35em;background:#2a3050;border-radius:2px;overflow:hidden}
+#chainbox .chp i u{display:block;height:100%}
+#chainbox .chp.off{opacity:.3;filter:grayscale(1)}
+#chainbox .cht{margin:.5em auto 0;width:22em;height:.3em;background:#2a3050;border-radius:2px;overflow:hidden}
+#chainbox .cht u{display:block;height:100%;background:#ffc857}
+@keyframes chin{from{opacity:0;transform:translateX(-50%) scale(.9)}to{opacity:1;transform:translateX(-50%) scale(1)}}
