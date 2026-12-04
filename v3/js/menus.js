@@ -21,15 +21,133 @@ const Menu=(function(){
       '<nav class="stack">'+btn('fight','Fight','primary')+btn('training','Training')+btn('teams','Teams')+btn('settings','Settings')+btn('controls','Controls')+btn('fullscreen',document.fullscreenElement?'Leave fullscreen':'Fullscreen')+'</nav>'+
       '<p class="foot"><b>'+nm(t[0])+'</b> <span>vs</span> <b>'+nm(t[1])+'</b><br><small>F11 fullscreen · Alt+F4 quit</small></p></div>';}
 
-  function teams(){
-    const side=(si,label)=>'<section class="team t'+si+'"><h2>'+label+'</h2>'+[0,1,2].map(i=>{const k=settings.teams[si][i];const kit=KITS[k];
-      return '<div class="slot" data-nav data-cyc="team" data-side="'+si+'" data-i="'+i+'" tabindex="0"><span class="sl">'+SLOT[i]+'</span>'+
-        '<button type="button" class="ar" data-step="-1" tabindex="-1" aria-label="Previous">◀</button>'+
-        '<span class="who"><i style="background:'+cssc(kit.col)+';box-shadow:0 0 0 2px '+cssc(kit.fx)+'"></i><b>'+esc(NAMES[k])+'</b><small>'+esc(ROLES[k]||'')+' · '+kit.hp+' HP</small></span>'+
-        '<button type="button" class="ar" data-step="1" tabindex="-1" aria-label="Next">▶</button></div>';}).join('')+'</section>';
-    return '<div class="scr wide"><h1>Teams</h1><p class="sub">One fighter per side is on the field; the other two wait to be tagged in.</p>'+
-      '<div class="teams2">'+side(0,'You')+'<div class="vs">VS</div>'+side(1,'Enemy')+'</div>'+
-      '<nav class="row">'+btn('random','Randomize')+btn('swap','Swap sides')+btn('back','Back')+btn('fight','Fight','primary')+'</nav></div>';}
+  /* ---------- teams: the character select (Daniel 2026-12-04) ----------
+     Portrait grid of every fighter, your 3 slots + the enemy's 3, the hovered fighter standing in 3D (teamview.js)
+     with every move as an icon (moveicons.js) and a tooltip: description, damage, cooldown / triggers (movedesc.js).
+     The showcase stays on the last fighter hovered / focused (so the mouse can travel down to its moves).
+     Picking fills the ACTIVE slot and moves on to the next empty one; right-click fills the enemy's next slot;
+     drag a card onto a slot / a slot onto a slot (swap). The edit is a draft: settings.teams only takes it once all
+     six slots are filled, and the scene is rebuilt when leaving the screen. Presets = settings.teamPresets. */
+  const SIDE=['You','Enemy'];
+  const SEL={draft:null,act:[0,0],show:null,preOpen:false,naming:false,dirty:false};
+  const selDraft=()=>SEL.draft||(SEL.draft=settings.teams.map(t=>[0,1,2].map(i=>KITS[t[i]]?t[i]:null)));
+  const selFull=()=>selDraft().every(t=>t.every(Boolean));
+  const ORDER=[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]];
+  function selNext(s,i){const D=selDraft(),at=ORDER.findIndex(o=>o[0]===s&&o[1]===i);
+    for(let j=1;j<=6;j++){const o=ORDER[(at+j)%6];if(!D[o[0]][o[1]])return o.slice();}return ORDER[(at+1)%6].slice();}
+  function selSet(s,i,k){const D=selDraft();D[s][i]=k;SEL.dirty=true;if(selFull()){settings.teams=D.map(t=>t.slice());saveSettings();}}
+  function selPick(k,toEnemy){if(!KITS[k])return;let s=SEL.act[0],i=SEL.act[1];
+    if(toEnemy){const D=selDraft();s=1;i=D[1].indexOf(null);if(i<0)i=SEL.act[0]===1?SEL.act[1]:0;selSet(s,i,k);if(SEL.act[0]===1&&SEL.act[1]===i)SEL.act=selNext(s,i);}
+    else{selSet(s,i,k);SEL.act=selNext(s,i);}
+    selRefresh();}
+  const initials=k=>esc((KITS[k]&&KITS[k].short)||String(NAMES[k]||k).slice(0,2).toUpperCase());
+  const ptImg=(k,cls)=>{const u=TeamView.cached(k);return '<span class="'+cls+'" style="--c:'+cssc(KITS[k].col)+';--f:'+cssc(KITS[k].fx)+'">'+
+    (u?'<img src="'+u+'" alt="">':'<img data-pt="'+esc(k)+'" alt="" hidden>')+'<em>'+initials(k)+'</em></span>';};
+  function selSlotsHTML(){const D=selDraft();
+    return [0,1].map(s=>'<section class="sside s'+s+'"><h2>'+SIDE[s]+'</h2>'+[0,1,2].map(i=>{const k=D[s][i],on=SEL.act[0]===s&&SEL.act[1]===i;
+      return '<button type="button" class="sslot'+(on?' on':'')+(k?'':' empty')+'" data-nav data-key="slot" data-side="'+s+'" data-i="'+i+'" draggable="'+(!!k)+'">'+
+        '<span class="sl">'+SLOT[i]+'</span>'+(k?ptImg(k,'mini')+'<span class="who2"><b>'+esc(NAMES[k])+'</b><small>'+esc(ROLES[k]||'')+'</small></span><i class="clr" data-clr title="Clear">✕</i>'
+        :'<span class="mini blank">+</span><span class="who2"><b>Empty</b><small>'+(on?'Pick a fighter':'Click to pick here')+'</small></span>')+'</button>';}).join('')+'</section>').join('');}
+  function selChips(k){const D=selDraft();let h='';for(let s=0;s<2;s++)for(let i=0;i<3;i++)if(D[s][i]===k)h+='<i class="chip c'+s+'">'+(s?'E':'Y')+(i?'·T'+i:'·L')+'</i>';return h;}
+  function selCardsHTML(){return KEYS.map(k=>'<button type="button" class="card" data-nav data-key="card:'+esc(k)+'" data-k="'+esc(k)+'" draggable="true" title="'+esc(NAMES[k])+'">'+
+    ptImg(k,'pt')+'<b>'+esc(NAMES[k])+'</b><span class="chips">'+selChips(k)+'</span></button>').join('');}
+  function selRange(f){let lo=1e9,hi=-1e9;for(const k of KEYS){const v=+KITS[k][f]||0;lo=Math.min(lo,v);hi=Math.max(hi,v);}return [lo,hi];}
+  function selBar(label,v,f,txt){const [lo,hi]=selRange(f);const p=hi>lo?.15+.85*(v-lo)/(hi-lo):1;
+    return '<div class="sbar"><span>'+label+'</span><i><u style="width:'+Math.round(p*100)+'%"></u></i><b>'+txt+'</b></div>';}
+  function selShowHTML(k){const kit=KITS[k];if(!kit)return '';const st=MoveDesc.stats(k),mv=MoveDesc.list(k),fx=cssc(kit.fx);
+    let h='<div class="shead" style="--f:'+fx+'"><h2>'+esc(NAMES[k])+'</h2><span class="role">'+esc(ROLES[k]||'')+'</span></div>'+
+      (st.desc?'<p class="cdesc">'+esc(st.desc)+'</p>':'')+
+      '<div class="sbars" style="--f:'+fx+'">'+selBar('HP',kit.hp,'hp',kit.hp)+selBar('Speed',kit.speed,'speed',Math.round(kit.speed/BODY*1.8*10)/10+' m/s')+
+      selBar('Reach',kit.reach,'reach',(kit.reach/BODY*1.8).toFixed(1)+' m')+'<div class="stags"><i>'+(kit.melee?'Melee':'Ranged')+'</i>'+(st.forms?'<i>'+st.forms+' form'+(st.forms>1?'s':'')+'</i>':'')+(kit.flight?'<i>Flies</i>':'')+'</div></div>';
+    h+='<div class="moves">';for(const g of MoveDesc.GROUPS){const ms=mv.filter(m=>m.group===g);if(!ms.length)continue;
+      h+='<div class="mg"><span>'+g+'</span><div class="mrow">'+ms.map(m=>'<button type="button" class="mv'+(m.ult?' u':'')+'" data-nav data-key="mv:'+esc(m.id)+'" data-mv="'+esc(m.id)+'" aria-label="'+esc(m.name)+'">'+
+        MoveIcons.svg(m.icon,kit.fx,{ult:m.ult,badge:m.badge})+'</button>').join('')+'</div></div>';}
+    return h+'</div><div class="seltip" hidden></div>';}
+  function selTipHTML(k,m){const kit=KITS[k];
+    return '<div class="th">'+MoveIcons.svg(m.icon,kit.fx,{ult:m.ult})+'<div><b>'+esc(m.name)+'</b><small>'+esc(m.group)+' · '+esc(m.a2d.replace(/_/g,' '))+'</small></div></div>'+
+      '<p>'+esc(m.desc)+'</p><div class="tn"><span>Damage <b>'+(m.dmg?m.dmg:'—')+'</b></span><span>'+(m.cdMs>0?'Cooldown <b>'+esc(MoveDesc.secs(m.cdMs))+'</b>':'<b>'+esc(m.trig?'Triggered':'No cooldown')+'</b>')+'</span></div>'+
+      (m.trig?'<p class="tt">'+(m.cdMs>0?'When ':'Triggers when ')+esc(m.trig)+'</p>':'')+(m.tags.length?'<div class="tg">'+m.tags.map(t=>'<i>'+esc(t)+'</i>').join('')+'</div>':'');}
+  function selPresetsHTML(){const P=settings.teamPresets||[];
+    return '<div class="selpre"'+(SEL.preOpen?'':' hidden')+'>'+(P.length?P.map((p,j)=>'<div class="pr"><button type="button" class="mb" data-nav data-key="pre" data-i="'+j+'" data-pre="'+j+'">'+esc(p.name)+
+      '<small>'+esc(p.teams.map(t=>t.map(x=>NAMES[x]||'—').join(' · ')).join('  vs  '))+'</small></button><button type="button" class="mb x" data-nav data-key="predel" data-i="'+j+'" data-predel="'+j+'" aria-label="Delete preset">✕</button></div>').join('')
+      :'<p class="note">No saved teams yet.</p>')+
+      (SEL.naming?'<div class="pr"><input id="prename" maxlength="28" placeholder="Team name" value="Team '+(P.length+1)+'"><button type="button" class="mb primary" data-nav data-act="presave">Save</button></div>'
+        :'<button type="button" class="mb" data-nav data-act="prenew"'+(selFull()?'':' disabled title="Fill all six slots first"')+'>+ Save current teams</button>')+'</div>';}
+  function teams(){selDraft();const k0=SEL.show||selDraft()[SEL.act[0]][SEL.act[1]]||KEYS[0];SEL.show=null;
+    return '<div class="scr sel"><header class="selbar"><h1>Teams</h1><span class="sub">One fighter per side is on the field; the other two wait to be tagged in.</span>'+
+      '<nav class="row">'+btn('prtoggle','Presets ▾')+btn('random','Random')+btn('swap','Swap')+btn('mirror','Mirror')+btn('clear','Clear')+'</nav>'+selPresetsHTML()+'</header>'+
+      '<div class="selbody"><div class="selslots">'+selSlotsHTML()+'</div>'+
+      '<div class="selmid"><div class="selgrid">'+selCardsHTML()+'</div><div class="selshow"></div></div>'+
+      '<div class="selview" data-k="'+esc(k0)+'"><div id="selv3d"></div><div class="big"><em></em></div><small>Drag to turn</small></div></div>'+
+      '<footer class="selfoot"><span class="hint"></span><nav class="row">'+btn('back','Back')+btn('fight','Fight','primary')+'</nav></footer></div>';}
+  function selHint(){const D=selDraft(),[s,i]=SEL.act,h=root.querySelector('.selfoot .hint');if(!h)return;
+    h.innerHTML='Picking: <b class="c'+s+'">'+SIDE[s]+' · '+SLOT[i]+'</b> &nbsp; <kbd>Click</kbd> pick <kbd>Right-click</kbd> enemy <kbd>Drag</kbd> place / swap <kbd>Del</kbd> clear <kbd>[ ]</kbd> slot <kbd>Y</kbd> side'+(selFull()?'':' &nbsp; <em>Fill every slot to fight</em>');
+    const f=root.querySelector('[data-act="fight"]');if(f)f.disabled=!selFull();}
+  /* the showcase: fighter info + moves + the 3D preview follow the hovered / focused card, else the active slot */
+  function selShow(k){if(!k||!KITS[k])return;const box=root.querySelector('.selshow'),v=root.querySelector('.selview');if(!box||!v)return;
+    if(box.dataset.k===k)return;box.dataset.k=k;box.innerHTML=selShowHTML(k);selWireMoves(box,k);
+    v.dataset.k=k;v.style.setProperty('--c',cssc(KITS[k].col));v.style.setProperty('--f',cssc(KITS[k].fx));
+    v.querySelector('.big em').textContent=(KITS[k].short||'').toUpperCase();
+    const host=v.querySelector('#selv3d');const ok=TeamView.attach(host)&&TeamView.show(k);v.classList.toggle('no3d',!ok);}
+  function selActiveKey(){const D=selDraft();return D[SEL.act[0]][SEL.act[1]];}
+  function selWireMoves(box,k){const tip=box.querySelector('.seltip');const mv=MoveDesc.list(k);
+    const on=el=>{const m=mv.find(x=>x.id===el.dataset.mv);if(!m)return;tip.innerHTML=selTipHTML(k,m);tip.hidden=false;
+      const b=box.getBoundingClientRect(),r=el.getBoundingClientRect();let x=r.left-b.left+r.width/2-tip.offsetWidth/2;x=clamp(x,0,Math.max(0,b.width-tip.offsetWidth));
+      tip.style.left=x+'px';const up=r.top-b.top-tip.offsetHeight-8;tip.style.top=(up>=0?up:r.bottom-b.top+8)+'px';};
+    const off=()=>{tip.hidden=true;};
+    box.querySelectorAll('.mv').forEach(el=>{el.addEventListener('mouseenter',()=>on(el));el.addEventListener('focus',()=>on(el));el.addEventListener('mouseleave',off);el.addEventListener('blur',off);});}
+  function selRefresh(){const sl=root.querySelector('.selslots');if(!sl)return;const f=document.activeElement,fk=f&&f.dataset?navKey(f):null;
+    sl.innerHTML=selSlotsHTML();root.querySelectorAll('.card').forEach(c=>{c.querySelector('.chips').innerHTML=selChips(c.dataset.k);});
+    const pre=root.querySelector('.selpre');if(pre){pre.outerHTML=selPresetsHTML();}
+    selWire(root.querySelector('.selslots'));selWire(root.querySelector('.selpre'));selPortraits();selHint();
+    if(fk&&!document.activeElement.isConnected||document.activeElement===document.body){const n=nav().find(e=>navKey(e)===fk);n&&n.focus({preventScroll:true});}}
+  function selPortraits(){const want={};root.querySelectorAll('img[data-pt]').forEach(img=>{const k=img.dataset.pt;img.removeAttribute('data-pt');img.dataset.ptk=k;want[k]=1;});
+    for(const k in want)TeamView.portrait(k,u=>{if(!u)return;root.querySelectorAll('img[data-ptk="'+k+'"]').forEach(im=>{im.src=u;im.hidden=false;im.removeAttribute('data-ptk');});});}
+  // wire the parts that selRefresh rebuilds (slots, presets panel)
+  function selWire(scope){if(!scope)return;
+    scope.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.act)));
+    scope.querySelectorAll('.sslot').forEach(b=>{const s=+b.dataset.side,i=+b.dataset.i;
+      b.addEventListener('click',ev=>{if(ev.target.closest('[data-clr]')){selSet(s,i,null);SEL.act=[s,i];}else SEL.act=[s,i];selRefresh();selShow(selActiveKey());});
+      b.addEventListener('mouseenter',()=>{const k=selDraft()[s][i];if(k)selShow(k);});
+      b.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/pb-slot',s+','+i);ev.dataTransfer.effectAllowed='move';});
+      b.addEventListener('dragover',ev=>{ev.preventDefault();b.classList.add('drop');});b.addEventListener('dragleave',()=>b.classList.remove('drop'));
+      b.addEventListener('drop',ev=>{ev.preventDefault();b.classList.remove('drop');const D=selDraft();const k=ev.dataTransfer.getData('text/pb-card');const from=ev.dataTransfer.getData('text/pb-slot');
+        if(k)selSet(s,i,k);else if(from){const [fs,fi]=from.split(',').map(Number);const a=D[fs][fi];selSet(fs,fi,D[s][i]);selSet(s,i,a);}
+        SEL.act=[s,i];selRefresh();});});
+    scope.querySelectorAll('[data-pre]').forEach(b=>b.addEventListener('click',()=>{const p=(settings.teamPresets||[])[+b.dataset.pre];if(!p)return;
+      SEL.draft=[0,1].map(s=>[0,1,2].map(i=>KITS[p.teams[s]&&p.teams[s][i]]?p.teams[s][i]:null));SEL.dirty=true;if(selFull()){settings.teams=SEL.draft.map(t=>t.slice());saveSettings();}
+      SEL.preOpen=false;SEL.act=selNext(1,2);selRefresh();selShow(selActiveKey());}));
+    scope.querySelectorAll('[data-predel]').forEach(b=>b.addEventListener('click',()=>{settings.teamPresets.splice(+b.dataset.predel,1);saveSettings();selRefresh();}));
+    const inp=scope.querySelector('#prename');if(inp){inp.focus();inp.select();}}
+  function selSetup(){selWire(root.querySelector('.selslots'));selWire(root.querySelector('.selpre'));
+    const grid=root.querySelector('.selgrid');
+    grid.querySelectorAll('.card').forEach(c=>{const k=c.dataset.k;
+      c.addEventListener('click',()=>selPick(k,false));
+      c.addEventListener('contextmenu',ev=>{ev.preventDefault();selPick(k,true);});
+      c.addEventListener('mouseenter',()=>selShow(k));c.addEventListener('focus',()=>selShow(k));
+      c.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/pb-card',k);ev.dataTransfer.effectAllowed='copy';});});
+    const v=root.querySelector('.selview');selShow(v.dataset.k);selPortraits();selHint();}
+  // arrow keys / D-pad: move to the nearest item that way (cards, slots, moves, buttons are one 2D field)
+  function selMove(dx,dy){const items=nav().filter(e=>e.offsetParent&&!e.disabled);const a=document.activeElement;
+    if(!items.includes(a)){items[0]&&items[0].focus();return;}
+    const r=a.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let best=null,bs=1e9;
+    for(const e of items){if(e===a)continue;const q=e.getBoundingClientRect(),ex=q.left+q.width/2,ey=q.top+q.height/2;
+      const along=(ex-cx)*dx+(ey-cy)*dy,across=Math.abs((ex-cx)*dy)+Math.abs((ey-cy)*dx);if(along<=4)continue;
+      const sc=along+across*2.2;if(sc<bs){bs=sc;best=e;}}
+    best&&best.focus();}
+  function selKey(ev){const a=document.activeElement;
+    if(a&&a.id==='prename'){if(ev.code==='Enter'){ev.preventDefault();act('presave');}else if(ev.code==='Escape'){ev.preventDefault();SEL.naming=false;selRefresh();}
+      ev.stopImmediatePropagation();return true;}
+    const D={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.code];
+    if(D){ev.preventDefault();selMove(D[0],D[1]);return true;}
+    if(ev.code==='Delete'||ev.code==='Backspace'){ev.preventDefault();const t=a&&a.classList.contains('sslot')?[+a.dataset.side,+a.dataset.i]:SEL.act;
+      selSet(t[0],t[1],null);SEL.act=t;selRefresh();return true;}
+    if(ev.code==='BracketLeft'||ev.code==='BracketRight'){ev.preventDefault();const at=ORDER.findIndex(o=>o[0]===SEL.act[0]&&o[1]===SEL.act[1]);
+      SEL.act=ORDER[(at+(ev.code==='BracketLeft'?5:1))%6].slice();selRefresh();selShow(selActiveKey());return true;}
+    if(ev.code==='KeyY'){ev.preventDefault();SEL.act=[1-SEL.act[0],SEL.act[1]];selRefresh();selShow(selActiveKey());return true;}
+    if(ev.code==='KeyF'){ev.preventDefault();act('fight');return true;}
+    return false;}
+  function selLeave(){TeamView.stop();if(SEL.dirty&&selFull()&&!running)newGame();SEL.draft=null;SEL.dirty=false;SEL.preOpen=false;SEL.naming=false;}
 
   function seg(key,opts){return '<div class="seg" data-nav data-cyc="seg" data-key="'+key+'" tabindex="0">'+opts.map(o=>'<button type="button" tabindex="-1" data-v="'+o[0]+'" aria-pressed="'+(settings[key]===o[0])+'">'+o[1]+'</button>').join('')+'</div>';}
   function tog(key){return '<button type="button" class="tog" data-nav data-tog="'+key+'" aria-pressed="'+!!settings[key]+'">'+(settings[key]?'On':'Off')+'</button>';}
@@ -248,7 +366,7 @@ const Menu=(function(){
   /* ---------- actions ---------- */
   function act(id){
     switch(id){
-    case'fight':begin();break;
+    case'fight':if(cur==='teams'){if(!selFull())return;SEL.dirty=false;selLeave();}begin();break;
     case'teams':show('teams');break;
     case'settings':show('settings');break;
     case'controls':show('controls');break;
@@ -261,14 +379,19 @@ const Menu=(function(){
     case'trclear':trainCfg().dummies.length=0;trSel=0;saveSettings();render();break;
     case'title':toTitle();break;
     case'fullscreen':toggleFullscreen();break;
-    case'random':settings.teams=[0,1].map(()=>{const p=KEYS.slice().sort(()=>Math.random()-.5);return p.slice(0,3);});saveSettings();refreshTitleTeams();render();break;
-    case'swap':settings.teams=[settings.teams[1],settings.teams[0]];saveSettings();refreshTitleTeams();render();break;}}
+    case'random':{const r=()=>KEYS.slice().sort(()=>Math.random()-.5).slice(0,3);const D=selDraft();[r(),r()].forEach((t,s)=>t.forEach((k,i)=>selSet(s,i,k)));selRefresh();selShow(selActiveKey());break;}
+    case'swap':{const D=selDraft();SEL.draft=[D[1],D[0]];selSet(0,0,SEL.draft[0][0]);selRefresh();break;}
+    case'mirror':{const D=selDraft();D[0].forEach((k,i)=>selSet(1,i,k));selRefresh();break;}
+    case'clear':SEL.draft=[[null,null,null],[null,null,null]];SEL.act=[0,0];SEL.dirty=true;selRefresh();break;
+    case'prtoggle':SEL.preOpen=!SEL.preOpen;SEL.naming=false;selRefresh();{const f=root.querySelector('.selpre [data-nav]');SEL.preOpen&&f&&f.focus();}break;
+    case'prenew':if(selFull()){SEL.naming=true;selRefresh();}break;
+    case'presave':{const inp=root.querySelector('#prename');const name=(inp&&inp.value.trim())||'Team '+((settings.teamPresets||[]).length+1);
+      if(!Array.isArray(settings.teamPresets))settings.teamPresets=[];settings.teamPresets.push({name,teams:selDraft().map(t=>t.slice())});
+      if(settings.teamPresets.length>12)settings.teamPresets.shift();saveSettings();SEL.naming=false;selRefresh();break;}}}
   function refreshTitleTeams(){if(!running)newGame();}
   function cycle(el,step){
     const c=el.dataset.cyc;
-    if(c==='team'){const si=+el.dataset.side,i=+el.dataset.i;const k=settings.teams[si][i];const n=KEYS[(KEYS.indexOf(k)+step+KEYS.length)%KEYS.length];
-      settings.teams[si]=settings.teams[si].slice();settings.teams[si][i]=n;saveSettings();refreshTitleTeams();render(el);}
-    else if(c==='seg'){const key=el.dataset.key;const vs=[...el.querySelectorAll('button')].map(b=>b.dataset.v);setSeg(key,vs[clamp(vs.indexOf(settings[key])+step,0,vs.length-1)]);render(el);}
+    if(c==='seg'){const key=el.dataset.key;const vs=[...el.querySelectorAll('button')].map(b=>b.dataset.v);setSeg(key,vs[clamp(vs.indexOf(settings[key])+step,0,vs.length-1)]);render(el);}
     else if(c==='pace'){setPace(clamp(settings.pace+step*5,25,100));render(el);}
     else if(c==='num'){const k=el.dataset.key,st=+el.dataset.step;settings[k]=clamp(Math.round((settings[k]+step*st)/st)*st,+el.dataset.min,+el.dataset.max);saveSettings();render(el);}
     else if(c==='trfighter'){const T=trainCfg();const k=trainFighterKey();T.fighter=KEYS[(KEYS.indexOf(k)+step+KEYS.length)%KEYS.length];saveSettings();render(el);}
@@ -283,16 +406,18 @@ const Menu=(function(){
 
   /* ---------- rendering + input ---------- */
   function render(keep){
+    if(cur!=='teams'&&SEL.draft)selLeave();   // left the character select: free its 3D preview, rebuild the scene
     if(!cur){root.hidden=true;return;}
     const sel=keep&&keep.dataset?navKey(keep):null;
     root.hidden=false;root.className='menu m-'+cur+(running&&!ended?' over':'');root.innerHTML=SCREENS[cur]();
     root.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.act)));
     root.querySelectorAll('[data-tog]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.tog;settings[k]=!settings[k];saveSettings();render(b);}));
-    root.querySelectorAll('[data-cyc="team"],[data-cyc="trfighter"],[data-cyc="trkit"]').forEach(el=>el.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();cycle(el,+b.dataset.step);})));
+    root.querySelectorAll('[data-cyc="trfighter"],[data-cyc="trkit"]').forEach(el=>el.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();cycle(el,+b.dataset.step);})));
     root.querySelectorAll('[data-cyc="seg"]').forEach(el=>el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{setSeg(el.dataset.key,b.dataset.v);render(el);})));
     root.querySelectorAll('[data-cyc="trbeh"]').forEach(el=>el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const d=trainCfg().dummies[trSel];if(!d)return;d.beh=trLast.beh=b.dataset.v;saveSettings();render(el);})));
     root.querySelectorAll('[data-cyc="trz"] input').forEach(inp=>inp.addEventListener('input',()=>{const d=trainCfg().dummies[trSel];if(!d)return;d.z=+inp.value;inp.nextElementSibling.textContent=(d.z/BODY*1.8).toFixed(1)+' m';saveSettings();trDraw();}));
     if(cur==='training')trSetup();
+    if(cur==='teams')selSetup();
     root.querySelectorAll('[data-cyc="num"] input').forEach(inp=>inp.addEventListener('input',()=>{const el=inp.parentNode,st=+el.dataset.step;settings[el.dataset.key]=+inp.value;inp.nextElementSibling.textContent=String(+(+inp.value).toFixed(2))+el.dataset.unit;saveSettings();}));
     root.querySelectorAll('[data-cyc="pace"] input').forEach(inp=>inp.addEventListener('input',()=>{setPace(+inp.value);inp.nextElementSibling.textContent=inp.value+'%';}));
     const items=nav();let f=sel?items.find(e=>navKey(e)===sel):null;(f||items[0])&&(f||items[0]).focus({preventScroll:true});}
@@ -301,6 +426,7 @@ const Menu=(function(){
   window.addEventListener('keydown',ev=>{
     if(!cur)return;
     const items=nav();const i=items.indexOf(document.activeElement);
+    if(cur==='teams'&&selKey(ev))return;   // character select: 2D grid moves, slot keys, preset name typing
     if(ev.code==='Escape'||ev.code==='KeyP'&&cur==='pause'){ev.preventDefault();ev.stopImmediatePropagation();if(cur==='pause')setPaused(false);else if(cur!=='title'&&cur!=='results')back();return;}
     if(ev.code==='ArrowDown'||ev.code==='ArrowUp'||ev.code==='Tab'){ev.preventDefault();const d=(ev.code==='ArrowUp'||(ev.code==='Tab'&&ev.shiftKey))?-1:1;const n=items[(i+d+items.length)%items.length];n&&n.focus();return;}
     if((ev.code==='ArrowLeft'||ev.code==='ArrowRight')&&i>=0&&items[i].dataset.cyc){ev.preventDefault();cycle(items[i],ev.code==='ArrowLeft'?-1:1);return;}

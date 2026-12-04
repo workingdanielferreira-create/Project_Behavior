@@ -1116,3 +1116,21 @@ picked the healthiest partner, then the other, after its reaction delay. No erro
 **Next:** Daniel's verdict in game (window length, slow-mo, cut-in placement, damage). Next ideas on the list: #3 assists,
 #7 AI that reads you.
 
+## Character select (2026-12-04)
+
+Daniel: "the character selection is very stiff and narrow, add a better ui with user optimization at the heart of it". His
+picks: portrait grid; the fighter standing on the side in its idle clip (live 3D, own renderer = approach A); every move with
+a unique icon + hover tooltip (description, cooldown, damage); fewer clicks, full pad / keyboard, info at a glance, saved
+presets; descriptions + icons automatic now, editable in FX Studio 3D (SVG glyphs). Spec
+`docs/superpowers/specs/2026-12-04-v3-character-select-design.md`, plan `docs/superpowers/plans/2026-12-04-v3-character-select.md`,
+README "Screens". Files: `js/movedesc.js`, `js/moveicons.js`, `js/teamview.js` (new), `menus.js` (teams screen), `pad.js`
+(teams-only buttons + right stick), `settings.js` (`teamPresets`), `css/game.css` (`.sel*`), `tools/fxstudio3d.html`
+(Description + Icon rows), `tools/test_movedesc.js`.
+My calls: picking jumps to the next EMPTY slot; right-click = enemy's next slot; the showcase stays on the last fighter
+hovered (going back to the active slot on leaving the grid made the moves unreachable with the mouse); idle bodies are
+centred on their hips (hooded_blades' and sync's idle stand off the origin).
+Tested (headless Chromium, 1920x1080 + 1280x720): 6 picks by mouse, right-click, keyboard arrows + Enter + Delete, a move
+tooltip, preset save / load, Fight starts with the chosen teams and the preview's GL context is freed; FX Studio 3D Description
+/ Icon write and clear the fields. No errors. Not tested on a real gamepad.
+**Next:** Daniel's verdict in game; write descriptions / pick icons per move in FX Studio 3D where the auto text is weak
+(many actions are still named "Attack Special" etc. because their FX have no damaging effect to name them).

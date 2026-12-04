@@ -30,6 +30,24 @@ Title → Fight / Training / Teams / Settings / Controls / Fullscreen. In a figh
 pauses (Resume, Restart, Settings, Controls, Quit to title). After a fight:
 Results (Rematch, Change teams, Title).
 
+**Teams = the character select** (Daniel 2026-12-04, design `docs/superpowers/specs/2026-12-04-v3-character-select-design.md`):
+your 3 slots and the enemy's 3 on the left, a portrait grid of every fighter in the middle, the hovered fighter standing in
+its idle clip on the right (its own small WebGL renderer, `teamview.js`, freed when you leave the screen; drag / right stick
+turns it). Under the grid: the fighter's description, HP / speed / reach bars and EVERY move as an icon, grouped (Combo,
+Specials, Ultimate, Holds, Air & dash, Defence, Forms, Tag); hover / focus an icon = name, description, damage (sum of the
+move's effects' `battle.damage`), cooldown, or "Triggers when ..." for a move gated by conditions. Picking fills the active
+slot (gold / red border) and moves on to the next empty one: a full match is 6 clicks. Right-click a card = the enemy's next
+slot; drag a card onto a slot, or a slot onto a slot (swap); ✕ / Delete clears a slot. Presets ▾ saves / loads / deletes named
+teams (`settings.teamPresets`, max 12); Random, Swap, Mirror (enemy = yours), Clear. Fight needs all six slots; an unfinished
+edit never reaches `settings.teams`. Keys: arrows move across the whole screen (nearest item that way), Enter picks, Del
+clears, `[` `]` previous / next slot, Y switches side, F fights. Pad: D-pad / left stick move, A picks, X clears, Y side,
+LB / RB slot, Start fights, right stick turns the model.
+Move text + icons: `movedesc.js` writes each description from the move's data (FX technique, movement, blink, defend type,
+hits, armour) and phrases its conditions from `conds3d.js`; `moveicons.js` = 28 SVG glyphs picked from the FX technique /
+primitive / movement / group (same glyph twice on one fighter = numbered). FX Studio 3D's action panel overrides both:
+**Description** (`action_settings[a].description`, empty = auto, shown greyed) and **Icon** (`action_settings[a].icon`, Auto
+= picked). Test: `node v3/tools/test_movedesc.js` (needs `v3/data/kits.gen.js`, run_v3.bat builds it).
+
 **Training** (Daniel 2026-11-23): your one fighter alone on the field with practice dummies (no opponent team).
 The Training screen is a top-down map of the arena: click = drop a dummy (up to 8), drag = move it, right-click /
 Delete = remove it; the panel picks your fighter and, for the selected dummy, its behaviour (**Stand** = never moves
@@ -97,7 +115,10 @@ Settings and teams are saved between sessions.
 | `cinecam.js` | **cinematic camera** (director, event + destruction shots, spring rig, composed framing) + **clear sight lines** (move round obstacles, dither fade, X-ray) |
 | `anim.js` | **animations**: pose, swing, lean, legs, recoil, flashes, shadows |
 | `hud.js` | HUD, callouts, command bar, damage numbers, feel panel |
-| `menus.js` | title, training (dummy map), teams, settings, controls, pause, results |
+| `movedesc.js` | character select: a fighter's moves (groups, damage, cooldown / trigger text, auto description) |
+| `moveicons.js` | character select: move icon glyphs (SVG) |
+| `teamview.js` | character select: own small 3D preview (idle fighter, turntable) + portrait stills |
+| `menus.js` | title, training (dummy map), teams (character select), settings, controls, pause, results |
 | `main.js` | game loop, fight flow, boot |
 | `worldlive.js` | live link to World Studio 3D: re-reads `characters/world3d.json` every second, rebuilds the planet on a change |
 

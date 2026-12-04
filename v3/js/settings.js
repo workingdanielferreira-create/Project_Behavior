@@ -134,7 +134,8 @@ const DEFAULT_SETTINGS={
   chainDmgPct:100,            // chain strikes' damage % (on top of the dazed bonus)
   chainStrikeMaxMs:2500,      // a partner leaves after this at the latest
   chainAiReactMs:450,         // AI pick delay
-  teams:[['blades','sueko','puck'],['ronin','tough','gunner']]
+  teams:[['blades','sueko','puck'],['ronin','tough','gunner']],
+  teamPresets:[]              // character select: saved teams [{name, teams}] (menus.js)
 };
 function loadSettings(){
   const out=JSON.parse(JSON.stringify(DEFAULT_SETTINGS));

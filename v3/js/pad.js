@@ -12,6 +12,8 @@
    Rumble on hits you deal / take (settings.padRumble). Settings group "Gamepad": dead zone, camera speed, invert Y. */
 const PAD_MAP={0:'KeyR',1:'Space',2:'KeyJ',3:'KeyK',5:'KeyL',7:'KeyI',4:'Parry',6:'Lock',12:'KeyG',13:'KeyF',14:'KeyQ',15:'KeyE',8:'KeyC',9:'Escape',10:'L3'};
 const PAD_MENU={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'Enter',1:'Escape',9:'Escape'};
+// Teams screen extras (menus.js character select, Daniel 2026-12-04): X clear slot, Y switch side, LB / RB previous / next slot, Start = Fight
+const PAD_TEAMS={2:'Delete',3:'KeyY',4:'BracketLeft',5:'BracketRight',9:'KeyF'};
 const pad={idx:-1,prev:[],stick:null,mag:0,sprint:0,l3At:-1e9,cam:{yaw:0,pitch:0,idle:0},flick:0,menuRep:0,menuDir:null,locked:false};
 // sent to the focused element (as a real key press is), not window: a key dispatched on window itself reaches every window listener in
 // registration order, so the pause menu would see the same Escape that opened it and close it again
@@ -34,7 +36,7 @@ function padFrame(rdt){const p=padGet();if(!p){pad.stick=null;pad.mag=0;return;}
   const L=padAxis(p.axes[0]||0,p.axes[1]||0);pad.stick=inFight&&L?[L.x,L.y]:null;pad.mag=L?Math.max(.3,L.u):0;if(!L)pad.sprint=0;
   // buttons
   for(let i=0;i<B.length;i++){const on=B[i],was=!!pad.prev[i];if(on===was)continue;
-    if(menu||!running||ended){const k=PAD_MENU[i];if(on&&k){if(k==='Enter'){const el=document.activeElement;if(el&&el.tagName==='BUTTON'&&!el.dataset.cyc)el.click();else padFire('keydown',k);}else padFire('keydown',k);}continue;}
+    if(menu||!running||ended){const tm=menu&&Menu.current()==='teams';const k=(tm&&PAD_TEAMS[i])||PAD_MENU[i];if(on&&k){if(k==='Enter'){const el=document.activeElement;if(el&&el.tagName==='BUTTON'&&!el.dataset.cyc)el.click();else padFire('keydown',k);}else padFire('keydown',k);}continue;}
     const k=PAD_MAP[i];if(!k)continue;
     if(k==='L3'){if(on){const now=performance.now();pad.sprint=now-pad.l3At<=SPRINT.tapMs?3:2;pad.l3At=now;}continue;}
     if(k==='Lock'){if(on&&!lockOn)padFire('keydown','KeyT');else if(!on&&lockOn)padFire('keydown','KeyT');continue;}
@@ -44,7 +46,9 @@ function padFrame(rdt){const p=padGet();if(!p){pad.stick=null;pad.mag=0;return;}
   pad.prev=B;
   // menus: left stick as arrows (with repeat)
   if(menu||!running){const M=padAxis(p.axes[0]||0,p.axes[1]||0);const d=M?(Math.abs(M.y)>Math.abs(M.x)?(M.y<0?'ArrowUp':'ArrowDown'):(M.x<0?'ArrowLeft':'ArrowRight')):null;
-    if(d&&(d!==pad.menuDir||performance.now()>pad.menuRep)){padFire('keydown',d);pad.menuRep=performance.now()+(d===pad.menuDir?120:380);}pad.menuDir=d;return;}
+    if(d&&(d!==pad.menuDir||performance.now()>pad.menuRep)){padFire('keydown',d);pad.menuRep=performance.now()+(d===pad.menuDir?120:380);}pad.menuDir=d;
+    if(menu&&Menu.current()==='teams'&&typeof TeamView!=='undefined'){const RS=padAxis(p.axes[2]||0,p.axes[3]||0);if(RS)TeamView.rotate(RS.x*RS.u*rdt*3);}   // right stick turns the preview
+    return;}
   // right stick: camera orbit / lock switch
   const R=padAxis(p.axes[2]||0,p.axes[3]||0),C=pad.cam;
   if(lockOn){if(R&&Math.abs(R.x)*R.u>.7&&!pad.flick){pad.flick=1;padLockSwitch(R.x>0?1:-1);}else if(!R)pad.flick=0;C.idle+=rdt;}
