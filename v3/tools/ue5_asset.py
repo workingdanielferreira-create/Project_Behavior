@@ -9,8 +9,8 @@ Unkeyed channels use their default value (= the rest pose). The bone list and th
 asset the sequence points at (its ReferenceSkeleton, UE5 doubles).
 
 UE 5.0 / 5.1 editor sequences (Nodachi pack, 2026-12-04) keep raw keys in an AnimDataModel instead
-UE 4.x editor sequences (Great Sword pack, 2026-12-04) keep native RawAnimationData after the tags (_read_ue4_raw).
 (BoneAnimationTracks: PosKeys / RotKeys / ScaleKeys per bone, local, float), read by _read_raw_model.
+UE 4.x editor sequences (Great Sword pack, 2026-12-04) keep native RawAnimationData after the tags (_read_ue4_raw).
 
 Written for UE 5.3 packages (FileVersionUE5 1009, old property tags) and checked on the Dual Sword pack: Euler order
 verified by forward kinematics (rest feet land on the rest ankle height). Newer packages (5.4+: complete type names in
