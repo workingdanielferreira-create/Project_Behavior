@@ -132,7 +132,7 @@ function xrayRender(){if(!running||ended||!settings.xrayOn||!(sight.xr[0]||sight
 const cine={on:false,shot:null,ev:null,side:1,last:'',p:new V3c(),v:new V3c(),l:new V3c(),lv:new V3c(),fov:50,fv:0,roll:0,zoom:0,zoomHold:0,kick:0,nx:0,ny:0,
   mid:null,mv:new V3c(),breakNext:0,want:{p:new V3c(),l:new V3c(),fov:50,roll:0}};
 const EV_PRI={ko:4,ult:3,break:2,launch:1};
-function cineReset(){cine.on=false;cine.shot=null;cine.ev=null;cine.zoom=0;cine.kick=0;cine.mid=null;}
+function cineReset(){cine.on=false;cine.shot=null;cine.ev=null;cine.zoom=0;cine.zs=0;cine.kick=0;cine.mid=null;}
 function cineNow(){return performance.now()/1000;}
 // pick the next base shot
 function cineShot(sep,first){const ph=director.phase,burst=ph==='burst',I=director.I||0;
@@ -140,7 +140,7 @@ function cineShot(sep,first){const ph=director.phase,burst=ph==='burst',I=direct
   delete W[cine.last];let tot=0;for(const k in W)tot+=W[k];let r=Math.random()*tot,kind='two';for(const k in W){r-=W[k];if(r<=0){kind=k;break;}}
   const lo=Math.max(.5,settings.cineShotMin),hi=Math.max(lo,settings.cineShotMax),dur=rnd(lo,hi)*(burst?.55:ph==='build'?.8:1);
   const cutK=first||Math.random()*100<settings.cineCutPct;
-  if(cutK&&Math.random()<.15)cine.side*=-1;   // cross the line only on a cut, now and then (180-degree rule)
+  if(cutK&&Math.random()<.05)cine.side*=-1;   // cross the line only on a cut, rarely (180-degree rule; steady camera 2026-12-04: was 15 %)
   const dz=settings.cineDutch*Math.PI/180;
   cine.last=kind;
   return {kind,t0:cineNow(),until:cineNow()+dur,cut:cutK,fb:Math.random()<.5?1:-1,subj:Math.random()<.5?0:1,dk:rnd(.85,1.2),hk:rnd(.7,1.4),
@@ -161,7 +161,7 @@ function cineEvent(kind,f,by){if(!running||ended)return;
   if(!settings.cineEvents||!f||!EV_PRI[kind])return;cineStartEv({kind,f,th0:Math.random()*TAU},kind==='ult'?1.9:kind==='ko'?2.6:1.4);}
 function cineStartEv(E,dur){const now=cineNow(),cur=cine.ev;
   if(cur&&now<cur.until&&EV_PRI[cur.kind]>EV_PRI[E.kind])return false;
-  E.t0=now;E.until=now+dur;E.cut=E.kind!=='launch';cine.ev=E;if(E.cut)cine.cutNow=true;return true;}
+  E.t0=now;E.until=now+dur;E.cut=false;E.checked=false;cine.ev=E;return true;}   // steady camera (2026-12-04): event shots glide in, no hard cut
 // world3d.js breakItem -> planet.js: a tree / pillar / scenery piece broke
 function camBreak(it){if(!running||ended||camMode!=='cinematic'||lockTarget()||!settings.cineBreakOn||!world)return;
   const h=(it.height||0)*(it.mesh.scale.y||1);if(h<settings.cineBreakMinM)return;
@@ -175,32 +175,49 @@ function camBreak(it){if(!running||ended||camMode!=='cinematic'||lockTarget()||!
 // damped spring (semi-implicit), w = stiffness (rad/s), z = damping ratio
 function cineSpring(p,v,t,w,z,dt){const n=Math.max(1,Math.ceil(dt/.0167));const h=dt/n;
   for(let i=0;i<n;i++){v.x+=(w*w*(t.x-p.x)-2*z*w*v.x)*h;v.y+=(w*w*(t.y-p.y)-2*z*w*v.y)*h;v.z+=(w*w*(t.z-p.z)-2*z*w*v.z)*h;p.addScaledVector(v,h);}}
-function cineStep(rdt,a,b,pa,pb,sep){const now=cineNow();
-  const mid=pa.clone().lerp(pb,.5),dir=pb.clone().sub(pa);dir.y=0;if(dir.lengthSq()<1e-4)dir.set(0,0,-1);dir.normalize();const right=new V3c(-dir.z,0,dir.x);
+// steady camera (camera.js, 2026-12-04): would this base shot / event shot keep your fighter framed? (start + half way)
+const _cineChk={p:new V3c(),l:new V3c(),fov:50,roll:0};
+function cineShotKeeps(S,ctx){if(!settings.camKeepOn)return true;const dur=Math.max(.1,S.until-S.t0);
+  for(const age of [0,dur*.5]){ACTCAM.cinePose(S,ctx,age,cine.side,_cineChk);if(!camShotOk(_cineChk.p,_cineChk.l,_cineChk.fov))return false;}return true;}
+function cineEvKeeps(E,ctx){if(!settings.camKeepOn||E.kind==='ko')return true;const W=cine.want,s={p:W.p.clone(),l:W.l.clone(),fov:W.fov,roll:W.roll},dur=Math.max(.1,E.until-E.t0);
+  let ok=true;for(const age of [0,dur*.5]){cineEvPose(E,ctx,age);if(!camShotOk(W.p,W.l,W.fov)){ok=false;break;}}
+  W.p.copy(s.p);W.l.copy(s.l);W.fov=s.fov;W.roll=s.roll;return ok;}
+function cineStep(rdt,a,b,pa,pb,sep,ax){const now=cineNow();
+  const mid=pa.clone().lerp(pb,.5),dir=ax?new V3c(ax.x,0,ax.z):pb.clone().sub(pa);dir.y=0;if(dir.lengthSq()<1e-4)dir.set(0,0,-1);dir.normalize();const right=new V3c(-dir.z,0,dir.x);   // ax = camera.js steadyAxis (no spin when the fighters are close)
   // the fighters' movement (smoothed), for the lead room and the look ahead
-  if(cine.mid&&rdt>0){const mv=mid.clone().sub(cine.mid).divideScalar(rdt);if(mv.length()<40)cine.mv.lerp(mv,1-Math.exp(-5*rdt));}cine.mid=mid.clone();
+  if(cine.mid&&rdt>0){const mv=mid.clone().sub(cine.mid).divideScalar(rdt);if(mv.length()<40)cine.mv.lerp(mv,1-Math.exp(-3*rdt));}cine.mid=mid.clone();   // steady camera: smoothed more (was 5/s)
   const ctx={pa,pb,mid,dir,right,sep};let first=false;
   if(!cine.on){cine.on=true;first=true;cine.side=Math.random()<.5?1:-1;cine.shot=null;cine.ev=null;}
-  if(cine.ev&&now>=cine.ev.until){cine.ev=null;cine.shot=cineShot(sep,false);cine.shot.cut=false;}   // glide out of an event shot
-  if(!cine.shot||now>=cine.shot.until){cine.shot=cineShot(sep,first);if(cine.shot.cut)cine.cutNow=true;}
+  if(cine.ev&&now>=cine.ev.until){cine.ev=null;cine.shot=cineShot(sep,false);cine.shot.cut=false;cine.glideT0=now;}   // glide out of an event shot
+  // steady camera: the guard (camera.js keepStep) took over because this shot lost your fighter -> move on to a shot that
+  // frames it (a glide), so the guard can hand back instead of the two pulling against each other
+  let reframe=false;if(!steady.on)cine.guardSeen=false;else if(!cine.guardSeen){cine.guardSeen=true;if(!cine.ev)reframe=true;}   // once per take-over
+  if(!cine.shot||now>=cine.shot.until||reframe){const side0=cine.side;
+    for(let i=0;i<5;i++){cine.side=side0;cine.shot=cineShot(sep,first);if(cineShotKeeps(cine.shot,ctx))break;}   // steady camera: re-pick a shot that loses your fighter
+    if(reframe)cine.shot.cut=false;if(cine.shot.cut)cine.cutNow=true;else cine.glideT0=now;}
   const E=cine.ev;if(E&&E.f&&(!E.f.on||E.f.phantom))cine.ev=null;
+  if(cine.ev&&!cine.ev.checked){cine.ev.checked=true;if(!cineEvKeeps(cine.ev,ctx))cine.ev=null;else cine.glideT0=now;}   // steady camera: skip an event shot that loses your fighter
   if(cine.ev)cineEvPose(cine.ev,ctx,now-cine.ev.t0);else cinePose(cine.shot,ctx,now-cine.shot.t0);
   const W=cine.want;
   // look ahead along the fighters' movement
-  const lead=Math.max(0,settings.cineLeadMs)/1000,la=cine.mv.clone().multiplyScalar(lead);la.y=0;if(la.length()>2.2)la.setLength(2.2);W.l.add(la);
+  const lead=Math.max(0,settings.cineLeadMs)/1000,la=cine.mv.clone().multiplyScalar(lead);la.y=0;if(la.length()>1.2)la.setLength(1.2);W.l.add(la);   // steady camera: at most 1.2 m (was 2.2)
   const cutNow=!!cine.cutNow||(PLANET&&planetWrapped);if(PLANET&&planetWrapped)planetWrapped=false;cine.cutNow=false;
   if(W.p.y<.3)W.p.y=.3;
   const tgt=sightAdjust(W.p,W.l,rdt,cutNow);
   if(cutNow||first){cine.p.copy(tgt);cine.v.set(0,0,0);cine.l.copy(W.l);cine.lv.set(0,0,0);cine.fov=W.fov;cine.fv=0;cine.roll=W.roll;}
-  else{const fe=cine.ev&&cine.ev.f?1.8:1;   // a shot on one fighter (ultimate / launch / K.O.) keeps up with it
-    const w=(1.5+Math.max(0,Math.min(100,settings.cineWeight))/100*6)*fe,z=Math.max(.3,Math.min(1.2,settings.cineDamp/100));
-    cineSpring(cine.p,cine.v,tgt,w,z,rdt);cineSpring(cine.l,cine.lv,W.l,w*1.8,Math.max(z,.75),rdt);
+  else{const fe=cine.ev&&cine.ev.f?1.3:1;   // a shot on one fighter (ultimate / launch / K.O.) keeps up with it (steady camera 2026-12-04: was 1.8)
+    // steady camera (2026-12-04): a glide to a new shot starts soft (x0.45 stiffness) and firms up over 1.2 s; the look
+    // point follows at x1.2 of the spot's stiffness (was x1.8: it whipped the view round on every shot change)
+    const soft=.45+.55*Math.min(1,(now-(cine.glideT0||0))/1.2);
+    const w=(1.5+Math.max(0,Math.min(100,settings.cineWeight))/100*6)*fe*soft,z=Math.max(.3,Math.min(1.2,settings.cineDamp/100));
+    cineSpring(cine.p,cine.v,tgt,w,z,rdt);cineSpring(cine.l,cine.lv,W.l,w*1.2,Math.max(z,.75),rdt);
     cine.fv+=(w*w*(W.fov-cine.fov)-2*z*w*cine.fv)*rdt;cine.fov+=cine.fv*rdt;cine.roll+=(W.roll-cine.roll)*(1-Math.exp(-3*rdt));}
   camPos.copy(cine.p);camLook.copy(cine.l);camBaseFov=Math.max(10,Math.min(80,cine.fov));}
 // after the camera looks at its point (and the planet bend): fov, crash zoom, composed framing, dutch tilt
 function cineFinish(rdt,sep){const now=cineNow();
   if(now>cine.zoomHold)cine.zoom*=Math.exp(-3.2*rdt);cine.kick*=Math.exp(-4*rdt);
-  const fov=camBaseFov*(1-Math.min(.6,cine.zoom));if(Math.abs(cam.fov-fov)>1e-3){cam.fov=fov;cam.updateProjectionMatrix();}
+  cine.zs=(cine.zs||0)+(cine.zoom-(cine.zs||0))*(1-Math.exp(-14*rdt));   // steady camera: the crash zoom eases in (no fov pop)
+  const fov=camBaseFov*(1-Math.min(.6,cine.zs));if(Math.abs(cam.fov-fov)>1e-3){cam.fov=fov;cam.updateProjectionMatrix();}
   // lead room: the fighters sit behind centre, the space opens the way they move (rule of thirds), a touch above centre
   const R=new V3c(1,0,0).applyQuaternion(cam.quaternion),vr=cine.mv.dot(R),str=Math.max(0,settings.cineFrame)/100;
   const ev=cine.ev&&(cine.ev.kind==='ult'||cine.ev.kind==='ko');

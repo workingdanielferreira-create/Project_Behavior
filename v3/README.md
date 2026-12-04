@@ -110,7 +110,7 @@ Settings and teams are saved between sessions.
 | `fighter.js` | fighter creation, per-tick update, altitude, wall / ground splats |
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |
 | `input.js` | keyboard commands |
-| `camera.js` | camera modes (over the shoulder / dynamic / wide / cinematic), cuts, shake, punch, knockback tracking shot, sky shot, **action camera shots** (plays `cam3d`) |
+| `camera.js` | camera modes (over the shoulder / dynamic / wide / cinematic), **steady camera** (keep your fighter in frame, smooth follow, turn limit, smooth shake), cuts, shake, punch, knockback tracking shot, sky shot, **action camera shots** (plays `cam3d`) |
 | `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the game's shot poses (`gameShot`, `cinePose`, `evPose`) so the studio previews the same shots |
 | `cinecam.js` | **cinematic camera** (director, event + destruction shots, spring rig, composed framing) + **clear sight lines** (move round obstacles, dither fade, X-ray) |
 | `anim.js` | **animations**: pose, swing, lean, legs, recoil, flashes, shadows |
@@ -1396,6 +1396,29 @@ camera holds the over-the-shoulder shot on it (no Dynamic cuts / Wide; the knock
 **Tracking shot while locked**), J (and K / L / I for melee kits) out of reach snaps in to it first from up to
 **Homing range** px, then the key fires (buffered). A gold ring marks the target. Settings screen groups "Knockback
 combos" and "Lock-on".
+
+## Steady camera (Daniel 2026-12-04)
+
+"The camera is too rocky and makes it extremely difficult to keep track of your character." `js/camera.js`, every camera
+mode, Solo (training) + Battle; Settings group **Steady camera**:
+- **Keep my fighter in frame** (`camKeepOn`, on): after every shot (Dynamic, Cinematic, knockback tracking, sky, action
+  shots) the camera checks your fighter's chest + head sit inside the **Safe zone** (`camSafePct`, 80 % of the half screen).
+  Out for 0.2 s -> it glides (0.7 s, smoothstep) back to the steady over-the-shoulder shot and holds it until the shot
+  underneath has had your fighter framed for 0.8 s (glide back 1.2 s). A last eased aim turn keeps your fighter in the safe
+  zone when even that shot cannot (high in the air over a far-below opponent). Shots known to lose your fighter are not
+  started: action camera shots (checked at their start + half way), Cinematic base shots (re-picked, up to 5 tries) and
+  event shots (ultimate / launch / break; the K.O. shot is exempt), and the tracking shot on the OPPONENT. When the guard
+  takes over in Cinematic, the director moves on to a new shot (a glide) once.
+- **Camera smoothing** (`camSmoothMs`, 160 ms): the camera spot / look point follow critically damped (no overshoot, no
+  jerk when a fighter starts moving). A Dynamic cut glides ~3x slower for 1.1 s instead of snapping.
+- **Turn speed limit** (`camTurnDps`, 150 deg/s): the heading of the line your fighter -> opponent (which the shots are
+  built round) turns at most this fast, slower when the two are close, and holds while they stand on top of each other.
+- **Shake strength** (`shakePct`, 35 %): shake is a small smooth turn of the view (sine mixes, eased in), no position jolts.
+  The hit punch-in eases in too; the Cinematic crash zoom eases in.
+- Calmer defaults (saved settings moved once, flag `steadyCam`): Dynamic holds a shot 4.5-8 s and picks only over the
+  shoulder / side / wide (no reverse / low); Cinematic shot 3.5-7 s, cut chance 20 %, no overshoot (damping 100 %), crash
+  zoom 12 %, crosses the 180-degree line on 5 % of cuts, event shots glide in, glides start soft and the look point follows
+  slower, look ahead at most 1.2 m; tracking swoop-in 600 ms / glide back 750 ms; sky glide back 900 ms.
 
 ## Cinematic camera + clear sight lines (Daniel 2026-11-26)
 

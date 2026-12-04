@@ -4,10 +4,82 @@
 const camPos=new THREE.Vector3(0,20,26),camLook=new THREE.Vector3();
 cam.fov=56;cam.updateProjectionMatrix();
 const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-let camMode='shoulder';const cut={t:0,kind:'shoulder',snap:false,hold:0};
+let camMode='shoulder';const cut={t:0,kind:'shoulder',snap:false,hold:0,glide:0};
+// Steady camera (Daniel 2026-12-04: "too rocky ... difficult to keep track of your character"): Dynamic cuts and event
+// cuts GLIDE (a slower smooth move, cut.glide) instead of snapping, are held longer, and never pick the reverse / low
+// angles (they lose your fighter).
 function camEvent(kind,f,by){if(camMode==='cinematic'){cineEvent(kind,f,by);return;}if(camMode!=='dynamic'||kind==='heavy')return;const now=performance.now()/1000;if(now<cut.hold)return;
-  cut.kind=kind==='ult'?(Math.random()<.5?'low':'side'):kind==='launch'?'side':kind==='ko'?'side':cut.kind;cut.t=now+rnd(1.6,2.6);cut.hold=now+.9;cut.snap=true;}
-function camShot(mode,pa,pb,sep){return ACTCAM.gameShot(mode,pa,pb,sep);}   // actcam.js (shared with FX Studio 3D's Game camera preview)
+  cut.kind=kind==='ult'||kind==='launch'||kind==='ko'?'side':cut.kind;cut.t=now+rnd(2.2,3.2);cut.hold=now+1.4;cut.glide=now+1.1;}
+function camShot(mode,pa,pb,sep,ax){return ACTCAM.gameShot(mode,pa,pb,sep,ax);}   // actcam.js (shared with FX Studio 3D's Game camera preview)
+/* ---- Steady camera (Daniel 2026-12-04; Settings group "Steady camera"; every camera mode) ----
+   - Steady axis: the shots are built round the line your fighter -> the opponent. That line used to be taken raw each
+     frame, so fighters circling or passing through each other spun the camera round. Now its heading turns at most
+     camTurnDps deg/s (slower still when they are close) and holds while they stand on top of each other.
+   - Smooth follow: the camera spot / look point ride a critically damped follow (camSmoothMs; no overshoot, no jerk
+     when a fighter starts moving) instead of a plain lerp.
+   - Keep my fighter in frame (camKeepOn): after every shot (Dynamic, Cinematic, tracking, sky, action shots) the
+     camera checks that your fighter (chest + head) sits inside the safe zone (camSafePct % of the screen). If it
+     stays out for 0.2 s the camera glides back to the steady over-the-shoulder shot and holds it until the shot
+     underneath has had your fighter in frame for 0.8 s. Shots known to leave your fighter out are not started.
+   - Shake (shakePct): a smooth, small turn of the view (no position jolts), eased in. */
+const steady={yaw:null,pv:new THREE.Vector3(),lv:new THREE.Vector3(),gp:new THREE.Vector3(),gpv:new THREE.Vector3(),gl:new THREE.Vector3(),glv:new THREE.Vector3(),
+  ginit:false,on:false,w:0,k:0,bad:0,good:0,q0:new THREE.Quaternion(),shA:0,shT:0,shP:[rnd(0,TAU),rnd(0,TAU),rnd(0,TAU),rnd(0,TAU)],punch:0};
+// critically damped follow of vector cur toward tgt (velocity vel), smooth time T (s)
+function camDamp(cur,vel,tgt,T,dt){if(dt<=0)return;if(T<=1e-3){cur.copy(tgt);vel.set(0,0,0);return;}
+  const w=2/T,x=w*dt,e=1/(1+x+.48*x*x+.235*x*x*x);
+  for(const a of ['x','y','z']){const ch=cur[a]-tgt[a],tmp=(vel[a]+w*ch)*dt;vel[a]=(vel[a]-w*tmp)*e;cur[a]=tgt[a]+(ch+tmp)*e;}}
+// the steadied heading of the line your fighter (pa) -> the opponent (pb), as a flat unit {x, z}
+function steadyAxis(pa,pb,rdt){const dx=pb.x-pa.x,dz=pb.z-pa.z,h=Math.hypot(dx,dz);
+  if(steady.yaw==null)steady.yaw=h>1e-3?Math.atan2(dz,dx):-Math.PI/2;
+  else if(h>1.2&&rdt>0){let d=Math.atan2(dz,dx)-steady.yaw;d=((d+Math.PI)%TAU+TAU)%TAU-Math.PI;
+    const near=Math.min(1,(h-1.2)/2.5),mx=Math.max(1,settings.camTurnDps)*Math.PI/180*rdt*(.25+.75*near);
+    steady.yaw+=Math.max(-mx,Math.min(mx,d*(1-Math.exp(-7*rdt))));}
+  return {x:Math.cos(steady.yaw),z:Math.sin(steady.yaw)};}
+function steadyReset(){steady.yaw=null;steady.ginit=false;steady.on=false;steady.w=steady.k=steady.bad=steady.good=0;steady.pv.set(0,0,0);steady.lv.set(0,0,0);steady.shA=0;steady.punch=0;}
+// is fighter f inside the safe zone of a camera at p looking at l with fov? (flat points; tested where they are drawn)
+const _kc=new THREE.PerspectiveCamera();
+function camSees(p,l,fov,f){if(!f)return true;const P=bendP(p.clone()),L=bendP(l.clone());
+  _kc.fov=fov;_kc.aspect=cam.aspect||1;_kc.near=cam.near;_kc.far=cam.far;_kc.updateProjectionMatrix();
+  _kc.position.copy(P);_kc.up.set(0,1,0);_kc.lookAt(L);_kc.updateMatrixWorld();
+  const m=Math.max(.3,Math.min(.98,settings.camSafePct/100));
+  for(const h of [.9,1.6]){const v=bendP(VA(f.x,f.y,f.z,h)).project(_kc);if(!(v.z<1)||Math.abs(v.x)>m||Math.abs(v.y)>m)return false;}
+  return true;}
+// your fighter (the one the shots are built round), when the guard applies
+function keepF(){if(!settings.camKeepOn||!running||ended)return null;const a=onField()[0];return a&&a.on&&!a.ko&&!a.phantom?a:null;}
+// would a shot at p / l / fov keep your fighter framed? (true when the guard is off)
+function camShotOk(p,l,fov){const f=keepF();return !f||camSees(p,l,fov,f);}
+// the guard: after the shots placed cam.position / camLookT (candidate fov fovC), glide to the steady shoulder shot
+// while your fighter is out of the safe zone
+function keepStep(rdt,pa,pb,sep,ax,fovC){
+  let [tp,tl]=camShot('shoulder',pa,pb,sep,ax);if(tp.y<.4)tp.y=.4;
+  const T=Math.max(.05,settings.camSmoothMs/1000);
+  if(!steady.ginit){steady.gp.copy(tp);steady.gl.copy(tl);steady.gpv.set(0,0,0);steady.glv.set(0,0,0);steady.ginit=true;}
+  else{camDamp(steady.gp,steady.gpv,tp,T,rdt);camDamp(steady.gl,steady.glv,tl,T*.7,rdt);}
+  const f=keepF(),koShot=camMode==='cinematic'&&cine.ev&&cine.ev.kind==='ko'&&cineNow()<cine.ev.until;
+  if(!f||koShot){steady.on=false;steady.bad=steady.good=0;}
+  else{const ok=camSees(cam.position,camLookT,fovC,f);
+    if(ok){steady.good+=rdt;steady.bad=0;}else{steady.bad+=rdt;steady.good=0;}
+    if(steady.on){if(steady.good>=.8)steady.on=false;}else if(steady.bad>=.2)steady.on=true;}
+  steady.w=steady.on?Math.min(1,steady.w+rdt/.7):Math.max(0,steady.w-rdt/1.2);   // glide in 0.7 s, back out 1.2 s
+  const w=steady.w;steady.k=w*w*(3-2*w);   // smoothstep: gentle start and finish
+  if(steady.k>0){cam.position.lerp(steady.gp,steady.k);camLookT.lerp(steady.gl,steady.k);}
+  keepAim(rdt,fovC+(BASE_FOV-fovC)*steady.k,koShot?null:f);}
+// last safety: if your fighter is still outside the safe zone (high in the air over a far-below opponent, very close),
+// turn the aim toward it just enough, eased (never a snap)
+function keepAim(rdt,fov,f){let t=0,dL=0;
+  if(f){const c=bendP(cam.position.clone()),A=bendP(VA(f.x,f.y,f.z,1.25)),L=bendP(camLookT.clone());
+    _sA.subVectors(A,c);const dA=_sA.length();_sL.subVectors(L,c);dL=_sL.length();
+    if(dA>.3&&dL>1e-3){_sA.divideScalar(dA);_sL.divideScalar(dL);const m=Math.max(.3,Math.min(.98,settings.camSafePct/100))*.85;
+      const lim=Math.atan(Math.tan(fov*Math.PI/360)*Math.min(1,cam.aspect||1)*m),ang=Math.acos(Math.max(-1,Math.min(1,_sA.dot(_sL))));
+      if(ang>lim)t=(ang-lim)/ang;steady.aimC=c;}}
+  steady.aim=(steady.aim||0)+(t-(steady.aim||0))*(1-Math.exp(-8*rdt));
+  if(steady.aim<1e-3||!(dL>1e-3)||!steady.aimC)return;
+  _sL.lerp(_sA,Math.min(1,steady.aim)).normalize();camLookT.copy(unbendP(steady.aimC.clone().addScaledVector(_sL,dL)));}
+// smooth shake: a small turn of the view (radians) on two slow sine mixes; amplitude eased in so a hit never jolts
+function shakeApply(rdt){const tgt=reduce?0:Math.min(1.2,shake)*Math.max(0,settings.shakePct)/100*.05;
+  steady.shA+=(tgt-steady.shA)*(1-Math.exp(-22*rdt));steady.shT+=rdt;if(steady.shA<1e-5)return;
+  const t=steady.shT,P=steady.shP,n1=Math.sin(t*23+P[0])*.6+Math.sin(t*37+P[1])*.4,n2=Math.sin(t*19+P[2])*.6+Math.sin(t*41+P[3])*.4;
+  cam.rotateX(n1*steady.shA*.7);cam.rotateY(n2*steady.shA);}
 /* Knockback tracking shot (Daniel 2026-11-24; over the shoulder + dynamic, either on-field fighter):
    a single hit that will carry a fighter at least settings.trackMinPx -> ONE continuous move: the camera swoops from
    where it is to just behind the flying fighter, facing the way it travels, and zooms in (fov); then it rides rigidly
@@ -18,6 +90,7 @@ const BASE_FOV=56;
 // combat.js damage(): the knockback this hit added (px/s). Predicts the carry (speed / slide friction) and starts the shot.
 function camKnock(f,dvx,dvy){if(!settings.trackOn||lockBlocksTrack()||!running||ended||(camMode!=='shoulder'&&camMode!=='dynamic'&&camMode!=='cinematic'))return;
   const [a,b]=onField();if((f!==a&&f!==b)||f.phantom||!f.on)return;
+  if(settings.camKeepOn&&f!==a)return;   // steady camera: riding behind the thrown opponent leaves your fighter behind the camera
   const s=Math.hypot(dvx,dvy),air=f.vz>0||f.z>25,carry=s/(air?GRAV.airFric:GRAV.groundFric);if(carry<settings.trackMinPx)return;
   const now=performance.now()/1000;
   if(track.f===f&&(track.ph===1||track.ph===2)){if(track.ph===2)track.t=0;return;}   // hit again while tracked: keep riding
@@ -66,7 +139,7 @@ function trackStep(rdt){if(!track.ph)return false;const f=track.f;track.t+=rdt*1
   cam.updateProjectionMatrix();return true;}
 const camLookT=new THREE.Vector3();
 let camBaseFov=BASE_FOV;   // the fov the shot underneath wants (cinecam.js sets it in the Cinematic mode); the tracking shot glides back to it
-function trackReset(){track.ph=0;track.f=null;track.frozen=false;track.next=0;skyReset();acamReset();cam.fov=BASE_FOV;cam.updateProjectionMatrix();}
+function trackReset(){track.ph=0;track.f=null;track.frozen=false;track.next=0;skyReset();acamReset();steadyReset();cam.fov=BASE_FOV;cam.updateProjectionMatrix();}
 /* Sky shot (Daniel 2026-11-28): one fighter high in the sky AND far from the other -> over the HIGH fighter's shoulder,
    looking down at the lower one. Over the shoulder, Dynamic and Cinematic; owns the camera over everything (tracking
    shot, lock-on, cinematic event shots keep running underneath for the glide back). Entry = a gradual pull away that
@@ -132,32 +205,39 @@ function skyStep(rdt,a,b,under){const g=skyGap(a,b);sky.t+=rdt*1000;
   if(cam.position.y<.4)cam.position.y=.4;
   cam.updateProjectionMatrix();return !!sky.ph;}
 function camStep(rdt,idle){sightFrame++;
-  if(idle){sightClear();cineReset();skyReset();acamReset();camBaseFov=BASE_FOV;if(cam.fov!==BASE_FOV){cam.fov=BASE_FOV;cam.updateProjectionMatrix();}cam.up.set(0,1,0);
+  if(idle){sightClear();cineReset();skyReset();acamReset();steadyReset();camBaseFov=BASE_FOV;if(cam.fov!==BASE_FOV){cam.fov=BASE_FOV;cam.updateProjectionMatrix();}cam.up.set(0,1,0);
     if(PLANET&&world){planetIdleCam();return;}const t=performance.now()/1000*.1;cam.position.set(Math.sin(t)*40,24,Math.cos(t)*40);cam.lookAt(0,6,0);return;}
   const [a,b]=onField();const pa=VA(a.x,a.y,a.z,1.2),pb=VA(b.x,b.y,b.z,1.2);const sep=pa.distanceTo(pb);
+  const ax=steadyAxis(pa,pb,rdt);   // steady camera: the fighter -> opponent heading, turn-rate limited
   // Cinematic (cinecam.js, Daniel 2026-11-26): its own director + spring rig write camPos / camLook; lock-on still wins
   const cineOn=camMode==='cinematic'&&!lockTarget();
-  if(cineOn){cineStep(rdt,a,b,pa,pb,sep);}else{cineReset();camBaseFov=BASE_FOV;
+  if(cineOn){cineStep(rdt,a,b,pa,pb,sep,ax);steady.pv.set(0,0,0);steady.lv.set(0,0,0);}else{cineReset();camBaseFov=BASE_FOV;
   let mode=camMode;const now=performance.now()/1000;
-  if(camMode==='dynamic'&&!lockTarget()){if(now>cut.t){const r=Math.random();cut.kind=sep>28?(r<.6?'side':'wide'):(r<.45?'shoulder':r<.7?'side':r<.85?'reverse':'low');cut.t=now+rnd(2.4,4.8);cut.snap=true;}mode=cut.kind;}
+  if(camMode==='dynamic'&&!lockTarget()){if(now>cut.t){const r=Math.random();cut.kind=sep>28?(r<.6?'side':'wide'):(r<.6?'shoulder':r<.9?'side':'wide');cut.t=now+rnd(4.5,8);cut.glide=now+1.1;}mode=cut.kind;}
   mode=lockCamMode(mode);   // combo.js: locked on = the over-the-shoulder shot on the target
-  let [tgt,look]=camShot(mode,pa,pb,sep);if(tgt.y<.4)tgt.y=.4;
-  const snap=(PLANET&&planetWrapped)||(cut.snap&&!track.ph);
+  let [tgt,look]=camShot(mode,pa,pb,sep,ax);if(tgt.y<.4)tgt.y=.4;
+  const snap=PLANET&&planetWrapped;
   tgt=sightAdjust(tgt,look,rdt,snap);   // cinecam.js: swing / rise / pull in to a clear line past trees, pillars, landmarks
-  if(PLANET&&planetWrapped){planetWrapped=false;camPos.copy(tgt);camLook.copy(look);}   // a fighter came round the globe: re-frame at once
-  if(cut.snap&&!track.ph){camPos.copy(tgt);camLook.copy(look);cut.snap=false;}
-  else{camPos.lerp(tgt,1-Math.exp(-(mode==='wide'?3:5.5)*rdt));camLook.lerp(look,1-Math.exp(-9*rdt));}}
+  if(snap){planetWrapped=false;camPos.copy(tgt);camLook.copy(look);steady.pv.set(0,0,0);steady.lv.set(0,0,0);}   // a fighter came round the globe: re-frame at once
+  else{const T=Math.max(0,settings.camSmoothMs)/1000*(mode==='wide'?1.6:1)*(now<cut.glide?3:1);   // a Dynamic cut glides ~3x slower
+    camDamp(camPos,steady.pv,tgt,T,rdt);camDamp(camLook,steady.lv,look,T*.7,rdt);}}
   // the knockback tracking shot owns the camera while it runs (the normal shot keeps updating underneath, for the glide back)
   const tracked=trackStep(rdt);if(!tracked){cam.position.copy(camPos);camLookT.copy(camLook);}
   // the sky shot owns the camera over everything (Daniel 2026-11-28)
   const skyed=skyStep(rdt,a,b,tracked?cam.fov:cineOn?camBaseFov:BASE_FOV);
   const aw=acamStep(rdt);   // an action's own camera shot (FX Studio 3D), blended over whatever shot is underneath
+  // steady camera: your fighter out of the safe zone -> glide back to the steady over-the-shoulder shot
+  const fovC=aw>0&&acam.pose.fov?cam.fov+(acam.pose.fov-cam.fov)*aw:(tracked||skyed)?cam.fov:cineOn?camBaseFov:BASE_FOV;
+  keepStep(rdt,pa,pb,sep,ax,fovC);
   padCamApply(camLookT);   // pad.js: the right stick orbits the shot
-  if(!reduce&&shake>0){const j=(Math.random()-.5);cam.position.x+=shakeDir[0]*j*shake*.9+(Math.random()-.5)*shake*.3;cam.position.z+=shakeDir[1]*j*shake*.9;cam.position.y+=(Math.random()-.5)*shake*.35;}
-  if(camPunch>0){cam.position.lerp(camLookT,camPunch);camPunch=Math.max(0,camPunch-rdt*.6);}
+  // punch-in on hits: eased in (no pop), then eases back
+  steady.punch+=(camPunch-steady.punch)*(1-Math.exp(-16*rdt));if(steady.punch>1e-4)cam.position.lerp(camLookT,steady.punch);camPunch=Math.max(0,camPunch-rdt*.6);
   cam.up.set(0,1,0);cam.lookAt(camLookT);if(PLANET)planetCam(camLookT);
+  steady.q0.copy(cam.quaternion);   // the plain aim, before framing / dutch tilt
   if(!track.ph&&!skyed){if(cineOn)cineFinish(rdt,sep);else if(cam.fov!==BASE_FOV){cam.fov=BASE_FOV;cam.updateProjectionMatrix();}}
   if(aw>0)acamFinish(aw);
+  if(steady.k>0){cam.quaternion.slerp(steady.q0,steady.k);cam.fov+=(BASE_FOV-cam.fov)*steady.k;cam.updateProjectionMatrix();}   // the guard's shot is level, normal fov
+  shakeApply(rdt);   // smooth view shake (no position jolts)
   sightFade(rdt);   // cinecam.js: anything still between the camera and the fighters dithers out; X-ray gate
   shake=Math.max(0,shake-rdt*3.2);}
 /* Action camera shots (Daniel 2026-11-28; data action_settings[a].cam3d, made in FX Studio 3D "Camera shot", pose maths in
@@ -183,7 +263,12 @@ function actCamStart(f,def,a){const c=def&&def.cam3d;if(!c||!running||ended||!f|
   acam.c=c;acam.f=f;acam.e=e;acam.act=a;acam.dur=def.dur;acam.tick0=tick;acam.len=ACTCAM.lenOf(c,def.dur);acam.prio=pr;acam.out=false;acam.last=-1;
   acam.flip=c.flip==='always'?-1:c.flip==='random'?(Math.random()<.5?-1:1):1;
   acam.line=c.lock_line?ACTCAM.lineOf(acamFeet(f),acamFeet(e),{x:Math.cos(f.face),z:Math.sin(f.face)}):null;
+  // steady camera: a shot that would leave your fighter out of frame (at its start or half way) is not played
+  if(settings.camKeepOn&&!acamKeeps(c,f,e)){acam.c=null;acam.f=null;acam.act=null;acam.w=0;return;}
   if(c.in_ms<=0)acam.w=1;}
+function acamKeeps(c,f,e){const F=acamFeet(f),T=acamFeet(e),face={x:Math.cos(f.face),z:Math.sin(f.face)},o={};
+  for(const ms of [0,acam.len*.5]){ACTCAM.pose(c,F,T,face,ms,acam.len,acam.flip,acam.line,o);if(o.p&&!camShotOk(o.p,o.l,o.fov))return false;}
+  return true;}
 function acamBlocked(){const p=acam.prio;if(p>=4)return false;
   const ko=camMode==='cinematic'&&cine.ev&&cine.ev.kind==='ko'&&cineNow()<cine.ev.until;if(ko)return true;
   if(p>=3)return false;if(track.ph||sky.ph)return true;

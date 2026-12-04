@@ -8,6 +8,12 @@ const DEFAULT_SETTINGS={
   level:'handson',            // watch | commander | handson (Hands-on = the core game, Daniel 2026-12-03)
   pace:100,                   // game speed %, 25..100
   cam:'shoulder',             // shoulder | dynamic | wide | cinematic
+  // steady camera (camera.js, Daniel 2026-12-04: "too rocky ... difficult to keep track of your character")
+  camKeepOn:true,             // keep your fighter in frame: out of the safe zone -> glide back to the steady over-the-shoulder shot
+  camSafePct:80,              // safe zone, % of the half screen your fighter must stay inside
+  camSmoothMs:160,            // follow smoothing (critically damped), ms
+  camTurnDps:150,             // the most the shot's heading turns per second (fighters circling / passing through)
+  shakePct:35,                // smooth view shake strength %
   // sight lines (cinecam.js, every camera mode, planet): move round obstacles, then fade, X-ray what is still hidden
   sightMove:true,             // swing / rise / pull in to a clear line
   sightMaxDeg:50,             // largest swing off the shot (deg)
@@ -17,16 +23,16 @@ const DEFAULT_SETTINGS={
   xrayOn:true,                // hidden fighters as team-coloured silhouettes
   xrayPct:55,                 // silhouette strength %
   // cinematic camera (cinecam.js)
-  cineShotMin:2.4,            // s, shortest base shot
-  cineShotMax:5.2,            // s, longest base shot
-  cineCutPct:55,              // % of shot changes that are hard cuts (else a glide)
+  cineShotMin:3.5,            // s, shortest base shot
+  cineShotMax:7,            // s, longest base shot
+  cineCutPct:20,              // % of shot changes that are hard cuts (else a glide)
   cineWeight:45,              // spring stiffness 0..100 (heavy .. snappy)
-  cineDamp:80,                // damping ratio % (below 100 = a little overshoot)
+  cineDamp:100,               // damping ratio % (below 100 = a little overshoot)
   cineLeadMs:250,             // look ahead along the fighters' movement
   cineFrame:100,              // composed framing (lead room) strength %
   cineDutch:9,                // max dutch tilt (deg)
   cineEvents:true,            // event shots (ultimate / launch / K.O.)
-  cineCrash:25,               // crash zoom on heavy hits, % narrower
+  cineCrash:12,               // crash zoom on heavy hits, % narrower
   cineBreakOn:true,           // destruction shots
   cineBreakMinM:3,            // least height of a broken piece (m)
   cineBreakS:1.2,             // break shot length (s)
@@ -46,8 +52,8 @@ const DEFAULT_SETTINGS={
   trackAngle:45,              // 3/4 view: degrees off straight behind the flight line (0 = behind = full face of a fighter flying backwards)
   trackLeadMs:250,            // start the glide back this long before the knockback is predicted to end
   trackZoom:25,               // % narrower view while tracking (zoom in)
-  trackInMs:380,              // the one-move swoop in
-  trackOutMs:520,             // the glide back
+  trackInMs:600,              // the one-move swoop in
+  trackOutMs:750,             // the glide back
   trackMaxS:2.5,              // longest track (s)
   trackCdS:4,                 // cooldown between two tracking shots (s)
   // sky shot (camera.js, Daniel 2026-11-28): one fighter high + far -> over its shoulder looking down at the other
@@ -63,7 +69,7 @@ const DEFAULT_SETTINGS={
   skyZoom:10,                 // % narrower view
   skyPull:6,                  // metres the camera pulls away mid-swing on the way in
   skyInMs:1400,               // the gradual pull away + orbit round to behind the high fighter
-  skyOutMs:700,               // the glide back
+  skyOutMs:900,               // the glide back
   // knockback combos + lock-on (combo.js, Daniel 2026-11-26)
   comboOn:true,               // a fighter still stunned by a hit can be hit again: each hit redirects its flight
   comboChase:false,           // auto chase: a melee attacker snaps after the fighter it knocked back (off = snap yourself)
@@ -142,8 +148,11 @@ function loadSettings(){
   try{const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
     for(const k in out)if(s[k]!==undefined&&typeof s[k]===typeof out[k])out[k]=s[k];
     // once (Daniel 2026-12-03, Hands-on is the core): saved settings move to Hands-on with the dev overlays off; later choices stay
-    if(!s.handsOnCore&&Object.keys(s).length){if(out.level==='commander')out.level='handson';out.labels=false;out.feel=false;}}catch(e){}
-  out.handsOnCore=true;
+    if(!s.handsOnCore&&Object.keys(s).length){if(out.level==='commander')out.level='handson';out.labels=false;out.feel=false;}
+    // once (Daniel 2026-12-04, steady camera): saved camera settings move to the calmer values; later choices stay
+    if(!s.steadyCam&&Object.keys(s).length){out.cineShotMin=Math.max(out.cineShotMin,3.5);out.cineShotMax=Math.max(out.cineShotMax,7);out.cineCutPct=Math.min(out.cineCutPct,20);
+      out.cineDamp=Math.max(out.cineDamp,100);out.cineCrash=Math.min(out.cineCrash,12);out.trackInMs=Math.max(out.trackInMs,600);out.trackOutMs=Math.max(out.trackOutMs,750);out.skyOutMs=Math.max(out.skyOutMs,900);}}catch(e){}
+  out.handsOnCore=true;out.steadyCam=true;
   return out;}
 const settings=loadSettings();
 function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch(e){}}
