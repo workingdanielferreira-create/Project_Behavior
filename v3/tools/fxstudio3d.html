@@ -204,6 +204,8 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div class="list" id="acts"></div>
       <div class="row"><label>Length</label><div class="pair"><input id="aFrames" type="number" min="1" step="1" title="frames"> × <input id="aFms" type="number" min="1" step="1" title="ms per frame"> ms</div></div>
       <div class="row"><label for="aCool">Cooldown (ms)</label><input id="aCool" type="number" min="0" step="50"></div>
+      <div class="row"><label for="aDesc" title="What the game's character select shows for this move (hover its icon). Empty = written automatically from the move's FX, movement and conditions (shown greyed here)">Description</label><textarea id="aDesc" rows="3" style="min-height:52px"></textarea></div>
+      <div class="row"><label for="aIcon" title="The move's icon on the game's character select. Auto = picked from its FX technique / movement">Icon</label><div class="pair"><select id="aIcon"></select><span id="aIconPv" style="display:inline-block;width:30px;height:30px;vertical-align:middle;margin-left:6px"></span></div></div>
       <div class="row"><label for="aLock" title="For this long from its start the action cannot be cut by the fighter's own other actions (specials, ultimate, defend, transform, hold actions, jump, dash, the next chain hit, auto dodge). A key pressed meanwhile waits and plays when the time is up. Getting hit can still cut it. 0 = off; longer than the action = the whole action (game only)">Uninterruptible (ms)</label><input id="aLock" type="number" min="0" step="50"></div>
       <div class="row"><label for="aChain" title="Chain hits (J): a J pressed during this action starts the next chain hit only once this % of the action has played; earlier presses wait for it. 0 = cancel at once, 100 = only after it ends. Default 60 (game only)">Chain cancel at (%)</label><input id="aChain" type="number" min="0" max="100" step="5"></div>
       <div class="row"><label for="aCx_dash" title="Cancel window (chain hits): the Space dash may cut this action short once this % of it has played; with On hit ticked, also as soon as it has landed a hit. A press before that waits (buffered). Default 0 %, on hit. Applies to you and the AI (game only)">Cancel: Dash from (%)</label><div class="pair"><input id="aCx_dash" type="number" min="0" max="100" step="5"> <label><input id="aCh_dash" type="checkbox"> on hit</label></div></div>
@@ -351,7 +353,9 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/actcam.js"></script>   <!-- action camera shots + the game camera's shot poses (shared with the game's camera.js) -->
 <script src="../js/eblade3d.js"></script>   <!-- ethereal blade swarms (fx3d.js eb_*) -->
 <script src="../js/fx3d.js"></script>
-<script src="../js/conds3d.js"></script>   <!-- action trigger conditions (shared with the game's realkits.js) -->
+<script src="../js/conds3d.js"></script>
+<script src="../js/moveicons.js"></script>   <!-- move icons (the game's character select): Icon picker -->
+<script src="../js/movedesc.js"></script>    <!-- move descriptions (the game's character select): Description placeholder -->   <!-- action trigger conditions (shared with the game's realkits.js) -->
 <script>
 'use strict';
 (function () {
@@ -681,6 +685,7 @@ function buildActs() {
     box.appendChild(d); });
   $('actOut').textContent = actions().length + ' actions';
   const t = timing(S.act); $('aFrames').value = t.frames; $('aFms').value = t.fms;
+  syncMoveInfo();
   const as = aset(S.act); $('aCool').value = as ? +as.cooldown_ms || 0 : 0; $('aLock').value = as ? +as.uninterruptible_ms || 0 : 0; $('aChain').value = as && as.chain_cancel_pct != null ? +as.chain_cancel_pct : 60; CANCEL_ROUTES.forEach(([r, d]) => { const c = as && as.cancel && as.cancel[r]; $('aCx_' + r).value = c && c.from_pct != null ? +c.from_pct : d; $('aCh_' + r).checked = c && c.on_hit != null ? !!c.on_hit : true; });
   const td = tdOf(S.act); $('aTd').checked = td.enabled; $('aTdMin').value = td.min_m; $('aTdMax').value = td.max_m; $('aTdMin').disabled = $('aTdMax').disabled = !td.enabled; syncTd();
   buildConds(); syncInForms(); buildHold();
@@ -726,6 +731,14 @@ function selAction(a) { S.act = a; const list = fxOf(a); S.sel = list.length ? l
   buildActs(); buildFxList(); buildForms(); }
 $('aFrames').onchange = function () { const v = Math.max(1, Math.round(+this.value || 1)); pushUndo(); (S.F.timing[S.act] || (S.F.timing[S.act] = {})).frames = v; changed(true); };
 $('aFms').onchange = function () { const v = Math.max(1, +this.value || TICK); pushUndo(); (S.F.timing[S.act] || (S.F.timing[S.act] = {})).frame_ms = v; changed(true); };
+/* character select info (Daniel 2026-12-04): action_settings[a].description / .icon, read by the game's Teams screen */
+(function () { const sel = $('aIcon'); sel.innerHTML = '<option value="auto">Auto</option>' + MoveIcons.ids.map(id => '<option value="' + id + '">' + MoveIcons.NAMES[id] + '</option>').join(''); })();
+function syncMoveInfo() { const as = aset(S.act) || {}; let m = null; try { m = MoveDesc.of(S.F, S.act); } catch (e) {}
+  $('aDesc').value = typeof as.description === 'string' ? as.description : ''; $('aDesc').placeholder = m ? 'Auto: ' + m.auto : 'Auto';
+  $('aIcon').value = as.icon && MoveIcons.has(as.icon) ? as.icon : 'auto';
+  $('aIconPv').innerHTML = MoveIcons.svg($('aIcon').value === 'auto' ? (m ? m.autoIcon : 'star') : $('aIcon').value, '#8fd3ff', {ult: /^ultimate/.test(S.act)}); }
+$('aDesc').onchange = function () { pushUndo(); const as = aset(S.act, true), v = this.value.trim(); if (v) as.description = v; else delete as.description; changed(false); syncMoveInfo(); };
+$('aIcon').onchange = function () { pushUndo(); const as = aset(S.act, true); if (this.value === 'auto') delete as.icon; else as.icon = this.value; changed(false); syncMoveInfo(); };
 $('aCool').onchange = function () { pushUndo(); aset(S.act, true).cooldown_ms = Math.max(0, +this.value || 0); changed(false); };
 // uninterruptible time (action_settings[a].uninterruptible_ms, Daniel 2026-11-29; game: realkits.js lockMs + combat.js actLocked)
 $('aLock').onchange = function () { pushUndo(); aset(S.act, true).uninterruptible_ms = Math.max(0, +this.value || 0); changed(false); };
