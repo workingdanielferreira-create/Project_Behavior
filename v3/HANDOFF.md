@@ -225,6 +225,7 @@ wielding pack, convert to be compatible"): UE 5.0 editor assets (raw tracks in A
 `ue5_asset.py` reads them now (`_read_raw_model`), `_locate` picks the right one of two `SK_Mannequin`. Same defaults as
 Dual Sword (combat only). Result `characters/ual_swordsman/packs/Nodachi_Sword.glb` = 308 moves (Rig Forge 3D: Move
 pack -> "Pack · Nodachi Sword"). Source poses twist knees / right elbow (audit flags them); not yet looked at by Daniel.
+Great Sword import (Daniel 2026-12-04, Google Drive zip "Great Sword Animation Pack (4.27 and 5.0 - 5.8)": "convert this pack too", then "include all non-combat animations too"): 401 of 402 clips are UE 4.27 editor assets (native RawAnimationData, no data model) -> `ue5_asset.py` `_read_ue4_raw`. Built with `--all`: `characters/ual_swordsman/packs/Great_Sword.glb` = 402 moves incl. idle / walk / run / jump / turn (Rig Forge 3D: "Pack · Great Sword"). Not yet looked at by Daniel.
 Move classes (Daniel 2026-11-23): he likes the body's attack_normal / attack_normal_2 / attack_special / ultimate
 (Quaternius UAL2 mocap: urgency, decisiveness, fluidity) and wants many more at that level in classes Aggressive,
 Stylish, Defensive, Counter. Free capture is exhausted (UAL2 Standard's sword clips are all already used; UAL PRO is

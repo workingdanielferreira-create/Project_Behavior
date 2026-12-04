@@ -9,6 +9,7 @@ Unkeyed channels use their default value (= the rest pose). The bone list and th
 asset the sequence points at (its ReferenceSkeleton, UE5 doubles).
 
 UE 5.0 / 5.1 editor sequences (Nodachi pack, 2026-12-04) keep raw keys in an AnimDataModel instead
+UE 4.x editor sequences (Great Sword pack, 2026-12-04) keep native RawAnimationData after the tags (_read_ue4_raw).
 (BoneAnimationTracks: PosKeys / RotKeys / ScaleKeys per bone, local, float), read by _read_raw_model.
 
 Written for UE 5.3 packages (FileVersionUE5 1009, old property tags) and checked on the Dual Sword pack: Euler order
@@ -288,6 +289,8 @@ def read_anim(path, find_skeleton):
     rate = _rate(pk, tags) or 30.0
     sec = pk.export("MovieSceneControlRigParameterSection")
     if sec is None:
+        if pk.export("AnimDataModel") is None and any(x[0] == "AnimationTrackNames" for x in tags):
+            return _read_ue4_raw(pk, path, seq, sk_path, find_skeleton)
         return _read_raw_model(pk, path, sk_path, find_skeleton)
     stags, _ = pk.props(sec)
     tp = next((x for x in stags if x[0] == "TransformParameterNamesAndCurves"), None)
@@ -413,6 +416,73 @@ def _read_raw_model(pk, path, sk_path, find_skeleton):
         raise ValueError("only %d of %d bones have tracks" % (used, B))
     nq = np.linalg.norm(q, axis=-1, keepdims=True)
     q = q / np.maximum(nq, 1e-9)
+    return {"name": os.path.splitext(os.path.basename(path))[0], "skeleton": sk_path, "rate": rate, "q": q, "p": p,
+            "names": names, "parents": parents, "rest": rest}
+
+
+def _read_ue4_raw(pk, path, seq, sk_path, find_skeleton):
+    """UE 4.x editor AnimSequence (Daniel 2026-12-04, Great Sword pack: most clips saved by 4.26 / 4.27): the keys are
+    not tagged properties but UAnimSequence's native RawAnimationData right after them: [strip flags (2 bytes)]
+    int32 track count, then per track PosKeys / RotKeys / ScaleKeys, each a bulk array (int32 element size, int32
+    count, float data: FVector 12 / FQuat 16 bytes). Track i = AnimationTrackNames[i]; LOCAL transforms (cm, quat
+    xyzw), as the UE5 raw tracks. A few native bytes (guid flag, curve data) sit between the tags and the strip
+    flags, so the track block is found by its signature (track count, 12-byte pos keys) and must parse to the end."""
+    tags, o = pk.props(seq)
+    t = next(x for x in tags if x[0] == "AnimationTrackNames")
+    r = _R(pk.d, t[4])
+    tnames = [pk.fname(r) for _ in range(r.i32())]
+    n = len(tnames)
+    end = seq["off"] + seq["size"]
+    d = pk.d
+
+    def parse(at):
+        if at + 4 > end or struct.unpack_from("<i", d, at)[0] != n:
+            return None
+        at += 4
+        out = []
+        for _ in range(n):
+            arrs = []
+            for w in (3, 4, 3):
+                if at + 8 > end:
+                    return None
+                es, c = struct.unpack_from("<ii", d, at)
+                if c < 0 or (c and es != w * 4) or at + 8 + c * w * 4 > end:
+                    return None
+                arrs.append(np.frombuffer(d, "<f4", c * w, at + 8).reshape(c, w).astype(float))
+                at += 8 + c * w * 4
+            out.append(arrs)
+        return out
+
+    tracks = None
+    for at in range(o, min(o + 512, end - 4)):
+        tracks = parse(at)
+        if tracks is not None:
+            break
+    if tracks is None:
+        raise ValueError("UE4 raw animation tracks not found")
+    nframes = next((struct.unpack_from("<i", d, x[4])[0] for x in tags if x[0] in ("NumFrames", "NumberOfKeys")), 0)
+    length = next((struct.unpack_from("<f", d, x[4])[0] for x in tags if x[0] == "SequenceLength"), 0.0)
+    skel_file = find_skeleton(sk_path)
+    if not skel_file:
+        raise ValueError("skeleton %s not found in the pack" % sk_path)
+    names, parents, rest = read_skeleton(skel_file)
+    low = {nm.lower(): i for i, nm in enumerate(names)}
+    F = max([nframes] + [len(a) for tr in tracks for a in tr])
+    rate = (F - 1) / length if length > 0 and F > 1 else 30.0
+    q = np.tile(rest[None, :, :4], (F, 1, 1))
+    p = np.tile(rest[None, :, 4:7], (F, 1, 1))
+    used = 0
+    for nm, (pos, rot, _scl) in zip(tnames, tracks):
+        bi = low.get(nm.lower())
+        if bi is None:
+            continue
+        used += 1
+        for a, dst in ((pos, p), (rot, q)):
+            if len(a):
+                dst[:, bi] = a[np.minimum(np.arange(F), len(a) - 1)]
+    if used < len(names) // 3:
+        raise ValueError("only %d of %d bones have tracks" % (used, len(names)))
+    q = q / np.maximum(np.linalg.norm(q, axis=-1, keepdims=True), 1e-9)
     return {"name": os.path.splitext(os.path.basename(path))[0], "skeleton": sk_path, "rate": rate, "q": q, "p": p,
             "names": names, "parents": parents, "rest": rest}
 
