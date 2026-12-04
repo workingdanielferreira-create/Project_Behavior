@@ -361,6 +361,10 @@ incl. Block / Parry, Roll 68; idle / walk / run / jump / turn dropped), UE5 Mann
 check's worst gap (29 deg) is the Spine segment only (Manny's 5 spine bones on the body's 3). Audit: the pack's own
 stylised poses twist the knees (sideways knee flags in ~100 clips, right elbow past straight in ~20 attacks); these are in
 the source keys, not added by the import.
+**Every clip (Daniel 2026-12-04):** both packs rebuilt with `--all` (non-combat clips added): `Dual_Sword.glb` 506 moves
+(+ Idle 22, Jump 84, Run 84, Turn 12, Walk 95), `Nodachi_Sword.glb` 740 moves (+ Idle 22, Jump 42, Run 184, Turn 12,
+Walk 172). Combat moves unchanged. Dual Sword's new worst gap (18 deg, jump landings) is the neck segment only (2 source
+neck bones on the body's 1); limbs 0 - 2 deg. Re-run: `ue_pack.py all <pack folder> <Name> --all`.
 
 **Unity animation packs (Daniel 2026-12-04).** `Import Unity Pack.bat` (drag a `.unitypackage` onto it) =
 `v3/tools/unity_pack.py all <pack.unitypackage> [Name]`: same result as the Dual Sword pack,
