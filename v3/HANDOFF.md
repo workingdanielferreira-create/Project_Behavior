@@ -225,6 +225,8 @@ wielding pack, convert to be compatible"): UE 5.0 editor assets (raw tracks in A
 `ue5_asset.py` reads them now (`_read_raw_model`), `_locate` picks the right one of two `SK_Mannequin`. Same defaults as
 Dual Sword (combat only). Result `characters/ual_swordsman/packs/Nodachi_Sword.glb` = 308 moves (Rig Forge 3D: Move
 pack -> "Pack · Nodachi Sword"). Source poses twist knees / right elbow (audit flags them); not yet looked at by Daniel.
+Then (2026-12-04) "add the non combat animations from both packs too": both rebuilt with `--all` -> Dual_Sword 506
+moves, Nodachi_Sword 740 (Idle / Walk / Run / Jump / Turn categories added; combat moves unchanged).
 Move classes (Daniel 2026-11-23): he likes the body's attack_normal / attack_normal_2 / attack_special / ultimate
 (Quaternius UAL2 mocap: urgency, decisiveness, fluidity) and wants many more at that level in classes Aggressive,
 Stylish, Defensive, Counter. Free capture is exhausted (UAL2 Standard's sword clips are all already used; UAL PRO is
