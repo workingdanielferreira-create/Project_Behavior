@@ -80,8 +80,11 @@ function moments(c, ms0, ms1) { const o = [], hit = t => ms0 < t && t <= ms1;
   return o; }
 
 /* ---- the game's own shots (moved here unchanged so FX Studio 3D previews them) ---- */
-// camera.js camShot: over the shoulder / reverse / side / low / wide. pa / pb = the two fighters at 1.2 m, sep = their distance
-function gameShot(mode, pa, pb, sep) { const dir = new V().subVectors(pb, pa); dir.y *= .35; if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize(); const right = new V(-dir.z, 0, dir.x).normalize();
+// camera.js camShot: over the shoulder / reverse / side / low / wide. pa / pb = the two fighters at 1.2 m, sep = their distance,
+// ax = optional steadied flat heading {x, z} of pa -> pb (camera.js steadyAxis, Daniel 2026-12-04) used in place of the raw one
+function gameShot(mode, pa, pb, sep, ax) { const dir = new V().subVectors(pb, pa); dir.y *= .35;
+  if (ax) { const h = Math.max(1e-3, Math.hypot(pb.x - pa.x, pb.z - pa.z)); dir.set(ax.x * h, dir.y, ax.z * h); }
+  if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize(); const right = new V(-dir.z, 0, dir.x).normalize();
   if (mode === 'shoulder' || mode === 'reverse') { const A = mode === 'shoulder' ? pa : pb, B = mode === 'shoulder' ? pb : pa, dd = mode === 'shoulder' ? dir : dir.clone().negate(); const r2 = mode === 'shoulder' ? right : right.clone().negate();
     const back = 3.6 + sep * .24; const t = A.clone().addScaledVector(dd, -back).addScaledVector(r2, 1.25 + sep * .05); t.y = A.y + .9 + sep * .1; return [t, A.clone().lerp(B, .6).add(new V(0, .35, 0))]; }
   if (mode === 'side') { const m = pa.clone().lerp(pb, .5); const t = m.clone().addScaledVector(right, 5.5 + sep * .75); t.y = m.y + 1.2 + sep * .12; return [t, m]; }

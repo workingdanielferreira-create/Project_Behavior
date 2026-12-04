@@ -159,6 +159,12 @@ const Menu=(function(){
       row('Control level',seg('level',[['watch','Watch'],['commander','Commander'],['handson','Hands-on']]),'Watch: AI vs AI. Commander: the AI fights, your inputs take over. Hands-on: your fighter only acts when you press. (Tab in game)')+
       row('Game speed','<div class="rng" data-nav data-cyc="pace" tabindex="0"><input type="range" min="25" max="100" step="5" value="'+settings.pace+'" tabindex="-1"><output>'+settings.pace+'%</output></div>')+
       row('Camera',seg('cam',[['shoulder','Over the shoulder'],['dynamic','Dynamic'],['wide','Wide'],['cinematic','Cinematic']]),'Dynamic cuts between angles and on launches and ultimates. Cinematic: a director picks composed shots (two-shot, low hero angle, crane, orbit, long lens), event shots on ultimates / heavy hits / launches / K.O.s and on scenery breaking, on a weighted camera rig. (C in game)')+
+      '<h3 class="sgroup">Steady camera (every camera)</h3>'+
+      row('Keep my fighter in frame',tog('camKeepOn'),'If a shot (Dynamic, Cinematic, tracking, sky or an action shot) lets your fighter slip out of the safe zone, the camera glides back to the steady over-the-shoulder shot. Shots that would lose your fighter are skipped.')+
+      num('camSafePct','Safe zone',50,95,5,'%','How much of the screen your fighter must stay inside (100 = the very edge).')+
+      num('camSmoothMs','Camera smoothing',0,600,10,' ms','How softly the camera follows. Higher = calmer but lags more behind dashes.')+
+      num('camTurnDps','Turn speed limit',30,360,10,'°/s','The most the camera swings round per second when the fighters circle or pass through each other.')+
+      num('shakePct','Shake strength',0,100,5,'%','Hits gently rock the view. 0 = no shake.')+
       '<h3 class="sgroup">Sight lines (every camera)</h3>'+
       row('Move round obstacles',tog('sightMove'),'Planet: when a tree, pillar or landmark would block the fighters, the camera swings, rises or pulls in to a clear line first.')+
       num('sightMaxDeg','Max swing',0,80,5,'°','How far round the fighters the camera may swing off the shot to see past something.')+

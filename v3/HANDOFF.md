@@ -1134,3 +1134,21 @@ tooltip, preset save / load, Fight starts with the chosen teams and the preview'
 / Icon write and clear the fields. No errors. Not tested on a real gamepad.
 **Next:** Daniel's verdict in game; write descriptions / pick icons per move in FX Studio 3D where the auto text is weak
 (many actions are still named "Attack Special" etc. because their FX have no damaging effect to name them).
+
+## Steady camera (2026-12-04)
+
+Daniel: "The cinematography of the camera is too rocky and makes it extremely difficult to keep track of your character ...
+keep the player's fighter in frame and unobstructed ... without the shaky rocky fast movements". His picks: smooth & subtle
+shake, keep the cuts / takeover shots but calmer, fall back to the over-the-shoulder shot when your fighter leaves the frame,
+responsive follow. `js/camera.js` (steadyAxis / camDamp / keepStep / keepAim / shakeApply), `js/cinecam.js`, `js/actcam.js`
+(`gameShot` optional steadied heading), `js/settings.js` (+ a one-time move of saved camera settings to the calmer values,
+flag `steadyCam`), `js/menus.js` (Settings group "Steady camera"), README "Steady camera".
+Causes found: shake = random position jolts every frame (up to ~1 m); the shot heading = the raw fighter -> opponent line
+(spins when they circle / pass through each other); Dynamic snapped to a random angle every 2.4-4.8 s (incl. reverse / low);
+Cinematic hard cut 55 % of shot changes and its look point sprang round fast; nothing checked your fighter was in frame.
+Tested (headless, Watch AI vs AI, 25-30 s per run, ~16 fps SwiftShader; runs vary a lot, AI fights differ): view turn
+speed 95th percentile shoulder 422 -> 150-215 deg/s, Dynamic 265 -> 160-235, Cinematic 310-540 -> 180-340; worst single
+frames still reach ~650-1700 deg/s (tag-ins, deliberate cuts, tracking glide-backs); your fighter's chest inside 80 % of the
+screen: shoulder 77 -> 90-95 %, Dynamic 92 -> 94-96 %, Cinematic 74-81 -> 90-96 %; training 99.7 %. Settings screen + FX
+Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
+**Next:** Daniel's verdict in game (smoothing, turn limit, shake, safe zone); the lock-on and pad orbit were left as they were.
