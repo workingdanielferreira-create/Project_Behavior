@@ -352,6 +352,15 @@ just as straight) by the body standing upright in Z. A clip already built from a
 (Dual Sword: Sequence2 = the same moves on UE5 Manny; Sequence1 = UE4 mannequin, kept). Built: `packs/Dual_Sword.glb`,
 209 moves (Attack 68, Dodge 50, Hit 57 incl. Block / Parry, Roll 34), worst bone direction gap 7.4 deg, audit: no
 backward / sideways knee or elbow.
+**UE 5.0 / 5.1 packs (2026-12-04):** before 5.2 an editor AnimSequence keeps its keys as raw tracks in an
+`AnimDataModel` export (`BoneAnimationTracks`: per bone `PosKeys` Vector3f / `RotKeys` Quat4f / `ScaleKeys`, local, one
+key = constant), tagged properties; `ue5_asset.py` reads those too (`_read_raw_model`). Skeleton lookup now prefers the
+same-named asset whose folders match the game path (the Nodachi pack has two `SK_Mannequin`). Built:
+`packs/Nodachi_Sword.glb`, 308 moves from the "Nodachi Sword Animation Pack (5.0 - 5.6)" (Attack 83, Dodge 100, Hit 57
+incl. Block / Parry, Roll 68; idle / walk / run / jump / turn dropped), UE5 Manny. Limbs within 2 deg of the source; the
+check's worst gap (29 deg) is the Spine segment only (Manny's 5 spine bones on the body's 3). Audit: the pack's own
+stylised poses twist the knees (sideways knee flags in ~100 clips, right elbow past straight in ~20 attacks); these are in
+the source keys, not added by the import.
 
 **Unity animation packs (Daniel 2026-12-04).** `Import Unity Pack.bat` (drag a `.unitypackage` onto it) =
 `v3/tools/unity_pack.py all <pack.unitypackage> [Name]`: same result as the Dual Sword pack,
