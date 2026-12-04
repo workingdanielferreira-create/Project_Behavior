@@ -940,6 +940,13 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   band's last hit on it (while it keeps sweeping through it); `rehit_stroke` = each new stroke (crescent; with hand
   both, each hand's own) can hit every enemy once more. `Runner.swHit` = Map enemy -> {t last hit ms, k stroke id}.
   Both off (defaults 0 / false) = once per run, as before.
+- Burst on hit (Daniel 2026-12-04, Ronin's ice theme): `burst` none / frost, `burst_color` ('' = the stroke's colour),
+  `burst_size_pct`. Every hit the band LANDS (not a defended one; copies too) bursts there (fx3d.js `Runner.swingBurst` /
+  `FrostBurst`, ticked in `swingStep`, ~0.75 s): a white flash, 9-14 faceted ice shards with ink backs flung along the
+  swing and up (gravity, spin, seeded), a crown of ice spikes snapping out of the ground under the enemy then shattering,
+  a frost ring + disc on the ground (enemy more than 2.2 m above its ground = no spikes, the ring stands round the contact
+  facing the swing), drifting frost motes. Visual only. Enemies carry `ground` (fxlive.js) for the ground height. FX
+  Studio 3D rows under Damage: "Burst on hit", "Burst colour", "Burst size (%)".
 - Copies (Daniel 2026-12-02: "multiple of the same slash fx at the same time, scaled up or down on all axes and
   measurements, repositioned to play out at set locations while still matching the original's movement"): `swing3d.copies`
   (fx3d.js `SWING_COPY_DEFAULTS` / `swingCopyCfg` / `swingCopySample`), FX Studio 3D cards under **Copies** (on / off, up /

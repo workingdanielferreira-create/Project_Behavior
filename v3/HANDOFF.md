@@ -1168,3 +1168,21 @@ frames still reach ~650-1700 deg/s (tag-ins, deliberate cuts, tracking glide-bac
 screen: shoulder 77 -> 90-95 %, Dynamic 92 -> 94-96 %, Cinematic 74-81 -> 90-96 %; training 99.7 %. Settings screen + FX
 Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
 **Next:** Daniel's verdict in game (smoothing, turn limit, shake, safe zone); the lock-on and pad orbit were left as they were.
+
+## Ronin (ronin_copy): swing slashes on every normal + ice theme (2026-12-04)
+
+- Daniel: "update ronin_copy's attack_normals and attack_air_normals with weapon swing slash fx + damage = 30 per slash.
+  then add ice effects to his character's fighting theme". His picks: every stroke hits (30 each), whole action for the
+  new ones, and all four ice parts (icy slash colours, frost burst on hits, his other FX recoloured, a frost trail copy).
+- Done (`characters/ronin_copy/ronin_copy.fxkit.json`): `swing3d` on attack_normal, _2, _3, _4 and attack_air_normal, _2,
+  _3, _4 = his attack_normal slash (right hand, min 12.5 m/s, edge 150 %, out 0.48 m, width 0.46 -> 4 m, glow, 190 ms)
+  with damage 30, `rehit_stroke` on, colour #7fe0ff, inner shade 45 %, burst frost (#a8ecff); the 7 new ones run frames
+  0..-1 (attack_normal keeps his 3..10 and his switched-off test copy). Each has a frost trail copy (from the slash,
+  0.12 m out, 0.06 m off the plane, 0.18 m behind, width 55 %, length 145 %, 35 ms late, #e6faff, 55 %, glow, no hits).
+  All 17 effects recoloured to frost gradients (white / pale ice -> ice cyan / deep ice blue; the ultimate's
+  differently tinted copies keep their own light / dark split, in blues).
+- New in the runtime: swing slash `burst` (README "Weapon swing slash", Burst on hit).
+- Checked headless (Watch, ronin_copy v tough, 60 s): swing hits deal 30 (N1, attack_normal_4), frost bursts fire on
+  landed hits, slashes draw icy, no page errors; a burst spawned on the ground and one high in the air both draw. Not
+  seen in that run: the air normals (the AI did not jump-attack). Not checked on Windows.
+- Picked by me (tell me if wrong): the exact ice colours, the trail copy's offsets, burst size 100 %.

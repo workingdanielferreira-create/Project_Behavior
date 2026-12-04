@@ -494,7 +494,8 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
 Runner.prototype.reload = function (fx) { this.o.fx = fx; this.by = byAction(fx); };
 Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { try { s.dispose(); } catch (err) { console.error('eblade3d', err); } }); this.swarms = [];
   (this.cbl || []).forEach(e => { try { e.cb.dispose(); } catch (err) { console.error('eblade3d card blade', err); } if (e.inst._cb === e.cb) e.inst._cb = null; }); this.cbl = [];
-  (this.swStrokes || []).concat(this.swPool || []).forEach(k => { try { (k.mesh || k).dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swStrokes = []; this.swPool = []; this.swS = {}; };
+  (this.swStrokes || []).concat(this.swPool || []).forEach(k => { try { (k.mesh || k).dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swStrokes = []; this.swPool = []; this.swS = {};
+  (this.swBursts || []).forEach(b => { try { b.dispose(); } catch (err) { console.error('fx3d swing burst', err); } }); this.swBursts = []; };
 Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
 Runner.prototype.clear = function () {
   this.dropSwarms(); this.lanes = [];
@@ -753,7 +754,13 @@ Runner.prototype.blade3Orphans = function () {
    more. Both off (0 / false) = once per run, as before. */
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
-  hits: false, damage: 6, knockback: 6, kb_dir: 'swing', rehit_ms: 0, rehit_stroke: false, hide_orig: false};
+  hits: false, damage: 6, knockback: 6, kb_dir: 'swing', rehit_ms: 0, rehit_stroke: false, hide_orig: false,
+  burst: 'none', burst_color: '', burst_size_pct: 100};
+/* Burst on hit (Daniel 2026-12-04, Ronin's ice theme: "frost burst on hits"): burst 'frost' = every hit the band LANDS
+   (not a defended one) bursts ice there: a white flash, faceted ice shards flung out along the swing and up (gravity,
+   spin, seeded so no two alike), a frost ring on the ground under the enemy and drifting frost motes. Visual only (the
+   slash's own damage is the hit). burst_color '' = the stroke's colour; burst_size_pct scales it all. */
+const SWING_BURSTS = ['none', 'frost'];
 /* Copies (Daniel 2026-12-02: "multiple of the same slash fx at the same time, scaled up or down on all axes and
    measurements, repositioned to play out at set locations while still matching the original's movement"). swing3d.copies
    = list; each copy replays every sample of the original stroke, moved and reshaped:
@@ -787,6 +794,7 @@ function swingCfg(s) {
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
   c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
   c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms); c.hide_orig = !!c.hide_orig;
+  if (SWING_BURSTS.indexOf(c.burst) < 0) c.burst = 'none'; c.burst_color = hex(c.burst_color); c.burst_size_pct = Math.max(0, c.burst_size_pct);
   c.copies = Array.isArray(s.copies) ? s.copies.map(swingCopyCfg) : [];
   return c;
 }
@@ -912,6 +920,91 @@ Runner.prototype.swingStep = function (ctx) {
     keep.push(k);
   }
   this.swStrokes = keep;
+  if (this.swBursts && this.swBursts.length) this.swBursts = this.swBursts.filter(b => { const ok = b.step(TK / 1000); if (!ok) b.dispose(); return ok; });
+};
+// a landed swing hit's burst (swing3d.burst): at = the band point that touched enemy e, V = the swing's travel
+Runner.prototype.swingBurst = function (c, K, e, at, V) {
+  if (c.burst !== 'frost' || !this.o.scene) return;
+  const rgb = c.burst_color ? FXK.hexRgb(c.burst_color, [255, 255, 255]) : this.swingRgb(c, K.side), r = e.r || 0.45;
+  const P = e.centre.clone().lerp(at, Math.min(1, r * 0.8 / Math.max(1e-4, at.distanceTo(e.centre))));   // on the body's surface toward the cut
+  const gy = Number.isFinite(e.ground) ? e.ground : this.ctx && Number.isFinite(this.ctx.groundY) ? this.ctx.groundY : e.centre.y - 0.9;
+  const G = e.centre.y - gy < 2.2 ? new THREE.Vector3(e.centre.x, gy + 0.03, e.centre.z) : null;   // high in the air: no ground spikes / ring
+  (this.swBursts || (this.swBursts = [])).push(new FrostBurst(this.o.scene, P, V, G, rgb, c.burst_size_pct / 100));
+};
+/* FrostBurst (swing3d burst 'frost'): flat cel ice, ink backs, ~0.7 s. */
+const _fbGeo = {};
+function fbGeo(k) {
+  if (_fbGeo[k]) return _fbGeo[k];
+  return (_fbGeo[k] = k === 'shard' ? new THREE.OctahedronGeometry(1, 0) : k === 'ring' ? new THREE.RingGeometry(0.78, 1, 40, 1) : k === 'spike' ? new THREE.ConeGeometry(1, 1, 5, 1) : new THREE.SphereGeometry(1, 12, 8));
+}
+function FrostBurst(scene, P, V, G, rgb, k) {
+  this.scene = scene; this.g = new THREE.Group(); this.t = 0; this.life = 0.75; this.k = k = Math.max(0.05, k);
+  const col = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255), pale = col.clone().lerp(new THREE.Color(1, 1, 1), 0.65), deep = col.clone().multiplyScalar(0.45);
+  const mat = (c, o, add) => new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending});
+  const ink = new THREE.MeshBasicMaterial({color: 0x05070d, side: THREE.BackSide, transparent: true, opacity: 0.9, depthWrite: false});
+  const sw = V && V.lengthSq() > 1e-8 ? V.clone().normalize() : new THREE.Vector3(1, 0, 0), rnd = (a, b) => a + Math.random() * (b - a);
+  this.mats = [ink];
+  // flash: a white-hot star on the contact point
+  this.flash = new THREE.Mesh(fbGeo('ball'), mat(0xffffff, 1, true)); this.flash.position.copy(P); this.flash.scale.setScalar(0.32 * k); this.g.add(this.flash); this.mats.push(this.flash.material);
+  // shards: thrown along the swing + out + up, uneven sizes and speeds
+  this.shards = []; const n = 9 + Math.floor(Math.random() * 6);
+  for (let i = 0; i < n; i++) {
+    const d = new THREE.Vector3(rnd(-1, 1), rnd(-0.2, 1.1), rnd(-1, 1)).normalize().addScaledVector(sw, rnd(0.3, 1.4)).normalize();
+    const m = new THREE.Mesh(fbGeo('shard'), mat(i % 3 === 0 ? 0xffffff : i % 3 === 1 ? pale : col, 1));
+    const o = new THREE.Mesh(fbGeo('shard'), ink); o.scale.setScalar(1.28); m.add(o);
+    const len = rnd(0.12, 0.34) * k, wd = len * rnd(0.18, 0.32);
+    m.scale.set(wd, len, wd); m.position.copy(P); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    this.g.add(m); this.mats.push(m.material);
+    this.shards.push({m, v: d.multiplyScalar(rnd(3.5, 9) * Math.sqrt(k)), w: new THREE.Vector3(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)), s0: m.scale.clone(), die: rnd(0.4, 0.7)});
+  }
+  // ice spikes: a short crown jutting out of the ground under the enemy, hangs a beat then shatters (shrinks)
+  this.spikes = []; const ns = G ? 4 + Math.floor(Math.random() * 4) : 0, a0 = Math.random() * Math.PI * 2;
+  for (let i = 0; i < ns; i++) {
+    const a = a0 + (i / ns) * Math.PI * 2 + rnd(-0.35, 0.35), rr = rnd(0.25, 0.6) * k, h = rnd(0.35, 0.8) * k;
+    const m = new THREE.Mesh(fbGeo('spike'), mat(i % 2 ? pale : col, 1)); const o = new THREE.Mesh(fbGeo('spike'), ink); o.scale.setScalar(1.2); m.add(o);
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    m.position.copy(G).addScaledVector(out, rr); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.clone().multiplyScalar(rnd(0.25, 0.6)).setY(1).normalize());
+    m.userData.h = h; m.userData.w = h * rnd(0.18, 0.28); m.scale.set(0.001, 0.001, 0.001); this.g.add(m); this.mats.push(m.material);
+    this.spikes.push({m, d: rnd(0, 0.06)});
+  }
+  // frost ring on the ground + a faint inner disc (airborne: a ring round the contact instead, facing the swing)
+  this.ring = new THREE.Mesh(fbGeo('ring'), mat(pale, 0.9)); this.g.add(this.ring); this.mats.push(this.ring.material);
+  this.disc = new THREE.Mesh(fbGeo('ring'), mat(deep, 0.35)); this.g.add(this.disc); this.mats.push(this.disc.material);
+  if (G) { this.ring.rotation.x = this.disc.rotation.x = -Math.PI / 2; this.ring.position.copy(G); this.disc.position.copy(G).setY(G.y - 0.005); }
+  else { this.ring.position.copy(P); this.disc.position.copy(P); this.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), sw); this.disc.quaternion.copy(this.ring.quaternion); }
+  // frost motes: drift and rise slowly
+  const N = 18, p = new Float32Array(N * 3); this.mv = [];
+  for (let i = 0; i < N; i++) { p[i * 3] = P.x + rnd(-0.2, 0.2) * k; p[i * 3 + 1] = P.y + rnd(-0.2, 0.2) * k; p[i * 3 + 2] = P.z + rnd(-0.2, 0.2) * k; this.mv.push(new THREE.Vector3(rnd(-1, 1), rnd(0.1, 1), rnd(-1, 1)).multiplyScalar(rnd(0.4, 1.6) * k)); }
+  this.pg = new THREE.BufferGeometry(); this.pg.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  this.pm = new THREE.PointsMaterial({color: pale, size: 0.07 * k, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending});
+  this.g.add(new THREE.Points(this.pg, this.pm)); this.mats.push(this.pm);
+  scene.add(this.g);
+}
+FrostBurst.prototype.step = function (dt) {
+  const t = (this.t += dt), k = this.k;
+  if (t >= this.life) return false;
+  const f = Math.min(1, t / 0.09); this.flash.scale.setScalar((0.32 + 0.5 * f) * k); this.flash.material.opacity = Math.max(0, 1 - t / 0.1);
+  for (const s of this.shards) {
+    s.v.y -= 14 * dt; s.m.position.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.pow(0.18, dt));
+    s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; s.m.rotation.z += s.w.z * dt;
+    const u = Math.max(0, Math.min(1, (t - s.die * 0.6) / (s.die * 0.4))); s.m.scale.copy(s.s0).multiplyScalar(1 - u); s.m.visible = u < 1;
+  }
+  for (const s of this.spikes) {   // grow 0.06 s (snap), hold, shatter (shrink) from 0.45 s
+    const tt = t - s.d, g = Math.max(0, Math.min(1, tt / 0.06)), gone = Math.max(0, Math.min(1, (tt - 0.42) / 0.16)), e = g * (1 - gone);
+    s.m.visible = e > 0.001; const h = s.m.userData.h, w = s.m.userData.w;
+    s.m.scale.set(Math.max(1e-3, w * (1 - gone * 0.5)), Math.max(1e-3, h * e), Math.max(1e-3, w * (1 - gone * 0.5)));
+    s.m.position.y = this.ring.position.y + h * e * 0.5 - 0.02;   // spikes only exist with a ground point (ring on it)
+  }
+  const ur = Math.min(1, t / 0.35), er = 1 - Math.pow(1 - ur, 3);
+  this.ring.scale.setScalar((0.25 + 1.15 * er) * k); this.ring.material.opacity = 0.9 * (1 - ur);
+  this.disc.scale.setScalar((0.2 + 0.7 * er) * k); this.disc.material.opacity = 0.35 * Math.max(0, 1 - t / this.life);
+  const a = this.pg.attributes.position.array;
+  for (let i = 0; i < this.mv.length; i++) { a[i * 3] += this.mv[i].x * dt; a[i * 3 + 1] += this.mv[i].y * dt; a[i * 3 + 2] += this.mv[i].z * dt; }
+  this.pg.attributes.position.needsUpdate = true; this.pm.opacity = Math.max(0, 1 - t / this.life);
+  return true;
+};
+FrostBurst.prototype.dispose = function () {
+  this.scene.remove(this.g); this.pg.dispose(); this.mats.forEach(m => { try { m.dispose(); } catch (err) { console.error('fx3d frost', err); } });
 };
 // a stroke's colour: hand both -> the left hand's own colour (color_l, empty = color); else color; empty = the accent
 Runner.prototype.swingRgb = function (c, side) {
@@ -939,11 +1032,13 @@ Runner.prototype.swingHits = function (ctx, c, hc, K, m, now) {
       }
     }
     if (!hit) continue;
+    const at = Pp.clone();
     this.curEnemy = e; this.defended = 0; this.landed = 0; this._ebDir = V ? V.clone() : null;
     try { this.host.onHit(inst, hc.damage, 1, 0, hc.knockback); } catch (err) { console.error('fx3d swing hit', err); }
     this._ebDir = null; this.curEnemy = null;
     if (this.defended > 0 && !this.landed) continue;   // defended: it may still land later in the swing
     hm.set(e.ref, {t: now, k: K.id});
+    if (c.burst !== 'none') try { this.swingBurst(c, K, e, at, V); } catch (err) { console.error('fx3d swing burst', err); }
   }
 };
 /* Ethereal blade swarms (eblade3d.js): the first instance of a swarm effect in an action lane opens ONE 3D swarm (an
