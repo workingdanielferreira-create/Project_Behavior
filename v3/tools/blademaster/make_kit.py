@@ -49,8 +49,13 @@ def main():
         sw = meta["swaps"].get(a) or [[0.0, "katana"]]
         wpn = sw[-1][1]
         start_t = max(sw[-1][0], hits[0] - 0.12) if len(sw) > 1 else max(0.0, hits[0] - 0.12)
+        real = [h for h in hits if h <= 0.7 * L] or hits[:1]   # a late flick in the recovery is not a strike
+        lock = int(round(min(real[-1] * 1000 + tn["lock"], 0.6 * L * 1000))) if tn["lock"] else 0
+        cancel = int(round(min(80, max(35, (real[-1] + 0.12) / L * 100))))   # J chains on after the follow-through
+        if not tn["lock"]:
+            cancel = 85                                  # the finisher's planted ending + shoulder rest play out
         AS[a] = {"logic": "any", "cooldown_ms": 0, "conditions": [], "movement": "stand", "attack_px": 40,
-                 "uninterruptible_ms": int(round(hits[-1] * 1000 + tn["lock"])) if tn["lock"] else 0,
+                 "uninterruptible_ms": lock, "chain_cancel_pct": cancel,
                  "swing3d": {"on": True, "hand": "R", "start_frame": int(round(start_t * 60)), "end_frame": -1,
                              "min_speed": 9.0, "along_pct": 100, "out_m": tn["out"], "side_m": 0, "lag_ms": 0,
                              "trail_ms": 210, "w_min_m": 0.35, "w_max_m": tn["w"], "spd_min": 6, "spd_max": 40,

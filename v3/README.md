@@ -1579,8 +1579,9 @@ weapon of the last swap at or before the clip time; any other clip / state = `pb
 
 Blademaster clips are stitched from the imported packs by `v3/tools/blademaster/gen_blademaster.py`: STRINGS = pack
 segments per action; seams by pose + velocity match (wind-up and follow-through kept), 0.14-0.26 s cross-fade; then a
-style pass (retime: dead time cut, snap into strikes, follow-through lingers; chest coil / crunch / whip on strikes; a
-360 deg twirl through every swap) and a physics clean-up (hinges, blade out of the body, feet out of the floor); clips
+style pass (retime: dead time cut, snap into strikes, follow-through lingers; the opening iai's held coil and push;
+chest coil / crunch / whip on strikes; hips sunk into every grounded strike / held lunge on leg IK; a 360 deg twirl
+through every swap; one target line for the whole string) and a physics clean-up (hinges, blade out of the body, feet out of the floor); clips
 split at the seams so each starts on the last one's end pose; key poses via keyreduce. LOCO adds its own idle / run.
 `v3/tools/blademaster/make_kit.py` writes the game kit (swing slash per normal in the held weapon's colour).
 Review: `bash v3/tools/blademaster/review/go.sh <tag>`.

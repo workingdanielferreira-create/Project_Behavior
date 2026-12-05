@@ -37,31 +37,31 @@
   },
   "attack_normal": {
    "trigger": "in_range",
-   "duration_ms": 567,
+   "duration_ms": 1033,
    "frame_ms": 16.667,
    "frames": []
   },
   "attack_normal_2": {
    "trigger": "in_range",
-   "duration_ms": 767,
+   "duration_ms": 783,
    "frame_ms": 16.667,
    "frames": []
   },
   "attack_normal_3": {
    "trigger": "in_range",
-   "duration_ms": 1133,
+   "duration_ms": 983,
    "frame_ms": 16.667,
    "frames": []
   },
   "attack_normal_4": {
    "trigger": "in_range",
-   "duration_ms": 650,
+   "duration_ms": 700,
    "frame_ms": 16.667,
    "frames": []
   },
   "attack_normal_5": {
    "trigger": "in_range",
-   "duration_ms": 2733,
+   "duration_ms": 2717,
    "frame_ms": 16.667,
    "frames": []
   }

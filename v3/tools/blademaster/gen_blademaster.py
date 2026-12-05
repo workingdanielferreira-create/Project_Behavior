@@ -72,7 +72,7 @@ GHOLD = "01_Idle__AS_Idle_Combat_Seq"
 STRINGS = {
     "normal": {
         "segments": [
-            (K, KC2 % 1, "katana", 0.08, 0.50, "attack_normal"),        # from the crouched iai-ready pose: the draw IS the cut
+            (K, KC1 % 1, "katana", 0.10, 0.62, "attack_normal"),        # iai (v3): held coil, the draw IS the cut, deep lunge held at full reach
             (K, KDA, "katana", 0.00, 0.80, "attack_normal_2"),          # dash, dip, leaping rising cut
             (N, NC2 % 2, "nodachi", 0.00, 0.95, "attack_normal_3"),     # swap (twirl): long low sweep
             (N, NRA, "nodachi", 0.00, 1.15, "attack_normal_4"),         # leaping overhead slam -> lunge 0.45 m off the floor
@@ -81,7 +81,8 @@ STRINGS = {
             (G, GHOLD, "greatsword", 0.00, 0.80, "attack_normal_5"),    # moving hold with the blade on the shoulder
         ],
         "span": 0.30,
-        "nowindup": (5, 6),       # segments with no strike of their own (the rest): no wind-up rule
+        "nowindup": (5, 6),
+        "coil": 0.20,             # s of held iai coil before the draw (v3)       # segments with no strike of their own (the rest): no wind-up rule
     },
 }
 
@@ -98,9 +99,17 @@ STILL_V = 1.2            # m/s mean joint speed under which a frame counts as sl
 STILL_SPEED = 1.8        # slow frames play this much faster (dead time cut; holds keep drifting, never freeze)
 SNAP_IN = (8, 1.35)      # the last N frames into a strike play this much faster (snap)
 FOLLOW = (6, 0.80)       # the first N frames after it this much slower (the cut lingers)
-CRUNCH = 14.0            # deg, chest pitched into each strike (Spine1 + Spine2)
+CRUNCH = 20.0            # deg, chest pitched into each strike (Spine1 + Spine2)
 COIL = (9, 12.0, 10.0)   # frames before a strike, deg chest coiled back (wind-up) / deg whipped through on the hit
-TWIRL = (6, 9, 360.0)    # swap twirl: frames before / after the swap frame, degrees spun about the forearm
+TWIRL = (6, 9, 360.0)
+# v3 (Daniel 2026-12-05: "do the N1 draw and the deeper lunges")
+DRAW_ACT = "attack_normal"   # the iai draw: coil held longer, then the arc pushed wider (exaggerate)
+DRAW_COIL = (20, 0.70)   # the N frames before the snap play this slow: a held, quivering coil (Severian)
+DRAW_PUSH = (12, 14, 1.3, ("RightShoulder", "RightArm", "Spine1", "Spine2"))
+DRAW_ARC = (3, 0.6, 3, 0.6)   # the draw: N frames into the strike this slow (the arc reads), N after it this slow
+#                               (the pack holds full extension 2-3 frames: held ~0.15 s here, "the cut lingers")
+#            frames before / after the strike, how much further each bone turns from the coil pose, bones
+LUNGE = (0.22, 9.0, 0.44, 0.22)   # strike lunge: hips drop (m), envelope sigma (frames), never below (m), feet planted under (m)    # swap twirl: frames before / after the swap frame, degrees spun about the forearm
 
 
 class Pack:
@@ -173,12 +182,19 @@ def blend(rig, a, b, u):
 
 
 # ---------- stitching ----------
+def features_t(rig, P):
+    """FEAT joints relative to the hips on the ground, in the TARGET frame (world +Z = toward the target): unlike
+    features() this sees which way the body faces, so a seam keeps the string on one target line (v3)."""
+    hp = P[rig.i("Hips")]
+    return np.array([P[rig.i(n)] - np.array([hp[0], 0, hp[2]]) for n in FEAT])
+
+
 def seam(rig, A, B, a_lo, a_hi, b_lo, b_hi):
-    """best (fa, fb) frame pair: A frame in [a_lo, a_hi], B frame in [b_lo, b_hi]."""
+    """best (fa, fb) frame pair: A frame in [a_lo, a_hi], B frame in [b_lo, b_hi] (both in the target frame)."""
     fa_all = [world_of(rig, p)[1] for p in A]
     fb_all = [world_of(rig, p)[1] for p in B]
-    FA = [features(rig, P) for P in fa_all]
-    FB = [features(rig, P) for P in fb_all]
+    FA = [features_t(rig, P) for P in fa_all]
+    FB = [features_t(rig, P) for P in fb_all]
     best = None
     for fa in range(max(1, a_lo), min(len(A) - 2, a_hi) + 1):
         va = FA[fa + 1] - FA[fa - 1]
@@ -189,6 +205,9 @@ def seam(rig, A, B, a_lo, a_hi, b_lo, b_hi):
             if best is None or d < best[0]:
                 best = (d, fa, fb)
     return best
+
+
+ACT_YAW = {}             # action -> world yaw of its target line (the +Z of the pack clip that opens it)
 
 
 def build_string(rig, spec):
@@ -203,10 +222,20 @@ def build_string(rig, spec):
         _, poses = pk.dense(pack, clip)
         f0 = int(round(t0 * FPS))
         f1 = min(len(poses) - 1, int(round(t1 * FPS)))
-        if cur is None:
+        if cur is None:                                  # the pack's own +Z = toward the target: kept (v3), only moved
             P0 = world_of(rig, poses[f0])[1]
-            h0, hp = heading(rig, P0), P0[rig.i("Hips")]
-            poses = [move_pose(rig, p, -h0, (hp[0], hp[2]), (-hp[0], -hp[2])) for p in poses]
+            hp = P0[rig.i("Hips")]
+            poses = [move_pose(rig, p, 0.0, (hp[0], hp[2]), (-hp[0], -hp[2])) for p in poses]
+            ACT_YAW.setdefault(act, 0.0)
+            n = int(round(spec.get("coil", 0) * FPS))
+            if n:                                        # the string opens on a held coil: the same pose sinking 4 cm
+                hold = []
+                for k in range(n):
+                    u = (k + 1) / float(n)
+                    got = leg_ik(rig, poses[f0][0], poses[f0][1], 0.04 * u * u * (3 - 2 * u))
+                    hold.append(got if got else poses[f0])
+                poses = poses[:f0] + hold + poses[f0:]
+                f1 += n
             cur = {"poses": poses, "f0": f0, "f1": f1, "wpn": wpn, "act": act}
             continue
         A = cur["poses"]
@@ -226,10 +255,12 @@ def build_string(rig, spec):
         # align B at fb onto A at fa
         PA = world_of(rig, A[fa])[1]
         PB = world_of(rig, poses[fb])[1]
-        dy = heading(rig, PA) - heading(rig, PB)
+        dy = 0.0                                         # one target line for the whole string: B keeps its pack +Z
         hb = PB[rig.i("Hips")]
         ha = PA[rig.i("Hips")]
         moved = [move_pose(rig, p, dy, (hb[0], hb[2]), (ha[0] - hb[0], ha[2] - hb[2])) for p in poses]
+        if act not in ACT_YAW:                            # this segment's target line (its pack +Z) after the turn
+            ACT_YAW[act] = dy
         seam_at = len(out)
         for k in range(xf):
             u = (k + 0.5) / xf
@@ -293,6 +324,11 @@ def warp(rig, out):
     for h in pk:
         sp[max(0, h - SNAP_IN[0]):h] *= SNAP_IN[1]
         sp[h:h + FOLLOW[0]] *= FOLLOW[1]
+    h0 = next((h for h in pk if out[h][2] == DRAW_ACT), None)
+    if h0 is not None:                                   # the iai coil lingers before the draw
+        sp[max(0, h0 - SNAP_IN[0] - DRAW_COIL[0]):max(0, h0 - SNAP_IN[0])] = DRAW_COIL[1]
+        sp[max(0, h0 - DRAW_ARC[0]):h0] = DRAW_ARC[1]
+        sp[h0:h0 + DRAW_ARC[2]] = DRAW_ARC[3]
     sp = np.convolve(np.r_[sp[:2], sp, sp[-2:]], np.ones(5) / 5, mode="valid")
     tau = np.r_[0, np.cumsum(1.0 / sp[:-1])]                   # output frame index of each source frame
     res = []
@@ -302,6 +338,136 @@ def warp(rig, out):
         u = 0.0 if j == i else (k - tau[i]) / max(1e-9, tau[j] - tau[i])
         base = out[i] if u < 0.5 else out[j]
         res.append((blend(rig, out[i][0], out[j][0], u), base[1], base[2]))
+    return res
+
+
+def qpow(q, k):
+    """quaternion q (x, y, z, w) raised to k: the same turn, k times as far."""
+    q = np.asarray(q, float)
+    if q[3] < 0:
+        q = -q
+    s_ = np.linalg.norm(q[:3])
+    if s_ < 1e-9:
+        return np.array([0.0, 0.0, 0.0, 1.0])
+    ang = 2 * math.atan2(s_, q[3]) * k
+    return np.r_[q[:3] / s_ * math.sin(ang / 2), math.cos(ang / 2)]
+
+
+def qmul(a, b):
+    x1, y1, z1, w1 = a
+    x2, y2, z2, w2 = b
+    return np.array([w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2, w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+                     w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2, w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2])
+
+
+def exaggerate(rig, out):
+    """the iai draw pushed wider (animation "push"): from the coil pose, each listed bone turns DRAW_PUSH[2] times as far
+    through the strike, easing in from the coil and back out after the follow-through (continuous at both ends)."""
+    pk, _ = hits_of(rig, [o[0] for o in out])
+    h0 = next((h for h in pk if out[h][2] == DRAW_ACT), None)
+    if h0 is None:
+        return out
+    a, b, K_, bones = DRAW_PUSH
+    f0, f1 = max(0, h0 - a), min(len(out) - 1, h0 + b)
+    ref = out[f0][0][0]
+    idx = [rig.i(n) for n in bones]
+    res = list(out)
+    for f in range(f0 + 1, f1):
+        u = (f - f0) / float(f1 - f0)
+        k = 1.0 + (K_ - 1.0) * math.sin(math.pi * u) ** 0.7          # peaks round the strike, 1 at both ends
+        local = dict(out[f][0][0])
+        for i in idx:
+            q0 = r.m2q(ref.get(i, rig.R[i]))
+            q1 = r.m2q(local.get(i, rig.R[i]))
+            q0i = np.r_[-q0[:3], q0[3]]
+            local[i] = r.q2m(qmul(q0, qpow(qmul(q0i, q1), k)))
+        res[f] = ((local, out[f][0][1]), out[f][1], out[f][2])
+    return res
+
+
+def leg_ik(rig, local, hips_t, drop):
+    """lower the hips by `drop` m with both feet left where they are (two-bone IK, knee in its own bend plane, foot
+    keeps its world turn). Returns (local, hips_t) or None if a leg cannot reach."""
+    hi = rig.i("Hips")
+    W, P = world_of(rig, (local, hips_t))
+    Wp = rig.restW[rig.parent[hi]]
+    new_t = hips_t + Wp.T @ np.array([0.0, -drop, 0.0])
+    out = dict(local)
+    for side in ("Right", "Left"):
+        u_, l_, f_ = rig.i(side + "UpLeg"), rig.i(side + "Leg"), rig.i(side + "Foot")
+        H, Kn, A = P[u_], P[l_], P[f_]
+        H2 = H - np.array([0.0, drop, 0.0])
+        l1, l2 = np.linalg.norm(Kn - H), np.linalg.norm(A - Kn)
+        d = np.linalg.norm(A - H2)
+        if d > l1 + l2 - 1e-3 or d < abs(l1 - l2) + 0.05:
+            return None
+        uu = (A - H2) / d
+        pole = Kn - H2
+        v = pole - np.dot(pole, uu) * uu
+        if np.linalg.norm(v) < 0.08 * l1:                # leg (near) straight: its bend plane is undefined -> the knee
+            hd = heading(rig, P)                           # points the way the body faces, as a knee does
+            fw = np.array([math.sin(hd), 0.0, math.cos(hd)])
+            v = fw - np.dot(fw, uu) * uu
+            if np.linalg.norm(v) < 1e-6:
+                return None
+        v /= np.linalg.norm(v)
+        al = math.acos(np.clip((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1))
+        K2 = H2 + l1 * (math.cos(al) * uu + math.sin(al) * v)
+        n0 = np.cross(Kn - H, A - Kn)                     # the knee's bend plane, kept: thigh direction AND plane aligned
+        n1 = np.cross(K2 - H2, A - K2)
+        if np.linalg.norm(n0) > 1e-4 and np.linalg.norm(n1) > 1e-4:
+            if np.dot(n0, n1) < 0:
+                n1 = -n1
+            def frame(t_, n_):
+                t_ = t_ / np.linalg.norm(t_)
+                n_ = n_ - np.dot(n_, t_) * t_
+                n_ = n_ / np.linalg.norm(n_)
+                return np.column_stack([t_, n_, np.cross(t_, n_)])
+            R1 = frame(K2 - H2, n1) @ frame(Kn - H, n0).T
+        else:
+            R1 = r.rot_between(Kn - H, K2 - H2)
+        Wu = R1 @ W[u_]
+        out[u_] = W[rig.parent[u_]].T @ Wu
+        R2 = r.rot_between(R1 @ (A - Kn), A - K2)
+        Wl = R2 @ R1 @ W[l_]
+        out[l_] = Wu.T @ Wl
+        out[f_] = Wl.T @ W[f_]
+    return out, new_t
+
+
+def deepen(rig, out):
+    """deeper lunges (references: hips near the floor on the strikes): round every grounded strike the hips sink up to
+    LUNGE[0] m (Gaussian, LUNGE[1] frames), never below LUNGE[2] m, feet kept planted by leg IK."""
+    pk, _ = hits_of(rig, [o[0] for o in out])
+    f = np.arange(len(out))[:, None]
+    env = np.clip(np.exp(-((f - np.array(pk)[None, :]) / LUNGE[1]) ** 2).sum(1), 0, 1) if pk else np.zeros(len(out))
+    reach = np.zeros(len(out))                           # a held lunge sinks too: how far the blade is out from the hips
+    for k, (pose, w, a) in enumerate(out):
+        P = world_of(rig, pose)[1]
+        d_ = P[rig.i("WeaponTip_R")] - P[rig.i("Hips")]
+        reach[k] = math.hypot(d_[0], d_[2])
+    ext = np.clip((reach - 1.0) / 0.4, 0, 1)
+    ext = ext * ext * (3 - 2 * ext)
+    ext = np.convolve(np.r_[ext[:4], ext, ext[-4:]], np.ones(9) / 9, mode="valid")
+    env = np.maximum(env, ext)
+    res = list(out)
+    for k, (pose, w, a) in enumerate(out):
+        if env[k] < 0.03:
+            continue
+        P = world_of(rig, pose)[1]
+        hy = P[rig.i("Hips")][1]
+        feet = max(P[rig.i("RightFoot")][1], P[rig.i("LeftFoot")][1])
+        if feet > LUNGE[3]:                                # airborne / a foot up: no lunge
+            continue
+        drop = min(LUNGE[0] * env[k], max(0.0, hy - LUNGE[2]))
+        for _ in range(4):                                 # a leg that can't reach: try less
+            if drop < 0.01:
+                break
+            got = leg_ik(rig, pose[0], pose[1], drop)
+            if got:
+                res[k] = (got, w, a)
+                break
+            drop *= 0.6
     return res
 
 
@@ -515,7 +681,8 @@ def split(rig, out):
     for act in order:
         c = clips[act]
         P0 = world_of(rig, c["poses"][0])[1]
-        h0, hp = heading(rig, P0), P0[rig.i("Hips")]
+        hp = P0[rig.i("Hips")]
+        h0 = ACT_YAW.get(act, heading(rig, P0))         # faced by its target line, not its hips (a side-on iai coil)
         c["poses"] = [move_pose(rig, p, -h0, (hp[0], hp[2]), (-hp[0], -hp[2])) for p in c["poses"]]
         c["times"] = [k / FPS for k in range(len(c["poses"]))]
         sw = [[0.0, c["wpn"][0]]]
@@ -532,7 +699,7 @@ def build(sheet_dir=None):
     new_clips, swaps, hits, report = {}, {}, {}, {}
     for sname, spec in STRINGS.items():
         out, marks = build_string(rig, spec)
-        out = clean(rig, place_swaps(rig, accent(rig, warp(rig, out))))
+        out = clean(rig, place_swaps(rig, deepen(rig, accent(rig, exaggerate(rig, warp(rig, out))))))
         clips, order = split(rig, out)
         report[sname] = {"frames": len(out), "seams": [m[2] for m in marks]}
         for act in order:

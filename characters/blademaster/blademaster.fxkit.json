@@ -15,23 +15,23 @@
   },
   "attack_normal": {
    "frame_ms": 16.667,
-   "frames": 34
+   "frames": 62
   },
   "attack_normal_2": {
    "frame_ms": 16.667,
-   "frames": 46
+   "frames": 47
   },
   "attack_normal_3": {
    "frame_ms": 16.667,
-   "frames": 68
+   "frames": 59
   },
   "attack_normal_4": {
    "frame_ms": 16.667,
-   "frames": 39
+   "frames": 42
   },
   "attack_normal_5": {
    "frame_ms": 16.667,
-   "frames": 164
+   "frames": 163
   }
  },
  "action_settings": {
@@ -41,11 +41,12 @@
    "conditions": [],
    "movement": "stand",
    "attack_px": 40,
-   "uninterruptible_ms": 660,
+   "uninterruptible_ms": 610,
+   "chain_cancel_pct": 45,
    "swing3d": {
     "on": true,
     "hand": "R",
-    "start_frame": 0,
+    "start_frame": 14,
     "end_frame": -1,
     "min_speed": 9.0,
     "along_pct": 100,
@@ -81,11 +82,12 @@
    "conditions": [],
    "movement": "stand",
    "attack_px": 40,
-   "uninterruptible_ms": 660,
+   "uninterruptible_ms": 470,
+   "chain_cancel_pct": 75,
    "swing3d": {
     "on": true,
     "hand": "R",
-    "start_frame": 0,
+    "start_frame": 1,
     "end_frame": -1,
     "min_speed": 9.0,
     "along_pct": 100,
@@ -121,11 +123,12 @@
    "conditions": [],
    "movement": "stand",
    "attack_px": 40,
-   "uninterruptible_ms": 697,
+   "uninterruptible_ms": 590,
+   "chain_cancel_pct": 53,
    "swing3d": {
     "on": true,
     "hand": "R",
-    "start_frame": 18,
+    "start_frame": 17,
     "end_frame": -1,
     "min_speed": 9.0,
     "along_pct": 100,
@@ -161,11 +164,12 @@
    "conditions": [],
    "movement": "stand",
    "attack_px": 40,
-   "uninterruptible_ms": 567,
+   "uninterruptible_ms": 420,
+   "chain_cancel_pct": 70,
    "swing3d": {
     "on": true,
     "hand": "R",
-    "start_frame": 0,
+    "start_frame": 1,
     "end_frame": -1,
     "min_speed": 9.0,
     "along_pct": 100,
@@ -202,10 +206,11 @@
    "movement": "stand",
    "attack_px": 40,
    "uninterruptible_ms": 0,
+   "chain_cancel_pct": 85,
    "swing3d": {
     "on": true,
     "hand": "R",
-    "start_frame": 18,
+    "start_frame": 16,
     "end_frame": -1,
     "min_speed": 9.0,
     "along_pct": 100,

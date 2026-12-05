@@ -1227,6 +1227,21 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   - idle (Nodachi combat idle, loop closed on the best frame) + run (Nodachi in-place combat run): V3 drops the shared
     body's idle / run for a character with clips.
   - Audit: 0 hard faults in all 7 clips (v1: 19, all from the packs).
+- v3 (Daniel: "do the N1 draw and the deeper lunges"):
+  - N1 = Katana Combo 01 hit 1 (the real iai: coil with the blade at the hip, the draw, a deep lunge HELD at full
+    reach), opened by a 0.2 s held coil (the same pose sinking 4 cm on leg IK), the draw's arc slowed x0.6 for 3 frames
+    so it reads; `exaggerate` pushes shoulder / arm / chest 1.3x further from the coil pose (no visible change on this
+    source: kept for other draws). Reach 1.48 m at the lunge (v2: the pack's iai flick held full reach 2-3 frames).
+  - deeper lunges (`deepen`): the hips sink up to 0.22 m (never below 0.44 m) round every grounded strike AND while the
+    blade is held out (reach > 1.0 m), feet planted by two-bone leg IK that keeps each knee's bend plane (a minimal
+    thigh turn bent knees sideways). Hips now reach 0.44 m in N1 / N3 / N5 (v2: N1 0.58). Chest crunch 14 -> 20 deg.
+  - one target line: seams are matched in the target frame (pack +Z = toward the target) and B is no longer turned to
+    A's hips, so every clip faces the target (v2 re-zeroed each clip by its hips: a side-on iai coil cut sideways, and
+    the target line drifted 104 deg by N4 = a ~200 deg whip into N5 in game). Boundary headings now match exactly.
+  - game: `chain_cancel_pct` per normal (after the last real strike + 0.12 s, 35-80 %; finisher 85 % so the plant +
+    shoulder rest play out) and the lock capped at 60 % of the action (v3's N1 was locked past its own end, so J never
+    chained). Checked headless (Hands-on, J mashed, passive dummy): N1..N5 loop, katana -> nodachi -> greatsword ->
+    katana swaps all fire, 0 errors. Audit: 0 hard faults.
 - In the game: `v3/tools/blademaster/make_kit.py` writes `character.json` + `blademaster.fxkit.json` (timing = clip
   lengths, `swing3d` weapon swing slash per normal in the held weapon's colour: katana #29f0ff, nodachi #ff2e88,
   greatsword #ffaa1a, damage 22 / 20 / 30 / 26 / 48 per stroke, rehit per stroke, uninterruptible to 0.26-0.3 s after the
