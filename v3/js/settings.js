@@ -140,6 +140,7 @@ const DEFAULT_SETTINGS={
   chainDmgPct:100,            // chain strikes' damage % (on top of the dazed bonus)
   chainStrikeMaxMs:2500,      // a partner leaves after this at the latest
   chainAiReactMs:450,         // AI pick delay
+  groundCheck:false,          // groundsense.js: show each fighter's ground state (ring + line) and log standing on nothing (Daniel 2026-12-05)
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']],
   teamPresets:[]              // character select: saved teams [{name, teams}] (menus.js)
 };

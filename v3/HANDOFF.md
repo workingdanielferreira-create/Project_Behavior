@@ -1384,3 +1384,28 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   attack_dash_normal (timing 62 frames, swing3d copied from attack_normal), character.json lists ultimate.
 - The live .glb is now Daniel's Rig Forge export: re-running gen_blademaster.py would DROP his sprint / dash /
   attack_dash_normal. Merge new generator clips into the live file instead (same way), or ask him first.
+
+## Safe saves + ground check (2026-12-05)
+- Daniel: "the rig forge keeps deleting my fx studio changes" (5 hours of FX Studio 3D work lost), and "identify when
+  characters are literally standing on nothing vs floating"; example: blademaster attack_normal_3 "in Rig Forge his feet
+  are on the ground, in FX Studio he ends up standing in the air for no reason".
+- Cause of the loss: rigforge3d.html `loadCharFiles` read `<name>.fxkit.json` once when a character opened;
+  `saveCharFiles` (every .glb Save that touched length / frames / cooldown / order / names) wrote that stale copy back
+  whole. FX Studio 3D did the same the other way. Fix: `v3/js/fxsafe.js` (three-way merge with the disk + `_backups/`,
+  last 30; the .glb backed up too). Both tools use it. Checked headless (Playwright, real File System Access handles in
+  the browser's private storage): Rig Forge save after an FX Studio save keeps the FX work + adds its own change;
+  FX Studio save after a Rig Forge save keeps both, undo steps rebased, backup written.
+- His picks: check both (3D feet vs the ground, and real ground under the body); backups last 30. Not answered (I used
+  the safe defaults): on detection = flag only (no auto fix); allowed floating = only what the sim / data already
+  call airborne (no new per-action setting).
+- Ground check: `v3/js/groundcheck.js` (shared), Rig Forge 3D + FX Studio 3D Ground strip, game `v3/js/groundsense.js`
+  (+ `world3d.js holeAt`, `planet.js planetHole`, Settings > Display > Ground check). README "Safe saves + ground check".
+- blademaster attack_normal_3 with the uploaded files: both tools now measure the same to the cm (feet 2-5 cm up on
+  frames 5-16, a small hop in the clip; everything else on the ground). Rig Forge 3D's Model placement (was
+  preview-only) is now used by FX Studio 3D and the game, and FX Studio 3D's Fighter Height (preview only, remembered in
+  the browser) is named in the readout: the two ways one tool showed the body grounded and the other floating.
+- Checked headless: game Watch fight (both fighters on the ground; a crater under them -> standing on nothing, logged),
+  placement Height 0.2 on hooded_blades -> +18.5 cm standing on nothing, Training, no page errors. Seen: ronin reads sunk
+  on some frames (feet > 5 cm into the ground), not looked into.
+- Next: Daniel's verdict; whether anything should auto-fix (e.g. snap the body down in the game, or a per-action
+  "may float" setting).
