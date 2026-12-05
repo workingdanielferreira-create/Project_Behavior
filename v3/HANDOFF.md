@@ -1336,3 +1336,7 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   back over his shoulder, hangs there ~0.5 s slightly ABOVE the target (feet about its head height, ~1.1 m beside it),
   then an explosive dive slash straight down past it (top to floor in ~0.2 s), crater on landing. Previz: segment
   option `hang` (hold one frame, the lift drifts it), a2fS -> a2fE (the falling loop dropped).
+- APPROVED (Daniel 2026-12-05: "That's perfect. nicely done!"): version D (`bash v3/tools/blademaster/previz/go.sh D_mix`)
+  is the Blademaster ultimate design. Next: build it for real in gen_blademaster.py STRINGS (style + physics pass,
+  secondary motion in the air hold, audit 0 hard faults), then make_kit.py (ultimate settings, damage, FX: summon beams,
+  light swaps, flash streaks, blink passes, the dive streak + crater, the slash burst), review GIF before merging.
