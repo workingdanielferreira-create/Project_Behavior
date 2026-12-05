@@ -9939,7 +9939,8 @@
     "burst": "frost",
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
-   }
+   },
+   "uninterruptible_ms": 612
   },
   "ultimate": {
    "logic": "all",
@@ -11056,7 +11057,8 @@
     "burst": "frost",
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
-   }
+   },
+   "uninterruptible_ms": 1108
   },
   "attack_normal_3": {
    "swing3d": {
@@ -11115,7 +11117,8 @@
     "burst": "frost",
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
-   }
+   },
+   "uninterruptible_ms": 724
   },
   "attack_air_normal": {
    "swing3d": {
@@ -11174,7 +11177,8 @@
     "burst": "frost",
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
-   }
+   },
+   "uninterruptible_ms": 788
   },
   "attack_air_normal_2": {
    "swing3d": {
@@ -11233,7 +11237,8 @@
     "burst": "frost",
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
-   }
+   },
+   "uninterruptible_ms": 900
   },
   "attack_air_normal_3": {
    "swing3d": {
@@ -11292,7 +11297,8 @@
     "burst": "frost",
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
-   }
+   },
+   "uninterruptible_ms": 724
   },
   "attack_air_normal_4": {
    "swing3d": {
