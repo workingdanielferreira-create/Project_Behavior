@@ -1340,3 +1340,26 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   is the Blademaster ultimate design. Next: build it for real in gen_blademaster.py STRINGS (style + physics pass,
   secondary motion in the air hold, audit 0 hard faults), then make_kit.py (ultimate settings, damage, FX: summon beams,
   light swaps, flash streaks, blink passes, the dive streak + crater, the slash burst), review GIF before merging.
+- Build decisions (Daniel 2026-12-05, pop-ups): trigger only with the target within **14 m** (AI and key press);
+  **invulnerable** for the whole ultimate; slashes hurt the **main target + anyone in a slash**, only the main target is
+  launched / held / burst; delivered in **two steps**: (1) clip, movement, held target, damage, coloured swing slashes;
+  (2) the FX (light-sword summon, light swaps, flash streaks, dive streak + crater, slash burst).
+
+### Ultimate step 1: built (2026-12-05, PR open, waiting for Daniel's OK on the review GIF)
+- Clip: `gen_blademaster.py ult_clip` = `previz.stitch("D_mix")` (the approved cut) -> accent + deepen + clean (same
+  style / physics pass as the strings, no swap twirl: the weapons change through light) -> baked IN PLACE (hips ground
+  path + feet altitude taken out) -> key poses (181 keys, 8.77 s; hits, swaps, blink frames kept as keys). Weapon id
+  `none` = empty hand during the summon (glbody.js glbSwap). Audit: 0 hard faults (off balance / foot slide = the
+  in-place air frames, information only).
+- Movement + beats = `pb_body.track3d.ultimate` -> make_kit.py -> `action_settings.ultimate.track3d`, played by
+  `v3/js/ult3d.js` (README "Tracked ultimate"): path off the start until the katana flash, off the target after it
+  (any gap up to 14 m), blink steps, held target (pinned, stunned, lifted to 2.6 m after the knock-up, slight bob),
+  beats' damage at their hit times (flash 120, knock-up 60, passes 4 x 45, dive 140; unblockable; the main target has no
+  combo decay), burst 220 at dive + 1 s (target + anyone within 2.4 m, thrown down beside him). Invulnerable (damage /
+  stun return early), no team chain off it. Swing slash = draw only, `swing3d.phases` per weapon colour (fx3d.js).
+- Checked headless: Training 8 m / 13 m (works, target held at ~2.7 m, ~890 dealt with the usual multipliers), 15 m
+  refused; Watch blademaster x3 v tough x3 (meter kept full): every ultimate plays the full 8.77 s, no errors.
+- Review: `bash v3/tools/blademaster/previz/go.sh D_mix_built` = the SHIPPED clip (key poses as the game tweens them) +
+  its track through the previz viewer (stand-in FX of the previz, not the game's) -> `previz/out/D_mix_built.gif`.
+- Next: Daniel's OK on the GIF -> merge. Then step 2 (FX). Damage numbers are a first guess (ULT_DMG / ULT_BURST in
+  gen_blademaster.py).

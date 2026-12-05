@@ -219,10 +219,14 @@ def lift_at(keys, t):
     return keys[-1][1]
 
 
-def build(name):
+def stitch(name, rig=None):
+    """the version's segments stitched + retimed: out = [(pose, weapon or None, (segment, raw frame))] in the target
+    frame (he starts at the origin facing +Z, the target at (0, 0, TZ)) and its timeline (hits, flashes, swaps, ...).
+    gen_blademaster.py builds the shipped ultimate from this (then its own style + physics pass)."""
     V = VERSIONS[name]
-    bj, bb = r.read_glb(r.BODY)
-    rig = r.Rig(bj, bb)
+    if rig is None:
+        bj, bb = r.read_glb(r.BODY)
+        rig = r.Rig(bj, bb)
     pk = gb.Pack(rig)
     span = int(0.30 * FPS)
     out = []           # (pose, weapon, (seg, raw frame))
@@ -398,6 +402,18 @@ def build(name):
     stops = [[at(a, b), d] for a, b, d in V.get("stops", [])]
     waves = [h[0] for h in hits if segs[h[1]].get("waves")]
 
+    return {"out": out, "rig": rig, "swaps": swaps, "hits": hits, "flashes": flashes, "labels": labels, "enemy": enemy,
+            "fx": fx, "stops": stops, "waves": waves, "segs": segs, "at": at}
+
+
+def build(name):
+    V = VERSIONS[name]
+    bj, bb = r.read_glb(r.BODY)
+    rig = r.Rig(bj, bb)
+    st = stitch(name, rig)
+    out, swaps, hits, flashes, labels = st["out"], st["swaps"], st["hits"], st["flashes"], st["labels"]
+    enemy, fx, stops, waves = st["enemy"], st["fx"], st["stops"], st["waves"]
+    T = [i / FPS for i in range(len(out))]
     os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
     j, b = r.pack(bj, bb, meshes=True, keep_anims=False, new_clips={"ult": (T, [o[0] for o in out])}, rig=rig)
     glb = os.path.join(HERE, "out", name + ".glb")
@@ -411,5 +427,42 @@ def build(name):
     print(json.dumps({k: meta[k] for k in ("len", "swaps", "hits", "flashes", "labels", "enemy", "fx", "stops")}))
 
 
+def built(name="D_mix"):
+    """the SHIPPED ultimate (gen_blademaster.ult_clip: style + physics pass, key poses as the game tweens them) with its
+    movement track laid back on (target at TZ, as in the game when he starts TZ m away) -> out/<name>_built.js, the
+    previz viewer's format: bash go.sh <name>_built (the go.sh build step is skipped for *_built)."""
+    import keyreduce as kr  # noqa
+    bj, bb = r.read_glb(r.BODY)
+    rig = r.Rig(bj, bb)
+    (tt, pp, ee), _, wpn, tr, _, _ = gb.ult_clip(rig)
+    _, dense = kr.resample(rig, tt, pp, ee)
+    n = min(len(dense), len(tr["x"]))
+    out = [(shift(rig, dense[k], tr["x"][k], tr["z"][k], tr["alt"][k]), None if wpn[k] == "none" else wpn[k], None)
+           for k in range(n)]
+    st = stitch(name, rig)                                # the timeline (labels, enemy, fx, stops) of the same cut
+    T = [i / FPS for i in range(n)]
+    swaps, w = [], "?"
+    for i, o in enumerate(out):
+        if o[1] != w:
+            swaps.append([round(i / FPS, 3), o[1]])
+            w = o[1]
+    tag = name + "_built"
+    os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
+    j, b = r.pack(bj, bb, meshes=True, keep_anims=False, new_clips={"ult": (T, [o[0] for o in out])}, rig=rig)
+    glb = os.path.join(HERE, "out", tag + ".glb")
+    r.save_glb(glb, j, bytes(b))
+    V = VERSIONS[name]
+    meta = {"len": T[-1], "tz": TZ, "title": V["title"] + " (BUILT: shipped clip)", "ending": V["ending"], "swaps": swaps,
+            "hits": st["hits"], "flashes": st["flashes"], "labels": st["labels"], "enemy": st["enemy"], "fx": st["fx"],
+            "stops": st["stops"], "waves": st["waves"], "wset": gb.WSET}
+    with open(os.path.join(HERE, "out", tag + ".js"), "w") as fh:
+        fh.write("window.GLB=%s;window.META=%s;" % (json.dumps(base64.b64encode(open(glb, "rb").read()).decode()),
+                                                    json.dumps(meta)))
+    print(json.dumps({"len": meta["len"], "keys": len(tt), "swaps": swaps}))
+
+
 if __name__ == "__main__":
-    build(sys.argv[1])
+    if sys.argv[1].endswith("_built"):
+        built(sys.argv[1][:-len("_built")])
+    else:
+        build(sys.argv[1])

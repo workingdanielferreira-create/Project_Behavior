@@ -778,6 +778,18 @@ const SWING_BURSTS = ['none', 'frost'];
 const SWING_COPY_DEFAULTS = {on: true, from: 'fighter', x_m: 0, y_m: 0, z_m: 1, size_pct: 100, sx_pct: 100, sy_pct: 100, sz_pct: 100,
   width_pct: 100, length_pct: 100, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, delay_ms: 0, color: '', alpha_pct: -1, glow: 'same',
   hits: 'same', damage: 6, knockback: 6};
+/* Phases (Daniel 2026-12-05, Blademaster's ultimate: one action, three weapons): swing3d.phases = list of
+   {start_frame, end_frame, + any swing setting (color, color_l, damage, knockback, kb_elev_deg ...)}. When the list is
+   not empty the swing is live only inside a phase, with that phase's settings over the action's own; each phase is its
+   own hitbox (every enemy can be hit once per phase). */
+const SWING_PHASE_KEYS = ['color', 'color_l', 'damage', 'knockback', 'kb_dir', 'kb_elev_deg', 'kb_angle_deg', 'out_m', 'w_min_m', 'w_max_m', 'trail_ms', 'min_speed', 'alpha_pct', 'core_pct', 'glow', 'hits', 'burst', 'burst_color'];
+function swingPhase(c, fr) {
+  if (!c || !c.phases.length) return c;
+  const i = c.phases.findIndex(p => fr >= p.start_frame && (p.end_frame < 0 || fr <= p.end_frame)); if (i < 0) return null;
+  const p = c.phases[i], o = Object.assign({}, c, {_ph: i});
+  for (const k of SWING_PHASE_KEYS) if (p[k] !== undefined && p[k] !== '') o[k] = typeof c[k] === 'number' ? num(p[k], c[k]) : typeof c[k] === 'boolean' ? !!p[k] : p[k];
+  return o;
+}
 const SWING_FROM = ['fighter', 'target', 'slash'], SWING_TRI = ['same', 'on', 'off'], SWING_CHITS = ['same', 'own', 'off'];
 function swingCopyCfg(s) {
   s = s || {}; const c = {};
@@ -799,6 +811,7 @@ function swingCfg(s) {
   c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms); c.hide_orig = !!c.hide_orig;
   if (SWING_BURSTS.indexOf(c.burst) < 0) c.burst = 'none'; c.burst_color = hex(c.burst_color); c.burst_size_pct = Math.max(0, c.burst_size_pct);
   c.copies = Array.isArray(s.copies) ? s.copies.map(swingCopyCfg) : [];
+  c.phases = Array.isArray(s.phases) ? s.phases.filter(p => p && typeof p === 'object').map(p => Object.assign({}, p, {start_frame: num(p.start_frame, 0), end_frame: num(p.end_frame, -1)})) : [];
   return c;
 }
 const _sw1 = new THREE.Vector3(), _sw2 = new THREE.Vector3(), _sw3 = new THREE.Vector3(), _swq = new THREE.Quaternion(), _sws = new THREE.Vector3();
@@ -859,7 +872,7 @@ Runner.prototype.swingStep = function (ctx) {
   const EB = G.EBLADE3D; if (!EB || !EB.SwingStroke) return;
   const TK = FXK.TICK_MS, now = (this.swT += TK), a = ctx.action;
   const as = a && this.o.fx && this.o.fx.action_settings ? this.o.fx.action_settings[a.name] : null;
-  const c = as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null;
+  const fr0 = num(ctx.frame, 0), c = swingPhase(as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null, fr0);
   if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); }   // a new run of the action: everyone can be hit again (hitbox -> ref -> {t, k} = last hit time / stroke)
   const fr = num(ctx.frame, 0), live = !!c && !a.freeze && fr >= c.start_frame && (c.end_frame < 0 || fr <= c.end_frame);
   const endStroke = st => { if (st.cur) { st.cur.open = false; (st.cur.cps || []).forEach(k => { k.open = false; }); } st.cur = null; };
@@ -882,12 +895,13 @@ Runner.prototype.swingStep = function (ctx) {
     const V = vel.lengthSq() > 1e-10 ? vel.clone().normalize() : null;
     const add = [];
     if (!st.cur) {   // a new stroke starts at where the blade was last tick
-      st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh(), cps: []}; this.swStrokes.push(st.cur);
+      st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: c._ph != null ? 'o' + c._ph : 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh(), cps: []}; this.swStrokes.push(st.cur);
       // its copies: one stroke each, fed the original's samples moved / reshaped (made with the stroke; copies added later join the next stroke)
       c.copies.forEach((cc, ci) => { if (!cc.on) return;
         const k = {id: (this.swId = this.swId + 1), hb: 'c' + ci, ci, cc, s: [], pend: [], c, side, rgb: null, open: true, mesh: newMesh()}; st.cur.cps.push(k); this.swStrokes.push(k); });
       const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone(), V}; st.cur.s.push(q0); add.push(q0);
-    } else st.cur.c = c;
+    } else if (st.cur.c._ph !== c._ph) { endStroke(st); continue; }   // a new phase: a new stroke (its own colour / hitbox) next tick
+    else st.cur.c = c;
     // sub-steps: a round arc even when the blade turns far in one tick
     const ang = Math.acos(Math.max(-1, Math.min(1, P.D.dot(seg.D)))), n = Math.max(1, Math.min(8, Math.ceil(ang / (5 * D))));
     for (let i = 1; i <= n; i++) {

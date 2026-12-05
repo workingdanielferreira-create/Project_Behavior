@@ -539,6 +539,8 @@ def blade_hits(rig, pose, wpn, margin=0.015):
     (anim_audit's capsules, the drawn weapon's own length, the grip end skipped)."""
     from anim_audit import segdist  # noqa
     W, P = world_of(rig, pose)
+    if wpn not in WSET:                                  # empty hand (the ultimate's summon): nothing to cut with
+        return [], W, P, np.array([0.0, 1.0, 0.0])
     g = lambda n: P[rig.i(n)]
     h, t = g("Weapon_R"), g("WeaponTip_R")
     d = (t - h) / max(1e-9, np.linalg.norm(t - h))
@@ -709,6 +711,74 @@ def split(rig, out):
     return clips, order
 
 
+# ULTIMATE (Daniel 2026-12-05): the approved previz version D "Daniel's mix" (previz/previz.py VERSIONS["D_mix"]),
+# stitched there, then the same style + physics pass as the strings here. The clip is baked IN PLACE (hips ground path
+# and lift above the floor taken out) and its movement is kept as pb_body.track3d.ultimate, which V3 (ult3d.js) lays
+# out between where he starts and where the target stands: before the katana flash the path hangs off the start, after
+# it off the target (the flash slides across whatever the gap is, up to the 14 m trigger range).
+ULT = "D_mix"
+ULT_ACT = "ultimate"
+# per segment (label prefix): weapon, damage per stroke, knockback, kb elevation (deg); the main target is held in the
+# air by ult3d.js (no knockback on it), the rest of the enemies a slash catches are thrown as usual
+ULT_DMG = (("FLASH", "katana", 120, 14, 0), ("turn left", "nodachi", 60, 15, 62), ("NODACHI: blink pass", "nodachi", 45, 8, 0),
+           ("blink pass", "nodachi", 45, 8, 0), ("EXPLOSIVE", "greatsword", 140, 20, -40))
+ULT_BURST = {"damage": 220, "radius_m": 2.4}     # every cut opens at once, 1 s after the dive (main target + anyone near it)
+ULT_HOLD_UP = 2.6                                # m, the target's height once knocked up
+
+
+def ult_clip(rig):
+    """-> (times, poses, weapons, track3d, hit times, swaps): the ultimate, in place, + its movement / beats."""
+    sys.path.insert(0, os.path.join(HERE, "previz"))
+    import previz  # noqa
+    st = previz.stitch(ULT, rig)
+    out = [(o[0], o[1] or "none", ULT_ACT) for o in st["out"]]
+    KEEP.clear()
+    out = clean(rig, deepen(rig, accent(rig, out)))
+    n = len(out)
+    hi = rig.i("Hips")
+    H = np.array([world_of(rig, o[0])[1][hi] for o in out])
+    alt = np.array([max(0.0, r.lowest_point(rig, world_of(rig, o[0])[1]) - rig.rest_low) for o in out])
+    poses = [previz.shift(rig, o[0], -(H[k][0] - H[0][0]), -(H[k][2] - H[0][2]), -alt[k]) for k, o in enumerate(out)]
+    wpn = [o[1] for o in out]
+    segs = st["segs"]
+    seg_at = lambda lab: next(i for i, s_ in enumerate(segs) if s_["lab"] == lab)
+    phases = []
+    for t, si in st["hits"]:
+        lab = segs[si]["lab"]
+        m = next((d for d in ULT_DMG if lab.startswith(d[0])), None)
+        if m:
+            phases.append({"t0": round(t - 0.16, 3), "t1": round(t + 0.24, 3), "weapon": m[1], "damage": m[2],
+                           "knockback": m[3], "elev": m[4], "hit": t})
+    blinks = [round(st["labels"][k][0], 3) for k, s_ in enumerate(segs) if s_.get("place")]
+    burst_t = st["at"]("EXPLOSIVE dive slash straight down", "h0+1.0")
+    up = seg_at("turn left: katana -> light -> nodachi, backwards RISING slash (knock-up)")
+    hits_up = [h[0] for h in st["hits"] if h[1] == up]
+    hold = [[st["flashes"][0][0], 0.0], [hits_up[0], 0.0], [round(hits_up[0] + 0.3, 3), ULT_HOLD_UP],
+            [burst_t, ULT_HOLD_UP + 0.15]]
+    track = {"fps": FPS, "tx": round(float(-H[0][0]), 3), "tz": round(float(previz.TZ - H[0][2]), 3),
+             "x": [round(float(v), 3) for v in H[:, 0] - H[0][0]], "z": [round(float(v), 3) for v in H[:, 2] - H[0][2]],
+             "alt": [round(float(v), 3) for v in alt], "flash": st["flashes"][0], "blinks": blinks, "phases": phases,
+             "hold": {"keys": hold, "release": burst_t}, "burst": dict(ULT_BURST, t=burst_t),
+             "range_m": 14}
+    times = [k / FPS for k in range(n)]
+    sw = [[0.0, wpn[0]]]
+    for k in range(1, n):
+        if wpn[k] != wpn[k - 1]:
+            sw.append([round(k / FPS, 3), wpn[k]])
+    pk = [int(round(h[0] * FPS)) for h in st["hits"]]
+    must = sorted(set(pk + list(KEEP) + [int(round(s_[0] * FPS)) for s_ in sw] +
+                      [f for b in blinks for f in (int(round(b * FPS)) - 1, int(round(b * FPS)))]))
+    must = [f for f in must if 0 <= f < n]
+    for _ in range(4):                                   # the tween between keys must stay clean too
+        tt, pp, ee = kr.reduce(rig, times, poses, tol_body=TOL[0], tol_tip=TOL[1], must=must)
+        _, dense = kr.resample(rig, tt, pp, ee)
+        bad = [f for f in range(min(len(dense), n)) if blade_hits(rig, dense[f], wpn[f], margin=0.015)[0]]
+        if not bad:
+            break
+        must = sorted(set(must + bad))
+    return (tt, pp, ee), poses, wpn, track, [round(h[0], 3) for h in st["hits"]], sw
+
+
 def build(sheet_dir=None):
     bj, bb = r.read_glb(r.BODY)
     rig = r.Rig(bj, bb)
@@ -749,6 +819,10 @@ def build(sheet_dir=None):
                                   "swaps": swaps[act]}
             if sheet_dir:
                 sheet(rig, act, c, os.path.join(sheet_dir, act + ".png"), pk)
+    uc, _, _, track, uh, usw = ult_clip(rig)
+    new_clips[ULT_ACT], hits[ULT_ACT], swaps[ULT_ACT] = uc, uh, usw
+    report[ULT_ACT] = {"len": round(len(track["x"]) / FPS, 2), "keys": len(uc[0]), "hits": uh, "swaps": usw,
+                       "phases": track["phases"], "blinks": track["blinks"]}
     pk_ = Pack(rig)
     for act, (pack, clip, t0, win) in LOCO.items():
         _, poses = pk_.dense(pack, clip)
@@ -775,7 +849,7 @@ def build(sheet_dir=None):
         report[act] = {"len": round(times[-1], 2), "keys": len(new_clips[act][0])}
     meta = {"pb_body": {"body": "ual_swordsman", "weapons": {"R": dict(WSET["katana"]), "L": False},
                         "wset": WSET, "wrest": "katana", "swaps": swaps, "hits": hits, "anim3d": [],
-                        "stance": stance, "rise": rise,
+                        "stance": stance, "rise": rise, "track3d": {ULT_ACT: track},
                         "source": "v3/tools/blademaster/gen_blademaster.py (stitched from characters/ual_swordsman/packs)"}}
     outj, bin_ = r.pack(bj, bb, meshes=False, keep_anims=False, new_clips=new_clips, rig=rig, extras=meta)
     os.makedirs(os.path.join(ROOT, "characters", NAME), exist_ok=True)

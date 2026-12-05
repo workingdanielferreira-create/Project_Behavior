@@ -100,7 +100,8 @@ function fxClear(f){if(f.fx3){f.fx3.run.clear();f.fx3=null;}f.mv3=null;}
 
 /* ---- per-action 3D movement (move3d) ---- */
 // startAct (combat.js): plan the move from where the fighter and its target stand now (metres, y up).
-function mv3Start(f,def){f.mv3=null;const M=def&&def.move3d;if(!M||!window.FX3D)return;
+function mv3Start(f,def){f.mv3=null;if(def&&def.track3d&&typeof ut3Start==='function'&&ut3Start(f,def))return;   // ult3d.js: a tracked ultimate
+  const M=def&&def.move3d;if(!M||!window.FX3D)return;
   // free movement (move3d.frame 'self', Daniel 2026-12-01): measured from the fighter, forward locked toward the target
   // now (no target = its facing), so it runs without a target too
   const self=M.frame==='self';let e=enemyOf(f);if(!e||!e.on||e.ko){if(!self)return;e={x:f.x,y:f.y,z:f.z};}
@@ -115,7 +116,7 @@ function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
   f.x=nx;f.y=ny;f.z=Math.min(p.y/K,ZMAX);f.vx=f.vy=0;f.vz=0;if(f.mv3)f.mv3.last=p;}
 // updFighter, each tick of the action it belongs to.
 function mv3Step(f,a){const m=f.mv3;if(!m)return;if(m.act!==a){f.mv3=null;return;}
-  const ms=(a.mt!=null?a.mt:a.t)*TICK,bl=m.plan.blinks;
+  const ms=(a.mt!=null?a.mt:a.t)*TICK,bl=m.plan.blinks;if(m.plan.ut3)ut3Step(f,a,ms);   // ult3d.js: the held target, the slash burst
   if(bl&&m.bi<bl.length&&ms>=bl[m.bi]){while(m.bi<bl.length&&ms>=bl[m.bi])m.bi++;fx_ghost(f,f.x,f.y);mv3Place(f,m.plan.at(ms,new THREE.Vector3()));fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);
     if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;return;}   // free movement blink step: ghost where it was, ring where it lands
   mv3Place(f,m.plan.at(ms,new THREE.Vector3()));if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;}   // a.mt: a held continuous action holds at its loop's end (hold.js)

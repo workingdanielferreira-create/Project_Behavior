@@ -105,7 +105,7 @@ function glbSwap(G,dt){const B=G.body;if(!B.swaps||!B.wset||!G.wmats)return;
   if(L){const t=G.act.time;for(const s of L)if(s[0]<=t+1e-4)id=s[1];}
   if(!id)id=B.wrest||'';   // every other clip: the resting weapon (pb_body.wrest), so leaving a string that ends on it is no swap
   if(id!==G.wid){const real=!!G.wid;G.wid=id;   // real = a swap (also back to the resting weapon when the string ends), not the first pick
-    const R=id&&B.wset[id]?B.wset[id]:(B.weapons&&B.weapons.R);
+    const R=id==='none'?false:id&&B.wset[id]?B.wset[id]:(B.weapons&&B.weapons.R);   // 'none' = an empty hand (Blademaster's ultimate summon)
     pbwAttach(G.model,{R:R,L:B.weapons?B.weapons.L:false},G.wmats);
     G.wg=null;G.model.traverse(o=>{if(o.userData&&o.userData.pbw&&o.userData.pbwSide==='R')G.wg=o;});
     G.wT=real?GLB_SWAP_S:0;}
