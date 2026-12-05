@@ -1324,12 +1324,18 @@ const MOVE = [
 /* ---- free movement steps (move3d.frame 'self', Daniel 2026-12-01) ---- */
 const STEP_SPEC = [
   {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)'], ['rotate', 'rotate (turns / flips / rolls the body)']], s: true},
-  {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
-  {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '+ = toward Side'},
+  {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
+  {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '+ = toward Side'},
+  {l: 'Runs alongside', p: 'alongside', t: 'chk', s: true, show: v => v.kind === 'rotate', h: 'On: turns ON TOP of the other steps from its Starts at time (-1 = when the step before ends): a dash / jump keeps going and the body turns during it, nothing is cut or waits. Off: a step in the chain like the others (moves by its own offsets while it turns)'},
+  {l: 'Pivot', p: 'rot_pivot', t: 'sel', s: true, o: [['centre', 'body centre (spins in place, moves with it)'], ['feet', 'feet (tips over at the feet)'], ['step', 'where it is when this step starts (fixed: swings round it)'], ['start', 'where it stood at the action start (fixed)']], show: v => v.kind === 'rotate',
+    h: 'The point it turns about. Body centre / feet travel with the body. "Where it is when this step starts" (at its Starts at time, body-centre height) and the action start spot stay put: the body swings round them and the rest of its path turns with it'},
+  {l: 'Pivot forward (m)', p: 'rot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: 'Moves the pivot ahead (- = behind). Body pivots: along the body; fixed ones: along the start forward. Type any value'},
+  {l: 'Pivot sideways (m)', p: 'rot_side', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: '+ = toward Side'},
+  {l: 'Pivot up (m)', p: 'rot_up', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: 'Over the pivot point (e.g. 1 = a flip round a point above the head)'},
   {l: 'Turn (°)', p: 'yaw_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Round its up axis, on top of Faces. + = toward Side. 180 = turns its back, 720 = two spins. Type any value'},
   {l: 'Flip (°)', p: 'pitch_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Head over heels about its body centre. + = front flip (head goes forward), - = backflip. 360 = one full flip'},
   {l: 'Roll (°)', p: 'roll_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Cartwheel / barrel roll about its body centre. + = head goes toward Side. The turn of every rotate step adds up and is kept until the action ends (then it eases back upright)'},
-  {l: 'Up (m)', p: 'up', t: 'rng', min: -15, max: 15, step: 0.1, show: v => ['dash', 'jump', 'blink', 'orbit', 'rotate'].indexOf(v.kind) >= 0, h: 'Height change (- = down). Orbit: rises by this while it turns (spiral). Fall always ends on the ground'},
+  {l: 'Up (m)', p: 'up', t: 'rng', min: -15, max: 15, step: 0.1, show: v => ['dash', 'jump', 'blink', 'orbit', 'rotate'].indexOf(v.kind) >= 0 && !(v.kind === 'rotate' && v.alongside), h: 'Height change (- = down). Orbit: rises by this while it turns (spiral). Fall always ends on the ground'},
   {l: 'Turns (°)', p: 'deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'orbit', h: '+ = toward Side. 360 = a full circle'},
   {l: 'Pivot at', p: 'pivot_from', t: 'sel', o: [['self', 'where it is when the step begins'], ['start', 'where it stood at the action start'], ['target', 'the target (locked at the start)']], show: v => v.kind === 'orbit'},
   {l: 'Pivot forward (m)', p: 'pivot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit', h: 'Pivot offset from "Pivot at" along the forward. Distance to the fighter = the orbit radius'},
@@ -1340,7 +1346,7 @@ const STEP_SPEC = [
   {l: 'Repeat', p: 'repeat', t: 'num', step: 1, min: 1, s: true, h: 'Runs this step this many times in a row (e.g. 3 dashes)'},
   {l: 'Alternate side', p: 'alt_side', t: 'chk', show: v => +v.repeat > 1, h: 'Every other repeat goes to the other side (zigzag)'},
   {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => ['blink', 'wait'].indexOf(v.kind) < 0, h: 'Default: jump = out (slows at the top), fall = in (speeds up like gravity), others = inout'},
-  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall', 'rotate'].indexOf(v.kind) >= 0, h: 'Arcs up on the way (a backflip / hop)'},
+  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall', 'rotate'].indexOf(v.kind) >= 0 && !(v.kind === 'rotate' && v.alongside), h: 'Arcs up on the way (a backflip / hop)'},
   {l: 'Directions from', p: 'dir_from', t: 'sel', o: [['forward', 'the start forward'], ['last', 'the way the last step went']], h: 'The way the last step went: chained dashes keep turning off each other'},
   {l: 'Turn after (°)', p: 'turn', t: 'rng', min: -180, max: 180, show: v => v.dir_from === 'last', h: 'Turns the heading after this step (toward Side) for the next "last step" one'},
   {l: 'Angle wobble (°)', p: 'jitter_deg', t: 'rng', min: 0, max: 90, h: 'Random turn of this step each run (seeded per action start: never twice alike)'},
@@ -1406,7 +1412,7 @@ function buildSteps() {
     const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
     const lab = document.createElement('label'); lab.style.flex = '1';
     const rd = c.kind === 'rotate' ? [['turn', c.yaw_deg], ['flip', c.pitch_deg], ['roll', c.roll_deg]].filter(x => +x[1]).map(x => x[0] + ' ' + x[1] + '°').join(' ') : '';
-    lab.textContent = (i + 1) + '. ' + c.kind + (rd ? ' ' + rd : '') + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
+    lab.textContent = (i + 1) + '. ' + c.kind + (rd ? ' ' + rd : '') + (c.kind === 'rotate' ? (c.alongside ? ' (alongside)' : '') + (c.rot_pivot !== 'centre' ? ' about ' + c.rot_pivot : '') : '') + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
     const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
       b.onclick = () => { pushUndo(); f(mvObj().steps); changed(true); }; return b; };
     hd.append(on, lab,
@@ -1647,7 +1653,7 @@ function plan() {
   S.plan = mv && mv.enabled ? FX3D.movePlan(mv, figFeet(), dummyFeet(), t.frames, t.fms, () => 0.3) : null;
   return S.plan;
 }
-const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _piv = new THREE.Vector3(), _rot = {};
+const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _piv = new THREE.Vector3(), _pivL = new THREE.Vector3(), _pivE = new THREE.Euler(0, 0, 0, 'YXZ'), _rot = {};
 let lastFace = 0, lastBase = 0;
 function stepSim(k, fast) {   // tick k of the action (0 = its first)
   const B = S.fighter, Dm = S.dummy, ms = k * TICK, dur = actDur(S.act), P = plan(), T = dummyFeet();
@@ -1661,8 +1667,9 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
   lastFace = face;
   B.root.position.copy(feet); B.root.rotation.order = 'YXZ'; B.root.rotation.set(0, face, 0);
   const R = P && P.rot ? P.rot(Math.min(ms, P.total), _rot) : null;   // rotate steps: yaw on top of the facing, flip / cartwheel about the body centre
-  if (R) { B.root.rotation.set(R.pitch, face + R.yaw, R.roll); face += R.yaw;
-    _piv.set(0, 0.9, 0).applyEuler(B.root.rotation); B.root.position.set(feet.x - _piv.x, feet.y + 0.9 - _piv.y, feet.z - _piv.z); }
+  if (R) { B.root.rotation.set(R.pitch, face + R.yaw, R.roll);   // body pivot (centre / feet + offsets) stays still; fixed pivots are already in feet
+    _piv.set(R.lx, R.ly, R.lz).applyEuler(B.root.rotation); _pivL.set(R.lx, R.ly, R.lz).applyEuler(_pivE.set(R.pitch - R.bpitch, face + R.yaw - R.byaw, R.roll - R.broll, 'YXZ'));
+    B.root.position.set(feet.x + _pivL.x - _piv.x, feet.y + _pivL.y - _piv.y, feet.z + _pivL.z - _piv.z); face += R.yaw; }
   pose(B, S.act, Math.min(ms, dur), dur);   // past the action's end: hold its last pose (never idle)
   Dm.root.position.copy(T); Dm.root.rotation.y = Math.atan2(feet.x - T.x, feet.z - T.z); pose(Dm, 'idle', ms, 0);
   if (!fast || k === S.k) { /* keep */ }

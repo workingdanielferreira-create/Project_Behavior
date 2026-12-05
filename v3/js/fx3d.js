@@ -113,9 +113,11 @@ const MOVE_PATHS = ['none', 'line', 'leap', 'arc', 'zigzag', 'flank', 'hit_retre
 const MOVE_FRAMES = ['target', 'self'];
 const STEP_KINDS = ['dash', 'jump', 'fall', 'orbit', 'blink', 'wait', 'rotate'];
 const STEP_DEFAULTS = {kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200, start_ms: -1, delay_ms: 0, repeat: 1, alt_side: false, ease: 'inout',
-  arc_m: 0, deg: 360, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, pivot_from: 'self', pivot_fwd: 1.5, pivot_side: 0, pivot_up: 0, turn: 0, jitter_deg: 0, jitter_m: 0, dir_from: 'forward'};
+  arc_m: 0, deg: 360, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, alongside: false, rot_pivot: 'centre', rot_fwd: 0, rot_side: 0, rot_up: 0, pivot_from: 'self', pivot_fwd: 1.5, pivot_side: 0, pivot_up: 0, turn: 0, jitter_deg: 0, jitter_m: 0, dir_from: 'forward'};
 const STEP_PIVOTS = ['self', 'start', 'target'];   // orbit centre: the fighter's spot when the step begins / the action's start spot / the target
-const STEP_DIRS = ['forward', 'last'];             // offsets along the locked forward / along the way the last step went
+const STEP_DIRS = ['forward', 'last'];
+const ROT_PIVOTS = ['centre', 'feet', 'step', 'start'];   // rotate pivot: body centre / feet (move with the body), where it is when the step starts / the action's start spot (fixed: the body swings round them)
+const ROT_C = 0.9;   // body centre height (m)             // offsets along the locked forward / along the way the last step went
 function stepCfg(s) { const c = {}; s = s || {}; for (const k in STEP_DEFAULTS) c[k] = s[k] === undefined ? STEP_DEFAULTS[k] : s[k]; return c; }
 const START_MODES = ['stay', 'blink', 'dash', 'blade'];   // blade = blinks onto one of its own hop blades (bladehop3d.js)
 const MOVE_EASES = ['inout', 'linear', 'in', 'out'];
@@ -3201,7 +3203,13 @@ function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
               heels, + = forward flip) and roll_deg (cartwheel, + = head toward side) about its body centre over ms, while
               it also moves by fwd / side / up (arc_m hop). The turn adds up step after step and is kept until the action
               ends (then upright, normal facing). plan.rot(ms) = {yaw, pitch, roll} in radians: yaw added to three.js
-              rotation.y (on top of Faces), pitch = rotation.x, roll = rotation.z (order YXZ); null when no rotate step
+              rotation.y (on top of Faces), pitch = rotation.x, roll = rotation.z (order YXZ); null when no rotate step.
+              rot_pivot (2026-12-05): centre / feet = turns about that point of the body (moves with it: plan.rot also
+              gives lx / ly / lz = the body-local pivot and byaw / bpitch / broll = the turn of those steps, the
+              renderer keeps that point still); step = the spot it is at when the step starts (body-centre height),
+              start = the action's start spot: FIXED points, the body swings round them (plan.at bends the path from
+              then on, axes from the locked forward). rot_fwd / rot_side / rot_up = pivot offset (m). alongside = runs at
+              its start time ON TOP of the step chain (no cut, no wait, own offsets unused): turns while a dash goes on
    repeat runs a step n times (alt_side flips side every other one), jitter_deg / jitter_m = seeded wobble per run (a
    flame, never twice alike), dir_from 'last' = offsets along the way the previous step travelled (chains turn).
    start_ms (Daniel 2026-12-05) >= 0 = the step starts at that time on the action's clock (ms from the action's start,
@@ -3224,19 +3232,28 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   // build the segments
   const segs = [], blinks = [];
   let t = Math.max(startEnd, Math.max(0, num(c.from_frame, 0)) * frameMs), at0 = t, cur = P0.clone(), dF = F.clone(), dL = L.clone();
-  const R00 = {yaw: 0, pitch: 0, roll: 0}; let rot = R00, anyRot = false;
-  const rotLerp = (g, u, o) => { const v = easeU(g.ease, u); o = o || {}; for (const k in R00) o[k] = g.R0[k] + (g.R1[k] - g.R0[k]) * v; return o; };
+  const rots = [];   // rotate events {t0, t1, tc, ease, d {yaw, pitch, roll}, piv, lp (body pivot), C (fixed pivot), off}
+  const rotEv = (st, flip, t0, ms) => { const ev = {t0, t1: t0 + ms, ease: st.ease, piv: ROT_PIVOTS.indexOf(st.rot_pivot) >= 0 ? st.rot_pivot : 'centre',
+      d: {yaw: num(st.yaw_deg, 0) * flip * sgn * D, pitch: num(st.pitch_deg, 0) * D, roll: -num(st.roll_deg, 0) * flip * sgn * D},
+      off: [num(st.rot_fwd, 0), num(st.rot_side, 0) * flip, num(st.rot_up, 0)]};
+    if (ev.piv === 'centre' || ev.piv === 'feet') ev.lp = new THREE.Vector3(ev.off[1] * sgn, (ev.piv === 'centre' ? ROT_C : 0) + ev.off[2], ev.off[0]);
+    rots.push(ev); return ev; };
   (Array.isArray(c.steps) ? c.steps : []).forEach(raw => {
     if (!raw || raw.enabled === false) return;
     const st = stepCfg(raw), n = Math.max(1, Math.min(64, Math.round(num(st.repeat, 1))));
     const sAt = num(st.start_ms, -1);
+    if (st.kind === 'rotate' && st.alongside) {   // on top of the chain: its own clock, the chain's t is untouched
+      let ta = sAt >= 0 ? Math.max(startEnd, sAt) : t;
+      for (let r = 0; r < n; r++) { ta += Math.max(0, num(st.delay_ms, 0)); const ms = Math.max(16, num(st.ms, 200)); rotEv(st, st.alt_side && r % 2 ? -1 : 1, ta, ms); ta += ms; }
+      return;
+    }
     if (sAt >= 0) {   // own start time: cut whatever is still running then
       t = Math.max(startEnd, sAt);
-      while (segs.length && segs[segs.length - 1].t0 >= t) segs.pop();
+      while (segs.length && segs[segs.length - 1].t0 >= t) { const x = segs.pop(); if (x.rv) x.rv.dead = true; }
       while (blinks.length && blinks[blinks.length - 1] >= t) blinks.pop();
       const g = segs[segs.length - 1];
-      if (g && (g.tc === undefined ? g.t1 : g.tc) > t) { const u = (t - g.t0) / Math.max(1e-6, g.t1 - g.t0); g.tc = t; g.Bc = seg(g, u, new THREE.Vector3()); g.Rc = rotLerp(g, u); }
-      cur = g ? (g.Bc || g.B).clone() : P0.clone(); rot = g ? (g.Rc || g.R1) : R00;
+      if (g && (g.tc === undefined ? g.t1 : g.tc) > t) { g.tc = t; g.Bc = seg(g, (t - g.t0) / Math.max(1e-6, g.t1 - g.t0), new THREE.Vector3()); if (g.rv) g.rv.tc = t; }
+      cur = g ? (g.Bc || g.B).clone() : P0.clone();
     }
     for (let r = 0; r < n; r++) {
       t += Math.max(0, num(st.delay_ms, 0));
@@ -3247,9 +3264,8 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
       const flip = st.alt_side && r % 2 ? -1 : 1;
       const f = num(st.fwd, 0) + jm * (R() * 2 - 1), l = num(st.side, 0) * flip + jm * (R() * 2 - 1), u = num(st.up, 0) + jm * 0.5 * (R() * 2 - 1);
       const ms = st.kind === 'blink' ? 0 : Math.max(16, num(st.ms, 200));
-      const g = {kind: st.kind, t0: t, t1: t + ms, A: cur.clone(), ease: st.ease, arc: num(st.arc_m, 0), R0: rot, R1: rot};
-      if (st.kind === 'rotate') { anyRot = true;
-        g.R1 = {yaw: rot.yaw + num(st.yaw_deg, 0) * flip * sgn * D, pitch: rot.pitch + num(st.pitch_deg, 0) * D, roll: rot.roll - num(st.roll_deg, 0) * flip * sgn * D}; }
+      const g = {kind: st.kind, t0: t, t1: t + ms, A: cur.clone(), ease: st.ease, arc: num(st.arc_m, 0)};
+      if (st.kind === 'rotate') g.rv = rotEv(st, flip, t, ms);
       if (st.kind === 'wait') g.B = cur.clone();
       else if (st.kind === 'fall') { g.B = off(cur, f, l, 0, eF, eL); g.B.y = 0; g.ease = raw.ease === undefined ? 'in' : st.ease; }
       else if (st.kind === 'jump') { g.B = off(cur, f, l, raw.up === undefined ? 3 : u, eF, eL); g.ease = raw.ease === undefined ? 'out' : st.ease; }
@@ -3267,23 +3283,23 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
       const mx = g.B.x - g.A.x, mz = g.B.z - g.A.z, ml = Math.hypot(mx, mz);
       if (ml > 1e-3 && st.kind !== 'orbit') { dF.set(mx / ml, 0, mz / ml); dL.set(dF.z * sgn, 0, -dF.x * sgn); }
       const tr = num(st.turn, 0) * D; if (tr) { const a = dF.clone(); dF.set(a.x * Math.cos(tr) + dL.x * Math.sin(tr), 0, a.z * Math.cos(tr) + dL.z * Math.sin(tr)); dL.set(dF.z * sgn, 0, -dF.x * sgn); }
-      segs.push(g); cur = g.B.clone(); rot = g.R1;
+      segs.push(g); cur = g.B.clone();
     }
   });
   // fit into from_frame .. to_frame
   const w1 = (num(c.to_frame, -1) < 0 ? frames : Math.min(frames, num(c.to_frame, frames))) * frameMs;
   if (c.steps_fit && segs.length && t > at0 && w1 > at0) {
     const k = (w1 - at0) / (t - at0), m = x => at0 + (x - at0) * k;
-    segs.forEach(g => { g.t0 = m(g.t0); g.t1 = m(g.t1); if (g.tc !== undefined) g.tc = m(g.tc); }); for (let i = 0; i < blinks.length; i++) blinks[i] = m(blinks[i]); t = w1;
+    segs.concat(rots).forEach(g => { g.t0 = m(g.t0); g.t1 = m(g.t1); if (g.tc !== undefined) g.tc = m(g.tc); }); for (let i = 0; i < blinks.length; i++) blinks[i] = m(blinks[i]); t = w1;
   }
-  const E = cur.clone(), stepsEnd = t;
+  const stepsEnd = rots.reduce((m, e) => e.dead ? m : Math.max(m, e.tc === undefined ? e.t1 : e.tc), t);
   function seg(g, u, out) {
     if (g.kind === 'orbit') return orbitAt(g, easeU(g.ease, u), out);
     const v = easeU(g.ease, u); out.copy(g.A).lerp(g.B, v);
     if (g.arc) out.y += g.arc * 4 * v * (1 - v);
     return out;
   }
-  function at(ms, out) {
+  function baseAt(ms, out) {   // the step chain alone
     out = out || new THREE.Vector3();
     if (ms < startEnd) return out.copy(S).lerp(P0, easeU('out', ms / startEnd));
     let p = P0;
@@ -3293,16 +3309,33 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
       p = g.Bc || g.B; }
     return out.copy(p);
   }
-  function rotAt(ms, out) {   // the body's rotate-step turn at ms (held after its step, kept to the action's end)
-    out = out || {}; let R = R00;
-    for (let i = 0; i < segs.length; i++) { const g = segs[i];
-      if (ms < g.t0) break;
-      if (ms < (g.tc === undefined ? g.t1 : g.tc)) return rotLerp(g, (ms - g.t0) / (g.t1 - g.t0), out);
-      R = g.Rc || g.R1; }
-    for (const k in R00) out[k] = R[k]; return out;
+  // rotate events: progress (eased, held after the end / cut), live ones in start order
+  const RV = rots.filter(e => !e.dead).sort((a, b) => a.t0 - b.t0);
+  const evU = (e, ms) => ms < e.t0 ? -1 : easeU(e.ease, (Math.min(ms, e.tc === undefined ? e.t1 : e.tc) - e.t0) / Math.max(1e-6, e.t1 - e.t0));
+  // the locked forward frame (local +Z = F, +X = Y x F, +Y up) for the fixed-pivot swings
+  const qB = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(F.z, 0, -F.x), new THREE.Vector3(0, 1, 0), F)), qBi = qB.clone().invert();
+  const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+  RV.forEach(e => { if (e.lp) return;   // fixed pivots: where it is (body centre) when the step starts / the action's start spot, + offsets
+    const b = e.piv === 'start' ? S.clone() : baseAt(e.t0); e.C = off(b, e.off[0], e.off[1], ROT_C + e.off[2], F, L); });
+  const swings = RV.filter(e => e.C).reverse();   // newest first: each is set in the frame of the ones before it
+  function at(ms, out) {
+    out = baseAt(ms, out);
+    for (let i = 0; i < swings.length; i++) { const e = swings[i], u = evU(e, ms); if (u <= 0) continue;
+      _q.setFromEuler(_e.set(e.d.pitch * u, e.d.yaw * u, e.d.roll * u, 'YXZ')).premultiply(qB).multiply(qBi);
+      out.sub(e.C).applyQuaternion(_q).add(e.C); }
+    return out;
   }
+  function rotAt(ms, out) {   // the body's turn at ms (held after each step, kept to the action's end)
+    out = out || {}; out.yaw = out.pitch = out.roll = out.byaw = out.bpitch = out.broll = 0; let lp = null;
+    for (let i = 0; i < RV.length; i++) { const e = RV[i], u = evU(e, ms); if (u < 0) break;
+      out.yaw += e.d.yaw * u; out.pitch += e.d.pitch * u; out.roll += e.d.roll * u;
+      if (e.lp) { out.byaw += e.d.yaw * u; out.bpitch += e.d.pitch * u; out.broll += e.d.roll * u; lp = e.lp; } }
+    out.lx = lp ? lp.x : 0; out.ly = lp ? lp.y : ROT_C; out.lz = lp ? lp.z : 0;
+    return out;
+  }
+  const E = at(Math.max(total, stepsEnd) + 1);   // where it ends (swings included)
   function samples(n) { const pts = []; n = n || 48; const end = Math.max(total, stepsEnd); for (let i = 0; i <= n; i++) pts.push(at(end * i / n)); return pts; }
-  return {at, rot: anyRot ? rotAt : null, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, sgn, self: true,
+  return {at, rot: RV.length ? rotAt : null, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, sgn, self: true,
     fwdYaw: Math.atan2(F.z, F.x), blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
 }
 function orbitAt(g, v, out) {
@@ -3358,7 +3391,7 @@ function boundPlan(P, fallbackYaw) {
   return P;
 }
 
-G.FX3D = {boundOn, boundPlan, MOVE_FRAMES, STEP_KINDS, STEP_DEFAULTS, STEP_PIVOTS, STEP_DIRS, stepCfg, selfPlan, hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
+G.FX3D = {boundOn, boundPlan, MOVE_FRAMES, STEP_KINDS, ROT_PIVOTS, STEP_DEFAULTS, STEP_PIVOTS, STEP_DIRS, stepCfg, selfPlan, hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
   PART_KEYS, PART_COLORS, PART_INKS, partsOf, extrasOf, partCfg,
   strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, SWING_DEFAULTS, SWING_HANDS, SWING_KB, swingCfg, SWING_COPY_DEFAULTS, swingCopyCfg, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
 })(window);
