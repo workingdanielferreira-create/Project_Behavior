@@ -115,6 +115,8 @@ Settings and teams are saved between sessions.
 | `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the game's shot poses (`gameShot`, `cinePose`, `evPose`) so the studio previews the same shots |
 | `cinecam.js` | **cinematic camera** (director, event + destruction shots, spring rig, composed framing) + **clear sight lines** (move round obstacles, dither fade, X-ray) |
 | `anim.js` | **animations**: pose, swing, lean, legs, recoil, flashes, shadows |
+| `groundcheck.js` | ground check maths (feet vs the ground, 4 states), shared with Rig Forge 3D + FX Studio 3D |
+| `groundsense.js` | each fighter's ground state `f.gnd` / `groundState(f)`, Settings > Ground check ring + log |
 | `hud.js` | HUD, callouts, command bar, damage numbers, feel panel |
 | `movedesc.js` | character select: a fighter's moves (groups, damage, cooldown / trigger text, auto description) |
 | `moveicons.js` | character select: move icon glyphs (SVG) |
@@ -547,6 +549,37 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
 
 Saving re-writes the file with three.js's exporter: the body comes back as one mesh per material and the file
 is bigger (about 1.5 MB for ronin_copy); Blender opens it the same (72 bones, 7 clips).
+
+## Safe saves + ground check (Daniel 2026-12-05)
+
+**Safe saves.** Rig Forge 3D and FX Studio 3D both write `characters/<name>/<name>.fxkit.json` (Rig Forge 3D also
+`character.json`). Each used to read the file once, when the character was opened, and write its whole copy back on
+Save, so a Rig Forge 3D save made after FX Studio 3D work threw that work away. Now every save (`js/fxsafe.js`, `PBSafe`):
+- reads the file as it is on disk right now and merges three ways (what the tool opened / what it holds now / the disk):
+  what only one tool changed is kept; a value both changed keeps this save's value and the status line names it;
+  effects merge one by one by `id`;
+- first copies the file on disk to `characters/<name>/_backups/<file>.<yyyymmdd-hhmmss-ms>.json` (Rig Forge 3D also
+  the `.glb`); the newest 30 per file are kept. `_backups/` is gitignored and never uploaded (`upload_game.py`) or packed;
+- FX Studio 3D brings the other tool's changes into its open copy (undo / redo steps too).
+To get an older version back: copy it out of `_backups`, rename it to `<name>.fxkit.json` (or `<name>.glb`).
+
+**Ground check** (`js/groundcheck.js`, shared): the lowest point of the FEET (skinned foot / toe vertices as drawn)
+against the ground under them. States: **on the ground** (within 3 cm, green), **in the air** on purpose (blue),
+**standing on nothing** (feet up while the fighter should stand, red), **sunk** (more than 5 cm below, amber). Flags only.
+- Rig Forge 3D: a Ground strip under the scrub bar (every frame of the action, model placement included; click = go
+  there) + a readout for the frame shown and in the HUD. In the air is allowed for jump / fall / air / attack_air /
+  fly_ / knockdown clips. **All frame grounded** is the fix.
+- FX Studio 3D: the same strip per tick of the action as the preview places the body (movement, rotate steps, the
+  Fighter panel). Allowed in the air: the action's movement lifts or flips it, Can fly, the clip names above. The
+  readout names what it sees: the Fighter panel's Height (preview only) or Rig Forge 3D's placement Height.
+- Game (`js/groundsense.js`): every other frame per .glb fighter, `f.gnd` = {state, gap m, hole m, air, clip};
+  `groundState(f)`, `standingOnNothing(f)`, `groundGap(f)`; in the air is allowed when the sim says it is off the
+  ground (gravity.js `onGround`) or it can fly. The ground is the terrain minus any crater / trench dug there
+  (`world.holeAt`, `planetHole`): the walk height ignores holes, so a fighter over one stands on nothing. Settings >
+  Display > **Ground check** (off by default): a ring under each fighter's feet in the state colour + a line from the
+  feet to the ground; each new standing-on-nothing / sunk case is logged to the console (F12) and `GROUND_LOG`.
+- Rig Forge 3D's **Model placement** (size / height / facing) was only shown in Rig Forge 3D. FX Studio 3D and the
+  game (`glbBuild`) now place the body the same way, so a body set lower or higher there looks the same everywhere.
 
 ## Real characters
 

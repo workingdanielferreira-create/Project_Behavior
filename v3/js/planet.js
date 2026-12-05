@@ -24,6 +24,8 @@ const bendP=v=>PLANET?World3D.bendV(v):v;          // a flat scene point -> wher
 const terrM=(x,z)=>PLANET&&world&&world.terrOn?world.hFlat(x,z):0;   // scene units -> ground height (m)
 const terrPx=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y))/K:0;   // sim px -> ground height (px)
 terrHook=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y)):0;
+// dug depth (m) of a crater / trench at a flat scene spot (x, z) (world3d.js holeAt; groundsense.js)
+const planetHole=(x,z)=>PLANET&&world?world.holeAt(x,z):0;
 // the inverse: a drawn (bent) point -> the flat scene point that bends onto it (camera framing in drawn space)
 function unbendP(q){const B=World3D.BEND;if(!PLANET||!(B.w>0))return q.clone();const R=B.w,cx=q.x-B.x,cy=q.y+R,cz=q.z-B.z,r=Math.hypot(cx,cy,cz)||1e-6;
   const th=Math.acos(Math.max(-1,Math.min(1,cy/r))),h=Math.hypot(cx,cz);

@@ -56,6 +56,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .timeline { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .tl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tl-row .grow { flex: 1; min-width: 120px; }
+.gnd { height: 12px; min-width: 60px; border-radius: 3px; background: var(--bg); border: 1px solid var(--line); cursor: pointer; }
+#gndOut { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 #frameOut { font-family: var(--mono); font-size: 12px; color: var(--muted); min-width: 190px; }
 .bars { position: relative; border: 1px solid var(--line); border-radius: 6px; min-height: 22px; }
 .bars .b { position: absolute; height: 16px; border-radius: 4px; background: var(--accent-soft); border: 1px solid var(--accent);
@@ -176,6 +178,11 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
         <span id="frameOut">—</span>
         <label class="note"><input id="loop" type="checkbox" checked> loop</label>
         <select id="speed" aria-label="Speed"><option value="1">100%</option><option value="0.5">50%</option><option value="0.25">25%</option><option value="0.1">10%</option></select>
+      </div>
+      <div class="tl-row" title="Ground check: every tick of this action, the lowest point of the feet against the floor. Green = on the ground, blue = in the air where that is allowed (its movement lifts it, flight, jump / fall / air actions), red = standing on nothing (floating in a grounded action), amber = sunk into the floor. Click to go there.">
+        <span class="note">Ground</span>
+        <canvas id="gndStrip" class="grow gnd" aria-label="Ground contact per tick (click to go there)"></canvas>
+        <output id="gndOut">—</output>
       </div>
       <div class="bars" id="bars"></div>
     </div>
@@ -335,6 +342,8 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/retarget.js"></script>
+<script src="../js/fxsafe.js"></script>   <!-- safe saves: merge with the file on disk + _backups (shared with Rig Forge 3D) -->
+<script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with Rig Forge 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
 <!-- FX Studio's own 2D FX runtime, loaded unchanged (as in the game) -->
 <script src="../../tools/fx/studio/fxkit.js"></script>
@@ -434,6 +443,10 @@ async function makeBody(ownGltf, col, melee, weapons) {
   const root = new THREE.Group(); const model = sceneB; root.add(model); scene.add(root);
   model.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(model); const h = Math.max(0.5, box.max.y - box.min.y);
   model.scale.setScalar(1.8 / h);
+  // Rig Forge 3D "Model placement" (size / height / facing): was shown only in Rig Forge 3D, so a body set lower there
+  // stood in the air here and in the game (Daniel 2026-12-05). Placed the same way now (glbody.js glbBuild does too).
+  const pl = ownGltf && ownGltf.scene.userData && ownGltf.scene.userData.pb_rig3d && ownGltf.scene.userData.pb_rig3d.placement;
+  if (pl) { model.scale.multiplyScalar(+pl.scale || 1); model.position.y = +pl.height || 0; model.rotation.y = (+pl.yaw || 0) * Math.PI / 180; }
   const mat = new THREE.MeshToonMaterial({color: col, gradientMap: grad, skinning: true});
   const blade = new THREE.MeshToonMaterial({color: 0xe8f4ff, gradientMap: grad, skinning: true, emissive: new THREE.Color(0x223044)});
   const inkM = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide, skinning: true});
@@ -531,12 +544,13 @@ async function openChar(i) {
   const c = S.chars[i]; if (!c) return;
   status('Opening ' + c.name + '…');
   try {
-    const F = JSON.parse(await readEntry(c, c.fx));
+    const fxText = await readEntry(c, c.fx), F = JSON.parse(fxText);
     let CH = null; if (c.ch) try { CH = JSON.parse(await readEntry(c, 'character.json')); } catch (e) {}
     await bodyBuffer();
     let own = null; if (c.glb) try { own = await parseGlb(await readEntryBuf(c, c.glb)); } catch (e) { console.error(e); }
     clearScene();
     const fromClip = clipOnlyActs(F, own);   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
+    S.base = JSON.parse(fxText);   // the file as opened: PBSafe's merge base (js/fxsafe.js)
     S.F = F; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip;
     const pal = (CH && CH.palette) || {}, melee = !(CH && CH.predicates && CH.predicates.uses_melee === false);
     const meta = own && own.scene.userData && own.scene.userData.pb_body || {}, rig = own && own.scene.userData && own.scene.userData.pb_rig3d || {};
@@ -578,8 +592,16 @@ async function save() {
   if (!S.F) return;
   const txt = JSON.stringify(S.F, null, 1) + '\n';
   try {
-    if (S.entry && S.entry.h) { const h = await S.entry.h.getFileHandle(S.fxFile, {create: true}); const w = await h.createWritable(); await w.write(txt); await w.close();
-      S.dirty = false; syncUndo(); status('Saved ' + S.name + '/' + S.fxFile + '. Run V3 (run_v3.bat repacks the characters) to fight with it.'); }
+    if (S.entry && S.entry.h) {
+      /* never the whole stale copy (Daniel 2026-12-05): merged with what Rig Forge 3D (or another tab) saved since this
+         character was opened; the old file kept in _backups (js/fxsafe.js) */
+      const r = await PBSafe.saveJson(S.entry.h, S.fxFile, S.base, S.F);
+      if (r.outside) {   // bring the other tool's changes in here too, undo / redo steps included (they keep their own edits)
+        const re = js => { try { return JSON.stringify(PBSafe.merge3(S.base, JSON.parse(js), r.theirs)); } catch (e) { return js; } };
+        S.undo = S.undo.map(re); S.redo = S.redo.map(re); restore(JSON.stringify(r.merged));
+      }
+      S.base = PBSafe.clone(r.merged);
+      S.dirty = false; syncUndo(); status('Saved ' + S.name + '/' + S.fxFile + '.' + PBSafe.note(r, S.fxFile) + ' Run V3 (run_v3.bat repacks the characters) to fight with it.'); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = S.fxFile; a.click();
       S.dirty = false; syncUndo(); status('Downloaded ' + S.fxFile + ' — put it in characters/' + S.name + '/.'); }
   } catch (e) { status('Could not save: ' + e.message, true); }
@@ -1659,8 +1681,9 @@ function plan() {
 }
 const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _piv = new THREE.Vector3(), _pivL = new THREE.Vector3(), _pivE = new THREE.Euler(0, 0, 0, 'YXZ'), _rot = {};
 let lastFace = 0, lastBase = 0;
-function stepSim(k, fast) {   // tick k of the action (0 = its first)
-  const B = S.fighter, Dm = S.dummy, ms = k * TICK, dur = actDur(S.act), P = plan(), T = dummyFeet();
+/* the fighter's body at tick k: stand spot, facing, movement rotation, pose (stepSim + the ground scan) */
+function placeFighter(k) {
+  const B = S.fighter, ms = k * TICK, dur = actDur(S.act), P = plan(), T = dummyFeet();
   const feet = P ? P.at(Math.min(ms, P.total)) : figFeet();
   // facing
   let face;
@@ -1675,6 +1698,11 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
     _piv.set(R.lx, R.ly, R.lz).applyEuler(B.root.rotation); _pivL.set(R.lx, R.ly, R.lz).applyEuler(_pivE.set(R.pitch - R.bpitch, face + R.yaw - R.byaw, R.roll - R.broll, 'YXZ'));
     B.root.position.set(feet.x + _pivL.x - _piv.x, feet.y + _pivL.y - _piv.y, feet.z + _pivL.z - _piv.z); face += R.yaw; }
   pose(B, S.act, Math.min(ms, dur), dur);   // past the action's end: hold its last pose (never idle)
+  return {feet, face, R, P};
+}
+function stepSim(k, fast) {   // tick k of the action (0 = its first)
+  const B = S.fighter, Dm = S.dummy, ms = k * TICK, dur = actDur(S.act), T = dummyFeet();
+  const {feet, face} = placeFighter(k);
   Dm.root.position.copy(T); Dm.root.rotation.y = Math.atan2(feet.x - T.x, feet.z - T.z); pose(Dm, 'idle', ms, 0);
   if (!fast || k === S.k) { /* keep */ }
   const t = timing(S.act);
@@ -1693,6 +1721,44 @@ function simTo(k) {
   S.fast = false; S.k = k;
 }
 function seek(k) { setPlaying(false); simTo(Math.max(0, Math.min(k, Math.ceil(totalMs() / TICK)))); }
+/* ---------------------------------------------------------------- ground check (Daniel 2026-12-05, js/groundcheck.js)
+   "In Rig Forge his feet are on the ground, in FX Studio he ends up standing in the air for no reason." Every tick of
+   the action, the body is placed and posed exactly as the preview does it (placeFighter) and the lowest point of its
+   feet is measured against the floor (y = 0). In the air is allowed while the action's movement lifts or flips it,
+   for flight characters and for jump / fall / air actions; anything else off the floor = standing on nothing. The
+   readout names the cause it can see: the Fighter panel's Height (preview only) or Rig Forge 3D's placement Height. */
+const GND = {sm: null, B: null, sig: '', due: 0, list: null, k: ''};
+function gndScan() {
+  const B = S.fighter; if (!B || !S.F || !S.act) { GND.list = null; return; }
+  if (GND.B !== B) { GND.B = B; GND.sm = GroundCheck.sampler(B.model); }
+  const keepF = lastFace, keepB = lastBase, n = Math.ceil(totalMs() / TICK), list = [], fly = !!(S.F.flight && S.F.flight.enabled), byName = GroundCheck.airName(S.act);
+  for (let k = 0; k <= n; k++) {
+    const r = placeFighter(k), gap = GND.sm.low().y, lift = r.P ? r.feet.y - FIG.h : 0, flip = r.R && Math.abs(r.R.pitch) + Math.abs(r.R.roll) > 0.05;
+    list.push({gap, state: GroundCheck.classify(gap, byName || fly || lift > GroundCheck.TOL || !!flip), lift});
+  }
+  lastFace = keepF; lastBase = keepB; GND.list = list;
+  const k0 = S.k; S.simK = -1; simTo(k0);   // the preview back where it was
+}
+function gndTick() {
+  if (!S.fighter || S.measuring) return;
+  const pl = S.own && S.own.scene.userData && S.own.scene.userData.pb_rig3d && S.own.scene.userData.pb_rig3d.placement;
+  const sig = S.name + '|' + S.act + '|' + JSON.stringify((S.F.timing || {})[S.act] || null) + '|' + JSON.stringify((aset(S.act) || {}).move3d || null) + '|' + JSON.stringify(FIG) + '|' + JSON.stringify(DUM) + '|' + !!(S.F.flight && S.F.flight.enabled), now = performance.now();
+  if (sig !== GND.sig) { GND.sig = sig; GND.due = now + 300; }
+  if (GND.due && now >= GND.due && !tc.dragging) { GND.due = 0; gndScan(); }
+  const L = GND.list, g = L && L[Math.min(L.length - 1, S.k)], cv = $('gndStrip'), o = $('gndOut');
+  const rep = L ? GroundCheck.report(L, 'tick') : '', key = (g ? g.state + Math.round(g.gap * 100) : '') + '|' + rep + '|' + S.k + '|' + (L ? L.length : 0) + '|' + cv.clientWidth + '|' + FIG.h;
+  if (key === GND.k) return; GND.k = key;
+  const t = timing(S.act), fr = Math.min(t.frames - 1, Math.floor(S.k * TICK / t.fms));
+  o.textContent = (FIG.h > GroundCheck.TOL ? 'Fighter panel Height lifts the preview ' + FIG.h.toFixed(2) + ' m · ' : '') +
+    (g ? 'frame ' + fr + ': ' + GroundCheck.STATES[g.state].label + (g.state === 'ground' ? '' : ' (' + (g.gap >= 0 ? '+' : '') + Math.round(g.gap * 100) + ' cm)') : '—');
+  o.style.color = g && g.state !== 'ground' ? GroundCheck.STATES[g.state].col : '';
+  const why = [];
+  if (FIG.h > GroundCheck.TOL) why.push('the Fighter panel\'s Height (' + FIG.h.toFixed(2) + ' m) lifts the preview: preview only, the game stands on the ground (Back to the centre resets it)');
+  if (pl && Math.abs(+pl.height || 0) > 0.001) why.push('Rig Forge 3D model placement Height ' + (+pl.height).toFixed(3) + ' m is used (as in Rig Forge 3D and the game)');
+  o.title = S.act + ': ' + (rep || 'the feet are on the ground (or in the air where that is allowed) on every tick') + (why.length ? '. ' + why.join('. ') : '') + '.';
+  GroundCheck.paintStrip(cv, L, Math.min(L ? L.length - 1 : 0, S.k));
+}
+$('gndStrip').onclick = function (e) { if (!GND.list) return; const r = this.getBoundingClientRect(); seek(Math.floor((e.clientX - r.left) / r.width * GND.list.length)); };
 // knockback angle preview: an arrow out of the dummy along the hit's push (fx3d.js kbDir), shown ~0.8 s
 const kbArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1.6, 0xffc857, 0.35, 0.22); kbArrow.visible = false; scene.add(kbArrow);
 // a held beam / rapid re-hit: the same instance again within 500 ms = steady rumble only (game: fxlive.js fxRepeat)
@@ -2009,6 +2075,7 @@ function frame(now) {
       $('hud').innerHTML = '<b>' + esc(S.name) + '</b> · ' + esc(S.act) + '<br>live FX ' + S.runner.liveCount() + ' · hits on dummy ' + S.hits.length + ' · damage ' + (Math.round(S.dmg * 10) / 10);
       $('hitOut').textContent = S.hits.length ? S.hits.length + ' hit' + (S.hits.length > 1 ? 's' : '') + ', ' + Math.round(S.dmg * 10) / 10 + ' damage this play (' + [...new Set(S.hits.map(h => h.name))].slice(0, 4).join(', ') + ')' : 'No hit yet this play. Move the dummy or the FX start spot if it should be hit.';
     }
+    gndTick();   // ground check strip + readout (Daniel 2026-12-05)
   } catch (err) { console.error(err); status('Preview error: ' + err.message, true); }
   renderer.render(scene, cam);
 }

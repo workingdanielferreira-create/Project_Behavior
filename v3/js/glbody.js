@@ -28,13 +28,13 @@ function loadGlbBody(done){
   for(const folder in own)jobs.push([own[folder],folder,b=>{if(b)parsed[folder]=b;}]);
   let left=jobs.length;if(!left){done();return;}
   const finish=()=>{for(const folder in parsed){const o=parsed[folder];
-      if(o.mesh){o.anchors3d=(o.rig&&o.rig.anchors)||null;GLB_OWN[folder]=o;continue;}                   // old full .glb: its own body
+      if(o.mesh){o.anchors3d=(o.rig&&o.rig.anchors)||null;o.placement=(o.rig&&o.rig.placement)||null;GLB_OWN[folder]=o;continue;}                   // old full .glb: its own body
       if(!GLB_BODY)continue;
       let mine;try{mine=rtClips(o.list,o.scene,GLB_BODY.scene);}
       catch(err){console.error('PB3: retarget failed',folder,err);continue;}
       const clips={};for(const n in GLB_BODY.clips)if(!GLB_DROP.test(n))clips[n]=GLB_BODY.clips[n];
       Object.assign(clips,mine);
-      GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,
+      GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,placement:(o.rig&&o.rig.placement)||null,
         wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||'',
         stance:(o.meta&&o.meta.stance)||null,rise:(o.meta&&o.meta.rise)||null};}   // stance.js guard frames; rise = clips whose hips' lift is the fighter's altitude (glbPrepRM)   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
     if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
@@ -82,6 +82,8 @@ function glbClone(src){const out=src.clone(true);const bones={};out.traverse(o=>
     o.bind(new THREE.Skeleton(s.skeleton.bones.map(b=>bones[b.name]),s.skeleton.boneInverses.map(m=>m.clone())),s.bindMatrix.clone());});
   return out;}
 function glbBuild(k,g){const body=glbBodyOf(k);const model=glbClone(body.scene);const s=1.8/body.h;model.scale.setScalar(s);g.add(model);
+  // Rig Forge 3D "Model placement" (size / height / facing), as Rig Forge 3D and FX Studio 3D show it (Daniel 2026-12-05: it was preview-only)
+  const pl=body.placement;if(pl){model.scale.multiplyScalar(+pl.scale||1);model.position.y=+pl.height||0;model.rotation.y=(+pl.yaw||0)*Math.PI/180;}
   const mat=new THREE.MeshToonMaterial({color:k.col,gradientMap:grad,skinning:true});
   const blade=new THREE.MeshToonMaterial({color:0xe8f4ff,gradientMap:grad,skinning:true,emissive:new THREE.Color(0x223044)});
   const inkM=new THREE.MeshToonMaterial({color:0x05070d,side:THREE.BackSide,skinning:true});
