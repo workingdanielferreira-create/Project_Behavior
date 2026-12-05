@@ -1407,5 +1407,13 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
 - Checked headless: game Watch fight (both fighters on the ground; a crater under them -> standing on nothing, logged),
   placement Height 0.2 on hooded_blades -> +18.5 cm standing on nothing, Training, no page errors. Seen: ronin reads sunk
   on some frames (feet > 5 cm into the ground), not looked into.
+- FX Studio 3D feet in / out of the floor (Daniel: blademaster attack_normal "feet in the ground on frame 1, pushed up,
+  still in the ground at the end"; fine in Rig Forge 3D): fxstudio3d.html `stripRootMotion` flattened Hips.position
+  x / z in the clip's own numbers, i.e. assumed the hips' parent is Y-up. Blademaster's skeleton root is turned -90°
+  about X (Blender export: Z up), so it flattened the hips' HEIGHT and left the travel in. Now it does exactly what the
+  game does (glbody.js glbPrepRM): the hips' parent axes are converted to the body's, only the ground path is taken out
+  (`clip.userData.rm`), and `placeFighter` carries the body along it (= glbAnim root motion) while no move3d drives it.
+  Checked: attack_normal / _2 / _3 feet now match Rig Forge 3D to the cm per frame; the body ends 1.3 / 5.4 / 1.6 m
+  forward, as in the game.
 - Next: Daniel's verdict; whether anything should auto-fix (e.g. snap the body down in the game, or a per-action
   "may float" setting).
