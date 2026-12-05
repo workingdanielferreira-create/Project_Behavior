@@ -11785,3 +11785,73 @@
     paint:rapid fx         avg   0.001 ms  worst    0.00 ms  x2
     paint:pewpew fx        avg   0.001 ms  worst    0.00 ms  x2
     paint:hooded_blades fx avg   0.001 ms  worst    0.00 ms  x2
+03:24:17  fps 0.0  ticks/s 0.0  catch-up calls 0/0  fx 0  [sniper:-, puff:-, rapid:-, pewpew:-, hooded_blades:-]  screen 1920x1200  ball on  planet on  wireframe off
+    PAINT                  avg 2970.447 ms  worst 2970.45 ms  x1
+    paint:hud              avg 2951.897 ms  worst 2951.90 ms  x1
+    paint:ground bent      avg  13.624 ms  worst   13.62 ms  x1
+    paint:ground drawn     avg   1.480 ms  worst    1.48 ms  x1
+    paint:air bent         avg   1.456 ms  worst    1.46 ms  x1
+    paint:objects          avg   1.051 ms  worst    1.05 ms  x1
+    paint:air drawn        avg   0.801 ms  worst    0.80 ms  x1
+    paint:sniper body      avg   0.135 ms  worst    0.24 ms  x3
+    paint:puff body        avg   0.069 ms  worst    0.16 ms  x3
+    paint:hooded_blades body avg   0.037 ms  worst    0.09 ms  x3
+    paint:rapid body       avg   0.036 ms  worst    0.08 ms  x3
+    paint:pillars          avg   0.043 ms  worst    0.08 ms  x2
+    paint:pewpew body      avg   0.028 ms  worst    0.06 ms  x3
+    paint:sniper fx        avg   0.003 ms  worst    0.00 ms  x2
+    paint:puff fx          avg   0.002 ms  worst    0.00 ms  x2
+    paint:rapid fx         avg   0.001 ms  worst    0.00 ms  x2
+    paint:hooded_blades fx avg   0.001 ms  worst    0.00 ms  x2
+    paint:pewpew fx        avg   0.001 ms  worst    0.00 ms  x2
+03:24:24  fps 0.2  ticks/s 0.0  catch-up calls 32/344  fx 0  [sniper:-, puff:-, rapid:-, pewpew:-, hooded_blades:-]  screen 1920x1200  ball on  planet on  wireframe off
+    PAINT                  avg  13.142 ms  worst   13.14 ms  x1
+    paint:ground bent      avg   5.403 ms  worst    5.40 ms  x1
+    paint:ground drawn     avg   3.359 ms  worst    3.36 ms  x1
+    paint:hud              avg   2.365 ms  worst    2.36 ms  x1
+    paint:air bent         avg   0.950 ms  worst    0.95 ms  x1
+    paint:objects          avg   0.839 ms  worst    0.84 ms  x1
+    paint:sniper body      avg   0.049 ms  worst    0.10 ms  x6
+    paint:puff body        avg   0.040 ms  worst    0.17 ms  x6
+    paint:pillars          avg   0.033 ms  worst    0.08 ms  x4
+    paint:rapid body       avg   0.020 ms  worst    0.07 ms  x6
+    paint:hooded_blades body avg   0.015 ms  worst    0.05 ms  x6
+    paint:pewpew body      avg   0.013 ms  worst    0.04 ms  x6
+    paint:air drawn        avg   0.076 ms  worst    0.08 ms  x1
+    paint:sniper fx        avg   0.004 ms  worst    0.01 ms  x4
+    paint:puff fx          avg   0.002 ms  worst    0.00 ms  x4
+    paint:rapid fx         avg   0.001 ms  worst    0.00 ms  x4
+    paint:hooded_blades fx avg   0.001 ms  worst    0.00 ms  x4
+    paint:pewpew fx        avg   0.001 ms  worst    0.00 ms  x4
+03:24:29  fps 21.4  ticks/s 44.1  catch-up calls 105/160  fx 3  [sniper:-, puff:-, rapid:-, pewpew:neutral, hooded_blades:reset]  screen 1920x1200  ball on  planet on  wireframe off
+    PAINT                  avg  32.882 ms  worst   69.64 ms  x107
+    paint:ground bent      avg  19.861 ms  worst   54.37 ms  x107
+    paint:objects          avg   7.439 ms  worst   18.06 ms  x107
+    paint:pewpew fx        avg   1.780 ms  worst    9.92 ms  x214
+    CombatSystem           avg   0.816 ms  worst    3.35 ms  x442
+    paint:ground drawn     avg   1.572 ms  worst    8.63 ms  x107
+    paint:hud              avg   1.503 ms  worst    3.54 ms  x107
+    paint:air drawn        avg   1.315 ms  worst    3.93 ms  x107
+    unique+tag+escort      avg   0.635 ms  worst  122.10 ms  x221
+    paint:puff body        avg   0.353 ms  worst    4.35 ms  x321
+    paint:air bent         avg   0.985 ms  worst    2.60 ms  x107
+    MotionSystem           avg   0.208 ms  worst    1.81 ms  x442
+    paint:rapid body       avg   0.253 ms  worst    2.34 ms  x321
+    paint:rapid fx         avg   0.345 ms  worst    1.80 ms  x214
+    paint:hooded_blades body avg   0.192 ms  worst    1.77 ms  x321
+    worldfx                avg   0.259 ms  worst    1.06 ms  x221
+    snapshots              avg   0.170 ms  worst    1.24 ms  x221
+    clash                  avg   0.145 ms  worst    0.56 ms  x221
+    paint:pewpew body      avg   0.074 ms  worst    0.64 ms  x321
+    terrain                avg   0.105 ms  worst    0.55 ms  x221
+    paint:sniper body      avg   0.070 ms  worst    0.49 ms  x321
+    speedband              avg   0.096 ms  worst    0.39 ms  x221
+    tempo director         avg   0.047 ms  worst    0.21 ms  x221
+    CollisionSystem        avg   0.018 ms  worst    0.22 ms  x442
+    paint:pillars          avg   0.033 ms  worst    0.38 ms  x214
+    paint:sniper fx        avg   0.019 ms  worst    0.14 ms  x214
+    paint:puff fx          avg   0.017 ms  worst    0.10 ms  x214
+    paint:hooded_blades fx avg   0.015 ms  worst    0.19 ms  x214
+    ProjectileSystem       avg   0.005 ms  worst    0.07 ms  x442
+    stats                  avg   0.007 ms  worst    0.06 ms  x221
+    timefx/puppet          avg   0.004 ms  worst    0.02 ms  x221

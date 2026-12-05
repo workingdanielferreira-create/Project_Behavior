@@ -10284,7 +10284,8 @@
     "burst": "frost",
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
-   }
+   },
+   "uninterruptible_ms": 1376
   },
   "parry": {
    "logic": "any",
@@ -11058,7 +11059,7 @@
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
    },
-   "uninterruptible_ms": 1108
+   "uninterruptible_ms": 450
   },
   "attack_normal_3": {
    "swing3d": {
@@ -11118,7 +11119,7 @@
     "burst_color": "#a8ecff",
     "burst_size_pct": 100
    },
-   "uninterruptible_ms": 724
+   "uninterruptible_ms": 336
   },
   "attack_air_normal": {
    "swing3d": {
