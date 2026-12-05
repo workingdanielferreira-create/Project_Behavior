@@ -32,3 +32,6 @@ v3/data/world.gen.js
 
 # UModel / UE Viewer (v3/tools/ue_pack.py) and its .psa / .psk export: third-party tool + exported pack data, local only.
 v3/tools/umodel/
+
+# Rig Forge 3D / FX Studio 3D save backups (v3/js/fxsafe.js: characters/<name>/_backups/, last 30 per file) — local only.
+_backups/

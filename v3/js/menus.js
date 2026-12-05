@@ -296,6 +296,7 @@ const Menu=(function(){
       '<h3 class="sgroup">Display</h3>'+
       row('Show intents',tog('labels'),'Each fighter\'s rhythm intent above its head.')+
       row('Feel panel',tog('feel'),'Live numbers against the 2D duel ranges.')+
+      row('Ground check',tog('groundCheck'),'A ring under each fighter\'s feet: green = on the ground, blue = in the air on purpose (jump, launch, flight, a movement lift), red = standing on nothing (feet in the air while it should stand, or over a crater / trench), amber = sunk into the ground. Each new red / amber case is logged in the console (F12) with the fighter and clip.')+
       row('AI parries',tog('aiParry'),'Computer fighters parry by chance (you always parry with Ctrl+Space).')+
       row('Quality',seg('quality',[['low','Low'],['medium','Medium'],['high','High']]),'Render resolution. Lower it if the game stutters.')+
       row('Fullscreen','<button type="button" class="tog" data-nav data-act="fullscreen" aria-pressed="'+!!document.fullscreenElement+'">'+(document.fullscreenElement?'On':'Off')+'</button>','Or press F11.')+

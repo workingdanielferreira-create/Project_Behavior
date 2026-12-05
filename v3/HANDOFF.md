@@ -1200,7 +1200,7 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   (active almost to each action's end) missed a dummy standing in front, so they don't count; a target elsewhere can be
   hit later than these.
 
-## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, IN REVIEW)
+## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, merged PR #474, Daniel approved)
 
 - Daniel: "using the katana, nodachi and greatsword animation variations make a swift, lethal and powerful blademaster;
   ZZZ look, each attack flows into the next like one long choreography; swaps in movement and style, edgy, sharp lines".
@@ -1250,10 +1250,173 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   white-hot cooling; also when a string ends on another weapon). Checked headless (Watch, blademaster v tough x3, 36 s
   twice): no errors, swing hits deal damage, the katana -> nodachi swap fires mid attack_normal_3.
 - Review: `bash v3/tools/blademaster/review/go.sh <tag>` (now with blade arc trails + the materialise).
-- NOT done: attack_special + ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
+- NOT done: ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
   swap FX burst beyond the materialise. Rig Forge 3D / FX Studio 3D previews do not play the swaps (game only).
 - Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
   greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).
+
+### attack_special "Arsenal Answer" (2026-12-05, merged PR #475, Daniel: "merge and publish", "well done")
+- Daniel: researched kits, picked #1 of 7 ideas: K plays the version of the WEAPON IN HAND (until it swaps back):
+  katana = parry counter, "hold while K is held"; nodachi = "rising launch to knock the enemy into the air to begin air
+  combos" (this round: launch + jump chase; air-combo clips later); greatsword = "horizontal sweep that launches a
+  crescent blade wave that drags the enemy, knocking them back as far as the wave goes" (dropped at wave end, 8 m cap,
+  slammed into walls / pillars in the way).
+- Clips (gen_blademaster.py STRINGS sp_*): attack_special = Katana Block_Combat Parry_Combat_R (high guard, stance frame
+  0.28 s = pb_body.stance); attack_special_counter = Katana Parry_Counter_Attack_R from 0.10 s (turn, passing cut at
+  0.15 s into a low zanshin, flourish to the raised blade; 1.87 s; the flourish deals nothing); attack_special_nodachi =
+  Nodachi Attack_Up_Floor_To_Air_02 to 0.72 s (rising cut at 0.35 s, pb_body.rise: the body really rises ~3 m);
+  attack_special_greatsword = Great Sword Combo_Attack_04_01 (from the shoulder rest = N5's ending, 467 deg spin sweep at
+  waist height at 0.2 s, long follow-through, back on the shoulder; 1.43 s). Audit: 0 hard faults.
+- Kit (make_kit.py specials): attack_special by_weapon {nodachi, greatsword} + stance3d (max 1.5 s, counter within
+  280 px, AI holds while an enemy is within 330 px), cooldown 2.6 s shared; counter 64 dmg (x1.5 counter window);
+  launcher 34 dmg, knockback 15 at 62 deg up (target apex ~3.5 m, he meets it ~0.7 s in, ~1.2 m apart); sweep 30 dmg +
+  the Drag wave effect (crescent_drag, 16 dmg, ~12 m/s, carry 8 m, slam 20).
+- New runtime (README "Weapon variants, stance actions, rise clips, carry"): stance.js (new), realkits by_weapon /
+  stance3d, combat.js startAct, fighter.js, parry.js (stance counter on melee AND FX parries), glbody.js rise,
+  gravity.js, fxlive.js carry, fx3d.js swing kb_elev_deg / kb_angle_deg + lane.noAim, FX Studio 3D "Knocked up / turn".
+- Checked headless: K in N3 = launcher, K in N5 = drag wave, else stance; stance holds while K is down, releases on
+  key-up; Tough's punches into the stance are parried (0 damage) and the counter lands (96 dmg) every run; launcher
+  lifts the dummy ~3.5 m and him ~3 m; the wave carries the dummy along a straight line and drops / slams it. 0 errors.
+- Picked by me (tell me if wrong): every clip above, damages, 2.6 s cooldown, stance numbers, the wave look / speed,
+  launch angle. Known: the stance guard is a still hold (the clip stands on one frame), the jump chase relies on J /
+  the AI's jump after it (no air-combo clips yet), by_weapon / stance3d / carry have no FX Studio 3D UI yet.
+- Daniel has NOT yet tuned the numbers in "Picked by me" (he merged as is): treat them as defaults, change on request.
+
+### Blademaster: next agent, start here
+- State: `main` has the normal string (N1-N5) + attack_special (3 weapon versions + counter). Clips: attack_normal ..
+  _5, attack_special, attack_special_counter, attack_special_nodachi, attack_special_greatsword, idle, run.
+- Next task Daniel asked for: the **ultimate**. Nothing decided yet. Ask first with pop-up questions (CLAUDE.md +
+  `.claude/skills/v3-animation`): what the move is, which weapons, length, FX. Unconfirmed earlier idea: all three
+  weapons, Severian pacing (slow moving draw -> flurry -> swaps -> finisher), ending on an iai sheathe (the packs have
+  NO sheathe clip: hand-key it, or find one). Candidate pack moves: Katana Attack_Speed_Katana (start / loop / end),
+  Nodachi Ultimate_Attack (start / loop / end) / Combo_Attack_Wave / Skill_01..06, Great Sword Tornado_Attack
+  (start / loop / end) / Air_to_Floor. Pack clip names: list them from the .glb (see gen_blademaster.py Pack) or
+  `characters/ual_swordsman/packs/*.glb` animations.
+- Other open items Daniel may ask for: air-combo clips after the launcher (attack_air_normal string, airdash.js names);
+  a moving (not frozen) stance hold; FX Studio 3D UI for by_weapon / stance3d / carry; nicer drag-wave look; the
+  ultimate's FX (STYLE.md Ye Shunguang lessons: FX keyed to body beats, glint -> bloom -> hit-stop).
+- How to build: add a STRINGS entry in `v3/tools/blademaster/gen_blademaster.py` (segments = pack, clip, weapon,
+  t0, t1, action; one-segment strings for single moves; `stance` / `rise` markers), run it (~45 s, needs numpy;
+  `--sheet DIR` for stick-figure sheets, needs matplotlib), then `python v3/tools/blademaster/make_kit.py` (add the
+  action's settings there; it OVERWRITES character.json + the fxkit, so FX Studio 3D edits to blademaster are lost:
+  port them into make_kit.py first), then `python v3/tools/build_kits.py` (gitignored data/*.gen.js for local tests).
+- Gates: `python v3/tools/anim_audit.py characters/blademaster/blademaster.glb` (exit 0 = no hard faults);
+  review GIF `bash v3/tools/blademaster/review/go.sh <tag> attack_normal_5,ultimate` (out/ gitignored); show Daniel
+  key stills / the GIF with an honest /10 and the three review questions BEFORE merging; merge only on his OK.
+- Headless game test recipe (Playwright, chromium args `--use-gl=swiftshader --enable-webgl --ignore-gpu-blocklist
+  --allow-file-access-from-files`, open `file://.../v3/index.html`, wait for `KITS.blademaster`):
+  Battle: `settings.teams=[['blademaster',x3],['tough',x3]];level='handson';begin()`; Training (passive dummy):
+  `settings.training={fighter:'blademaster',dummies:[{x,y,z:0,beh:'stand',kit:'tough'}]};trainBegin()`. Log per SIM
+  tick by wrapping the global `fxTick` (RAF timing in headless is not sim time); wait on `tick`, not wall time. To test a
+  K mid-string: `startAct(f,f.k.normals[i],'normal','normal')`, wait, then `endAct(f);useSkill(f,'special')` in one
+  evaluate (the weapon is still in hand). Training refills dummy HP: read the MIN hp. Planet scenery can slam / block.
+
+### Ultimate: rough drafts from Daniel's storyboard (2026-12-05, NOT built, waiting for his pick)
+- Daniel's draft (UNTITLED.pptx, 2 slides, ink colours: katana green, nodachi grey, greatsword blue, him red, target
+  purple): the 3 swords appear as beams of light and settle at his right (katana left, greatsword middle, nodachi
+  right); he reaches across his chest for the katana, steps back (right foot) into a stance with the blade up at the
+  target, flashes THROUGH the target (one cut), lands past it in a held low stance, rises turning left, the katana goes
+  back to light and the light reveals the nodachi as his left shoulder comes round, into a horizontal sweep. Roles:
+  katana = the classic one-slash kill, nodachi = rapid slashes in quick succession, greatsword = overwhelming power.
+- `v3/tools/blademaster/previz/` (out/ gitignored): `bash go.sh <version>` -> `out/<version>.gif` (q3/4 + side +
+  timeline). Stitches pack clips (gen_blademaster seams + warp only, no physics / key pass) with per-segment turns
+  (`yaw`), flash steps (`flash`), blinks round the target (`place`), travel fitted to the target (`reach`), lifts
+  (`lift`); stand-in target, floating light swords, light swaps, rough FX. Draft only: not the shipped clip.
+- Three completions drafted, same opening: A "Meteorfall" (nodachi advancing storm + flurry + rising launch,
+  greatsword diving meteor slam), B "Tempest" (nodachi blink passes crossing the target at new angles, greatsword
+  vortex that drags it round and hurls it out), C "Last Word" (nodachi crescent-wave barrage, greatsword launch +
+  guillotine from the air, katana back for a slow sheathe: every cut opens on the click).
+- Next: Daniel picks / mixes, then build it properly in gen_blademaster.py STRINGS (style + physics pass, audit).
+- Daniel's pick (2026-12-05): version D "Daniel's mix" (`go.sh D_mix`): katana flash cut as drafted -> the turn becomes a
+  BACKWARDS RISING slash (A's knock-up) instead of the horizontal sweep -> B's blink passes crossing the target IN THE
+  AIR -> A's meteor dive cuts through it, the target is NOT dragged down -> he lands (crater + shockwave), 1 s later C's
+  slash burst on the still-airborne target -> it drops; greatsword on the shoulder. Previz fix: a segment keeps its
+  follow-through (>= 0.18 s after its last strike), a blink plays the previous pass to its end.
+- Daniel 2026-12-05 (D, greatsword): NOT a limp fall toward the target. He rises to the top with the greatsword cocked
+  back over his shoulder, hangs there ~0.5 s slightly ABOVE the target (feet about its head height, ~1.1 m beside it),
+  then an explosive dive slash straight down past it (top to floor in ~0.2 s), crater on landing. Previz: segment
+  option `hang` (hold one frame, the lift drifts it), a2fS -> a2fE (the falling loop dropped).
+- APPROVED (Daniel 2026-12-05: "That's perfect. nicely done!"): version D (`bash v3/tools/blademaster/previz/go.sh D_mix`)
+  is the Blademaster ultimate design. Next: build it for real in gen_blademaster.py STRINGS (style + physics pass,
+  secondary motion in the air hold, audit 0 hard faults), then make_kit.py (ultimate settings, damage, FX: summon beams,
+  light swaps, flash streaks, blink passes, the dive streak + crater, the slash burst), review GIF before merging.
+- Build decisions (Daniel 2026-12-05, pop-ups): trigger only with the target within **14 m** (AI and key press);
+  **invulnerable** for the whole ultimate; slashes hurt the **main target + anyone in a slash**, only the main target is
+  launched / held / burst; delivered in **two steps**: (1) clip, movement, held target, damage, coloured swing slashes;
+  (2) the FX (light-sword summon, light swaps, flash streaks, dive streak + crater, slash burst).
+
+### Ultimate step 1: built (2026-12-05, PR open, waiting for Daniel's OK on the review GIF)
+- Clip: `gen_blademaster.py ult_clip` = `previz.stitch("D_mix")` (the approved cut) -> accent + deepen + clean (same
+  style / physics pass as the strings, no swap twirl: the weapons change through light) -> baked IN PLACE (hips ground
+  path + feet altitude taken out) -> key poses (181 keys, 8.77 s; hits, swaps, blink frames kept as keys). Weapon id
+  `none` = empty hand during the summon (glbody.js glbSwap). Audit: 0 hard faults (off balance / foot slide = the
+  in-place air frames, information only).
+- Movement + beats = `pb_body.track3d.ultimate` -> make_kit.py -> `action_settings.ultimate.track3d`, played by
+  `v3/js/ult3d.js` (README "Tracked ultimate"): path off the start until the katana flash, off the target after it
+  (any gap up to 14 m), blink steps, held target (pinned, stunned, lifted to 2.6 m after the knock-up, slight bob),
+  beats' damage at their hit times (flash 120, knock-up 60, passes 4 x 45, dive 140; unblockable; the main target has no
+  combo decay), burst 220 at dive + 1 s (target + anyone within 2.4 m, thrown down beside him). Invulnerable (damage /
+  stun return early), no team chain off it. Swing slash = draw only, `swing3d.phases` per weapon colour (fx3d.js).
+- Checked headless: Training 8 m / 13 m (works, target held at ~2.7 m, ~890 dealt with the usual multipliers), 15 m
+  refused; Watch blademaster x3 v tough x3 (meter kept full): every ultimate plays the full 8.77 s, no errors.
+- Review: `bash v3/tools/blademaster/previz/go.sh D_mix_built` = the SHIPPED clip (key poses as the game tweens them) +
+  its track through the previz viewer (stand-in FX of the previz, not the game's) -> `previz/out/D_mix_built.gif`.
+- Next: Daniel's OK on the GIF -> merge. Then step 2 (FX). Damage numbers are a first guess (ULT_DMG / ULT_BURST in
+  gen_blademaster.py).
+- Step 1 merged (PR #481, Daniel OK).
+
+### Ultimate step 2: FX (2026-12-05, PR open, waiting for Daniel's OK)
+- Daniel's picks: summon + every swap = his Kingdom Hearts keyblade light blade (video reference: palm glint -> a bar of
+  light the weapon's length -> the weapon forms inside; colour "white with yellow edged tint"; NO whiteout / camera
+  cut, that was the game's own camera, he only meant the light blade); burst = "slashes across the screen like fx that
+  has an impact frame in at the moment it procs"; camera shots on the big beats; per beat glint -> bloom -> hit-stop.
+- Built: `v3/js/ult3dfx.js` (README "Tracked ultimate" FX), data in track3d (summon / draws / flashes / dive / shots,
+  gen_blademaster.py ULT_SUMMON + ult_shots); swing slash phases linger (trail_ms 380).
+- Review render: in-game frames (Playwright, Training, dummy 8 m, flat arena = planet off for the render only via a
+  routed data/world.gen.js) -> `previz/out/ult_step2_game.gif`. On the planet, hills can push the low summon shot up.
+- Found, NOT fixed (pre-existing, every fighter): combat.js startAct line 6, `camEvent('ult',f)` sits inside a `//`
+  comment, so the cinematic ultimate camera event never fires.
+
+### Daniel's Rig Forge 3D save merged with the ultimate (2026-12-05)
+- Daniel's upload f006cfb (Rig Forge 3D export of blademaster.glb) had sprint / dash / attack_dash_normal added and
+  attack_special renamed attack_special_katana, but no ultimate clip / track3d. Merged: his .glb + the ultimate
+  animation and pb_body track3d / swaps / hits from #482, clip renamed back to attack_special (his pick); fxkit gets
+  attack_dash_normal (timing 62 frames, swing3d copied from attack_normal), character.json lists ultimate.
+- The live .glb is now Daniel's Rig Forge export: re-running gen_blademaster.py would DROP his sprint / dash /
+  attack_dash_normal. Merge new generator clips into the live file instead (same way), or ask him first.
+
+## Safe saves + ground check (2026-12-05)
+- Daniel: "the rig forge keeps deleting my fx studio changes" (5 hours of FX Studio 3D work lost), and "identify when
+  characters are literally standing on nothing vs floating"; example: blademaster attack_normal_3 "in Rig Forge his feet
+  are on the ground, in FX Studio he ends up standing in the air for no reason".
+- Cause of the loss: rigforge3d.html `loadCharFiles` read `<name>.fxkit.json` once when a character opened;
+  `saveCharFiles` (every .glb Save that touched length / frames / cooldown / order / names) wrote that stale copy back
+  whole. FX Studio 3D did the same the other way. Fix: `v3/js/fxsafe.js` (three-way merge with the disk + `_backups/`,
+  last 30; the .glb backed up too). Both tools use it. Checked headless (Playwright, real File System Access handles in
+  the browser's private storage): Rig Forge save after an FX Studio save keeps the FX work + adds its own change;
+  FX Studio save after a Rig Forge save keeps both, undo steps rebased, backup written.
+- His picks: check both (3D feet vs the ground, and real ground under the body); backups last 30. Not answered (I used
+  the safe defaults): on detection = flag only (no auto fix); allowed floating = only what the sim / data already
+  call airborne (no new per-action setting).
+- Ground check: `v3/js/groundcheck.js` (shared), Rig Forge 3D + FX Studio 3D Ground strip, game `v3/js/groundsense.js`
+  (+ `world3d.js holeAt`, `planet.js planetHole`, Settings > Display > Ground check). README "Safe saves + ground check".
+- blademaster attack_normal_3 with the uploaded files: both tools now measure the same to the cm (feet 2-5 cm up on
+  frames 5-16, a small hop in the clip; everything else on the ground). Rig Forge 3D's Model placement (was
+  preview-only) is now used by FX Studio 3D and the game, and FX Studio 3D's Fighter Height (preview only, remembered in
+  the browser) is named in the readout: the two ways one tool showed the body grounded and the other floating.
+- Checked headless: game Watch fight (both fighters on the ground; a crater under them -> standing on nothing, logged),
+  placement Height 0.2 on hooded_blades -> +18.5 cm standing on nothing, Training, no page errors. Seen: ronin reads sunk
+  on some frames (feet > 5 cm into the ground), not looked into.
+- FX Studio 3D feet in / out of the floor (Daniel: blademaster attack_normal "feet in the ground on frame 1, pushed up,
+  still in the ground at the end"; fine in Rig Forge 3D): fxstudio3d.html `stripRootMotion` flattened Hips.position
+  x / z in the clip's own numbers, i.e. assumed the hips' parent is Y-up. Blademaster's skeleton root is turned -90°
+  about X (Blender export: Z up), so it flattened the hips' HEIGHT and left the travel in. Now it does exactly what the
+  game does (glbody.js glbPrepRM): the hips' parent axes are converted to the body's, only the ground path is taken out
+  (`clip.userData.rm`), and `placeFighter` carries the body along it (= glbAnim root motion) while no move3d drives it.
+  Checked: attack_normal / _2 / _3 feet now match Rig Forge 3D to the cm per frame; the body ends 1.3 / 5.4 / 1.6 m
+  forward, as in the game.
+- Next: Daniel's verdict; whether anything should auto-fix (e.g. snap the body down in the game, or a per-action
+  "may float" setting).
 
 ## Weapon swing slash: 10 slash styles (2026-12-05)
 

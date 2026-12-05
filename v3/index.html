@@ -73,6 +73,7 @@
 <script src="js/gravity.js"></script>    <!-- jumps, double jumps, fast fall; flight for flyers -->
 <script src="js/combat.js"></script>     <!-- actions, hits, damage, reactions, tagging, shots -->
 <script src="js/parry.js"></script>      <!-- parry / deflect (Ctrl+Space + AI) -->
+<script src="js/stance.js"></script>     <!-- weapon variants (by_weapon) + stance actions (a held perfect parry -> counter) -->
 <script src="js/combo.js"></script>
 <script src="js/hittime.js"></script>
 <script src="js/stagger.js"></script>
@@ -84,6 +85,8 @@
 <script src="js/slashfx3d.js"></script>   <!-- weapon swing slash styles (fx3d.js swing3d.style) -->
 <script src="js/fx3d.js"></script>       <!-- FX 3D runtime: 2D FX laid on cards in 3D, 3D anchors, hits, move3d (shared with FX Studio 3D) -->
 <script src="js/fxlive.js"></script>     <!-- real kits' FX + 3D action movement in the fight -->
+<script src="js/ult3d.js"></script>      <!-- tracked ultimates: movement track, held target, invulnerable, burst -->
+<script src="js/ult3dfx.js"></script>    <!-- tracked ultimates' FX: light blades, glints, streaks, crater, screen slashes, camera shots -->
 <script src="js/clash3d.js"></script>
 <script src="js/energy.js"></script>
 <script src="js/chain3d.js"></script>     <!-- team chain attack: a break -> pick bench partners (Q / E) to cut in, then the ultimate finisher -->     <!-- energy meter: earn by hits / skill / damage / trickle; EX specials, ultimate on a full meter, flash cancel, break free -->    <!-- clashes: melee locks (timing press), slash FX, shots meeting, beam struggles (mash) -->
@@ -95,6 +98,8 @@
 <script src="js/camera.js"></script>     <!-- camera modes and cuts -->
 <script src="js/cinecam.js"></script>    <!-- cinematic camera (director, spring rig, framing, event / destruction shots) + clear sight lines (move, fade, X-ray) -->
 <script src="js/anim.js"></script>       <!-- animation: pose, swing, lean, flashes -->
+<script src="js/groundcheck.js"></script> <!-- ground check: feet vs the ground (shared with Rig Forge 3D + FX Studio 3D) -->
+<script src="js/groundsense.js"></script> <!-- each fighter: on the ground / in the air / standing on nothing / sunk (f.gnd, groundState); Settings > Ground check -->
 <script src="js/hud.js"></script>        <!-- HUD, callouts, damage numbers, feel panel -->
 <script src="js/movedesc.js"></script>   <!-- character select: every move of a fighter, damage, cooldown / triggers, auto description -->
 <script src="js/moveicons.js"></script>  <!-- character select: move icon glyphs (SVG) -->

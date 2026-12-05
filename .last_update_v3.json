@@ -1,5 +1,5 @@
 {
- "sha": "471ba83cbc9f5ff00350df94e32102758a3dcc2b",
- "message": "Merge pull request #473 from workingdanielferreira-create/claude/busy-edison-y206gc",
- "date": "2026-12-05T01:07:26Z"
+ "sha": "30b23e6e471be722b0f803834820c33efb24dbc4",
+ "message": "Safe saves + ground check: Rig Forge 3D / FX Studio 3D never overwrite each other; feet vs ground in both tools and the game (#491)",
+ "date": "2026-12-05T21:56:14Z"
 }

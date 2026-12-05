@@ -115,6 +115,8 @@ Settings and teams are saved between sessions.
 | `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the game's shot poses (`gameShot`, `cinePose`, `evPose`) so the studio previews the same shots |
 | `cinecam.js` | **cinematic camera** (director, event + destruction shots, spring rig, composed framing) + **clear sight lines** (move round obstacles, dither fade, X-ray) |
 | `anim.js` | **animations**: pose, swing, lean, legs, recoil, flashes, shadows |
+| `groundcheck.js` | ground check maths (feet vs the ground, 4 states), shared with Rig Forge 3D + FX Studio 3D |
+| `groundsense.js` | each fighter's ground state `f.gnd` / `groundState(f)`, Settings > Ground check ring + log |
 | `hud.js` | HUD, callouts, command bar, damage numbers, feel panel |
 | `movedesc.js` | character select: a fighter's moves (groups, damage, cooldown / trigger text, auto description) |
 | `moveicons.js` | character select: move icon glyphs (SVG) |
@@ -548,6 +550,37 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
 Saving re-writes the file with three.js's exporter: the body comes back as one mesh per material and the file
 is bigger (about 1.5 MB for ronin_copy); Blender opens it the same (72 bones, 7 clips).
 
+## Safe saves + ground check (Daniel 2026-12-05)
+
+**Safe saves.** Rig Forge 3D and FX Studio 3D both write `characters/<name>/<name>.fxkit.json` (Rig Forge 3D also
+`character.json`). Each used to read the file once, when the character was opened, and write its whole copy back on
+Save, so a Rig Forge 3D save made after FX Studio 3D work threw that work away. Now every save (`js/fxsafe.js`, `PBSafe`):
+- reads the file as it is on disk right now and merges three ways (what the tool opened / what it holds now / the disk):
+  what only one tool changed is kept; a value both changed keeps this save's value and the status line names it;
+  effects merge one by one by `id`;
+- first copies the file on disk to `characters/<name>/_backups/<file>.<yyyymmdd-hhmmss-ms>.json` (Rig Forge 3D also
+  the `.glb`); the newest 30 per file are kept. `_backups/` is gitignored and never uploaded (`upload_game.py`) or packed;
+- FX Studio 3D brings the other tool's changes into its open copy (undo / redo steps too).
+To get an older version back: copy it out of `_backups`, rename it to `<name>.fxkit.json` (or `<name>.glb`).
+
+**Ground check** (`js/groundcheck.js`, shared): the lowest point of the FEET (skinned foot / toe vertices as drawn)
+against the ground under them. States: **on the ground** (within 3 cm, green), **in the air** on purpose (blue),
+**standing on nothing** (feet up while the fighter should stand, red), **sunk** (more than 5 cm below, amber). Flags only.
+- Rig Forge 3D: a Ground strip under the scrub bar (every frame of the action, model placement included; click = go
+  there) + a readout for the frame shown and in the HUD. In the air is allowed for jump / fall / air / attack_air /
+  fly_ / knockdown clips. **All frame grounded** is the fix.
+- FX Studio 3D: the same strip per tick of the action as the preview places the body (movement, rotate steps, the
+  Fighter panel). Allowed in the air: the action's movement lifts or flips it, Can fly, the clip names above. The
+  readout names what it sees: the Fighter panel's Height (preview only) or Rig Forge 3D's placement Height.
+- Game (`js/groundsense.js`): every other frame per .glb fighter, `f.gnd` = {state, gap m, hole m, air, clip};
+  `groundState(f)`, `standingOnNothing(f)`, `groundGap(f)`; in the air is allowed when the sim says it is off the
+  ground (gravity.js `onGround`) or it can fly. The ground is the terrain minus any crater / trench dug there
+  (`world.holeAt`, `planetHole`): the walk height ignores holes, so a fighter over one stands on nothing. Settings >
+  Display > **Ground check** (off by default): a ring under each fighter's feet in the state colour + a line from the
+  feet to the ground; each new standing-on-nothing / sunk case is logged to the console (F12) and `GROUND_LOG`.
+- Rig Forge 3D's **Model placement** (size / height / facing) was only shown in Rig Forge 3D. FX Studio 3D and the
+  game (`glbBuild`) now place the body the same way, so a body set lower or higher there looks the same everywhere.
+
 ## Real characters
 
 V3 plays the real characters from `characters/`. On every launch `run_v3.bat` runs
@@ -721,7 +754,16 @@ nothing). Start: stay / blink / dash to `self_fwd_m` / `self_side_m` / `self_up_
 `steps` run in order from `from_frame` (`fx3d.js selfPlan`): `dash` (moves by fwd / side / up, `arc_m` hop),
 `jump` (rises, eases out), `fall` (drops to the ground, eases in like gravity), `orbit` (`deg` round a pivot at
 self / start / target + `pivot_fwd` / `pivot_side`, rising by `up` = spiral), `blink` (vanishes, reappears at the offset;
-game: ghost + ring; `ms` = hidden time), `wait`. Per step: `ms`, `delay_ms`, `repeat` (+ `alt_side` zigzag),
+game: ghost + ring; `ms` = hidden time), `wait`, `rotate` (Daniel 2026-12-05: turns the whole body by `yaw_deg` (Turn,
+round its up axis, on top of Faces, + toward Side), `pitch_deg` (Flip, + = front flip) and `roll_deg` (Roll / cartwheel,
++ = head toward Side) about the body centre over `ms`, while moving by fwd / side / up (+ `arc_m`); the turns add up and
+are held until the action ends, then the body eases back upright; `plan.rot(ms)`, painted by anim.js, the yaw also turns
+the FX facing in fxlive.js; it turns the body on its OWN axis and never moves it: `rot_pivot` centre / feet (+
+`rot_fwd` / `rot_side` / `rot_up`) = the body point that stays still; `alongside` = the turn runs at its Starts at time on
+top of the step chain (a dash keeps going while it spins, nothing is cut); switching a step to rotate zeroes its own
+offsets and ticks alongside). Per step: `ms`, `start_ms` ("Starts at", Daniel 2026-12-05: ms from the
+action's start, -1 = right after the step before; earlier than the step before ends = that step is cut where it is then
+and this one takes over from that spot, a step not begun yet is dropped; scaled by `steps_fit`), `delay_ms`, `repeat` (+ `alt_side` zigzag),
 `ease`, `dir_from` forward / last (offsets along the way the last step went, + `turn`), `jitter_deg` / `jitter_m`
 (seeded wobble per run), `enabled`. Side mirrors + sideways / + degrees. `steps_fit` squeezes the list into
 from_frame .. to_frame; otherwise steps past the action's end are cut (the Studio says so). Face adds `forward` (the
@@ -729,6 +771,22 @@ locked forward). The Studio has 20 presets as foundations (Jump up, Jump up & la
 chain (each its own delay), Orbit, Spiral rise, Circle the target, Dash forward, Step back, Side step, Backflip,
 Retreat hop, Cross-up, Rise & hover, Drop down, Dive bomb, Zigzag advance, Blink chain, Wild sky storm): "Use" replaces
 the movement, "+ steps" appends their steps. Steps can be reordered, duplicated, switched off. Solo + Battle.
+
+**Boundary (`move3d.bound`, Daniel 2026-12-05).** Under Action movement → Boundary: where the body may not be while the
+action plays. `bound` on/off; overall `bound_min_m` (Closest) / `bound_max_m` (Farthest) = straight-line 3D distance
+from the target's feet, 0 = no limit; per axis `bound_x` / `bound_y` / `bound_z` + `_min` / `_max` = signed ranges in
+the target's frame, locked when the action starts: Z + = toward where the fighter stood (in front), - = behind the target;
+X + = toward Side (mirrors with the move); Y + = above the target's feet. Any spot of the move outside them snaps to the
+closest allowed spot (`FX3D.boundPlan` wraps `movePlan`, so target and free movement both obey it). Game: measured from
+where the target stands each tick (`fxlive.js mv3Tgt`; no live target = where it stood at the start). Studio: from the
+dummy, drawn round it with Path view on (cyan = Farthest, orange = Closest, green = axis box). Where the axis ranges and
+Closest cannot both hold, the axis ranges win. **Only at start** (`bound_start`): the limits hold for the first ms only
+(the start spot is snapped into them, e.g. so the fighter never starts inside the target), then the boundary is removed;
+the whole move is shifted by that snap so it carries on with no jump (`FX3D.boundPlan`). **Boundary presets** (Preset row under the Boundary heading, `BOUND_PRESETS` in fxstudio3d.html): Melee spacing (Strike
+range: Closest 0.8 / Farthest 2.5; No pass-through: Closest 0.8), Which side (Stay in front: Z 0 to 30 + Closest 0.6;
+Behind only: Z -4 to -0.5), Height (Ground only: Y 0 to 0; Low hop cap: Y 0 to 1.5; Hover above: Y 2 to 6 + Farthest 6).
+"Use" replaces every boundary setting; "+ add" layers it on (where both set the same limit, the stricter one is kept).
+Solo + Battle.
 
 **3D cel-shaded FX (Daniel 2026-11-24: "3D in shape, 2D in cell shading", starting with the foundational kinds).**
 Per effect `fx3d.render`: `auto` (default) = a real 3D shape for the kinds below, a card for the rest; `3d`; `card` =
@@ -1599,4 +1657,68 @@ chest coil / crunch / whip on strikes; hips sunk into every grounded strike / he
 through every swap; one target line for the whole string) and a physics clean-up (hinges, blade out of the body, feet out of the floor); clips
 split at the seams so each starts on the last one's end pose; key poses via keyreduce. LOCO adds its own idle / run.
 `v3/tools/blademaster/make_kit.py` writes the game kit (swing slash per normal in the held weapon's colour).
-Review: `bash v3/tools/blademaster/review/go.sh <tag>`.
+Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (default: the normal string).
+
+## Weapon variants, stance actions, rise clips, carry (Daniel 2026-12-05, Blademaster's attack_special)
+
+- **Weapon variants** (`stance.js wvPick`): `action_settings[a].by_weapon` = {weapon id: action} on a slot action
+  (attack_special / attack_special_2 / ultimate). `realkits.js` builds them into `def.wvar`; `startAct` plays the
+  variant of the weapon the body holds right then (`glbSwap`'s `G.wid` = the weapon of the clip playing, so K during
+  the string's greatsword = the greatsword version; once back on the resting weapon = the plain action). Cooldown,
+  conditions and key stay the slot's.
+- **Stance actions** (`stance.js`, `action_settings[a].stance3d` = {on, at_s, max_ms, min_ms, counter, counter_px,
+  lunge_px, close_px, ai_px}): the action plays to its guard frame (`at_s`; -1 = the body's `pb_body.stance[clip]`) and
+  stands there (clip, FX lane and movement held like a hold.js charge) with the parry window (parry.js) held open as
+  PERFECT: your fighter while the key that started it is down, the AI while an enemy is within `ai_px`; at least
+  `min_ms`, at most `max_ms`; then the rest of the clip plays. A hit parried in it (melee or FX) by an attacker within
+  `counter_px` staggers the attacker and cuts into the `counter` action (closes to `close_px` of it, up to `lunge_px`;
+  armoured: only a blowback-weight hit cuts it); the window stays perfect `STANCE_SAFE_MS` (0.3 s) into the counter so
+  the parried FX's re-tries are turned too. Farther shots are only turned.
+- **Rise clips** (`glbody.js glbPrepRM` + `glbRiseStep`, called from `gravity.js groundAltitude`): a clip named in
+  `pb_body.rise` has its hips' lift above the first frame taken out of the clip; while its action plays the fighter's
+  real altitude `f.z` follows it (its vertical speed kept), so the body is really airborne and gravity carries the arc on
+  after the action (Blademaster's nodachi launcher: launch + jump chase).
+- **Swing slash knockback angle**: `swing3d.kb_elev_deg` / `kb_angle_deg` tip / turn the hit's push (FX Studio 3D
+  "Knocked up" / "Knocked turn"); 60-75 = a launcher.
+- **Carry** (`fxlive.js carry*`): per effect `carry` = {on, max_m, front_m, drop_ms, slam_dmg}. An enemy the travelling
+  effect hits rides just in front of its head (stunned, dust), and is dropped (knocked down `drop_ms`) where the effect
+  ends or after `max_m` from where it caught; the arena edge or a planet pillar / tree / wall in the way = slammed
+  (`slam_dmg`, breakables hit, dropped there). The effect's lane stops re-aiming at the target once it carries
+  (`lane.noAim`), so it keeps the line it was thrown on. by_weapon / stance3d / carry have no FX Studio 3D UI yet
+  (edit the JSON or `make_kit.py`).
+
+## Tracked ultimate (Daniel 2026-12-05, Blademaster's katana -> nodachi -> greatsword ultimate)
+- An action whose FX Studio 3D settings carry `track3d` (`v3/js/ult3d.js`, Solo + Battle). Its clip is baked IN PLACE;
+  `track3d` holds the movement and the beats (built by `v3/tools/blademaster/gen_blademaster.py ult_clip` into the .glb's
+  `pb_body.track3d`, copied by `make_kit.py`): `x` / `z` / `alt` per clip frame (`fps`; metres, clip frame: +Z toward the
+  target, +X the body's left, origin = his hips at the start; alt = feet above the floor), `tx` / `tz` = the target in
+  that frame, `flash` [t0, t1] s, `blinks` [s], `phases` [{t0, t1, hit, weapon, damage, knockback, elev}], `hold`
+  {keys [[s, m]], release}, `burst` {t, damage, radius_m}, `range_m` (14).
+- Movement (fxlive.js mv3Start -> ut3Start, mv3Step): before the flash the path hangs off where he started, after it off
+  the target (blended across the flash), so the flash covers any gap; forward = start -> target at the start, the clip
+  carries its own turns; blinks = ghost + ring. Gravity / root motion / drift are off while it plays (f.mv3).
+- Held target (`f.held`, ult3d.js ut3Held from fighter.js updFighter / training.js updDummy): from the flash it is pinned
+  where it stood, stunned, no knockback; after the knock-up lifted along `hold.keys` (eases out at the top, slight bob);
+  released at the burst.
+- Beats: each phase's damage lands at its `hit` time on the main target + any enemy within 2 m of it (unblockable; no
+  combo decay on the main target; others are thrown along / tipped up by `elev`). Direct, not through the swing slash:
+  a flash step moves the hand > 1.2 m a tick, which ends a swing stroke (fx3d.js SWING_JUMP_M). Burst at `burst.t`: the
+  main target + anyone within `radius_m`, a heavy hit thrown down a little away from him.
+- He is invulnerable for the whole action (combat.js damage / stun return early); no team chain (chain3d.js) opens off
+  it. Range: `trigger_dist` max 14 m (AI) + `ut3InRange` in useSkill (your key press too).
+- Swing slash phases (fx3d.js, also FX Studio 3D's preview): `swing3d.phases` = [{start_frame, end_frame, + swing
+  settings: color, color_l, damage, knockback, kb_elev_deg, w_max_m ...}]; with phases the slash is live only inside one,
+  with its settings over the action's, each phase its own hitbox. Blademaster's ultimate uses them to draw (hits off).
+- Weapon id `none` in `pb_body.swaps` = an empty hand (glbody.js glbSwap; the ultimate's summon).
+- FX (`v3/js/ult3dfx.js`, game only, Daniel 2026-12-05 step 2), all keyed to `track3d` (gen_blademaster.py):
+  `summon` [[s, weapon]] = LIGHT BLADES (his Kingdom Hearts keyblade reference: glint, a white-hot bar of light with a
+  yellow-tinted edge, halo ring + wisps, the sword forms inside, glints run up it) that then float behind his right
+  shoulder (UFX_SLOT: katana left, greatsword middle, nodachi right; they follow his hips, bobbing); `draws` = the weapon
+  in hand returns to light, its floating copy fades, the new one forms in the fist (inside glbSwap's materialise);
+  per beat a cross-glint on the blade tip ~3 ticks before the hit + a small bloom on contact (the hit-stop / flash come
+  from damage()); `flashes` = light streak + after-images along each flash step; `dive` {hit, land} = a streak straight
+  down, then crater + shock rings + dust + cracks on the landing frame; `burst.t` = screen slashes with an IMPACT FRAME
+  (one inverted, high-contrast frame of the game canvas while black cuts strike through the target, then the cuts in the
+  three weapon colours with white-hot cores fade over ~0.5 s; a 2D canvas `#ufxSlash` over the game); `shots` [[s,
+  cam3d]] = camera shots on the big beats, played in turn through camera.js actCamStart (priority always). The held
+  main target gets no push from the beats (no LAUNCH / SPIKE); after the burst it drops beside him (no GROUND SPLAT).

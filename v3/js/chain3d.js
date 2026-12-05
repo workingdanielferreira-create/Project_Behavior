@@ -25,6 +25,7 @@ function chainWin(){return Math.max(1,ms2t(settings.chainWindowMs*.35));}   // t
 function chainReact(){return Math.max(1,ms2t(settings.chainAiReactMs*rnd(.75,1.3)*.35));}
 // stagger.js stgBreak: t was just dazed by src
 function chainBreak(t,src){if(!chainOn()||CHAIN||ended||!src||src.ko||!src.on||src.dummy||t.side===src.side||enemyOf(src)!==t)return;
+  if(src.act&&src.act.def&&src.act.def.track3d)return;   // ult3d.js: a tracked ultimate plays out, no team chain on top of it
   if(!(settings.chainMax>0))return;const s=sides[src.side];
   const C={side:src.side,t,home:s.on,step:0,used:[],phase:'',left:0,aiAt:0,p:null,act:null,until:0,dz:Math.max(0,t.dazeUntil-tick),ang:Math.random()*TAU,done:0};
   if(!chainBench(C).some(i=>chainFree(C,i)))return;   // nobody on the bench to call

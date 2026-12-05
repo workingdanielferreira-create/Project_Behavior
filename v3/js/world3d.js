@@ -692,8 +692,22 @@ class World {
     if (crater) for (let i = 0; i < Math.min(10, 3 + w * 2); i++) { const k = (this.rnd() * main.NC) | 0, sz = this.r(.06, .14) * Math.min(3, w), [x, z] = main.at(this.r(1.05, 1.45), k);
       const geo = new THREE.DodecahedronGeometry(sz, 0), m = nb(this.toon(this.pal.rock[1], {transparent: true}).clone()); own.geos.push(geo); own.mats.push(m);
       const b = new THREE.Mesh(geo, m); b.position.set(x, gy(x, z) + sz * .3, z); g.add(b); }
-    return {m: g, kind, own, fadeGeos, caps: capG, cover: this._hideCover(g, hx, w)};
+    // the hole's shape for holeAt (groundsense.js: a fighter over it stands on nothing): a stadium round the segment
+    const hole = {u: u.clone().normalize(), dir: dir ? dir.clone().normalize() : null, hl: hx, w, depth, crater};
+    return {m: g, kind, own, fadeGeos, caps: capG, cover: this._hideCover(g, hx, w), hole};
   }
+  /* depth (m) the ground is dug down at the flat sim-plane spot (scene x, z) by a crater / trench (_bowl), filling back
+     in with the mark's fade; 0 = undug. The walk height (hFlat) ignores holes, so a fighter standing over one is drawn
+     at the rim height over the hole (Daniel 2026-12-05: "standing on nothing"); groundsense.js reads this. */
+  holeAt(x, z) {
+    if (!this.marks.length) return 0; let best = 0; const u = this.surfaceU(x, z), t = new THREE.Vector3();
+    for (const mk of this.marks) { const H = mk.hole; if (!H) continue;
+      t.copy(u).sub(H.u); t.addScaledVector(H.u, -t.dot(H.u)).multiplyScalar(this.R);   // tangent offset from the hole's middle (m)
+      const along = H.dir ? t.dot(H.dir) : 0, across = Math.sqrt(Math.max(0, t.lengthSq() - along * along));
+      const s = Math.hypot(Math.max(0, Math.abs(along) - H.hl), across) / H.w; if (s >= 1) continue;
+      const left = mk.fade > 0 ? mk.fade - (this.time - mk.born) : 1e9, k = left < 2 ? Math.max(0, left / 2) : 1;
+      best = Math.max(best, H.depth * (H.crater ? 1 - Math.pow(s, 2.6) : 1 - s * s) * k); }
+    return best; }
   _digMats() { const m = this.mats; if (m.digMask) return {mask: m.digMask, reset: m.digReset, bowl: m.digBowl};
     m.digMask = nb(new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1,
       stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp}));
