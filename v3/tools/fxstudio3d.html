@@ -1418,12 +1418,55 @@ function buildSteps() {
   nb.onclick = () => { pushUndo(); mvObj().steps.push({kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200}); changed(true); };
   box.appendChild(nb);
 }
+/* Boundary presets (Daniel 2026-12-05): common limits for move3d.bound. "Use" replaces every boundary setting with the
+   preset, "+ add" lays it over the current ones (e.g. Strike range + Stay in front; where both set the same limit the
+   stricter one is kept). Values are starting points. */
+const BOUND_KEYS = ['bound', 'bound_min_m', 'bound_max_m', 'bound_x', 'bound_x_min', 'bound_x_max', 'bound_y', 'bound_y_min', 'bound_y_max', 'bound_z', 'bound_z_min', 'bound_z_max'];
+const BOUND_PRESETS = [
+  {g: 'Melee spacing', n: 'Strike range', b: {bound_min_m: 0.8, bound_max_m: 2.5}, h: 'Stays within sword reach of the target: never nearer than 0.8 m (no clipping into it), never farther than 2.5 m.'},
+  {g: 'Melee spacing', n: 'No pass-through', b: {bound_min_m: 0.8}, h: 'Never nearer the target than 0.8 m, so a dash or lunge stops at its body instead of running through it. No outer limit.'},
+  {g: 'Which side', n: 'Stay in front (no cross-up)', b: {bound_min_m: 0.6, bound_z: true, bound_z_min: 0, bound_z_max: 30}, h: 'Never goes behind the target: stays on the side it started on (Z 0 to 30), at least 0.6 m away.'},
+  {g: 'Which side', n: 'Behind only (backstab)', b: {bound_z: true, bound_z_min: -4, bound_z_max: -0.5}, h: 'Only ever behind the target: 0.5 to 4 m on its far side (Z -4 to -0.5). Anything in front snaps round behind it.'},
+  {g: 'Height', n: 'Ground only', b: {bound_y: true, bound_y_min: 0, bound_y_max: 0}, h: 'Stays level with the target\'s feet: no leaping, hopping or sinking (Y 0 to 0).'},
+  {g: 'Height', n: 'Low hop cap', b: {bound_y: true, bound_y_min: 0, bound_y_max: 1.5}, h: 'Hops and leaps rise no more than 1.5 m over the target\'s feet and never go below them (Y 0 to 1.5).'},
+  {g: 'Height', n: 'Hover above', b: {bound_max_m: 6, bound_y: true, bound_y_min: 2, bound_y_max: 6}, h: 'Stays in the air over the target: 2 to 6 m up (Y 2 to 6), never farther than 6 m from it.'},
+];
+function boundPresetRow() {   // put under the Boundary heading of the movement form
+  const box = $('moveForm'), hd = [...box.querySelectorAll('h3')].find(h => h.textContent === 'Boundary'); if (!hd) return;
+  const pr = document.createElement('div'); pr.className = 'row';
+  pr.innerHTML = '<label for="bdPreset" title="Common limits. Use = replace every boundary setting with it; + add = lay it over the current ones">Preset</label>';
+  const w = document.createElement('div'); w.className = 'pair';
+  const sel = document.createElement('select'); sel.id = 'bdPreset'; sel.style.flex = '1'; sel.style.minWidth = '0';
+  sel.insertAdjacentHTML('beforeend', '<option value="">— pick a preset —</option>');
+  [...new Set(BOUND_PRESETS.map(p => p.g))].forEach(g => { const og = document.createElement('optgroup'); og.label = g;
+    BOUND_PRESETS.forEach((p, i) => { if (p.g === g) og.insertAdjacentHTML('beforeend', '<option value="' + i + '" title="' + esc(p.h) + '">' + esc(p.n) + '</option>'); });
+    sel.appendChild(og); });
+  const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Use'; use.title = 'Replace every boundary setting with the preset (undo brings them back)';
+  const add = document.createElement('button'); add.type = 'button'; add.textContent = '+ add'; add.title = 'Lay the preset over the current boundary settings: where both set the same limit, the stricter one is kept';
+  const pick = () => BOUND_PRESETS[+sel.value];
+  sel.onchange = () => { const p = pick(); status(p ? p.n + ': ' + p.h : ''); };
+  const apply = replace => { const p = pick(); if (!p) return; pushUndo(); const m = mvObj();
+    const q = clone(p.b);
+    if (replace) { const d = FX3D.MOVE_DEFAULTS; BOUND_KEYS.forEach(k => { m[k] = d[k]; }); }
+    else if (m.bound) {   // + add on top of live limits: the stricter one wins where both set it
+      if (q.bound_min_m != null && +m.bound_min_m > 0) q.bound_min_m = Math.max(q.bound_min_m, +m.bound_min_m);
+      if (q.bound_max_m != null && +m.bound_max_m > 0) q.bound_max_m = Math.min(q.bound_max_m, +m.bound_max_m);
+      ['x', 'y', 'z'].forEach(k => { if (!q['bound_' + k] || !m['bound_' + k]) return;   // both limit this axis: keep the overlap (none = the preset's)
+        const lo = Math.max(q['bound_' + k + '_min'], +m['bound_' + k + '_min']), hi = Math.min(q['bound_' + k + '_max'], +m['bound_' + k + '_max']);
+        if (lo <= hi) { q['bound_' + k + '_min'] = lo; q['bound_' + k + '_max'] = hi; } });
+    }
+    Object.assign(m, q, {bound: true}); changed(true);
+    status((replace ? 'Boundary preset "' : 'Added boundary preset "') + p.n + '". ' + p.h); };
+  use.onclick = () => apply(true); add.onclick = () => apply(false);
+  w.append(sel, use, add); pr.appendChild(w); hd.after(pr);
+}
 function buildForms() {
   const e = curFx(), has = !!e;
   ['secPlace', 'secToon', 'secLook', 'secMotion', 'secHit', 'secAll', 'secJson'].forEach(id => { $(id).style.opacity = has ? '' : '.5'; });
   if (S.F) {
     const mv = FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
     form($('moveForm'), MOVE, mv, (p, v) => { const as = aset(S.act, true); as.move3d = Object.assign(FX3D.moveCfg(as.move3d), as.move3d || {}); as.move3d[p] = v; }, r => { if (r.s) { buildForms(); buildActs(); } });
+    boundPresetRow();
   } else $('moveForm').innerHTML = '';
   buildSteps();
   if (S.F) {
