@@ -473,7 +473,8 @@
       "damage": 120,
       "knockback": 14,
       "kb_elev_deg": 0,
-      "w_max_m": 3.6
+      "w_max_m": 3.6,
+      "trail_ms": 380
      },
      {
       "start_frame": 178,
@@ -483,7 +484,8 @@
       "damage": 60,
       "knockback": 15,
       "kb_elev_deg": 62,
-      "w_max_m": 4.4
+      "w_max_m": 4.4,
+      "trail_ms": 380
      },
      {
       "start_frame": 209,
@@ -493,7 +495,8 @@
       "damage": 45,
       "knockback": 8,
       "kb_elev_deg": 0,
-      "w_max_m": 4.4
+      "w_max_m": 4.4,
+      "trail_ms": 380
      },
      {
       "start_frame": 233,
@@ -503,7 +506,8 @@
       "damage": 45,
       "knockback": 8,
       "kb_elev_deg": 0,
-      "w_max_m": 4.4
+      "w_max_m": 4.4,
+      "trail_ms": 380
      },
      {
       "start_frame": 257,
@@ -513,7 +517,8 @@
       "damage": 45,
       "knockback": 8,
       "kb_elev_deg": 0,
-      "w_max_m": 4.4
+      "w_max_m": 4.4,
+      "trail_ms": 380
      },
      {
       "start_frame": 281,
@@ -523,7 +528,8 @@
       "damage": 45,
       "knockback": 8,
       "kb_elev_deg": 0,
-      "w_max_m": 4.4
+      "w_max_m": 4.4,
+      "trail_ms": 380
      },
      {
       "start_frame": 351,
@@ -533,7 +539,8 @@
       "damage": 140,
       "knockback": 20,
       "kb_elev_deg": -40,
-      "w_max_m": 5.4
+      "w_max_m": 5.4,
+      "trail_ms": 380
      }
     ]
    },
@@ -2230,7 +2237,223 @@
      "radius_m": 2.4,
      "t": 7.017
     },
-    "range_m": 14
+    "range_m": 14,
+    "flashes": [
+     [
+      1.717,
+      1.783
+     ],
+     [
+      3.55,
+      3.65
+     ],
+     [
+      3.967,
+      4.05
+     ],
+     [
+      4.367,
+      4.45
+     ],
+     [
+      4.767,
+      4.85
+     ]
+    ],
+    "summon": [
+     [
+      0.08,
+      "katana"
+     ],
+     [
+      0.3,
+      "greatsword"
+     ],
+     [
+      0.52,
+      "nodachi"
+     ]
+    ],
+    "draws": [
+     [
+      0.9,
+      "katana"
+     ],
+     [
+      2.85,
+      "nodachi"
+     ],
+     [
+      5.067,
+      "greatsword"
+     ]
+    ],
+    "dive": {
+     "hit": 6.017,
+     "land": 6.05
+    },
+    "shots": [
+     [
+      0.0,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 1537,
+       "pivot": "fighter",
+       "angle_deg": 150,
+       "dist_m": 3.4,
+       "height_m": 0.5,
+       "side_m": 0.4,
+       "look": "fighter",
+       "look_h_m": 1.45,
+       "fov": 52,
+       "push_pct": 18
+      }
+     ],
+     [
+      1.537,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 1296,
+       "pivot": "mid",
+       "angle_deg": 90,
+       "dist_m": 7.5,
+       "height_m": 0.9,
+       "side_m": 0,
+       "look": "mid",
+       "look_h_m": 1.0,
+       "fov": 48
+      }
+     ],
+     [
+      2.833,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 617,
+       "pivot": "target",
+       "angle_deg": 210,
+       "dist_m": 4.2,
+       "height_m": 0.4,
+       "side_m": 0,
+       "look": "target",
+       "look_h_m": 2.2,
+       "fov": 56,
+       "rise_m": 1.6
+      }
+     ],
+     [
+      3.45,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 1617,
+       "pivot": "target",
+       "angle_deg": 60,
+       "dist_m": 8.5,
+       "height_m": 3.2,
+       "side_m": 0,
+       "look": "target",
+       "look_h_m": 1.0,
+       "fov": 50,
+       "orbit_dps": 38
+      }
+     ],
+     [
+      5.067,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 900,
+       "pivot": "target",
+       "angle_deg": 100,
+       "dist_m": 5.2,
+       "height_m": 0.3,
+       "side_m": 0,
+       "look": "fighter",
+       "look_h_m": 0.9,
+       "fov": 58
+      }
+     ],
+     [
+      5.967,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 930,
+       "pivot": "fighter",
+       "angle_deg": 105,
+       "dist_m": 6.2,
+       "height_m": 1.0,
+       "side_m": 0,
+       "look": "fighter",
+       "look_h_m": 0.9,
+       "fov": 50,
+       "shake": 0.8,
+       "shake_at_ms": 60,
+       "crash_pct": 14,
+       "crash_at_ms": 60
+      }
+     ],
+     [
+      6.897,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 1070,
+       "pivot": "target",
+       "angle_deg": 165,
+       "dist_m": 7.0,
+       "height_m": 1.6,
+       "side_m": 0,
+       "look": "target",
+       "look_h_m": 1.2,
+       "fov": 52
+      }
+     ],
+     [
+      7.967,
+      {
+       "enabled": true,
+       "priority": "always",
+       "in_ms": 160,
+       "out_ms": 320,
+       "hold_ms": 0,
+       "length_ms": 800,
+       "pivot": "fighter",
+       "angle_deg": 140,
+       "dist_m": 3.6,
+       "height_m": 1.3,
+       "side_m": 0.2,
+       "look": "fighter",
+       "look_h_m": 1.4,
+       "fov": 46,
+       "push_pct": 10
+      }
+     ]
+    ]
    }
   }
  },

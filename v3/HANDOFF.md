@@ -1363,3 +1363,16 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   its track through the previz viewer (stand-in FX of the previz, not the game's) -> `previz/out/D_mix_built.gif`.
 - Next: Daniel's OK on the GIF -> merge. Then step 2 (FX). Damage numbers are a first guess (ULT_DMG / ULT_BURST in
   gen_blademaster.py).
+- Step 1 merged (PR #481, Daniel OK).
+
+### Ultimate step 2: FX (2026-12-05, PR open, waiting for Daniel's OK)
+- Daniel's picks: summon + every swap = his Kingdom Hearts keyblade light blade (video reference: palm glint -> a bar of
+  light the weapon's length -> the weapon forms inside; colour "white with yellow edged tint"; NO whiteout / camera
+  cut, that was the game's own camera, he only meant the light blade); burst = "slashes across the screen like fx that
+  has an impact frame in at the moment it procs"; camera shots on the big beats; per beat glint -> bloom -> hit-stop.
+- Built: `v3/js/ult3dfx.js` (README "Tracked ultimate" FX), data in track3d (summon / draws / flashes / dive / shots,
+  gen_blademaster.py ULT_SUMMON + ult_shots); swing slash phases linger (trail_ms 380).
+- Review render: in-game frames (Playwright, Training, dummy 8 m, flat arena = planet off for the render only via a
+  routed data/world.gen.js) -> `previz/out/ult_step2_game.gif`. On the planet, hills can push the low summon shot up.
+- Found, NOT fixed (pre-existing, every fighter): combat.js startAct line 6, `camEvent('ult',f)` sits inside a `//`
+  comment, so the cinematic ultimate camera event never fires.

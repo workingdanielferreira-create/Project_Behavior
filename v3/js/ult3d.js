@@ -46,18 +46,18 @@ function ut3Step(f,a,ms){const P=f.mv3&&f.mv3.plan,T=P&&P.ut3;if(!T)return;const
       const y0=K_[i][1],y1=K_[i+1][1];al=y0+(y1-y0)*(y1>y0?1-(1-u)*(1-u):u);break;}   // lifted: eases out at the top
     if(al>.3)al+=Math.sin(t*5.3)*.05;   // a slight bob while it hangs there
     e.held={x:P.T.x,y:P.T.y,z:al/K,until:tick+2};}
+  if(typeof ufxStep==='function')ufxStep(f,P,t);   // ult3dfx.js: the light blades, glints, streaks, crater, screen slashes, camera shots
   const ph=T.phases||[];while((P.pi||0)<ph.length&&t>=ph[P.pi||0].hit){const q=ph[P.pi||0];P.pi=(P.pi||0)+1;ut3Beat(f,e,q.damage,q.knockback,q.elev||0);}
   const B=T.burst;if(B&&!P.burstDone&&t>=B.t){P.burstDone=true;e.held=null;
     const r=(+B.radius_m||2.4)/K,tg=[];for(const s of sides)if(s!==sides[f.side])for(const x of s.team)if(x.on&&!x.ko&&(x===e||Math.hypot(x.x-e.x,x.y-e.y)<=r))tg.push(x);
     for(const x of tg){x.held=null;HIT_TAG='slash';if(x===e)x.cmbN=0;const dx=x.x-f.x,dy=x.y-f.y,d=Math.hypot(dx,dy)||1;
-      damage(f,x,+B.damage||200,'B',false,null,0,true,{dir:[dx/d*.12,dy/d*.12,-.99]});}}}   // thrown down, a little away from him (never lands on him)
+      if(damage(f,x,+B.damage||200,'B',false,null,0,true,{dir:[0,0,0]})!==false){x.vx=dx/d*260;x.vy=dy/d*260;x.vz=Math.min(x.vz,-300);x.stunKind='air';x.stun=Math.max(x.stun,ms2t(1300));}}}}   // drops (a little away from him, never onto him) and lies down; no GROUND SPLAT
 // one beat: the main target + every other enemy within BEAT_R_M of it
 const BEAT_R_M=2;
 function ut3Beat(f,e,dmg,kb,elev){if(!e||!e.on||e.ko)return;const r=BEAT_R_M/K,el=elev*Math.PI/180;
   for(const s of sides)if(s!==sides[f.side])for(const x of s.team){if(!x.on||x.ko||(x!==e&&Math.hypot(x.x-e.x,x.y-e.y)>r))continue;
     const dx=x.x-f.x,dy=x.y-f.y,d=Math.hypot(dx,dy)||1;HIT_TAG='slash';if(x===e)x.cmbN=0;   // one scripted combo: no combo decay on the main target
-    
-    damage(f,x,dmg,dmg>=130?'B':dmg>=60?'H':'M',false,null,kb*PX2D*.35,true,{dir:[dx/d*Math.cos(el),dy/d*Math.cos(el),Math.sin(el)]});}}
+    damage(f,x,dmg,dmg>=130?'B':dmg>=60?'H':'M',false,null,x===e?0:kb*PX2D*.35,true,{dir:x===e?[0,0,0]:[dx/d*Math.cos(el),dy/d*Math.cos(el),Math.sin(el)]});}}   // the held target: no push (no LAUNCH / SPIKE)
 // fighter.js updFighter (after its physics): a held target stays where the ultimate holds it, stunned
 function ut3Held(f){const h=f.held;if(!h)return false;if(tick>h.until||f.ko){f.held=null;return false;}
   f.x=h.x;f.y=h.y;f.z=h.z;f.vx=f.vy=f.vz=0;f.snap=null;f.stun=Math.max(f.stun,ms2t(120));f.stunKind=h.z>5?'air':'stag';if(f.act)endAct(f);return true;}
