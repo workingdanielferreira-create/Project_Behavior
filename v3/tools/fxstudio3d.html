@@ -1323,10 +1323,13 @@ const MOVE = [
 ];
 /* ---- free movement steps (move3d.frame 'self', Daniel 2026-12-01) ---- */
 const STEP_SPEC = [
-  {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)']], s: true},
+  {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)'], ['rotate', 'rotate (turns / flips / rolls the body)']], s: true},
   {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
   {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '+ = toward Side'},
-  {l: 'Up (m)', p: 'up', t: 'rng', min: -15, max: 15, step: 0.1, show: v => ['dash', 'jump', 'blink', 'orbit'].indexOf(v.kind) >= 0, h: 'Height change (- = down). Orbit: rises by this while it turns (spiral). Fall always ends on the ground'},
+  {l: 'Turn (°)', p: 'yaw_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Round its up axis, on top of Faces. + = toward Side. 180 = turns its back, 720 = two spins. Type any value'},
+  {l: 'Flip (°)', p: 'pitch_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Head over heels about its body centre. + = front flip (head goes forward), - = backflip. 360 = one full flip'},
+  {l: 'Roll (°)', p: 'roll_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Cartwheel / barrel roll about its body centre. + = head goes toward Side. The turn of every rotate step adds up and is kept until the action ends (then it eases back upright)'},
+  {l: 'Up (m)', p: 'up', t: 'rng', min: -15, max: 15, step: 0.1, show: v => ['dash', 'jump', 'blink', 'orbit', 'rotate'].indexOf(v.kind) >= 0, h: 'Height change (- = down). Orbit: rises by this while it turns (spiral). Fall always ends on the ground'},
   {l: 'Turns (°)', p: 'deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'orbit', h: '+ = toward Side. 360 = a full circle'},
   {l: 'Pivot at', p: 'pivot_from', t: 'sel', o: [['self', 'where it is when the step begins'], ['start', 'where it stood at the action start'], ['target', 'the target (locked at the start)']], show: v => v.kind === 'orbit'},
   {l: 'Pivot forward (m)', p: 'pivot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit', h: 'Pivot offset from "Pivot at" along the forward. Distance to the fighter = the orbit radius'},
@@ -1337,7 +1340,7 @@ const STEP_SPEC = [
   {l: 'Repeat', p: 'repeat', t: 'num', step: 1, min: 1, s: true, h: 'Runs this step this many times in a row (e.g. 3 dashes)'},
   {l: 'Alternate side', p: 'alt_side', t: 'chk', show: v => +v.repeat > 1, h: 'Every other repeat goes to the other side (zigzag)'},
   {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => ['blink', 'wait'].indexOf(v.kind) < 0, h: 'Default: jump = out (slows at the top), fall = in (speeds up like gravity), others = inout'},
-  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall'].indexOf(v.kind) >= 0, h: 'Arcs up on the way (a backflip / hop)'},
+  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall', 'rotate'].indexOf(v.kind) >= 0, h: 'Arcs up on the way (a backflip / hop)'},
   {l: 'Directions from', p: 'dir_from', t: 'sel', o: [['forward', 'the start forward'], ['last', 'the way the last step went']], h: 'The way the last step went: chained dashes keep turning off each other'},
   {l: 'Turn after (°)', p: 'turn', t: 'rng', min: -180, max: 180, show: v => v.dir_from === 'last', h: 'Turns the heading after this step (toward Side) for the next "last step" one'},
   {l: 'Angle wobble (°)', p: 'jitter_deg', t: 'rng', min: 0, max: 90, h: 'Random turn of this step each run (seeded per action start: never twice alike)'},
@@ -1402,7 +1405,8 @@ function buildSteps() {
     on.onchange = () => { pushUndo(); mvObj().steps[i].enabled = on.checked; changed(true); };
     const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
     const lab = document.createElement('label'); lab.style.flex = '1';
-    lab.textContent = (i + 1) + '. ' + c.kind + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
+    const rd = c.kind === 'rotate' ? [['turn', c.yaw_deg], ['flip', c.pitch_deg], ['roll', c.roll_deg]].filter(x => +x[1]).map(x => x[0] + ' ' + x[1] + '°').join(' ') : '';
+    lab.textContent = (i + 1) + '. ' + c.kind + (rd ? ' ' + rd : '') + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
     const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
       b.onclick = () => { pushUndo(); f(mvObj().steps); changed(true); }; return b; };
     hd.append(on, lab,
@@ -1643,7 +1647,7 @@ function plan() {
   S.plan = mv && mv.enabled ? FX3D.movePlan(mv, figFeet(), dummyFeet(), t.frames, t.fms, () => 0.3) : null;
   return S.plan;
 }
-const _c = new THREE.Vector3(), _d = new THREE.Vector3();
+const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _piv = new THREE.Vector3(), _rot = {};
 let lastFace = 0, lastBase = 0;
 function stepSim(k, fast) {   // tick k of the action (0 = its first)
   const B = S.fighter, Dm = S.dummy, ms = k * TICK, dur = actDur(S.act), P = plan(), T = dummyFeet();
@@ -1655,7 +1659,10 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
   else { const dx = T.x - feet.x, dz = T.z - feet.z; face = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : lastFace; }
   lastBase = face; face += FIG.turn * Math.PI / 180;   // the preview turn (0 = as the game would face it)
   lastFace = face;
-  B.root.position.copy(feet); B.root.rotation.y = face;
+  B.root.position.copy(feet); B.root.rotation.order = 'YXZ'; B.root.rotation.set(0, face, 0);
+  const R = P && P.rot ? P.rot(Math.min(ms, P.total), _rot) : null;   // rotate steps: yaw on top of the facing, flip / cartwheel about the body centre
+  if (R) { B.root.rotation.set(R.pitch, face + R.yaw, R.roll); face += R.yaw;
+    _piv.set(0, 0.9, 0).applyEuler(B.root.rotation); B.root.position.set(feet.x - _piv.x, feet.y + 0.9 - _piv.y, feet.z - _piv.z); }
   pose(B, S.act, Math.min(ms, dur), dur);   // past the action's end: hold its last pose (never idle)
   Dm.root.position.copy(T); Dm.root.rotation.y = Math.atan2(feet.x - T.x, feet.z - T.z); pose(Dm, 'idle', ms, 0);
   if (!fast || k === S.k) { /* keep */ }
@@ -1733,7 +1740,7 @@ function syncGizmo() {
   tc.setMode(g === 'figTurn' ? 'rotate' : 'translate'); tc.showX = tc.showZ = g !== 'figTurn'; tc.showY = true; gizmoObj.rotation.set(0, 0, 0);
   if (g === 'dummy' && S.dummy) { gizmoObj.position.copy(dummyFeet()); tc.attach(gizmoObj); return; }
   if ((g === 'fig' || g === 'figTurn') && S.fighter) { gizmoObj.position.copy(g === 'fig' ? figFeet() : S.fighter.root.position);
-    if (g === 'figTurn') { gizmoObj.rotation.order = 'YXZ'; gizmoObj.rotation.y = S.fighter.root.rotation.y; } tc.attach(gizmoObj); return; }
+    if (g === 'figTurn') { gizmoObj.rotation.order = 'YXZ'; gizmoObj.rotation.y = lastFace; } tc.attach(gizmoObj); return; }
   if (g === 'fx' && e) { const b = fxBase(e); if (!b) { tc.detach(); return; } const c = FX3D.cfg3d(e), A = laneAxes();
     gizmoObj.position.copy(b).addScaledVector(A.X, c.offset[0]).addScaledVector(A.Y, c.offset[1]).addScaledVector(A.L, c.offset[2]); tc.attach(gizmoObj); return; }
   tc.detach();
@@ -1909,7 +1916,7 @@ function cineShotS(sep, first) { const C = GC.cine, W = sep > 22 ? {wide: 3, tel
 function spring(p, v, t, w, z, dt) { const n = Math.max(1, Math.ceil(dt / .0167)), h = dt / n;
   for (let i = 0; i < n; i++) { v.x += (w * w * (t.x - p.x) - 2 * z * w * v.x) * h; v.y += (w * w * (t.y - p.y) - 2 * z * w * v.y) * h; v.z += (w * w * (t.z - p.z) - 2 * z * w * v.z) * h; p.addScaledVector(v, h); } }
 function gcStep(dt) {
-  const F = S.fighter.root.position.clone(), T = S.dummy.root.position.clone(), face = S.fighter.root.rotation.y, fd = fdOf(face), ms = S.k * TICK;
+  const F = S.fighter.root.position.clone(), T = S.dummy.root.position.clone(), face = lastFace, fd = fdOf(face), ms = S.k * TICK;
   const c = ACTCAM.cfg(aset(S.act) && aset(S.act).cam3d), len = c ? ACTCAM.lenOf(c, actDur(S.act)) : 0;
   if (!GC.on) {   // free orbit: the shot's camera as a frustum
     shotHelp.visible = !!c; if (c) { ACTCAM.pose(c, F, T, fd, Math.min(ms, len), len, GC.flip, c.lock_line ? GC.line : null, GC.pose);
@@ -1957,7 +1964,7 @@ function gcStep(dt) {
 $('camTake').onclick = () => {
   if (!S.F || !S.fighter) return; if (GC.on) { status('Turn the Game camera off, frame the shot with the free orbit, then Take from view.', true); return; }
   pushUndo(); const as = aset(S.act, true); as.cam3d = Object.assign(ACTCAM.view(as.cam3d), as.cam3d || {}, {enabled: true}); const c = ACTCAM.cfg(as.cam3d);
-  const F = S.fighter.root.position, T = S.dummy.root.position, face = S.fighter.root.rotation.y, ms = S.k * TICK, len = ACTCAM.lenOf(c, actDur(S.act));
+  const F = S.fighter.root.position, T = S.dummy.root.position, face = lastFace, ms = S.k * TICK, len = ACTCAM.lenOf(c, actDur(S.act));
   const u = ACTCAM.ease(Math.max(0, Math.min(1, ms / len))), d = c.lock_line && GC.line ? GC.line.clone() : ACTCAM.lineOf(F, T, fdOf(face)), right = new THREE.Vector3(-d.z, 0, d.x);
   const at = w => w === 'target' ? T : w === 'fighter' ? F : new THREE.Vector3().lerpVectors(F, T, .5), Pv = at(c.pivot), Lp = at(c.look);
   const v = cam.position.clone().sub(Pv), fl = Math.hypot(v.x, v.z);
