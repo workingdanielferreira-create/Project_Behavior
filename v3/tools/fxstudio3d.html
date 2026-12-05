@@ -1304,6 +1304,8 @@ const MOVE = [
   {l: 'Boundary', t: 'h', show: v => v.enabled},
   {l: 'Keep inside bounds', p: 'bound', t: 'chk', s: true, show: v => v.enabled,
     h: 'On: while this action plays the body is never closer / farther from the target, or past the axis limits, than set below. Any spot of the move outside them snaps to the closest allowed spot. Measured from where the target stands each moment in game (the dummy here). Drawn round the dummy with Path view on'},
+  {l: 'Only at start', p: 'bound_start', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'On: the limits below only count for the first ms of the action, so the fighter never starts inside (or too near / too far from) the target. After that the boundary is removed and the move plays freely, shifted by the same amount so there is no jump. Off: the limits hold for the whole action'},
   {l: 'Closest (m)', p: 'bound_min_m', t: 'rng', min: 0, max: 15, step: 0.1, show: v => v.enabled && v.bound,
     h: 'Overall: never nearer the target\'s feet than this, straight-line 3D (height counts). 0 = no limit'},
   {l: 'Farthest (m)', p: 'bound_max_m', t: 'rng', min: 0, max: 30, step: 0.1, show: v => v.enabled && v.bound,

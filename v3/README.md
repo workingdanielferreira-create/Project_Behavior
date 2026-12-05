@@ -747,7 +747,9 @@ X + = toward Side (mirrors with the move); Y + = above the target's feet. Any sp
 closest allowed spot (`FX3D.boundPlan` wraps `movePlan`, so target and free movement both obey it). Game: measured from
 where the target stands each tick (`fxlive.js mv3Tgt`; no live target = where it stood at the start). Studio: from the
 dummy, drawn round it with Path view on (cyan = Farthest, orange = Closest, green = axis box). Where the axis ranges and
-Closest cannot both hold, the axis ranges win.**Boundary presets** (Preset row under the Boundary heading, `BOUND_PRESETS` in fxstudio3d.html): Melee spacing (Strike
+Closest cannot both hold, the axis ranges win. **Only at start** (`bound_start`): the limits hold for the first ms only
+(the start spot is snapped into them, e.g. so the fighter never starts inside the target), then the boundary is removed;
+the whole move is shifted by that snap so it carries on with no jump (`FX3D.boundPlan`). **Boundary presets** (Preset row under the Boundary heading, `BOUND_PRESETS` in fxstudio3d.html): Melee spacing (Strike
 range: Closest 0.8 / Farthest 2.5; No pass-through: Closest 0.8), Which side (Stay in front: Z 0 to 30 + Closest 0.6;
 Behind only: Z -4 to -0.5), Height (Ground only: Y 0 to 0; Low hop cap: Y 0 to 1.5; Hover above: Y 2 to 6 + Farthest 6).
 "Use" replaces every boundary setting; "+ add" layers it on (where both set the same limit, the stricter one is kept).
