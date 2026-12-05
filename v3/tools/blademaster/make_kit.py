@@ -145,7 +145,8 @@ def ultimate(lens, meta, timing, AS, order):
     sw["phases"] = [{"start_frame": int(round(p["t0"] * 60)), "end_frame": int(round(p["t1"] * 60)),
                      "color": COL[p["weapon"]], "color_l": EDGE[p["weapon"]], "damage": p["damage"],
                      "knockback": p["knockback"], "kb_elev_deg": p["elev"],
-                     "w_max_m": {"katana": 3.6, "nodachi": 4.4, "greatsword": 5.4}[p["weapon"]]} for p in tr["phases"]]
+                     "w_max_m": {"katana": 3.6, "nodachi": 4.4, "greatsword": 5.4}[p["weapon"]],
+                     "trail_ms": 380} for p in tr["phases"]]   # the cut outlives the blade (STYLE.md lesson 3)
     # AI: fires when the meter is full and the target is within range (2D px: 28 = 1.8 m, so 14 m = 218)
     near = int(round(tr.get("range_m", 14) / 1.8 * 28))
     AS[a] = {"logic": "any", "cooldown_ms": 0, "conditions": [{"type": "target_within", "px": near, "not": False}],

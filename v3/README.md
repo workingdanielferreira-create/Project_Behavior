@@ -1637,3 +1637,15 @@ Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (defa
   settings: color, color_l, damage, knockback, kb_elev_deg, w_max_m ...}]; with phases the slash is live only inside one,
   with its settings over the action's, each phase its own hitbox. Blademaster's ultimate uses them to draw (hits off).
 - Weapon id `none` in `pb_body.swaps` = an empty hand (glbody.js glbSwap; the ultimate's summon).
+- FX (`v3/js/ult3dfx.js`, game only, Daniel 2026-12-05 step 2), all keyed to `track3d` (gen_blademaster.py):
+  `summon` [[s, weapon]] = LIGHT BLADES (his Kingdom Hearts keyblade reference: glint, a white-hot bar of light with a
+  yellow-tinted edge, halo ring + wisps, the sword forms inside, glints run up it) that then float behind his right
+  shoulder (UFX_SLOT: katana left, greatsword middle, nodachi right; they follow his hips, bobbing); `draws` = the weapon
+  in hand returns to light, its floating copy fades, the new one forms in the fist (inside glbSwap's materialise);
+  per beat a cross-glint on the blade tip ~3 ticks before the hit + a small bloom on contact (the hit-stop / flash come
+  from damage()); `flashes` = light streak + after-images along each flash step; `dive` {hit, land} = a streak straight
+  down, then crater + shock rings + dust + cracks on the landing frame; `burst.t` = screen slashes with an IMPACT FRAME
+  (one inverted, high-contrast frame of the game canvas while black cuts strike through the target, then the cuts in the
+  three weapon colours with white-hot cores fade over ~0.5 s; a 2D canvas `#ufxSlash` over the game); `shots` [[s,
+  cam3d]] = camera shots on the big beats, played in turn through camera.js actCamStart (priority always). The held
+  main target gets no push from the beats (no LAUNCH / SPIKE); after the burst it drops beside him (no GROUND SPLAT).

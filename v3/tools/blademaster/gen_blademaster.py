@@ -724,6 +724,38 @@ ULT_DMG = (("FLASH", "katana", 120, 14, 0), ("turn left", "nodachi", 60, 15, 62)
            ("blink pass", "nodachi", 45, 8, 0), ("EXPLOSIVE", "greatsword", 140, 20, -40))
 ULT_BURST = {"damage": 220, "radius_m": 2.4}     # every cut opens at once, 1 s after the dive (main target + anyone near it)
 ULT_HOLD_UP = 2.6                                # m, the target's height once knocked up
+# step 2 FX (Daniel 2026-12-05): the 3 swords are summoned as light blades (his Kingdom Hearts keyblade reference: a
+# glint, a white-hot bar of light with a yellow-tinted edge, the sword forms inside it, glints run along it) and float
+# behind his right shoulder (katana left, greatsword middle, nodachi right); every swap forms the new one in his hand the
+# same way. (summon start s, weapon) in the order they appear
+ULT_SUMMON = ((0.08, "katana"), (0.30, "greatsword"), (0.52, "nodachi"))
+
+
+def ult_shots(at, flash0, up_hit, blinks, dive_hit, burst_t, end_t):
+    """camera shots keyed to the beats (ACTCAM settings, v3/js/actcam.js; played in turn by ult3d.js)."""
+    def shot(t0, t1, **o):
+        c = {"enabled": True, "priority": "always", "in_ms": 160, "out_ms": 320, "hold_ms": 0,
+             "length_ms": int(round((t1 - t0) * 1000))}
+        c.update(o)
+        return [round(t0, 3), c]
+    return [
+        shot(0.0, flash0 - 0.18, pivot="fighter", angle_deg=150, dist_m=3.4, height_m=0.5, side_m=0.4, look="fighter",
+             look_h_m=1.45, fov=52, push_pct=18),                                   # summon: low hero angle
+        shot(flash0 - 0.18, up_hit - 0.3, pivot="mid", angle_deg=90, dist_m=7.5, height_m=0.9, side_m=0, look="mid",
+             look_h_m=1.0, fov=48),                                                 # the flash cut, side on
+        shot(up_hit - 0.3, blinks[0], pivot="target", angle_deg=210, dist_m=4.2, height_m=0.4, side_m=0, look="target",
+             look_h_m=2.2, fov=56, rise_m=1.6),                                     # the knock-up, looking up
+        shot(blinks[0], blinks[-1], pivot="target", angle_deg=60, dist_m=8.5, height_m=3.2, side_m=0, look="target",
+             look_h_m=1.0, fov=50, orbit_dps=38),                                   # the blink passes, orbiting it
+        shot(blinks[-1], dive_hit - 0.05, pivot="target", angle_deg=100, dist_m=5.2, height_m=0.3, side_m=0,
+             look="fighter", look_h_m=0.9, fov=58),                                 # hanging over it, from below
+        shot(dive_hit - 0.05, burst_t - 0.12, pivot="fighter", angle_deg=105, dist_m=6.2, height_m=1.0, side_m=0,
+             look="fighter", look_h_m=0.9, fov=50, shake=0.8, shake_at_ms=60, crash_pct=14, crash_at_ms=60),   # the dive + crater
+        shot(burst_t - 0.12, burst_t + 0.95, pivot="target", angle_deg=165, dist_m=7.0, height_m=1.6, side_m=0,
+             look="target", look_h_m=1.2, fov=52),                                  # the burst
+        shot(burst_t + 0.95, end_t, pivot="fighter", angle_deg=140, dist_m=3.6, height_m=1.3, side_m=0.2,
+             look="fighter", look_h_m=1.4, fov=46, push_pct=10),                    # greatsword on the shoulder
+    ]
 
 
 def ult_clip(rig):
@@ -760,6 +792,13 @@ def ult_clip(rig):
              "alt": [round(float(v), 3) for v in alt], "flash": st["flashes"][0], "blinks": blinks, "phases": phases,
              "hold": {"keys": hold, "release": burst_t}, "burst": dict(ULT_BURST, t=burst_t),
              "range_m": 14}
+    dive = seg_at("EXPLOSIVE dive slash straight down")
+    dive_hit = [h[0] for h in st["hits"] if h[1] == dive][0]
+    land = next((k / FPS for k in range(int(dive_hit * FPS), n) if alt[k] < 0.03), dive_hit)
+    sw0 = [[round(k / FPS, 3), out[k][1]] for k in range(1, n) if out[k][1] != out[k - 1][1]]
+    track.update({"flashes": st["flashes"], "summon": [list(x) for x in ULT_SUMMON], "draws": sw0,
+                  "dive": {"hit": dive_hit, "land": round(land, 3)},
+                  "shots": ult_shots(st["at"], st["flashes"][0][0], hits_up[0], blinks, dive_hit, burst_t, (n - 1) / FPS)})
     times = [k / FPS for k in range(n)]
     sw = [[0.0, wpn[0]]]
     for k in range(1, n):
