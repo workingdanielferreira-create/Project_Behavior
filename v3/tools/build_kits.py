@@ -70,7 +70,10 @@ def build():
             skipped.append((folder, "unreadable: %s" % e))
             continue
         effects = fx.get("effects") or []
-        if not any(e.get("enabled", True) and (e.get("battle") or {}).get("deals_damage") for e in effects):
+        swings = [(a.get("swing3d") or {}) for a in (fx.get("action_settings") or {}).values() if isinstance(a, dict)]
+        if not any(e.get("enabled", True) and (e.get("battle") or {}).get("deals_damage") for e in effects) and \
+                not any(s.get("on") and s.get("hits") and float(s.get("damage") or 0) > 0 for s in swings):
+            # a damaging weapon swing slash (fx3d.js swing3d) counts too (Blademaster, 2026-12-05: no 2D FX at all)
             skipped.append((folder, "no damaging effect"))
             continue
         key = folder.lower()

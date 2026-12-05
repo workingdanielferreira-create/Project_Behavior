@@ -1,0 +1,70 @@
+{
+ "format": "pb_char_pkg",
+ "version": 1,
+ "name": "blademaster",
+ "display_name": "Blademaster",
+ "description": "Swift, lethal, powerful: one unbroken string that changes blades mid-flow - katana, nodachi, greatsword.",
+ "archetype": "New",
+ "predicates": {
+  "can_shoot": false,
+  "uses_melee": true,
+  "retreats": false,
+  "charges_full": true
+ },
+ "stats": {
+  "max_hp": 2600,
+  "chase_speed": 1.15,
+  "follow_speed": 1.1,
+  "scale": 0.6,
+  "basic_attack_radius": 170
+ },
+ "palette": {
+  "body": "#1c1f2e",
+  "accent": "#29f0ff"
+ },
+ "actions": {
+  "idle": {
+   "trigger": "always",
+   "duration_ms": 4200,
+   "frame_ms": 1050.0,
+   "frames": []
+  },
+  "run": {
+   "trigger": "moving",
+   "duration_ms": 667,
+   "frame_ms": 166.667,
+   "frames": []
+  },
+  "attack_normal": {
+   "trigger": "in_range",
+   "duration_ms": 1033,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_normal_2": {
+   "trigger": "in_range",
+   "duration_ms": 783,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_normal_3": {
+   "trigger": "in_range",
+   "duration_ms": 983,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_normal_4": {
+   "trigger": "in_range",
+   "duration_ms": 700,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_normal_5": {
+   "trigger": "in_range",
+   "duration_ms": 2717,
+   "frame_ms": 16.667,
+   "frames": []
+  }
+ },
+ "note": "V3 fighter (3D clips in blademaster.glb, no 2D frames). FX in blademaster.fxkit.json."
+}

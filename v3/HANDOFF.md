@@ -1199,3 +1199,58 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   608 / 224 ms (ground 1-3) and 288 / 400 / 224 ms (air 1-3, latest of two runs). Later strokes of the swing slash
   (active almost to each action's end) missed a dummy standing in front, so they don't count; a target elsewhere can be
   hit later than these.
+
+## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, IN REVIEW)
+
+- Daniel: "using the katana, nodachi and greatsword animation variations make a swift, lethal and powerful blademaster;
+  ZZZ look, each attack flows into the next like one long choreography; swaps in movement and style, edgy, sharp lines".
+  His picks: NEW fighter (`characters/blademaster/`), "stitch + reduce" from the imported packs, weapon swaps INSIDE one
+  string (N1-2 katana, N3-4 nodachi, N5 greatsword), this round = attack_normal string, attack_special, ultimate.
+- v1 (PR 474): five pack hits stitched. Daniel: "I like how the normal attack string came out", then sent four ZZZ
+  references (STYLE.md "four basic strings / an ultimate") and asked for every weak point fixed, to at least 9/10.
+- v2 (this): measured v1 against the references: N1-N4 all on the ground at one height, torso lean 17-32 deg mean,
+  25-35 % of frames near-still (pack recover-to-guard), swaps that popped, a guard-stance ending, N2 hitting 83 ms in,
+  19 hard audit faults (from the packs), not in the game. Done (`v3/tools/blademaster/gen_blademaster.py`):
+  - new segments so the height changes every hit: N1 Katana Combo 02 hit 1 from the crouched iai-ready pose, N2 Katana
+    Dash Air Attack (dash, dip, leaping rising cut), N3 Nodachi Combo 02 hit 2 (swap, long low sweep), N4 Nodachi Run
+    Attack 01 (leaping overhead slam into a lunge with the hips 0.47 m off the floor), N5 Great Sword Combo 01 from
+    1.1 s (swap, heave, leap, diving slam, planted) + Idle_to_Idle_Combat + Idle_Combat (blade swung onto the shoulder,
+    moving hold);
+  - seams: wind-up kept (>= 0.22 s before the next strike), follow-through kept (>= 0.22 s after the last), cross-fade
+    0.14-0.26 s by the pose gap;
+  - style pass: `warp` (slow frames x1.8 = dead time cut, 8 frames into a strike x1.35 = snap, 6 after x0.8 = the cut
+    lingers), `accent` (chest coils 12 deg back before a strike, crunches 14 deg into it and whips 10 deg through,
+    Spine1 + Spine2), `place_swaps` (swap on the fastest blade frame <= 0.3 s after the seam, one 360 deg twirl round the
+    forearm through it, the direction that misses the body);
+  - `clean` (physics): knees / elbows clamped to the mocap hinge range, the blade turned out of the body (smoothed, then
+    per frame), feet lifted out of the floor; fixed frames kept as key poses and the tween between keys re-checked;
+  - idle (Nodachi combat idle, loop closed on the best frame) + run (Nodachi in-place combat run): V3 drops the shared
+    body's idle / run for a character with clips.
+  - Audit: 0 hard faults in all 7 clips (v1: 19, all from the packs).
+- v3 (Daniel: "do the N1 draw and the deeper lunges"):
+  - N1 = Katana Combo 01 hit 1 (the real iai: coil with the blade at the hip, the draw, a deep lunge HELD at full
+    reach), opened by a 0.2 s held coil (the same pose sinking 4 cm on leg IK), the draw's arc slowed x0.6 for 3 frames
+    so it reads; `exaggerate` pushes shoulder / arm / chest 1.3x further from the coil pose (no visible change on this
+    source: kept for other draws). Reach 1.48 m at the lunge (v2: the pack's iai flick held full reach 2-3 frames).
+  - deeper lunges (`deepen`): the hips sink up to 0.22 m (never below 0.44 m) round every grounded strike AND while the
+    blade is held out (reach > 1.0 m), feet planted by two-bone leg IK that keeps each knee's bend plane (a minimal
+    thigh turn bent knees sideways). Hips now reach 0.44 m in N1 / N3 / N5 (v2: N1 0.58). Chest crunch 14 -> 20 deg.
+  - one target line: seams are matched in the target frame (pack +Z = toward the target) and B is no longer turned to
+    A's hips, so every clip faces the target (v2 re-zeroed each clip by its hips: a side-on iai coil cut sideways, and
+    the target line drifted 104 deg by N4 = a ~200 deg whip into N5 in game). Boundary headings now match exactly.
+  - game: `chain_cancel_pct` per normal (after the last real strike + 0.12 s, 35-80 %; finisher 85 % so the plant +
+    shoulder rest play out) and the lock capped at 60 % of the action (v3's N1 was locked past its own end, so J never
+    chained). Checked headless (Hands-on, J mashed, passive dummy): N1..N5 loop, katana -> nodachi -> greatsword ->
+    katana swaps all fire, 0 errors. Audit: 0 hard faults.
+- In the game: `v3/tools/blademaster/make_kit.py` writes `character.json` + `blademaster.fxkit.json` (timing = clip
+  lengths, `swing3d` weapon swing slash per normal in the held weapon's colour: katana #29f0ff, nodachi #ff2e88,
+  greatsword #ffaa1a, damage 22 / 20 / 30 / 26 / 48 per stroke, rehit per stroke, uninterruptible to 0.26-0.3 s after the
+  last strike except the finisher). `build_kits.py` now packs a kit whose only damage is a swing slash. `glbody.js`
+  glbSwap: `pb_body.wrest` (resting weapon) + the materialise effect (the new weapon grows out of the fist in 0.14 s,
+  white-hot cooling; also when a string ends on another weapon). Checked headless (Watch, blademaster v tough x3, 36 s
+  twice): no errors, swing hits deal damage, the katana -> nodachi swap fires mid attack_normal_3.
+- Review: `bash v3/tools/blademaster/review/go.sh <tag>` (now with blade arc trails + the materialise).
+- NOT done: attack_special + ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
+  swap FX burst beyond the materialise. Rig Forge 3D / FX Studio 3D previews do not play the swaps (game only).
+- Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
+  greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).
