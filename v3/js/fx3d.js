@@ -571,7 +571,7 @@ Runner.prototype.laneLive = function (l, ctx) {
     l.O.copy(ctx.centre);
     const X = ctx.target ? _v.copy(ctx.target.centre).sub(ctx.centre).setY(0) : _v.copy(ctx.facing).setY(0);
     if (X.lengthSq() > 1e-6) { l.X.copy(X).normalize(); l.L.crossVectors(l.X, l.Y).normalize(); }
-  } else if (!l.shot && ctx.target) this.reaim(l, ctx);
+  } else if (!l.shot && !l.noAim && ctx.target) this.reaim(l, ctx);   // noAim: a carrying effect (fxlive.js carry) keeps the line it was thrown on
   else if (l.shot && l.home && ctx.target && l.player.insts.length) this.aimShot(l, l.player.insts[0], ctx.target.centre);
   l.fig = this.toFrame(l, ctx.centre); l.figLat = _v.copy(ctx.centre).sub(l.O).dot(l.L);
   l.target = ctx.target ? this.toFrame(l, ctx.target.centre) : [40, 0];
@@ -754,8 +754,11 @@ Runner.prototype.blade3Orphans = function () {
    more. Both off (0 / false) = once per run, as before. */
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
-  hits: false, damage: 6, knockback: 6, kb_dir: 'swing', rehit_ms: 0, rehit_stroke: false, hide_orig: false,
+  hits: false, damage: 6, knockback: 6, kb_dir: 'swing', kb_elev_deg: 0, kb_angle_deg: 0, rehit_ms: 0, rehit_stroke: false, hide_orig: false,
   burst: 'none', burst_color: '', burst_size_pct: 100};
+/* kb_elev_deg / kb_angle_deg (Daniel 2026-12-05, Blademaster's nodachi launcher): the hit's knockback tipped up (+) /
+   down (-) from the swing / line / facing direction and turned right (+) / left about the vertical, as an effect's
+   Knockback direction (kbDir). 90 = straight up: a launcher (combat.js: an upward push lifts the target into the air). */
 /* Burst on hit (Daniel 2026-12-04, Ronin's ice theme: "frost burst on hits"): burst 'frost' = every hit the band LANDS
    (not a defended one) bursts ice there: a white flash, faceted ice shards flung out along the swing and up (gravity,
    spin, seeded so no two alike), a frost ring on the ground under the enemy and drifting frost motes. Visual only (the
@@ -898,7 +901,7 @@ Runner.prototype.swingStep = function (ctx) {
   for (const k of this.swStrokes) {
     if (!k.pend || !k.pend.length) continue;
     let m = 0; while (k.pend.length && k.pend[0].t <= now) { k.s.push(k.pend.shift()); m++; }
-    const cc = k.cc, kc = k.c, hc = cc.hits === 'off' ? null : cc.hits === 'own' ? {damage: cc.damage, knockback: cc.knockback, kb_dir: kc.kb_dir, rehit_ms: kc.rehit_ms, rehit_stroke: kc.rehit_stroke} : kc.hits ? kc : null;
+    const cc = k.cc, kc = k.c, hc = cc.hits === 'off' ? null : cc.hits === 'own' ? {damage: cc.damage, knockback: cc.knockback, kb_dir: kc.kb_dir, kb_elev_deg: kc.kb_elev_deg, kb_angle_deg: kc.kb_angle_deg, rehit_ms: kc.rehit_ms, rehit_stroke: kc.rehit_stroke} : kc.hits ? kc : null;
     if (m && hc && hc.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, kc, hc, k, m, now);
   }
   // age, draw, drop
@@ -1017,7 +1020,7 @@ Runner.prototype.swingHits = function (ctx, c, hc, K, m, now) {
   const S = K.s, first = Math.max(1, S.length - m), O = new THREE.Vector3(), I = new THREE.Vector3(), O2 = new THREE.Vector3(), I2 = new THREE.Vector3(), Pp = new THREE.Vector3();
   const inst = this.swInst || (this.swInst = {fx: {prim: 'sprite', name: 'Swing slash', tag: 'blade', motion: {kind: 'attached'}, params: {}, battle: {}}});
   inst.fx.battle = {deals_damage: true, damage: hc.damage, knockback: hc.knockback, pierce: true, rehit_ticks: 0, armed: 1};
-  inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: hc.kb_dir === 'swing' ? 'travel' : hc.kb_dir});
+  inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: hc.kb_dir === 'swing' ? 'travel' : hc.kb_dir, kb_elev_deg: +hc.kb_elev_deg || 0, kb_angle_deg: +hc.kb_angle_deg || 0});
   let hm = this.swHit.get(K.hb); if (!hm) this.swHit.set(K.hb, hm = new Map());
   const V = S.length ? S[S.length - 1].V : null;
   for (const e of ctx.enemies) {
