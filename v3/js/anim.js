@@ -13,19 +13,23 @@ function airPivot(f,p,rdt){
   if(a&&a.kind!=='react'&&!f.ko&&f.stun<=0&&f.z>8&&e&&e.on&&!e.ko&&!e.phantom&&!(f.mv3&&(f.mv3.plan.face==='travel'||f.mv3.plan.face==='forward'||f.mv3.plan.rot))){
     const dh=Math.hypot(e.x-f.x,e.y-f.y)*K,dz=(e.z-f.z)*K;if(dh>1e-4||Math.abs(dz)>1e-4)want=Math.atan2(-dz,dh);}   // + = nose down
   f.pitch=(f.pitch||0)+(want-(f.pitch||0))*Math.min(1,rdt*AIR_PIVOT_EASE);if(Math.abs(f.pitch)<1e-4)f.pitch=0;
-  // FX Studio 3D rotate steps (Daniel 2026-12-05): yaw on top of the facing, pitch (flip) + roll (cartwheel) about the body
-  // centre, held while the action plays (fxlive.js mv3Rot); after it the body eases back upright (yaw the short way round)
-  const R=f.mv3&&f.mv3.R;
-  if(R){f.mvR=f.mvR||{};f.mvR.yaw=R.yaw;f.mvR.pitch=R.pitch;f.mvR.roll=R.roll;}
+  // FX Studio 3D rotate steps (Daniel 2026-12-05): yaw on top of the facing, pitch (flip) + roll (cartwheel), held while the
+  // action plays (fxlive.js mv3Rot); after it the body eases back upright (yaw the short way round). Body pivots (centre /
+  // feet + offsets) stay still here; fixed pivots (step / start spot) already swung the feet in the plan (fx3d.js selfPlan)
+  const R=f.mv3&&f.mv3.R,KS=['yaw','pitch','roll','byaw','bpitch','broll'];
+  if(R){f.mvR=f.mvR||{};for(const q of KS)f.mvR[q]=R[q];f.mvR.lx=R.lx;f.mvR.ly=R.ly;f.mvR.lz=R.lz;}
   else if(f.mvR){const k=Math.min(1,rdt*AIR_PIVOT_EASE);let z=true;
-    for(const q of ['yaw','pitch','roll']){let v=((f.mvR[q]+Math.PI)%TAU+TAU)%TAU-Math.PI;v-=v*k;if(Math.abs(v)<1e-3)v=0;else z=false;f.mvR[q]=v;}
+    for(const q of KS){let v=((f.mvR[q]+Math.PI)%TAU+TAU)%TAU-Math.PI;v-=v*k;if(Math.abs(v)<1e-3)v=0;else z=false;f.mvR[q]=v;}
     if(z)f.mvR=null;}
   const M=f.mvR,pt=f.pitch+(M?M.pitch:0),rl=M?M.roll:0;
   f.g.rotation.y=f.face3+(M?M.yaw:0);f.g.rotation.x=pt;f.g.rotation.z=rl;if(!pt&&!rl)return;
-  // keep the body centre where it was: shift the group (its origin is the feet) so the centre stays put
-  _pivC.set(0,AIR_PIVOT_C,0).applyEuler(f.g.rotation);
-  f.g.position.set(p.x-_pivC.x,p.y+AIR_PIVOT_C-_pivC.y,p.z-_pivC.z);}
-const _pivC=new THREE.Vector3();
+  if(!M){   // air pivot alone: keep the body centre where it was
+    _pivC.set(0,AIR_PIVOT_C,0).applyEuler(f.g.rotation);f.g.position.set(p.x-_pivC.x,p.y+AIR_PIVOT_C-_pivC.y,p.z-_pivC.z);return;}
+  // the body pivot point: where the fixed-pivot turns alone put it, minus where the whole turn puts it
+  _pivL.set(M.lx,M.ly,M.lz);_pivC.copy(_pivL).applyEuler(f.g.rotation);
+  _pivE.set(f.pitch+M.pitch-M.bpitch,f.face3+M.yaw-M.byaw,M.roll-M.broll,'YXZ');_pivL.applyEuler(_pivE);
+  f.g.position.set(p.x+_pivL.x-_pivC.x,p.y+_pivL.y-_pivC.y,p.z+_pivL.z-_pivC.z);}
+const _pivC=new THREE.Vector3(),_pivL=new THREE.Vector3(),_pivE=new THREE.Euler(0,0,0,'YXZ');
 /* ================= render sync ================= */
 function sync(f,rdt){if(!f.on)return;const vis=!f.ko&&f.gone<=0;f.g.visible=vis||f.ko;const p=VA(f.x,f.y,f.z,f.h||0);
   if(f.jitT>0){f.jitT-=rdt;if(hitstopMs>0){p.x+=(Math.random()-.5)*.16;p.z+=(Math.random()-.5)*.16;}}
