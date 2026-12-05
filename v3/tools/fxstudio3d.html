@@ -470,13 +470,35 @@ function pose(B, name, ms, dur) {
   let t = dur > 0 ? Math.min(1, ms / dur) * clip.duration : (ms / 1000) % Math.max(0.01, clip.duration);
   B.act.time = Math.min(t, clip.duration - 1e-4); B.mixer.update(0); B.root.updateMatrixWorld(true);
 }
-function stripRootMotion(B) {   // the studio's movement drives the body; travelling clips stay in place (as in game when move3d is on)
-  const hips = B.model.getObjectByName('Hips'); if (!hips) return;
-  for (const n in B.clips) { const tr = B.clips[n].tracks.find(t => t.name === 'Hips.position'); if (!tr || tr.values.length < 6) continue;
-    const V = tr.values, N = V.length / 3, x0 = V[0], z0 = V[2], x1 = V[N * 3 - 3], z1 = V[N * 3 - 1];
-    if (Math.hypot(x1 - x0, z1 - z0) < 0.25 / (B.model.scale.x || 1)) continue;
-    for (let i = 0; i < N; i++) { V[i * 3] = x0; V[i * 3 + 2] = z0; } }
+/* Root motion, exactly as the game (glbody.js glbPrepRM): a travelling clip's hips GROUND path is taken out of the clip
+   (the hips keep their height) and kept as clip.userData.rm {t, xz}; placeFighter carries the body along it while no
+   FX Studio 3D movement (move3d) drives it, as the game moves the fighter.
+   Daniel 2026-12-05 (Blademaster attack_normal "feet in the ground on frame 1, pushed up, still in the ground at the
+   end"): this used to flatten Hips.position x / z of the clip's own numbers, i.e. assumed the hips' parent is Y-up. A
+   Blender-exported skeleton has its root turned -90° about X (its Z is up), so it flattened the hips' HEIGHT (crouch /
+   rise of the lunge) and left the travel in: feet pushed into / out of the floor. Now the hips' parent axes are
+   converted to the body's own (up = Y) first, as in the game. */
+const RM_SKIP = /^(idle|run|walk|sprint|ko|getup|knockdown|stagger|hit_|dodge|dash|switch_|jump|land|fall|air|parry|defend)/;   // = glbody.js GLB_RM_SKIP
+function stripRootMotion(B) {
+  const hips = B.model.getObjectByName('Hips'); if (!hips || !hips.parent) return;
+  B.model.updateMatrixWorld(true);
+  const m4 = new THREE.Matrix4().copy(B.model.matrixWorld).invert().multiply(hips.parent.matrixWorld);
+  const M = new THREE.Matrix3().setFromMatrix4(m4), Mi = M.clone().invert(), v = new THREE.Vector3(), min = 0.25 / (B.model.scale.x || 1);
+  for (const n in B.clips) { const c = B.clips[n]; c.userData = c.userData || {}; if (c.userData.rmDone) continue; c.userData.rmDone = 1;
+    if (RM_SKIP.test(n)) continue;
+    const tr = c.tracks.find(t => t.name === 'Hips.position'); if (!tr || tr.values.length < 6) continue;
+    const V = tr.values, N = V.length / 3, x0 = V[0], y0 = V[1], z0 = V[2], xz = new Float32Array(N * 2);
+    v.set(V[N * 3 - 3] - x0, V[N * 3 - 2] - y0, V[N * 3 - 1] - z0).applyMatrix3(M); if (Math.hypot(v.x, v.z) < min) continue;
+    const out = new Float32Array(V.length);
+    for (let i = 0; i < N; i++) { v.set(V[i * 3] - x0, V[i * 3 + 1] - y0, V[i * 3 + 2] - z0).applyMatrix3(M); xz[i * 2] = v.x; xz[i * 2 + 1] = v.z;
+      v.set(0, v.y, 0).applyMatrix3(Mi); out[i * 3] = x0 + v.x; out[i * 3 + 1] = y0 + v.y; out[i * 3 + 2] = z0 + v.z; }
+    tr.values = out; c.userData.rm = {t: Float32Array.from(tr.times), xz}; }
 }
+// the clip's ground travel at clip time t (body space, unscaled) = glbody.js glbRMAt
+function rmAt(rm, t, o) { const T = rm.t, n = T.length;
+  if (t <= T[0]) { o[0] = rm.xz[0]; o[1] = rm.xz[1]; return o; } if (t >= T[n - 1]) { o[0] = rm.xz[n * 2 - 2]; o[1] = rm.xz[n * 2 - 1]; return o; }
+  let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T[m] <= t) a = m; else b = m; }
+  const u = (t - T[a]) / Math.max(1e-9, T[b] - T[a]); o[0] = rm.xz[a * 2] + (rm.xz[b * 2] - rm.xz[a * 2]) * u; o[1] = rm.xz[a * 2 + 1] + (rm.xz[b * 2 + 1] - rm.xz[a * 2 + 1]) * u; return o; }
 
 /* ---------------------------------------------------------------- characters folder */
 function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_fxstudio3d', 1);
@@ -1684,7 +1706,7 @@ let lastFace = 0, lastBase = 0;
 /* the fighter's body at tick k: stand spot, facing, movement rotation, pose (stepSim + the ground scan) */
 function placeFighter(k) {
   const B = S.fighter, ms = k * TICK, dur = actDur(S.act), P = plan(), T = dummyFeet();
-  const feet = P ? P.at(Math.min(ms, P.total)) : figFeet();
+  let feet = P ? P.at(Math.min(ms, P.total)) : figFeet();
   // facing
   let face;
   if (P && P.face === 'forward' && P.F) face = Math.atan2(P.F.x, P.F.z);
@@ -1692,6 +1714,10 @@ function placeFighter(k) {
   else { const dx = T.x - feet.x, dz = T.z - feet.z; face = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : lastFace; }
   lastBase = face; face += FIG.turn * Math.PI / 180;   // the preview turn (0 = as the game would face it)
   lastFace = face;
+  if (!P) {   // root motion (stripRootMotion): carried along the clip's ground path like the game (glbody.js, not while move3d drives the body)
+    const cn = clipName(B, S.act), clip = cn && B.clips[cn], rm = clip && clip.userData && clip.userData.rm;
+    if (rm) { const q = rmAt(rm, Math.min(1, Math.min(ms, dur) / Math.max(1, dur)) * clip.duration, [0, 0]), s = B.model.scale.x, lx = q[0] * s, lz = q[1] * s;
+      feet = feet.clone(); feet.x += lx * Math.cos(face) + lz * Math.sin(face); feet.z += -lx * Math.sin(face) + lz * Math.cos(face); } }
   B.root.position.copy(feet); B.root.rotation.order = 'YXZ'; B.root.rotation.set(0, face, 0);
   const R = P && P.rot ? P.rot(Math.min(ms, P.total), _rot) : null;   // rotate steps: yaw on top of the facing, flip / cartwheel about the body centre
   if (R) { B.root.rotation.set(R.pitch, face + R.yaw, R.roll);   // body pivot (centre / feet + offsets) stays still; fixed pivots are already in feet
