@@ -998,6 +998,21 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   band's last hit on it (while it keeps sweeping through it); `rehit_stroke` = each new stroke (crescent; with hand
   both, each hand's own) can hit every enemy once more. `Runner.swHit` = Map enemy -> {t last hit ms, k stroke id}.
   Both off (defaults 0 / false) = once per run, as before.
+- Slash style (Daniel 2026-12-05: "unique kinds of slash effects ... not elements, motion fx", like Kingdom Hearts /
+  Zenless Zone Zero / Wuthering Waves swings; impact FX are a separate thing): `swing3d.style` (v3/js/slashfx3d.js
+  `G.SLASHFX3D`: `STYLES`, `NAMES`, `EXTRA` ms a style hangs on after the last sample, `SlashMesh` builder, `build`), FX
+  Studio 3D row "Slash style" under Look. Same samples, colours, alpha, glow, copies and hitbox; only how the trail is
+  shaped and moves changes. `band` = the plain crescent (default, unchanged). `layered` three sheets peel apart (wide
+  soft under-sheet hangs longest + frays, colour band, razor core dies first) + streak sparks thrown off the edge that
+  shrink to dots; `strands` 5 thin lines across the blade, each with its own lag / length (outer longest); `smear` an
+  anime smear frame, needle-thin at both ends and fattest mid-arc, 4 cel bands + 2 ink speed slits; `ring` a stroke
+  turning >= 240 deg closes into a full ring that spins on and flies outward (shorter ones are thrown outward from the
+  pivot); `fan` the whole swept area (hilt-side to the edge) flashes as a sheet with radial streaks and a rim; `angular`
+  straight sharp blade-shaped chords with gaps, re-cut every 2 frames while live; `streak` a thin arc, then needle
+  streaks shoot on past the end (and a short one back past the start), hang and collapse toward their far tips;
+  `wake` 11 manga motion lines at different radii / lengths that spread apart as they fade; `curl` the tail rolls into a
+  tightening spiral; `stepped` redrawn as a fresh held drawing every 50 ms ("on threes") with the last one as a ghost.
+  Widths are smoothed along the stroke (no stair steps). Billboard lines (sparks, streaks, motion lines) face the camera.
 - Burst on hit (Daniel 2026-12-04, Ronin's ice theme): `burst` none / frost, `burst_color` ('' = the stroke's colour),
   `burst_size_pct`. Every hit the band LANDS (not a defended one; copies too) bursts there (fx3d.js `Runner.swingBurst` /
   `FrostBurst`, ticked in `swingStep`, ~0.75 s): a white flash, 9-14 faceted ice shards with ink backs flung along the

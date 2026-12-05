@@ -1417,3 +1417,23 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   forward, as in the game.
 - Next: Daniel's verdict; whether anything should auto-fix (e.g. snap the body down in the game, or a per-action
   "may float" setting).
+
+## Weapon swing slash: 10 slash styles (2026-12-05)
+
+- Daniel: "update the weapon swing slash to have unique kinds of slash effects. Find and design 10 unique sword slash
+  effects, not variants of existing fx, anime action". My first 10 were elemental / themed (ink, petals, water ...):
+  rejected ("those are bad ... I'm talking about motion ... look what happens when characters swing their weapons in
+  Kingdom Hearts, ZZZ, Wuthering Waves ... not elements, motion fx"; elemental bursts = IMPACT FX, a different thing).
+  His pick: FX Studio 3D only (no character file changed).
+- Done: `v3/js/slashfx3d.js` (new; loaded by index.html + fxstudio3d.html before fx3d.js), `swing3d.style` in fx3d.js
+  (`SWING_DEFAULTS.style`, validated in `swingCfg`, styled strokes drawn via `SLASHFX3D.build` into a `SlashMesh`,
+  pool `swPool2`, stroke `endT`), FX Studio 3D row "Slash style". README "Weapon swing slash" -> Slash style. Styles:
+  layered, strands, smear, ring, fan, angular, streak, wake, curl, stepped (band = old look, default).
+- Checked headless: a scripted 200 deg / 320 deg swing rendered per style at 4 moments (contact sheet, all distinct,
+  no stair-stepped edges after width smoothing); real game Watch battle (ronin_copy / blademaster, the 10 styles put on
+  their swing actions in memory) 30 s, styled strokes draw on the real swings, no page errors; FX Studio 3D loads with no
+  errors. Not checked: the Studio dropdown by hand (needs the characters folder), Windows / a real GPU.
+- Picked by me (tell me if wrong): every style's numbers (layer lengths, strand radii, ring closes at 240 deg, streak
+  1.8-5 m, 50 ms holds, 11 motion lines ...). They are code constants for now; expose any as settings if wanted.
+- **Next:** Daniel picks styles per action in FX Studio 3D and judges them in game.
+

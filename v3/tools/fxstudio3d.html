@@ -361,6 +361,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../../tools/fx/studio/hyperfx.js"></script>   <!-- punching FX + impact FX (V3, Daniel 2026-11-26) -->
 <script src="../js/actcam.js"></script>   <!-- action camera shots + the game camera's shot poses (shared with the game's camera.js) -->
 <script src="../js/eblade3d.js"></script>   <!-- ethereal blade swarms (fx3d.js eb_*) -->
+<script src="../js/slashfx3d.js"></script>   <!-- weapon swing slash styles (fx3d.js swing3d.style) -->
 <script src="../js/fx3d.js"></script>
 <script src="../js/conds3d.js"></script>
 <script src="../js/moveicons.js"></script>   <!-- move icons (the game's character select): Icon picker -->
@@ -1201,6 +1202,8 @@ const SWINGF = [
   {l: 'Behind the blade (ms)', p: 'lag_ms', t: 'rng', min: 0, max: 300, step: 5, show: swOn, h: 'The crescent starts this long behind the blade, leaving a gap between them'},
   {l: 'Lasts (ms)', p: 'trail_ms', t: 'rng', min: 30, max: 1000, step: 10, show: swOn, h: 'How long each part of the crescent hangs before it fades (= how long the arc is)'},
   {l: 'Look', t: 'h', show: swOn},
+  {l: 'Slash style', p: 'style', t: 'sel', s: true, o: (window.SLASHFX3D ? SLASHFX3D.STYLES : ['band']).map(k => [k, (window.SLASHFX3D && SLASHFX3D.NAMES[k]) || k]), show: swOn,
+   h: 'How the swing\'s trail is shaped and moves (same hitbox): band = plain crescent; layered = three sheets peel apart + tip sparks; strands = bundle of thin cuts; smear = needle-ended smear frame; ring = a spin closes into a ring that flies outward; fan = the whole swept area flashes; angular = sharp chords re-cut every frame; streak = the cut shoots on past the swing; wake = manga motion lines spreading; curl = the tail rolls into a spiral; stepped = redrawn as held drawings on threes'},
   {l: 'Colour', p: 'color', t: 'col', show: v => swOn(v) && v.hand !== 'both', h: 'Empty = the character\'s accent colour'},
   {l: 'Colour (right hand)', p: 'color', t: 'col', show: v => swOn(v) && v.hand === 'both', h: 'The right weapon\'s slash. Empty = the character\'s accent colour'},
   {l: 'Colour (left hand)', p: 'color_l', t: 'col', show: v => swOn(v) && v.hand === 'both', h: 'The left weapon\'s slash, set on its own. Empty = the same as the right hand'},
