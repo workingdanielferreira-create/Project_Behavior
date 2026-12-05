@@ -1613,3 +1613,27 @@ Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (defa
   (`slam_dmg`, breakables hit, dropped there). The effect's lane stops re-aiming at the target once it carries
   (`lane.noAim`), so it keeps the line it was thrown on. by_weapon / stance3d / carry have no FX Studio 3D UI yet
   (edit the JSON or `make_kit.py`).
+
+## Tracked ultimate (Daniel 2026-12-05, Blademaster's katana -> nodachi -> greatsword ultimate)
+- An action whose FX Studio 3D settings carry `track3d` (`v3/js/ult3d.js`, Solo + Battle). Its clip is baked IN PLACE;
+  `track3d` holds the movement and the beats (built by `v3/tools/blademaster/gen_blademaster.py ult_clip` into the .glb's
+  `pb_body.track3d`, copied by `make_kit.py`): `x` / `z` / `alt` per clip frame (`fps`; metres, clip frame: +Z toward the
+  target, +X the body's left, origin = his hips at the start; alt = feet above the floor), `tx` / `tz` = the target in
+  that frame, `flash` [t0, t1] s, `blinks` [s], `phases` [{t0, t1, hit, weapon, damage, knockback, elev}], `hold`
+  {keys [[s, m]], release}, `burst` {t, damage, radius_m}, `range_m` (14).
+- Movement (fxlive.js mv3Start -> ut3Start, mv3Step): before the flash the path hangs off where he started, after it off
+  the target (blended across the flash), so the flash covers any gap; forward = start -> target at the start, the clip
+  carries its own turns; blinks = ghost + ring. Gravity / root motion / drift are off while it plays (f.mv3).
+- Held target (`f.held`, ult3d.js ut3Held from fighter.js updFighter / training.js updDummy): from the flash it is pinned
+  where it stood, stunned, no knockback; after the knock-up lifted along `hold.keys` (eases out at the top, slight bob);
+  released at the burst.
+- Beats: each phase's damage lands at its `hit` time on the main target + any enemy within 2 m of it (unblockable; no
+  combo decay on the main target; others are thrown along / tipped up by `elev`). Direct, not through the swing slash:
+  a flash step moves the hand > 1.2 m a tick, which ends a swing stroke (fx3d.js SWING_JUMP_M). Burst at `burst.t`: the
+  main target + anyone within `radius_m`, a heavy hit thrown down a little away from him.
+- He is invulnerable for the whole action (combat.js damage / stun return early); no team chain (chain3d.js) opens off
+  it. Range: `trigger_dist` max 14 m (AI) + `ut3InRange` in useSkill (your key press too).
+- Swing slash phases (fx3d.js, also FX Studio 3D's preview): `swing3d.phases` = [{start_frame, end_frame, + swing
+  settings: color, color_l, damage, knockback, kb_elev_deg, w_max_m ...}]; with phases the slash is live only inside one,
+  with its settings over the action's, each phase its own hitbox. Blademaster's ultimate uses them to draw (hits off).
+- Weapon id `none` in `pb_body.swaps` = an empty hand (glbody.js glbSwap; the ultimate's summon).

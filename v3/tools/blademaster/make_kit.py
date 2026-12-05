@@ -65,6 +65,7 @@ def main():
                              "hide_orig": False, "burst": "none", "burst_color": "", "burst_size_pct": 100}}
         order.append(a)
     effects = specials(lens, meta, timing, AS, order)
+    ultimate(lens, meta, timing, AS, order)
     fx = {"format": "pb_fxkit", "version": 2, "tick_ms": 16, "character": "blademaster", "character_scale": 0.5,
           "timing": timing, "action_settings": AS, "effects": effects, "action_order": order,
           "fight_rhythm": {"enabled": True, "preset": "custom", "role": "vanguard", "movement": "speed_only",
@@ -130,6 +131,28 @@ def specials(lens, meta, timing, AS, order):
                                            chain_cancel_pct=70,
                                            swing3d=swing("greatsword", h - 0.12, h + 0.2, 30, 4, out=0.45, w=5.0))
     return [wave(int(round((h + 0.02) * 60)))]
+
+
+# ultimate (Daniel 2026-12-05, previz D): the clip is in place, its movement + beats are pb_body.track3d.ultimate
+# (gen_blademaster.py ult_clip), played by v3/js/ult3d.js; the cuts are one swing3d with a phase per beat in the
+# colour of the weapon (fx3d.js swing3d.phases). Needs the target within track3d.range_m (14 m), a full meter.
+def ultimate(lens, meta, timing, AS, order):
+    a = "ultimate"
+    tr = meta["track3d"][a]
+    timing[a] = {"frame_ms": round(FM, 3), "frames": int(round(lens[a] * 60))}
+    order.append(a)
+    sw = swing("katana", 0.0, None, 0, 0, out=0.45, w=4.2, rehit_stroke=False, hits=False)   # draws only: ult3d.js lands the beats
+    sw["phases"] = [{"start_frame": int(round(p["t0"] * 60)), "end_frame": int(round(p["t1"] * 60)),
+                     "color": COL[p["weapon"]], "color_l": EDGE[p["weapon"]], "damage": p["damage"],
+                     "knockback": p["knockback"], "kb_elev_deg": p["elev"],
+                     "w_max_m": {"katana": 3.6, "nodachi": 4.4, "greatsword": 5.4}[p["weapon"]]} for p in tr["phases"]]
+    # AI: fires when the meter is full and the target is within range (2D px: 28 = 1.8 m, so 14 m = 218)
+    near = int(round(tr.get("range_m", 14) / 1.8 * 28))
+    AS[a] = {"logic": "any", "cooldown_ms": 0, "conditions": [{"type": "target_within", "px": near, "not": False}],
+             "movement": "stand", "attack_px": 40,
+             "uninterruptible_ms": int(round(lens[a] * 1000)), "chain_cancel_pct": 100,
+             "trigger_dist": {"enabled": True, "min_m": 0, "max_m": tr.get("range_m", 14)},
+             "swing3d": sw, "track3d": tr}
 
 
 def wave(start_frame):

@@ -65,6 +65,7 @@ function foesOf(side){if(training&&side===0)return trainDummies();const s=sides[
 // Stand / guard dummy tick (fight-back dummies run the normal updFighter). The phantom only sits in front of you.
 function updDummy(f){const D=f.dummy,p=trainPlayer();
   if(f.phantom){f.x=clamp(p.x+900,20,W+2000);f.y=p.y;f.z=p.z;return;}
+  if(f.held&&ut3Held(f))return;   // ult3d.js: held by a tracked ultimate
   if(f.iframe>0)f.iframe--;if(f.parry>0)f.parry--;
   if(f.stun>0)f.stun--;
   f.act=null;f.snap=null;

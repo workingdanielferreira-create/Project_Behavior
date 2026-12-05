@@ -114,6 +114,7 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   const sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
   if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'skill')))return false;const cdk=which;
+  if(sk.track3d&&!ut3InRange(f,e,sk))return false;   // ult3d.js: a tracked ultimate needs its target within range (14 m), key press too
   if(which==='ult'&&enOn()&&!enUltReady(f))return false;   // energy.js: the ultimate needs a full meter (its cooldown is ignored)
   if(vp&&vAir(sk)){vCutDash(f);if(f.act)endAct(f);vStartCd(f,sk);startAct(f,sk,which,which);stats.used[f.side][which==='ult'?'ult':which]++;if(which==='ult')callout(sk.name,f.k.name,cssc(f.k.fx),.9);return true;}   // an air attack: its own cooldown, not the key's
   if(f.cds[cdk]>tick&&!(which==='ult'&&enOn())){return false;}
@@ -135,6 +136,7 @@ let HIT_TAG='';   // the tag of the FX about to hit (fxlive.js fxHit), for condi
 // Daniel 2026-11-28): the push goes that way and replaces the random launch / spike / blowback lift (weight still sets stun).
 function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const kd=fx3&&fx3.dir||null;
   if(t.ko||!t.on||t.gone>0)return false;
+  if(t.act&&t.act.def&&t.act.def.track3d)return false;   // ult3d.js: invulnerable through a tracked ultimate
   if(clashLocked(t))return false;   // clash3d.js: locked in a clash / beam struggle = untouchable until it resolves
   if(!shot&&!fx3&&Math.abs(a.z-t.z)>(isShot?520:420)&&t.stun<=0)return false; // too far above / below
   if(t.iframe>0){if(t.side===0&&t.perfectReady&&tick<=(t.perfectUntil||0)){t.perfectReady=false;perfect(t,a);}return false;}   // perfect snap: a hit that really reaches you during your dash's i-frames (Daniel 2026-12-03)
@@ -184,7 +186,8 @@ function kbAim(t,kd,kvx,kvy,full,wv){const M=Math.hypot(t.vx-kvx,t.vy-kvy);t.vx=
 function kbLift(t,vz,big){if(vz>300){t.vz=Math.max(t.vz,vz);t.stunKind='air';t.stun=Math.max(t.stun,ms2t(Math.min(1200,300+vz*.4)));t.stunId=(t.stunId||0)+1;t.snap=null;if(t.act)endAct(t);
     if(big){callout('LAUNCH','','#8fd3ff',.5,true);camEvent('launch',t);}}
   else if(vz<-300&&t.z>10){t.vz=Math.min(t.vz,vz);if(t.stun>0)t.stunKind='air';if(big){callout('SPIKE','','#ffc857',.5,true);camEvent('launch',t);}}}
-function stun(f,ms,kind){f.stun=Math.max(f.stun,ms2t(ms));f.stunKind=kind;f.stunId=(f.stunId||0)+1;f.snap=null;if(f.act)endAct(f);}
+function stun(f,ms,kind){if(f.act&&f.act.def&&f.act.def.track3d)return;   // ult3d.js: a tracked ultimate is invulnerable, never stunned out of it
+  f.stun=Math.max(f.stun,ms2t(ms));f.stunKind=kind;f.stunId=(f.stunId||0)+1;f.snap=null;if(f.act)endAct(f);}
 function perfect(t,a){SND.snap(t);stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
 function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
   f.ko=true;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
