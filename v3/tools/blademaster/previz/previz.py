@@ -53,6 +53,7 @@ CL = {
     "g_torE": (G, "02_Attack__06_Tornado_Attack__01_Tornado_Attack__AS_Tornado_Attack_End_Seq"),
     "g_up": (G, "02_Attack__11_Attack_Up__AS_Attack_Up_Seq"),
     "g_exec2": (G, "02_Attack__15_Execution__01_Execution__AS_Execution_02_Seq"),
+    "g_hold": (G, "01_Idle__AS_Idle_Combat_Seq"),
     "g_c3": (G, "02_Attack__03_Combo_Attack_03__AS_Combo_Attack_03_All_Seq"),
 }
 
@@ -120,6 +121,37 @@ VERSIONS = {
     ),
     # C: the nodachi fires a barrage of crescent waves from range; the greatsword throws the target up and guillotines
     # it from the sky; the KATANA comes back for the last word: a slow sheathe, every cut opens on the click.
+    # D = Daniel's mix (2026-12-05): katana flash cut (as drafted) -> the turn becomes a BACKWARDS RISING slash (A's
+    # knock-up) -> B's blink passes, crossing the target IN THE AIR -> A's meteor dive cuts through it, the target is
+    # NOT dragged down (it stays up) -> 1 s after the drop slash C's slash burst, then the target drops.
+    "D_mix": dict(
+        title="D  Daniel's mix",
+        segs=OPEN + [
+            S("n_up", 0.0, 0.72, "nodachi", "turn left: katana -> light -> nodachi, backwards RISING slash (knock-up)",
+              yaw=172, lift=[(0.25, 0.0), (0.72, 2.6)]),
+            S("n_dash", 0.22, 0.62, "nodachi", "NODACHI: blink pass 1 (in the air)", place=(200, 3.6), flash=(0.10, 0.08, 2.4), lift=[(0.0, 2.2)]),
+            S("n_dash", 0.22, 0.62, "nodachi", "blink pass 2", place=(110, 3.6), flash=(0.10, 0.08, 2.4), lift=[(0.0, 2.5)]),
+            S("n_dash", 0.22, 0.62, "nodachi", "blink pass 3", place=(320, 3.6), flash=(0.10, 0.08, 2.4), lift=[(0.0, 1.9)]),
+            S("n_dash", 0.22, 0.62, "nodachi", "blink pass 4", place=(40, 3.6), flash=(0.10, 0.08, 2.4), lift=[(0.0, 2.4)]),
+            S("g_a2fS", 0.0, 0.42, "greatsword", "GREATSWORD from the light, overhead above it", place=(160, 2.0),
+              lift=[(0.0, 3.6), (0.42, 4.1)]),
+            S("g_a2fL", 0.0, 0.33, "greatsword", "meteor dive: the slash cuts through it", lift=[(0.0, 4.1), (0.33, 2.0)]),
+            S("g_a2fE", 0.0, 1.55, "greatsword", "lands: crater + shockwave, the target stays up", lift=[(0.0, 2.0), (0.18, 0.0)]),
+            S("g_hold", 0.0, 3.0, "greatsword", "slash burst ... it drops"),
+        ],
+        enemy=[("FLASH: one cut through the target", 0.0, 0.0),
+               ("turn left: katana -> light -> nodachi, backwards RISING slash (knock-up)", "h0", 0.0),
+               ("turn left: katana -> light -> nodachi, backwards RISING slash (knock-up)", "e", 2.6),
+               ("lands: crater + shockwave, the target stays up", "h0+1.0", 2.75),
+               ("lands: crater + shockwave, the target stays up", "h0+1.55", 0.0, "down")],
+        fx=[("lands: crater + shockwave, the target stays up", "h0", "fcrater", 2.6),
+            ("lands: crater + shockwave, the target stays up", "h0", "fring", 6.5),
+            ("lands: crater + shockwave, the target stays up", "h0+1.0", "cuts", 12)],
+        stops=[("FLASH: one cut through the target", "h0", 0.25), ("meteor dive: the slash cuts through it", "h0", 0.2),
+               ("lands: crater + shockwave, the target stays up", "h0", 0.3),
+               ("lands: crater + shockwave, the target stays up", "h0+1.0", 0.4)],
+        ending="greatsword on the shoulder; the target drops after the burst",
+    ),
     "C_guillotine": dict(
         title="C  “Last Word”",
         segs=OPEN + [
@@ -231,6 +263,8 @@ def build(name):
             b_hi = min(len(raw) - 2, f0 + span)
             if s["_hits"]:
                 b_hi = max(f0 + 2, min(b_hi, s["_hits"][0] - int(0.18 * FPS)))
+            if cur["hits"]:                              # A keeps its follow-through (>= 0.18 s after its last strike)
+                a_lo = max(a_lo, min(a_hi - 1, cur["hits"][-1] + int(0.18 * FPS)))
             a_hi = max(a_hi, min(len(A) - 2, cur["f0"] + 2))
             a_lo = max(1, min(a_lo, a_hi - 1))
             b_hi = max(b_hi, max(1, f0) + 1)
@@ -248,6 +282,8 @@ def build(name):
                     if best is None or d < best[0]:
                         best = (d, fa_, fb_)
             d, fa, fb = best
+            if place:                                    # a blink: A plays to its end, B from its start (a cut)
+                fa, fb, d = max(cur["f0"] + 1, min(len(A) - 2, cur["f1"])), max(1, f0), 0.0
             ha = hips_w(rig, A[fa])
             hb = hips_w(rig, raw[fb])
             if place:
@@ -292,10 +328,10 @@ def build(name):
                 else:
                     out.append((gb.blend(rig, pa, pb, u), s["w"] if u >= 0.5 else cur["w"],
                                 (si, fb + k) if u >= 0.5 else (cur["si"], fa + k)))
-            cur = {"poses": moved, "f0": fb + xf, "f1": f1, "w": s["w"], "si": si}
+            cur = {"poses": moved, "f0": fb + xf, "f1": f1, "w": s["w"], "si": si, "hits": s["_hits"]}
         else:
             seg_t.append(0)
-            cur = {"poses": moved, "f0": f0, "f1": f1, "w": s["w"], "si": si}
+            cur = {"poses": moved, "f0": f0, "f1": f1, "w": s["w"], "si": si, "hits": s["_hits"]}
     for f in range(cur["f0"], cur["f1"] + 1):
         out.append((cur["poses"][f], cur["w"], (cur["si"], f)))
     out = gb.warp(rig, out)                              # dead time cut, snap into strikes, cuts linger

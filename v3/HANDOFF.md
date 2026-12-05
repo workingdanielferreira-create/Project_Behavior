@@ -1327,3 +1327,8 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   vortex that drags it round and hurls it out), C "Last Word" (nodachi crescent-wave barrage, greatsword launch +
   guillotine from the air, katana back for a slow sheathe: every cut opens on the click).
 - Next: Daniel picks / mixes, then build it properly in gen_blademaster.py STRINGS (style + physics pass, audit).
+- Daniel's pick (2026-12-05): version D "Daniel's mix" (`go.sh D_mix`): katana flash cut as drafted -> the turn becomes a
+  BACKWARDS RISING slash (A's knock-up) instead of the horizontal sweep -> B's blink passes crossing the target IN THE
+  AIR -> A's meteor dive cuts through it, the target is NOT dragged down -> he lands (crater + shockwave), 1 s later C's
+  slash burst on the still-airborne target -> it drops; greatsword on the shoulder. Previz fix: a segment keeps its
+  follow-through (>= 0.18 s after its last strike), a blink plays the previous pass to its end.
