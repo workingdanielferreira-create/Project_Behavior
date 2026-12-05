@@ -130,7 +130,9 @@ const MOVE_DEFAULTS = {enabled: false, start_mode: 'stay', start_dist_m: 2.5, st
   // limit); bound_x / y / z = signed ranges in the target's frame (locked at the start): Z + = toward where the fighter
   // stood (in front), - = behind it; X + = toward Side (mirrors with the move); Y + = above the target's feet.
   // Outside = snapped to the closest allowed spot.
-  bound: false, bound_min_m: 0, bound_max_m: 0,
+  // bound_start (Daniel 2026-12-05): Only at start = the limits hold for the first ms only (the start spot is snapped
+  // into them, e.g. never inside the target), then the boundary is removed; the whole move shifts with that snap (no jump)
+  bound: false, bound_start: false, bound_min_m: 0, bound_max_m: 0,
   bound_x: false, bound_x_min: -3, bound_x_max: 3, bound_y: false, bound_y_min: 0, bound_y_max: 4, bound_z: false, bound_z_min: 0.5, bound_z_max: 6};
 // face: 'target' / 'travel' / 'forward' (the forward locked at the start; free movement)   // blade_pick: start_mode blade (newest / behind / nearest)
 
@@ -3370,6 +3372,14 @@ function boundClamp(c, Fr, p, T, out) {
 function boundPlan(P, fallbackYaw) {
   if (!P || !boundOn(P.cfg)) return P;
   const c = P.cfg, Fr = boundFrame(P, fallbackYaw), raw = P.at;
+  if (c.bound_start) {   // Only at start: snap the first ms into bounds, then no boundary; the rest rides the same offset
+    const r0 = raw(0, new THREE.Vector3()), d = boundClamp(c, Fr, r0, P.T, new THREE.Vector3()).sub(r0);
+    P.at = function (ms, out) { return raw(ms, out).add(d); };
+    P.samples = function (n) { const pts = []; n = n || 48; const end = Math.max(P.total, P.stepsEnd || 0); for (let i = 0; i <= n; i++) pts.push(P.at(end * i / n)); return pts; };
+    P.P0 = P.P0.clone().add(d); P.E = P.E.clone().add(d);
+    P.bound = {X: Fr.X, Z: Fr.Z, start: true, clamp: (p, T, out) => boundClamp(c, Fr, p, T || P.T, out)};
+    return P;
+  }
   P.at = function (ms, out, Tlive) { out = raw(ms, out); return boundClamp(c, Fr, out, Tlive || P.T, out); };
   P.samples = function (n) { const pts = []; n = n || 48; const end = Math.max(P.total, P.stepsEnd || 0); for (let i = 0; i <= n; i++) pts.push(P.at(end * i / n)); return pts; };
   P.P0 = boundClamp(c, Fr, P.P0, P.T); P.E = boundClamp(c, Fr, P.E, P.T);
