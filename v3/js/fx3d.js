@@ -494,6 +494,7 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
 Runner.prototype.reload = function (fx) { this.o.fx = fx; this.by = byAction(fx); };
 Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { try { s.dispose(); } catch (err) { console.error('eblade3d', err); } }); this.swarms = [];
   (this.cbl || []).forEach(e => { try { e.cb.dispose(); } catch (err) { console.error('eblade3d card blade', err); } if (e.inst._cb === e.cb) e.inst._cb = null; }); this.cbl = [];
+  (this.swStrokes || []).forEach(k => { if (k.sm) try { k.sm.dispose(); } catch (err) { console.error('fx3d swing', err); } }); (this.swPool2 || []).forEach(m => { try { m.dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swPool2 = [];
   (this.swStrokes || []).concat(this.swPool || []).forEach(k => { try { (k.mesh || k).dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swStrokes = []; this.swPool = []; this.swS = {};
   (this.swBursts || []).forEach(b => { try { b.dispose(); } catch (err) { console.error('fx3d swing burst', err); } }); this.swBursts = []; };
 Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
@@ -755,7 +756,11 @@ Runner.prototype.blade3Orphans = function () {
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
   hits: false, damage: 6, knockback: 6, kb_dir: 'swing', rehit_ms: 0, rehit_stroke: false, hide_orig: false,
-  burst: 'none', burst_color: '', burst_size_pct: 100};
+  burst: 'none', burst_color: '', burst_size_pct: 100, style: 'band'};
+/* Slash style (Daniel 2026-12-05: "unique kinds of slash effects ... motion fx", like Kingdom Hearts / ZZZ / Wuthering
+   Waves swings): swing3d.style = how the stroke's trail is shaped and moves (slashfx3d.js STYLES: band = the plain
+   crescent, layered, strands, smear, ring, fan, angular, streak, wake, curl, stepped). Same samples, same hitbox. */
+const swStyles = () => (G.SLASHFX3D && G.SLASHFX3D.STYLES) || ['band'];
 /* Burst on hit (Daniel 2026-12-04, Ronin's ice theme: "frost burst on hits"): burst 'frost' = every hit the band LANDS
    (not a defended one) bursts ice there: a white flash, faceted ice shards flung out along the swing and up (gravity,
    spin, seeded so no two alike), a frost ring on the ground under the enemy and drifting frost motes. Visual only (the
@@ -794,6 +799,7 @@ function swingCfg(s) {
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
   c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
   c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms); c.hide_orig = !!c.hide_orig;
+  if (swStyles().indexOf(c.style) < 0) c.style = 'band';
   if (SWING_BURSTS.indexOf(c.burst) < 0) c.burst = 'none'; c.burst_color = hex(c.burst_color); c.burst_size_pct = Math.max(0, c.burst_size_pct);
   c.copies = Array.isArray(s.copies) ? s.copies.map(swingCopyCfg) : [];
   return c;
@@ -859,7 +865,7 @@ Runner.prototype.swingStep = function (ctx) {
   const c = as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null;
   if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); }   // a new run of the action: everyone can be hit again (hitbox -> ref -> {t, k} = last hit time / stroke)
   const fr = num(ctx.frame, 0), live = !!c && !a.freeze && fr >= c.start_frame && (c.end_frame < 0 || fr <= c.end_frame);
-  const endStroke = st => { if (st.cur) { st.cur.open = false; (st.cur.cps || []).forEach(k => { k.open = false; }); } st.cur = null; };
+  const endStroke = st => { if (st.cur) { st.cur.open = false; st.cur.endT = now; (st.cur.cps || []).forEach(k => { k.open = false; k.endT = now + k.cc.delay_ms; }); } st.cur = null; };
   const newMesh = () => { const m = this.swPool.pop() || new EB.SwingStroke(this.o.scene); m.setVisible(!!this.ctx); return m; };
   for (const side of ['R', 'L']) {
     const st = this.swS[side] || (this.swS[side] = {cur: null, prev: null, seg: {H: new THREE.Vector3(), D: new THREE.Vector3(), L: 0}});
@@ -901,20 +907,49 @@ Runner.prototype.swingStep = function (ctx) {
     const cc = k.cc, kc = k.c, hc = cc.hits === 'off' ? null : cc.hits === 'own' ? {damage: cc.damage, knockback: cc.knockback, kb_dir: kc.kb_dir, rehit_ms: kc.rehit_ms, rehit_stroke: kc.rehit_stroke} : kc.hits ? kc : null;
     if (m && hc && hc.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, kc, hc, k, m, now);
   }
-  // age, draw, drop
-  const keep = [];
+  // age, draw, drop (a styled stroke draws through slashfx3d.js and may hang on past its last sample: SLASHFX3D.EXTRA)
+  const SX = G.SLASHFX3D, keep = [];
   for (const k of this.swStrokes) {
-    const kc = k.c, cc = k.cc, trail = kc.trail_ms * (cc ? cc.length_pct / 100 : 1), life = kc.lag_ms + trail;
+    const kc = k.c, cc = k.cc, trail = kc.trail_ms * (cc ? cc.length_pct / 100 : 1), sty = SX && kc.style !== 'band' ? kc.style : 'band';
+    const extra = SX ? SX.EXTRA[sty] || 0 : 0, life = kc.lag_ms + trail + extra;
     k.rgb = cc && cc.color ? FXK.hexRgb(cc.color, [255, 255, 255]) : this.swingRgb(kc, k.side);
     while (k.s.length && now - k.s[0].t > life) k.s.shift();
-    if (!k.s.length && !k.open && !(k.pend && k.pend.length)) { k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []); k.mesh.setVisible(false); this.swPool.push(k.mesh); continue; }
+    const done = !k.open && !(k.pend && k.pend.length) && (!k.s.length || (k.endT !== undefined && now - k.endT > life));
+    if (done) {
+      k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []); k.mesh.setVisible(false); this.swPool.push(k.mesh);
+      if (k.sm) { k.sm.clear(); k.sm.setVisible(false); (this.swPool2 || (this.swPool2 = [])).push(k.sm); k.sm = null; }
+      continue;
+    }
+    const al = cc && cc.alpha_pct >= 0 ? cc.alpha_pct : kc.alpha_pct, gl = cc && cc.glow !== 'same' ? cc.glow === 'on' : kc.glow;
+    const show = !!cc || !kc.hide_orig;
+    if (sty !== 'band') {
+      k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []);
+      if (!k.sm) { k.sm = (this.swPool2 && this.swPool2.pop()) || new SX.SlashMesh(this.o.scene); k.sm.setVisible(!!this.ctx); }
+      k.sm.begin(gl);
+      if (show && k.s.length) {
+        const col = new THREE.Color(k.rgb[0] / 255, k.rgb[1] / 255, k.rgb[2] / 255);
+        const look = {col, core: new THREE.Color(1, 1, 1), shade: col.clone().multiplyScalar(Math.max(0, kc.shade_pct) / 100), pale: col.clone().lerp(new THREE.Color(1, 1, 1), 0.55),
+          ink: col.clone().multiplyScalar(0.1).add(new THREE.Color(0.02, 0.025, 0.045)), coreW: Math.max(0, Math.min(1, kc.core_pct / 100)), alpha: Math.max(0, Math.min(1, al / 100))};
+        const E = [], s0 = Math.max(0, k.s.length - 220);
+        for (let i = s0; i < k.s.length; i++) {
+          const q = k.s[i], O = new THREE.Vector3(), I = new THREE.Vector3(); swingBand(kc, q, 1, O, I);
+          const Gp = q.M ? q.H2.clone() : q.H.clone(), R = O.clone().sub(I); let w = R.length();
+          if (w > 1e-5) R.divideScalar(w); else { R.copy(O).sub(Gp); const l = R.length(); if (l > 1e-5) R.divideScalar(l); else R.set(0, 1, 0); w = 0; }
+          const N = q.M ? q.N.clone().applyMatrix3(q.M).normalize() : q.N;
+          E.push({O, I, G: Gp, R, N, w, t: q.t, age: now - q.t});
+        }
+        try { SX.build(sty, k.sm, {E, now, endT: k.open || k.endT === undefined ? -1 : k.endT, lag: kc.lag_ms, trail, look, seed: (k.id * 7919) % 1000 + 1}); }
+        catch (err) { console.error('slashfx3d', sty, err); }
+      }
+      k.sm.end(); keep.push(k); continue;
+    }
+    if (k.sm) { k.sm.clear(); k.sm.setVisible(false); (this.swPool2 || (this.swPool2 = [])).push(k.sm); k.sm = null; }
     const quads = [];
-    if (cc || !kc.hide_orig) for (let i = k.s.length - 1; i >= 0; i--) {
+    if (show) for (let i = k.s.length - 1; i >= 0; i--) {
       const q = k.s[i], age = now - q.t; if (age < kc.lag_ms) continue;
       const u = Math.max(0, Math.min(1, (age - kc.lag_ms) / trail));
       const O = new THREE.Vector3(), I = new THREE.Vector3(); swingBand(kc, q, Math.pow(1 - u, 0.6), O, I); quads.push([O, I, u]);
     }
-    const al = cc && cc.alpha_pct >= 0 ? cc.alpha_pct : kc.alpha_pct, gl = cc && cc.glow !== 'same' ? cc.glow === 'on' : kc.glow;
     k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: Math.max(0, Math.min(1, kc.core_pct / 100)), alpha: Math.max(0, Math.min(1, al / 100)),
       shade: Math.max(0, kc.shade_pct) / 100, glow: gl}, quads);
     keep.push(k);
@@ -2903,7 +2938,7 @@ let RID = 0;
    opts.hidden: hide body-bound FX (blinked out). */
 Runner.prototype.draw = function (cam, H, opts) {
   const ctx = this.ctx; this.cards.forEach(c => { c.used = false; }); this.toons.forEach(t => { t.used = false; }); this.auras.forEach(a => { a.used = false; });
-  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => k.mesh.setVisible(!!ctx));
+  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => { k.mesh.setVisible(!!ctx); if (k.sm) k.sm.setVisible(!!ctx); });
   if (!ctx) { this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); return; }
   const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position;
   _cr.set(1, 0, 0).applyQuaternion(cam.quaternion); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cf.set(0, 0, 1).applyQuaternion(cam.quaternion);
