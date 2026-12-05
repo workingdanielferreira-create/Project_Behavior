@@ -1250,7 +1250,33 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   white-hot cooling; also when a string ends on another weapon). Checked headless (Watch, blademaster v tough x3, 36 s
   twice): no errors, swing hits deal damage, the katana -> nodachi swap fires mid attack_normal_3.
 - Review: `bash v3/tools/blademaster/review/go.sh <tag>` (now with blade arc trails + the materialise).
-- NOT done: attack_special + ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
+- NOT done: ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
   swap FX burst beyond the materialise. Rig Forge 3D / FX Studio 3D previews do not play the swaps (game only).
+
+### attack_special "Arsenal Answer" (2026-12-05, IN REVIEW)
+- Daniel: researched kits, picked #1 of 7 ideas: K plays the version of the WEAPON IN HAND (until it swaps back):
+  katana = parry counter, "hold while K is held"; nodachi = "rising launch to knock the enemy into the air to begin air
+  combos" (this round: launch + jump chase; air-combo clips later); greatsword = "horizontal sweep that launches a
+  crescent blade wave that drags the enemy, knocking them back as far as the wave goes" (dropped at wave end, 8 m cap,
+  slammed into walls / pillars in the way).
+- Clips (gen_blademaster.py STRINGS sp_*): attack_special = Katana Block_Combat Parry_Combat_R (high guard, stance frame
+  0.28 s = pb_body.stance); attack_special_counter = Katana Parry_Counter_Attack_R from 0.10 s (turn, passing cut at
+  0.15 s into a low zanshin, flourish to the raised blade; 1.87 s; the flourish deals nothing); attack_special_nodachi =
+  Nodachi Attack_Up_Floor_To_Air_02 to 0.72 s (rising cut at 0.35 s, pb_body.rise: the body really rises ~3 m);
+  attack_special_greatsword = Great Sword Combo_Attack_04_01 (from the shoulder rest = N5's ending, 467 deg spin sweep at
+  waist height at 0.2 s, long follow-through, back on the shoulder; 1.43 s). Audit: 0 hard faults.
+- Kit (make_kit.py specials): attack_special by_weapon {nodachi, greatsword} + stance3d (max 1.5 s, counter within
+  280 px, AI holds while an enemy is within 330 px), cooldown 2.6 s shared; counter 64 dmg (x1.5 counter window);
+  launcher 34 dmg, knockback 15 at 62 deg up (target apex ~3.5 m, he meets it ~0.7 s in, ~1.2 m apart); sweep 30 dmg +
+  the Drag wave effect (crescent_drag, 16 dmg, ~12 m/s, carry 8 m, slam 20).
+- New runtime (README "Weapon variants, stance actions, rise clips, carry"): stance.js (new), realkits by_weapon /
+  stance3d, combat.js startAct, fighter.js, parry.js (stance counter on melee AND FX parries), glbody.js rise,
+  gravity.js, fxlive.js carry, fx3d.js swing kb_elev_deg / kb_angle_deg + lane.noAim, FX Studio 3D "Knocked up / turn".
+- Checked headless: K in N3 = launcher, K in N5 = drag wave, else stance; stance holds while K is down, releases on
+  key-up; Tough's punches into the stance are parried (0 damage) and the counter lands (96 dmg) every run; launcher
+  lifts the dummy ~3.5 m and him ~3 m; the wave carries the dummy along a straight line and drops / slams it. 0 errors.
+- Picked by me (tell me if wrong): every clip above, damages, 2.6 s cooldown, stance numbers, the wave look / speed,
+  launch angle. Known: the stance guard is a still hold (the clip stands on one frame), the jump chase relies on J /
+  the AI's jump after it (no air-combo clips yet), by_weapon / stance3d / carry have no FX Studio 3D UI yet.
 - Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
   greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).

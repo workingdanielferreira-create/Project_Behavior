@@ -32,6 +32,22 @@
   "attack_normal_5": {
    "frame_ms": 16.667,
    "frames": 163
+  },
+  "attack_special": {
+   "frame_ms": 16.667,
+   "frames": 34
+  },
+  "attack_special_counter": {
+   "frame_ms": 16.667,
+   "frames": 112
+  },
+  "attack_special_nodachi": {
+   "frame_ms": 16.667,
+   "frames": 42
+  },
+  "attack_special_greatsword": {
+   "frame_ms": 16.667,
+   "frames": 86
   }
  },
  "action_settings": {
@@ -239,9 +255,272 @@
     "burst_color": "",
     "burst_size_pct": 100
    }
+  },
+  "attack_special": {
+   "logic": "any",
+   "conditions": [],
+   "movement": "stand",
+   "attack_px": 40,
+   "cooldown_ms": 2600,
+   "uninterruptible_ms": 0,
+   "chain_cancel_pct": 100,
+   "by_weapon": {
+    "nodachi": "attack_special_nodachi",
+    "greatsword": "attack_special_greatsword"
+   },
+   "stance3d": {
+    "on": true,
+    "at_s": -1,
+    "max_ms": 1500,
+    "min_ms": 250,
+    "counter": "attack_special_counter",
+    "counter_px": 280,
+    "lunge_px": 200,
+    "ai_px": 330
+   }
+  },
+  "attack_special_counter": {
+   "logic": "any",
+   "conditions": [],
+   "movement": "stand",
+   "attack_px": 40,
+   "cooldown_ms": 0,
+   "uninterruptible_ms": 600,
+   "chain_cancel_pct": 55,
+   "swing3d": {
+    "on": true,
+    "hand": "R",
+    "start_frame": 2,
+    "end_frame": 24,
+    "min_speed": 9.0,
+    "along_pct": 100,
+    "out_m": 0.35,
+    "side_m": 0,
+    "lag_ms": 0,
+    "trail_ms": 230,
+    "w_min_m": 0.35,
+    "w_max_m": 3.6,
+    "spd_min": 6,
+    "spd_max": 40,
+    "color": "#29f0ff",
+    "color_l": "#e8fdff",
+    "core_pct": 30,
+    "alpha_pct": 75,
+    "shade_pct": 50,
+    "glow": true,
+    "hits": true,
+    "damage": 64,
+    "knockback": 14,
+    "kb_dir": "swing",
+    "kb_elev_deg": 0,
+    "kb_angle_deg": 0,
+    "rehit_ms": 0,
+    "rehit_stroke": false,
+    "hide_orig": false,
+    "burst": "none",
+    "burst_color": "",
+    "burst_size_pct": 100
+   }
+  },
+  "attack_special_nodachi": {
+   "logic": "any",
+   "conditions": [],
+   "movement": "stand",
+   "attack_px": 40,
+   "cooldown_ms": 2600,
+   "uninterruptible_ms": 700,
+   "chain_cancel_pct": 100,
+   "swing3d": {
+    "on": true,
+    "hand": "R",
+    "start_frame": 13,
+    "end_frame": 32,
+    "min_speed": 9.0,
+    "along_pct": 100,
+    "out_m": 0.55,
+    "side_m": 0,
+    "lag_ms": 0,
+    "trail_ms": 230,
+    "w_min_m": 0.35,
+    "w_max_m": 4.2,
+    "spd_min": 6,
+    "spd_max": 40,
+    "color": "#ff2e88",
+    "color_l": "#ffe3f0",
+    "core_pct": 30,
+    "alpha_pct": 75,
+    "shade_pct": 50,
+    "glow": true,
+    "hits": true,
+    "damage": 34,
+    "knockback": 15,
+    "kb_dir": "swing",
+    "kb_elev_deg": 62,
+    "kb_angle_deg": 0,
+    "rehit_ms": 0,
+    "rehit_stroke": false,
+    "hide_orig": false,
+    "burst": "none",
+    "burst_color": "",
+    "burst_size_pct": 100
+   }
+  },
+  "attack_special_greatsword": {
+   "logic": "any",
+   "conditions": [],
+   "movement": "stand",
+   "attack_px": 40,
+   "cooldown_ms": 2600,
+   "uninterruptible_ms": 550,
+   "chain_cancel_pct": 70,
+   "swing3d": {
+    "on": true,
+    "hand": "R",
+    "start_frame": 5,
+    "end_frame": 24,
+    "min_speed": 9.0,
+    "along_pct": 100,
+    "out_m": 0.45,
+    "side_m": 0,
+    "lag_ms": 0,
+    "trail_ms": 230,
+    "w_min_m": 0.35,
+    "w_max_m": 5.0,
+    "spd_min": 6,
+    "spd_max": 40,
+    "color": "#ffaa1a",
+    "color_l": "#fff1cf",
+    "core_pct": 30,
+    "alpha_pct": 75,
+    "shade_pct": 50,
+    "glow": true,
+    "hits": true,
+    "damage": 30,
+    "knockback": 4,
+    "kb_dir": "swing",
+    "kb_elev_deg": 0,
+    "kb_angle_deg": 0,
+    "rehit_ms": 0,
+    "rehit_stroke": false,
+    "hide_orig": false,
+    "burst": "none",
+    "burst_color": "",
+    "burst_size_pct": 100
+   }
   }
  },
- "effects": [],
+ "effects": [
+  {
+   "prim": "technique",
+   "name": "Drag wave",
+   "tag": "slash",
+   "anchor": "figure",
+   "blend": "additive",
+   "flip": {
+    "enabled": true,
+    "facing": 1
+   },
+   "follow_dir": true,
+   "battle": {
+    "deals_damage": true,
+    "damage": 16,
+    "pierce": true,
+    "rehit_ticks": 0,
+    "knockback": 2,
+    "blockable": true,
+    "deflectable": false,
+    "armed": 1
+   },
+   "motion": {
+    "kind": "travel",
+    "aim": "target",
+    "speed": 3.2,
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "turn_deg": 0
+   },
+   "color": {
+    "mode": "gradient",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "c1": "#ffaa1a",
+    "c2": "#ff5a00",
+    "start_fraction": 0
+   },
+   "params": {
+    "style": "crescent_drag",
+    "radius": 50,
+    "thickness": 16,
+    "hold_ticks": 46,
+    "span": 10,
+    "swing_ticks": 8,
+    "moons": 1,
+    "ground_px": 30,
+    "density": 0.6,
+    "length": 300,
+    "rotation_deg": 0,
+    "aura_burst": true,
+    "aura_debris": true,
+    "aura_surges": true,
+    "aura_cracks": true,
+    "aura_part": "all",
+    "kb_dir": "aim",
+    "kb_angle_deg": 0,
+    "hitstop": true,
+    "hitstop_ticks": 4,
+    "fx_motion": "ink",
+    "motion_smear": true,
+    "motion_arcs": true,
+    "fx_impact": "ink",
+    "fx_env": "ink",
+    "shake": true,
+    "shake_px": 8,
+    "shake_ticks": 8
+   },
+   "carry": {
+    "on": true,
+    "max_m": 8,
+    "front_m": 0.55,
+    "drop_ms": 700,
+    "slam_dmg": 20
+   },
+   "id": "BmDragWave1",
+   "action": "attack_special_greatsword",
+   "enabled": true,
+   "start_frame": 13,
+   "end_frame": -1,
+   "life_ticks": 0,
+   "continuous": false,
+   "always_on": false,
+   "char_every_ms": 0,
+   "offset": [
+    26,
+    0
+   ],
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "intercept": {
+    "enabled": false
+   },
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "follow_each": false,
+   "keys": []
+  }
+ ],
  "action_order": [
   "idle",
   "run",
@@ -249,7 +528,11 @@
   "attack_normal_2",
   "attack_normal_3",
   "attack_normal_4",
-  "attack_normal_5"
+  "attack_normal_5",
+  "attack_special",
+  "attack_special_counter",
+  "attack_special_nodachi",
+  "attack_special_greatsword"
  ],
  "fight_rhythm": {
   "enabled": true,

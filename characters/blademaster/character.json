@@ -64,6 +64,30 @@
    "duration_ms": 2717,
    "frame_ms": 16.667,
    "frames": []
+  },
+  "attack_special": {
+   "trigger": "in_range",
+   "duration_ms": 567,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_special_counter": {
+   "trigger": "in_range",
+   "duration_ms": 1867,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_special_nodachi": {
+   "trigger": "in_range",
+   "duration_ms": 700,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_special_greatsword": {
+   "trigger": "in_range",
+   "duration_ms": 1433,
+   "frame_ms": 16.667,
+   "frames": []
   }
  },
  "note": "V3 fighter (3D clips in blademaster.glb, no 2D frames). FX in blademaster.fxkit.json."

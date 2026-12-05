@@ -13,6 +13,12 @@ function lighten(c,k){const r=(c>>16)&255,g=(c>>8)&255,b=c&255;const f=x=>Math.r
 function vivid(c){const r=(c>>16)&255,g=(c>>8)&255,b=c&255;return Math.max(r,g,b)<120?lighten(c,.55):c;}
 function shortName(n){const w=String(n).replace(/[^A-Za-z0-9 ]/g,' ').trim().split(/\s+/);return (w.length>1?w[0][0]+w[1][0]:w[0].slice(0,2)).toUpperCase();}
 
+// a stance action's settings (stance.js); null = not a stance
+const STANCE3D_DEF={on:true,at_s:-1,max_ms:1500,min_ms:200,counter:'',counter_px:260,lunge_px:200,ai_px:320};
+function stanceCfg3d(S){if(!S||typeof S!=='object'||S.on===false)return null;const c={};
+  for(const k in STANCE3D_DEF){const d=STANCE3D_DEF[k],v=S[k]===undefined?d:S[k];c[k]=typeof d==='number'?(isFinite(+v)?+v:d):v;}
+  c.counter=String(c.counter||'');c.max_ms=Math.max(0,c.max_ms);c.min_ms=Math.max(0,Math.min(c.min_ms,c.max_ms));return c;}
+
 function realKit(R){
   const F=R.fxkit||{},T=F.timing||{},AS=F.action_settings||{},st=R.stats||{},pal=R.palette||{},pr=R.predicates||{};
   const body=hexInt(pal.body,0x8a8fb0),acc=hexInt(pal.accent,0x8fd3ff);
@@ -21,7 +27,7 @@ function realKit(R){
   const dur=a=>Math.max(120,Math.round((T[a].frames||1)*(T[a].frame_ms||16)));
   const cfg=a=>AS[a]||{};
   const def=(a,extra)=>Object.assign({n2d:a,name:a.replace(/_/g,' '),dur:dur(a),hits:[],fx:[],fx2d:true,frames:T[a].frames||1,frameMs:T[a].frame_ms||16,
-    mcd:+cfg(a).cooldown_ms||0,lockMs:Math.max(0,+cfg(a).uninterruptible_ms||0),cancel:cfg(a).cancel&&typeof cfg(a).cancel==='object'?cfg(a).cancel:null,cancelPct:cfg(a).chain_cancel_pct!=null&&isFinite(+cfg(a).chain_cancel_pct)?clamp(+cfg(a).chain_cancel_pct,0,100):60,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),hop:cfg(a).hop&&cfg(a).hop.enabled?cfg(a).hop:null,cam3d:ACTCAM.cfg(cfg(a).cam3d)},extra||{});   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
+    mcd:+cfg(a).cooldown_ms||0,lockMs:Math.max(0,+cfg(a).uninterruptible_ms||0),cancel:cfg(a).cancel&&typeof cfg(a).cancel==='object'?cfg(a).cancel:null,cancelPct:cfg(a).chain_cancel_pct!=null&&isFinite(+cfg(a).chain_cancel_pct)?clamp(+cfg(a).chain_cancel_pct,0,100):60,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),hop:cfg(a).hop&&cfg(a).hop.enabled?cfg(a).hop:null,cam3d:ACTCAM.cfg(cfg(a).cam3d),stance:stanceCfg3d(cfg(a).stance3d)},extra||{});   // stance: stance.js (held perfect-parry guard -> counter)   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
   const melee=pr.uses_melee!==false;
   const reach=clamp((+st.basic_attack_radius||(melee?120:400))*(melee?1:PX2D*.5),70,melee?260:900);
   const acts=Object.keys(T).filter(a=>!SKIP_ACTIONS[a]&&!TFORM_RE.test(a));
@@ -41,7 +47,9 @@ function realKit(R){
   if(!k.normals.length)k.normals.push({name:'—',dur:400,hits:[],fx:[],none:true});
   k.defOf=a=>T[a]?def(a):null;   // any action of the file by its 2D name (bladehop3d.js: a Blade hop chain's finisher, e.g. switch_out)
   // named slots the HUD / keys use
-  const slot=(s,a)=>{if(T[a]){k[s]=def(a,{name:prettyName(F,a)});const c=cfg(a);if((c.conditions||[]).length)addTrigger(k,s,null,c);}};
+  // by_weapon (stance.js, Daniel 2026-12-05): {weapon id: action} = the version played while the body holds that weapon
+  const slot=(s,a)=>{if(T[a]){k[s]=def(a,{name:prettyName(F,a)});const c=cfg(a);if((c.conditions||[]).length)addTrigger(k,s,null,c);
+    const bw=c.by_weapon;if(bw&&typeof bw==='object'){const V={};for(const w in bw){const n=bw[w];if(n&&T[n]&&n!==a)V[w]=def(n,{name:prettyName(F,n)});}if(Object.keys(V).length)k[s].wvar=V;}}};
   slot('special','attack_special');slot('special2','attack_special_2');slot('ult','ultimate');
   if(T.defend){k.defend=def('defend');const c=cfg('defend');if((c.conditions||[]).length)addTrigger(k,'defend',null,c);}
   if(T.switch_in)k.switchIn=def('switch_in');

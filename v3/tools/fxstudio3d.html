@@ -1169,6 +1169,8 @@ const SWINGF = [
   {l: 'Damage', p: 'damage', t: 'num', step: 1, min: 0, show: swHit},
   {l: 'Knockback', p: 'knockback', t: 'num', step: 1, min: 0, show: swHit},
   {l: 'Knocked', p: 'kb_dir', t: 'sel', o: [['swing', 'along the swing'], ['line', 'away from the fighter'], ['facing', 'the way the fighter faces'], ['auto', 'game default']], show: swHit},
+  {l: 'Knocked up (deg)', p: 'kb_elev_deg', t: 'num', step: 5, min: -90, max: 90, show: v => swHit(v) && v.kb_dir !== 'auto', h: 'Tips the knockback up (+) or down (-). 90 = straight up: a launcher (the target is thrown into the air)'},
+  {l: 'Knocked turn (deg)', p: 'kb_angle_deg', t: 'num', step: 5, min: -180, max: 180, show: v => swHit(v) && v.kb_dir !== 'auto', h: 'Turns the knockback to the right (+) / left (-) of the chosen direction'},
   {l: 'Re-hit every (ms)', p: 'rehit_ms', t: 'num', step: 10, min: 0, show: swHit, h: 'The same enemy can be hit again once this long has passed since its last hit, while the crescent keeps sweeping through it. 0 = once'},
   {l: 'Each new stroke hits again', p: 'rehit_stroke', t: 'chk', show: swHit, h: 'Every new crescent (the blade slows below the slash speed, then swings again) can hit each enemy once more'},
   {l: 'Burst on hit', p: 'burst', t: 'sel', o: [['none', 'none'], ['frost', 'frost (ice shards, spikes, frost ring)']], show: swHit, h: 'Each hit the slash lands bursts there (visual only; the slash deals the damage). Frost = a white flash, ice shards flung along the swing, a crown of ice spikes and a frost ring on the ground (a ring round the contact when the enemy is high in the air), frost motes'},

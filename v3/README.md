@@ -1584,4 +1584,32 @@ chest coil / crunch / whip on strikes; hips sunk into every grounded strike / he
 through every swap; one target line for the whole string) and a physics clean-up (hinges, blade out of the body, feet out of the floor); clips
 split at the seams so each starts on the last one's end pose; key poses via keyreduce. LOCO adds its own idle / run.
 `v3/tools/blademaster/make_kit.py` writes the game kit (swing slash per normal in the held weapon's colour).
-Review: `bash v3/tools/blademaster/review/go.sh <tag>`.
+Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (default: the normal string).
+
+## Weapon variants, stance actions, rise clips, carry (Daniel 2026-12-05, Blademaster's attack_special)
+
+- **Weapon variants** (`stance.js wvPick`): `action_settings[a].by_weapon` = {weapon id: action} on a slot action
+  (attack_special / attack_special_2 / ultimate). `realkits.js` builds them into `def.wvar`; `startAct` plays the
+  variant of the weapon the body holds right then (`glbSwap`'s `G.wid` = the weapon of the clip playing, so K during
+  the string's greatsword = the greatsword version; once back on the resting weapon = the plain action). Cooldown,
+  conditions and key stay the slot's.
+- **Stance actions** (`stance.js`, `action_settings[a].stance3d` = {on, at_s, max_ms, min_ms, counter, counter_px,
+  lunge_px, close_px, ai_px}): the action plays to its guard frame (`at_s`; -1 = the body's `pb_body.stance[clip]`) and
+  stands there (clip, FX lane and movement held like a hold.js charge) with the parry window (parry.js) held open as
+  PERFECT: your fighter while the key that started it is down, the AI while an enemy is within `ai_px`; at least
+  `min_ms`, at most `max_ms`; then the rest of the clip plays. A hit parried in it (melee or FX) by an attacker within
+  `counter_px` staggers the attacker and cuts into the `counter` action (closes to `close_px` of it, up to `lunge_px`;
+  armoured: only a blowback-weight hit cuts it); the window stays perfect `STANCE_SAFE_MS` (0.3 s) into the counter so
+  the parried FX's re-tries are turned too. Farther shots are only turned.
+- **Rise clips** (`glbody.js glbPrepRM` + `glbRiseStep`, called from `gravity.js groundAltitude`): a clip named in
+  `pb_body.rise` has its hips' lift above the first frame taken out of the clip; while its action plays the fighter's
+  real altitude `f.z` follows it (its vertical speed kept), so the body is really airborne and gravity carries the arc on
+  after the action (Blademaster's nodachi launcher: launch + jump chase).
+- **Swing slash knockback angle**: `swing3d.kb_elev_deg` / `kb_angle_deg` tip / turn the hit's push (FX Studio 3D
+  "Knocked up" / "Knocked turn"); 60-75 = a launcher.
+- **Carry** (`fxlive.js carry*`): per effect `carry` = {on, max_m, front_m, drop_ms, slam_dmg}. An enemy the travelling
+  effect hits rides just in front of its head (stunned, dust), and is dropped (knocked down `drop_ms`) where the effect
+  ends or after `max_m` from where it caught; the arena edge or a planet pillar / tree / wall in the way = slammed
+  (`slam_dmg`, breakables hit, dropped there). The effect's lane stops re-aiming at the target once it carries
+  (`lane.noAim`), so it keeps the line it was thrown on. by_weapon / stance3d / carry have no FX Studio 3D UI yet
+  (edit the JSON or `make_kit.py`).

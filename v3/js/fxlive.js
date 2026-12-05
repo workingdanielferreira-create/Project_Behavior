@@ -20,7 +20,7 @@ function fxHit(f,e,dmg,kb,inst,dir){if(!e||e.ko||!e.on)return;const fx=inst.fx||
   const w0=fxDefendTicks(e),dodging=e.iframe>0;
   HIT_TAG=String(fx.tag||fx.prim||'fx').toLowerCase();   // condition hit_by_fx (realkits.js)
   const rep=fxRepeat(inst,e);
-  if(damage(f,e,dmg,w,shot,null,kb>0?kb*PX2D*.35:0,false,kd||rep?{dir:kd,rep}:true)!==false){htNote(f,inst);return;}   // hittime.js: learn the real hit moment
+  if(damage(f,e,dmg,w,shot,null,kb>0?kb*PX2D*.35:0,false,kd||rep?{dir:kd,rep}:true)!==false){htNote(f,inst);carryCatch(f,e,inst);return;}   // hittime.js: learn the real hit moment   // carry: a drag wave picks it up
   // Defended (dodge i-frames, a parry window, a blink): the effect keeps its hit (fx3d.js tryHit) and may land once the
   // defence is over (Daniel 2026-11-26: FX phasing through the body). The dodge shows, so it never reads as a miss.
   if(e.ko||!e.on)return;
@@ -53,7 +53,40 @@ function fxTick(f){const S=fxRunner(f);if(!S)return;
   // the planet: moving FX hit scenery, low beams / flyers dig the ground, big impacts crater (planet.js planetFx)
   S.wt=-1;   // fxWorld cache is stale now
   if(PLANET&&typeof planetFx==='function')planetFx(fxWorld(f));
+  carryStep(f);
   fxHeldBlades(f,S);}
+/* Carry (Daniel 2026-12-05, Blademaster's greatsword: "a crescent blade wave that drags the enemy, knocking them back as
+   far as the wave goes"). Per effect `carry` = {on, max_m, front_m, drop_ms, slam_dmg}: an enemy the travelling effect
+   hits is pinned just in front of its head (front_m ahead along its travel) and dragged along, stunned, kicking up
+   dust; it is dropped (knocked down for drop_ms, sliding on a little) where the effect ends or after max_m of drag.
+   A wall (the arena edge) or a pillar / tree / wall of the planet in the way = slammed into it: slam_dmg damage, a
+   splat, the scenery hit (breakables break), and dropped there. Solo + Battle. */
+const CARRY_DEF={on:true,max_m:8,front_m:.55,drop_ms:700,slam_dmg:20};
+function carryCfg(c){const o={};for(const k in CARRY_DEF){const d=CARRY_DEF[k],v=c[k]===undefined?d:c[k];o[k]=typeof d==='number'?(isFinite(+v)?+v:d):v!==false;}return o;}
+function carryCatch(f,e,inst){const C=inst.fx&&inst.fx.carry;if(!C||C.on===false||e.ko||!e.on||e.gone>0)return;
+  if(e.carry&&e.carry.inst===inst)return;e.carry={by:f,inst,cfg:carryCfg(C),dist:0,h0:null,dir:null};
+  const S=f.fx3;if(S)for(const l of S.run.lanes)if(l.player.insts.indexOf(inst)>=0)l.noAim=true;}   // its lane stops re-aiming at the (now carried) target: no feedback loop
+function carryDrop(e,slam){const c=e.carry;if(!c)return;e.carry=null;if(e.ko||!e.on)return;const d=c.dir||[0,0];
+  stun(e,c.cfg.drop_ms,'down');e.vx=d[0]*(slam?-120:260);e.vy=d[1]*(slam?-120:260);e.vz=Math.min(e.vz||0,-200);
+  fx_dust(e.x,e.y,slam?8:5);shake=Math.max(shake,slam?.55:.3);if(typeof camKnock==='function')camKnock(e,e.vx,e.vy);}
+function carryStep(f){for(const e of foesOf(f.side)){const c=e&&e.carry;if(!c||c.by!==f)continue;
+    if(e.ko||!e.on||f.ko||!f.on){e.carry=null;continue;}
+    const it=fxWorld(f).find(x=>x.inst===c.inst);
+    if(!it||c.inst.dead||!it.H){carryDrop(e,false);continue;}
+    const hx=it.H.x/K+W/2,hy=it.H.z/K+H/2;   // the effect's head, sim px
+    if(c.h0){const dx=hx-c.h0[0],dy=hy-c.h0[1],m=Math.hypot(dx,dy);if(m>.5){c.dir=[dx/m,dy/m];c.dist=m;}}   // drag distance = how far the head got from where it caught
+    else{c.h0=[hx,hy];const dx=e.x-f.x,dy=e.y-f.y,m=Math.hypot(dx,dy)||1;c.dir=[dx/m,dy/m];}
+    const fr=c.cfg.front_m/K,nx=hx+c.dir[0]*fr,ny=hy+c.dir[1]*fr,cx=clamp(nx,30,W-30),cy=clamp(ny,30,H-30);
+    e.x=cx;e.y=cy;e.vx=e.vy=0;e.z=Math.max(0,e.z*.8);e.stun=Math.max(e.stun,ms2t(140));e.stunKind='stag';if(e.act)endAct(e);
+    if(tick%3===0)fx_dust(e.x,e.y,2);
+    let slam=cx!==nx||cy!==ny?'WALL SPLAT':'';
+    if(!slam&&PLANET&&typeof nearSolids==='function'&&world)for(const s of nearSolids()){if(e.z>s.h)continue;
+      if(Math.hypot(e.x-s.x,e.y-s.y)<s.r+BODY_R){slam=s.it.group==='scenery'?'TREE SPLAT':s.it.group==='landmarks'?'WALL SPLAT':'PILLAR SPLAT';
+        if(s.it.breakable)try{world.hitItem(s.it,c.cfg.slam_dmg,1200,world.tangentAt(s.it.u,c.dir[0],c.dir[1]));}catch(err){console.error('carry slam',err);}
+        e.x=s.x-c.dir[0]*(s.r+BODY_R);e.y=s.y-c.dir[1]*(s.r+BODY_R);break;}}
+    if(slam){if(c.cfg.slam_dmg>0)damage(f,e,c.cfg.slam_dmg,'H',false,null,0,true);hitstopMs=Math.max(hitstopMs,70);
+      if(e.on&&!e.ko)callout(slam,'','#ffaa1a',.5,true);carryDrop(e,true);continue;}
+    if(c.dist>=c.cfg.max_m/K)carryDrop(e,false);}}
 // Live FX of fighter f in world metres (FX3D Runner.worldFx), once per tick: planet scenery hits + trigger conditions
 // (realkits.js fx_near / projectile_count / hop blades / ally_threatened).
 function fxWorld(f){const S=f&&f.fx3;if(!S||!f.on||f.ko)return [];if(S.wt!==tick){S.wt=tick;try{S.wl=S.run.worldFx();}catch(err){S.wl=[];}}return S.wl||[];}

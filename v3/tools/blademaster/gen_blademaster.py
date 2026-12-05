@@ -63,6 +63,10 @@ NRA = "02_Attack__16_Run_Attack__AS_Run_Attack_01_Seq"
 GC1A = "02_Attack__01_Combo_Attack_01__AS_Combo_Attack_01_All_Seq"
 GREST = "01_Idle__AS_Idle_to_Idle_Combat_Seq"
 GHOLD = "01_Idle__AS_Idle_Combat_Seq"
+KGUARD = "08_Hit__02_Hit_Combat__08_Block_Combat__Parry_Combat_R"
+KPCR = "02_Attack__01_Version_01__14_Parry_Counter_Attack__Parry_Counter_Attack_R"
+NUP = "02_Attack__15_Attack_Up__AS_Attack_Up_Floor_To_Air_02_Seq"
+GSWEEP = "02_Attack__04_Combo_Attack_04__AS_Combo_Attack_04_01_Seq"
 
 # segment: (pack, clip, weapon, t0, t1, action it belongs to). t0 / t1 = where the segment may start / end; the seam
 # search looks for the transition in [t1 - span, t1 + span] of A and [t0, t0 + span] of B.
@@ -84,6 +88,18 @@ STRINGS = {
         "nowindup": (5, 6),
         "coil": 0.20,             # s of held iai coil before the draw (v3)       # segments with no strike of their own (the rest): no wind-up rule
     },
+    # attack_special = "Arsenal Answer" (Daniel 2026-12-05): K plays the version of the weapon in hand (pb_body via the
+    # kit's action_settings.attack_special.by_weapon). Each is its own clip (one segment, the same style + physics pass).
+    # katana: a high guard held while K is held (stance3d: the clip stands on pb_body.stance[clip]), lowered on release;
+    # a parried hit plays attack_special_counter (the turn, a passing cut into a low zanshin, the flourish back up).
+    "sp_katana": {"segments": [(K, KGUARD, "katana", 0.00, 0.83, "attack_special")], "span": 0.30, "nowindup": (0,),
+                  "stance": (0.10, 0.45)},
+    "sp_counter": {"segments": [(K, KPCR, "katana", 0.10, 2.55, "attack_special_counter")], "span": 0.30},
+    # nodachi: the rising cut that launches, the body following the blade up (pb_body.rise: the hips' lift becomes the
+    # fighter's real altitude in V3, so he is airborne beside the launched target when the clip ends: the jump chase)
+    "sp_nodachi": {"segments": [(N, NUP, "nodachi", 0.00, 0.72, "attack_special_nodachi")], "span": 0.30, "rise": True},
+    # greatsword: from the shoulder rest (N5's ending), a full spin sweep at waist height that throws the drag wave
+    "sp_greatsword": {"segments": [(G, GSWEEP, "greatsword", 0.00, 1.60, "attack_special_greatsword")], "span": 0.30},
 }
 
 # locomotion of its own (V3 drops the shared body's idle / run for a character with clips): (pack, clip, t0, loop end
@@ -696,8 +712,9 @@ def split(rig, out):
 def build(sheet_dir=None):
     bj, bb = r.read_glb(r.BODY)
     rig = r.Rig(bj, bb)
-    new_clips, swaps, hits, report = {}, {}, {}, {}
+    new_clips, swaps, hits, report, stance, rise = {}, {}, {}, {}, {}, []
     for sname, spec in STRINGS.items():
+        KEEP.clear()                                     # frame numbers are per string
         out, marks = build_string(rig, spec)
         out = clean(rig, place_swaps(rig, deepen(rig, accent(rig, exaggerate(rig, warp(rig, out))))))
         clips, order = split(rig, out)
@@ -710,6 +727,15 @@ def build(sheet_dir=None):
             off = c["start"] - (1 if c["start"] > 0 else 0)
             keep = [g - off for g in KEEP if 0 <= g - off < len(c["poses"])]
             must = pk + keep + [int(round(s[0] * FPS)) for s in c["swaps"]]
+            if spec.get("stance"):                       # the guard frame: the calmest frame in the window, kept as a key
+                sp_ = joint_speed(rig, [(p, None, None) for p in c["poses"]])
+                lo_, hi_ = (int(round(x * FPS)) for x in spec["stance"])
+                lo_, hi_ = min(lo_, len(sp_) - 2), min(hi_, len(sp_) - 1)
+                kf = min(range(lo_, hi_ + 1), key=lambda i: sp_[i])
+                stance[act] = round(kf / FPS, 3)
+                must = must + [kf]
+            if spec.get("rise"):
+                rise.append(act)
             for _ in range(4):                               # the tween between keys must stay clean too
                 tt, pp, ee = kr.reduce(rig, c["times"], c["poses"], tol_body=TOL[0], tol_tip=TOL[1], must=must)
                 _, dense = kr.resample(rig, tt, pp, ee)
@@ -749,6 +775,7 @@ def build(sheet_dir=None):
         report[act] = {"len": round(times[-1], 2), "keys": len(new_clips[act][0])}
     meta = {"pb_body": {"body": "ual_swordsman", "weapons": {"R": dict(WSET["katana"]), "L": False},
                         "wset": WSET, "wrest": "katana", "swaps": swaps, "hits": hits, "anim3d": [],
+                        "stance": stance, "rise": rise,
                         "source": "v3/tools/blademaster/gen_blademaster.py (stitched from characters/ual_swordsman/packs)"}}
     outj, bin_ = r.pack(bj, bb, meshes=False, keep_anims=False, new_clips=new_clips, rig=rig, extras=meta)
     os.makedirs(os.path.join(ROOT, "characters", NAME), exist_ok=True)

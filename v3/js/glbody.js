@@ -35,9 +35,10 @@ function loadGlbBody(done){
       const clips={};for(const n in GLB_BODY.clips)if(!GLB_DROP.test(n))clips[n]=GLB_BODY.clips[n];
       Object.assign(clips,mine);
       GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,
-        wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||''};}   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
+        wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||'',
+        stance:(o.meta&&o.meta.stance)||null,rise:(o.meta&&o.meta.rise)||null};}   // stance.js guard frames; rise = clips whose hips' lift is the fighter's altitude (glbPrepRM)   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
     if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
-    for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h);
+    for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h,GLB_OWN[folder].rise);
     done();};
   jobs.forEach(([b64,name,put])=>glbParse(b64,name,b=>{put(b);if(--left===0)finish();}));}
 /* Root motion (Daniel 2026-11-23: moves travel, the fighter ends where the move ends). A clip whose hips end
@@ -48,18 +49,26 @@ function loadGlbBody(done){
 const GLB_RM_MIN=.25;
 // clips the sim moves itself (knockback, K.O., dodges, tag switch, jumps): never root motion
 const GLB_RM_SKIP=/^(idle|run|walk|sprint|ko|getup|knockdown|stagger|hit_|dodge|dash|switch_|jump|land|fall|air|parry|defend)/;
-function glbPrepRM(clips,scene,h){const hips=scene&&scene.getObjectByName('Hips');if(!hips||!hips.parent)return;
+/* Rise (Daniel 2026-12-05, Blademaster's nodachi launcher: "launch + jump chase"): a clip named in the body's pb_body.rise
+   also has its hips' LIFT above the first frame taken out (dips below it stay in the clip) and kept as rm.y; while it
+   plays the fighter's real altitude f.z follows it (from where it stood at the start), so it is airborne beside the
+   target it launched; when the clip ends gravity takes over with the clip's last vertical speed (the arc carries on). */
+function glbPrepRM(clips,scene,h,rise){const hips=scene&&scene.getObjectByName('Hips');if(!hips||!hips.parent)return;
   scene.updateMatrixWorld(true);const m4=new THREE.Matrix4().copy(scene.matrixWorld).invert().multiply(hips.parent.matrixWorld);
   const M=new THREE.Matrix3().setFromMatrix4(m4),Mi=M.clone().invert(),v=new THREE.Vector3(),min=GLB_RM_MIN*(h||1.8)/1.8;
   for(const n in clips){const c=clips[n];if(c.userData&&c.userData.rmDone)continue;c.userData=c.userData||{};c.userData.rmDone=1;
     if(GLB_RM_SKIP.test(n))continue;
     const tr=c.tracks.find(t=>t.name==='Hips.position');if(!tr||tr.values.length<6)continue;
-    const V=tr.values,N=V.length/3,x0=V[0],y0=V[1],z0=V[2],xz=new Float32Array(N*2);
-    v.set(V[N*3-3]-x0,V[N*3-2]-y0,V[N*3-1]-z0).applyMatrix3(M);if(Math.hypot(v.x,v.z)<min)continue;
+    const V=tr.values,N=V.length/3,x0=V[0],y0=V[1],z0=V[2],xz=new Float32Array(N*2);const up=!!(rise&&rise.indexOf(n)>=0),y=up?new Float32Array(N):null;
+    v.set(V[N*3-3]-x0,V[N*3-2]-y0,V[N*3-1]-z0).applyMatrix3(M);if(Math.hypot(v.x,v.z)<min&&!up)continue;
     const out=new Float32Array(V.length);
     for(let i=0;i<N;i++){v.set(V[i*3]-x0,V[i*3+1]-y0,V[i*3+2]-z0).applyMatrix3(M);xz[i*2]=v.x;xz[i*2+1]=v.z;
-      v.set(0,v.y,0).applyMatrix3(Mi);out[i*3]=x0+v.x;out[i*3+1]=y0+v.y;out[i*3+2]=z0+v.z;}
-    tr.values=out;c.userData.rm={t:Float32Array.from(tr.times),xz};}}
+      let hy=v.y;if(up){y[i]=Math.max(0,hy);hy-=y[i];}
+      v.set(0,hy,0).applyMatrix3(Mi);out[i*3]=x0+v.x;out[i*3+1]=y0+v.y;out[i*3+2]=z0+v.z;}
+    tr.values=out;c.userData.rm={t:Float32Array.from(tr.times),xz,y};}}
+// rm.y (rise clips) at clip time t
+function glbRMY(rm,t){const T=rm.t,n=T.length,Y=rm.y;if(t<=T[0])return Y[0];if(t>=T[n-1])return Y[n-1];
+  let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(T[m]<=t)a=m;else b=m;}return Y[a]+(Y[b]-Y[a])*(t-T[a])/Math.max(1e-9,T[b]-T[a]);}
 function glbRMAt(rm,t,o){const T=rm.t,n=T.length;if(t<=T[0]){o[0]=rm.xz[0];o[1]=rm.xz[1];return o;}
   if(t>=T[n-1]){o[0]=rm.xz[n*2-2];o[1]=rm.xz[n*2-1];return o;}
   let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(T[m]<=t)a=m;else b=m;}
@@ -193,7 +202,7 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
   G.mixer.update(hitstopMs>0?0:rdt);
   glbSwap(G,hitstopMs>0?0:rdt);
-  {const A=f.act;if(A&&(A.hold||A.wu||A.clash)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
+  {const A=f.act;if(A&&(A.hold||A.wu||A.clash||A.stance)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
     A.gseek=false;const T=Math.min(G.act.getClip().duration,A.t*TICK/1000*G.act.timeScale);G.act.time=T;if(G.rm)G.rmP=glbRMAt(G.rm,Math.min(T,G.rm.t[G.rm.t.length-1]),[0,0]);}}
   if(G.rm&&G.act&&!f.mv3){   // root motion (not while FX Studio 3D movement drives the body): carry the fighter along the clip's ground path (body forward = +Z = facing)
     const q=glbRMAt(G.rm,Math.min(G.act.time,G.rm.t[G.rm.t.length-1]),[0,0]),s=G.model.scale.x;
@@ -201,3 +210,10 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     if(lx||lz){const r=f.g.rotation.y,wx=lx*Math.cos(r)+lz*Math.sin(r),wz=-lx*Math.sin(r)+lz*Math.cos(r);
       const nx=clamp(f.x+wx/K,30,W-30),ny=clamp(f.y+wz/K,30,H-30);f.g.position.x+=(nx-f.x)*K;f.g.position.z+=(ny-f.y)*K;
       f.x=nx;f.y=ny;f.lx=f.x;f.ly=f.y;}}}
+// rise clips (glbPrepRM): gravity.js groundAltitude, each sim tick of the action: the fighter's altitude = where it stood
+// + the clip's lift at the action's time, its vertical speed kept so gravity carries the arc on after the action. True =
+// the altitude is the clip's this tick.
+function glbRiseStep(f){const a=f.act,G=f.glb;if(!a||!G||!a.def||!a.def.n2d)return false;const c=G.body.clips[a.def.n2d],rm=c&&c.userData&&c.userData.rm;
+  if(!rm||!rm.y)return false;const ct=Math.min(rm.t[rm.t.length-1],a.t*TICK/1000*c.duration/Math.max(.001,a.def.dur/1000));
+  const L=glbRMY(rm,ct)*G.model.scale.x/K;if(a.rz0===undefined){a.rz0=f.z;a.rzl=L;}
+  f.z=Math.max(0,a.rz0+L);f.vz=(L-a.rzl)/DT;a.rzl=L;if(f.z>1){f.jumps=Math.max(f.jumps||0,1);f.ffall=false;}return true;}
