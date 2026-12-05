@@ -1300,6 +1300,26 @@ const MOVE = [
   {l: 'Side', p: 'side', t: 'sel', o: ['left', 'right', 'random'], show: v => v.enabled, h: 'Mirrors the move. Free movement: + sideways / + orbit degrees go toward this side'},
   {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none'},
   {l: 'Faces', p: 'face', t: 'sel', o: v => [['target', 'the target'], ['travel', 'where it travels']].concat(v.frame === 'self' ? [['forward', 'the start forward (locked)']] : []), show: v => v.enabled},
+  /* Boundary (Daniel 2026-12-05): where the body may not be during the action; outside = snaps to the closest allowed spot */
+  {l: 'Boundary', t: 'h', show: v => v.enabled},
+  {l: 'Keep inside bounds', p: 'bound', t: 'chk', s: true, show: v => v.enabled,
+    h: 'On: while this action plays the body is never closer / farther from the target, or past the axis limits, than set below. Any spot of the move outside them snaps to the closest allowed spot. Measured from where the target stands each moment in game (the dummy here). Drawn round the dummy with Path view on'},
+  {l: 'Closest (m)', p: 'bound_min_m', t: 'rng', min: 0, max: 15, step: 0.1, show: v => v.enabled && v.bound,
+    h: 'Overall: never nearer the target\'s feet than this, straight-line 3D (height counts). 0 = no limit'},
+  {l: 'Farthest (m)', p: 'bound_max_m', t: 'rng', min: 0, max: 30, step: 0.1, show: v => v.enabled && v.bound,
+    h: 'Overall: never farther from the target\'s feet than this, straight-line 3D (height counts). 0 = no limit'},
+  {l: 'Limit X (side)', p: 'bound_x', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'X = across the target, side to side. + = toward Side (mirrors with the move), - = the other side. The axes are locked when the action starts (Z points from the target toward where the fighter stood)'},
+  {l: 'X from (m)', p: 'bound_x_min', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_x},
+  {l: 'X to (m)', p: 'bound_x_max', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_x},
+  {l: 'Limit Y (height)', p: 'bound_y', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'Y = height over the target\'s feet. + = above, - = below (under the baseline)'},
+  {l: 'Y from (m)', p: 'bound_y_min', t: 'rng', min: -8, max: 20, step: 0.1, show: v => v.enabled && v.bound && v.bound_y},
+  {l: 'Y to (m)', p: 'bound_y_max', t: 'rng', min: -8, max: 20, step: 0.1, show: v => v.enabled && v.bound && v.bound_y},
+  {l: 'Limit Z (front / behind)', p: 'bound_z', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'Z = along the line through the target. + = in front (the side the fighter stood on when the action started), - = behind the target. e.g. 0 to 6 = never goes behind it'},
+  {l: 'Z from (m)', p: 'bound_z_min', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_z},
+  {l: 'Z to (m)', p: 'bound_z_max', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_z},
 ];
 /* ---- free movement steps (move3d.frame 'self', Daniel 2026-12-01) ---- */
 const STEP_SPEC = [
@@ -1696,8 +1716,33 @@ function drawPlanes() {
     pos.push(...p.P.toArray(), ...p.P.clone().add(a.multiplyScalar(1.6)).toArray()); col.push(1, 1, 1, 1, 1, 1); });
   const g = planeLines.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere();
 }
+/* Boundary preview (Daniel 2026-12-05): round the dummy, in the plan's locked frame. Cyan = Farthest sphere, orange =
+   Closest sphere (3 rings each), green = the axis-limit box (an axis without a limit spans the Farthest, else 8 m). */
+const boundLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: 0.55}));
+scene.add(boundLines); let boundKey = '';
+function drawBounds(P) {
+  const c = P && P.cfg, on = !!(P && P.bound && view.path); boundLines.visible = on; if (!on) return;
+  const key = JSON.stringify([c, P.T, P.bound.X, P.bound.Z]); if (key === boundKey) return; boundKey = key;
+  const T = P.T, X = P.bound.X, Z = P.bound.Z, pos = [], col = [];
+  const w = (x, y, z) => [T.x + X.x * x + Z.x * z, T.y + y, T.z + X.z * x + Z.z * z];
+  const seg = (a, b, k) => { pos.push(...a, ...b); col.push(...k, ...k); };
+  const ring = (r, k) => { const n = 48; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2;
+    seg(w(Math.cos(a) * r, 0, Math.sin(a) * r), w(Math.cos(b) * r, 0, Math.sin(b) * r), k);
+    seg(w(Math.cos(a) * r, Math.sin(a) * r, 0), w(Math.cos(b) * r, Math.sin(b) * r, 0), k);
+    seg(w(0, Math.sin(a) * r, Math.cos(a) * r), w(0, Math.sin(b) * r, Math.cos(b) * r), k); } };
+  const mx = +c.bound_max_m || 0, mn = +c.bound_min_m || 0;
+  if (mx > 0) ring(mx, [0.4, 0.85, 1]);
+  if (mn > 0) ring(mn, [1, 0.6, 0.25]);
+  if (c.bound_x || c.bound_y || c.bound_z) {
+    const big = mx > 0 ? mx : 8, r = (k, d0, d1) => { if (!c['bound_' + k]) return [d0, d1]; const a = +c['bound_' + k + '_min'] || 0, b = +c['bound_' + k + '_max'] || 0; return a <= b ? [a, b] : [b, a]; };
+    const [x0, x1] = r('x', -big, big), [y0, y1] = r('y', -big, big), [z0, z1] = r('z', -big, big), g = [0.45, 1, 0.55];
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]].map(q => w(...q));
+    [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => seg(v[a], v[b], g));
+  }
+  const gm = boundLines.geometry; gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gm.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gm.computeBoundingSphere();
+}
 function drawPath() {
-  const P = plan(); pathLine.visible = ringStart.visible = ringEnd.visible = !!P && view.path;
+  const P = plan(); pathLine.visible = ringStart.visible = ringEnd.visible = !!P && view.path; drawBounds(P);
   if (P && view.path) { const pts = P.samples(60); pathLine.geometry.setFromPoints(pts.map(p => p.clone().setY(p.y + 0.03))); pathLine.computeLineDistances();
     ringStart.position.copy(P.P0).setY(P.P0.y + 0.02); ringEnd.position.copy(P.E).setY(P.E.y + 0.02); }
   if (S.fighter) ringFighter.position.copy(S.fighter.root.position).setY(S.fighter.root.position.y + 0.015);

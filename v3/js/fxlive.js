@@ -114,9 +114,12 @@ function mv3Start(f,def){f.mv3=null;if(def&&def.track3d&&typeof ut3Start==='func
 function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
   if(f.mv3&&f.mv3.last){const dx=nx-f.x,dy=ny-f.y;if(Math.hypot(dx,dy)>.5)f.mv3.dir=Math.atan2(dy,dx);}
   f.x=nx;f.y=ny;f.z=Math.min(p.y/K,ZMAX);f.vx=f.vy=0;f.vz=0;if(f.mv3)f.mv3.last=p;}
+// Boundary (move3d.bound, Daniel 2026-12-05): measured from where the target stands now (metres, same frame as the plan);
+// no live target (gone / KO / free movement without one) = where it stood at the start
+function mv3Tgt(f,m){if(!m.plan.bound)return undefined;const e=enemyOf(f);return e&&e.on&&!e.ko?new THREE.Vector3(e.x*K,e.z*K,e.y*K):undefined;}
 // updFighter, each tick of the action it belongs to.
 function mv3Step(f,a){const m=f.mv3;if(!m)return;if(m.act!==a){f.mv3=null;return;}
   const ms=(a.mt!=null?a.mt:a.t)*TICK,bl=m.plan.blinks;if(m.plan.ut3)ut3Step(f,a,ms);   // ult3d.js: the held target, the slash burst
-  if(bl&&m.bi<bl.length&&ms>=bl[m.bi]){while(m.bi<bl.length&&ms>=bl[m.bi])m.bi++;fx_ghost(f,f.x,f.y);mv3Place(f,m.plan.at(ms,new THREE.Vector3()));fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);
+  if(bl&&m.bi<bl.length&&ms>=bl[m.bi]){while(m.bi<bl.length&&ms>=bl[m.bi])m.bi++;fx_ghost(f,f.x,f.y);mv3Place(f,m.plan.at(ms,new THREE.Vector3(),mv3Tgt(f,m)));fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);
     if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;return;}   // free movement blink step: ghost where it was, ring where it lands
-  mv3Place(f,m.plan.at(ms,new THREE.Vector3()));if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;}   // a.mt: a held continuous action holds at its loop's end (hold.js)
+  mv3Place(f,m.plan.at(ms,new THREE.Vector3(),mv3Tgt(f,m)));if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;}   // a.mt: a held continuous action holds at its loop's end (hold.js)
