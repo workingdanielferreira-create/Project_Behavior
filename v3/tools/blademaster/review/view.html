@@ -20,9 +20,29 @@ new THREE.GLTFLoader().parse(bin,'',g=>{ktExpandAll(g);model=g.scene;
     o.material=new THREE.MeshLambertMaterial({color:/Joints/.test(o.material.name)?0x2a3a6a:0x7a8cff,skinning:true});o.frustumCulled=false;}
     if(o.name==='Hips')hips=o;});
   S.add(model);mixer=new THREE.AnimationMixer(model);action=mixer.clipAction(g.animations[0]);action.play();window.READY=true;});
-function swapAt(t){let id='';for(const s of SWAPS)if(s[0]<=t+1e-4)id=s[1];if(id!==wid){wid=id;pbwAttach(model,{R:WSET[id],L:false},MATS[id]);}return id;}
+let swapT=-9;
+function swapAt(t){let id='',st=-9;for(const s of SWAPS)if(s[0]<=t+1e-4){id=s[1];st=s[0];}if(id!==wid){wid=id;pbwAttach(model,{R:WSET[id],L:false},MATS[id]);}swapT=st;
+  /* materialise as V3 glbSwap: grows out of the fist in 0.14 s, white-hot cooling (not on the first weapon) */
+  let g=null;model.traverse(o=>{if(o.userData&&o.userData.pbw)g=o;});const k=Math.min(1,(t-swapT)/.14),e=1-Math.pow(1-k,3);
+  if(g){if(swapT>0&&k<1){g.scale.set(.6+.4*e,.08+.92*e,.6+.4*e);}else g.scale.set(1,1,1);}
+  const m=MATS[id]&&MATS[id].blade;if(m){m.emissive.setHex(BC[id]).lerp(new THREE.Color(0xffffff),swapT>0&&k<1?1-e:0);}
+  return id;}
+/* blade arc trail (like the game's swing slash): the band from 35 % of the blade to its tip over the last 0.13 s,
+   drawn where the tip moves >= 9 m/s */
+const trail=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+S.add(trail);
+function bladeAt(t){action.time=t;mixer.update(0);S.updateMatrixWorld(true);const w=model.getObjectByName('Weapon_R'),tp=model.getObjectByName('WeaponTip_R');
+  const a=new THREE.Vector3(),b=new THREE.Vector3();w.getWorldPosition(a);tp.getWorldPosition(b);const d=b.clone().sub(a).normalize();let id='';for(const s of SWAPS)if(s[0]<=t+1e-4)id=s[1];
+  const L=(WSET[id]&&WSET[id].len)||1;return [a.clone().addScaledVector(d,.35*L),a.clone().addScaledVector(d,L),id];}
+function buildTrail(t){const N=14,dt=.13/N,P=[],C=[];let prev=null;
+  for(let i=N;i>=0;i--){const tt=t-i*dt;if(tt<0)continue;const [a,b,id]=bladeAt(tt);if(prev){const sp=b.distanceTo(prev[1])/dt;const al=sp>=9?(1-i/N):0;
+      const c=new THREE.Color(BC[id]),cw=c.clone().lerp(new THREE.Color(0xffffff),.6);
+      P.push(prev[0].x,prev[0].y,prev[0].z,prev[1].x,prev[1].y,prev[1].z,b.x,b.y,b.z, prev[0].x,prev[0].y,prev[0].z,b.x,b.y,b.z,a.x,a.y,a.z);
+      const A=[c,cw,cw,c,cw,c];for(const x of A)C.push(x.r*al+0.913*(1-al),x.g*al+0.922*(1-al),x.b*al+0.941*(1-al));}
+    prev=[a,b];}
+  trail.geometry.dispose();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));trail.geometry=g;}
 window.hipsAt=(t)=>{action.time=t;mixer.update(0);S.updateMatrixWorld(true);const v=new THREE.Vector3();hips.getWorldPosition(v);return [v.x,v.y,v.z];};
-window.shot=(t,view,cx,cz)=>{const id=swapAt(t);action.time=t;mixer.update(0);S.updateMatrixWorld(true);
+window.shot=(t,view,cx,cz)=>{buildTrail(t);const id=swapAt(t);action.time=t;mixer.update(0);S.updateMatrixWorld(true);
   const ty=1.0;
   if(view==='side')cam.position.set(cx-6.4,ty+0.4,cz);
   else if(view==='q34')cam.position.set(cx-4.2,ty+1.8,cz+4.6);

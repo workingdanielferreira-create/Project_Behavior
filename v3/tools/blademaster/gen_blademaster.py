@@ -38,7 +38,8 @@ PACKS = os.path.join(ROOT, "characters", "ual_swordsman", "packs")
 NAME = "blademaster"
 FPS = 60
 XFADE = 0.14             # s, cross-fade at a seam
-WINDUP = 0.15            # s, a hit enters its next segment at least this long before that segment's strike
+WINDUP = 0.22            # s, a hit enters its next segment at least this long before that segment's strike
+FOLLOW_T = 0.22          # s, a segment is left no sooner than this after its last strike
 SWAP_WIN = 0.30          # s, the weapon changes on the fastest blade frame this soon after a swap seam
 TOL = (0.07, 0.16)       # key reduction tolerance (body, blade tip) in m: few keys, Rig Forge 3D edits them
 FEAT = ("RightHand", "LeftHand", "RightFoot", "LeftFoot", "RightForeArm", "LeftForeArm", "RightLeg", "LeftLeg", "Head",
@@ -55,24 +56,51 @@ K = "Katana"
 N = "Nodachi_Sword"
 G = "Great_Sword"
 KC1 = "02_Attack__01_Version_01__01_Combo_Attack_01__Combo_Attack_01_0%d"
+KC2 = "02_Attack__01_Version_01__02_Combo_Attack_02__Combo_Attack_02_0%d"
+KDA = "02_Attack__01_Version_01__15_Dash_Air_Attack__Dash_Air_Attack"
 NC2 = "02_Attack__02_Combo_Attack_02__AS_Combo_Attack_02_0%d_Seq"
+NRA = "02_Attack__16_Run_Attack__AS_Run_Attack_01_Seq"
 GC1A = "02_Attack__01_Combo_Attack_01__AS_Combo_Attack_01_All_Seq"
-GC1 = "02_Attack__01_Combo_Attack_01__AS_Combo_Attack_01_0%d_Seq"
+GREST = "01_Idle__AS_Idle_to_Idle_Combat_Seq"
+GHOLD = "01_Idle__AS_Idle_Combat_Seq"
 
 # segment: (pack, clip, weapon, t0, t1, action it belongs to). t0 / t1 = where the segment may start / end; the seam
 # search looks for the transition in [t1 - span, t1 + span] of A and [t0, t0 + span] of B.
+# v2 (Daniel 2026-12-05, after his ZZZ references: Sunbringer, Manato, Lindverne, Severian): the height changes every
+# hit (STYLE.md lesson 4) - low iai -> leaping cut -> wide sweep -> leaping slam into a near-floor lunge -> heave, leap,
+# planted slam -> greatsword rested on the shoulder (a punctuated ending, Manato).
 STRINGS = {
     "normal": {
         "segments": [
-            (K, KC1 % 1, "katana", 0.00, 0.62, "attack_normal"),        # iai draw-cut, blade held out
-            (K, KC1 % 2, "katana", 0.00, 0.78, "attack_normal_2"),      # rising cut, blade overhead
-            (N, NC2 % 2, "nodachi", 0.00, 0.95, "attack_normal_3"),     # swap: long sweeping cut
-            (N, NC2 % 3, "nodachi", 0.00, 1.45, "attack_normal_4"),     # nodachi double cut
-            (G, GC1A, "greatsword", 1.10, 4.17, "attack_normal_5"),     # swap: greatsword heave, leap, slam, planted, rise
+            (K, KC2 % 1, "katana", 0.08, 0.50, "attack_normal"),        # from the crouched iai-ready pose: the draw IS the cut
+            (K, KDA, "katana", 0.00, 0.80, "attack_normal_2"),          # dash, dip, leaping rising cut
+            (N, NC2 % 2, "nodachi", 0.00, 0.95, "attack_normal_3"),     # swap (twirl): long low sweep
+            (N, NRA, "nodachi", 0.00, 1.15, "attack_normal_4"),         # leaping overhead slam -> lunge 0.45 m off the floor
+            (G, GC1A, "greatsword", 1.10, 3.55, "attack_normal_5"),     # swap (twirl): heave, leap, diving slam, planted
+            (G, GREST, "greatsword", 0.45, 1.00, "attack_normal_5"),    # rise, blade swung onto the shoulder
+            (G, GHOLD, "greatsword", 0.00, 0.80, "attack_normal_5"),    # moving hold with the blade on the shoulder
         ],
         "span": 0.30,
+        "nowindup": (5, 6),       # segments with no strike of their own (the rest): no wind-up rule
     },
 }
+
+# locomotion of its own (V3 drops the shared body's idle / run for a character with clips): (pack, clip, t0, loop end
+# searched in [t1a, t1b]); the loop closes on the frame most like the first one, then blends into it
+LOCO = {
+    "idle": (N, "01_Idle__02_Idle_Combat__AS_Idle_Combat_Seq", 0.0, (2.6, 4.2)),
+    "run": (N, "04_Run__02_Run_Combat__01_Run_Combat_F_0__02_IP__AS_Run_Combat_Loop_F_0_Seq", 0.0, None),
+}
+
+# style pass (v2): what the pack mocap lacked next to the references (measured: 25-35 % of frames near-still, torso
+# lean 17-32 deg mean, swaps that pop)
+STILL_V = 1.2            # m/s mean joint speed under which a frame counts as slow
+STILL_SPEED = 1.8        # slow frames play this much faster (dead time cut; holds keep drifting, never freeze)
+SNAP_IN = (8, 1.35)      # the last N frames into a strike play this much faster (snap)
+FOLLOW = (6, 0.80)       # the first N frames after it this much slower (the cut lingers)
+CRUNCH = 14.0            # deg, chest pitched into each strike (Spine1 + Spine2)
+COIL = (9, 12.0, 10.0)   # frames before a strike, deg chest coiled back (wind-up) / deg whipped through on the hit
+TWIRL = (6, 9, 360.0)    # swap twirl: frames before / after the swap frame, degrees spun about the forearm
 
 
 class Pack:
@@ -184,9 +212,14 @@ def build_string(rig, spec):
         A = cur["poses"]
         a_hi = min(len(A) - 1, cur["f1"] + span)        # past the end: A holds its last pose in the fade
         a_lo = max(cur["f0"] + 1, cur["f1"] - span)
-        pkB, _ = hits_of(rig, poses[f0:f1 + 1])          # B must keep a wind-up: enter it >= WINDUP before its strike
+        pkA, _ = hits_of(rig, A[cur["f0"]:cur["f1"] + 1])    # A keeps its follow-through: leave it >= FOLLOW_T after its last strike
+        if pkA:
+            a_lo = max(a_lo, min(a_hi - 1, cur["f0"] + pkA[-1] + int(FOLLOW_T * FPS)))
+        pkB, _ = hits_of(rig, poses[f0:f1 + 1]) if si not in spec.get("nowindup", ()) else ([], None)
+        # B must keep a wind-up: enter it >= WINDUP before its strike
         b_hi = f0 + span if not pkB else max(f0 + 2, min(f0 + span, f0 + pkB[0] - int(WINDUP * FPS)))
         d, fa, fb = seam(rig, A, poses, a_lo, a_hi, f0, b_hi)
+        xf = int(round(min(0.26, max(XFADE, 0.10 + 0.012 * d)) * FPS))   # a bigger pose gap blends longer
         # emit A up to the seam
         for f in range(cur["f0"], fa):
             out.append((A[f], cur["wpn"], cur["act"]))
@@ -228,6 +261,245 @@ def hits_of(rig, poses):
     return sorted(pk), sp
 
 
+def rodrigues(axis, deg):
+    a = np.asarray(axis, float)
+    a = a / max(1e-9, np.linalg.norm(a))
+    t = math.radians(deg)
+    K_ = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + math.sin(t) * K_ + (1 - math.cos(t)) * K_ @ K_
+
+
+def joint_speed(rig, out):
+    """mean speed (m/s) of hands / feet / head / elbows / knees in the hips' heading frame + the hips' own speed."""
+    F, H = [], []
+    for p in out:
+        P = world_of(rig, p[0])[1]
+        F.append(features(rig, P)[:-1])
+        H.append(P[rig.i("Hips")])
+    F, H = np.array(F), np.array(H)
+    v = np.r_[0, np.linalg.norm(np.diff(F, axis=0), axis=2).mean(1) * FPS]
+    vh = np.r_[0, np.linalg.norm(np.diff(H, axis=0), axis=1) * FPS]
+    v = np.maximum(v, 0.5 * vh)
+    v[0] = v[1] if len(v) > 1 else 0
+    return v
+
+
+def warp(rig, out):
+    """retime the whole string: dead time cut (slow frames faster), snap into every strike, the cut lingers after it.
+    Frames are re-sampled on the 60 fps grid (bones slerped between the two nearest source frames)."""
+    v = joint_speed(rig, out)
+    pk, _ = hits_of(rig, [o[0] for o in out])
+    sp = 1.0 + (STILL_SPEED - 1.0) * np.clip(1.0 - v / STILL_V, 0.0, 1.0)
+    for h in pk:
+        sp[max(0, h - SNAP_IN[0]):h] *= SNAP_IN[1]
+        sp[h:h + FOLLOW[0]] *= FOLLOW[1]
+    sp = np.convolve(np.r_[sp[:2], sp, sp[-2:]], np.ones(5) / 5, mode="valid")
+    tau = np.r_[0, np.cumsum(1.0 / sp[:-1])]                   # output frame index of each source frame
+    res = []
+    for k in range(int(math.floor(tau[-1])) + 1):
+        i = int(np.clip(np.searchsorted(tau, k, side="right") - 1, 0, len(out) - 1))
+        j = min(i + 1, len(out) - 1)
+        u = 0.0 if j == i else (k - tau[i]) / max(1e-9, tau[j] - tau[i])
+        base = out[i] if u < 0.5 else out[j]
+        res.append((blend(rig, out[i][0], out[j][0], u), base[1], base[2]))
+    return res
+
+
+def accent(rig, out):
+    """line of action on the strikes: the chest coils back before each strike, then crunches forward + whips through
+    on it (hip-shoulder separation, v3-animation "Attitude"); Gaussian envelopes, spread over Spine1 + Spine2."""
+    pk, _ = hits_of(rig, [o[0] for o in out])
+    if not pk:
+        return out
+    f = np.arange(len(out))[:, None]
+    h = np.array(pk)[None, :]
+    e_hit = np.exp(-((f - h) / 5.0) ** 2).sum(1)
+    e_wind = np.exp(-((f - (h - COIL[0])) / 5.0) ** 2).sum(1)
+    s1, s2 = rig.i("Spine1"), rig.i("Spine2")
+    up = np.array([0.0, 1.0, 0.0])
+    res = []
+    for k, (pose, w, a) in enumerate(out):
+        pitch = CRUNCH * min(1.0, e_hit[k])
+        yaw = -COIL[1] * min(1.0, e_wind[k]) + COIL[2] * min(1.0, e_hit[k])
+        if abs(pitch) < 0.2 and abs(yaw) < 0.2:
+            res.append((pose, w, a))
+            continue
+        W, P = world_of(rig, pose)
+        fwd = np.array([math.sin(heading(rig, P)), 0.0, math.cos(heading(rig, P))])
+        R = rodrigues(up, yaw / 2) @ rodrigues(np.cross(up, fwd), pitch / 2)
+        local = dict(pose[0])
+        Wp1 = W[rig.parent[s1]]
+        local[s1] = Wp1.T @ R @ Wp1 @ local.get(s1, rig.R[s1])
+        W1 = Wp1 @ local[s1]                                  # Spine1's new world rotation
+        Wp2 = W1 if rig.parent[s2] == s1 else W[rig.parent[s2]]
+        local[s2] = Wp2.T @ R @ Wp2 @ local.get(s2, rig.R[s2])
+        res.append(((local, pose[1]), w, a))
+    return res
+
+
+def twirl(rig, poses, k2, sign=1):
+    """the weapon spun once round the forearm through the swap frame k2 (the new weapon appears mid-spin)."""
+    wi, hi, fi = rig.i("Weapon_R"), rig.i("RightHand"), rig.i("RightForeArm")
+    a, b = TWIRL[0], TWIRL[1]
+    for k in range(max(1, k2 - a), min(len(poses) - 1, k2 + b + 1)):
+        u = (k - (k2 - a)) / float(a + b)
+        u = u * u * (3 - 2 * u)
+        W, P = world_of(rig, poses[k])
+        arm = P[hi] - P[fi]
+        ax = W[hi].T @ arm                                    # forearm direction in the hand's frame
+        local = dict(poses[k][0])
+        local[wi] = rodrigues(ax, sign * TWIRL[2] * u) @ local.get(wi, rig.R[wi])
+        poses[k] = (local, poses[k][1])
+
+
+def blade_hits(rig, pose, wpn, margin=0.015):
+    """(part, closest point on part, closest point on blade) for every body part the blade passes through
+    (anim_audit's capsules, the drawn weapon's own length, the grip end skipped)."""
+    from anim_audit import segdist  # noqa
+    W, P = world_of(rig, pose)
+    g = lambda n: P[rig.i(n)]
+    h, t = g("Weapon_R"), g("WeaponTip_R")
+    d = (t - h) / max(1e-9, np.linalg.norm(t - h))
+    L = WSET[wpn]["len"] + 0.08
+    a, b = h + d * 0.25 * L, h + d * L
+    parts = {"torso": (g("Spine"), g("Neck"), .11), "head": (g("Head"), g("HeadTop_End"), .10),
+             "thigh R": (g("RightUpLeg"), g("RightLeg"), .08), "thigh L": (g("LeftUpLeg"), g("LeftLeg"), .08)}
+    out = []
+    for nm, (p, q, rad) in parts.items():
+        if segdist(a, b, p, q) < rad + margin:
+            best = None                                     # closest pair, sampled
+            for u in np.linspace(0, 1, 11):
+                x = a + (b - a) * u
+                for v in np.linspace(0, 1, 7):
+                    y = p + (q - p) * v
+                    dd = np.linalg.norm(x - y)
+                    if best is None or dd < best[0]:
+                        best = (dd, y, x)
+            out.append((nm, best[1], best[2]))
+    return out, W, P, d
+
+
+def place_swaps(rig, out):
+    """each weapon change moves to the fastest blade frame <= SWAP_WIN after its seam, and the weapon is twirled
+    through it (the direction that does not cut through the body)."""
+    _, sp = hits_of(rig, [o[0] for o in out])
+    seams = [k for k in range(1, len(out)) if out[k][1] != out[k - 1][1]]
+    for k in seams:
+        old = out[k - 1][1]
+        win = range(k, min(len(sp), k + int(SWAP_WIN * FPS)))
+        k2 = max(win, key=lambda i: sp[i]) if len(win) else k
+        for i in range(k, k2):
+            out[i] = (out[i][0], old, out[i][2])
+        best = None
+        for sign in (1, -1):
+            trial = [o[0] for o in out]
+            twirl(rig, trial, k2, sign)
+            n = sum(len(blade_hits(rig, trial[i], out[i][1])[0]) for i in range(max(0, k2 - TWIRL[0]), min(len(out), k2 + TWIRL[1] + 1)))
+            if best is None or n < best[0]:
+                best = (n, trial)
+        for i in range(len(out)):
+            out[i] = (best[1][i], out[i][1], out[i][2])
+    return out
+
+
+KEEP = set()             # global frames clean() fixed: always kept as key poses
+
+
+def clean(rig, out):
+    """physics clean-up after the stitch / style passes (v3-animation review questions):
+    - knees / elbows never bend backward (the flex about their hinge is clamped to the mocap range);
+    - the blade never passes through the body (turned out of the body about the hand, smoothed in time);
+    - no foot through the floor (the hips lifted, smoothed)."""
+    import anim_audit
+    A = anim_audit.Auditor()
+    n = len(out)
+    poses = [o[0] for o in out]
+    # 1) hinges
+    for k in range(n):
+        local = dict(poses[k][0])
+        for b in anim_audit.HINGES:
+            i = rig.i(b)
+            lo = A.flex[b][0] + 3
+            for _ in range(8):                               # the swing is not a pure hinge turn: iterate
+                D = rig.R[i].T @ local.get(i, rig.R[i])
+                flex = math.degrees(np.dot(A.swing(D, A.axis[b]), A.hinge[b]))
+                if flex >= lo - 0.5:
+                    break
+                local[i] = rig.R[i] @ rodrigues(A.hinge[b], lo - flex) @ D
+                KEEP.add(k)                                  # kept as a key: a tween between keys could bend it back
+        poses[k] = (local, poses[k][1])
+    # 2) blade clearance: per frame the smallest turn of the weapon (about the hand) that clears the body
+    wi, hi_ = rig.i("Weapon_R"), rig.i("RightHand")
+    rv = np.zeros((n, 3))
+    for k in range(n):
+        hits, W, P, d = blade_hits(rig, poses[k], out[k][1])
+        if not hits:
+            continue
+        away = sum((x - y) / max(1e-6, np.linalg.norm(x - y)) for _, y, x in hits)
+        ax = np.cross(d, away)
+        if np.linalg.norm(ax) < 1e-6:
+            continue
+        for ang in range(6, 91, 6):
+            Rw = rodrigues(ax, ang)
+            Rl = W[hi_].T @ Rw @ W[hi_]
+            local = dict(poses[k][0])
+            local[wi] = Rl @ local.get(wi, rig.R[wi])
+            if not blade_hits(rig, (local, poses[k][1]), out[k][1], margin=0.05)[0]:
+                rv[k] = r.unit(W[hi_].T @ ax) * math.radians(ang)
+                break
+    if np.any(rv):
+        mag = np.linalg.norm(rv, axis=1)
+        dil = rv.copy()
+        for k in range(n):                                    # hold the strongest turn round each frame, then ease
+            lo, hi2 = max(0, k - 4), min(n, k + 5)
+            j = lo + int(np.argmax(mag[lo:hi2]))
+            dil[k] = rv[j] * (1.0 if mag[j] > 0 else 0)
+        ker = np.array([1, 2, 3, 2, 1], float)
+        ker /= ker.sum()
+        sm = np.array([np.convolve(np.r_[dil[:2, c], dil[:, c], dil[-2:, c]], ker, mode="valid") for c in range(3)]).T
+        sm = np.where(np.linalg.norm(sm, axis=1)[:, None] >= mag[:, None], sm, rv)
+        for k in range(n):
+            a = np.linalg.norm(sm[k])
+            if a > 1e-4:
+                if np.linalg.norm(rv[k]) > 0:
+                    KEEP.add(k)                              # the turned frames stay key poses
+                local = dict(poses[k][0])
+                local[wi] = rodrigues(sm[k] / a, math.degrees(a)) @ local.get(wi, rig.R[wi])
+                poses[k] = (local, poses[k][1])
+    # 2b) whatever still cuts the body after the smoothing: fixed on its own (the same search, from that frame)
+    for k in range(n):
+        for _ in range(3):
+            hits, W, P, d = blade_hits(rig, poses[k], out[k][1], margin=0.02)
+            if not hits:
+                break
+            away = sum((x - y) / max(1e-6, np.linalg.norm(x - y)) for _, y, x in hits)
+            ax = np.cross(d, away)
+            if np.linalg.norm(ax) < 1e-6:
+                break
+            for ang in range(4, 91, 4):
+                local = dict(poses[k][0])
+                local[wi] = (W[hi_].T @ rodrigues(ax, ang) @ W[hi_]) @ local.get(wi, rig.R[wi])
+                if not blade_hits(rig, (local, poses[k][1]), out[k][1], margin=0.04)[0]:
+                    break
+            poses[k] = (local, poses[k][1])
+            KEEP.add(k)
+    # 3) ground
+    lift = np.zeros(n)
+    for k in range(n):
+        P = world_of(rig, poses[k])[1]
+        lift[k] = max(0.0, rig.rest_low - r.lowest_point(rig, P))
+    if np.any(lift > 0.005):
+        dil = np.array([lift[max(0, k - 3):k + 4].max() for k in range(n)])
+        ker = np.array([1, 2, 3, 2, 1], float) / 9
+        sm = np.maximum(lift, np.convolve(np.r_[dil[:2], dil, dil[-2:]], ker, mode="valid"))
+        hi = rig.i("Hips")
+        Wp = rig.restW[rig.parent[hi]]
+        for k in range(n):
+            if sm[k] > 1e-4:
+                poses[k] = (poses[k][0], poses[k][1] + Wp.T @ np.array([0.0, sm[k], 0.0]))
+    return [(poses[k], out[k][1], out[k][2]) for k in range(n)]
+
+
 def split(rig, out):
     """one clip per action; consecutive actions share their boundary pose."""
     clips, order = {}, []
@@ -246,16 +518,10 @@ def split(rig, out):
         h0, hp = heading(rig, P0), P0[rig.i("Hips")]
         c["poses"] = [move_pose(rig, p, -h0, (hp[0], hp[2]), (-hp[0], -hp[2])) for p in c["poses"]]
         c["times"] = [k / FPS for k in range(len(c["poses"]))]
-        _, sp = hits_of(rig, c["poses"])
-        seams = [k for k in range(1, len(c["wpn"])) if c["wpn"][k] != c["wpn"][k - 1]]
         sw = [[0.0, c["wpn"][0]]]
-        for k in seams:                                  # swap on the fastest blade frame soon after the seam
-            old, new = c["wpn"][k - 1], c["wpn"][k]
-            win = range(k, min(len(sp), k + int(SWAP_WIN * FPS)))
-            k2 = max(win, key=lambda i: sp[i]) if len(win) else k
-            for i in range(k, k2):
-                c["wpn"][i] = old
-            sw.append([round(k2 / FPS, 3), new])
+        for k in range(1, len(c["wpn"])):
+            if c["wpn"][k] != c["wpn"][k - 1]:
+                sw.append([round(k / FPS, 3), c["wpn"][k]])
         c["swaps"] = sw
     return clips, order
 
@@ -266,6 +532,7 @@ def build(sheet_dir=None):
     new_clips, swaps, hits, report = {}, {}, {}, {}
     for sname, spec in STRINGS.items():
         out, marks = build_string(rig, spec)
+        out = clean(rig, place_swaps(rig, accent(rig, warp(rig, out))))
         clips, order = split(rig, out)
         report[sname] = {"frames": len(out), "seams": [m[2] for m in marks]}
         for act in order:
@@ -273,14 +540,48 @@ def build(sheet_dir=None):
             pk, _ = hits_of(rig, c["poses"])
             hits[act] = [round(k / FPS, 3) for k in pk]
             swaps[act] = c["swaps"]
-            tt, pp, ee = kr.reduce(rig, c["times"], c["poses"], tol_body=TOL[0], tol_tip=TOL[1], must=pk + [int(round(s[0] * FPS)) for s in c["swaps"]])
+            off = c["start"] - (1 if c["start"] > 0 else 0)
+            keep = [g - off for g in KEEP if 0 <= g - off < len(c["poses"])]
+            must = pk + keep + [int(round(s[0] * FPS)) for s in c["swaps"]]
+            for _ in range(4):                               # the tween between keys must stay clean too
+                tt, pp, ee = kr.reduce(rig, c["times"], c["poses"], tol_body=TOL[0], tol_tip=TOL[1], must=must)
+                _, dense = kr.resample(rig, tt, pp, ee)
+                bad = [f for f in range(min(len(dense), len(c["poses"])))
+                       if blade_hits(rig, dense[f], c["wpn"][f], margin=0.015)[0]]
+                if not bad:
+                    break
+                must = sorted(set(must + bad))
             new_clips[act] = (tt, pp, ee)
             report[sname][act] = {"len": round(c["times"][-1], 2), "keys": len(tt), "hits": hits[act],
                                   "swaps": swaps[act]}
             if sheet_dir:
                 sheet(rig, act, c, os.path.join(sheet_dir, act + ".png"), pk)
+    pk_ = Pack(rig)
+    for act, (pack, clip, t0, win) in LOCO.items():
+        _, poses = pk_.dense(pack, clip)
+        f0 = int(round(t0 * FPS))
+        if win:                                          # close the loop on the most similar frame
+            F0 = features(rig, world_of(rig, poses[f0])[1])
+            lo, hi = int(win[0] * FPS), min(len(poses) - 1, int(win[1] * FPS))
+            f1 = min(range(lo, hi + 1), key=lambda f: np.sum(FEAT_W * np.linalg.norm(features(rig, world_of(rig, poses[f])[1]) - F0, axis=1)))
+        else:
+            f1 = len(poses) - 1
+        seq = [poses[f] for f in range(f0, f1 + 1)]
+        nb = min(12, len(seq) // 4)                      # last frames ease into the first pose: seamless loop
+        for k in range(nb):
+            u = (k + 1) / (nb + 1)
+            seq[-nb + k] = blend(rig, seq[-nb + k], seq[0], u * u * (3 - 2 * u))
+        P0 = world_of(rig, seq[0])[1]
+        h0, hp = heading(rig, P0), P0[rig.i("Hips")]
+        seq = [move_pose(rig, p, -h0, (hp[0], hp[2]), (-hp[0], -hp[2])) for p in seq]
+        hp = world_of(rig, seq[0])[1][rig.i("Hips")]
+        seq = [move_pose(rig, p, 0.0, (0, 0), (-world_of(rig, p)[1][rig.i("Hips")][0] + hp[0],
+                                                 -world_of(rig, p)[1][rig.i("Hips")][2] + hp[2])) for p in seq] if act == "run" else seq
+        times = [k / FPS for k in range(len(seq))]
+        new_clips[act] = kr.reduce(rig, times, seq, tol_body=0.012, tol_tip=0.03)   # idle sway is small: tight
+        report[act] = {"len": round(times[-1], 2), "keys": len(new_clips[act][0])}
     meta = {"pb_body": {"body": "ual_swordsman", "weapons": {"R": dict(WSET["katana"]), "L": False},
-                        "wset": WSET, "swaps": swaps, "hits": hits, "anim3d": [],
+                        "wset": WSET, "wrest": "katana", "swaps": swaps, "hits": hits, "anim3d": [],
                         "source": "v3/tools/blademaster/gen_blademaster.py (stitched from characters/ual_swordsman/packs)"}}
     outj, bin_ = r.pack(bj, bb, meshes=False, keep_anims=False, new_clips=new_clips, rig=rig, extras=meta)
     os.makedirs(os.path.join(ROOT, "characters", NAME), exist_ok=True)

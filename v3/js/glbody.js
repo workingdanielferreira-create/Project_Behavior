@@ -35,7 +35,7 @@ function loadGlbBody(done){
       const clips={};for(const n in GLB_BODY.clips)if(!GLB_DROP.test(n))clips[n]=GLB_BODY.clips[n];
       Object.assign(clips,mine);
       GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,
-        wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null};}   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
+        wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||''};}   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
     if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
     for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h);
     done();};
@@ -91,12 +91,21 @@ function glbBuild(k,g){const body=glbBodyOf(k);const model=glbClone(body.scene);
    character's .glb extras pb_body.wset = {id: weapons3d cfg} and pb_body.swaps = {clip: [[t s, id], ...]}: while that
    clip plays, the right hand holds the weapon of the last swap at or before the clip time (clips without a list and
    every other state = pb_body.weapons.R). Rebuilt only when the id changes. */
-function glbSwap(G){const B=G.body;if(!B.swaps||!B.wset||!G.wmats)return;
+function glbSwap(G,dt){const B=G.body;if(!B.swaps||!B.wset||!G.wmats)return;
   const L=G.act&&B.swaps[String(G.cur).split('@')[0]];let id='';
   if(L){const t=G.act.time;for(const s of L)if(s[0]<=t+1e-4)id=s[1];}
-  if(id===G.wid)return;G.wid=id;
-  const R=id&&B.wset[id]?B.wset[id]:(B.weapons&&B.weapons.R);
-  pbwAttach(G.model,{R:R,L:B.weapons?B.weapons.L:false},G.wmats);}
+  if(!id)id=B.wrest||'';   // every other clip: the resting weapon (pb_body.wrest), so leaving a string that ends on it is no swap
+  if(id!==G.wid){const real=!!G.wid;G.wid=id;   // real = a swap (also back to the resting weapon when the string ends), not the first pick
+    const R=id&&B.wset[id]?B.wset[id]:(B.weapons&&B.weapons.R);
+    pbwAttach(G.model,{R:R,L:B.weapons?B.weapons.L:false},G.wmats);
+    G.wg=null;G.model.traverse(o=>{if(o.userData&&o.userData.pbw&&o.userData.pbwSide==='R')G.wg=o;});
+    G.wT=real?GLB_SWAP_S:0;}
+  /* materialise (Daniel 2026-12-05): the new weapon grows out of the fist along its length in GLB_SWAP_S with a
+     white-hot flash that cools to the blade's own glow */
+  if(G.wg&&G.wT>0){G.wT=Math.max(0,G.wT-(dt||0));const k=1-G.wT/GLB_SWAP_S,e=1-Math.pow(1-k,3);
+    G.wg.scale.set(.6+.4*e,.08+.92*e,.6+.4*e);
+    const m=G.wmats.blade;if(m&&m.emissive){if(!m.userData.e0)m.userData.e0=m.emissive.clone();m.emissive.copy(m.userData.e0).lerp(GLB_SWAP_HOT,1-e);}}}
+const GLB_SWAP_S=.14,GLB_SWAP_HOT=new THREE.Color(0xffffff);
 
 /* clip fallbacks (v3/rig_spec.json clips) */
 const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,attack_special_ex:'attack_special',attack_special_2_ex:'attack_special_2',chain_attack:'switch_in',idle_ultimate:'idle',defend_reflect:'defend',defend_recovery:'stagger',
@@ -183,7 +192,7 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     G.act=act;G.cur=name;G.curId=p[1];
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
   G.mixer.update(hitstopMs>0?0:rdt);
-  glbSwap(G);
+  glbSwap(G,hitstopMs>0?0:rdt);
   {const A=f.act;if(A&&(A.hold||A.wu||A.clash)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
     A.gseek=false;const T=Math.min(G.act.getClip().duration,A.t*TICK/1000*G.act.timeScale);G.act.time=T;if(G.rm)G.rmP=glbRMAt(G.rm,Math.min(T,G.rm.t[G.rm.t.length-1]),[0,0]);}}
   if(G.rm&&G.act&&!f.mv3){   // root motion (not while FX Studio 3D movement drives the body): carry the fighter along the clip's ground path (body forward = +Z = facing)

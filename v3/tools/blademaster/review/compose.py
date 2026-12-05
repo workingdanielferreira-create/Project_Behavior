@@ -23,6 +23,7 @@ for row in meta:
     frames.append(f)
     if hit or len(frames) == 1 or meta[len(frames) - 2]["w"] != row["w"]:
         picks.append(f)
+picks.append(frames[-1])
 frames[0].save(gif_out, save_all=True, append_images=frames[1:], duration=int(round(meta[1]["t"] * 1000 * 2)), loop=0)
 cols = 2; tw, th = frames[0].width // 2, frames[0].height // 2
 s = Image.new("RGB", (tw * cols, th * ((len(picks) + cols - 1) // cols)), "white")

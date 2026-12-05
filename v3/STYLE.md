@@ -123,3 +123,30 @@ large folding fan); clean cel shading with soft bands, glossy only where it matt
 ### ZZZ · Ellen (named earlier, 2026-11-22)
 
 skowt.cc/a/C7sbRpSCm. Move set and rig notes are in HANDOFF.md "Reference for rigs and animation".
+
+### ZZZ · four basic strings / an ultimate, model viewer clips (Daniel 2026-12-05, Blademaster review)
+
+Sources: skowt.cc model viewer recordings (30 fps, footage NOT in the repo): Sunbringer (long blade / glaive, basic
+string, 11.0 s), Manato (greatsword, basic string, 10.4 s), Lindverne (two-hand polearm, basic string, 8.8 s), Severian
+(long sword, ultimate, 10.5 s). Daniel: "attack strings that I think look amazing". Measured with a character-following
+crop (contact sheets at 10 fps) and per-frame motion (% of pixels changing).
+
+| Reference | What happens | Measured |
+|---|---|---|
+| Sunbringer | lunge thrust -> 1 s moving hold -> jump with the blade straight up, aerial spin, thrust in the air -> lands on one knee -> low lunge -> tumble -> twirls the weapon -> plants it upright for the ending | strikes 0.1-0.2 s; 4 height changes in one string; ~2 s planted ending |
+| Manato | greatsword on the shoulders, knee up -> spin into a wide crouch -> low sweep -> overhead -> deep lunge -> **inverted flip** with the sword -> coat-flaring spin -> **high kick** -> big sweep -> rests the sword on the shoulder | motion 5-14 % every frame until the rest: he never stops |
+| Lindverne | pirouette with hair swinging -> lunge -> plants the weapon and **vaults over it** -> long reach lunges -> weapon spun round the waist -> knee slide -> drags it behind for the ending | weapon twirls as the links between hits |
+| Severian (ultimate) | slow deliberate draw with coat / hair streaming (1.9 s) -> a flurry of lunges with the hips almost on the floor, body nearly horizontal -> a coiled crouch (the calm) -> one rising slash -> blade lowered, held | anticipation is a long MOVING hold; the strikes are near-horizontal |
+
+Lessons (added to the chain lessons above):
+
+1. **Full extension on every strike:** foot, hips, back, arm and blade on one line; the hips drop far (Severian ~half
+   standing height). Upright, square stock poses read as "mocap", not anime.
+2. **Something always moves:** dead time is cut; a hold drifts (cloth, hair, weight shift), the weapon keeps turning.
+3. **Weapon twirls are the transitions:** the blade is spun in the hand between hits instead of returning to guard.
+4. **Mix in the unexpected:** a kick, an inverted flip, a vault over the planted weapon: one per string.
+5. **The ending is a pose with a prop:** weapon planted upright / rested on the shoulder / dragged behind, held 1-2 s.
+6. **Snap, then linger:** ~0.1 s into the hit, the follow-through (and the slash trail) hangs on.
+
+Applied to the Blademaster string v2 (HANDOFF "Blademaster"). Not copied: their weapons, outfits, characters, poses
+frame for frame.

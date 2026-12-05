@@ -1206,18 +1206,36 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   ZZZ look, each attack flows into the next like one long choreography; swaps in movement and style, edgy, sharp lines".
   His picks: NEW fighter (`characters/blademaster/`), "stitch + reduce" from the imported packs, weapon swaps INSIDE one
   string (N1-2 katana, N3-4 nodachi, N5 greatsword), this round = attack_normal string, attack_special, ultimate.
-- Done (step 1 of 3, the normal string): `v3/tools/blademaster/gen_blademaster.py` -> `characters/blademaster/blademaster.glb`
-  (clips only, key poses): attack_normal = Katana Combo 01 hit 1 (iai draw-cut), _2 = Katana Combo 01 hit 2 (rising cut),
-  _3 = Nodachi Combo 02 hit 2 (swap -> long sweep), _4 = Nodachi Combo 02 hit 3 (double cut), _5 = Great Sword Combo 01
-  from 1.1 s (swap -> heave, leap, diving slam, blade planted, rise). Seams found automatically (motion-graph pose +
-  velocity match, 0.14 s cross-fade, B turned / moved onto A); each clip starts on the previous clip's last pose.
-  Weapon swap on the fastest blade frame <= 0.3 s after a swap seam (motion hides the change).
-- New in V3: `glbody.js glbSwap` (pb_body.wset + pb_body.swaps, README "Weapon swaps inside a clip").
-- Review: `bash v3/tools/blademaster/review/go.sh <tag>` (GIF of the whole string at half speed, side | 3/4, + hit /
-  swap stills). Audit: the hard flags (blade through body 14 frames, nodachi elbow past straight 5) are in the source
-  pack clips (same flags when the pack clips are audited alone); stitching added none.
-- NOT done yet: no `character.json` / `blademaster.fxkit.json` (the kit is not packed into the game until it has them),
-  no swap FX (the weapon just changes), attack_special + ultimate wait for Daniel's verdict on the string. Rig Forge 3D /
-  FX Studio 3D previews do not play the swaps (game only).
-- Picked by me (tell me if wrong): the five pack segments, nodachi = long katana (1.45 m), greatsword 1.35 m, key tolerance
-  7 cm / 16 cm (17-69 keys per clip).
+- v1 (PR 474): five pack hits stitched. Daniel: "I like how the normal attack string came out", then sent four ZZZ
+  references (STYLE.md "four basic strings / an ultimate") and asked for every weak point fixed, to at least 9/10.
+- v2 (this): measured v1 against the references: N1-N4 all on the ground at one height, torso lean 17-32 deg mean,
+  25-35 % of frames near-still (pack recover-to-guard), swaps that popped, a guard-stance ending, N2 hitting 83 ms in,
+  19 hard audit faults (from the packs), not in the game. Done (`v3/tools/blademaster/gen_blademaster.py`):
+  - new segments so the height changes every hit: N1 Katana Combo 02 hit 1 from the crouched iai-ready pose, N2 Katana
+    Dash Air Attack (dash, dip, leaping rising cut), N3 Nodachi Combo 02 hit 2 (swap, long low sweep), N4 Nodachi Run
+    Attack 01 (leaping overhead slam into a lunge with the hips 0.47 m off the floor), N5 Great Sword Combo 01 from
+    1.1 s (swap, heave, leap, diving slam, planted) + Idle_to_Idle_Combat + Idle_Combat (blade swung onto the shoulder,
+    moving hold);
+  - seams: wind-up kept (>= 0.22 s before the next strike), follow-through kept (>= 0.22 s after the last), cross-fade
+    0.14-0.26 s by the pose gap;
+  - style pass: `warp` (slow frames x1.8 = dead time cut, 8 frames into a strike x1.35 = snap, 6 after x0.8 = the cut
+    lingers), `accent` (chest coils 12 deg back before a strike, crunches 14 deg into it and whips 10 deg through,
+    Spine1 + Spine2), `place_swaps` (swap on the fastest blade frame <= 0.3 s after the seam, one 360 deg twirl round the
+    forearm through it, the direction that misses the body);
+  - `clean` (physics): knees / elbows clamped to the mocap hinge range, the blade turned out of the body (smoothed, then
+    per frame), feet lifted out of the floor; fixed frames kept as key poses and the tween between keys re-checked;
+  - idle (Nodachi combat idle, loop closed on the best frame) + run (Nodachi in-place combat run): V3 drops the shared
+    body's idle / run for a character with clips.
+  - Audit: 0 hard faults in all 7 clips (v1: 19, all from the packs).
+- In the game: `v3/tools/blademaster/make_kit.py` writes `character.json` + `blademaster.fxkit.json` (timing = clip
+  lengths, `swing3d` weapon swing slash per normal in the held weapon's colour: katana #29f0ff, nodachi #ff2e88,
+  greatsword #ffaa1a, damage 22 / 20 / 30 / 26 / 48 per stroke, rehit per stroke, uninterruptible to 0.26-0.3 s after the
+  last strike except the finisher). `build_kits.py` now packs a kit whose only damage is a swing slash. `glbody.js`
+  glbSwap: `pb_body.wrest` (resting weapon) + the materialise effect (the new weapon grows out of the fist in 0.14 s,
+  white-hot cooling; also when a string ends on another weapon). Checked headless (Watch, blademaster v tough x3, 36 s
+  twice): no errors, swing hits deal damage, the katana -> nodachi swap fires mid attack_normal_3.
+- Review: `bash v3/tools/blademaster/review/go.sh <tag>` (now with blade arc trails + the materialise).
+- NOT done: attack_special + ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
+  swap FX burst beyond the materialise. Rig Forge 3D / FX Studio 3D previews do not play the swaps (game only).
+- Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
+  greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).

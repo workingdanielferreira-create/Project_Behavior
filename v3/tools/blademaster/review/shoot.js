@@ -6,7 +6,7 @@ const p=await b.newPage({viewport:{width:560,height:520}});p.on('console',m=>con
 await p.goto('file://'+__dirname+'/view.html');await p.waitForFunction('window.READY',null,{timeout:60000});
 const L=await p.evaluate('LEN'),meta=[];let cx=null,cz=null;
 for(let i=0,t=0;t<=L+1e-6;i++,t=i*(+step)){const h=await p.evaluate(t=>hipsAt(t),t);
-  cx=cx==null?h[0]:cx+(h[0]-cx)*0.35;cz=cz==null?h[2]:cz+(h[2]-cz)*0.35;   // eased follow camera
+  cx=cx==null?h[0]:cx+(h[0]-cx)*0.6;cz=cz==null?h[2]:cz+(h[2]-cz)*0.6;   // eased follow camera
   const row={t,files:[]};for(const v of views.split(',')){const [d,id]=await p.evaluate(([t,v,cx,cz])=>shot(t,v,cx,cz),[t,v,cx,cz]);
     const f=`${out}/${i}_${v}.png`;fs.writeFileSync(f,Buffer.from(d.split(',')[1],'base64'));row.files.push(f);row.w=id;}
   meta.push(row);}
