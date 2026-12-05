@@ -721,7 +721,11 @@ nothing). Start: stay / blink / dash to `self_fwd_m` / `self_side_m` / `self_up_
 `steps` run in order from `from_frame` (`fx3d.js selfPlan`): `dash` (moves by fwd / side / up, `arc_m` hop),
 `jump` (rises, eases out), `fall` (drops to the ground, eases in like gravity), `orbit` (`deg` round a pivot at
 self / start / target + `pivot_fwd` / `pivot_side`, rising by `up` = spiral), `blink` (vanishes, reappears at the offset;
-game: ghost + ring; `ms` = hidden time), `wait`. Per step: `ms`, `start_ms` ("Starts at", Daniel 2026-12-05: ms from the
+game: ghost + ring; `ms` = hidden time), `wait`, `rotate` (Daniel 2026-12-05: turns the whole body by `yaw_deg` (Turn,
+round its up axis, on top of Faces, + toward Side), `pitch_deg` (Flip, + = front flip) and `roll_deg` (Roll / cartwheel,
++ = head toward Side) about the body centre over `ms`, while moving by fwd / side / up (+ `arc_m`); the turns add up and
+are held until the action ends, then the body eases back upright; `plan.rot(ms)`, painted by anim.js, the yaw also turns
+the FX facing in fxlive.js). Per step: `ms`, `start_ms` ("Starts at", Daniel 2026-12-05: ms from the
 action's start, -1 = right after the step before; earlier than the step before ends = that step is cut where it is then
 and this one takes over from that spot, a step not begun yet is dropped; scaled by `steps_fit`), `delay_ms`, `repeat` (+ `alt_side` zigzag),
 `ease`, `dir_from` forward / last (offsets along the way the last step went, + `turn`), `jitter_deg` / `jitter_m`

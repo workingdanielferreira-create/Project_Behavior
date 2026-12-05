@@ -44,7 +44,7 @@ function fxTick(f){const S=fxRunner(f);if(!S)return;
   const foes=foesOf(f.side).filter(t=>t&&t.on&&!t.ko&&t.gone<=0&&!t.phantom);
   let tg=enemyOf(f);if(!tg||!foes.includes(tg))tg=foes[0]||null;
   const a=f.act&&f.act.def&&f.act.def.fx2d?f.act:null;
-  S.run.tick({centre:VA(f.x,f.y,f.z,.9+(f.h||0)),feet:VA(f.x,f.y,f.z,f.h||0),facing:new THREE.Vector3(Math.cos(f.face),0,Math.sin(f.face)),
+  S.run.tick({centre:VA(f.x,f.y,f.z,.9+(f.h||0)),feet:VA(f.x,f.y,f.z,f.h||0),facing:(fc=>new THREE.Vector3(Math.cos(fc),0,Math.sin(fc)))(f.face-(f.mv3&&f.mv3.R?f.mv3.R.yaw:0)),   // a rotate step's yaw turns the FX with the body
     bone:S.bone,target:tg?{centre:VA(tg.x,tg.y,tg.z,.9+(tg.h||0))}:null,
     enemies:foes.map(t=>({centre:VA(t.x,t.y,t.z,.9+(t.h||0)),r:.45,ref:t,ground:gH(t.x,t.y)})),
     action:a?{key:a,name:a.def.n2d,frames:a.def.frames,frameMs:a.def.frameMs,freeze:!!a.freeze,seek:a.seek}:null,   // freeze / seek: a held action (hold.js)
@@ -118,8 +118,10 @@ function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
 // no live target (gone / KO / free movement without one) = where it stood at the start
 function mv3Tgt(f,m){if(!m.plan.bound)return undefined;const e=enemyOf(f);return e&&e.on&&!e.ko?new THREE.Vector3(e.x*K,e.z*K,e.y*K):undefined;}
 // updFighter, each tick of the action it belongs to.
-function mv3Step(f,a){const m=f.mv3;if(!m)return;if(m.act!==a){f.mv3=null;return;}
+function mv3Step(f,a){const m=f.mv3;if(!m)return;if(m.act!==a){f.mv3=null;return;}mv3Rot(f,a);
   const ms=(a.mt!=null?a.mt:a.t)*TICK,bl=m.plan.blinks;if(m.plan.ut3)ut3Step(f,a,ms);   // ult3d.js: the held target, the slash burst
   if(bl&&m.bi<bl.length&&ms>=bl[m.bi]){while(m.bi<bl.length&&ms>=bl[m.bi])m.bi++;fx_ghost(f,f.x,f.y);mv3Place(f,m.plan.at(ms,new THREE.Vector3(),mv3Tgt(f,m)));fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);
     if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;return;}   // free movement blink step: ghost where it was, ring where it lands
-  mv3Place(f,m.plan.at(ms,new THREE.Vector3(),mv3Tgt(f,m)));if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;}   // a.mt: a held continuous action holds at its loop's end (hold.js)
+  mv3Place(f,m.plan.at(ms,new THREE.Vector3(),mv3Tgt(f,m)));if(m.plan.face==='forward')m.dir=m.plan.fwdYaw;}
+// rotate steps (FX Studio 3D, Daniel 2026-12-05): the body's yaw / pitch / roll at this tick (anim.js paints it, fxTick turns the FX)
+function mv3Rot(f,a){const m=f.mv3;if(!m||!m.plan.rot)return;m.R=m.plan.rot((a.mt!=null?a.mt:a.t)*TICK,m.R||{});}   // a.mt: a held continuous action holds at its loop's end (hold.js)
