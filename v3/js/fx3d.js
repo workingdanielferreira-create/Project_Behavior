@@ -112,7 +112,7 @@ const MOVE_PATHS = ['none', 'line', 'leap', 'arc', 'zigzag', 'flank', 'hit_retre
 // forward locked at the action's start (toward the target then, else its facing) and the move is a list of `steps`.
 const MOVE_FRAMES = ['target', 'self'];
 const STEP_KINDS = ['dash', 'jump', 'fall', 'orbit', 'blink', 'wait'];
-const STEP_DEFAULTS = {kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200, delay_ms: 0, repeat: 1, alt_side: false, ease: 'inout',
+const STEP_DEFAULTS = {kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200, start_ms: -1, delay_ms: 0, repeat: 1, alt_side: false, ease: 'inout',
   arc_m: 0, deg: 360, pivot_from: 'self', pivot_fwd: 1.5, pivot_side: 0, pivot_up: 0, turn: 0, jitter_deg: 0, jitter_m: 0, dir_from: 'forward'};
 const STEP_PIVOTS = ['self', 'start', 'target'];   // orbit centre: the fighter's spot when the step begins / the action's start spot / the target
 const STEP_DIRS = ['forward', 'last'];             // offsets along the locked forward / along the way the last step went
@@ -3199,7 +3199,11 @@ function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
      wait  = hovers / stands ms
    repeat runs a step n times (alt_side flips side every other one), jitter_deg / jitter_m = seeded wobble per run (a
    flame, never twice alike), dir_from 'last' = offsets along the way the previous step travelled (chains turn).
-   steps_fit = the whole list is stretched / squeezed into from_frame .. to_frame. Heights have no floor. */
+   start_ms (Daniel 2026-12-05) >= 0 = the step starts at that time on the action's clock (ms from the action's start,
+   never before a start dash ends; delay_ms still waits after it); -1 = right after the step before. Starting before the
+   step(s) before have ended cuts them where they are then (a step not begun yet is dropped) and this one takes over
+   from that spot. steps_fit = the whole list (start times too) is stretched / squeezed into from_frame .. to_frame.
+   Heights have no floor. */
 function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   const c = moveCfg(cfg), R = rnd || Math.random, sgn = c.side === 'right' ? -1 : c.side === 'random' ? (R() < 0.5 ? 1 : -1) : 1;
   S = S.clone(); T = T.clone();
@@ -3218,6 +3222,15 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   (Array.isArray(c.steps) ? c.steps : []).forEach(raw => {
     if (!raw || raw.enabled === false) return;
     const st = stepCfg(raw), n = Math.max(1, Math.min(64, Math.round(num(st.repeat, 1))));
+    const sAt = num(st.start_ms, -1);
+    if (sAt >= 0) {   // own start time: cut whatever is still running then
+      t = Math.max(startEnd, sAt);
+      while (segs.length && segs[segs.length - 1].t0 >= t) segs.pop();
+      while (blinks.length && blinks[blinks.length - 1] >= t) blinks.pop();
+      const g = segs[segs.length - 1];
+      if (g && (g.tc === undefined ? g.t1 : g.tc) > t) { g.tc = t; g.Bc = seg(g, (t - g.t0) / Math.max(1e-6, g.t1 - g.t0), new THREE.Vector3()); }
+      cur = g ? (g.Bc || g.B).clone() : P0.clone();
+    }
     for (let r = 0; r < n; r++) {
       t += Math.max(0, num(st.delay_ms, 0));
       if (st.dir_from !== 'last') { dF = F.clone(); dL = L.clone(); }
@@ -3252,7 +3265,7 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   const w1 = (num(c.to_frame, -1) < 0 ? frames : Math.min(frames, num(c.to_frame, frames))) * frameMs;
   if (c.steps_fit && segs.length && t > at0 && w1 > at0) {
     const k = (w1 - at0) / (t - at0), m = x => at0 + (x - at0) * k;
-    segs.forEach(g => { g.t0 = m(g.t0); g.t1 = m(g.t1); }); for (let i = 0; i < blinks.length; i++) blinks[i] = m(blinks[i]); t = w1;
+    segs.forEach(g => { g.t0 = m(g.t0); g.t1 = m(g.t1); if (g.tc !== undefined) g.tc = m(g.tc); }); for (let i = 0; i < blinks.length; i++) blinks[i] = m(blinks[i]); t = w1;
   }
   const E = cur.clone(), stepsEnd = t;
   function seg(g, u, out) {
@@ -3267,8 +3280,8 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
     let p = P0;
     for (let i = 0; i < segs.length; i++) { const g = segs[i];
       if (ms < g.t0) return out.copy(p);
-      if (ms < g.t1) return seg(g, (ms - g.t0) / (g.t1 - g.t0), out);
-      p = g.B; }
+      if (ms < (g.tc === undefined ? g.t1 : g.tc)) return seg(g, (ms - g.t0) / (g.t1 - g.t0), out);
+      p = g.Bc || g.B; }
     return out.copy(p);
   }
   function samples(n) { const pts = []; n = n || 48; const end = Math.max(total, stepsEnd); for (let i = 0; i <= n; i++) pts.push(at(end * i / n)); return pts; }

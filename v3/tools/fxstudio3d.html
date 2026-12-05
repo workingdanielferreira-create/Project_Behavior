@@ -1332,6 +1332,7 @@ const STEP_SPEC = [
   {l: 'Pivot forward (m)', p: 'pivot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit', h: 'Pivot offset from "Pivot at" along the forward. Distance to the fighter = the orbit radius'},
   {l: 'Pivot sideways (m)', p: 'pivot_side', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit'},
   {l: 'Takes (ms)', p: 'ms', t: 'num', step: 10, min: 0},
+  {l: 'Starts at (ms)', p: 'start_ms', t: 'num', step: 10, min: -1, s: true, h: 'When this step begins, in ms from the action\'s start (after a start dash at the earliest; Delay before still waits after it). -1 = right after the step before. Earlier than the step before ends = that step is cut where it is then and this one takes over from there. Fit steps to window scales it with the rest'},
   {l: 'Delay before (ms)', p: 'delay_ms', t: 'num', step: 10, min: 0, h: 'Pause before this step (every repeat waits it again)'},
   {l: 'Repeat', p: 'repeat', t: 'num', step: 1, min: 1, s: true, h: 'Runs this step this many times in a row (e.g. 3 dashes)'},
   {l: 'Alternate side', p: 'alt_side', t: 'chk', show: v => +v.repeat > 1, h: 'Every other repeat goes to the other side (zigzag)'},
@@ -1401,7 +1402,7 @@ function buildSteps() {
     on.onchange = () => { pushUndo(); mvObj().steps[i].enabled = on.checked; changed(true); };
     const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
     const lab = document.createElement('label'); lab.style.flex = '1';
-    lab.textContent = (i + 1) + '. ' + c.kind + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.delay_ms ? ' after ' + c.delay_ms : '');
+    lab.textContent = (i + 1) + '. ' + c.kind + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
     const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
       b.onclick = () => { pushUndo(); f(mvObj().steps); changed(true); }; return b; };
     hd.append(on, lab,
