@@ -767,7 +767,7 @@ Runner.prototype.blade3Orphans = function () {
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
   hits: false, damage: 6, knockback: 6, kb_dir: 'swing', kb_elev_deg: 0, kb_angle_deg: 0, rehit_ms: 0, rehit_stroke: false, hide_orig: false,
-  burst: 'none', burst_color: '', burst_size_pct: 100, style: 'band'};
+  burst: 'none', burst_color: '', burst_size_pct: 100, style: 'band', depth_m: 0, line_pct: 100};
 /* kb_elev_deg / kb_angle_deg (Daniel 2026-12-05, Blademaster's nodachi launcher): the hit's knockback tipped up (+) /
    down (-) from the swing / line / facing direction and turned right (+) / left about the vertical, as an effect's
    Knockback direction (kbDir). 90 = straight up: a launcher (combat.js: an upward push lifts the target into the air). */
@@ -775,6 +775,10 @@ const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min
    Waves swings): swing3d.style = how the stroke's trail is shaped and moves (slashfx3d.js STYLES: band = the plain
    crescent, layered, strands, smear, ring, fan, angular, streak, wake, curl, stepped). Same samples, same hitbox. */
 const swStyles = () => (G.SLASHFX3D && G.SLASHFX3D.STYLES) || ['band'];
+/* depth_m (Daniel 2026-12-05 "let slash fx have thickness too", his pick: both): 3D thickness off the swing plane (0 =
+   the flat sheet; > 0 = every part is a slab, front + back + edge walls). line_pct = weight of the thin parts (strands,
+   motion lines, streaks, sparks, rims, ink outlines), 100 = as designed. Copies: their own style / depth / line weight
+   (style 'same', depth_m / line_pct -1 = the original's). */
 /* Burst on hit (Daniel 2026-12-04, Ronin's ice theme: "frost burst on hits"): burst 'frost' = every hit the band LANDS
    (not a defended one) bursts ice there: a white flash, faceted ice shards flung out along the swing and up (gravity,
    spin, seeded so no two alike), a frost ring on the ground under the enemy and drifting frost motes. Visual only (the
@@ -793,7 +797,7 @@ const SWING_BURSTS = ['none', 'frost'];
    the original's re-hit rules). swing3d.hide_orig = only the copies show (the hidden original neither draws nor hits). */
 const SWING_COPY_DEFAULTS = {on: true, from: 'fighter', x_m: 0, y_m: 0, z_m: 1, size_pct: 100, sx_pct: 100, sy_pct: 100, sz_pct: 100,
   width_pct: 100, length_pct: 100, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, delay_ms: 0, color: '', alpha_pct: -1, glow: 'same',
-  hits: 'same', damage: 6, knockback: 6};
+  hits: 'same', damage: 6, knockback: 6, style: 'same', depth_m: -1, line_pct: -1};
 /* Phases (Daniel 2026-12-05, Blademaster's ultimate: one action, three weapons): swing3d.phases = list of
    {start_frame, end_frame, + any swing setting (color, color_l, damage, knockback, kb_elev_deg ...)}. When the list is
    not empty the swing is live only inside a phase, with that phase's settings over the action's own; each phase is its
@@ -812,6 +816,7 @@ function swingCopyCfg(s) {
   for (const k in SWING_COPY_DEFAULTS) { const d = SWING_COPY_DEFAULTS[k], v = s[k] === undefined ? d : s[k]; c[k] = typeof d === 'number' ? num(v, d) : v; }
   c.on = c.on !== false; if (SWING_FROM.indexOf(c.from) < 0) c.from = 'fighter'; if (SWING_TRI.indexOf(c.glow) < 0) c.glow = 'same'; if (SWING_CHITS.indexOf(c.hits) < 0) c.hits = 'same';
   c.color = typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '';
+  if (c.style !== 'same' && swStyles().indexOf(c.style) < 0) c.style = 'same';
   c.delay_ms = Math.max(0, c.delay_ms); c.length_pct = Math.max(1, c.length_pct); c.width_pct = Math.max(0, c.width_pct);
   return c;
 }
@@ -825,7 +830,7 @@ function swingCfg(s) {
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
   c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
   c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms); c.hide_orig = !!c.hide_orig;
-  if (swStyles().indexOf(c.style) < 0) c.style = 'band';
+  if (swStyles().indexOf(c.style) < 0) c.style = 'band'; c.depth_m = Math.max(0, c.depth_m); c.line_pct = Math.max(0, c.line_pct);
   if (SWING_BURSTS.indexOf(c.burst) < 0) c.burst = 'none'; c.burst_color = hex(c.burst_color); c.burst_size_pct = Math.max(0, c.burst_size_pct);
   c.copies = Array.isArray(s.copies) ? s.copies.map(swingCopyCfg) : [];
   c.phases = Array.isArray(s.phases) ? s.phases.filter(p => p && typeof p === 'object').map(p => Object.assign({}, p, {start_frame: num(p.start_frame, 0), end_frame: num(p.end_frame, -1)})) : [];
@@ -938,7 +943,9 @@ Runner.prototype.swingStep = function (ctx) {
   // age, draw, drop (a styled stroke draws through slashfx3d.js and may hang on past its last sample: SLASHFX3D.EXTRA)
   const SX = G.SLASHFX3D, keep = [];
   for (const k of this.swStrokes) {
-    const kc = k.c, cc = k.cc, trail = kc.trail_ms * (cc ? cc.length_pct / 100 : 1), sty = SX && kc.style !== 'band' ? kc.style : 'band';
+    const kc = k.c, cc = k.cc, trail = kc.trail_ms * (cc ? cc.length_pct / 100 : 1), sty0 = cc && cc.style !== 'same' ? cc.style : kc.style;
+    const dep = cc && cc.depth_m >= 0 ? cc.depth_m : kc.depth_m, lw = (cc && cc.line_pct >= 0 ? cc.line_pct : kc.line_pct) / 100;
+    const sty = !SX ? 'band' : sty0 !== 'band' || dep > 0 ? sty0 : 'band';   // the plain band with thickness goes through the builder too
     const extra = SX ? SX.EXTRA[sty] || 0 : 0, life = kc.lag_ms + trail + extra;
     k.rgb = cc && cc.color ? FXK.hexRgb(cc.color, [255, 255, 255]) : this.swingRgb(kc, k.side);
     while (k.s.length && now - k.s[0].t > life) k.s.shift();
@@ -950,10 +957,10 @@ Runner.prototype.swingStep = function (ctx) {
     }
     const al = cc && cc.alpha_pct >= 0 ? cc.alpha_pct : kc.alpha_pct, gl = cc && cc.glow !== 'same' ? cc.glow === 'on' : kc.glow;
     const show = !!cc || !kc.hide_orig;
-    if (sty !== 'band') {
+    if (SX && (sty !== 'band' || dep > 0)) {
       k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []);
       if (!k.sm) { k.sm = (this.swPool2 && this.swPool2.pop()) || new SX.SlashMesh(this.o.scene); k.sm.setVisible(!!this.ctx); }
-      k.sm.begin(gl);
+      k.sm.begin(gl, dep, lw);
       if (show && k.s.length) {
         const col = new THREE.Color(k.rgb[0] / 255, k.rgb[1] / 255, k.rgb[2] / 255);
         const look = {col, core: new THREE.Color(1, 1, 1), shade: col.clone().multiplyScalar(Math.max(0, kc.shade_pct) / 100), pale: col.clone().lerp(new THREE.Color(1, 1, 1), 0.55),
