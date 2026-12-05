@@ -1186,3 +1186,16 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   landed hits, slashes draw icy, no page errors; a burst spawned on the ground and one high in the air both draw. Not
   seen in that run: the air normals (the AI did not jump-attack). Not checked on Windows.
 - Picked by me (tell me if wrong): the exact ice colours, the trail copy's offsets, burst size 100 %.
+
+## Ronin (ronin_copy): uninterruptible time on the string hits (2026-12-05)
+
+- Daniel: uninterruptible ~0.5 s after each damaging hit, before the next attack can cut in; presses buffered (as the
+  game already does); NOT on the string's last attack (attack_normal_4, attack_air_normal_4: they play out).
+- Done (`action_settings[a].uninterruptible_ms` = last landed hit + 500 ms): attack_normal 612 (of 693 ms),
+  attack_normal_2 1108 (of 900 = the whole action), attack_normal_3 724 (of 900), attack_air_normal 788 (of 900),
+  attack_air_normal_2 900 (whole), attack_air_normal_3 724 (of 1000).
+- Hit times measured headless (Hands-on so the AI stays out, each action started by hand with the dummy held 70 game px in
+  front, air ones with both held 300 up; swing slash + FX hits logged at the action's own clock): landed hits at 112 /
+  608 / 224 ms (ground 1-3) and 288 / 400 / 224 ms (air 1-3, latest of two runs). Later strokes of the swing slash
+  (active almost to each action's end) missed a dummy standing in front, so they don't count; a target elsewhere can be
+  hit later than these.
