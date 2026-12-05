@@ -1199,3 +1199,25 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   608 / 224 ms (ground 1-3) and 288 / 400 / 224 ms (air 1-3, latest of two runs). Later strokes of the swing slash
   (active almost to each action's end) missed a dummy standing in front, so they don't count; a target elsewhere can be
   hit later than these.
+
+## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, IN REVIEW)
+
+- Daniel: "using the katana, nodachi and greatsword animation variations make a swift, lethal and powerful blademaster;
+  ZZZ look, each attack flows into the next like one long choreography; swaps in movement and style, edgy, sharp lines".
+  His picks: NEW fighter (`characters/blademaster/`), "stitch + reduce" from the imported packs, weapon swaps INSIDE one
+  string (N1-2 katana, N3-4 nodachi, N5 greatsword), this round = attack_normal string, attack_special, ultimate.
+- Done (step 1 of 3, the normal string): `v3/tools/blademaster/gen_blademaster.py` -> `characters/blademaster/blademaster.glb`
+  (clips only, key poses): attack_normal = Katana Combo 01 hit 1 (iai draw-cut), _2 = Katana Combo 01 hit 2 (rising cut),
+  _3 = Nodachi Combo 02 hit 2 (swap -> long sweep), _4 = Nodachi Combo 02 hit 3 (double cut), _5 = Great Sword Combo 01
+  from 1.1 s (swap -> heave, leap, diving slam, blade planted, rise). Seams found automatically (motion-graph pose +
+  velocity match, 0.14 s cross-fade, B turned / moved onto A); each clip starts on the previous clip's last pose.
+  Weapon swap on the fastest blade frame <= 0.3 s after a swap seam (motion hides the change).
+- New in V3: `glbody.js glbSwap` (pb_body.wset + pb_body.swaps, README "Weapon swaps inside a clip").
+- Review: `bash v3/tools/blademaster/review/go.sh <tag>` (GIF of the whole string at half speed, side | 3/4, + hit /
+  swap stills). Audit: the hard flags (blade through body 14 frames, nodachi elbow past straight 5) are in the source
+  pack clips (same flags when the pack clips are audited alone); stitching added none.
+- NOT done yet: no `character.json` / `blademaster.fxkit.json` (the kit is not packed into the game until it has them),
+  no swap FX (the weapon just changes), attack_special + ultimate wait for Daniel's verdict on the string. Rig Forge 3D /
+  FX Studio 3D previews do not play the swaps (game only).
+- Picked by me (tell me if wrong): the five pack segments, nodachi = long katana (1.45 m), greatsword 1.35 m, key tolerance
+  7 cm / 16 cm (17-69 keys per clip).

@@ -1,0 +1,31 @@
+<!doctype html><html><body style="margin:0;background:#fff">
+<script src="../../../lib/three.min.js"></script>
+<script src="../../../lib/GLTFLoader.js"></script>
+<script src="../../../js/weapons3d.js"></script>
+<script src="../../../js/keytween.js"></script>
+<script src="out/preview.js"></script>
+<script>
+/* Blademaster string review: the whole string as one clip, the right hand's weapon swapped as V3 glbSwap does. */
+const W=560,H=520;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setClearColor(0xe9ebf0);document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.add(new THREE.HemisphereLight(0xffffff,0x886644,0.9));const dl=new THREE.DirectionalLight(0xffffff,0.7);dl.position.set(-2,4,3);S.add(dl);
+const grid=new THREE.GridHelper(40,80,0x999999,0xdddddd);S.add(grid);
+const cam=new THREE.PerspectiveCamera(32,W/H,.1,80);
+let mixer,action,hips,model,wid='';
+const BC={katana:0x00b8d4,nodachi:0xe0006a,greatsword:0xff8f00},MATS={};
+for(const k in BC)MATS[k]={blade:new THREE.MeshLambertMaterial({color:BC[k],emissive:BC[k],emissiveIntensity:.35}),hilt:new THREE.MeshLambertMaterial({color:0x1a1d26}),ink:null};
+const bin=Uint8Array.from(atob(GLB),c=>c.charCodeAt(0)).buffer;
+new THREE.GLTFLoader().parse(bin,'',g=>{ktExpandAll(g);model=g.scene;
+  model.traverse(o=>{if(o.isMesh){if(/blade/i.test(o.name)){o.visible=false;return;}
+    o.material=new THREE.MeshLambertMaterial({color:/Joints/.test(o.material.name)?0x2a3a6a:0x7a8cff,skinning:true});o.frustumCulled=false;}
+    if(o.name==='Hips')hips=o;});
+  S.add(model);mixer=new THREE.AnimationMixer(model);action=mixer.clipAction(g.animations[0]);action.play();window.READY=true;});
+function swapAt(t){let id='';for(const s of SWAPS)if(s[0]<=t+1e-4)id=s[1];if(id!==wid){wid=id;pbwAttach(model,{R:WSET[id],L:false},MATS[id]);}return id;}
+window.hipsAt=(t)=>{action.time=t;mixer.update(0);S.updateMatrixWorld(true);const v=new THREE.Vector3();hips.getWorldPosition(v);return [v.x,v.y,v.z];};
+window.shot=(t,view,cx,cz)=>{const id=swapAt(t);action.time=t;mixer.update(0);S.updateMatrixWorld(true);
+  const ty=1.0;
+  if(view==='side')cam.position.set(cx-6.4,ty+0.4,cz);
+  else if(view==='q34')cam.position.set(cx-4.2,ty+1.8,cz+4.6);
+  else if(view==='back')cam.position.set(cx+1.2,ty+1.4,cz-6.0);
+  cam.lookAt(cx,ty,cz);R.render(S,cam);return [R.domElement.toDataURL('image/png'),id];};
+</script></body></html>

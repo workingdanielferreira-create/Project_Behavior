@@ -1565,3 +1565,14 @@ over with its own shot)
   (`chainDmgMul`), `realkits.js` (`k.chainAtk`), `conds3d.js` NONTRIG, `glbody.js` + FX Studio 3D fallback
   `chain_attack` -> `switch_in`, `css/game.css` `#chainbox`. Settings group "Chain attack" (`chainOn`, `chainMax`,
   `chainWindowMs`, `chainDmgPct`, `chainStrikeMaxMs`, `chainAiReactMs`); Controls screen (Q / E line).
+
+## Weapon swaps inside a clip (Daniel 2026-12-05, Blademaster)
+
+A character's .glb scene extras `pb_body.wset` = {id: weapons3d cfg (shape, len, w ...)} and `pb_body.swaps` =
+{clip: [[t s, id], ...]}. While that clip plays, `glbody.js glbSwap` (after the mixer update) gives the right hand the
+weapon of the last swap at or before the clip time; any other clip / state = `pb_body.weapons.R`. The weapon is rebuilt
+(`pbwAttach`) only when the id changes. Game only (Rig Forge 3D / FX Studio 3D show `weapons.R`).
+
+Blademaster clips are stitched from the imported packs by `v3/tools/blademaster/gen_blademaster.py` (STRINGS: pack
+segments per action; seams by pose + velocity match, 0.14 s cross-fade; clips split at the seams so each starts on the
+last one's end pose; key poses via keyreduce). Review: `bash v3/tools/blademaster/review/go.sh <tag>`.

@@ -34,7 +34,8 @@ function loadGlbBody(done){
       catch(err){console.error('PB3: retarget failed',folder,err);continue;}
       const clips={};for(const n in GLB_BODY.clips)if(!GLB_DROP.test(n))clips[n]=GLB_BODY.clips[n];
       Object.assign(clips,mine);
-      GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null};}   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
+      GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,
+        wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null};}   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
     if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
     for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h);
     done();};
@@ -84,8 +85,18 @@ function glbBuild(k,g){const body=glbBodyOf(k);const model=glbClone(body.scene);
   const mixer=new THREE.AnimationMixer(model);
   if(k.melee&&body.weapons){const inkW=new THREE.MeshToonMaterial({color:0x05070d,side:THREE.BackSide});   // weapons built in the editor
     inkW.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','transformed += normalize(objectNormal) * 0.006;\n#include <project_vertex>');};
-    pbwAttach(model,body.weapons,{blade:blade,hilt:new THREE.MeshToonMaterial({color:0x2a2f3c,gradientMap:grad}),ink:inkW});}
-  return {model,mat,mixer,body,cur:'',curId:null,act:null};}
+    var wmats={blade:blade,hilt:new THREE.MeshToonMaterial({color:0x2a2f3c,gradientMap:grad}),ink:inkW};pbwAttach(model,body.weapons,wmats);}
+  return {model,mat,mixer,body,cur:'',curId:null,act:null,wmats:wmats||null,wid:''};}
+/* Weapon swaps inside a clip (Daniel 2026-12-05, blademaster: katana -> nodachi -> greatsword in one string). The
+   character's .glb extras pb_body.wset = {id: weapons3d cfg} and pb_body.swaps = {clip: [[t s, id], ...]}: while that
+   clip plays, the right hand holds the weapon of the last swap at or before the clip time (clips without a list and
+   every other state = pb_body.weapons.R). Rebuilt only when the id changes. */
+function glbSwap(G){const B=G.body;if(!B.swaps||!B.wset||!G.wmats)return;
+  const L=G.act&&B.swaps[String(G.cur).split('@')[0]];let id='';
+  if(L){const t=G.act.time;for(const s of L)if(s[0]<=t+1e-4)id=s[1];}
+  if(id===G.wid)return;G.wid=id;
+  const R=id&&B.wset[id]?B.wset[id]:(B.weapons&&B.weapons.R);
+  pbwAttach(G.model,{R:R,L:B.weapons?B.weapons.L:false},G.wmats);}
 
 /* clip fallbacks (v3/rig_spec.json clips) */
 const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,attack_special_ex:'attack_special',attack_special_2_ex:'attack_special_2',chain_attack:'switch_in',idle_ultimate:'idle',defend_reflect:'defend',defend_recovery:'stagger',
@@ -172,6 +183,7 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     G.act=act;G.cur=name;G.curId=p[1];
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
   G.mixer.update(hitstopMs>0?0:rdt);
+  glbSwap(G);
   {const A=f.act;if(A&&(A.hold||A.wu||A.clash)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
     A.gseek=false;const T=Math.min(G.act.getClip().duration,A.t*TICK/1000*G.act.timeScale);G.act.time=T;if(G.rm)G.rmP=glbRMAt(G.rm,Math.min(T,G.rm.t[G.rm.t.length-1]),[0,0]);}}
   if(G.rm&&G.act&&!f.mv3){   // root motion (not while FX Studio 3D movement drives the body): carry the fighter along the clip's ground path (body forward = +Z = facing)
