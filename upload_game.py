@@ -24,6 +24,16 @@ tracked file + its git blob SHA), and each local file's git blob SHA
 
 Nothing is ever deleted from GitHub.
 
+Sync record
+-----------
+The updaters (update_game.py, update_latest.py, v3/tools/update_v3.py) keep
+.sync_state.json: the git blob SHA of every characters/ file as they last
+wrote it or found it up to date.  A local characters/ file that differs from
+its record counts as "changed on this PC" and is never overwritten.  So once
+a characters/ file is on GitHub (uploaded here, or already identical), its
+SHA is written to that record too: otherwise the updater would keep this
+PC's (now older) copy over newer changes made on GitHub after the upload.
+
 What is never uploaded
 ----------------------
 Everything matched by the repo's .gitignore, plus EXTRA_EXCLUDES below
@@ -249,14 +259,47 @@ def local_files(patterns):
 
 
 # --------------------------------------------------------------------------
+# Sync record (.sync_state.json, shared with the updaters)
+# --------------------------------------------------------------------------
+
+SYNC_STATE = os.path.join(HERE, ".sync_state.json")
+
+
+def _tracked(rel_path):
+    """Only characters/ files are in the updaters' record."""
+    return rel_path.startswith("characters/")
+
+
+def record_synced(shas):
+    """Write {rel_path: blob sha} of files now on GitHub into the record."""
+    shas = {p: s for p, s in shas.items() if _tracked(p)}
+    if not shas:
+        return
+    try:
+        with open(SYNC_STATE, "r", encoding="utf-8") as f:
+            state = json.load(f)
+        if not isinstance(state, dict):
+            state = {}
+    except (OSError, ValueError):
+        state = {}
+    state.update(shas)
+    try:
+        with open(SYNC_STATE, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=1)
+    except OSError as e:
+        print(f"  (could not update .sync_state.json: {e})")
+
+
+# --------------------------------------------------------------------------
 # Upload
 # --------------------------------------------------------------------------
 
 def plan_uploads(remote):
-    """Work out what to upload.  Returns (uploads, stale, too_big, failed)
-    where uploads is [(rel_path, abs_path, mode)].  File contents are read
+    """Work out what to upload.  Returns (uploads, stale, too_big, failed,
+    same) where uploads is [(rel_path, abs_path, mode)] and same is
+    {rel_path: sha} of files identical on both sides.  File contents are read
     again at upload time so thousands of files never sit in memory."""
-    uploads, stale, too_big, failed = [], [], [], []
+    uploads, stale, too_big, failed, same = [], [], [], [], {}
     by_lower = {p.lower(): p for p in remote}   # Windows ignores case
     patterns = load_ignore_patterns()
 
@@ -278,6 +321,7 @@ def plan_uploads(remote):
             continue
         sha, mode = entry
         if _git_blob_sha(content) == sha:
+            same[remote_path] = sha
             continue
         # Differs: only upload if this PC's copy is newer than GitHub's.
         try:
@@ -288,13 +332,15 @@ def plan_uploads(remote):
             stale.append(remote_path)
             continue
         uploads.append((remote_path, path, mode))
-    return uploads, stale, too_big, failed
+    return uploads, stale, too_big, failed, same
 
 
 def push_commit(base_commit, batch, message, done, total):
     """Create blobs, a tree on top of base_commit, a commit, and move main
-    to it.  Raises urllib.error.HTTPError 422 if main moved meanwhile."""
-    tree_items = []
+    to it.  Raises urllib.error.HTTPError 422 if main moved meanwhile.
+    Once main points at the new commit, the uploaded characters/ files go
+    into the sync record (record_synced)."""
+    tree_items, shas = [], {}
     for i, (rel, path, mode) in enumerate(batch, done + 1):
         print(f"  [{i}/{total}] {rel}")
         with open(path, "rb") as f:
@@ -304,6 +350,7 @@ def push_commit(base_commit, batch, message, done, total):
             "encoding": "base64"})
         tree_items.append({"path": rel, "mode": mode, "type": "blob",
                            "sha": blob["sha"]})
+        shas[rel] = blob["sha"]
     base_tree = gh("GET", f"git/commits/{base_commit}")["tree"]["sha"]
     tree = gh("POST", "git/trees", {"base_tree": base_tree,
                                     "tree": tree_items})
@@ -312,6 +359,7 @@ def push_commit(base_commit, batch, message, done, total):
                                         "parents": [base_commit]})
     gh("PATCH", f"git/refs/heads/{BRANCH}", {"sha": commit["sha"],
                                               "force": False})
+    record_synced(shas)
     return commit["sha"]
 
 
@@ -359,7 +407,7 @@ def main():
             remote = remote_tree(base)
             print(f"GitHub has {len(remote)} files (commit {base[:7]}). "
                   "Comparing with this folder...\n")
-            uploads, stale, too_big, failed = plan_uploads(remote)
+            uploads, stale, too_big, failed, same = plan_uploads(remote)
         except urllib.error.HTTPError as e:
             print(_explain_http_error(e))
             return
@@ -383,6 +431,9 @@ def main():
             for p in failed:
                 print(f"  - {p}")
             print()
+
+        if not dry_run:
+            record_synced(same)
 
         if not uploads:
             print("Nothing to upload - GitHub already has all your files.")
