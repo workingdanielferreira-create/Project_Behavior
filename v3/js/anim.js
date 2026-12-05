@@ -22,7 +22,7 @@ function airPivot(f,p,rdt){
     for(const q of KS){let v=((f.mvR[q]+Math.PI)%TAU+TAU)%TAU-Math.PI;v-=v*k;if(Math.abs(v)<1e-3)v=0;else z=false;f.mvR[q]=v;}
     if(z)f.mvR=null;}
   const M=f.mvR,pt=f.pitch+(M?M.pitch:0),rl=M?M.roll:0;
-  f.g.rotation.y=f.face3+(M?M.yaw:0);f.g.rotation.x=pt;f.g.rotation.z=rl;if(!pt&&!rl)return;
+  f.g.rotation.y=f.face3+(M?M.yaw:0);f.g.rotation.x=pt;f.g.rotation.z=rl;if(!pt&&!rl&&!(M&&(M.lx||M.lz)))return;
   if(!M){   // air pivot alone: keep the body centre where it was
     _pivC.set(0,AIR_PIVOT_C,0).applyEuler(f.g.rotation);f.g.position.set(p.x-_pivC.x,p.y+AIR_PIVOT_C-_pivC.y,p.z-_pivC.z);return;}
   // the body pivot point: where the fixed-pivot turns alone put it, minus where the whole turn puts it

@@ -116,7 +116,7 @@ const STEP_DEFAULTS = {kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200, start_ms: 
   arc_m: 0, deg: 360, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, alongside: false, rot_pivot: 'centre', rot_fwd: 0, rot_side: 0, rot_up: 0, pivot_from: 'self', pivot_fwd: 1.5, pivot_side: 0, pivot_up: 0, turn: 0, jitter_deg: 0, jitter_m: 0, dir_from: 'forward'};
 const STEP_PIVOTS = ['self', 'start', 'target'];   // orbit centre: the fighter's spot when the step begins / the action's start spot / the target
 const STEP_DIRS = ['forward', 'last'];
-const ROT_PIVOTS = ['centre', 'feet', 'step', 'start'];   // rotate pivot: body centre / feet (move with the body), where it is when the step starts / the action's start spot (fixed: the body swings round them)
+const ROT_PIVOTS = ['centre', 'feet'];   // rotate pivot: a point of the body itself (turns on its own axis, never moves it; old 'step' / 'start' = centre)
 const ROT_C = 0.9;   // body centre height (m)             // offsets along the locked forward / along the way the last step went
 function stepCfg(s) { const c = {}; s = s || {}; for (const k in STEP_DEFAULTS) c[k] = s[k] === undefined ? STEP_DEFAULTS[k] : s[k]; return c; }
 const START_MODES = ['stay', 'blink', 'dash', 'blade'];   // blade = blinks onto one of its own hop blades (bladehop3d.js)
@@ -3204,12 +3204,10 @@ function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
               it also moves by fwd / side / up (arc_m hop). The turn adds up step after step and is kept until the action
               ends (then upright, normal facing). plan.rot(ms) = {yaw, pitch, roll} in radians: yaw added to three.js
               rotation.y (on top of Faces), pitch = rotation.x, roll = rotation.z (order YXZ); null when no rotate step.
-              rot_pivot (2026-12-05): centre / feet = turns about that point of the body (moves with it: plan.rot also
-              gives lx / ly / lz = the body-local pivot and byaw / bpitch / broll = the turn of those steps, the
-              renderer keeps that point still); step = the spot it is at when the step starts (body-centre height),
-              start = the action's start spot: FIXED points, the body swings round them (plan.at bends the path from
-              then on, axes from the locked forward). rot_fwd / rot_side / rot_up = pivot offset (m). alongside = runs at
-              its start time ON TOP of the step chain (no cut, no wait, own offsets unused): turns while a dash goes on
+              It turns the body on its OWN axis only: the path is never moved by it. rot_pivot centre / feet (+ rot_fwd /
+              rot_side / rot_up, body-local m) = the body point that stays still while it turns (plan.rot gives it as
+              lx / ly / lz; byaw / bpitch / broll = the same turn, kept for the renderers). alongside = runs at its start
+              time ON TOP of the step chain (no cut, no wait, own offsets unused): turns while a dash goes on
    repeat runs a step n times (alt_side flips side every other one), jitter_deg / jitter_m = seeded wobble per run (a
    flame, never twice alike), dir_from 'last' = offsets along the way the previous step travelled (chains turn).
    start_ms (Daniel 2026-12-05) >= 0 = the step starts at that time on the action's clock (ms from the action's start,
@@ -3236,7 +3234,7 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   const rotEv = (st, flip, t0, ms) => { const ev = {t0, t1: t0 + ms, ease: st.ease, piv: ROT_PIVOTS.indexOf(st.rot_pivot) >= 0 ? st.rot_pivot : 'centre',
       d: {yaw: num(st.yaw_deg, 0) * flip * sgn * D, pitch: num(st.pitch_deg, 0) * D, roll: -num(st.roll_deg, 0) * flip * sgn * D},
       off: [num(st.rot_fwd, 0), num(st.rot_side, 0) * flip, num(st.rot_up, 0)]};
-    if (ev.piv === 'centre' || ev.piv === 'feet') ev.lp = new THREE.Vector3(ev.off[1] * sgn, (ev.piv === 'centre' ? ROT_C : 0) + ev.off[2], ev.off[0]);
+    ev.lp = new THREE.Vector3(ev.off[1] * sgn, (ev.piv === 'feet' ? 0 : ROT_C) + ev.off[2], ev.off[0]);   // always on its own body
     rots.push(ev); return ev; };
   (Array.isArray(c.steps) ? c.steps : []).forEach(raw => {
     if (!raw || raw.enabled === false) return;
@@ -3312,19 +3310,7 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   // rotate events: progress (eased, held after the end / cut), live ones in start order
   const RV = rots.filter(e => !e.dead).sort((a, b) => a.t0 - b.t0);
   const evU = (e, ms) => ms < e.t0 ? -1 : easeU(e.ease, (Math.min(ms, e.tc === undefined ? e.t1 : e.tc) - e.t0) / Math.max(1e-6, e.t1 - e.t0));
-  // the locked forward frame (local +Z = F, +X = Y x F, +Y up) for the fixed-pivot swings
-  const qB = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(F.z, 0, -F.x), new THREE.Vector3(0, 1, 0), F)), qBi = qB.clone().invert();
-  const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
-  RV.forEach(e => { if (e.lp) return;   // fixed pivots: where it is (body centre) when the step starts / the action's start spot, + offsets
-    const b = e.piv === 'start' ? S.clone() : baseAt(e.t0); e.C = off(b, e.off[0], e.off[1], ROT_C + e.off[2], F, L); });
-  const swings = RV.filter(e => e.C).reverse();   // newest first: each is set in the frame of the ones before it
-  function at(ms, out) {
-    out = baseAt(ms, out);
-    for (let i = 0; i < swings.length; i++) { const e = swings[i], u = evU(e, ms); if (u <= 0) continue;
-      _q.setFromEuler(_e.set(e.d.pitch * u, e.d.yaw * u, e.d.roll * u, 'YXZ')).premultiply(qB).multiply(qBi);
-      out.sub(e.C).applyQuaternion(_q).add(e.C); }
-    return out;
-  }
+  const at = baseAt;   // turning never moves the body
   function rotAt(ms, out) {   // the body's turn at ms (held after each step, kept to the action's end)
     out = out || {}; out.yaw = out.pitch = out.roll = out.byaw = out.bpitch = out.broll = 0; let lp = null;
     for (let i = 0; i < RV.length; i++) { const e = RV[i], u = evU(e, ms); if (u < 0) break;
@@ -3333,7 +3319,7 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
     out.lx = lp ? lp.x : 0; out.ly = lp ? lp.y : ROT_C; out.lz = lp ? lp.z : 0;
     return out;
   }
-  const E = at(Math.max(total, stepsEnd) + 1);   // where it ends (swings included)
+  const E = at(Math.max(total, stepsEnd) + 1);
   function samples(n) { const pts = []; n = n || 48; const end = Math.max(total, stepsEnd); for (let i = 0; i <= n; i++) pts.push(at(end * i / n)); return pts; }
   return {at, rot: RV.length ? rotAt : null, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, sgn, self: true,
     fwdYaw: Math.atan2(F.z, F.x), blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
