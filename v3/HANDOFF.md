@@ -1200,7 +1200,7 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   (active almost to each action's end) missed a dummy standing in front, so they don't count; a target elsewhere can be
   hit later than these.
 
-## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, IN REVIEW)
+## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, merged PR #474, Daniel approved)
 
 - Daniel: "using the katana, nodachi and greatsword animation variations make a swift, lethal and powerful blademaster;
   ZZZ look, each attack flows into the next like one long choreography; swaps in movement and style, edgy, sharp lines".
@@ -1252,8 +1252,10 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
 - Review: `bash v3/tools/blademaster/review/go.sh <tag>` (now with blade arc trails + the materialise).
 - NOT done: ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
   swap FX burst beyond the materialise. Rig Forge 3D / FX Studio 3D previews do not play the swaps (game only).
+- Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
+  greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).
 
-### attack_special "Arsenal Answer" (2026-12-05, IN REVIEW)
+### attack_special "Arsenal Answer" (2026-12-05, merged PR #475, Daniel: "merge and publish", "well done")
 - Daniel: researched kits, picked #1 of 7 ideas: K plays the version of the WEAPON IN HAND (until it swaps back):
   katana = parry counter, "hold while K is held"; nodachi = "rising launch to knock the enemy into the air to begin air
   combos" (this round: launch + jump chase; air-combo clips later); greatsword = "horizontal sweep that launches a
@@ -1278,5 +1280,33 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
 - Picked by me (tell me if wrong): every clip above, damages, 2.6 s cooldown, stance numbers, the wave look / speed,
   launch angle. Known: the stance guard is a still hold (the clip stands on one frame), the jump chase relies on J /
   the AI's jump after it (no air-combo clips yet), by_weapon / stance3d / carry have no FX Studio 3D UI yet.
-- Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
-  greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).
+- Daniel has NOT yet tuned the numbers in "Picked by me" (he merged as is): treat them as defaults, change on request.
+
+### Blademaster: next agent, start here
+- State: `main` has the normal string (N1-N5) + attack_special (3 weapon versions + counter). Clips: attack_normal ..
+  _5, attack_special, attack_special_counter, attack_special_nodachi, attack_special_greatsword, idle, run.
+- Next task Daniel asked for: the **ultimate**. Nothing decided yet. Ask first with pop-up questions (CLAUDE.md +
+  `.claude/skills/v3-animation`): what the move is, which weapons, length, FX. Unconfirmed earlier idea: all three
+  weapons, Severian pacing (slow moving draw -> flurry -> swaps -> finisher), ending on an iai sheathe (the packs have
+  NO sheathe clip: hand-key it, or find one). Candidate pack moves: Katana Attack_Speed_Katana (start / loop / end),
+  Nodachi Ultimate_Attack (start / loop / end) / Combo_Attack_Wave / Skill_01..06, Great Sword Tornado_Attack
+  (start / loop / end) / Air_to_Floor. Pack clip names: list them from the .glb (see gen_blademaster.py Pack) or
+  `characters/ual_swordsman/packs/*.glb` animations.
+- Other open items Daniel may ask for: air-combo clips after the launcher (attack_air_normal string, airdash.js names);
+  a moving (not frozen) stance hold; FX Studio 3D UI for by_weapon / stance3d / carry; nicer drag-wave look; the
+  ultimate's FX (STYLE.md Ye Shunguang lessons: FX keyed to body beats, glint -> bloom -> hit-stop).
+- How to build: add a STRINGS entry in `v3/tools/blademaster/gen_blademaster.py` (segments = pack, clip, weapon,
+  t0, t1, action; one-segment strings for single moves; `stance` / `rise` markers), run it (~45 s, needs numpy;
+  `--sheet DIR` for stick-figure sheets, needs matplotlib), then `python v3/tools/blademaster/make_kit.py` (add the
+  action's settings there; it OVERWRITES character.json + the fxkit, so FX Studio 3D edits to blademaster are lost:
+  port them into make_kit.py first), then `python v3/tools/build_kits.py` (gitignored data/*.gen.js for local tests).
+- Gates: `python v3/tools/anim_audit.py characters/blademaster/blademaster.glb` (exit 0 = no hard faults);
+  review GIF `bash v3/tools/blademaster/review/go.sh <tag> attack_normal_5,ultimate` (out/ gitignored); show Daniel
+  key stills / the GIF with an honest /10 and the three review questions BEFORE merging; merge only on his OK.
+- Headless game test recipe (Playwright, chromium args `--use-gl=swiftshader --enable-webgl --ignore-gpu-blocklist
+  --allow-file-access-from-files`, open `file://.../v3/index.html`, wait for `KITS.blademaster`):
+  Battle: `settings.teams=[['blademaster',x3],['tough',x3]];level='handson';begin()`; Training (passive dummy):
+  `settings.training={fighter:'blademaster',dummies:[{x,y,z:0,beh:'stand',kit:'tough'}]};trainBegin()`. Log per SIM
+  tick by wrapping the global `fxTick` (RAF timing in headless is not sim time); wait on `tick`, not wall time. To test a
+  K mid-string: `startAct(f,f.k.normals[i],'normal','normal')`, wait, then `endAct(f);useSkill(f,'special')` in one
+  evaluate (the weapon is still in hand). Training refills dummy HP: read the MIN hp. Planet scenery can slam / block.
