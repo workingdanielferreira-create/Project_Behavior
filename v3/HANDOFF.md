@@ -1310,3 +1310,20 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   tick by wrapping the global `fxTick` (RAF timing in headless is not sim time); wait on `tick`, not wall time. To test a
   K mid-string: `startAct(f,f.k.normals[i],'normal','normal')`, wait, then `endAct(f);useSkill(f,'special')` in one
   evaluate (the weapon is still in hand). Training refills dummy HP: read the MIN hp. Planet scenery can slam / block.
+
+### Ultimate: rough drafts from Daniel's storyboard (2026-12-05, NOT built, waiting for his pick)
+- Daniel's draft (UNTITLED.pptx, 2 slides, ink colours: katana green, nodachi grey, greatsword blue, him red, target
+  purple): the 3 swords appear as beams of light and settle at his right (katana left, greatsword middle, nodachi
+  right); he reaches across his chest for the katana, steps back (right foot) into a stance with the blade up at the
+  target, flashes THROUGH the target (one cut), lands past it in a held low stance, rises turning left, the katana goes
+  back to light and the light reveals the nodachi as his left shoulder comes round, into a horizontal sweep. Roles:
+  katana = the classic one-slash kill, nodachi = rapid slashes in quick succession, greatsword = overwhelming power.
+- `v3/tools/blademaster/previz/` (out/ gitignored): `bash go.sh <version>` -> `out/<version>.gif` (q3/4 + side +
+  timeline). Stitches pack clips (gen_blademaster seams + warp only, no physics / key pass) with per-segment turns
+  (`yaw`), flash steps (`flash`), blinks round the target (`place`), travel fitted to the target (`reach`), lifts
+  (`lift`); stand-in target, floating light swords, light swaps, rough FX. Draft only: not the shipped clip.
+- Three completions drafted, same opening: A "Meteorfall" (nodachi advancing storm + flurry + rising launch,
+  greatsword diving meteor slam), B "Tempest" (nodachi blink passes crossing the target at new angles, greatsword
+  vortex that drags it round and hurls it out), C "Last Word" (nodachi crescent-wave barrage, greatsword launch +
+  guillotine from the air, katana back for a slow sheathe: every cut opens on the click).
+- Next: Daniel picks / mixes, then build it properly in gen_blademaster.py STRINGS (style + physics pass, audit).
