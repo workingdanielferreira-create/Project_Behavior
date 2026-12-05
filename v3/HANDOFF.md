@@ -1332,3 +1332,7 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   AIR -> A's meteor dive cuts through it, the target is NOT dragged down -> he lands (crater + shockwave), 1 s later C's
   slash burst on the still-airborne target -> it drops; greatsword on the shoulder. Previz fix: a segment keeps its
   follow-through (>= 0.18 s after its last strike), a blink plays the previous pass to its end.
+- Daniel 2026-12-05 (D, greatsword): NOT a limp fall toward the target. He rises to the top with the greatsword cocked
+  back over his shoulder, hangs there ~0.5 s slightly ABOVE the target (feet about its head height, ~1.1 m beside it),
+  then an explosive dive slash straight down past it (top to floor in ~0.2 s), crater on landing. Previz: segment
+  option `hang` (hold one frame, the lift drifts it), a2fS -> a2fE (the falling loop dropped).
