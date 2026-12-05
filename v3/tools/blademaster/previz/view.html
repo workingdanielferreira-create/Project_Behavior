@@ -1,0 +1,137 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script src="../../../lib/three.min.js"></script>
+<script src="../../../lib/GLTFLoader.js"></script>
+<script src="../../../js/weapons3d.js"></script>
+<script src="../../../js/keytween.js"></script>
+<script>document.write('<script src="out/'+location.hash.slice(1)+'.js"><\/script>');</script>
+<script>
+/* Blademaster ultimate previz: the stitched body + a stand-in target, the swords he is not holding floating behind his
+   right shoulder as light, swaps = the hand's weapon goes back to light and the next one flies in and is revealed,
+   flash steps as afterimage streaks, rough FX (slash arcs, hit sparks, crescent waves, craters, shockwaves, vortex).
+   ROUGH DRAFT for picking a version, not the game's FX. */
+const M=window.META,W=640,H=420;
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setClearColor(0x161a24);document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.fog=new THREE.Fog(0x161a24,14,34);
+S.add(new THREE.HemisphereLight(0xd8e4ff,0x3a3040,0.85));const dl=new THREE.DirectionalLight(0xffffff,0.75);dl.position.set(-3,6,2);S.add(dl);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(40,64),new THREE.MeshLambertMaterial({color:0x2a3040}));ground.rotation.x=-Math.PI/2;S.add(ground);
+const grid=new THREE.GridHelper(60,60,0x3c465c,0x323a4c);grid.position.y=.002;S.add(grid);
+const cam=new THREE.PerspectiveCamera(38,W/H,.1,90);
+const BC={katana:0x29f0ff,nodachi:0xff2e88,greatsword:0xffaa1a},WHITE=new THREE.Color(0xffffff);
+const MATS={};for(const k in BC)MATS[k]={blade:new THREE.MeshLambertMaterial({color:BC[k],emissive:BC[k],emissiveIntensity:.45}),hilt:new THREE.MeshLambertMaterial({color:0x14161e}),ink:null};
+const add=(o)=>{S.add(o);return o;};
+let mixer,action,hips,model,wid='';
+/* the target: a plain purple stand-in */
+const enemy=new THREE.Group(),emat=new THREE.MeshLambertMaterial({color:0x7b3fb8,emissive:0x000000});
+{const b=new THREE.Mesh(new THREE.CylinderGeometry(.24,.2,1.05,14),emat);b.position.y=1.0;enemy.add(b);
+ const h=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10),emat);h.position.y=1.72;enemy.add(h);
+ for(const s of[-1,1]){const l=new THREE.Mesh(new THREE.CylinderGeometry(.08,.07,.5,8),emat);l.position.set(s*.11,.25,0);enemy.add(l);}}
+enemy.position.set(0,0,M.tz);add(enemy);
+const eShadow=add(new THREE.Mesh(new THREE.CircleGeometry(.35,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35})));eShadow.rotation.x=-Math.PI/2;eShadow.position.y=.005;
+/* floating swords: one per weapon, the held one hidden */
+const FL={},SLOT={katana:[-.45,1.0],greatsword:[0,1.15],nodachi:[.45,1.0]};   // (sideways offset behind the right shoulder, up)
+for(const k in BC){const g=pbwBuild(M.wset[k],MATS[k]);const holder=new THREE.Group();holder.add(g);add(holder);FL[k]=holder;}
+const beams=[];   // light streaks: {a,b,t0,t1,col}
+const beamMesh=add(new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})));
+const bin=Uint8Array.from(atob(GLB),c=>c.charCodeAt(0)).buffer;
+new THREE.GLTFLoader().parse(bin,'',g=>{ktExpandAll(g);model=g.scene;
+  model.traverse(o=>{if(o.isMesh){if(/blade/i.test(o.name)){o.visible=false;return;}
+    o.material=new THREE.MeshLambertMaterial({color:/Joints/.test(o.material.name)?0x1f2a50:0x5f73e0,skinning:true});o.frustumCulled=false;}
+    if(o.name==='Hips')hips=o;});
+  add(model);mixer=new THREE.AnimationMixer(model);action=mixer.clipAction(g.animations[0]);action.play();window.READY=true;});
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function pose(t){action.time=Math.min(t,M.len);mixer.update(0);S.updateMatrixWorld(true);}
+function held(t){let id=null;for(const s of M.swaps)if(s[0]<=t+1e-4)id=s[1];return id;}
+function swapTime(t){let st=-9;for(const s of M.swaps)if(s[0]<=t+1e-4)st=s[0];return st;}
+function bodyFrame(){const hp=V(0,0,0);hips.getWorldPosition(hp);const l=model.getObjectByName('LeftUpLeg'),r=model.getObjectByName('RightUpLeg');
+  const a=V(0,0,0),b=V(0,0,0);l.getWorldPosition(a);r.getWorldPosition(b);const right=b.sub(a).setY(0).normalize();const fwd=V(0,1,0).cross(right).normalize();
+  return {hp,right,fwd};}
+function slotPos(k,F,t){const s=SLOT[k],ph=t*1.7+(k==='katana'?0:k==='nodachi'?2:4);
+  return F.hp.clone().addScaledVector(F.right,.55+s[0]*.55).addScaledVector(F.fwd,-.55-Math.abs(s[0])*.25).add(V(0,s[1]+.06*Math.sin(ph),0));}
+function handPos(){const v=V(0,0,0);model.getObjectByName('RightHand').getWorldPosition(v);return v;}
+function updateSwords(t){const F=bodyFrame(),id=held(t),st=swapTime(t),k=Math.min(1,(t-st)/.18),e=1-Math.pow(1-k,3);
+  const intro=Math.min(1,t/0.9);     // summon: beams rise out of him and drift to his right, then reveal
+  for(const w in FL){const g=FL[w];const show=w!==id||k<1;g.visible=show;if(!show)continue;
+    let p=slotPos(w,F,t);
+    if(t<0.9){p=F.hp.clone().add(V(0,.9,0)).lerp(p,1-Math.pow(1-intro,2));}
+    if(w===id&&k<1)p=p.clone().lerp(handPos(),e);                  // the next weapon flies into the hand as light
+    g.position.copy(p);
+    g.quaternion.setFromUnitVectors(V(0,1,0),V(0,1,0).addScaledVector(F.right,.25+ (SLOT[w][0])*.4).normalize());
+    const light=t<0.9?1-Math.max(0,(t-.45)/.45):(w===id&&k<1?1-e:0);
+    const m=MATS[w].blade;m.emissive.setHex(BC[w]).lerp(WHITE,Math.max(0,light));m.emissiveIntensity=.45+light*1.2;
+    g.scale.set(1-.6*light,1+.15*light,1-.6*light);}
+  // hand weapon
+  if(id!==wid){wid=id;pbwDetach(model);if(id)pbwAttach(model,{R:M.wset[id],L:false},MATS[id]);}
+  let hg=null;model.traverse(o=>{if(o.userData&&o.userData.pbw)hg=o;});
+  if(hg){const kk=Math.min(1,(t-st)/.16),ee=1-Math.pow(1-kk,3);hg.scale.set(.5+.5*ee,.1+.9*ee,.5+.5*ee);
+    if(kk<1)MATS[id].blade.emissive.setHex(BC[id]).lerp(WHITE,1-ee);}
+  return F;}
+/* slash arcs (blade band over the last 0.12 s where the tip is fast) */
+const trail=add(new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})));
+function bladeAt(t){pose(t);const w=model.getObjectByName('Weapon_R'),tp=model.getObjectByName('WeaponTip_R');const a=V(0,0,0),b=V(0,0,0);w.getWorldPosition(a);tp.getWorldPosition(b);
+  const d=b.clone().sub(a).normalize(),id=held(t),L=id?M.wset[id].len:0;return [a.clone().addScaledVector(d,.3*L),a.clone().addScaledVector(d,L),id];}
+function buildTrail(t){const N=14,dt=.12/N,P=[],C=[];let prev=null;
+  for(let i=N;i>=0;i--){const tt=t-i*dt;if(tt<0)continue;const [a,b,id]=bladeAt(tt);if(prev&&id){const sp=b.distanceTo(prev[1])/dt;const al=sp>=8?(1-i/N):0;
+      const c=new THREE.Color(BC[id]),cw=c.clone().lerp(WHITE,.7);
+      P.push(...prev[0].toArray(),...prev[1].toArray(),...b.toArray(),...prev[0].toArray(),...b.toArray(),...a.toArray());
+      for(const x of[c,cw,cw,c,cw,c])C.push(x.r*al,x.g*al,x.b*al);}
+    prev=[a,b];}
+  setGeo(trail,P,C);}
+function setGeo(m,P,C){m.geometry.dispose();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));m.geometry=g;}
+/* enemy track: y keys, orbit (vortex), fling */
+function enemyAt(t,F){const E=M.enemy;let y=0;const ys=E.filter(e=>!e[2]||e[2]==='down'||e[2]==='up');
+  if(ys.length){if(t<=ys[0][0])y=0;else{y=ys[ys.length-1][1];for(let i=0;i+1<ys.length;i++){const a=ys[i],b=ys[i+1];if(t>=a[0]&&t<=b[0]){const u=(t-a[0])/Math.max(1e-6,b[0]-a[0]);
+      y=b[1]<a[1]?a[1]+(b[1]-a[1])*u*u:a[1]+(b[1]-a[1])*(1-(1-u)*(1-u));break;}}}}
+  const on=E.find(e=>e[2]==='orbit_on'),off=E.find(e=>e[2]==='orbit_off'),fl=E.find(e=>e[2]==='fling');
+  let p=V(0,y,M.tz);
+  if(on&&t>=on[0]){const tt=Math.min(t,off?off[0]:t),u=Math.min(1,(tt-on[0])/.5),ang=(tt-on[0])*9;
+    const c=F.hp.clone().setY(0),o=V(Math.sin(ang)*1.7,0.6+0.8*u,Math.cos(ang)*1.7);p=V(0,0,M.tz).lerp(c.add(o),u);
+    if(off&&t>off[0]){window._fl0=window._fl0||p.clone();p=window._fl0.clone();}
+    if(fl&&t>=off[0]){const d=V(0,0,M.tz).sub(F.hp).setY(0).normalize(),u2=Math.min(1,(t-off[0])/.7);p=window._fl0.clone().addScaledVector(d,7*(1-(1-u2)*(1-u2)));p.y=Math.max(0,window._fl0.y+2.2*Math.sin(Math.PI*u2)-window._fl0.y*u2);}}
+  return p;}
+/* FX pool */
+const fxg=add(new THREE.Group());
+function ring(pos,r,col,op){const m=new THREE.Mesh(new THREE.RingGeometry(r*.82,r,48),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));m.rotation.x=-Math.PI/2;m.position.copy(pos).setY(.03);fxg.add(m);}
+function disc(pos,r,col,op){const m=new THREE.Mesh(new THREE.CircleGeometry(r,40),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.copy(pos).setY(.01);fxg.add(m);}
+function spark(pos,s,col,op){const m=new THREE.Mesh(new THREE.SphereGeometry(s,12,8),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,blending:THREE.AdditiveBlending}));m.position.copy(pos);fxg.add(m);}
+function cyl(pos,r,h,col,op,open){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*(open||1),h,32,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));m.position.copy(pos).setY(h/2);fxg.add(m);return m;}
+function line(a,b,w,col,op){const d=b.clone().sub(a),m=new THREE.Mesh(new THREE.BoxGeometry(w,w,d.length()),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,blending:THREE.AdditiveBlending}));m.position.copy(a).add(b).multiplyScalar(.5);m.lookAt(b);fxg.add(m);}
+function crescent(pos,dir,r,col,op){const m=new THREE.Mesh(new THREE.RingGeometry(r*.8,r,32,1,-Math.PI*.45,Math.PI*.9),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  m.position.copy(pos);m.lookAt(pos.clone().add(V(0,1,0)));m.rotateZ(Math.atan2(dir.x,dir.z)-Math.PI/2);fxg.add(m);}
+const ghosts=[];   // afterimages of flash steps: {t, pos}
+function buildFx(t,F,ep){while(fxg.children.length){const c=fxg.children.pop();c.geometry.dispose();}
+  const eh=ep.clone().add(V(0,1.1,0));
+  // hits: spark on the target when the blade is near it (or a wave reaches it)
+  emat.emissive.setHex(0x000000);
+  for(const [h] of M.hits){const age=t-h;if(age<0||age>.22)continue;const [a,b]=bladeAt(h);pose(t);
+    const near=Math.min(a.distanceTo(eh),b.distanceTo(eh),a.clone().add(b).multiplyScalar(.5).distanceTo(eh))<1.9;
+    if(near&&!M.waves.includes(h)){spark(eh,.12+age*1.2,0xffffff,.9*(1-age/.22));emat.emissive.setHex(0xffffff).multiplyScalar(1-age/.22);}}
+  // flash steps: a light streak + afterimages along the path
+  for(const [a,b] of M.flashes){const age=t-a;if(age<0||age>.5)continue;const p0=[],k=6;
+    for(let i=0;i<=k;i++){const tt=a+(b-a)*i/k;pose(tt);const v=V(0,0,0);hips.getWorldPosition(v);p0.push(v);}pose(t);
+    const col=held(a)?BC[held(a)]:0xffffff;line(p0[0],p0[k],.06,0xffffff,Math.max(0,.9-age*1.8));line(p0[0],p0[k],.22,col,Math.max(0,.5-age));
+    for(let i=1;i<k;i++)spark(p0[i],.28,col,Math.max(0,.35-age*.8));}
+  // crescent waves (version C)
+  for(const h of M.waves){const age=t-h;if(age<0)continue;pose(h);const F0=bodyFrame();pose(t);const start=F0.hp.clone().add(V(0,.1,0)).addScaledVector(F0.fwd,.9);
+    const d=ep.clone().setY(1.0).sub(start);const L=d.length(),tt=L/16;if(age<tt){const p=start.clone().addScaledVector(d,age/tt);crescent(p,d.clone().normalize(),1.0,BC.nodachi,.85);}
+    else if(age<tt+.22){spark(eh,.3+(age-tt)*2,0xffffff,.9*(1-(age-tt)/.22));emat.emissive.setHex(0xffffff);}}
+  for(const [ft,kind,val] of M.fx){const age=t-ft;if(age<0)continue;const pos=kind==='vortex'?F.hp.clone():ep.clone();
+    if(kind==='crater'){disc(pos,val,0x0b0c10,Math.min(.85,age*8));ring(pos,val*1.05,0xff7a1a,Math.max(0,.8-age*.8));}
+    if(kind==='ring'&&age<.9){const u=age/.9;ring(pos,.5+val*(1-(1-u)*(1-u)),0xffd28a,.9*(1-u));ring(pos,.3+val*.6*(1-(1-u)*(1-u)),0xffffff,.6*(1-u));}
+    if(kind==='pillar'&&age<.5){cyl(pos,.25+age*.9,val,0xffe0a0,.3*(1-age/.5),1.6);spark(pos.clone().setY(.3),.5+age*2,0xffffff,.7*(1-age/.5));}
+    if(kind==='vortex'&&age<val){const k2=Math.min(1,age/.3)*(1-Math.max(0,(age-val+.3)/.3));
+      for(let i=0;i<3;i++){const c=cyl(F.hp.clone(),1.3+i*.7,2.2+i*.8,BC.greatsword,.07*k2,1.5);c.rotation.y=age*(8-i*2);}
+      for(let i=0;i<5;i++)ring(F.hp.clone(),1.0+i*.55+((age*3+i*.3)%1)*.4,BC.greatsword,.35*k2*(1-i/5));}
+    if(kind==='click'&&age<.25){spark(handPos(),.08+age*.6,0xffffff,1-age/.25);}
+    if(kind==='cuts'&&age<1.4){const u=age/1.4;for(let i=0;i<val;i++){const a1=i*2.39996,el=(i%3-1)*.5;
+        const dir=V(Math.cos(a1)*Math.cos(el),Math.sin(el)+.3*Math.sin(a1*1.7),Math.sin(a1)*Math.cos(el)).normalize();const L=2.6*Math.min(1,age*10+i*.02);
+        const c=[BC.katana,BC.nodachi,BC.greatsword][i%3];line(eh.clone().addScaledVector(dir,-L),eh.clone().addScaledVector(dir,L),.05,0xffffff,.95*(1-u));line(eh.clone().addScaledVector(dir,-L),eh.clone().addScaledVector(dir,L),.16,c,.6*(1-u));}
+      spark(eh,.4+age*2.5,0xffffff,.8*(1-u));}}}
+window.hipsAt=(t)=>{pose(t);const v=V(0,0,0);hips.getWorldPosition(v);return [v.x,v.y,v.z];};
+window.label=(t)=>{let L=M.labels[0];for(const l of M.labels)if(l[0]<=t+1e-4)L=l;return [L[1],held(t)||''];};
+window.shot=(t,view,cx,cy,cz,dist)=>{buildTrail(t);pose(t);const F=updateSwords(t);const ep=enemyAt(t,F);enemy.position.copy(ep);
+  let lie=0;for(const e of M.enemy){if(t<e[0])continue;if(e[2]==='down')lie=Math.min(1,(t-e[0])/.22);if(e[2]==='up')lie=Math.max(0,1-(t-e[0])/.5);}enemy.rotation.set(-Math.PI/2*lie,0,0);enemy.position.y=ep.y+.18*lie;eShadow.position.set(ep.x,.005,ep.z);
+  enemy.visible=!M.enemy.some(e=>e[2]==='fling')||true;buildFx(t,F,ep);
+  const d=dist;if(view==='q34')cam.position.set(cx-d*.62,cy+d*.42,cz-d*.70);else cam.position.set(cx-d,cy+.6,cz);
+  cam.lookAt(cx,cy,cz);R.render(S,cam);return R.domElement.toDataURL('image/png');};
+window.enemyPos=(t)=>{pose(t);const F=bodyFrame();const p=enemyAt(t,F);return [p.x,p.y,p.z];};
+</script></body></html>
