@@ -725,10 +725,10 @@ game: ghost + ring; `ms` = hidden time), `wait`, `rotate` (Daniel 2026-12-05: tu
 round its up axis, on top of Faces, + toward Side), `pitch_deg` (Flip, + = front flip) and `roll_deg` (Roll / cartwheel,
 + = head toward Side) about the body centre over `ms`, while moving by fwd / side / up (+ `arc_m`); the turns add up and
 are held until the action ends, then the body eases back upright; `plan.rot(ms)`, painted by anim.js, the yaw also turns
-the FX facing in fxlive.js; `rot_pivot` centre / feet (move with the body) / step (the spot it is at when the step
-starts, body-centre height) / start (the action's start spot): fixed pivots make the body swing round them and bend the
-rest of its path; `rot_fwd` / `rot_side` / `rot_up` offset the pivot; `alongside` = the turn runs at its Starts at time on
-top of the step chain (a dash keeps going while it flips, nothing is cut)). Per step: `ms`, `start_ms` ("Starts at", Daniel 2026-12-05: ms from the
+the FX facing in fxlive.js; it turns the body on its OWN axis and never moves it: `rot_pivot` centre / feet (+
+`rot_fwd` / `rot_side` / `rot_up`) = the body point that stays still; `alongside` = the turn runs at its Starts at time on
+top of the step chain (a dash keeps going while it spins, nothing is cut); switching a step to rotate zeroes its own
+offsets and ticks alongside). Per step: `ms`, `start_ms` ("Starts at", Daniel 2026-12-05: ms from the
 action's start, -1 = right after the step before; earlier than the step before ends = that step is cut where it is then
 and this one takes over from that spot, a step not begun yet is dropped; scaled by `steps_fit`), `delay_ms`, `repeat` (+ `alt_side` zigzag),
 `ease`, `dir_from` forward / last (offsets along the way the last step went, + `turn`), `jitter_deg` / `jitter_m`

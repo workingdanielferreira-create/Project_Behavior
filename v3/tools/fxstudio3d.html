@@ -1327,9 +1327,9 @@ const STEP_SPEC = [
   {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
   {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '+ = toward Side'},
   {l: 'Runs alongside', p: 'alongside', t: 'chk', s: true, show: v => v.kind === 'rotate', h: 'On: turns ON TOP of the other steps from its Starts at time (-1 = when the step before ends): a dash / jump keeps going and the body turns during it, nothing is cut or waits. Off: a step in the chain like the others (moves by its own offsets while it turns)'},
-  {l: 'Pivot', p: 'rot_pivot', t: 'sel', s: true, o: [['centre', 'body centre (spins in place, moves with it)'], ['feet', 'feet (tips over at the feet)'], ['step', 'where it is when this step starts (fixed: swings round it)'], ['start', 'where it stood at the action start (fixed)']], show: v => v.kind === 'rotate',
-    h: 'The point it turns about. Body centre / feet travel with the body. "Where it is when this step starts" (at its Starts at time, body-centre height) and the action start spot stay put: the body swings round them and the rest of its path turns with it'},
-  {l: 'Pivot forward (m)', p: 'rot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: 'Moves the pivot ahead (- = behind). Body pivots: along the body; fixed ones: along the start forward. Type any value'},
+  {l: 'Pivot', p: 'rot_pivot', t: 'sel', s: true, o: [['centre', 'its own centre (spins on its own axis)'], ['feet', 'its feet (tips over at the feet)']], show: v => v.kind === 'rotate',
+    h: 'The point of its own body it turns about, wherever it is at that moment. Turning never moves the character: it keeps going wherever the other steps take it'},
+  {l: 'Pivot forward (m)', p: 'rot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: 'Moves the pivot ahead of its body (- = behind). Type any value'},
   {l: 'Pivot sideways (m)', p: 'rot_side', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: '+ = toward Side'},
   {l: 'Pivot up (m)', p: 'rot_up', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: 'Over the pivot point (e.g. 1 = a flip round a point above the head)'},
   {l: 'Turn (°)', p: 'yaw_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Round its up axis, on top of Faces. + = toward Side. 180 = turns its back, 720 = two spins. Type any value'},
@@ -1412,7 +1412,7 @@ function buildSteps() {
     const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
     const lab = document.createElement('label'); lab.style.flex = '1';
     const rd = c.kind === 'rotate' ? [['turn', c.yaw_deg], ['flip', c.pitch_deg], ['roll', c.roll_deg]].filter(x => +x[1]).map(x => x[0] + ' ' + x[1] + '°').join(' ') : '';
-    lab.textContent = (i + 1) + '. ' + c.kind + (rd ? ' ' + rd : '') + (c.kind === 'rotate' ? (c.alongside ? ' (alongside)' : '') + (c.rot_pivot !== 'centre' ? ' about ' + c.rot_pivot : '') : '') + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
+    lab.textContent = (i + 1) + '. ' + c.kind + (rd ? ' ' + rd : '') + (c.kind === 'rotate' ? (c.alongside ? ' (alongside)' : '') + (c.rot_pivot === 'feet' ? ' about feet' : '') : '') + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
     const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
       b.onclick = () => { pushUndo(); f(mvObj().steps); changed(true); }; return b; };
     hd.append(on, lab,
@@ -1422,7 +1422,9 @@ function buildSteps() {
       btn('×', 'Delete step', L => L.splice(i, 1)));
     card.appendChild(hd);
     const fb = document.createElement('div'); fb.style.display = 'flex'; fb.style.flexDirection = 'column'; fb.style.gap = '4px';
-    form(fb, STEP_SPEC, c, (p, v) => { const m = mvObj(); m.steps[i][p] = v; });
+    form(fb, STEP_SPEC, c, (p, v) => { const m = mvObj(), st = m.steps[i]; st[p] = v;
+      if (p === 'kind' && v === 'rotate') Object.assign(st, {fwd: 0, side: 0, up: 0, arc_m: 0, alongside: true});   // a turn on its own axis: no travel of its own
+    });
     card.appendChild(fb); box.appendChild(card);
   });
   const nb = document.createElement('button'); nb.type = 'button'; nb.textContent = '+ Add step';
