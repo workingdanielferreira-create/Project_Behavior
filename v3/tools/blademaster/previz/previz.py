@@ -133,23 +133,26 @@ VERSIONS = {
             S("n_dash", 0.22, 0.62, "nodachi", "blink pass 2", place=(110, 3.6), flash=(0.10, 0.08, 2.4), lift=[(0.0, 2.5)]),
             S("n_dash", 0.22, 0.62, "nodachi", "blink pass 3", place=(320, 3.6), flash=(0.10, 0.08, 2.4), lift=[(0.0, 1.9)]),
             S("n_dash", 0.22, 0.62, "nodachi", "blink pass 4", place=(40, 3.6), flash=(0.10, 0.08, 2.4), lift=[(0.0, 2.4)]),
-            S("g_a2fS", 0.0, 0.42, "greatsword", "GREATSWORD from the light, overhead above it", place=(160, 2.0),
-              lift=[(0.0, 3.6), (0.42, 4.1)]),
-            S("g_a2fL", 0.0, 0.33, "greatsword", "meteor dive: the slash cuts through it", lift=[(0.0, 4.1), (0.33, 2.0)]),
-            S("g_a2fE", 0.0, 1.55, "greatsword", "lands: crater + shockwave, the target stays up", lift=[(0.0, 2.0), (0.18, 0.0)]),
+            # Daniel 2026-12-05: rise to the top with the greatsword cocked overhead, just above the target, HOLD ~0.5 s,
+            # then an explosive dive slash straight down past it (not a limp fall toward it)
+            S("g_a2fS", 0.0, 0.42, "greatsword", "GREATSWORD from the light: rises, cocked overhead", place=(165, 1.15),
+              hang=(0.40, 0.95), lift=[(0.0, 3.0), (0.40, 3.95), (1.35, 4.08)]),
+            S("g_a2fE", 0.0, 1.55, "greatsword", "EXPLOSIVE dive slash straight down",
+              lift=[(0.0, 4.08), (0.10, 3.4), (0.22, 0.0)]),
             S("g_hold", 0.0, 3.0, "greatsword", "slash burst ... it drops"),
         ],
         enemy=[("FLASH: one cut through the target", 0.0, 0.0),
                ("turn left: katana -> light -> nodachi, backwards RISING slash (knock-up)", "h0", 0.0),
                ("turn left: katana -> light -> nodachi, backwards RISING slash (knock-up)", "e", 2.6),
-               ("lands: crater + shockwave, the target stays up", "h0+1.0", 2.75),
-               ("lands: crater + shockwave, the target stays up", "h0+1.55", 0.0, "down")],
-        fx=[("lands: crater + shockwave, the target stays up", "h0", "fcrater", 2.6),
-            ("lands: crater + shockwave, the target stays up", "h0", "fring", 6.5),
-            ("lands: crater + shockwave, the target stays up", "h0+1.0", "cuts", 12)],
-        stops=[("FLASH: one cut through the target", "h0", 0.25), ("meteor dive: the slash cuts through it", "h0", 0.2),
-               ("lands: crater + shockwave, the target stays up", "h0", 0.3),
-               ("lands: crater + shockwave, the target stays up", "h0+1.0", 0.4)],
+               ("EXPLOSIVE dive slash straight down", "h0+1.0", 2.75),
+               ("EXPLOSIVE dive slash straight down", "h0+1.55", 0.0, "down")],
+        fx=[("EXPLOSIVE dive slash straight down", "h0", "streak", 3.6),
+            ("EXPLOSIVE dive slash straight down", "l", "fcrater", 2.6),
+            ("EXPLOSIVE dive slash straight down", "l", "fring", 6.5),
+            ("EXPLOSIVE dive slash straight down", "h0+1.0", "cuts", 12)],
+        stops=[("FLASH: one cut through the target", "h0", 0.25), ("EXPLOSIVE dive slash straight down", "h0", 0.2),
+               ("EXPLOSIVE dive slash straight down", "l", 0.3),
+               ("EXPLOSIVE dive slash straight down", "h0+1.0", 0.4)],
         ending="greatsword on the shoulder; the target drops after the burst",
     ),
     "C_guillotine": dict(
@@ -243,6 +246,13 @@ def build(name):
             raw = raw[:f0] + hold + raw[f0:]
             f1 += n
             s["_hits"] = [h + n for h in s["_hits"]]
+        if s.get("hang"):                                 # a held pose (in the air): that frame repeated, the lift drifts it
+            th, sec = s["hang"]
+            fh = min(f1, int(round(th * FPS / sp)))
+            n = int(sec * FPS)
+            raw = raw[:fh] + [raw[fh]] * n + raw[fh:]
+            f1 += n
+            s["_hits"] = [h + (n if h >= fh else 0) for h in s["_hits"]]
         if "yaw" in s:
             yaw = math.radians(s["yaw"])
         place = s.get("place")
