@@ -1376,3 +1376,11 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   routed data/world.gen.js) -> `previz/out/ult_step2_game.gif`. On the planet, hills can push the low summon shot up.
 - Found, NOT fixed (pre-existing, every fighter): combat.js startAct line 6, `camEvent('ult',f)` sits inside a `//`
   comment, so the cinematic ultimate camera event never fires.
+
+### Daniel's Rig Forge 3D save merged with the ultimate (2026-12-05)
+- Daniel's upload f006cfb (Rig Forge 3D export of blademaster.glb) had sprint / dash / attack_dash_normal added and
+  attack_special renamed attack_special_katana, but no ultimate clip / track3d. Merged: his .glb + the ultimate
+  animation and pb_body track3d / swaps / hits from #482, clip renamed back to attack_special (his pick); fxkit gets
+  attack_dash_normal (timing 62 frames, swing3d copied from attack_normal), character.json lists ultimate.
+- The live .glb is now Daniel's Rig Forge export: re-running gen_blademaster.py would DROP his sprint / dash /
+  attack_dash_normal. Merge new generator clips into the live file instead (same way), or ask him first.

@@ -52,6 +52,10 @@
   "ultimate": {
    "frame_ms": 16.667,
    "frames": 526
+  },
+  "attack_dash_normal": {
+   "frame_ms": 16.667,
+   "frames": 62
   }
  },
  "action_settings": {
@@ -2455,6 +2459,47 @@
      ]
     ]
    }
+  },
+  "attack_dash_normal": {
+   "logic": "any",
+   "cooldown_ms": 0,
+   "conditions": [],
+   "movement": "stand",
+   "attack_px": 40,
+   "uninterruptible_ms": 610,
+   "chain_cancel_pct": 45,
+   "swing3d": {
+    "on": true,
+    "hand": "R",
+    "start_frame": 14,
+    "end_frame": -1,
+    "min_speed": 9.0,
+    "along_pct": 100,
+    "out_m": 0.3,
+    "side_m": 0,
+    "lag_ms": 0,
+    "trail_ms": 210,
+    "w_min_m": 0.35,
+    "w_max_m": 3.2,
+    "spd_min": 6,
+    "spd_max": 40,
+    "color": "#29f0ff",
+    "color_l": "#e8fdff",
+    "core_pct": 30,
+    "alpha_pct": 70,
+    "shade_pct": 50,
+    "glow": true,
+    "hits": true,
+    "damage": 22,
+    "knockback": 5,
+    "kb_dir": "swing",
+    "rehit_ms": 0,
+    "rehit_stroke": true,
+    "hide_orig": false,
+    "burst": "none",
+    "burst_color": "",
+    "burst_size_pct": 100
+   }
   }
  },
  "effects": [
@@ -2581,7 +2626,8 @@
   "attack_special_counter",
   "attack_special_nodachi",
   "attack_special_greatsword",
-  "ultimate"
+  "ultimate",
+  "attack_dash_normal"
  ],
  "fight_rhythm": {
   "enabled": true,
