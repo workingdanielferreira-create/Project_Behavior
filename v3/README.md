@@ -730,6 +730,16 @@ chain (each its own delay), Orbit, Spiral rise, Circle the target, Dash forward,
 Retreat hop, Cross-up, Rise & hover, Drop down, Dive bomb, Zigzag advance, Blink chain, Wild sky storm): "Use" replaces
 the movement, "+ steps" appends their steps. Steps can be reordered, duplicated, switched off. Solo + Battle.
 
+**Boundary (`move3d.bound`, Daniel 2026-12-05).** Under Action movement → Boundary: where the body may not be while the
+action plays. `bound` on/off; overall `bound_min_m` (Closest) / `bound_max_m` (Farthest) = straight-line 3D distance
+from the target's feet, 0 = no limit; per axis `bound_x` / `bound_y` / `bound_z` + `_min` / `_max` = signed ranges in
+the target's frame, locked when the action starts: Z + = toward where the fighter stood (in front), - = behind the target;
+X + = toward Side (mirrors with the move); Y + = above the target's feet. Any spot of the move outside them snaps to the
+closest allowed spot (`FX3D.boundPlan` wraps `movePlan`, so target and free movement both obey it). Game: measured from
+where the target stands each tick (`fxlive.js mv3Tgt`; no live target = where it stood at the start). Studio: from the
+dummy, drawn round it with Path view on (cyan = Farthest, orange = Closest, green = axis box). Where the axis ranges and
+Closest cannot both hold, the axis ranges win. Solo + Battle.
+
 **3D cel-shaded FX (Daniel 2026-11-24: "3D in shape, 2D in cell shading", starting with the foundational kinds).**
 Per effect `fx3d.render`: `auto` (default) = a real 3D shape for the kinds below, a card for the rest; `3d`; `card` =
 the 2D drawing as before. Blades and the other technique / gun / defender styles stay cards for now; punches and kicks are

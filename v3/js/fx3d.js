@@ -122,7 +122,14 @@ const MOVE_EASES = ['inout', 'linear', 'in', 'out'];
 const MOVE_DEFAULTS = {enabled: false, start_mode: 'stay', start_dist_m: 2.5, start_angle_deg: 0, start_height_m: 0, start_ms: 120,
   path: 'line', from_frame: 0, to_frame: -1, end_dist_m: 0.9, end_angle_deg: 0, end_height_m: 0, arc_m: 1.5, side: 'left', zigs: 3,
   ease: 'inout', face: 'target', blade_pick: 'newest',
-  frame: 'target', self_fwd_m: 0, self_side_m: 0, self_up_m: 0, steps: [], steps_fit: false, seed_mode: 'random'};
+  frame: 'target', self_fwd_m: 0, self_side_m: 0, self_up_m: 0, steps: [], steps_fit: false, seed_mode: 'random',
+  // Boundary (Daniel 2026-12-05): where the body may not be while the action plays, measured from the target's feet as
+  // it stands each tick (game: live; studio: the dummy). bound_min_m / bound_max_m = straight-line 3D distance (0 = no
+  // limit); bound_x / y / z = signed ranges in the target's frame (locked at the start): Z + = toward where the fighter
+  // stood (in front), - = behind it; X + = toward Side (mirrors with the move); Y + = above the target's feet.
+  // Outside = snapped to the closest allowed spot.
+  bound: false, bound_min_m: 0, bound_max_m: 0,
+  bound_x: false, bound_x_min: -3, bound_x_max: 3, bound_y: false, bound_y_min: 0, bound_y_max: 4, bound_z: false, bound_z_min: 0.5, bound_z_max: 6};
 // face: 'target' / 'travel' / 'forward' (the forward locked at the start; free movement)   // blade_pick: start_mode blade (newest / behind / nearest)
 
 function num(v, d) { v = +v; return isFinite(v) ? v : d; }
@@ -3142,7 +3149,8 @@ function spotAround(T, S, dist, ang, h) {
 }
 /* cfg = move3d, S = the fighter's feet, T = the target's feet (world, m), frames / frameMs = the action's timing,
    rnd = random 0..1. Returns {at(ms, out) -> feet Vector3, total, face, P0, E, startEnd, t0, t1, samples(n)}. */
-function movePlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
+function movePlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) { return boundPlan(movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw), fallbackYaw); }
+function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   if (cfg && cfg.frame === 'self') return selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw);
   const c = moveCfg(cfg), sgn = c.side === 'right' ? -1 : c.side === 'random' ? ((rnd || Math.random)() < 0.5 ? 1 : -1) : 1;
   S = S.clone(); T = T.clone();
@@ -3177,7 +3185,7 @@ function movePlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
     return path((ms - t0) / (t1 - t0), out);
   }
   function samples(n) { const pts = []; n = n || 48; for (let i = 0; i <= n; i++) pts.push(at(total * i / n)); return pts; }
-  return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
+  return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, sgn, blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
 }
 
 /* Free movement (frame 'self'): forward F = level from S toward T at the start (locked), else fallbackYaw (radians,
@@ -3264,7 +3272,7 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
     return out.copy(p);
   }
   function samples(n) { const pts = []; n = n || 48; const end = Math.max(total, stepsEnd); for (let i = 0; i <= n; i++) pts.push(at(end * i / n)); return pts; }
-  return {at, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, self: true,
+  return {at, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, sgn, self: true,
     fwdYaw: Math.atan2(F.z, F.x), blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
 }
 function orbitAt(g, v, out) {
@@ -3272,7 +3280,55 @@ function orbitAt(g, v, out) {
   return out.set(g.C.x + g.eF.x * f + g.eL.x * l, g.A.y + g.up * v, g.C.z + g.eF.z * f + g.eL.z * l);
 }
 
-G.FX3D = {MOVE_FRAMES, STEP_KINDS, STEP_DEFAULTS, STEP_PIVOTS, STEP_DIRS, stepCfg, selfPlan, hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
+/* Boundary (move3d.bound, Daniel 2026-12-05): wraps a plan so at(ms, out, Tlive) never leaves the allowed space round
+   the target. Tlive = the target's feet now (game); none = where it stood at the start (plan.T). The frame is locked at
+   the start: Z = level from the target toward where the fighter stood, X = toward Side, Y = up. Each axis range is a
+   hard wall; the overall min / max is a sphere round the target's feet. Outside = the closest allowed spot (a sphere
+   pushes straight out / in, a wall clamps), alternated a few times so both hold where they can; where they cannot
+   both hold (e.g. an axis range wholly inside the min distance) the axis ranges win. */
+function boundOn(c) { return !!(c && c.bound) && (num(c.bound_min_m, 0) > 0 || num(c.bound_max_m, 0) > 0 || !!(c.bound_x || c.bound_y || c.bound_z)); }
+function boundFrame(P, fallbackYaw) {
+  let zx = P.S.x - P.T.x, zz = P.S.z - P.T.z, l = Math.hypot(zx, zz);
+  if (l < 1e-4 || !isFinite(l)) {
+    if (P.F) { zx = -P.F.x; zz = -P.F.z; } else { const y = isFinite(fallbackYaw) ? fallbackYaw : 0; zx = -Math.cos(y); zz = -Math.sin(y); }
+    l = Math.hypot(zx, zz) || 1;
+  }
+  const Z = new THREE.Vector3(zx / l, 0, zz / l), sg = P.sgn || 1, X = new THREE.Vector3(-Z.z * sg, 0, Z.x * sg);
+  return {X, Z};
+}
+function boundClamp(c, Fr, p, T, out) {
+  out = out || new THREE.Vector3();
+  const dx = p.x - T.x, dz = p.z - T.z, X = Fr.X, Z = Fr.Z;
+  let x = dx * X.x + dz * X.z, y = p.y - T.y, z = dx * Z.x + dz * Z.z;
+  const mn = Math.max(0, num(c.bound_min_m, 0)), mx = Math.max(0, num(c.bound_max_m, 0));
+  const lim = k => { if (!c['bound_' + k]) return null; let a = num(c['bound_' + k + '_min'], -1e9), b = num(c['bound_' + k + '_max'], 1e9); return a <= b ? [a, b] : [b, a]; };
+  const LX = lim('x'), LY = lim('y'), LZ = lim('z');
+  const axes = () => { if (LX) x = Math.min(LX[1], Math.max(LX[0], x)); if (LY) y = Math.min(LY[1], Math.max(LY[0], y)); if (LZ) z = Math.min(LZ[1], Math.max(LZ[0], z)); };
+  for (let i = 0; i < 6; i++) {
+    axes();
+    let r = Math.hypot(x, y, z), moved = false;
+    if (mx > 0 && mx >= mn && r > mx) { const k = mx / r; x *= k; y *= k; z *= k; moved = true; }
+    else if (mn > 0 && r < mn) {
+      if (r < 1e-6) { x = 0; y = 0; z = mn; }   // right on the target: out to the front
+      else { const k = mn / r; x *= k; y *= k; z *= k; }
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  axes();
+  return out.set(T.x + X.x * x + Z.x * z, T.y + y, T.z + X.z * x + Z.z * z);
+}
+function boundPlan(P, fallbackYaw) {
+  if (!P || !boundOn(P.cfg)) return P;
+  const c = P.cfg, Fr = boundFrame(P, fallbackYaw), raw = P.at;
+  P.at = function (ms, out, Tlive) { out = raw(ms, out); return boundClamp(c, Fr, out, Tlive || P.T, out); };
+  P.samples = function (n) { const pts = []; n = n || 48; const end = Math.max(P.total, P.stepsEnd || 0); for (let i = 0; i <= n; i++) pts.push(P.at(end * i / n)); return pts; };
+  P.P0 = boundClamp(c, Fr, P.P0, P.T); P.E = boundClamp(c, Fr, P.E, P.T);
+  P.bound = {X: Fr.X, Z: Fr.Z, clamp: (p, T, out) => boundClamp(c, Fr, p, T || P.T, out)};
+  return P;
+}
+
+G.FX3D = {boundOn, boundPlan, MOVE_FRAMES, STEP_KINDS, STEP_DEFAULTS, STEP_PIVOTS, STEP_DIRS, stepCfg, selfPlan, hyperKind, U, HURT, ANCHORS, LAYS, PIVOTS, DEF3D, KB_DIRS, MOVE_DEFAULTS, MOVE_PATHS, START_MODES, MOVE_EASES, RENDERS, CHUNKS, TOON_PRIMS, STRIKE_LIMBS,
   PART_KEYS, PART_COLORS, PART_INKS, partsOf, extrasOf, partCfg,
   strikeKind, bladeKind, gunKind, cfg3d, is3d, blade3, BS_SHAPES, SWING_DEFAULTS, SWING_HANDS, SWING_KB, swingCfg, SWING_COPY_DEFAULTS, swingCopyCfg, autoLay, layOf, moveCfg, byAction, Runner, movePlan, spotAround, easeU};
 })(window);
