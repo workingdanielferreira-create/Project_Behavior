@@ -70,7 +70,9 @@ function SlashMesh(scene) {
   this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
   this.nv = 0; this.ni = 0;
 }
-SlashMesh.prototype.begin = function (glow) { this.nv = 0; this.ni = 0; this.mat.blending = glow ? THREE.AdditiveBlending : THREE.NormalBlending; this.mat.uniforms.uBend.value = bendRef(); };
+/* begin(glow, depth m, line weight x): depth > 0 = every strip is a slab that thick off its own plane (front + back +
+   edge walls, Daniel 2026-12-05 "slash fx have thickness"); lw scales every thin part (lines, ink outlines, strands). */
+SlashMesh.prototype.begin = function (glow, depth, lw) { this.nv = 0; this.ni = 0; this.depth = Math.max(0, +depth || 0); this.lw = Math.max(0, isFinite(+lw) ? +lw : 1); this.mat.blending = glow ? THREE.AdditiveBlending : THREE.NormalBlending; this.mat.uniforms.uBend.value = bendRef(); };
 SlashMesh.prototype.v = function (P, c, a, S, w) {
   if (this.nv >= MAXV) return -1; const i = this.nv++;
   this.P[i * 3] = P.x; this.P[i * 3 + 1] = P.y; this.P[i * 3 + 2] = P.z;
@@ -81,6 +83,7 @@ SlashMesh.prototype.v = function (P, c, a, S, w) {
 SlashMesh.prototype.tri = function (a, b, c) { if (a < 0 || b < 0 || c < 0 || this.ni + 3 > MAXI) return; this.X[this.ni++] = a; this.X[this.ni++] = b; this.X[this.ni++] = c; };
 // a strip of pairs L = [[outer, inner, colour, alpha], ...] (flat colour per pair)
 SlashMesh.prototype.strip = function (L) {
+  if (this.depth > 0.0005 && L.length > 1) { this.slab(L); return; }
   let pa = -1, pb = -1;
   for (const p of L) {
     if (this.nv + 2 > MAXV) return;
@@ -89,9 +92,32 @@ SlashMesh.prototype.strip = function (L) {
     pa = a; pb = b;
   }
 };
+// the strip as a slab depth m thick: front + back faces, outer + inner edge walls (walls a cel band darker), end caps
+const _sn = new THREE.Vector3(), _st = new THREE.Vector3(), _sr = new THREE.Vector3();
+SlashMesh.prototype.slab = function (L) {
+  const h = this.depth / 2, n = L.length, F = [], Bk = [];
+  for (let i = 0; i < n; i++) {
+    const O = L[i][0], I = L[i][1];
+    _st.copy(L[Math.min(n - 1, i + 1)][0]).add(L[Math.min(n - 1, i + 1)][1]).sub(L[Math.max(0, i - 1)][0]).sub(L[Math.max(0, i - 1)][1]);
+    _sr.copy(O).sub(I);
+    for (let k = 1; _sr.lengthSq() < 1e-12 && k < n; k++) { const j = i + k < n ? i + k : i - k; if (j >= 0 && j < n) _sr.copy(L[j][0]).sub(L[j][1]); }   // a pointed end: its neighbour's across
+    if (_sr.lengthSq() < 1e-12) _sr.set(0, 1, 0);
+    _sn.crossVectors(_sr, _st); if (_sn.lengthSq() < 1e-12) _sn.set(0, 0, 1); _sn.normalize();
+    F.push([O.clone().addScaledVector(_sn, h), I.clone().addScaledVector(_sn, h), L[i][2], L[i][3]]);
+    Bk.push([O.clone().addScaledVector(_sn, -h), I.clone().addScaledVector(_sn, -h), L[i][2], L[i][3]]);
+  }
+  const wall = (k, dk) => { let pa = -1, pb = -1;
+    for (let i = 0; i < n; i++) { const c = L[i][2].clone().multiplyScalar(dk); const a = this.v(F[i][k], c, L[i][3]), b = this.v(Bk[i][k], c, L[i][3]);
+      if (pa >= 0) { this.tri(pa, pb, a); this.tri(pb, b, a); } pa = a; pb = b; } };
+  wall(1, 0.55); wall(0, 0.8);
+  const cap = i => { const c = L[i][2].clone().multiplyScalar(0.65), a = this.v(F[i][0], c, L[i][3]), b = this.v(F[i][1], c, L[i][3]), d = this.v(Bk[i][0], c, L[i][3]), e = this.v(Bk[i][1], c, L[i][3]);
+    this.tri(a, b, d); this.tri(b, e, d); };
+  cap(0); cap(n - 1);
+  const d0 = this.depth; this.depth = 0; this.strip(Bk); this.strip(F); this.depth = d0;
+};
 // the same strip grown by g m all round, in ink: the cel outline under a shape
 SlashMesh.prototype.inkStrip = function (L, g, ink, alpha) {
-  if (L.length < 2) return; const out = [], r = new THREE.Vector3(), t = new THREE.Vector3();
+  if (L.length < 2) return; g *= this.lw; if (g <= 0) return; const out = [], r = new THREE.Vector3(), t = new THREE.Vector3();
   for (let i = 0; i < L.length; i++) {
     const O = L[i][0], I = L[i][1]; r.copy(O).sub(I); const n = r.length(); if (n > 1e-6) r.divideScalar(n); else r.set(0, 0, 0);
     const Oo = O.clone().addScaledVector(r, g), Ii = I.clone().addScaledVector(r, -g);
@@ -108,7 +134,7 @@ SlashMesh.prototype.line = function (pts, W, col, A) {
   for (let i = 0; i < n; i++) {
     if (this.nv + 2 > MAXV) return;
     S.copy(pts[Math.min(n - 1, i + 1)]).sub(pts[Math.max(0, i - 1)]); if (S.lengthSq() < 1e-12) S.set(0, 1, 0); S.normalize();
-    const w = typeof W === 'number' ? W : W[i], a = typeof A === 'number' ? A : A[i], c = Array.isArray(col) ? col[i] : col;
+    const w = (typeof W === 'number' ? W : W[i]) * this.lw, a = typeof A === 'number' ? A : A[i], c = Array.isArray(col) ? col[i] : col;
     const ia = this.v(pts[i], c, a, S, w), ib = this.v(pts[i], c, a, S, -w);
     if (pa >= 0) { this.tri(pa, pb, ia); this.tri(pb, ib, ia); }
     pa = ia; pb = ib;
@@ -145,6 +171,16 @@ const mixW = (c, k) => c.clone().lerp(new THREE.Color(1, 1, 1), k);
 /* ---------------------------------------------------------------- the ten styles */
 const B = {};
 
+// the plain crescent band (eblade3d.js SwingStroke's look) through the builder, so it can have depth / line weight
+B.band = function (M, S) {
+  const L = S.look, vis = visible(S, 0, 1); if (vis.length < 2) return;
+  const col = [], core = [], shade = [];
+  for (const {e, u} of vis) {
+    const W = e.w * Math.pow(1 - u, 0.6), a = L.alpha * (u < 0.35 ? 1 : u < 0.7 ? 0.72 : 0.42), I = e.O.clone().addScaledVector(e.R, -W);
+    col.push([e.O, I, L.col, a]); shade.push([e.O.clone().lerp(I, 0.72), I, L.shade, a]); core.push([e.O, e.O.clone().lerp(I, L.coreW * (1 - 0.5 * u)), L.core, a]);
+  }
+  M.strip(col); M.strip(shade); if (L.coreW > 0) M.strip(core);
+};
 // three sheets that peel apart + frayed tail + tip sparks
 B.layered = function (M, S) {
   const L = S.look, layers = [
@@ -181,7 +217,7 @@ B.strands = function (M, S) {
   for (let j = 0; j < R.length; j++) {
     const vis = visible(S, LG[j], TM[j]), st = [];
     for (const {e, u} of vis) {
-      const hw = (0.012 + e.w * 0.045) * WM[j] * Math.pow(1 - u, 0.8) * headT(u, 0.1);
+      const hw = M.lw * (0.012 + e.w * 0.045) * WM[j] * Math.pow(1 - u, 0.8) * headT(u, 0.1);
       // radius from the grip along this blade: the outer strand sits ON the edge, the inner ones down the blade
       along(e, R[j] * (1 - 0) , P);
       const Pn = P.clone().addScaledVector(e.R, (1 - R[j]) * e.w * 0.6);   // pulled a little toward the band so they bunch
@@ -257,7 +293,7 @@ B.fan = function (M, S) {
   for (const {e, u} of vis) {
     along(e, 0.22, P); const fl = cl(1 - e.age / 60, 0, 1);
     sheet.push([e.O, P.clone(), fl > 0 ? mixW(L.col, 0.6 * fl) : L.col, L.alpha * (0.42 + 0.4 * fl) * Math.pow(1 - u, 1.3) * headT(u, 0.03)]);
-    const rw = (0.025 + e.w * 0.22) * Math.pow(1 - u, 0.7) * headT(u, 0.05);
+    const rw = M.lw * (0.025 + e.w * 0.22) * Math.pow(1 - u, 0.7) * headT(u, 0.05);
     rim.push([e.O, e.O.clone().addScaledVector(e.R, -rw), u < 0.4 ? L.core : L.pale, L.alpha]);
   }
   M.strip(sheet); M.inkStrip(rim, 0.016, L.ink, 0.85); M.strip(rim);
@@ -287,16 +323,14 @@ B.angular = function (M, S) {
     const um = (A.u + Bk.u) / 2, R = A.R.clone().add(Bk.R).normalize(), w = (A.w + Bk.w) / 2 * 1.05 * Math.pow(1 - um, 0.7) * (0.65 + 0.6 * hash(j, sd + 2)) * headT(um, 0.04);
     if (w < 0.004) continue;
     const mid = a.clone().lerp(b, 0.35 + 0.3 * hash(j, sd + 3)), inn = mid.clone().addScaledVector(R, -w), out = mid.clone().addScaledVector(R, w * 0.18);
-    const al = L.alpha * (1 - 0.4 * um), gr = 0.022;
-    // ink, colour, shade half, white edge sliver
-    const ia = M.v(a.clone().addScaledVector(b.clone().sub(a).normalize(), -gr * 2), L.ink, al), ib = M.v(b.clone().addScaledVector(b.clone().sub(a).normalize(), gr * 2), L.ink, al),
-      ii = M.v(inn.clone().addScaledVector(R, -gr), L.ink, al), io = M.v(out.clone().addScaledVector(R, gr), L.ink, al);
-    M.tri(ia, ii, ib); M.tri(ia, io, ib);
-    let i0 = M.v(a, L.col, al), i1 = M.v(b, L.col, al), i2 = M.v(inn, L.col, al), i3 = M.v(out, L.col, al); M.tri(i0, i2, i1); M.tri(i0, i3, i1);
-    const sh = mid.clone().addScaledVector(R, -w * 0.55);
-    i0 = M.v(a.clone().lerp(inn, 0.45), L.shade, al); i1 = M.v(b.clone().lerp(inn, 0.45), L.shade, al); i2 = M.v(inn, L.shade, al); M.tri(i0, i2, i1);
-    const cw = Math.max(0.15, L.coreW) * 0.5;
-    i0 = M.v(a, L.core, al); i1 = M.v(b, L.core, al); i2 = M.v(out, L.core, al); i3 = M.v(mid.clone().lerp(sh, cw), L.core, al); M.tri(i0, i2, i1); M.tri(i0, i3, i1);
+    const al = L.alpha * (1 - 0.4 * um), gr = 0.022 * M.lw, ab = b.clone().sub(a).normalize();
+    // each shard = a diamond strip (a -> [out, inn] -> b), so it takes the slab depth too: ink, colour, shade, white edge
+    const dia = (A0, O1, I1, B0, c) => M.strip([[A0, A0, c, al], [O1, I1, c, al], [B0, B0, c, al]]);
+    if (gr > 0) dia(a.clone().addScaledVector(ab, -gr * 2), out.clone().addScaledVector(R, gr), inn.clone().addScaledVector(R, -gr), b.clone().addScaledVector(ab, gr * 2), L.ink);
+    dia(a, out, inn, b, L.col);
+    dia(a.clone().lerp(inn, 0.45), a.clone().lerp(inn, 0.45).lerp(b.clone().lerp(inn, 0.45), 0.5), inn, b.clone().lerp(inn, 0.45), L.shade);
+    const sh = mid.clone().addScaledVector(R, -w * 0.55), cw = Math.max(0.15, L.coreW) * 0.5;
+    dia(a, out, mid.clone().lerp(sh, cw), b, L.core);
   }
 };
 
@@ -305,7 +339,7 @@ B.streak = function (M, S) {
   const L = S.look, vis = visible(S, 0, 1);
   if (vis.length > 1) {
     const st = [], core = [];
-    for (const {e, u} of vis) { const W = e.w * 0.45 * Math.pow(1 - u, 0.6) * headT(u, 0.05);
+    for (const {e, u} of vis) { const W = e.w * 0.45 * M.lw * Math.pow(1 - u, 0.6) * headT(u, 0.05);
       st.push([e.O, e.O.clone().addScaledVector(e.R, -W), L.col, L.alpha]); core.push([e.O, e.O.clone().addScaledVector(e.R, -W * Math.max(0.3, L.coreW)), L.core, L.alpha]); }
     M.inkStrip(st, 0.014, L.ink, 0.85); M.strip(st); M.strip(core);
   }

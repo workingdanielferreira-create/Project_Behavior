@@ -1013,6 +1013,12 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   `wake` 11 manga motion lines at different radii / lengths that spread apart as they fade; `curl` the tail rolls into a
   tightening spiral; `stepped` redrawn as a fresh held drawing every 50 ms ("on threes") with the last one as a ghost.
   Widths are smoothed along the stroke (no stair steps). Billboard lines (sparks, streaks, motion lines) face the camera.
+  Thickness + line weight (Daniel 2026-12-05 "let slash fx have thickness too", his pick: both): `depth_m` = 3D depth off
+  the swing plane (0 = flat sheet; > 0 = every part is a slab: front + back faces, edge walls a cel band darker, end caps;
+  `SlashMesh.slab`; the plain band then draws through the builder too, `B.band`), `line_pct` = weight of the thin parts
+  (strands, motion lines, streaks, sparks, rims, ink outlines; `SlashMesh.lw`). Copies have their own slash FX
+  (Daniel 2026-12-05): copy `style` ('same' = the original's, or any style), `depth_m` / `line_pct` (-1 = the original's).
+  FX Studio 3D rows "Thickness (m)", "Line weight (%)"; on each copy card "Slash style", "Thickness (m)", "Line weight (%)".
 - Burst on hit (Daniel 2026-12-04, Ronin's ice theme): `burst` none / frost, `burst_color` ('' = the stroke's colour),
   `burst_size_pct`. Every hit the band LANDS (not a defended one; copies too) bursts there (fx3d.js `Runner.swingBurst` /
   `FrostBurst`, ticked in `swingStep`, ~0.75 s): a white flash, 9-14 faceted ice shards with ink backs flung along the

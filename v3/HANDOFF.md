@@ -1437,3 +1437,17 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   1.8-5 m, 50 ms holds, 11 motion lines ...). They are code constants for now; expose any as settings if wanted.
 - **Next:** Daniel picks styles per action in FX Studio 3D and judges them in game.
 
+## Swing slash: copies with their own slash FX + thickness (2026-12-05)
+
+- Daniel: "let copies have their own slash fx, also let slash fx have thickness too". Thickness = his pick "both": 3D
+  depth AND line weight.
+- Done: swing3d `depth_m` (0 = flat) + `line_pct` (100); copy `style` ('same' / any style), `depth_m` / `line_pct`
+  (-1 = the original's). slashfx3d.js: `SlashMesh.begin(glow, depth, lw)`, `slab` (front + back + edge walls + caps,
+  pointed ends take the neighbour's across), `B.band` (plain band through the builder when it has depth), Angular cut's
+  shards are diamond strips now (so they take depth). fx3d.js draw loop picks the copy's own style / depth / weight.
+  FX Studio 3D rows under Look + on each copy card. README "Weapon swing slash".
+- Checked headless: band / smear / angular / curl / ring at 0 and 0.2-0.25 m from an oblique camera (solid slabs with
+  walls), strands at 250 % weight; real game Watch battle with copies set to other styles + 0.3 m depth: copies draw
+  their own style (e.g. curl copy beside an angular original), no page errors. Not checked on Windows.
+- Picked by me: wall shading (outer 80 %, inner 55 % of the part's colour), thickness range 0-1.5 m in the slider.
+
