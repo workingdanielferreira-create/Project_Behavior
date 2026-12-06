@@ -13,5 +13,5 @@ Daniel 2026-12-06: archive all the camera modes and run only the single-player c
 
 Wiring that was removed with them: `main.js setCam` + `camMode`, C cycling the modes (`input.js`), `combo.js
 lockCamMode` / `lockBlocksTrack`, `pad.js padCamApply` (right-stick orbit offset that eased back after 2 s),
-`planet.js planetAnchor` following the tracking shot. `actcam.js` (shared with FX Studio 3D) still holds `gameShot`,
-`cinePose` and `evPose`, which FX Studio 3D's Game camera preview uses.
+`planet.js planetAnchor` following the tracking shot. `actcam_mode_shots.js.txt` = `actcam.js`'s `gameShot`,
+`cinePose` and `evPose` (archived the same day, once FX Studio 3D's Game camera preview moved to the single-player camera).

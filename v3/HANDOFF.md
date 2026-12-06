@@ -1686,7 +1686,13 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
 - Checked headless (Chromium, planet on): fight, mouse turn, assist, walking away in a fight, exploring with the
   opponent parked 52 m away (arrow shows), C, look up, lock-on, Training, Watch, Esc pause / resume, Puck's action shot
   for you and not for the opponent: 0 console errors. Not checked: real pointer lock (headless), the gamepad.
-- NOT done: FX Studio 3D's "Game camera" preview still previews the archived modes (actcam.js `gameShot` / `cinePose`).
+- FX Studio 3D's "Game camera" preview runs the single-player camera (follow-up, same day: framing moved into
+  `actcam.js ACTCAM.soloFrame` / `pitchK` / `SOLO`, used by `camera.js` and the studio; the studio ports the orbit,
+  battle weight, comfort-zone assist and focus damping as `gcOrbit`, with the game's Settings defaults `SOLO_SET`).
+  Drag on the stage = the mouse, double-click / Behind = C; mode dropdown, Cinematic director and its crash zoom /
+  ultimate hero shot removed. `gameShot` / `cinePose` / `evPose` archived (`actcam_mode_shots.js.txt`). Checked headless:
+  the game camera unchanged (same test as above), the studio preview with Puck's attack_special (on, play, drag, assist
+  back to the 30 deg edge, Behind, off restores the free orbit): 0 console errors. Not checked: on Windows.
 - Picked by me (tell me if wrong): every number above (distance 4.8 m, shoulder 0.6 m, fov 56, pitch -25..+60 rest 12,
   battle 22 / 40 m, comfort zone 30 / 110 deg, assist delay 1.2 s, recenter 100 deg/s, battle turn 120 deg/s), the K.O.
   lean, dropping the heavy-hit crash zoom / launch / ultimate event shots.

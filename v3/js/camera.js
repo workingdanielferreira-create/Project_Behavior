@@ -31,7 +31,7 @@ const camPos=new THREE.Vector3(0,20,26),camLook=new THREE.Vector3(),camLookT=new
 const BASE_FOV=56;
 cam.fov=BASE_FOV;cam.updateProjectionMatrix();
 const camReduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-const CAM_DEG=Math.PI/180,CAM_PMIN=-25*CAM_DEG,CAM_PMAX=60*CAM_DEG,CAM_P0=12*CAM_DEG;   // pitch limits + rest pitch (rad)
+const CAM_DEG=Math.PI/180,CAM_PMIN=ACTCAM.SOLO.pmin,CAM_PMAX=ACTCAM.SOLO.pmax,CAM_P0=ACTCAM.SOLO.p0;   // pitch limits + rest pitch (rad)
 // orbit state: h = heading the camera looks along the ground (rad, sim / scene x-z angle), p = pitch (+ = looking down)
 const orb={h:null,p:CAM_P0,w:0,inAt:-1e9,fp:new THREE.Vector3(),fv:new THREE.Vector3(),fy:0,fyv:0,init:false,
   lx:0,ly:0,vx:0,vy:0,ko:null,koUntil:0,punch:0,shA:0,shT:0,shP:[rnd(0,TAU),rnd(0,TAU),rnd(0,TAU),rnd(0,TAU)],mx:0,my:0};
@@ -83,8 +83,7 @@ function camSees(p,l,fov,f,m){if(!f)return true;const P=bendP(p.clone()),L=bendP
   _kc.position.copy(P);_kc.up.set(0,1,0);_kc.lookAt(L);_kc.updateMatrixWorld();m=m||.85;
   for(const h of [.9,1.6]){const v=bendP(VA(f.x,f.y,f.z,h)).project(_kc);if(!(v.z<1)||Math.abs(v.x)>m||Math.abs(v.y)>m)return false;}
   return true;}
-// pitch -> distance factor and extra fov (Nesky: distance + fov follow the pitch together)
-function camPitchK(p){if(p<CAM_P0){const u=(CAM_P0-p)/(CAM_P0-CAM_PMIN);return [1-.45*u,10*u];}const u=(p-CAM_P0)/(CAM_PMAX-CAM_P0);return [1+.35*u,0];}
+// pitch -> distance factor and extra fov: actcam.js ACTCAM.pitchK (shared with FX Studio 3D)
 
 /* ---------------- the step ---------------- */
 function camStep(rdt,idle){sightFrame++;
@@ -144,17 +143,10 @@ function camStep(rdt,idle){sightFrame++;
     const off=Math.hypot(orb.fp.x-P.x,orb.fp.z-P.z);if(off>2.5){const k=2.5/off;orb.fp.x=P.x+(orb.fp.x-P.x)*k;orb.fp.z=P.z+(orb.fp.z-P.z)*k;}
     if(Math.abs(orb.fy-yT)>3){orb.fy=yT+Math.sign(orb.fy-yT)*3;}}
   // ---- the shot: look point, distance, pitch, shoulder
-  const fwd={x:Math.cos(orb.h),z:Math.sin(orb.h)},right={x:-fwd.z,z:fwd.x};
-  const [dk,fovUp]=camPitchK(orb.p),base=Math.max(1.5,settings.camDist)*dk;
-  const dist=base*(1+Math.max(0,settings.camBattlePct)/100*W)+W*Math.min(sep,25)*.18;
-  const look=new THREE.Vector3(orb.fp.x,orb.fy,orb.fp.z);
-  if(foe&&W>0){const F=VA(foe.x,foe.y,foe.z,1.1),lim=.45*dist;let ox=F.x-look.x,oy=(F.y-look.y)*.6,oz=F.z-look.z;const l=Math.hypot(ox,oy,oz),b=.3*W;
-    if(l*b>lim){const k=lim/(l*b);ox*=k;oy*=k;oz*=k;}look.x+=ox*b;look.y+=oy*b;look.z+=oz*b;}
-  if(orb.ko&&now<orb.koUntil&&orb.ko.on){const F=VA(orb.ko.x,orb.ko.y,orb.ko.z,.6),u=Math.min(1,(orb.koUntil-now)/.5)*.35;look.lerp(F,u);}
-  const sh=Math.max(0,settings.camShoulderM)*(1-.35*W);
-  const tgt=new THREE.Vector3(look.x-fwd.x*Math.cos(orb.p)*dist+right.x*sh,look.y+Math.sin(orb.p)*dist,look.z-fwd.z*Math.cos(orb.p)*dist+right.z*sh);
-  look.x+=right.x*sh*.6;look.z+=right.z*sh*.6;
-  if(tgt.y<foot.y+.4)tgt.y=foot.y+.4;
+  // (actcam.js ACTCAM.soloFrame: the same code FX Studio 3D's Game camera preview runs)
+  const ko=orb.ko&&now<orb.koUntil&&orb.ko.on?{at:VA(orb.ko.x,orb.ko.y,orb.ko.z,.6),u:Math.min(1,(orb.koUntil-now)/.5)*.35}:null;
+  const fr=ACTCAM.soloFrame({look:new THREE.Vector3(orb.fp.x,orb.fy,orb.fp.z),h:orb.h,p:orb.p,W,sep,foe:foe?VA(foe.x,foe.y,foe.z,1.1):null,ko,floorY:foot.y,set:settings});
+  const tgt=fr.p,look=fr.l;
   // sight lines (sightlines.js): swing / rise / pull in to a clear line past trees, pillars, landmarks
   const placed=sightAdjust(tgt,look,rdt,jumped);
   camPos.copy(placed);camLook.copy(look);cam.position.copy(placed);camLookT.copy(look);
@@ -163,7 +155,7 @@ function camStep(rdt,idle){sightFrame++;
   // punch-in on hits: eased in (no pop), then eases back
   orb.punch+=(camPunch-orb.punch)*(1-Math.exp(-16*rdt));if(orb.punch>1e-4)cam.position.lerp(camLookT,orb.punch);camPunch=Math.max(0,camPunch-rdt*.6);
   cam.up.set(0,1,0);cam.lookAt(camLookT);if(PLANET)planetCam(camLookT);
-  const fov=Math.max(40,Math.min(100,settings.camFov||BASE_FOV))+fovUp+W*2;
+  const fov=fr.fov;
   if(Math.abs(cam.fov-fov)>1e-3){cam.fov=fov;cam.updateProjectionMatrix();}
   if(aw>0)acamFinish(aw);
   camShakeApply(rdt);   // smooth view shake (no position jolts)
