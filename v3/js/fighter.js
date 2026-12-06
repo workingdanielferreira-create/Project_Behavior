@@ -40,7 +40,7 @@ function updFighter(f){
     if(a.def.lunge&&!a.def.move3d)while(a.li<a.def.lunge.length&&a.def.lunge[a.li][0]<=tms){const L=a.def.lunge[a.li++];const d=Math.hypot(e.x-f.x,e.y-f.y);const want=Math.min(L[1],Math.max(0,d-f.k.reach*.55));if(want>15){const ang=Math.atan2(e.y-f.y,e.x-f.x);f.snapCd=0;snapTo(f,f.x+Math.cos(ang)*want,f.y+Math.sin(ang)*want,false,true,a.def.vmode&&a.def.vmode!=='dash'&&e.z<=8?f.z:e.z);}}   // airdash.js: air attacks have no lunge (independent); a dash attack's lunge stays up unless the target is airborne too
     while(a.fi<a.def.fx.length&&a.def.fx[a.fi][0]<=tms){const F=a.def.fx[a.fi++];runFx(f,F[1],F[2]);if(!f.act)break;}
     if(f.act===a&&a.def.hits)while(a.hi<a.def.hits.length&&a.def.hits[a.hi][0]<=tms){const h=a.def.hits[a.hi++];if(training&&f.side===0&&h[3]>0)trainDummies().forEach(t=>hitResolve(f,t,h));else hitResolve(f,e,h);if(!f.act)break;}
-    if(f.act===a){if(clashHoldStep(f,a)){}else if(a.hold)holdStep(f,a);else if(htWindStep(f,a)){}else{a.t++;const hs=a.def.hop?hopStep(f,a):0;   // bladehop3d.js: 1 = the Blade hop chain runs (the action loops), 2 = it just ended
+    if(f.act===a){if(clashHoldStep(f,a)){}else if(a.hold)holdStep(f,a);else if(a.stance&&stanceStep(f,a)){}else if(htWindStep(f,a)){}else{a.t++;const hs=a.def.hop?hopStep(f,a):0;   // bladehop3d.js: 1 = the Blade hop chain runs (the action loops), 2 = it just ended
       if(hs===2)hopFinish(f,a);else if(a.t*TICK>=a.def.dur){if(hs===1)a.t=0;else endAct(f);}}}}   // hold.js: charge / loop / repeat
   // movement: drift & snap, intent-driven
   const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0;
@@ -54,19 +54,20 @@ function updFighter(f){
     if(!f.k.melee&&free&&Math.hypot(e.x-f.x,e.y-f.y)<130&&f.snapCd<=tick&&Math.random()<.2){const a=Math.atan2(f.y-e.y,f.x-e.x)+rnd(-.7,.7);snapTo(f,f.x+Math.cos(a)*360,f.y+Math.sin(a)*360,Math.random()<f.k.blink);}}
   if(f.act&&f.act.kind!=='ult'){drift*=.25;lv=1;}if(f.stun>0||f.gone>0||f.mv3)drift=0;
   // continuous movement at three speed levels (sprint.js; Daniel 2026-11-24: no more step-and-plant stop-start)
-  moveStep(f,drift>0?mx:0,drift>0?my:0,drift>0?drift*(f.spdMul||1):0,lv);
+  moveStep(f,drift>0?mx:0,drift>0?my:0,drift>0?drift*(f.spdMul||1)*(f.wDepth&&typeof planetWade==='function'?planetWade(f):1):0,lv);   // planet.js: wading slows walking
   stepSnap(f);
   updAltitude(f,e);
   // knockback slide (in the air it carries much further: fighters fly across the arena)
   f.x+=f.vx*DT;f.y+=f.vy*DT;const fr=Math.exp(-(f.z>25&&f.stun>0?GRAV.airFric:GRAV.groundFric)*DT);f.vx*=fr;f.vy*=fr;
   if(f.x<20||f.x>W-20){const sp=Math.abs(f.vx);f.x=clamp(f.x,20,W-20);if(sp>700&&f.stun>0){wallSplat(f);}f.vx*=-.3;}
   if(f.y<20||f.y>H-20){const sp=Math.abs(f.vy);f.y=clamp(f.y,20,H-20);if(sp>700&&f.stun>0){wallSplat(f);}f.vy*=-.3;}
+  if(f.held)ut3Held(f);   // ult3d.js: held by a tracked ultimate (pinned in the air, stunned)
   // facing
   if(!f.snap||f.act){const want=f.mv3&&(f.mv3.plan.face==='travel'||f.mv3.plan.face==='forward')&&f.mv3.dir!=null?f.mv3.dir:e.phantom?(mx||my?Math.atan2(my,mx):f.face):Math.atan2(e.y-f.y,e.x-f.x);let d=((want-f.face+Math.PI)%TAU+TAU)%TAU-Math.PI;f.face+=d*.35;}
   // attacks
   if(!handson&&!(f.side===0&&f.manualNoAttack))tryAttack(f,e,false);
   autoReact(f,e);
-  parryTick(f);}   // AI parry roll on incoming shots (parry.js)
+  parryTick(f);ppTick(f);}   // AI parry roll on incoming shots (parry.js)
 function groundSplat(f){SND.splat(f);impactEvent('splat',f.x,f.y,f.vx,f.vy,1);f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
 // Altitude. Ground fighters (everyone for now): jumps, double jumps and gravity (gravity.js groundAltitude).
 // Flight fighters (kit.flight): attack intents close the height gap to the target; neutral / reset spread out

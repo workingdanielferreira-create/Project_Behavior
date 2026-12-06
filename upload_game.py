@@ -71,6 +71,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # repo root, "*.ext" = a file pattern anywhere.
 EXTRA_EXCLUDES = [
     ".git/",
+    "_backups/",          # Rig Forge 3D / FX Studio 3D save backups (v3/js/fxsafe.js)
     "__pycache__/",
     "*.pyc",
     "*.pyo",

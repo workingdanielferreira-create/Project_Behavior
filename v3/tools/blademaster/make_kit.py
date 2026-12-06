@@ -5,6 +5,7 @@ damage, in the colour of the weapon held. No 2D frames (the 2D game is frozen).
 
     python v3/tools/blademaster/make_kit.py      (after gen_blademaster.py)
 FX Studio 3D can edit the result; re-running this overwrites it.
+    python v3/tools/blademaster/make_kit.py --only ultimate   writes only the ultimate into the live files (keeps the rest)
 """
 import json
 import os
@@ -64,8 +65,10 @@ def main():
                              "knockback": tn["knockback"], "kb_dir": "swing", "rehit_ms": 0, "rehit_stroke": True,
                              "hide_orig": False, "burst": "none", "burst_color": "", "burst_size_pct": 100}}
         order.append(a)
+    effects = specials(lens, meta, timing, AS, order)
+    ultimate(lens, meta, timing, AS, order)
     fx = {"format": "pb_fxkit", "version": 2, "tick_ms": 16, "character": "blademaster", "character_scale": 0.5,
-          "timing": timing, "action_settings": AS, "effects": [], "action_order": order,
+          "timing": timing, "action_settings": AS, "effects": effects, "action_order": order,
           "fight_rhythm": {"enabled": True, "preset": "custom", "role": "vanguard", "movement": "speed_only",
                            "string_min": 5, "string_max": 5, "gap_start_ms": 120, "gap_end_ms": 40,
                            "gap_jitter_pct": 20, "spacing_px": 50},
@@ -85,5 +88,155 @@ def main():
     print(json.dumps({a: (timing[a], AS.get(a, {}).get("swing3d", {}).get("start_frame"), AS.get(a, {}).get("swing3d", {}).get("color")) for a in order}, indent=0))
 
 
+def swing(wpn, start_s, end_s, damage, knockback, out=0.45, w=4.0, elev=0, **kw):
+    sw = {"on": True, "hand": "R", "start_frame": int(round(max(0.0, start_s) * 60)),
+          "end_frame": -1 if end_s is None else int(round(end_s * 60)),
+          "min_speed": 9.0, "along_pct": 100, "out_m": out, "side_m": 0, "lag_ms": 0,
+          "trail_ms": 230, "w_min_m": 0.35, "w_max_m": w, "spd_min": 6, "spd_max": 40,
+          "color": COL[wpn], "color_l": EDGE[wpn], "core_pct": 30, "alpha_pct": 75,
+          "shade_pct": 50, "glow": True, "hits": True, "damage": damage,
+          "knockback": knockback, "kb_dir": "swing", "kb_elev_deg": elev, "kb_angle_deg": 0, "rehit_ms": 0,
+          "rehit_stroke": False, "hide_orig": False, "burst": "none", "burst_color": "", "burst_size_pct": 100}
+    sw.update(kw)
+    return sw
+
+
+# attack_special "Arsenal Answer" (Daniel 2026-12-05): K plays the version of the weapon in hand (stance.js by_weapon):
+# katana = a guard held while K is held (stance3d, a perfect parry) -> attack_special_counter on a parried hit;
+# nodachi = the launcher (the cut throws the target up, the body rises with it: pb_body.rise = jump chase);
+# greatsword = a spin sweep throwing a ground crescent that drags whoever it hits (effect carry) and drops them.
+SPECIAL_CD = 2600
+
+
+def specials(lens, meta, timing, AS, order):
+    hits = meta["hits"]
+    for a in ("attack_special", "attack_special_counter", "attack_special_nodachi", "attack_special_greatsword"):
+        timing[a] = {"frame_ms": round(FM, 3), "frames": int(round(lens[a] * 60))}
+        order.append(a)
+    base = {"logic": "any", "conditions": [], "movement": "stand", "attack_px": 40}
+    AS["attack_special"] = dict(base, cooldown_ms=SPECIAL_CD, uninterruptible_ms=0, chain_cancel_pct=100,
+                                by_weapon={"nodachi": "attack_special_nodachi", "greatsword": "attack_special_greatsword"},
+                                stance3d={"on": True, "at_s": -1, "max_ms": 1500, "min_ms": 250,
+                                          "counter": "attack_special_counter", "counter_px": 280, "lunge_px": 200,
+                                          "ai_px": 330})
+    h = hits["attack_special_counter"][0]                 # the passing cut; the flourish after the zanshin deals nothing
+    AS["attack_special_counter"] = dict(base, cooldown_ms=0, uninterruptible_ms=int(round((h + 0.45) * 1000)),
+                                        chain_cancel_pct=55,
+                                        swing3d=swing("katana", h - 0.12, h + 0.25, 64, 14, out=0.35, w=3.6))
+    h = hits["attack_special_nodachi"][0]
+    AS["attack_special_nodachi"] = dict(base, cooldown_ms=SPECIAL_CD, uninterruptible_ms=int(round(lens["attack_special_nodachi"] * 1000)),
+                                        chain_cancel_pct=100,
+                                        swing3d=swing("nodachi", h - 0.14, h + 0.18, 34, 15, out=0.55, w=4.2, elev=62))
+    h = hits["attack_special_greatsword"][0]
+    AS["attack_special_greatsword"] = dict(base, cooldown_ms=SPECIAL_CD, uninterruptible_ms=int(round((h + 0.35) * 1000)),
+                                           chain_cancel_pct=70,
+                                           swing3d=swing("greatsword", h - 0.12, h + 0.2, 30, 4, out=0.45, w=5.0))
+    return [wave(int(round((h + 0.02) * 60)))]
+
+
+# ultimate (Daniel 2026-12-05, previz D): the clip is in place, its movement + beats are pb_body.track3d.ultimate
+# (gen_blademaster.py ult_clip), played by v3/js/ult3d.js; the cuts are one swing3d with a phase per beat in the
+# colour of the weapon (fx3d.js swing3d.phases). Needs the target within track3d.range_m (14 m), a full meter.
+def ultimate(lens, meta, timing, AS, order):
+    a = "ultimate"
+    tr = meta["track3d"][a]
+    timing[a] = {"frame_ms": round(FM, 3), "frames": int(round(lens[a] * 60))}
+    order.append(a)
+    sw = swing("katana", 0.0, None, 0, 0, out=0.45, w=4.2, rehit_stroke=False, hits=False)   # draws only: ult3d.js lands the beats
+    sw["phases"] = [{"start_frame": int(round(p["t0"] * 60)), "end_frame": int(round(p["t1"] * 60)),
+                     "color": COL[p["weapon"]], "color_l": EDGE[p["weapon"]], "damage": p["damage"],
+                     "knockback": p["knockback"], "kb_elev_deg": p["elev"],
+                     "w_max_m": {"katana": 3.6, "nodachi": 4.4, "greatsword": 5.4}[p["weapon"]],
+                     "trail_ms": 380} for p in tr["phases"]]   # the cut outlives the blade (STYLE.md lesson 3)
+    # AI: fires when the meter is full and the target is within range (2D px: 28 = 1.8 m, so 14 m = 218)
+    near = int(round(tr.get("range_m", 14) / 1.8 * 28))
+    AS[a] = {"logic": "any", "cooldown_ms": 0, "conditions": [{"type": "target_within", "px": near, "not": False}],
+             "movement": "stand", "attack_px": 40,
+             "uninterruptible_ms": int(round(lens[a] * 1000)), "chain_cancel_pct": 100,
+             "trigger_dist": {"enabled": True, "min_m": 0, "max_m": tr.get("range_m", 14)},
+             "swing3d": sw, "track3d": tr}
+    sw["copies"] = ult_copies(tr["phases"])
+
+
+# the ultimate's slash copies (Daniel 2026-12-06: "swing slashes + copies"): each beat gets its own copies on its own
+# frames (copy own_frames, fx3d.js), look only (ult3d.js lands the beats). Flash = two after-cuts crossing on the target
+# (an X opening a beat after the flash), knock-up = a layered echo up the rising cut, the four air passes = a storm of
+# three cuts crossing on the held target at new angles, dive = a bigger streak down the cut + mirrored motion lines.
+def ult_copies(phases):
+    fr = lambda i: (int(round(phases[i]["t0"] * 60)), int(round(phases[i]["t1"] * 60)))
+    base = {"on": True, "hits": "off", "glow": "same", "alpha_pct": -1, "depth_m": -1, "line_pct": -1, "color": "",
+            "x_m": 0, "y_m": 0, "z_m": 0, "size_pct": 100, "sx_pct": 100, "sy_pct": 100, "sz_pct": 100,
+            "width_pct": 100, "length_pct": 100, "yaw_deg": 0, "pitch_deg": 0, "roll_deg": 0, "delay_ms": 0,
+            "damage": 0, "knockback": 0, "own_frames": True}
+    cp = lambda f, **kw: dict(base, start_frame=f[0], end_frame=f[1], **kw)
+    flash, knock, passes, dive = fr(0), fr(1), (fr(2)[0], fr(len(phases) - 2)[1]), fr(len(phases) - 1)
+    return [
+        cp(flash, **{"from": "target", "z_m": -1, "size_pct": 130, "roll_deg": 40, "delay_ms": 60, "width_pct": 80, "length_pct": 130, "style": "streak"}),
+        cp(flash, **{"from": "target", "z_m": -1, "size_pct": 130, "roll_deg": -40, "delay_ms": 110, "width_pct": 80, "length_pct": 130, "style": "streak"}),
+        cp(knock, **{"from": "slash", "x_m": 0.3, "size_pct": 125, "delay_ms": 40, "alpha_pct": 70, "style": "layered"}),
+        cp(passes, **{"from": "target", "z_m": -1, "size_pct": 120, "roll_deg": 55, "yaw_deg": 30, "delay_ms": 45, "width_pct": 70, "style": "angular"}),
+        cp(passes, **{"from": "target", "z_m": -1, "size_pct": 145, "roll_deg": -55, "yaw_deg": -30, "delay_ms": 90, "width_pct": 70, "style": "strands"}),
+        cp(passes, **{"from": "target", "y_m": 0.4, "z_m": -1, "size_pct": 90, "roll_deg": 90, "delay_ms": 130, "width_pct": 60, "style": "smear"}),
+        cp(dive, **{"from": "slash", "size_pct": 160, "width_pct": 150, "length_pct": 140, "style": "streak"}),
+        cp(dive, **{"from": "fighter", "sx_pct": -100, "delay_ms": 30, "alpha_pct": 70, "style": "wake"}),
+    ]
+
+
+def merge_only(names):
+    """--only a,b: write just these actions' settings + timing into the LIVE fxkit / character.json (everything else,
+    e.g. Daniel's FX Studio 3D / Rig Forge 3D edits, is kept). Only the ultimate is supported for now."""
+    j, b = r.read_glb(os.path.join(D, "blademaster.glb"))
+    meta = j["scenes"][0]["extras"]["pb_body"]
+    lens = {an["name"]: max(float(r.acc_array(j, b, s["input"])[-1, 0]) for s in an["samplers"]) for an in j["animations"]}
+    timing, AS, order = {}, {}, []
+    for a in names:
+        if a != "ultimate":
+            raise SystemExit("--only: unsupported action " + a)
+        ultimate(lens, meta, timing, AS, order)
+    fp, cp_ = os.path.join(D, "blademaster.fxkit.json"), os.path.join(D, "character.json")
+    fx, ch = json.load(open(fp, encoding="utf-8")), json.load(open(cp_, encoding="utf-8"))
+    for a in names:
+        fx["timing"][a] = timing[a]
+        fx["action_settings"][a] = AS[a]
+        if a not in fx["action_order"]:
+            fx["action_order"].append(a)
+        ch["actions"][a] = {"trigger": "in_range", "duration_ms": round(timing[a]["frames"] * timing[a]["frame_ms"]),
+                            "frame_ms": timing[a]["frame_ms"], "frames": []}
+    for path, obj in ((fp, fx), (cp_, ch)):
+        nl = open(path, "rb").read().endswith(b"\n")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(obj, f, indent=1)
+            f.write("\n" if nl else "")
+    print("merged", names)
+
+
+def wave(start_frame):
+    """the greatsword's drag wave: a ground crescent (crescent_drag, fin on the floor) thrown down the target line;
+    carry = whoever it hits rides its front until it fades or 8 m, then is dropped (fxlive.js carry)."""
+    return {"prim": "technique", "name": "Drag wave", "tag": "slash", "anchor": "figure", "blend": "additive",
+            "flip": {"enabled": True, "facing": 1}, "follow_dir": True,
+            "battle": {"deals_damage": True, "damage": 16, "pierce": True, "rehit_ticks": 0, "knockback": 2,
+                       "blockable": True, "deflectable": False, "armed": 1},
+            "motion": {"kind": "travel", "aim": "target", "speed": 3.2, "angle_deg": 0, "aim_offset_deg": 0, "turn_deg": 0},
+            "color": {"mode": "gradient", "lut_index": 128, "lut_index2": 128, "lut_offset": 0, "flow_speed": 0.008,
+                      "c1": COL["greatsword"], "c2": "#ff5a00", "start_fraction": 0},
+            "params": {"style": "crescent_drag", "radius": 50, "thickness": 16, "hold_ticks": 46, "span": 10,
+                       "swing_ticks": 8, "moons": 1, "ground_px": 30, "density": 0.6, "length": 300, "rotation_deg": 0,
+                       "aura_burst": True, "aura_debris": True, "aura_surges": True, "aura_cracks": True, "aura_part": "all",
+                       "kb_dir": "aim", "kb_angle_deg": 0, "hitstop": True, "hitstop_ticks": 4, "fx_motion": "ink",
+                       "motion_smear": True, "motion_arcs": True, "fx_impact": "ink", "fx_env": "ink",
+                       "shake": True, "shake_px": 8, "shake_ticks": 8},
+            "carry": {"on": True, "max_m": 8, "front_m": 0.55, "drop_ms": 700, "slam_dmg": 20},
+            "id": "BmDragWave1", "action": "attack_special_greatsword", "enabled": True,
+            "start_frame": start_frame, "end_frame": -1, "life_ticks": 0, "continuous": False, "always_on": False,
+            "char_every_ms": 0, "offset": [26, 0], "layer": "front",
+            "emit": {"every_ticks": 0, "count": 1, "fan_deg": 0}, "cycles": {"enabled": False, "count": 0},
+            "intercept": {"enabled": False}, "escort": {"enabled": False, "ms": 6000, "solo_contact_pct": 50},
+            "follow_each": False, "keys": []}
+
+
 if __name__ == "__main__":
-    main()
+    if "--only" in sys.argv:
+        merge_only(sys.argv[sys.argv.index("--only") + 1].split(","))
+    else:
+        main()

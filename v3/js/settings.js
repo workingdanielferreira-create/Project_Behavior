@@ -7,14 +7,26 @@ const SETTINGS_KEY='pb3.settings.v1';
 const DEFAULT_SETTINGS={
   level:'handson',            // watch | commander | handson (Hands-on = the core game, Daniel 2026-12-03)
   pace:100,                   // game speed %, 25..100
-  cam:'shoulder',             // shoulder | dynamic | wide | cinematic
-  // steady camera (camera.js, Daniel 2026-12-04: "too rocky ... difficult to keep track of your character")
-  camKeepOn:true,             // keep your fighter in frame: out of the safe zone -> glide back to the steady over-the-shoulder shot
-  camSafePct:80,              // safe zone, % of the half screen your fighter must stay inside
+  // camera (camera.js, Daniel 2026-12-06: one single-player camera; the old modes are archived in archive/camera_modes_2026-12-06)
+  camDist:4.8,                // m behind your fighter at the rest pitch (exploring)
+  camShoulderM:.6,            // m to the right (over the shoulder)
+  camFov:56,                  // field of view (deg)
+  camBattlePct:35,            // % farther in a fight (pulled back = you see incoming attacks)
   camSmoothMs:160,            // follow smoothing (critically damped), ms
-  camTurnDps:150,             // the most the shot's heading turns per second (fighters circling / passing through)
+  camJumpDeadM:1.2,           // m of height a jump may reach before the camera follows it up
+  camAuto:true,               // assist: drift behind your movement / keep the opponent ahead, once you leave the camera alone
+  camAutoDelayS:1.2,          // s after your last camera input before the assist turns it
+  camAutoDps:100,             // deg/s, the most the assist swings round behind your movement
+  camTurnDps:120,             // deg/s, the most the assist turns to keep the opponent ahead in a fight
+  camOffscreen:true,          // arrows on the screen edge toward an opponent out of view
+  camMoments:true,            // action camera shots (FX Studio 3D "Camera shot") for your fighter's moves
+  camSlowmo:true,             // ... with their slow-mo
+  camBars:true,               // ... with their letterbox bars
+  mouseLook:true,             // the mouse turns the camera (the cursor is captured while you fight)
+  mouseSens:100,              // mouse camera speed %
+  mouseInvertY:false,         // mouse up / down inverted
   shakePct:35,                // smooth view shake strength %
-  // sight lines (cinecam.js, every camera mode, planet): move round obstacles, then fade, X-ray what is still hidden
+  // sight lines (sightlines.js, planet): move round obstacles, then fade, X-ray what is still hidden
   sightMove:true,             // swing / rise / pull in to a clear line
   sightMaxDeg:50,             // largest swing off the shot (deg)
   sightRaise:4,               // largest rise (m)
@@ -22,54 +34,13 @@ const DEFAULT_SETTINGS={
   sightFadePct:20,            // % of a blocking object left drawn
   xrayOn:true,                // hidden fighters as team-coloured silhouettes
   xrayPct:55,                 // silhouette strength %
-  // cinematic camera (cinecam.js)
-  cineShotMin:3.5,            // s, shortest base shot
-  cineShotMax:7,            // s, longest base shot
-  cineCutPct:20,              // % of shot changes that are hard cuts (else a glide)
-  cineWeight:45,              // spring stiffness 0..100 (heavy .. snappy)
-  cineDamp:100,               // damping ratio % (below 100 = a little overshoot)
-  cineLeadMs:250,             // look ahead along the fighters' movement
-  cineFrame:100,              // composed framing (lead room) strength %
-  cineDutch:9,                // max dutch tilt (deg)
-  cineEvents:true,            // event shots (ultimate / launch / K.O.)
-  cineCrash:12,               // crash zoom on heavy hits, % narrower
-  cineBreakOn:true,           // destruction shots
-  cineBreakMinM:3,            // least height of a broken piece (m)
-  cineBreakS:1.2,             // break shot length (s)
-  cineBreakSlowMs:450,        // slow-mo during it (ms of sim slowmo)
-  cineBreakCdS:4,             // cooldown between two break shots (s)
   labels:false,               // rhythm intent above each fighter (dev overlay, off by default 2026-12-03)
   feel:false,                 // live numbers vs the 2D duel (dev overlay, off by default 2026-12-03)
   quality:'high',             // low | medium | high (render resolution)
   aiParry:true,               // AI fighters parry by chance (parry.js)
-  // knockback tracking shot (camera.js, over the shoulder + dynamic)
-  trackOn:true,               // on / off
-  trackMinPx:500,             // a single hit must carry the fighter at least this far (px)
-  trackDist:4.5,              // metres behind the flying fighter
-  trackHeight:1.4,            // metres above it
-  trackGolden:true,           // frame the flying fighter on the golden-ratio top-right crossing
-  trackSide:'right',          // 3/4 view on the right / left of the flight line
-  trackAngle:45,              // 3/4 view: degrees off straight behind the flight line (0 = behind = full face of a fighter flying backwards)
-  trackLeadMs:250,            // start the glide back this long before the knockback is predicted to end
-  trackZoom:25,               // % narrower view while tracking (zoom in)
-  trackInMs:600,              // the one-move swoop in
-  trackOutMs:750,             // the glide back
-  trackMaxS:2.5,              // longest track (s)
-  trackCdS:4,                 // cooldown between two tracking shots (s)
-  // sky shot (camera.js, Daniel 2026-11-28): one fighter high + far -> over its shoulder looking down at the other
-  skyOn:true,                 // on / off
-  skyGapM:6,                  // starts when the height gap is at least this (m; one body = 1.8 m)
-  skyDistM:10,                // ... and the two are at least this far apart (m)
-  skyEndPct:75,               // ends once the gap or distance drops under this % of its start value ...
-  skyEndMs:350,               // ... for this long (ms)
-  skyBack:4,                  // metres behind the high fighter
-  skyShoulder:1.3,            // metres to its side
-  skySide:'right',            // over the right / left shoulder
-  skyUp:1.1,                  // metres above its chest
-  skyZoom:10,                 // % narrower view
-  skyPull:6,                  // metres the camera pulls away mid-swing on the way in
-  skyInMs:1400,               // the gradual pull away + orbit round to behind the high fighter
-  skyOutMs:900,               // the glide back
+  // phase parry for normals / specials (parryphase.js, Daniel 2026-12-06)
+  ppOn:true,ppIconOn:true,ppIconPct:100,ppFarM:20,ppRedMs:1000,ppMeleeM:10,ppHoldOwnPct:10,ppTimedTgtPct:20,ppBeamOwnPct:10,ppBlockPct:60,
+  ppCounterStagMs:500,ppMeleeStagMs:350,aiHoldPct:15,aiTimedPct:8,
   // knockback combos + lock-on (combo.js, Daniel 2026-11-26)
   comboOn:true,               // a fighter still stunned by a hit can be hit again: each hit redirects its flight
   comboChase:false,           // auto chase: a melee attacker snaps after the fighter it knocked back (off = snap yourself)
@@ -79,7 +50,6 @@ const DEFAULT_SETTINGS={
   comboBreakMs:400,           // break free: invulnerable until the stun ends + this
   comboReachPct:60,           // melee reach on a juggled target, % more
   comboLift:350,              // air juggle: upward speed each combo hit gives an airborne target (px/s, decays)
-  lockTrack:false,            // locked on: the knockback tracking shot may still take the camera
   lockHomePx:900,             // locked on: attack keys snap in to the target from up to this far
   dashPx:300,                 // Space dash length (input.js), 2D sim px (88 = one body)
   holdMs:250,                 // hold attacks (hold.js): an attack key still down this long plays its hold action
@@ -140,6 +110,7 @@ const DEFAULT_SETTINGS={
   chainDmgPct:100,            // chain strikes' damage % (on top of the dazed bonus)
   chainStrikeMaxMs:2500,      // a partner leaves after this at the latest
   chainAiReactMs:450,         // AI pick delay
+  groundCheck:false,          // groundsense.js: show each fighter's ground state (ring + line) and log standing on nothing (Daniel 2026-12-05)
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']],
   teamPresets:[]              // character select: saved teams [{name, teams}] (menus.js)
 };
@@ -149,10 +120,10 @@ function loadSettings(){
     for(const k in out)if(s[k]!==undefined&&typeof s[k]===typeof out[k])out[k]=s[k];
     // once (Daniel 2026-12-03, Hands-on is the core): saved settings move to Hands-on with the dev overlays off; later choices stay
     if(!s.handsOnCore&&Object.keys(s).length){if(out.level==='commander')out.level='handson';out.labels=false;out.feel=false;}
-    // once (Daniel 2026-12-04, steady camera): saved camera settings move to the calmer values; later choices stay
-    if(!s.steadyCam&&Object.keys(s).length){out.cineShotMin=Math.max(out.cineShotMin,3.5);out.cineShotMax=Math.max(out.cineShotMax,7);out.cineCutPct=Math.min(out.cineCutPct,20);
-      out.cineDamp=Math.max(out.cineDamp,100);out.cineCrash=Math.min(out.cineCrash,12);out.trackInMs=Math.max(out.trackInMs,600);out.trackOutMs=Math.max(out.trackOutMs,750);out.skyOutMs=Math.max(out.skyOutMs,900);}}catch(e){}
-  out.handsOnCore=true;out.steadyCam=true;
+    // once (Daniel 2026-12-06, single-player camera): the fight turn limit moves to the calmer 120 deg/s; later choices stay
+    if(!s.soloCam&&Object.keys(s).length)out.camTurnDps=Math.min(out.camTurnDps,120);
+  }catch(e){}
+  out.handsOnCore=true;out.soloCam=true;
   return out;}
 const settings=loadSettings();
 function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch(e){}}

@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 import gen_blademaster as gb, keyreduce as kr, retarget2d as r
 res = gb.build()
 rig, (bj, bb) = res["rig"], res["body"]
-acts = sys.argv[1].split(",") if len(sys.argv) > 1 else res["order"]
+acts = sys.argv[1].split(",") if len(sys.argv) > 1 else list(dict.fromkeys(x[5] for x in gb.STRINGS["normal"]["segments"]))   # default: the normal string
 times, poses, swaps, hits, bounds = [], [], [], [], []
 t0 = 0.0
 for a in acts:

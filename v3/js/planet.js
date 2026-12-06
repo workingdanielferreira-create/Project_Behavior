@@ -24,28 +24,32 @@ const bendP=v=>PLANET?World3D.bendV(v):v;          // a flat scene point -> wher
 const terrM=(x,z)=>PLANET&&world&&world.terrOn?world.hFlat(x,z):0;   // scene units -> ground height (m)
 const terrPx=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y))/K:0;   // sim px -> ground height (px)
 terrHook=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y)):0;
+// dug depth (m) of a crater / trench at a flat scene spot (x, z) (world3d.js holeAt; groundsense.js)
+const planetHole=(x,z)=>PLANET&&world?world.holeAt(x,z):0;
 // the inverse: a drawn (bent) point -> the flat scene point that bends onto it (camera framing in drawn space)
 function unbendP(q){const B=World3D.BEND;if(!PLANET||!(B.w>0))return q.clone();const R=B.w,cx=q.x-B.x,cy=q.y+R,cz=q.z-B.z,r=Math.hypot(cx,cy,cz)||1e-6;
   const th=Math.acos(Math.max(-1,Math.min(1,cy/r))),h=Math.hypot(cx,cz);
   return h<1e-6?new THREE.Vector3(B.x,r-R,B.z):new THREE.Vector3(B.x+cx/h*th*R,r-R,B.z+cz/h*th*R);}
 function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='function')sightClear();if(world)world.dispose();
   world=new World3D.World(scene,WORLD_CFG,seed?{seed}:{});world.setAnchor(ax||0,az||0,true);
-  world.onBreak=(it,dir)=>{if(typeof camBreak==='function')camBreak(it);
+  world.onBreak=(it,dir)=>{if(typeof camBreak==='function')camBreak(it);   // a camera hook (the destruction shot is archived: archive/camera_modes_2026-12-06)
     const a=world.flatOf(it.u);let dx=0,dy=0;if(dir){const b=world.flatOf(it.u.clone().addScaledVector(dir,.02).normalize());dx=b.x-a.x;dy=b.z-a.z;}
-    impactEvent('break',a.x/K+W/2,a.z/K+H/2,dx,dy,it.kind==='pillar'?1.2:.8);};   // impactlive.js   // cinecam.js: destruction shot
+    impactEvent('break',a.x/K+W/2,a.z/K+H/2,dx,dy,it.kind==='pillar'?1.2:.8);};   // impactlive.js
   scene.background=new THREE.Color(world.pal.sky[1]);const fr=world.fogRange();
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
-  if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f)f.tgP=null;}));}   // new ground: walk from here
+  if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));}   // new ground: walk from here
 let planetFog=null;
-// the spot the globe keeps on top (Daniel 2026-11-24): the knockback tracking shot's fighter while the camera rides with
-// it (camera.js track), else the midpoint of the two on-field fighters measured the SHORT way round the planet.
+// the spot the globe keeps on top (Daniel 2026-11-24): the midpoint of the two on-field fighters measured the SHORT way
+// round the planet. Single-player camera (Daniel 2026-12-06): the farther apart they are, the more it stays on YOUR
+// fighter (midpoint up to 22 m apart, your fighter from 40 m), so exploring away from the fight keeps you on top.
 const planetCirc=()=>2*Math.PI*world.R/K;   // once round the planet, sim px
-function planetAnchor(){if(typeof track!=='undefined'&&track.f&&track.f.on&&(track.ph===1||track.ph===2))return [track.f.x,track.f.y,true];
+function planetAnchor(){
   const [a,b]=onField();if(!a)return null;
   if(!b||b.phantom||b.ko||!b.on)return [a.x,a.y];
   let dx=b.x-a.x,dy=b.y-a.y;const d=Math.hypot(dx,dy),C=planetCirc();if(d>C/2){dx-=dx/d*C;dy-=dy/d*C;}
-  return [a.x+dx/2,a.y+dy/2];}
+  const m=Math.hypot(dx,dy)*K,t=m<=22?.5:m>=40?0:.5*(40-m)/18;
+  return [a.x+dx*t,a.y+dy*t];}
 function planetFrame(rdt,idle){if(!PLANET||!world)return;
   const c=planetAnchor();if(c&&!idle)world.setAnchor(pX(c[0]),pZ(c[1]),false,rdt*(c[2]?3:1));   // tighter while tracking
   // seen from orbit (title) the haze would hide the planet: push it out there
@@ -64,7 +68,7 @@ function planetCam(look){
     camTerrLift+=(need-camTerrLift)*(need>camTerrLift?.25:.06);c.y+=Math.max(camTerrLift,terrM(c.x,c.z)+1.6-c.y);}
   else camTerrLift=0;
   const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);}
-/* Sight lines (cinecam.js, Daniel 2026-11-26): the standing items near the fight as the camera sees them, in DRAWN
+/* Sight lines (sightlines.js, Daniel 2026-11-26): the standing items near the fight as the camera sees them, in DRAWN
    (bent) space: base B, up n, side axes e1 / e2, sight shapes (upright cylinders, item.sight, x the regrow scale).
    Cached per frame. */
 let planetSightC=null;
@@ -124,7 +128,44 @@ function terrBlock(f,P,dx,dy,rise){const T=WORLD_CFG.terrain,e=6;
   f.tgP={x:f.x,y:f.y,h:terrPx(f.x,f.y)};if(f.z<0)f.z=0;
   // the AI hops up a ledge it can reach (not your own fighter, not while stunned)
   if(f.stun<=0&&!f.ko&&typeof playerDriven==='function'&&!playerDriven(f)&&typeof jumpPress==='function'&&tick>=(f.jumpCd||0)&&rise<=(JUMP.h1+JUMP.h2)*.9){if(jumpPress(f))f.jumpCd=tick+ms2t(450);}}
-function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for(const f of allFighters())planetTerrain(f);const L=nearSolids();
+/* Water (World Studio 3D "Water", Daniel 2026-12-06; world3d.js _planWater). Lakes in some valleys / a sea. Every tick each
+   fighter's feet (ground under it + f.z) are checked against the water there:
+   - crossing into it = an ENTRY at its 3D speed (moving + knockback + falling; the fall speed of the tick before, as the
+     landing tick has already zeroed it): slower than splash_speed ripples out from it, faster splashes away from it and
+     throws water out of that lake (its hidden hold, world3d.js waterHit);
+   - moving in it = a ripple wake every wake_ms (a spray every 120 ms when faster than splash_speed: that drains too);
+   - wading slows walking (planetWade, fighter.js) by depth; landing in water deeper than 0.4 m is no GROUND SPLAT
+     (planetWaterDepth, gravity.js).
+   Shots (planetShot) and travelling FX / beam heads (planetFx) that skim or dive into it ripple / splash it the same way.
+   An 'empty' result (the whole lake thrown out) gets a callout + shake. */
+function waterAt(x,y){return PLANET&&world&&world.waterOn?world.waterFlat(pX(x),pZ(y)):null;}
+// depth of water over fighter f's feet if it stood at height z (px over the ground); 0 = dry
+function planetWaterDepth(f,z){const w=waterAt(f.x,f.y);return w?Math.max(0,w.level-(w.ground+Math.max(0,z==null?f.z:z)*K)):0;}
+function planetWade(f){if(!f.wDepth)return 1;const Wt=WORLD_CFG.water;return 1-Math.min(.95,Wt.wade_slow_pct/100)*Math.min(1,f.wDepth/Math.max(.05,Wt.wade_depth_m));}
+function waterResult(r,x,y){if(r!=='empty')return;shake=Math.max(shake,.6);fx_dust(x,y,6);
+  if(typeof callout==='function')callout('WATER BLOWN OUT','','#9fe0ff',.5,true);}
+function planetWater(){const Wt=WORLD_CFG.water;
+  for(const f of allFighters()){const w=waterAt(f.x,f.y),dep=w?w.level-(w.ground+Math.max(0,f.z)*K):0,inW=dep>.02;f.wDepth=inW?dep:0;
+    const hx=(f.mvx||0)+(f.vx||0),hy=(f.mvy||0)+(f.vy||0),hs=Math.hypot(hx,hy);
+    if(inW){const dir=hs>1?world.tangentAt(w.u,hx,hy):null;
+      if(!f.wIn){const fall=Math.max(0,-Math.min(f.vz||0,f.wVz||0)),s=Math.hypot(hs,fall);
+        waterResult(world.waterHit(w.b,w.u,dir,s,{down:s>1?fall/s:1}),f.x,f.y);f.wT=tick;}
+      else if(hs>40&&tick-(f.wT||0)>=ms2t(hs>=Wt.splash_speed?120:Wt.wake_ms)){waterResult(world.waterHit(w.b,w.u,dir,hs,{wake:true,down:0}),f.x,f.y);f.wT=tick;}}
+    f.wIn=inW;f.wVz=f.vz;}}
+function waterShot(s){if(!WORLD_CFG.water.shots)return;const w=waterAt(s.x,s.y);if(!w){s.wIn=false;return;}
+  const dep=w.level-(w.ground+(s.z||0)*K+1.1),sp=Math.hypot(s.vx||0,s.vy||0),dir=sp>1?world.tangentAt(w.u,s.vx,s.vy):null;
+  if(dep>0){if(!s.wIn){waterResult(world.waterHit(w.b,w.u,dir,Math.hypot(sp,Math.max(0,-(s.vz||0))),{size:.5,down:.4}),s.x,s.y);s.wT=tick;}
+    else if(tick-(s.wT||0)>=4){world.waterHit(w.b,w.u,dir,sp,{size:.4,wake:true,down:0});s.wT=tick;}s.wIn=true;}
+  else{s.wIn=false;if(dep>-.45&&tick-(s.wT||0)>=5){world.ripple(w.b,w.u,.05*WORLD_CFG.water.ripple_size_pct/100,.8,2.6,1.4,0);s.wT=tick;}}}   // skims over it: a wake
+function waterFx(e,I){if(!WORLD_CFG.water.shots)return;const G=e.H,w=world.waterFlat(G.x,G.z);if(!w){I._wIn=false;return;}
+  const dep=w.level-(w.ground+G.y),P=I._wPrev,sp=P?Math.hypot(G.x-P.x,G.z-P.z)/DT/K:0,sz=Math.max(.4,Math.min(2.5,(e.r||.3)*2.2));
+  if(dep<-.5){I._wIn=false;return;}
+  const dir=P&&sp>1?world.tangentAt(w.u,G.x-P.x,G.z-P.z):null;
+  if(dep>0&&!I._wIn){I._wIn=true;I._wWT=tick;waterResult(world.waterHit(w.b,w.u,dir,sp,{size:sz,down:.3}),G.x/K+W/2,G.z/K+H/2);return;}
+  if(tick-(I._wWT||0)<4)return;I._wWT=tick;I._wIn=dep>0;
+  if(dep>0)world.waterHit(w.b,w.u,dir,sp,{size:sz*.7,wake:true,down:0});
+  else world.ripple(w.b,w.u,.06*sz*WORLD_CFG.water.ripple_size_pct/100,1,3,1.5,0);}   // a low skim
+function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for(const f of allFighters())planetTerrain(f);if(world.waterOn)planetWater();const L=nearSolids();
   for(const f of allFighters()){
     for(const s of L){if(f.z>s.h)continue;const dx=f.x-s.x,dy=f.y-s.y,d=Math.hypot(dx,dy)||.001,rr=s.r+BODY_R;if(d>=rr)continue;
       const nx=dx/d,ny=dy/d,sp=Math.hypot(f.vx,f.vy),into=-(f.vx*nx+f.vy*ny);const C=cfgOf(s.it);
@@ -140,7 +181,7 @@ function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for
       if(!L||tick-L.t>8){const b=sp*5*DT;L={x:f.x-f.vx/sp*b,y:f.y-f.vy/sp*b,w:.45+Math.min(.5,sp/6000),ch:null};impactEvent('slide',f.x,f.y,f.vx,f.vy,Math.min(1.6,sp/2200));}   // a new slide (+ impactlive.js)
       L.ch=digChain(L.ch,pX(L.x),pZ(L.y),pX(f.x),pZ(f.y),L.w,{});f.trL={x:f.x,y:f.y,t:tick,w:L.w,ch:L.ch};}}}
 // a shot this tick: true = blocked (the shot dies)
-function planetShot(s){if(!PLANET||!world)return false;
+function planetShot(s){if(!PLANET||!world)return false;if(world.waterOn)waterShot(s);
   if(world.terrOn){const h=terrPx(s.x,s.y);
     if(s.tgA==null){s.tgA=s.z+h;s.tgP=[s.x,s.y,h];}
     else{s.tgA+=(s.vz||0)*DT;const P=s.tgP,d=Math.hypot(s.x-P[0],s.y-P[1]);s.z=s.tgA-h;   // keeps its true height (stepShots' floor clamp ignored)
@@ -177,6 +218,7 @@ function planetFx(list){if(!PLANET||!world||!list||!list.length)return;const C=W
   const rel=p=>{if(!p||!world.terrOn)return p;const q=p.clone();q.y-=terrM(p.x,p.z);return q;};   // height over the ground under it
   for(const e0 of list){const I=e0.inst,e=world.terrOn?Object.assign({},e0,{H:rel(e0.H),T:rel(e0.T)}):e0;
     if(C.props&&e.moving&&e.dmg>0&&e.dmg>=C.props_min_damage)fxProps(e,I);
+    if(world.waterOn&&(e.moving||e.prim==='beam'))waterFx(e,I);
     if(e.prim==='beam'){if(C.beam_trench&&e.dmg>=C.beam_min_damage)fxFurrow(e,I,C.beam_low_m,Math.max(.25,Math.min(2.5,e.r*1.3*C.beam_width_pct/100)),{kind:'trench',depth:1,lip:1,debris:2});}
     else if(e.prim==='pulse'){
       if(C.impacts&&!I._wCr&&e.H.y<=C.impact_low_m&&((e.dmg>0&&e.dmg>=C.impact_min_damage)||(C.impact_min_px>0&&e.rEnd>=C.impact_min_px))){I._wCr=1;
