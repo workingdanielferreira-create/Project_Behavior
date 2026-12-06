@@ -1,5 +1,5 @@
 'use strict';
-/* Input: keyboard state, camera-relative WASD, commands (snap, chain, skills, intents, tag, jump / fast fall or fly, sprint, camera, control level). */
+/* Input: keyboard state, camera-relative WASD, commands (snap, chain, skills, intents, tag, jump / fast fall or fly, sprint, camera recenter, control level). Mouse look: camera.js. */
 /* ================= input ================= */
 const keys={};let inputDir=null;const GAMEK={KeyR:1,KeyF:1,KeyC:1,KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Space:1,KeyJ:1,KeyK:1,KeyL:1,KeyI:1,Digit1:1,Digit2:1,Digit3:1,Digit4:1,KeyQ:1,KeyE:1,KeyT:1,KeyG:1,Tab:1,Escape:1,KeyP:1};
 let inputMag=1;   // how far the move input is pushed (0..1): keys = 1, the pad's left stick = its depth (pad.js)
@@ -18,7 +18,7 @@ function readDir(){let x=0,y=0;const ps=padDir();inputMag=1;if(ps){x=ps[0];y=ps[
 const DIR_CUT_RAD=25*Math.PI/180;   // a heading change bigger than this between two reads = a cut
 const dirHold={mask:0,off:0,cam:null};
 window.addEventListener('keydown',ev=>{if(ev.code==='ShiftLeft'||ev.code==='ShiftRight'){if(!ev.repeat&&!Menu.isOpen()&&running&&!ended&&!paused)sprintKeyDown();return;}   // sprint (sprint.js)
-  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(ev.isTrusted)PARRY_HELD.key=true;if(!ev.repeat)command('Parry');return;}   // held: parryphase.js hold parry
+  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){if(ev.code==='Escape'&&camMouseJustLost())return;/* camera.js: the Esc that freed the mouse already paused */setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(ev.isTrusted)PARRY_HELD.key=true;if(!ev.repeat)command('Parry');return;}   // held: parryphase.js hold parry
   if(ev.shiftKey&&(ev.code==='KeyK'||ev.code==='KeyL'||ev.code==='Space')){if(!ev.repeat)command(ev.code==='KeyK'?'ExK':ev.code==='KeyL'?'ExL':'Flash');return;}   // energy.js: Shift+K / L = EX, Shift+Space = flash cancel / break free
   keys[ev.code]=true;if(ev.repeat)return;holdPress(ev.code);command(ev.code);});   // holdPress: hold attacks (hold.js)
 window.addEventListener('mousedown',ev=>{if((ev.button!==1&&ev.button!==2)||Menu.isOpen()||!running||ended||paused)return;ev.preventDefault();if(ev.button===2)PARRY_HELD.mouse=true;command(ev.button===2?'Parry':'KeyT');});   // middle mouse = lock-on, right mouse = parry (Daniel 2026-12-03)
@@ -34,7 +34,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   const busy=()=>!!(f.act||f.stun>0||f.gone>0||f.snap||f.leap>0);
   // a press during an action's uninterruptible time waits until it is up (+400 ms); if the action is still busy then, the usual 400 ms wait
   const fail=c=>{if(busy()&&(!retry||(f.buf&&f.buf.lock&&!actLocked(f)))){const L=retry?0:actLockLeft(f);f.buf={code:c,until:tick+ms2t(400+L),lock:L>0};return;}if(!retry||tick>=(f.buf&&f.buf.until||0))deny(c);};
-  if(code==='KeyC'){const M=['shoulder','dynamic','wide','cinematic'];setCam(M[(M.indexOf(camMode)+1)%M.length]);return;}
+  if(code==='KeyC'){camRecenter();return;}   // camera.js: the camera behind your fighter now
   if(code==='Tab'){const L=['watch','commander','handson'];setLevel(L[(L.indexOf(level)+1)%3]);return;}
   if(code==='KeyT'&&level!=='watch'){lockToggle();return;}   // lock-on (combo.js); middle mouse too
   if(level==='watch'){callout('Watch mode','Press Tab to take command','#9aa1bd',.6,true);return;}

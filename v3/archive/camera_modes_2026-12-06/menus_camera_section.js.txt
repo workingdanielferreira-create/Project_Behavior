@@ -1,0 +1,66 @@
+    const row=(l,ctl,help)=>'<div class="srow"><div><b>'+l+'</b>'+(help?'<small>'+help+'</small>':'')+'</div>'+ctl+'</div>';
+    return '<div class="scr wide"><h1>Settings</h1><div class="sets">'+
+      row('Control level',seg('level',[['watch','Watch'],['commander','Commander'],['handson','Hands-on']]),'Watch: AI vs AI. Commander: the AI fights, your inputs take over. Hands-on: your fighter only acts when you press. (Tab in game)')+
+      row('Game speed','<div class="rng" data-nav data-cyc="pace" tabindex="0"><input type="range" min="25" max="100" step="5" value="'+settings.pace+'" tabindex="-1"><output>'+settings.pace+'%</output></div>')+
+      row('Camera',seg('cam',[['shoulder','Over the shoulder'],['dynamic','Dynamic'],['wide','Wide'],['cinematic','Cinematic']]),'Dynamic cuts between angles and on launches and ultimates. Cinematic: a director picks composed shots (two-shot, low hero angle, crane, orbit, long lens), event shots on ultimates / heavy hits / launches / K.O.s and on scenery breaking, on a weighted camera rig. (C in game)')+
+      '<h3 class="sgroup">Steady camera (every camera)</h3>'+
+      row('Keep my fighter in frame',tog('camKeepOn'),'If a shot (Dynamic, Cinematic, tracking, sky or an action shot) lets your fighter slip out of the safe zone, the camera glides back to the steady over-the-shoulder shot. Shots that would lose your fighter are skipped.')+
+      num('camSafePct','Safe zone',50,95,5,'%','How much of the screen your fighter must stay inside (100 = the very edge).')+
+      num('camSmoothMs','Camera smoothing',0,600,10,' ms','How softly the camera follows. Higher = calmer but lags more behind dashes.')+
+      num('camTurnDps','Turn speed limit',30,360,10,'°/s','The most the camera swings round per second when the fighters circle or pass through each other.')+
+      num('shakePct','Shake strength',0,100,5,'%','Hits gently rock the view. 0 = no shake.')+
+      '<h3 class="sgroup">Sight lines (every camera)</h3>'+
+      row('Move round obstacles',tog('sightMove'),'Planet: when a tree, pillar or landmark would block the fighters, the camera swings, rises or pulls in to a clear line first.')+
+      num('sightMaxDeg','Max swing',0,80,5,'°','How far round the fighters the camera may swing off the shot to see past something.')+
+      num('sightRaise','Max rise',0,10,.5,' m','How far it may rise to look over something.')+
+      row('See-through',tog('sightFade'),'Anything still between the camera and the fighters dithers out (and comes back once clear).')+
+      num('sightFadePct','See-through amount',0,80,5,'%','How much of a blocking object is left drawn. 0 = gone.')+
+      row('X-ray silhouettes',tog('xrayOn'),'A fighter still hidden (by something not faded, or the planet horizon) shows as a flat team-coloured silhouette.')+
+      num('xrayPct','X-ray strength',5,100,5,'%','')+
+      '<h3 class="sgroup">Cinematic camera</h3>'+
+      num('cineShotMin','Shortest shot',.5,10,.1,' s','Each shot is held a random time between these (shorter in a burst).')+
+      num('cineShotMax','Longest shot',.5,15,.1,' s','')+
+      num('cineCutPct','Cut chance',0,100,5,'%','A shot change is a hard cut this often, else the camera glides to the next shot.')+
+      num('cineWeight','Camera weight',0,100,5,'%','Low = a heavy camera that lags and swings in; high = snappy.')+
+      num('cineDamp','Overshoot damping',30,120,5,'%','Below 100 the camera overshoots a little and settles, like a real operator. 100 = no overshoot.')+
+      num('cineLeadMs','Look ahead',0,800,25,' ms','The view leads the fighters by this much of their movement.')+
+      num('cineFrame','Composed framing',0,150,5,'%','Lead room: the fighters sit off centre with space the way they move (rule of thirds). 0 = always centred.')+
+      num('cineDutch','Dutch tilt',0,25,1,'°','The most the camera tilts on intense moments (bursts, low shots, ultimates).')+
+      row('Event shots',tog('cineEvents'),'Ultimate = low hero shot pushing in; launch / spike = a crane on the thrown fighter; K.O. = slow orbit on the fallen.')+
+      num('cineCrash','Crash zoom',0,50,1,'%','Heavy hits punch the view in by this much, then it springs back.')+
+      row('Destruction shots',tog('cineBreakOn'),'A tree, pillar or scenery piece breaking near the fight cuts to a short shot of the break with a touch of slow-mo.')+
+      num('cineBreakMinM','Least height',0,20,.5,' m','Only pieces at least this tall get a shot.')+
+      num('cineBreakS','Break shot length',.3,4,.1,' s','More breaks during it stretch it a little (a chain through a grove reads as one shot).')+
+      num('cineBreakSlowMs','Break slow-mo',0,1500,50,' ms','')+
+      num('cineBreakCdS','Break shot cooldown',0,30,.5,' s','')+
+      '<h3 class="sgroup">Knockback tracking shot</h3>'+
+      row('Tracking shot',tog('trackOn'),'Over the shoulder, Dynamic and Cinematic: when one hit throws a fighter far, the camera swoops in behind it in one move, rides along with it facing the way it flies, then glides back just before the knockback ends.')+
+      num('trackMinPx','Starts at knockback',200,3000,50,' px','A single hit must carry the fighter at least this far.')+
+      num('trackDist','Distance behind',1.5,14,.5,' m','')+
+      num('trackHeight','Height above',0,6,.25,' m','')+
+      row('Golden-ratio framing',tog('trackGolden'),'Puts the flying fighter on the top-right golden-ratio crossing of the frame (off = centred).')+
+      row('Side',seg('trackSide',[['right','Right'],['left','Left']]),'Which quarter the camera swings to.')+
+      num('trackAngle','Angle',0,90,5,'°','3/4 view: how far the camera swings off straight behind the flight. 0 = straight behind (full face of a fighter thrown backwards).')+
+      num('trackZoom','Zoom in',0,60,5,'%','How much narrower the view gets while tracking.')+
+      num('trackInMs','Swoop-in time',100,1500,20,' ms','The single move from the normal shot to the fighter.')+
+      num('trackOutMs','Glide-back time',100,2000,20,' ms','')+
+      num('trackLeadMs','Ease out early',0,1000,25,' ms','Start the glide back this long before the knockback ends.')+
+      num('trackMaxS','Longest track',.5,6,.25,' s','Ends sooner when the fighter lands and stops.')+
+      num('trackCdS','Cooldown',0,30,.5,' s','Least time between two tracking shots.')+
+      '<h3 class="sgroup">Sky shot</h3>'+
+      row('Sky shot',tog('skyOn'),'Over the shoulder, Dynamic and Cinematic: when one fighter is high in the sky and far from the other, the camera pulls away, swings round to behind the higher fighter and looks down over its shoulder at the lower one. Wins over every other shot.')+
+      num('skyGapM','Least height gap',1,40,.5,' m','One body = 1.8 m.')+
+      num('skyDistM','Least distance',2,80,1,' m','Between the two fighters.')+
+      num('skyEndPct','Ends under',30,100,5,'%','Ends once the height gap or distance drops under this share of its start value...')+
+      num('skyEndMs','... for',0,2000,50,' ms','...for this long (a bobbing jump does not flicker the shot).')+
+      num('skyBack','Distance behind',1,15,.5,' m','')+
+      num('skyShoulder','Shoulder offset',0,5,.25,' m','')+
+      row('Shoulder',seg('skySide',[['right','Right'],['left','Left']]),'')+
+      num('skyUp','Height above',-2,6,.25,' m','Above the high fighter\'s chest.')+
+      num('skyZoom','Zoom in',0,60,5,'%','')+
+      num('skyPull','Pull away',0,20,.5,' m','How far the camera pulls out mid-swing on the way in.')+
+      num('skyInMs','Swing-in time',200,4000,50,' ms','The gradual pull away + turn round to behind the high fighter.')+
+      num('skyOutMs','Glide-back time',100,3000,50,' ms','')+
+      '<h3 class="sgroup">Hit timing</h3>'+
+      row('Tell glint',tog('tellOn'),'A white-hot glint flashes on the attacker\'s weapon just before a hit that will reach you (the Parry / Space keys light up then too). The hit moment comes from the character\'s FX file, then from where its hits really land.')+
+      row('Enemy wind-up',tog('windupOn'),'An AI attack on you that would land sooner than the lead time plays to halfway to its hit, then holds that coil pose while the glint shines, so every hit can be read. Your own attacks keep full speed.')+

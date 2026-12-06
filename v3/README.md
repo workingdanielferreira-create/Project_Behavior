@@ -112,9 +112,9 @@ Settings and teams are saved between sessions.
 | `fighter.js` | fighter creation, per-tick update, altitude, wall / ground splats |
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |
 | `input.js` | keyboard commands |
-| `camera.js` | camera modes (over the shoulder / dynamic / wide / cinematic), **steady camera** (keep your fighter in frame, smooth follow, turn limit, smooth shake), cuts, shake, punch, knockback tracking shot, sky shot, **action camera shots** (plays `cam3d`) |
-| `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the game's shot poses (`gameShot`, `cinePose`, `evPose`) so the studio previews the same shots |
-| `cinecam.js` | **cinematic camera** (director, event + destruction shots, spring rig, composed framing) + **clear sight lines** (move round obstacles, dither fade, X-ray) |
+| `camera.js` | **the single-player camera** (Daniel 2026-12-06): your orbit (mouse + right stick), the assist (behind your movement exploring, opponent kept in view in a fight, lock-on), distance / fov by pitch, jump dead zone, punch-in + smooth shake, **action camera shots** for your fighter (plays `cam3d`), off-screen arrows. The old modes are archived in `archive/camera_modes_2026-12-06/` |
+| `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the game's shot poses (`gameShot`, `cinePose`, `evPose`) so the studio previews the same shots. `gameShot` / `cinePose` / `evPose` now serve only FX Studio 3D's Game camera preview (the game no longer runs those shots) |
+| `sightlines.js` | **clear sight lines** (move round obstacles, dither fade, X-ray), split out of the archived `cinecam.js` |
 | `anim.js` | **animations**: pose, swing, lean, legs, recoil, flashes, shadows |
 | `groundcheck.js` | ground check maths (feet vs the ground, 4 states), shared with Rig Forge 3D + FX Studio 3D |
 | `groundsense.js` | each fighter's ground state `f.gnd` / `groundState(f)`, Settings > Ground check ring + log |
@@ -1472,7 +1472,48 @@ the game builds.
   every 15 s.
 - Title screen: the planet seen from orbit.
 
+## Single-player camera (Daniel 2026-12-06)
+
+"Instead of focusing on making it a good 2 player experience, I want to focus on making it an amazing 1 player
+experience." Research and sources: `v3/CAMERA_RESEARCH.md`. His picks: archive every old camera mode and run only the
+single-player camera; the mouse always turns it; the opponent's moves never take the camera; battle distance left to
+Claude's call from the research = **pulled back and readable**, with a slider. `js/camera.js`, Settings group "Camera".
+
+- **Your orbit (the base, always yours):** the mouse (click the game to capture the cursor, Esc frees it and pauses) and
+  the pad's right stick (S-curve: slow near the middle) turn the camera round your fighter. Pitch -25 .. +60 deg, eased
+  off before the limits. **Distance**, height and fov are one curve of the pitch: look up = the camera drops and comes
+  in, up to 10 deg wider; look down = it rises and backs off. Over the right shoulder (**Shoulder offset**).
+  **Field of view**, **Mouse camera speed**, invert, pad **Camera speed** / invert are settings.
+- **Assist** (only after **Auto camera delay** with no camera input; never fights your input; **Auto camera** off = none):
+  - Exploring (no opponent within ~22 m, fully off by 40 m): the heading drifts round behind the way you really move
+    (measured, so running into a wall does not swing it), at most **Recenter speed**, eased within 45 deg; running toward
+    the camera never swings it. The pitch drifts back to level.
+  - Battle: the camera pulls back **Battle distance** % farther (plus a little with the gap), the look point leans 30 %
+    toward the opponent, and the heading keeps the opponent in a comfortable zone: within 30 deg of straight ahead it is
+    left alone, 30 .. 110 deg turns just enough to bring it back to 30 deg (**Battle turn speed**, slower up close, holds
+    when you stand on top of each other), further round (you are running away) it does not swing while you move (the
+    off-screen arrow shows the opponent) and turns slowly once you stand still. An opponent high above / below tilts the
+    pitch toward it.
+  - Locked on (T / middle mouse / LT): the heading follows the line to the target at once; mouse left / right is ignored.
+  - **C** (pad View) = the camera behind your fighter now (locked on: toward the target).
+- **Jumps:** heights under **Jump dead zone** (1.2 m) do not move the camera; higher up it follows softly (0.38 s). Your
+  fighter can never lag more than 2.5 m off the look point or 3 m in height. A blink, tag-in or globe wrap (more than 600
+  px in a frame) re-frames at once (a cut, not a whip).
+- **Moments:** action camera shots play only for **your** fighter's moves (below; **Action camera shots**, **Action shot
+  slow-mo**, **Letterbox bars**), skipped if your fighter would be off the screen. Hits keep the punch-in and the smooth
+  shake (**Shake strength**). A K.O. leans the look toward the fallen for 1.6 s.
+- **Off-screen arrows** (on / off): every opponent out of view is a red arrow on the screen edge pointing at it, bigger
+  and brighter while it attacks you.
+- **Sight lines** (`js/sightlines.js`, below) still move the camera round trees / pillars, fade what still blocks and
+  X-ray hidden fighters. Planet: the globe's top (`planet.js planetAnchor`) is the midpoint of the two fighters up to
+  22 m apart and slides onto your fighter by 40 m, so exploring away keeps you on top.
+- **Archived** (`archive/camera_modes_2026-12-06/`, not loaded): the four modes (Over the shoulder / Dynamic / Wide /
+  Cinematic director), the knockback tracking shot, the sky shot, the steady-camera guard and the destruction shot. The
+  sections below that describe them are kept for reference only.
+
 ## Knockback tracking shot (Daniel 2026-11-24)
+
+> **Archived 2026-12-06** (single-player camera): no longer runs; code in `archive/camera_modes_2026-12-06/camera.js`.
 
 Over the shoulder and Dynamic camera (`js/camera.js`, `camKnock` / `trackStep`), for either on-field fighter (the
 enemy in front or your own): when ONE hit's knockback will carry the fighter at least **Starts at knockback** px
@@ -1500,6 +1541,10 @@ aims so the flying fighter sits on the top-right crossing of the golden-ratio gr
 glide back blend into and out of it.
 
 ## Action camera shots (Daniel 2026-11-28)
+
+> **2026-12-06 (single-player camera):** shots play only for YOUR fighter's moves (the opponent's never take the camera),
+> only lock-on outranks a `low` shot, and a shot is skipped only if your fighter would be off the screen. FX Studio 3D's
+> Game camera preview still shows the archived modes underneath.
 
 "Set how the camera will behave when the action is used so that it plays out to the best shot of each effect." Each action
 can carry its own camera shot, `action_settings[a].cam3d` in `<name>.fxkit.json`, made in FX Studio 3D section
@@ -1536,6 +1581,8 @@ can carry its own camera shot, `action_settings[a].cam3d` in `<name>.fxkit.json`
   destruction shots, sight lines, the Cinematic lead room, priority; the Cinematic director is taken as calm.
 
 ## Sky shot (Daniel 2026-11-28)
+
+> **Archived 2026-12-06** (single-player camera): no longer runs; code in `archive/camera_modes_2026-12-06/camera.js`.
 
 `js/camera.js` (`skyStep` / `skyPose`), Over the shoulder, Dynamic and Cinematic. When one on-field fighter is high in the
 sky AND far from the other (height gap >= **Least height gap**, 6 m, and 3D distance >= **Least distance**, 10 m), the
@@ -1578,6 +1625,8 @@ combos" and "Lock-on".
 
 ## Steady camera (Daniel 2026-12-04)
 
+> **Archived 2026-12-06**: replaced by the single-player camera (your orbit can't lose your fighter); code in `archive/camera_modes_2026-12-06/camera.js`.
+
 "The camera is too rocky and makes it extremely difficult to keep track of your character." `js/camera.js`, every camera
 mode, Solo (training) + Battle; Settings group **Steady camera**:
 - **Keep my fighter in frame** (`camKeepOn`, on): after every shot (Dynamic, Cinematic, knockback tracking, sky, action
@@ -1601,7 +1650,10 @@ mode, Solo (training) + Battle; Settings group **Steady camera**:
 
 ## Cinematic camera + clear sight lines (Daniel 2026-11-26)
 
-`js/cinecam.js`. Daniel: "fighting in very condensed areas like forests ... rework how the camera captures the battle to
+> **2026-12-06:** the sight lines live on in `js/sightlines.js` (unchanged). The Cinematic mode below is **archived**
+> (`archive/camera_modes_2026-12-06/cinecam.js`, not loaded).
+
+`js/cinecam.js` (archived). Daniel: "fighting in very condensed areas like forests ... rework how the camera captures the battle to
 make it more cinematic, and avoid all instances of potentially blocking the view of the battle by environmental objects".
 
 **Sight lines (every camera mode, planet on; Settings group "Sight lines")**

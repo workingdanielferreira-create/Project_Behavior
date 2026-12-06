@@ -158,7 +158,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   if(rep){fx_sparks(t.x,t.y,a.k.fx,4+wv*2,6+wv*2.5);shake=Math.max(shake,.05+.025*wv);}
   else{fx_sparks(t.x,t.y,a.k.fx,10+wv*9,6+wv*2.5);fx_sparks(t.x,t.y,0xffffff,6+wv*3,9+wv*2);fx_ring(t.x,t.y,a.k.core,1.4+wv*.9,.26,1);fx_star(t,a,wv);
   if(wv>=3&&k===1){flash(.1*wv);fx_crack(t.x,t.y,wv);}
-  if(wv>=3)camEvent('heavy',t,a);   // cinecam.js: crash zoom
+  if(wv>=3)camEvent('heavy',t,a);   // camera.js (the single-player camera keeps its punch-in + shake for hits)
   {const ddx=t.x-a.x,ddy=t.y-a.y,l=Math.hypot(ddx,ddy)||1;shakeDir=[ddx/l,ddy/l];}shake=Math.max(shake,.16*wv+.08);camPunch=Math.max(camPunch,.035*wv);}
   dmgNum(t,Math.round(dm),a.k.fx,wv);a.vx+=Math.cos(a.face)*40;a.vy+=Math.sin(a.face)*40;
   // 2D-style trading: light hits never interrupt, medium only an idle target, heavy / blowback always (unless armoured)

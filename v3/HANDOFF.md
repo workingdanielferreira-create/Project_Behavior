@@ -1662,3 +1662,31 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
   "water", the 'empty' callout text, shots splash at half size.
 - NOT done: swimming / floating, under-water tint for the camera, shoreline foam, water in the flat arena (planet off).
 
+## Single-player camera (2026-12-06)
+
+- Daniel: drop the two-player framing and make "an amazing 1 player experience". Research first:
+  `v3/CAMERA_RESEARCH.md` (sources: Nesky's 50 camera mistakes, God of War, Ghost of Tsushima / Yotei, Cinemachine,
+  Xbox accessibility). His picks: archive all old camera modes and run only the single-player camera; the mouse always
+  turns it; the opponent's moves never take the camera; battle distance = my call -> pulled back and readable
+  (Battle distance 35 % by default, a slider).
+- `js/camera.js` rewritten (README "Single-player camera"): your orbit (mouse pointer lock + right stick S-curve, pitch
+  curve for distance / fov, eased limits), assist after 1.2 s without camera input (exploring: behind your measured
+  movement; battle: opponent kept within 30 deg, no swing when you run away; lock-on follows at once), C = behind you,
+  jump dead zone 1.2 m, 2.5 m lag cap, cut on blinks / wraps, action shots for your fighter only, off-screen arrows.
+- `js/cinecam.js` -> archived; its sight lines + X-ray are `js/sightlines.js` (unchanged code). Archived copies of the old
+  `camera.js`, `cinecam.js`, the old settings file and the old settings-menu camera section:
+  `v3/archive/camera_modes_2026-12-06/` (not loaded).
+- Settings: removed `cam`, `camKeepOn`, `camSafePct`, `cine*`, `track*`, `sky*`, `lockTrack`; added `camDist`,
+  `camShoulderM`, `camFov`, `camBattlePct`, `camJumpDeadM`, `camAuto`, `camAutoDelayS`, `camAutoDps`, `camOffscreen`,
+  `camMoments`, `camSlowmo`, `camBars`, `mouseLook`, `mouseSens`, `mouseInvertY` (once: saved `camTurnDps` capped to 120).
+- `planet.js planetAnchor`: the globe top slides from the fighters' midpoint (up to 22 m apart) onto your fighter (40 m).
+- `pad.js`: right stick feeds `camStick` (no more `padCamApply` orbit offset); View = C = recenter.
+- Action shots: the "keep my fighter in frame" check is now "anywhere on screen" (the old 80 % zone skipped Puck's
+  authored special shot every time).
+- Checked headless (Chromium, planet on): fight, mouse turn, assist, walking away in a fight, exploring with the
+  opponent parked 52 m away (arrow shows), C, look up, lock-on, Training, Watch, Esc pause / resume, Puck's action shot
+  for you and not for the opponent: 0 console errors. Not checked: real pointer lock (headless), the gamepad.
+- NOT done: FX Studio 3D's "Game camera" preview still previews the archived modes (actcam.js `gameShot` / `cinePose`).
+- Picked by me (tell me if wrong): every number above (distance 4.8 m, shoulder 0.6 m, fov 56, pitch -25..+60 rest 12,
+  battle 22 / 40 m, comfort zone 30 / 110 deg, assist delay 1.2 s, recenter 100 deg/s, battle turn 120 deg/s), the K.O.
+  lean, dropping the heavy-hit crash zoom / launch / ultimate event shots.

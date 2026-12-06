@@ -156,14 +156,26 @@ const Menu=(function(){
     return '<div class="scr wide"><h1>Settings</h1><div class="sets">'+
       row('Control level',seg('level',[['watch','Watch'],['commander','Commander'],['handson','Hands-on']]),'Watch: AI vs AI. Commander: the AI fights, your inputs take over. Hands-on: your fighter only acts when you press. (Tab in game)')+
       row('Game speed','<div class="rng" data-nav data-cyc="pace" tabindex="0"><input type="range" min="25" max="100" step="5" value="'+settings.pace+'" tabindex="-1"><output>'+settings.pace+'%</output></div>')+
-      row('Camera',seg('cam',[['shoulder','Over the shoulder'],['dynamic','Dynamic'],['wide','Wide'],['cinematic','Cinematic']]),'Dynamic cuts between angles and on launches and ultimates. Cinematic: a director picks composed shots (two-shot, low hero angle, crane, orbit, long lens), event shots on ultimates / heavy hits / launches / K.O.s and on scenery breaking, on a weighted camera rig. (C in game)')+
-      '<h3 class="sgroup">Steady camera (every camera)</h3>'+
-      row('Keep my fighter in frame',tog('camKeepOn'),'If a shot (Dynamic, Cinematic, tracking, sky or an action shot) lets your fighter slip out of the safe zone, the camera glides back to the steady over-the-shoulder shot. Shots that would lose your fighter are skipped.')+
-      num('camSafePct','Safe zone',50,95,5,'%','How much of the screen your fighter must stay inside (100 = the very edge).')+
-      num('camSmoothMs','Camera smoothing',0,600,10,' ms','How softly the camera follows. Higher = calmer but lags more behind dashes.')+
-      num('camTurnDps','Turn speed limit',30,360,10,'°/s','The most the camera swings round per second when the fighters circle or pass through each other.')+
+      '<h3 class="sgroup">Camera</h3>'+
+      row('Mouse turns the camera',tog('mouseLook'),'Click the game to capture the cursor; Esc frees it (and pauses). Locked on, left / right follows your target.')+
+      num('mouseSens','Mouse camera speed',20,300,5,'%','')+
+      row('Invert mouse up / down',tog('mouseInvertY'),'')+
+      num('camDist','Distance',2.5,10,.1,' m','How far behind your fighter the camera sits while exploring. Looking up brings it in; looking down backs it off.')+
+      num('camBattlePct','Battle distance',0,100,5,'%','How much farther it pulls back in a fight, so you can see attacks coming. 0 = as close as exploring.')+
+      num('camShoulderM','Shoulder offset',0,2,.05,' m','How far to the right of your fighter (over the shoulder).')+
+      num('camFov','Field of view',40,90,1,'°','Wider sees more and moves less on screen (easier on motion sickness).')+
+      num('camSmoothMs','Follow smoothing',0,600,10,' ms','How softly the camera follows your fighter. Higher = calmer but lags more behind dashes.')+
+      num('camJumpDeadM','Jump dead zone',0,4,.1,' m','Jumps lower than this do not move the camera; higher up it follows softly.')+
+      row('Auto camera',tog('camAuto'),'Once you leave the camera alone: exploring, it drifts round behind the way you move; in a fight, it turns to keep your opponent ahead of you. It never fights your mouse / stick. (C or pad View = behind you now)')+
+      num('camAutoDelayS','Auto camera delay',0,5,.1,' s','How long after you last turned the camera before it helps.')+
+      num('camAutoDps','Recenter speed',10,300,5,'°/s','The most the camera swings round behind you per second while exploring.')+
+      num('camTurnDps','Battle turn speed',30,360,10,'°/s','The most the camera turns per second to keep your opponent ahead (slower up close).')+
+      row('Off-screen arrows',tog('camOffscreen'),'An opponent out of view shows as an arrow on the screen edge that way, bigger while it attacks you.')+
       num('shakePct','Shake strength',0,100,5,'%','Hits gently rock the view. 0 = no shake.')+
-      '<h3 class="sgroup">Sight lines (every camera)</h3>'+
+      row('Action camera shots',tog('camMoments'),'Your fighter\'s moves with a camera shot (FX Studio 3D "Camera shot") take the camera while they play. The opponent\'s moves never do.')+
+      row('Action shot slow-mo',tog('camSlowmo'),'')+
+      row('Letterbox bars',tog('camBars'),'')+
+      '<h3 class="sgroup">Sight lines</h3>'+
       row('Move round obstacles',tog('sightMove'),'Planet: when a tree, pillar or landmark would block the fighters, the camera swings, rises or pulls in to a clear line first.')+
       num('sightMaxDeg','Max swing',0,80,5,'°','How far round the fighters the camera may swing off the shot to see past something.')+
       num('sightRaise','Max rise',0,10,.5,' m','How far it may rise to look over something.')+
@@ -171,50 +183,6 @@ const Menu=(function(){
       num('sightFadePct','See-through amount',0,80,5,'%','How much of a blocking object is left drawn. 0 = gone.')+
       row('X-ray silhouettes',tog('xrayOn'),'A fighter still hidden (by something not faded, or the planet horizon) shows as a flat team-coloured silhouette.')+
       num('xrayPct','X-ray strength',5,100,5,'%','')+
-      '<h3 class="sgroup">Cinematic camera</h3>'+
-      num('cineShotMin','Shortest shot',.5,10,.1,' s','Each shot is held a random time between these (shorter in a burst).')+
-      num('cineShotMax','Longest shot',.5,15,.1,' s','')+
-      num('cineCutPct','Cut chance',0,100,5,'%','A shot change is a hard cut this often, else the camera glides to the next shot.')+
-      num('cineWeight','Camera weight',0,100,5,'%','Low = a heavy camera that lags and swings in; high = snappy.')+
-      num('cineDamp','Overshoot damping',30,120,5,'%','Below 100 the camera overshoots a little and settles, like a real operator. 100 = no overshoot.')+
-      num('cineLeadMs','Look ahead',0,800,25,' ms','The view leads the fighters by this much of their movement.')+
-      num('cineFrame','Composed framing',0,150,5,'%','Lead room: the fighters sit off centre with space the way they move (rule of thirds). 0 = always centred.')+
-      num('cineDutch','Dutch tilt',0,25,1,'°','The most the camera tilts on intense moments (bursts, low shots, ultimates).')+
-      row('Event shots',tog('cineEvents'),'Ultimate = low hero shot pushing in; launch / spike = a crane on the thrown fighter; K.O. = slow orbit on the fallen.')+
-      num('cineCrash','Crash zoom',0,50,1,'%','Heavy hits punch the view in by this much, then it springs back.')+
-      row('Destruction shots',tog('cineBreakOn'),'A tree, pillar or scenery piece breaking near the fight cuts to a short shot of the break with a touch of slow-mo.')+
-      num('cineBreakMinM','Least height',0,20,.5,' m','Only pieces at least this tall get a shot.')+
-      num('cineBreakS','Break shot length',.3,4,.1,' s','More breaks during it stretch it a little (a chain through a grove reads as one shot).')+
-      num('cineBreakSlowMs','Break slow-mo',0,1500,50,' ms','')+
-      num('cineBreakCdS','Break shot cooldown',0,30,.5,' s','')+
-      '<h3 class="sgroup">Knockback tracking shot</h3>'+
-      row('Tracking shot',tog('trackOn'),'Over the shoulder, Dynamic and Cinematic: when one hit throws a fighter far, the camera swoops in behind it in one move, rides along with it facing the way it flies, then glides back just before the knockback ends.')+
-      num('trackMinPx','Starts at knockback',200,3000,50,' px','A single hit must carry the fighter at least this far.')+
-      num('trackDist','Distance behind',1.5,14,.5,' m','')+
-      num('trackHeight','Height above',0,6,.25,' m','')+
-      row('Golden-ratio framing',tog('trackGolden'),'Puts the flying fighter on the top-right golden-ratio crossing of the frame (off = centred).')+
-      row('Side',seg('trackSide',[['right','Right'],['left','Left']]),'Which quarter the camera swings to.')+
-      num('trackAngle','Angle',0,90,5,'°','3/4 view: how far the camera swings off straight behind the flight. 0 = straight behind (full face of a fighter thrown backwards).')+
-      num('trackZoom','Zoom in',0,60,5,'%','How much narrower the view gets while tracking.')+
-      num('trackInMs','Swoop-in time',100,1500,20,' ms','The single move from the normal shot to the fighter.')+
-      num('trackOutMs','Glide-back time',100,2000,20,' ms','')+
-      num('trackLeadMs','Ease out early',0,1000,25,' ms','Start the glide back this long before the knockback ends.')+
-      num('trackMaxS','Longest track',.5,6,.25,' s','Ends sooner when the fighter lands and stops.')+
-      num('trackCdS','Cooldown',0,30,.5,' s','Least time between two tracking shots.')+
-      '<h3 class="sgroup">Sky shot</h3>'+
-      row('Sky shot',tog('skyOn'),'Over the shoulder, Dynamic and Cinematic: when one fighter is high in the sky and far from the other, the camera pulls away, swings round to behind the higher fighter and looks down over its shoulder at the lower one. Wins over every other shot.')+
-      num('skyGapM','Least height gap',1,40,.5,' m','One body = 1.8 m.')+
-      num('skyDistM','Least distance',2,80,1,' m','Between the two fighters.')+
-      num('skyEndPct','Ends under',30,100,5,'%','Ends once the height gap or distance drops under this share of its start value...')+
-      num('skyEndMs','... for',0,2000,50,' ms','...for this long (a bobbing jump does not flicker the shot).')+
-      num('skyBack','Distance behind',1,15,.5,' m','')+
-      num('skyShoulder','Shoulder offset',0,5,.25,' m','')+
-      row('Shoulder',seg('skySide',[['right','Right'],['left','Left']]),'')+
-      num('skyUp','Height above',-2,6,.25,' m','Above the high fighter\'s chest.')+
-      num('skyZoom','Zoom in',0,60,5,'%','')+
-      num('skyPull','Pull away',0,20,.5,' m','How far the camera pulls out mid-swing on the way in.')+
-      num('skyInMs','Swing-in time',200,4000,50,' ms','The gradual pull away + turn round to behind the high fighter.')+
-      num('skyOutMs','Glide-back time',100,3000,50,' ms','')+
       '<h3 class="sgroup">Hit timing</h3>'+
       row('Tell glint',tog('tellOn'),'A white-hot glint flashes on the attacker\'s weapon just before a hit that will reach you (the Parry / Space keys light up then too). The hit moment comes from the character\'s FX file, then from where its hits really land.')+
       row('Enemy wind-up',tog('windupOn'),'An AI attack on you that would land sooner than the lead time plays to halfway to its hit, then holds that coil pose while the glint shines, so every hit can be read. Your own attacks keep full speed.')+
@@ -288,7 +256,6 @@ const Menu=(function(){
       num('comboLift','Air juggle lift',0,1500,25,' px/s','Each combo hit on an airborne target lifts it this much (less each hit).')+
       '<h3 class="sgroup">Lock-on (T or middle mouse)</h3>'+
       num('lockHomePx','Homing range',0,3000,50,' px','Attack keys snap in to the locked target from up to this far.')+
-      row('Tracking shot while locked',tog('lockTrack'),'Off: the camera stays on the over-the-shoulder shot of your target while locked on.')+
       '<h3 class="sgroup">Hold attacks</h3>'+
       num('holdMs','Hold time',100,1000,10,' ms','An attack key (J / K / L / I) still down this long plays its hold action (attack_hold ...), cutting into the tap attack it started.')+
       '<h3 class="sgroup">Dash (Space)</h3>'+
@@ -318,7 +285,7 @@ const Menu=(function(){
       '</div><nav class="row">'+btn('back','Back','primary')+'</nav></div>';}
 
   function controls(){
-    const K=[['WASD','Steer, relative to the camera. Through a camera cut you keep running the same way until you change keys. (Commander: the AI takes back over 0.6 s after you let go)'],['Shift (hold)','Sprint: Lv2 speed while held. Double-tap and hold = Lv3 (characters with Lv3 speed on in FX Studio 3D)'],['Space','Dash a fixed distance (Settings: Dash distance) your WASD way, else the way you face. Flyers + R / F: up / down. An attack key during it = its dash attack. An enemy hit that reaches you during the dash = perfect snap. A glint on the attacker\'s weapon shows a hit is coming'],['Right mouse / Ctrl+Space','Parry. Normals / specials (phase parry): watch the icon over your head. Yellow = press and HOLD: block (projectiles deflected away). Red = press once, TIMED, armed until the hit: a projectile goes back at its shooter, a beam is deflected (split if you hold a weapon), a weapon hit is countered. No icon = a short whiff. Ultimates: right on the hit = perfect (no damage, attacker staggered, counter window), a bit late = normal parry'],['J','Chain: the next attack. Pressed during a chain hit, it starts once that hit reaches its cancel point (FX Studio 3D: Chain cancel at %, default 60 %)'],['Shift+K / Shift+L','EX special (1 bar): the character\'s own EX move, else the special boosted (more damage, armour). Pad: hold R3 + Y / RB'],['Shift+Space','Flash cancel (1 bar): cut your current move or dash at once. While stunned: break free (1 bar). Pad: hold R3 + B'],['I (full meter)','The ultimate needs a full energy meter and empties it'],['Clash','Blades or slash FX meeting lock: press J (or parry) on the white flash, faster than the enemy. Beam struggle: mash J / K to push the contact point'],['K / L','Special / second special'],['I','Ultimate'],['J / K / L / I (hold)','Hold the key: after the hold time (Settings) the hold action cuts in (attack_hold / attack_special_hold / attack_special_2_hold / ultimate_hold). Hold R / F, be in the air, or hold WASD forward / back / left / right for that action\'s _up / _down / _air / _fwd / _bwd / _left / _right version where the character has one. It charges, loops or repeats while held as set in FX Studio 3D'],['G','Transform: step up to the next form (characters with Transformations set in FX Studio 3D). Each form changes speed / damage / damage taken, which actions can be used and the body\'s clips'],['1 2 3 4','Call an intent: pressure · punish (target open) · reset · feint'],['Q / E','Tag a partner in (enters with an attack). After a BREAK (enemy dazed): call that partner in for a chain attack; then I = finisher'],['R','Jump. Press again in the air = double jump, then gravity brings you down'],['F','Fast fall (in the air)'],['R / F (flyers)','Characters that can fly: hold to climb / descend, let go to stay at that height. With Space: snap straight up / down'],['T / Middle mouse','Lock on to the enemy (Training: the nearest dummy). WASD: in / out / circle it, the camera holds the shot on it, attacks snap in to it. Again to release'],['C','Camera: over the shoulder / dynamic / wide / cinematic'],['Tab','Control level'],['Esc / P','Pause'],['Gamepad','Left stick move (push depth = walk .. run), click L3 = sprint Lv2, double-click = Lv3 · Right stick camera orbit (eases back after 2 s; locked on in Training, flick = next dummy) · A jump · B dash · X chain · Y special · RB special 2 · RT ultimate · LB parry · LT hold = lock-on · D-pad up transform, down fast fall, left / right tag · View camera · Start pause. Menus: D-pad / stick, A press, B back']];
+    const K=[['WASD','Steer, relative to the camera. If the camera jumps (a blink, a tag-in, C) you keep running the same way until you change keys. (Commander: the AI takes back over 0.6 s after you let go)'],['Shift (hold)','Sprint: Lv2 speed while held. Double-tap and hold = Lv3 (characters with Lv3 speed on in FX Studio 3D)'],['Space','Dash a fixed distance (Settings: Dash distance) your WASD way, else the way you face. Flyers + R / F: up / down. An attack key during it = its dash attack. An enemy hit that reaches you during the dash = perfect snap. A glint on the attacker\'s weapon shows a hit is coming'],['Right mouse / Ctrl+Space','Parry. Normals / specials (phase parry): watch the icon over your head. Yellow = press and HOLD: block (projectiles deflected away). Red = press once, TIMED, armed until the hit: a projectile goes back at its shooter, a beam is deflected (split if you hold a weapon), a weapon hit is countered. No icon = a short whiff. Ultimates: right on the hit = perfect (no damage, attacker staggered, counter window), a bit late = normal parry'],['J','Chain: the next attack. Pressed during a chain hit, it starts once that hit reaches its cancel point (FX Studio 3D: Chain cancel at %, default 60 %)'],['Shift+K / Shift+L','EX special (1 bar): the character\'s own EX move, else the special boosted (more damage, armour). Pad: hold R3 + Y / RB'],['Shift+Space','Flash cancel (1 bar): cut your current move or dash at once. While stunned: break free (1 bar). Pad: hold R3 + B'],['I (full meter)','The ultimate needs a full energy meter and empties it'],['Clash','Blades or slash FX meeting lock: press J (or parry) on the white flash, faster than the enemy. Beam struggle: mash J / K to push the contact point'],['K / L','Special / second special'],['I','Ultimate'],['J / K / L / I (hold)','Hold the key: after the hold time (Settings) the hold action cuts in (attack_hold / attack_special_hold / attack_special_2_hold / ultimate_hold). Hold R / F, be in the air, or hold WASD forward / back / left / right for that action\'s _up / _down / _air / _fwd / _bwd / _left / _right version where the character has one. It charges, loops or repeats while held as set in FX Studio 3D'],['G','Transform: step up to the next form (characters with Transformations set in FX Studio 3D). Each form changes speed / damage / damage taken, which actions can be used and the body\'s clips'],['1 2 3 4','Call an intent: pressure · punish (target open) · reset · feint'],['Q / E','Tag a partner in (enters with an attack). After a BREAK (enemy dazed): call that partner in for a chain attack; then I = finisher'],['R','Jump. Press again in the air = double jump, then gravity brings you down'],['F','Fast fall (in the air)'],['R / F (flyers)','Characters that can fly: hold to climb / descend, let go to stay at that height. With Space: snap straight up / down'],['T / Middle mouse','Lock on to the enemy (Training: the nearest dummy). WASD: in / out / circle it, the camera keeps it ahead of you, attacks snap in to it. Again to release'],['Mouse','Turn the camera (click the game to capture the cursor; Esc frees it). Left alone, the camera drifts behind the way you move, and in a fight keeps your opponent ahead'],['C','Put the camera behind your fighter now'],['Tab','Control level'],['Esc / P','Pause'],['Gamepad','Left stick move (push depth = walk .. run), click L3 = sprint Lv2, double-click = Lv3 · Right stick turns the camera (locked on in Training, flick = next dummy) · A jump · B dash · X chain · Y special · RB special 2 · RT ultimate · LB parry · LT hold = lock-on · D-pad up transform, down fast fall, left / right tag · View = camera behind you · Start pause. Menus: D-pad / stick, A press, B back']];
     return '<div class="scr wide"><h1>Controls</h1><dl class="keys">'+K.map(k=>'<dt>'+k[0]+'</dt><dd>'+esc(k[1])+'</dd>').join('')+'</dl>'+
       '<nav class="row">'+btn('back','Back','primary')+'</nav></div>';}
 
@@ -420,7 +387,7 @@ const Menu=(function(){
       else if(c==='trbeh'){const vs=TRAIN_BEH.map(b=>b[0]);d.beh=vs[clamp(vs.indexOf(d.beh)+step,0,vs.length-1)];trLast.beh=d.beh;}
       else d.z=clamp((+d.z||0)+step*50,0,ZMAX);
       saveSettings();render(el);}}
-  function setSeg(key,v){if(key==='level')setLevel(v);else if(key==='cam')setCam(v);else{settings[key]=v;saveSettings();if(key==='quality')applyQuality();}}
+  function setSeg(key,v){if(key==='level')setLevel(v);else{settings[key]=v;saveSettings();if(key==='quality')applyQuality();}}
   function toggleFullscreen(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();}catch(e){}}
   document.addEventListener('fullscreenchange',()=>{if(cur==='title'||cur==='settings')render();setTimeout(resize,50);});
 
