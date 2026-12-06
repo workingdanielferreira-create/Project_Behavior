@@ -797,7 +797,12 @@ const SWING_BURSTS = ['none', 'frost'];
    the original's re-hit rules). swing3d.hide_orig = only the copies show (the hidden original neither draws nor hits). */
 const SWING_COPY_DEFAULTS = {on: true, from: 'fighter', x_m: 0, y_m: 0, z_m: 1, size_pct: 100, sx_pct: 100, sy_pct: 100, sz_pct: 100,
   width_pct: 100, length_pct: 100, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, delay_ms: 0, color: '', alpha_pct: -1, glow: 'same',
-  hits: 'same', damage: 6, knockback: 6, style: 'same', depth_m: -1, line_pct: -1};
+  hits: 'same', damage: 6, knockback: 6, style: 'same', depth_m: -1, line_pct: -1, own_frames: false, start_frame: 0, end_frame: -1};
+/* A copy's own frames (Daniel 2026-12-06: "copies to have their own start-end frames"; his pick: fully independent):
+   own_frames on = the copy plays while the action is on its frames start_frame..end_frame (-1 = to the end), reading the
+   held blade itself, also where the original is off (outside its frames / phases) or hidden; the original's slash
+   speed / width / reach settings (its phase's when one is live) still shape it. own_frames off = the original's frames
+   (as before). */
 /* Phases (Daniel 2026-12-05, Blademaster's ultimate: one action, three weapons): swing3d.phases = list of
    {start_frame, end_frame, + any swing setting (color, color_l, damage, knockback, kb_elev_deg ...)}. When the list is
    not empty the swing is live only inside a phase, with that phase's settings over the action's own; each phase is its
@@ -818,6 +823,7 @@ function swingCopyCfg(s) {
   c.color = typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '';
   if (c.style !== 'same' && swStyles().indexOf(c.style) < 0) c.style = 'same';
   c.delay_ms = Math.max(0, c.delay_ms); c.length_pct = Math.max(1, c.length_pct); c.width_pct = Math.max(0, c.width_pct);
+  c.own_frames = !!c.own_frames; c.start_frame = Math.max(0, c.start_frame);
   return c;
 }
 const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick = a blink, not a swing
@@ -894,44 +900,60 @@ Runner.prototype.swingStep = function (ctx) {
   const EB = G.EBLADE3D; if (!EB || !EB.SwingStroke) return;
   const TK = FXK.TICK_MS, now = (this.swT += TK), a = ctx.action;
   const as = a && this.o.fx && this.o.fx.action_settings ? this.o.fx.action_settings[a.name] : null;
-  const fr0 = num(ctx.frame, 0), c = swingPhase(as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null, fr0);
+  const fr = num(ctx.frame, 0), cb = as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null, c = swingPhase(cb, fr);
   if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); }   // a new run of the action: everyone can be hit again (hitbox -> ref -> {t, k} = last hit time / stroke)
-  const fr = num(ctx.frame, 0), live = !!c && !a.freeze && fr >= c.start_frame && (c.end_frame < 0 || fr <= c.end_frame);
-  const endStroke = st => { if (st.cur) { st.cur.open = false; st.cur.endT = now; (st.cur.cps || []).forEach(k => { k.open = false; k.endT = now + k.cc.delay_ms; }); } st.cur = null; };
+  const run = !!cb && !!a && !a.freeze, inWin = (s0, s1) => fr >= s0 && (s1 < 0 || fr <= s1);
+  const live = run && !!c && inWin(c.start_frame, c.end_frame);   // the original
+  // the copies: live on the original's frames, or on their own (own_frames, independent of the original)
+  const cLive = cb ? cb.copies.map(cc => run && cc.on && (cc.own_frames ? inWin(cc.start_frame, cc.end_frame) : live)) : [];
+  const anyLive = live || cLive.some(Boolean), sc = c || cb;   // sc = the settings the blade is read with (the live phase's, else the action's)
+  const endCopy = (st, ci) => { const k = st.cp[ci]; if (k) { k.open = false; k.endT = now + k.cc.delay_ms; } delete st.cp[ci]; };
+  const endOrig = st => { if (st.cur) { st.cur.open = false; st.cur.endT = now; } st.cur = null; };
+  const endAll = st => { endOrig(st); for (const ci in st.cp) endCopy(st, ci); };
   const newMesh = () => { const m = this.swPool.pop() || new EB.SwingStroke(this.o.scene); m.setVisible(!!this.ctx); return m; };
   for (const side of ['R', 'L']) {
-    const st = this.swS[side] || (this.swS[side] = {cur: null, prev: null, seg: {H: new THREE.Vector3(), D: new THREE.Vector3(), L: 0}});
-    const seg = live && !ctx.gone && (c.hand === 'both' || c.hand === side) ? this.weaponSeg(side, st.seg) : null;
-    if (!seg) { endStroke(st); st.prev = null; continue; }
+    const st = this.swS[side] || (this.swS[side] = {cur: null, cp: {}, prev: null, seg: {H: new THREE.Vector3(), D: new THREE.Vector3(), L: 0}});
+    if (!st.cp) st.cp = {};
+    const seg = anyLive && !ctx.gone && (sc.hand === 'both' || sc.hand === side) ? this.weaponSeg(side, st.seg) : null;
+    if (!seg) { endAll(st); st.prev = null; continue; }
     const tip = _sw2.copy(seg.H).addScaledVector(seg.D, seg.L);
     const P = st.prev; st.prev = {H: seg.H.clone(), D: seg.D.clone(), L: seg.L, T: tip.clone(), C: ctx.centre.clone()};
     if (!P) continue;
     // a blink / teleport / snap (the hand jumps): the stroke ends there, never an arc across the map
-    if (P.H.distanceTo(seg.H) > SWING_JUMP_M) { endStroke(st); continue; }
+    if (P.H.distanceTo(seg.H) > SWING_JUMP_M) { endAll(st); continue; }
     // swing speed = the tip's speed relative to the body (a dash or knockback alone never thickens it)
     const vel = _sw3.copy(tip).sub(P.T).sub(_sw1.copy(ctx.centre).sub(P.C)), v = vel.length() / (TK / 1000);
-    if (v < c.min_speed) { endStroke(st); continue; }   // too slow: this stroke ends
-    const q01 = c.spd_max > c.spd_min ? Math.max(0, Math.min(1, (v - c.spd_min) / (c.spd_max - c.spd_min))) : v >= c.spd_max ? 1 : 0;
-    const w = Math.max(0, c.w_min_m + (c.w_max_m - c.w_min_m) * q01 * q01 * (3 - 2 * q01));
+    if (v < sc.min_speed) { endAll(st); continue; }   // too slow: this stroke ends
+    const q01 = sc.spd_max > sc.spd_min ? Math.max(0, Math.min(1, (v - sc.spd_min) / (sc.spd_max - sc.spd_min))) : v >= sc.spd_max ? 1 : 0;
+    const w = Math.max(0, sc.w_min_m + (sc.w_max_m - sc.w_min_m) * q01 * q01 * (3 - 2 * q01));
     const N = new THREE.Vector3().crossVectors(seg.D, vel); if (N.lengthSq() < 1e-10) N.set(0, 1, 0); N.normalize();
     const V = vel.lengthSq() > 1e-10 ? vel.clone().normalize() : null;
-    const add = [];
-    if (!st.cur) {   // a new stroke starts at where the blade was last tick
-      st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: c._ph != null ? 'o' + c._ph : 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh(), cps: []}; this.swStrokes.push(st.cur);
-      // its copies: one stroke each, fed the original's samples moved / reshaped (made with the stroke; copies added later join the next stroke)
-      c.copies.forEach((cc, ci) => { if (!cc.on) return;
-        const k = {id: (this.swId = this.swId + 1), hb: 'c' + ci, ci, cc, s: [], pend: [], c, side, rgb: null, open: true, mesh: newMesh()}; st.cur.cps.push(k); this.swStrokes.push(k); });
-      const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone(), V}; st.cur.s.push(q0); add.push(q0);
-    } else if (st.cur.c._ph !== c._ph) { endStroke(st); continue; }   // a new phase: a new stroke (its own colour / hitbox) next tick
-    else st.cur.c = c;
-    // sub-steps: a round arc even when the blade turns far in one tick
+    // this tick's samples: q0 = where the blade was last tick (a new stroke starts there), then sub-steps so a fast arc stays round
+    const q0 = {t: now - TK, H: P.H.clone(), D: P.D.clone(), L: P.L, w, N: N.clone(), V}, add = [];
     const ang = Math.acos(Math.max(-1, Math.min(1, P.D.dot(seg.D)))), n = Math.max(1, Math.min(8, Math.ceil(ang / (5 * D))));
     for (let i = 1; i <= n; i++) {
-      const f = i / n, q = {t: now - TK * (1 - f), H: P.H.clone().lerp(seg.H, f), D: P.D.clone().lerp(seg.D, f).normalize(), L: P.L + (seg.L - P.L) * f, w, N: N.clone(), V};
-      st.cur.s.push(q); add.push(q);
+      const f = i / n; add.push({t: now - TK * (1 - f), H: P.H.clone().lerp(seg.H, f), D: P.D.clone().lerp(seg.D, f).normalize(), L: P.L + (seg.L - P.L) * f, w, N: N.clone(), V});
     }
-    for (const k of st.cur.cps) { k.c = c; if (c.copies[k.ci]) k.cc = c.copies[k.ci]; for (const q of add) k.pend.push(swingCopySample(q, k.cc, ctx, now)); }
-    if (c.hits && !c.hide_orig && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, c, st.cur, add.length, now);
+    // the original (a new phase = a new stroke: its own colour / hitbox)
+    if (st.cur && (!live || st.cur.c._ph !== c._ph)) endOrig(st);
+    if (live) {
+      let fresh = false;
+      if (!st.cur) { st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: c._ph != null ? 'o' + c._ph : 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh()}; this.swStrokes.push(st.cur); fresh = true; }
+      else st.cur.c = c;
+      const qs = fresh ? [q0].concat(add) : add; for (const q of qs) st.cur.s.push(q);
+      if (c.hits && !c.hide_orig && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, c, st.cur, qs.length, now);
+    }
+    // the copies: one stroke each, fed the same samples moved / reshaped (a copy added mid-stroke joins at once)
+    cb.copies.forEach((cc, ci) => {
+      let k = st.cp[ci];
+      if (k && (!cLive[ci] || (!cc.own_frames && k.c._ph !== sc._ph))) { endCopy(st, ci); k = null; }   // a copy on the original's frames follows its phases
+      if (!cLive[ci]) return;
+      let fresh = false;
+      if (!k) { k = st.cp[ci] = {id: (this.swId = (this.swId || 0) + 1), hb: 'c' + ci, ci, cc, s: [], pend: [], c: sc, side, rgb: null, open: true, mesh: newMesh()}; this.swStrokes.push(k); fresh = true; }
+      k.c = sc; k.cc = cc;
+      for (const q of fresh ? [q0].concat(add) : add) k.pend.push(swingCopySample(q, cc, ctx, now));
+    });
+    for (const ci in st.cp) if (!cb.copies[ci]) endCopy(st, ci);   // a copy deleted mid-stroke
   }
   // copies: samples whose delay has run join their stroke (and hit then)
   for (const k of this.swStrokes) {

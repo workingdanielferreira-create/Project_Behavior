@@ -1039,7 +1039,13 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   same / on / off. `hits` same (the original's hits + damage) / own (`damage` / `knockback`) / off; each copy is its own
   hitbox (`Runner.swHit` is now hitbox -> enemy -> {t, k}, original `o`, copy i `c<i>`; the original's re-hit rules).
   `swing3d.hide_orig` = only the copies show (the hidden original neither draws nor hits). A copy added mid-stroke joins
-  from the next stroke.
+  at once.
+- Copy frames (Daniel 2026-12-06: "copies to have their own start-end frames", fully independent): copy `own_frames`
+  (off = the original's frames, as before) + `start_frame` / `end_frame` (-1 = to the end). On = the copy reads the held
+  blade itself on its own frames, also where the original is off (outside its frames / phases) or hidden; the blade is
+  read with the live phase's settings, else the action's (speed threshold, width, reach). The original and every copy
+  keep their own stroke per hand (`swS[side].cur` / `.cp[i]`). FX Studio 3D copy card: "Own frames", "From frame",
+  "To frame".
 
 **FX Studio 3D preset picker (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are
 in there, and allow categories to be collapsable").** "+ Add from preset…" is now a pop-out panel: only presets whose

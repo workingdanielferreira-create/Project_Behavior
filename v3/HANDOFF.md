@@ -1451,3 +1451,34 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   their own style (e.g. curl copy beside an angular original), no page errors. Not checked on Windows.
 - Picked by me: wall shading (outer 80 %, inner 55 % of the part's colour), thickness range 0-1.5 m in the slider.
 
+
+## Swing slash copies: own start / end frames (2026-12-06)
+- Daniel: "update the sword swing slash fx copies to have their own start-end frames". His pick: fully independent.
+- Done: copy `own_frames` + `start_frame` / `end_frame` (fx3d.js `SWING_COPY_DEFAULTS`, `swingStep` rewritten: the blade
+  is read while the original OR any copy is live; the original and each copy keep their own stroke per hand,
+  `swS[side].cur` / `.cp[i]`; a copy on its own frames ignores the original's frames / phases / hide; the blade is read
+  with the live phase's settings, else the action's). FX Studio 3D copy card: "Own frames", "From frame", "To frame".
+  Off = as before (existing copies unchanged). A copy added mid-stroke now joins at once. README "Weapon swing slash".
+- Checked headless (game, blademaster attack_normal with settings swapped in memory): original 0..10 + copy own 20..45 =
+  original strokes from frames 5-9 only, copy strokes from 28 / 36 / 41 (after the original ended); hidden original + a
+  plain copy = unchanged; copy own 0..12 = only the first two strokes. FX Studio 3D loads with no errors. Not checked:
+  the copy card by hand (needs the characters folder), Windows.
+
+## Blademaster ultimate: settings restored + slash copies (2026-12-06, PR open, waiting for Daniel's OK)
+- Found: Daniel's upload b627e49 (Dec 6 00:30) saved blademaster.fxkit.json WITHOUT `action_settings.ultimate` (also
+  without attack_dash_normal, and attack_special's settings now sit under attack_special_katana). Without it the game
+  played the bare clip: no tracked movement, no light-sword FX, no beats / damage, no slashes. The .glb still had the
+  clip, swaps and track3d (unchanged).
+- Daniel: "it still needs to get the fx and weapons applied" -> his picks: restore the game settings; FX = swing slashes
+  + copies; tuning like other fighters (beats unchanged: 120 + 60 + 4 x 45 + 140 + burst 220); NOT the dash attack.
+- Done: `make_kit.py --only ultimate` (new: merges only that action into the LIVE fxkit / character.json, everything
+  else kept) = the pre-loss block exactly + `swing3d.copies` from `ult_copies` (look only, each on its beat's own
+  frames): flash = two streak after-cuts crossing on the target (roll +-40, 60 / 110 ms), knock-up = layered echo,
+  air passes (frames 209-305) = angular / strands / smear cuts crossing on the held target (roll +-55 / 90, 45-130 ms),
+  dive = a 160 % streak down the cut + mirrored wake lines.
+- Checked headless (Training, dummy 10.3 m): the ultimate runs its full 8.77 s, every copy fires only on its beat
+  frames, 0 page errors; stills `scratchpad` sheet shown to Daniel.
+- Picked by me (tell me if wrong): every copy's style / offsets / delays above.
+- Still open for Daniel: attack_dash_normal has no settings (his call: leave it); K special reads `attack_special`
+  but the settings are under attack_special_katana: checked in game, K plays attack_special with no stance / weapon
+  versions - ask.
