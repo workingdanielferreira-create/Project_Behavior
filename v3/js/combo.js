@@ -12,7 +12,7 @@
    (to the spot in front of where it will be). With it off, your Space snap (no WASD) catches a flying target in front.
    Lock-on (T or middle mouse, your fighter only): locks onto the on-field enemy (Training: the dummy nearest when you
    press it, kept until you release / it goes); WASD is relative to the line to it (W in, S out, A / D circle it), the
-   camera holds the over-the-shoulder shot on it (no dynamic cuts / wide; tracking shot only if settings.lockTrack), and
+   camera turns to keep it ahead of you (camera.js, single-player camera; mouse left / right ignored), and
    attacks home in: J (and K / L / I for melee kits) snap to it first when it is out of reach (up to settings.lockHomePx). */
 
 /* ---- combos ---- */
@@ -66,9 +66,6 @@ function lockHome(f,e,melee){const t=lockTarget();if(!t||t!==e||!melee||f.stun>0
   const p=comboJuggled(e)?comboFront(f,e,.1):(()=>{const a=Math.atan2(f.y-e.y,f.x-e.x),r=(f.k.reach||120)*.5;return [e.x+Math.cos(a)*r,e.y+Math.sin(a)*r];})();
   if(f.act&&(f.act.kind!=='normal'||actLocked(f)))return false;if(f.act)endAct(f);
   f.snapCd=0;return snapTo(f,p[0],p[1],Math.random()<Math.max(.3,f.k.blink),true,e.z);}
-// camera.js: the shot mode / whether the tracking shot may run
-function lockCamMode(mode){return lockTarget()?'shoulder':mode;}
-function lockBlocksTrack(){return !!(lockOn&&!settings.lockTrack);}
 // render frame (main.js): a ring under the locked target
 let lockRing=null;
 function lockDraw(){const t=running&&!ended?lockTarget():null;

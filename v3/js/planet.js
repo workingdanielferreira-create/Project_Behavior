@@ -32,20 +32,22 @@ function unbendP(q){const B=World3D.BEND;if(!PLANET||!(B.w>0))return q.clone();c
   return h<1e-6?new THREE.Vector3(B.x,r-R,B.z):new THREE.Vector3(B.x+cx/h*th*R,r-R,B.z+cz/h*th*R);}
 function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='function')sightClear();if(world)world.dispose();
   world=new World3D.World(scene,WORLD_CFG,seed?{seed}:{});world.setAnchor(ax||0,az||0,true);
-  world.onBreak=it=>{if(typeof camBreak==='function')camBreak(it);};   // cinecam.js: destruction shot
+  world.onBreak=it=>{if(typeof camBreak==='function')camBreak(it);};   // a camera hook (the destruction shot is archived: archive/camera_modes_2026-12-06)
   scene.background=new THREE.Color(world.pal.sky[1]);const fr=world.fogRange();
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
   if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));}   // new ground: walk from here
 let planetFog=null;
-// the spot the globe keeps on top (Daniel 2026-11-24): the knockback tracking shot's fighter while the camera rides with
-// it (camera.js track), else the midpoint of the two on-field fighters measured the SHORT way round the planet.
+// the spot the globe keeps on top (Daniel 2026-11-24): the midpoint of the two on-field fighters measured the SHORT way
+// round the planet. Single-player camera (Daniel 2026-12-06): the farther apart they are, the more it stays on YOUR
+// fighter (midpoint up to 22 m apart, your fighter from 40 m), so exploring away from the fight keeps you on top.
 const planetCirc=()=>2*Math.PI*world.R/K;   // once round the planet, sim px
-function planetAnchor(){if(typeof track!=='undefined'&&track.f&&track.f.on&&(track.ph===1||track.ph===2))return [track.f.x,track.f.y,true];
+function planetAnchor(){
   const [a,b]=onField();if(!a)return null;
   if(!b||b.phantom||b.ko||!b.on)return [a.x,a.y];
   let dx=b.x-a.x,dy=b.y-a.y;const d=Math.hypot(dx,dy),C=planetCirc();if(d>C/2){dx-=dx/d*C;dy-=dy/d*C;}
-  return [a.x+dx/2,a.y+dy/2];}
+  const m=Math.hypot(dx,dy)*K,t=m<=22?.5:m>=40?0:.5*(40-m)/18;
+  return [a.x+dx*t,a.y+dy*t];}
 function planetFrame(rdt,idle){if(!PLANET||!world)return;
   const c=planetAnchor();if(c&&!idle)world.setAnchor(pX(c[0]),pZ(c[1]),false,rdt*(c[2]?3:1));   // tighter while tracking
   // seen from orbit (title) the haze would hide the planet: push it out there
@@ -64,7 +66,7 @@ function planetCam(look){
     camTerrLift+=(need-camTerrLift)*(need>camTerrLift?.25:.06);c.y+=Math.max(camTerrLift,terrM(c.x,c.z)+1.6-c.y);}
   else camTerrLift=0;
   const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);}
-/* Sight lines (cinecam.js, Daniel 2026-11-26): the standing items near the fight as the camera sees them, in DRAWN
+/* Sight lines (sightlines.js, Daniel 2026-11-26): the standing items near the fight as the camera sees them, in DRAWN
    (bent) space: base B, up n, side axes e1 / e2, sight shapes (upright cylinders, item.sight, x the regrow scale).
    Cached per frame. */
 let planetSightC=null;
