@@ -1483,3 +1483,88 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
 - Merged (PR #495, Daniel OK). Then Daniel: "point K back to attack_special": attack_special_katana's settings copied
   onto `attack_special` (the katana entry kept as is). Checked headless: K from idle = the katana guard stance, K in N3 =
   attack_special_nodachi, K in N5 = attack_special_greatsword, no errors.
+## Parry + clash redesign: DESIGN IN PROGRESS, nothing built yet (2026-12-06)
+
+Daniel: "clean up the clash system ... it's going to be a core part of it. Currently the parries are very unclear, I
+have no idea what I need to do, when I need to do it, the visual cues are just not there, and it just doesn't look fun
+to engage with. Review, research and revise the current visual and mechanical parry system to be more intuitive,
+responsive and engaging, visually exciting." No code changed yet; the session stopped mid-design (brainstorming).
+
+### Review of today's system (why it reads badly)
+
+1. **The cue points at the wrong moment.** `hittime.js htGlint` (the tell, `settings.tellMs` 250) is brightest
+   ~100-190 ms before the hit and fades to nothing AT contact; parry.js's perfect window is the first 130 ms after the
+   press (`PARRY_DEFAULTS.perfectMs`), so pressing on the bright glint usually gives only a NORMAL parry. Nothing marks
+   the contact moment itself.
+2. **Four timing presses that look alike:** parry = RMB / Ctrl+Space; clash = J or parry on a flash; perfect snap =
+   Space; stance counters. The clash flash (`clash3d.js clashGlint`) is the same white cross as the hit tell.
+3. **Clash timing is harsh:** the flash comes at a random 350-800 ms into the lock, an early press loses outright, the
+   AI answers in 240 +- 90 ms (about human reaction time), and J is also the attack key, so habit-mashing loses.
+4. **Feedback is faint:** the parry window is a thin torus at the body; a normal and a perfect parry look close; the
+   420 ms cooldown is invisible.
+
+Prior art named: Sekiro (posture bar, per-grade sound), Street Fighter III (parry = one frozen frame, then advantage),
+Ghost of Tsushima (flash cue on the attacker), ZZZ (perfect dodge / assist + slow-mo payoff).
+
+### Mock-ups
+
+`v3/design/parry_mockups.html` (open in a browser; 2D storyboards, timing ~3x slower, NOT game footage; also published
+privately to Daniel as a claude.ai artifact "Parry and clash mock-ups"). Scenes: Today (glint vs perfect-window
+timeline), A Flash Parry (Perfect / Normal / Too early), B Blade Rhythm, C Clash Burst (Win / Stalemate), "My pick".
+- **A · Flash Parry:** a gold ring closes onto your fighter and touches exactly at contact; press parry as it touches.
+  Perfect = the world turns black ink on paper with a red sun, slow-mo (~x0.1, ~0.4 s), a huge glint on the blades,
+  "PERFECT", then colour floods back with a white flash and you dash through for a counter (lingering slash line,
+  attacker staggered, stagger bar gains). Normal = small blue spark, -60 % damage. Too early = red crack, full hit.
+- **B · Blade Rhythm:** every hit of an enemy string has its own ring; each parry alternates high / low contact,
+  "ting -> ting -> TING -> CLANG" rising in pitch / size, camera pushes in each beat, the posture bar fills; full =
+  BREAK (guard shatters, letterbox), teleport behind + a cross cut finisher, enemy launched.
+- **C · Clash Burst:** both dash in, blades lock with a shockwave, camera cuts to a split screen of both fighters'
+  EYES ("CLASH!"), then a circle shrinks onto the lock with good / great / perfect bands drawn on screen; your grade is
+  raced against the enemy's (no random flash). Win = flash-step through, lingering cut, their FX shatter. Stalemate =
+  both blown apart over a crater.
+
+### Daniel's decisions so far
+
+- **All three, by attack tier:**
+  - `attack_normal*` -> **B** quick parries (per-hit rings, rising ting, push-in, fills the bar to BREAK).
+  - Offensive **specials** -> **A** ink-world perfect when parried ("if a special attack is parried against and it's an
+    offensive action"; non-offensive specials such as defend / stance / buff do not trigger it).
+  - **Ultimates** -> started by PARRYING an ultimate (not by two attacks meeting), with a **3-band timing ring where
+    EARLIER (inside the bands) is better:** outer band = **C** clash, middle band = **A** ink flash, last moment before
+    contact = **B** quick parry; before the bands = too early (hit lands). Daniel: "based on the timing of the parry, it
+    will trigger either C, A or B ... earlier the better and more impactful". This earlier-is-better banding is for
+    **ULTIMATES ONLY** (asked explicitly; normals always give B, offensive specials always give A).
+- **NEW, still open: double / triple parry** "based on the power or knockback of an attack". My reading, NOT yet
+  confirmed: a heavier hit needs 2 or 3 parry presses in quick succession (each its own small ring, beats speeding up;
+  missing one lets part of the hit through). Alternatives offered: one press but a stronger parry (hold / press again
+  to push back). Also asked: what a nailed double / triple should feel like vs a single. Ask Daniel first.
+
+### Proposed, not yet confirmed by Daniel (my suggestions)
+
+- One cue language everywhere: a ring closing onto a target = "press parry when it touches". The ring replaces the
+  `htGlint` tell and is timed from `hittime.js htNext` (real hit moments).
+- Parry = RMB (Ctrl+Space still works) is the ONLY defence-timing key, clash press included; J = attack only.
+- B's "posture" = the existing stagger bar (`stagger.js`; a perfect parry already adds 25 % of the attacker's bar ->
+  4 in a row = BREAK) rather than a new bar.
+- The AI gets the same visuals when it parries you, in its colours.
+
+### Build approaches (laid out, Daniel had not picked when the session stopped)
+
+1. **Recommended: rework the existing pieces.** parry.js keeps the rules and gains the tiers / ring bands / grades;
+   the ring replaces the tell; the C clash reuses clash3d.js's melee lock (random flash -> shrinking circle + eye cut,
+   started by an ultimate parry); new `parryfx3d.js` for the visuals (ring, ink world, glints, BREAK, eye cut). Ink
+   world = for ~0.4 s render the scene with `scene.overrideMaterial` = flat black on a paper background behind a red
+   sun mesh, the glint over it (V3 has no post-processing / EffectComposer). Everything reading parries (stance.js,
+   AI rolls, energy.js, conditions, results) keeps working.
+2. One new module replacing parry + melee clash (cleaner, but rewrites what stance / energy / AI / FX Studio
+   conditions depend on).
+3. Visuals first on today's timing, rules after (faster to see, but teaches the old timing).
+
+### Next steps for the next agent
+
+1. Settle double / triple parry with Daniel (pop-up questions), and get his pick of approach 1 / 2 / 3.
+2. Write the design doc (`docs/superpowers/specs/2026-12-06-parry-clash-redesign-design.md`), get approval, then plan.
+3. Open questions still to raise: how often the AI parries in each tier (today 5 % perfect / 8 % normal per hit);
+   whether the beam struggle / shot clashes / slash-FX locks in clash3d.js stay as they are; what happens to today's
+   random-flash melee lock when two normals meet (keep, or route into B); ring timing in real ms (the mock-ups are
+   ~3x slower); per-kit overrides (`kit.parry`) for the new numbers; Settings groups ("AI parries", "Clashes").
