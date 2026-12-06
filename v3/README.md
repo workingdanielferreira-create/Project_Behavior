@@ -99,6 +99,7 @@ Settings and teams are saved between sessions.
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
 | `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
 | `parry.js` | parry / deflect: Ctrl+Space timing windows, perfect-parry stagger + counter, shot reflect / deflect, AI rolls |
+| `parryphase.js` | phase parry for normals / specials: signal icon, hold / timed parry, reflect / deflect / split / block / counter, AI rolls |
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
@@ -603,6 +604,15 @@ If `data/kits.gen.js` is missing, the old hand-made stand-in kits in `kits.js` a
 
 Gameplay rules are Playtest 2's, plus:
 
+- **Phase parry** (`parryphase.js`, normals J and specials K / L; Settings > Phase parry). A signal icon over the
+  defender (you and the AI) turns yellow when an attack / FX is within 20 m and red when the hit is under 1 s away.
+  Yellow + press and hold = HOLD parry, red + press = TIMED parry (armed until contact), no icon = a short whiff.
+  Projectile: timed = reflect at its owner, hold = deflect a random way. Beam: timed = deflect (split for a weapon
+  holder), hold = block. Ranged melee (10 m+): timed = counter (knockback + 0.5 s stagger). Melee: timed = deflect +
+  counter. Hold = block (-60 % damage, no knockback) for beams and weapon hits. Hold fills your own stagger bar 10 %
+  once per threat, timed fills the attacker's 20 % (a timed beam: your own 10 %). Counter = the optional
+  `parry_counter` action, else the next normal attack. AI: 15 % hold on yellow, 8 % timed on red.
+  Ultimates keep the parry below.
 - **Parry / deflect (Ctrl+Space)**, for every fighter. You press it; the AI rolls a chance (Settings > AI parries;
   5 % perfect / 8 % normal per hit, 10 % per incoming shot, 12 % parry-back while staggered, halved 2026-11-26).
   - **Perfect** (first 130 ms of the window): no damage, no knockback. A melee attacker is staggered and a counter

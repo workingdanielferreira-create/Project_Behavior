@@ -150,6 +150,7 @@
       {"name": "defend_reflect",    "group": "defence",    "loop": false, "required": false, "fallback": "defend"},
       {"name": "defend_recovery",   "group": "defence",    "loop": false, "required": false, "fallback": "stagger", "note": "guard break"},
       {"name": "parry",             "group": "defence",    "loop": false, "required": false, "fallback": "defend"},
+      {"name": "parry_counter",     "group": "defence",    "loop": false, "required": false, "fallback": "attack_normal", "note": "counter attack after a timed parry of a melee / ranged melee hit (parryphase.js, Daniel 2026-12-06); none = the next normal attack"},
       {"name": "dodge",             "group": "locomotion", "loop": false, "required": true},
       {"name": "dodge_back",        "group": "locomotion", "loop": false, "required": false, "fallback": "dodge"},
       {"name": "dodge_left",        "group": "locomotion", "loop": false, "required": false, "fallback": "dodge"},

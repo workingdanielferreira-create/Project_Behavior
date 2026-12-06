@@ -53,6 +53,7 @@ function realKit(R){
   slot('special','attack_special');slot('special2','attack_special_2');slot('ult','ultimate');
   if(T.defend){k.defend=def('defend');const c=cfg('defend');if((c.conditions||[]).length)addTrigger(k,'defend',null,c);}
   if(T.switch_in)k.switchIn=def('switch_in');
+  if(T.parry_counter)k.parryCounter=def('parry_counter',{name:prettyName(F,'parry_counter')});   // parryphase.js: the counter after a timed parry of a melee / ranged melee hit
   if(T.chain_attack)k.chainAtk=def('chain_attack',{name:prettyName(F,'chain_attack')});   // chain3d.js: the team chain attack strike (else switch_in)
   // EX specials (energy.js, Daniel 2026-12-03): Shift+K / Shift+L play these when the character has them, else the plain one boosted
   k.ex={};if(T.attack_special_ex)k.ex.special=def('attack_special_ex',{name:prettyName(F,'attack_special_ex')});if(T.attack_special_2_ex)k.ex.special2=def('attack_special_2_ex',{name:prettyName(F,'attack_special_2_ex')});

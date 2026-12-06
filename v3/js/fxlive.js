@@ -19,11 +19,12 @@ function fxHit(f,e,dmg,kb,inst,dir){if(!e||e.ko||!e.on)return;const fx=inst.fx||
   const w=kb>=20?'B':kb>=13?'H':kb>=7?'M':'L';const shot=fx.motion&&fx.motion.kind!=='attached'&&fx.motion.kind!=='orbit';
   const w0=fxDefendTicks(e),dodging=e.iframe>0;
   HIT_TAG=String(fx.tag||fx.prim||'fx').toLowerCase();   // condition hit_by_fx (realkits.js)
-  const rep=fxRepeat(inst,e);
+  const rep=fxRepeat(inst,e);PP_INST=inst;   // parryphase.js: beam / projectile / melee
   if(damage(f,e,dmg,w,shot,null,kb>0?kb*PX2D*.35:0,false,kd||rep?{dir:kd,rep}:true)!==false){htNote(f,inst);carryCatch(f,e,inst);return;}   // hittime.js: learn the real hit moment   // carry: a drag wave picks it up
   // Defended (dodge i-frames, a parry window, a blink): the effect keeps its hit (fx3d.js tryHit) and may land once the
   // defence is over (Daniel 2026-11-26: FX phasing through the body). The dodge shows, so it never reads as a miss.
   if(e.ko||!e.on)return;
+  if(ppNegated(e,inst))return Math.min(1e6,e.pp.done.get(inst)-tick+1);   // parryphase.js: a timed-parried beam / slash stays off this target
   if(dodging&&e.gone<=0){fx_ghost(e,e.x,e.y);fx_ring(e.x,e.y,0xffffff,1.3,.16,1);}
   return Math.max(1,w0,fxDefendTicks(e));}
 // A held beam / rapid re-hit (Daniel 2026-11-28, puck's beam pulsed the camera every tick): the SAME effect instance hitting

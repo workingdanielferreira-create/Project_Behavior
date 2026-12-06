@@ -120,7 +120,7 @@ const GLB_SWAP_S=.14,GLB_SWAP_HOT=new THREE.Color(0xffffff);
 
 /* clip fallbacks (v3/rig_spec.json clips) */
 const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,attack_special_ex:'attack_special',attack_special_2_ex:'attack_special_2',chain_attack:'switch_in',idle_ultimate:'idle',defend_reflect:'defend',defend_recovery:'stagger',
-  parry:'defend',switch_in:'dash',switch_out:'dodge_back',transform:'ultimate',dodge_back:'dodge',dodge_left:'dodge',dodge_right:'dodge',
+  parry:'defend',parry_counter:'attack_normal',switch_in:'dash',switch_out:'dodge_back',transform:'ultimate',dodge_back:'dodge',dodge_left:'dodge',dodge_right:'dodge',
   walk:'run',sprint:'run',dash:'dodge',jump:'idle',air:'idle',air_move:'air',fall:'air',land:'idle',hit_heavy:'hit_light',hit_air:'hit_heavy',
   stagger:'hit_heavy',knockdown:'hit_heavy',getup:'idle',
   /* directional locomotion (Daniel 2026-11-26): runs, run stop, jump phases, flight directions */

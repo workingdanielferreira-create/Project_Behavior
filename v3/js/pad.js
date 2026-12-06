@@ -40,7 +40,7 @@ function padFrame(rdt){const p=padGet();if(!p){pad.stick=null;pad.mag=0;return;}
     const k=PAD_MAP[i];if(!k)continue;
     if(k==='L3'){if(on){const now=performance.now();pad.sprint=now-pad.l3At<=SPRINT.tapMs?3:2;pad.l3At=now;}continue;}
     if(k==='Lock'){if(on&&!lockOn)padFire('keydown','KeyT');else if(!on&&lockOn)padFire('keydown','KeyT');continue;}
-    if(k==='Parry'){if(on)padFire('keydown','Space',true);continue;}
+    if(k==='Parry'){PARRY_HELD.pad=on;if(on)padFire('keydown','Space',true);continue;}   // held: parryphase.js hold parry
     if(on&&B[11]&&(k==='KeyK'||k==='KeyL'||k==='Space')){padFire('keydown',k,false,true);continue;}   // energy.js: R3 held + Y / RB = EX, + B = flash cancel / break free
     padFire(on?'keydown':'keyup',k);}
   pad.prev=B;

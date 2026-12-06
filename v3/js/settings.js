@@ -42,6 +42,9 @@ const DEFAULT_SETTINGS={
   feel:false,                 // live numbers vs the 2D duel (dev overlay, off by default 2026-12-03)
   quality:'high',             // low | medium | high (render resolution)
   aiParry:true,               // AI fighters parry by chance (parry.js)
+  // phase parry for normals / specials (parryphase.js, Daniel 2026-12-06)
+  ppOn:true,ppIconOn:true,ppIconPct:100,ppFarM:20,ppRedMs:1000,ppMeleeM:10,ppHoldOwnPct:10,ppTimedTgtPct:20,ppBeamOwnPct:10,ppBlockPct:60,
+  ppCounterStagMs:500,ppMeleeStagMs:350,aiHoldPct:15,aiTimedPct:8,
   // knockback tracking shot (camera.js, over the shoulder + dynamic)
   trackOn:true,               // on / off
   trackMinPx:500,             // a single hit must carry the fighter at least this far (px)
