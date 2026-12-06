@@ -444,26 +444,33 @@ async function makeBody(ownGltf, col, melee, weapons) {
     const out = new THREE.SkinnedMesh(o.geometry, inkM); out.bind(o.skeleton, o.bindMatrix); out.frustumCulled = false; out.visible = o.visible; o.parent.add(out); });
   if (melee && weapons) try { pbwAttach(model, weapons, {blade, hilt: new THREE.MeshToonMaterial({color: 0x2a2f3c, gradientMap: grad}), ink: new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide})}); } catch (e) {}
   const mixer = new THREE.AnimationMixer(model), bones = {};
-  return {root, model, clips, mixer, mat, cur: '', act: null,
+  return {root, model, clips, mixer, mat, h, cur: '', act: null,
     bone: n => { if (!(n in bones)) bones[n] = model.getObjectByName(n) || null; return bones[n]; }};
 }
 function clipName(B, name) { { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }
   { const vc = COND3D.varClips(name); if (vc) { const own = vc.find(x => B.clips[x]); if (own) return own; name = vc[vc.length - 1]; } }   // hold + air / dash actions: as glbody.js glbClip
   let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
 // pose a body: clip of `name` at `ms` into an action of length `dur` (0 = natural speed, looped)
+function clipTime(clip, ms, dur) { const t = dur > 0 ? Math.min(1, ms / dur) * clip.duration : (ms / 1000) % Math.max(0.01, clip.duration); return Math.min(t, clip.duration - 1e-4); }
 function pose(B, name, ms, dur) {
   const n = clipName(B, name); if (!n) return; const clip = B.clips[n];
   if (B.cur !== n) { B.mixer.stopAllAction(); B.act = B.mixer.clipAction(clip); B.act.play(); B.cur = n; }
-  let t = dur > 0 ? Math.min(1, ms / dur) * clip.duration : (ms / 1000) % Math.max(0.01, clip.duration);
-  B.act.time = Math.min(t, clip.duration - 1e-4); B.mixer.update(0); B.root.updateMatrixWorld(true);
+  B.act.time = clipTime(clip, ms, dur); B.mixer.update(0); B.root.updateMatrixWorld(true);
 }
-function stripRootMotion(B) {   // the studio's movement drives the body; travelling clips stay in place (as in game when move3d is on)
-  const hips = B.model.getObjectByName('Hips'); if (!hips) return;
-  for (const n in B.clips) { const tr = B.clips[n].tracks.find(t => t.name === 'Hips.position'); if (!tr || tr.values.length < 6) continue;
-    const V = tr.values, N = V.length / 3, x0 = V[0], z0 = V[2], x1 = V[N * 3 - 3], z1 = V[N * 3 - 1];
-    if (Math.hypot(x1 - x0, z1 - z0) < 0.25 / (B.model.scale.x || 1)) continue;
-    for (let i = 0; i < N; i++) { V[i * 3] = x0; V[i * 3 + 2] = z0; } }
+/* root motion of a travelling clip with no FX Studio movement (as glbody.js glbAnim: the fighter is carried along the
+   clip's ground path, body forward = +Z = facing): world offset from where the action started, or null */
+function rmOffset(B, name, ms, dur, face) {
+  const n = clipName(B, name), clip = n && B.clips[n], rm = clip && clip.userData && clip.userData.rm; if (!rm) return null;
+  const T = rm.t, q = glbRMAt(rm, Math.min(clipTime(clip, ms, dur), T[T.length - 1]), [0, 0]), s = B.model.scale.x;
+  const lx = (q[0] - rm.xz[0]) * s, lz = (q[1] - rm.xz[1]) * s;
+  return new THREE.Vector3(lx * Math.cos(face) + lz * Math.sin(face), 0, -lx * Math.sin(face) + lz * Math.cos(face));
 }
+/* the studio's movement drives the body; travelling clips stay in place (as in game when move3d is on). The game's own
+   prep (retarget.js glbPrepRM): only the hips' path on the GROUND (scene x / z) comes out, their height stays. The old
+   copy here pinned the Hips' local x / z, but the Hips' parent is Z-up ('root' turned -90 deg on X), so it froze the
+   hip HEIGHT at frame 0 and left the forward travel in: a clip starting low (hooded_blades attack_normal_2) sank
+   through the floor once the legs straightened (Daniel 2026-12-06). */
+function stripRootMotion(B) { glbPrepRM(B.clips, B.model, B.h); }
 
 /* ---------------------------------------------------------------- characters folder */
 function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_fxstudio3d', 1);
@@ -1589,6 +1596,7 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
   else { const dx = T.x - feet.x, dz = T.z - feet.z; face = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : lastFace; }
   lastBase = face; face += FIG.turn * Math.PI / 180;   // the preview turn (0 = as the game would face it)
   lastFace = face;
+  if (!P) { const o = rmOffset(B, S.act, Math.min(ms, dur), dur, face); if (o) feet.add(o); }   // travelling clip, movement off: it carries the fighter (as in game)
   B.root.position.copy(feet); B.root.rotation.y = face;
   pose(B, S.act, Math.min(ms, dur), dur);   // past the action's end: hold its last pose (never idle)
   Dm.root.position.copy(T); Dm.root.rotation.y = Math.atan2(feet.x - T.x, feet.z - T.z); pose(Dm, 'idle', ms, 0);

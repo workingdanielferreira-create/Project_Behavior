@@ -393,6 +393,12 @@ clip (`GLB_RM_SKIP`: idle / run / ko / getup / hit_* / dodge / switch_* / jump /
 taken out of the clip (hips keep their height, so cross-fades stay put) and kept in `clip.userData.rm`; `glbAnim`
 moves the fighter's sim position along it while it plays (facing = body +Z, clamped to the arena). Solo + Battle.
 Today only the body's `attack_normal_4` (0.3 m) qualifies among game clips; library moves applied to an action do.
+The prep (`GLB_RM_MIN`, `GLB_RM_SKIP`, `glbPrepRM`, `glbRMAt`) lives in `retarget.js` so the game and FX Studio 3D share
+ONE copy (2026-12-06). The ground plane is the scene's x / z: the Hips' parent (`root`) is Z-up, so its local z is the
+hip HEIGHT. FX Studio 3D used to keep its own copy that pinned local x / z, which froze the hip height at frame 0 (a
+clip starting in a crouch, e.g. hooded_blades `attack_normal_2` / `_3`, sank up to 0.3 m through the floor) and left
+the real ground travel in. FX Studio 3D now preps with `glbPrepRM` and, with movement (`move3d`) off, carries the
+fighter along `clip.userData.rm` as `glbAnim` does.
 
 **Fists (anim3d, 2026-11-24).** Per hand `fist: true` (clip `"fists": true` = every hand): the wrist stays locked
 straight (the forearm twist alone turns the fist so its thumb side points along `blade`) and the fingers close into a
