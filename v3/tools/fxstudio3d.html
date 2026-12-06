@@ -458,7 +458,7 @@ async function makeBody(ownGltf, col, melee, weapons) {
     const out = new THREE.SkinnedMesh(o.geometry, inkM); out.bind(o.skeleton, o.bindMatrix); out.frustumCulled = false; out.visible = o.visible; o.parent.add(out); });
   if (melee && weapons) try { pbwAttach(model, weapons, {blade, hilt: new THREE.MeshToonMaterial({color: 0x2a2f3c, gradientMap: grad}), ink: new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide})}); } catch (e) {}
   const mixer = new THREE.AnimationMixer(model), bones = {};
-  return {root, model, clips, mixer, mat, cur: '', act: null,
+  return {root, model, clips, mixer, mat, h, cur: '', act: null,
     bone: n => { if (!(n in bones)) bones[n] = model.getObjectByName(n) || null; return bones[n]; }};
 }
 function clipName(B, name) { { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }
@@ -471,35 +471,14 @@ function pose(B, name, ms, dur) {
   let t = dur > 0 ? Math.min(1, ms / dur) * clip.duration : (ms / 1000) % Math.max(0.01, clip.duration);
   B.act.time = Math.min(t, clip.duration - 1e-4); B.mixer.update(0); B.root.updateMatrixWorld(true);
 }
-/* Root motion, exactly as the game (glbody.js glbPrepRM): a travelling clip's hips GROUND path is taken out of the clip
-   (the hips keep their height) and kept as clip.userData.rm {t, xz}; placeFighter carries the body along it while no
-   FX Studio 3D movement (move3d) drives it, as the game moves the fighter.
-   Daniel 2026-12-05 (Blademaster attack_normal "feet in the ground on frame 1, pushed up, still in the ground at the
-   end"): this used to flatten Hips.position x / z of the clip's own numbers, i.e. assumed the hips' parent is Y-up. A
-   Blender-exported skeleton has its root turned -90° about X (its Z is up), so it flattened the hips' HEIGHT (crouch /
-   rise of the lunge) and left the travel in: feet pushed into / out of the floor. Now the hips' parent axes are
-   converted to the body's own (up = Y) first, as in the game. */
-const RM_SKIP = /^(idle|run|walk|sprint|ko|getup|knockdown|stagger|hit_|dodge|dash|switch_|jump|land|fall|air|parry|defend)/;   // = glbody.js GLB_RM_SKIP
-function stripRootMotion(B) {
-  const hips = B.model.getObjectByName('Hips'); if (!hips || !hips.parent) return;
-  B.model.updateMatrixWorld(true);
-  const m4 = new THREE.Matrix4().copy(B.model.matrixWorld).invert().multiply(hips.parent.matrixWorld);
-  const M = new THREE.Matrix3().setFromMatrix4(m4), Mi = M.clone().invert(), v = new THREE.Vector3(), min = 0.25 / (B.model.scale.x || 1);
-  for (const n in B.clips) { const c = B.clips[n]; c.userData = c.userData || {}; if (c.userData.rmDone) continue; c.userData.rmDone = 1;
-    if (RM_SKIP.test(n)) continue;
-    const tr = c.tracks.find(t => t.name === 'Hips.position'); if (!tr || tr.values.length < 6) continue;
-    const V = tr.values, N = V.length / 3, x0 = V[0], y0 = V[1], z0 = V[2], xz = new Float32Array(N * 2);
-    v.set(V[N * 3 - 3] - x0, V[N * 3 - 2] - y0, V[N * 3 - 1] - z0).applyMatrix3(M); if (Math.hypot(v.x, v.z) < min) continue;
-    const out = new Float32Array(V.length);
-    for (let i = 0; i < N; i++) { v.set(V[i * 3] - x0, V[i * 3 + 1] - y0, V[i * 3 + 2] - z0).applyMatrix3(M); xz[i * 2] = v.x; xz[i * 2 + 1] = v.z;
-      v.set(0, v.y, 0).applyMatrix3(Mi); out[i * 3] = x0 + v.x; out[i * 3 + 1] = y0 + v.y; out[i * 3 + 2] = z0 + v.z; }
-    tr.values = out; c.userData.rm = {t: Float32Array.from(tr.times), xz}; }
-}
-// the clip's ground travel at clip time t (body space, unscaled) = glbody.js glbRMAt
-function rmAt(rm, t, o) { const T = rm.t, n = T.length;
-  if (t <= T[0]) { o[0] = rm.xz[0]; o[1] = rm.xz[1]; return o; } if (t >= T[n - 1]) { o[0] = rm.xz[n * 2 - 2]; o[1] = rm.xz[n * 2 - 1]; return o; }
-  let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T[m] <= t) a = m; else b = m; }
-  const u = (t - T[a]) / Math.max(1e-9, T[b] - T[a]); o[0] = rm.xz[a * 2] + (rm.xz[b * 2] - rm.xz[a * 2]) * u; o[1] = rm.xz[a * 2 + 1] + (rm.xz[b * 2 + 1] - rm.xz[a * 2 + 1]) * u; return o; }
+/* Root motion, exactly as the game: retarget.js glbPrepRM (the one copy the game's glbody.js uses too) takes a
+   travelling clip's hips GROUND path out of the clip (the hips keep their height) into clip.userData.rm {t, xz}, and
+   a pb_body.rise clip's hips LIFT into rm.y; placeFighter carries the body along them while no FX Studio 3D movement
+   (move3d) drives it, as the game moves the fighter.
+   Daniel 2026-12-05 / 12-06: this used to be a copy of the game code. The first copy flattened the hips' own x / z
+   (their parent is Z-up, so that froze the hip HEIGHT: Blademaster attack_normal, hooded_blades attack_normal_2 sank
+   through the floor); the next missed rise. No copies here any more. */
+function stripRootMotion(B, rise) { glbPrepRM(B.clips, B.model, B.h, rise || null); }
 
 /* ---------------------------------------------------------------- characters folder */
 function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_fxstudio3d', 1);
@@ -580,7 +559,7 @@ async function openChar(i) {
     S.anchors3d = rig.anchors || null;
     S.fighter = await makeBody(own, new THREE.Color(pal.body || '#8a8fb0').getHex(), melee, meta.weapons || null);
     S.dummy = await makeBody(null, 0x6a7088, false, null);
-    stripRootMotion(S.fighter);
+    stripRootMotion(S.fighter, meta.rise);
     S.runner = new FX3D.Runner({fx: previewF(F), palette: pal, anchors3d: S.anchors3d, scene,
       onHit: (ref, dmg, kb, inst, dir) => onHit(dmg, kb, inst, dir), onHitstop: () => {}, onShake: () => {}});
     try { localStorage.setItem('pbFx3dChar', c.name); } catch (e) {}
@@ -1750,8 +1729,9 @@ function placeFighter(k) {
   lastFace = face;
   if (!P) {   // root motion (stripRootMotion): carried along the clip's ground path like the game (glbody.js, not while move3d drives the body)
     const cn = clipName(B, S.act), clip = cn && B.clips[cn], rm = clip && clip.userData && clip.userData.rm;
-    if (rm) { const q = rmAt(rm, Math.min(1, Math.min(ms, dur) / Math.max(1, dur)) * clip.duration, [0, 0]), s = B.model.scale.x, lx = q[0] * s, lz = q[1] * s;
-      feet = feet.clone(); feet.x += lx * Math.cos(face) + lz * Math.sin(face); feet.z += -lx * Math.sin(face) + lz * Math.cos(face); } }
+    if (rm) { const ct = Math.min(1, Math.min(ms, dur) / Math.max(1, dur)) * clip.duration, q = glbRMAt(rm, ct, [0, 0]), s = B.model.scale.x, lx = q[0] * s, lz = q[1] * s;
+      feet = feet.clone(); feet.x += lx * Math.cos(face) + lz * Math.sin(face); feet.z += -lx * Math.sin(face) + lz * Math.cos(face);
+      if (rm.y) feet.y = Math.max(0, feet.y + glbRMY(rm, Math.min(ct, rm.t[rm.t.length - 1])) * s); } }   // rise clip: its lift is the fighter's altitude (glbody.js glbRiseStep)
   B.root.position.copy(feet); B.root.rotation.order = 'YXZ'; B.root.rotation.set(0, face, 0);
   const R = P && P.rot ? P.rot(Math.min(ms, P.total), _rot) : null;   // rotate steps: yaw on top of the facing, flip / cartwheel about the body centre
   if (R) { B.root.rotation.set(R.pitch, face + R.yaw, R.roll);   // body pivot (centre / feet + offsets) stays still; fixed pivots are already in feet

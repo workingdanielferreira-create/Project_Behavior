@@ -41,38 +41,8 @@ function loadGlbBody(done){
     for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h,GLB_OWN[folder].rise);
     done();};
   jobs.forEach(([b64,name,put])=>glbParse(b64,name,b=>{put(b);if(--left===0)finish();}));}
-/* Root motion (Daniel 2026-11-23: moves travel, the fighter ends where the move ends). A clip whose hips end
-   >= GLB_RM_MIN m (on the ground, body scale) away from where they started is a travelling clip: its hips' ground
-   path is taken OUT of the clip (the hips keep only their height, so cross-fades stay put) and kept as
-   clip.userData.rm {t, xz}; glbAnim moves the fighter's sim position along it while the clip plays (Solo +
-   Battle). In-place clips (sway only) and sim-driven clips (GLB_RM_SKIP) are untouched. */
-const GLB_RM_MIN=.25;
-// clips the sim moves itself (knockback, K.O., dodges, tag switch, jumps): never root motion
-const GLB_RM_SKIP=/^(idle|run|walk|sprint|ko|getup|knockdown|stagger|hit_|dodge|dash|switch_|jump|land|fall|air|parry|defend)/;
-/* Rise (Daniel 2026-12-05, Blademaster's nodachi launcher: "launch + jump chase"): a clip named in the body's pb_body.rise
-   also has its hips' LIFT above the first frame taken out (dips below it stay in the clip) and kept as rm.y; while it
-   plays the fighter's real altitude f.z follows it (from where it stood at the start), so it is airborne beside the
-   target it launched; when the clip ends gravity takes over with the clip's last vertical speed (the arc carries on). */
-function glbPrepRM(clips,scene,h,rise){const hips=scene&&scene.getObjectByName('Hips');if(!hips||!hips.parent)return;
-  scene.updateMatrixWorld(true);const m4=new THREE.Matrix4().copy(scene.matrixWorld).invert().multiply(hips.parent.matrixWorld);
-  const M=new THREE.Matrix3().setFromMatrix4(m4),Mi=M.clone().invert(),v=new THREE.Vector3(),min=GLB_RM_MIN*(h||1.8)/1.8;
-  for(const n in clips){const c=clips[n];if(c.userData&&c.userData.rmDone)continue;c.userData=c.userData||{};c.userData.rmDone=1;
-    if(GLB_RM_SKIP.test(n))continue;
-    const tr=c.tracks.find(t=>t.name==='Hips.position');if(!tr||tr.values.length<6)continue;
-    const V=tr.values,N=V.length/3,x0=V[0],y0=V[1],z0=V[2],xz=new Float32Array(N*2);const up=!!(rise&&rise.indexOf(n)>=0),y=up?new Float32Array(N):null;
-    v.set(V[N*3-3]-x0,V[N*3-2]-y0,V[N*3-1]-z0).applyMatrix3(M);if(Math.hypot(v.x,v.z)<min&&!up)continue;
-    const out=new Float32Array(V.length);
-    for(let i=0;i<N;i++){v.set(V[i*3]-x0,V[i*3+1]-y0,V[i*3+2]-z0).applyMatrix3(M);xz[i*2]=v.x;xz[i*2+1]=v.z;
-      let hy=v.y;if(up){y[i]=Math.max(0,hy);hy-=y[i];}
-      v.set(0,hy,0).applyMatrix3(Mi);out[i*3]=x0+v.x;out[i*3+1]=y0+v.y;out[i*3+2]=z0+v.z;}
-    tr.values=out;c.userData.rm={t:Float32Array.from(tr.times),xz,y};}}
-// rm.y (rise clips) at clip time t
-function glbRMY(rm,t){const T=rm.t,n=T.length,Y=rm.y;if(t<=T[0])return Y[0];if(t>=T[n-1])return Y[n-1];
-  let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(T[m]<=t)a=m;else b=m;}return Y[a]+(Y[b]-Y[a])*(t-T[a])/Math.max(1e-9,T[b]-T[a]);}
-function glbRMAt(rm,t,o){const T=rm.t,n=T.length;if(t<=T[0]){o[0]=rm.xz[0];o[1]=rm.xz[1];return o;}
-  if(t>=T[n-1]){o[0]=rm.xz[n*2-2];o[1]=rm.xz[n*2-1];return o;}
-  let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(T[m]<=t)a=m;else b=m;}
-  const u=(t-T[a])/Math.max(1e-9,T[b]-T[a]);o[0]=rm.xz[a*2]+(rm.xz[b*2]-rm.xz[a*2])*u;o[1]=rm.xz[a*2+1]+(rm.xz[b*2+1]-rm.xz[a*2+1])*u;return o;}
+/* Root motion + rise prep (GLB_RM_MIN, GLB_RM_SKIP, glbPrepRM, glbRMY, glbRMAt) live in retarget.js: ONE copy shared
+   with FX Studio 3D, so the studio previews exactly the clips the game plays. */
 function glbBodyOf(k){const own=k.src&&k.src.own_glb&&GLB_OWN[k.src.folder];return own||GLB_BODY;}
 function useGlb(k){return !!glbBodyOf(k);}
 /* skinned deep copy (what three's SkeletonUtils.clone does): clone, then rebind each mesh to the copy's own bones */
