@@ -45,7 +45,7 @@ function groundAltitude(f,e){f.zWant=f.zWantRaw=f.z;
     if(f.stun>0&&vz<-700){f.vz=-vz*GRAV.bounce;return;}   // a thrown fighter bounces once
     f.vz=0;f.jumps=0;f.ffall=false;f.landT=tick+ms2t(160);
     if(vz<-350)SND.land(f,vz<-c.landDustVz);   // sfx.js
-    if(vz<-c.landDustVz){fx_dust(f.x,f.y,6);fx_ring(f.x,f.y,0x7a80a8,1.6,.25,.05);planetCrater(f.x,f.y,.8);}else fx_dust(f.x,f.y,2);}}
+    if(vz<-c.landDustVz){fx_dust(f.x,f.y,6);impactEvent('landing',f.x,f.y,f.vx||0,f.vy||0,Math.min(1.6,-vz/1500));fx_ring(f.x,f.y,0x7a80a8,1.6,.25,.05);planetCrater(f.x,f.y,.8);}else fx_dust(f.x,f.y,2);}}
 // AI jumps (not while you drive your fighter, not for dummies that only stand / guard, not with no target).
 function aiJump(f,e){
   if(playerDriven(f)&&(level==='handson'||tick<f.manualUntil))return;   // you jump yourself (Commander: the AI may, while you leave it be)

@@ -99,14 +99,18 @@ details[open] summary .chev { transform: rotate(90deg); }
       <button type="button" id="vGround" aria-pressed="false">Ground view</button>
       <button type="button" id="vSpin" aria-pressed="true">Spin</button>
       <button type="button" id="reroll">New random world</button>
+      <select id="clickFx" aria-label="What a click on the planet does" title="What a click on the planet fires"></select>
+      <button type="button" id="fxAgain" title="Fire the picked FX again at the last spot (a new random roll each time)">Again</button>
     </div>
-    <div class="tip">Drag = turn · wheel = zoom · click the planet = test blast (breaks pillars / scenery, leaves a crater)</div>
+    <div class="tip">Drag = turn · wheel = zoom · click the planet = the picked test (test blast, or an Impact FX blown away from the camera) · Ground view to watch FX up close</div>
+    <div id="flashOv" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
   </div>
   <div class="side" id="side"></div>
 </div>
 <script src="../lib/three.min.js"></script>
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/world3d.js"></script>
+<script src="../js/impact3d.js"></script>   <!-- Impact FX (10 anime ground impacts): its sections join the panel, click-to-test -->
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -135,7 +139,7 @@ function standIns() {
   return {g, a: mk(0x6a8cff), b: mk(0xff5f7a)};
 }
 function rebuild(keepCam) {
-  if (world) world.dispose(); if (figs) scene.remove(figs.g);
+  if (world) world.dispose(); if (figs) scene.remove(figs.g); if (IMP.sys) { IMP.sys.clear(); IMP.u = null; }
   world = new World3D.World(scene, S.cfg, {seed: S.cfg.planet.seed || S.seed, studio: true});
   world.setAnchor(0, 0, true);
   scene.background = new THREE.Color(world.pal.sky[1]); const fr = world.fogRange();
@@ -173,8 +177,33 @@ cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - d
   const r = cvs.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
   const hit = ray.intersectObject(world.ground, false)[0]; if (!hit) return;
   const u = world.root.worldToLocal(hit.point.clone()).normalize();
+  if ($('clickFx').value !== 'blast') { fireFx(u); return; }
   const broke = world.blastU(u, 6, 80); world.crater(u, 2.4); world.scorch(u, 3.2);
   status('Test blast: ' + broke + ' broken (radius 6 m, damage 80).'); drawHud(); });
+
+/* Impact FX test (js/impact3d.js, Daniel 2026-12-06): the picked FX plays on the planet where you click, with this page's
+   settings (section "Impact FX: ..." x the master Size / Amount, the master wind), blown away from the camera. It plays in
+   a frame stood on the surface at that spot (the studio planet is not bent), so the ground is taken as level there. */
+const IMP = {sys: null, frame: null, u: null};
+function impSys() { if (IMP.sys) return IMP.sys; IMP.frame = new THREE.Group();
+  IMP.sys = new Impact3D.System(IMP.frame, {
+    pal: () => world && {dust: new THREE.Color(world.pal.dirt).lerp(new THREE.Color(world.pal.fog), .45).getHex(), dark: world.pal.dirt, rock: world.pal.rock[0]},
+    onCrater: (x, y, z, r) => { if (world && IMP.u) { world.crater(IMP.u, r); drawHud(); } },
+    onScorch: (x, y, z, r) => { if (world && IMP.u) world.scorch(IMP.u, r); },
+    onFlash: k => { const o = $('flashOv'); o.style.transition = 'none'; o.style.opacity = String(Math.min(.8, k)); requestAnimationFrame(() => { o.style.transition = 'opacity .25s'; o.style.opacity = '0'; }); },
+    onShake: k => { IMP.shake = Math.max(IMP.shake || 0, k); }});
+  return IMP.sys; }
+function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !world) return; u = u || IMP.u; if (!u) { status('Click the planet first.', true); return; }
+  const sys = impSys(), M = S.cfg.impactfx; IMP.u = u.clone(); sys.clear();
+  if (IMP.frame.parent !== world.root) world.root.add(IMP.frame); world.orient(IMP.frame, IMP.u, 0); IMP.frame.updateMatrixWorld(true);
+  sys.setWind(M.wind_deg, M.wind_mps, M.gust_pct);
+  const d = IMP.frame.worldToLocal(cam.position.clone()).setY(0).negate();   // away from the camera
+  sys.spawn(kind, S.cfg['ifx_' + kind], {x: 0, y: 0, z: 0}, {x: d.x, z: d.z}, {scale: M.size_pct / 100, amount: M.amount_pct / 100, col: 0x8aa6ff});
+  const K = Impact3D.KIND[kind]; status(K.title + (M.enabled ? '' : ' (Impact FX is off for the game: switch it on in "Impact FX")') + ' · settings in "Impact FX: ' + K.title + '"'); }
+{ const sel = $('clickFx'); sel.innerHTML = '<option value="blast">Click: test blast</option>' + Impact3D.KINDS.map(k => '<option value="' + k.id + '">Click: ' + esc(k.title) + '</option>').join('');
+  try { const v = localStorage.getItem('pbWorld3dClick'); if (v && sel.querySelector('option[value="' + v + '"]')) sel.value = v; } catch (e) {}
+  sel.onchange = () => { try { localStorage.setItem('pbWorld3dClick', sel.value); } catch (e) {} if (sel.value !== 'blast' && S.view === 'orbit') status('Tip: Ground view shows the FX up close.'); };
+  $('fxAgain').onclick = () => fireFx(); }
 
 let last = performance.now(), t0 = last;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!world) return;
@@ -187,11 +216,15 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
     else { const z1 = J.h1, t2 = tt - J.t1 * .5; z = Math.max(0, z1 + J.v2 * t2 - J.g * t2 * t2 / 2); }
     figs.b.position.set(2, z * K, 0); figs.b.userData.sh.position.y = -z * K + .02; }
   if (S.fog && scene.fog) { const far = S.view === 'orbit'; scene.fog.near = far ? Math.max(S.fog[0], R * 3) : S.fog[0]; scene.fog.far = far ? Math.max(S.fog[1], R * 6) : S.fog[1]; }
-  world.update(dt, cam.position); ctl.update(); renderer.render(scene, cam); }
+  world.update(dt, cam.position); ctl.update();
+  if (IMP.sys) IMP.sys.step(dt);
+  if (IMP.shake > .01) { const k = IMP.shake * .12; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; IMP.shake *= Math.pow(.02, dt); }
+  renderer.render(scene, cam); }
 
 /* ---------------------------------------------------------------- settings panel (built from World3D.SECTIONS) */
 const DEF = World3D.defaults();
 const LABEL = {meadow: 'Meadow', dusk: 'Dusk (V3 night)', moon: 'Rocky moon', crystal: 'Crystal', lava: 'Lava', ice: 'Ice', desert: 'Desert',
+  ...Object.fromEntries(Impact3D.KINDS.map(k => [k.id, k.title.replace(/^Explosion: /, '')])),
   arch: 'Arch', ruin_wall: 'Ruined wall', giant_crystal: 'Giant crystal', monolith: 'Monolith', rock_spire: 'Rock spire', pine: 'Pine', round: 'Round', dead: 'Dead'};
 function buildPanel() {
   const open = new Set(Array.from(document.querySelectorAll('#side details[open]')).map(d => d.dataset.id)); if (!document.querySelector('#side details')) open.add('planet');
@@ -202,6 +235,7 @@ function buildPanel() {
       h += '<div class="f' + (k === 'enabled' ? ' master' : '') + '">';
       if (type === 'bool') h += '<div class="row"><input type="checkbox" id="' + id + '" data-s="' + s.id + '" data-k="' + k + '"' + (val ? ' checked' : '') + '><label for="' + id + '">' + esc(label) + '</label></div>';
       else if (type === 'num') h += '<div class="row"><label for="' + id + '">' + esc(label) + '</label>' + (isDef ? '' : '<button type="button" class="reset" data-reset="' + s.id + '.' + k + '" title="Back to ' + def + '">reset</button>') + '</div><div class="row"><input type="range" aria-label="' + esc(label) + '" data-s="' + s.id + '" data-k="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + val + '"><input type="number" id="' + id + '" data-s="' + s.id + '" data-k="' + k + '" step="' + st + '" value="' + val + '"></div>';
+      else if (type === 'pick') h += '<div class="row"><label for="' + id + '">' + esc(label) + '</label><select id="' + id + '" data-s="' + s.id + '" data-k="' + k + '">' + mn.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></div>';
       else h += '<div class="row"><span>' + esc(label) + '</span></div><div class="chips" role="group" aria-label="' + esc(label) + '">' + mn.map(o => '<button type="button" data-s="' + s.id + '" data-k="' + k + '" data-o="' + o + '" aria-pressed="' + val.includes(o) + '">' + esc(LABEL[o] || o) + '</button>').join('') + '</div>';
       if (help) h += '<div class="help">' + esc(help) + '</div>';
       h += '</div>'; }
@@ -229,6 +263,7 @@ async function autoSave() { if (!S.dir || !autoOn()) return; if (saving) { clear
   catch (e) { status('Auto-save failed: ' + e.message + (e.name === 'NotAllowedError' ? ' (click Reconnect)' : ''), true); }
   finally { saving = false; } }
 $('side').addEventListener('input', e => { const t = e.target, s = t.dataset.s, k = t.dataset.k; if (!s || !k) return;
+  if (t.tagName === 'SELECT') { S.cfg[s][k] = t.value; changed(false); return; }
   if (t.type === 'checkbox') { S.cfg[s][k] = t.checked; changed(true); return; }
   const n = parseFloat(t.value); if (!isFinite(n)) return; S.cfg[s][k] = n;
   t.closest('.f').querySelectorAll('input').forEach(i => { if (i !== t) i.value = n; }); changed(false); });

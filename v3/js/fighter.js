@@ -67,7 +67,7 @@ function updFighter(f){
   if(!handson&&!(f.side===0&&f.manualNoAttack))tryAttack(f,e,false);
   autoReact(f,e);
   parryTick(f);}   // AI parry roll on incoming shots (parry.js)
-function groundSplat(f){SND.splat(f);f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
+function groundSplat(f){SND.splat(f);impactEvent('splat',f.x,f.y,f.vx,f.vy,1);f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
 // Altitude. Ground fighters (everyone for now): jumps, double jumps and gravity (gravity.js groundAltitude).
 // Flight fighters (kit.flight): attack intents close the height gap to the target; neutral / reset spread out
 // vertically; big height changes are 3D snaps; R / F (held) climb / descend and the height stays where you let go;

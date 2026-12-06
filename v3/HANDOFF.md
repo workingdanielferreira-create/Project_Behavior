@@ -1254,3 +1254,20 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   swap FX burst beyond the materialise. Rig Forge 3D / FX Studio 3D previews do not play the swaps (game only).
 - Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
   greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).
+
+## Impact FX (2026-12-06)
+
+- Daniel asked for 10 configurable environmental impact FX. He picked: 1 directional dust blast, 2 ground shockwave
+  ring, 3 sky eruption, 4 upheaval crater (stacked tilted slabs), 5 glowing fissure cracks, and 6-10 = different kinds of
+  explosion (fireball mushroom, implosion -> detonation, shrapnel burst, chain blast line, energy dome). They live in
+  "Both" studios. Dust / smoke direction modes: away from the hit, all round, fixed angle / wind. Look: anime (cel + ink).
+- `v3/js/impact3d.js` = runtime + schema (adds World Studio sections `impactfx` + `ifx_<kind>`; new field type `pick`,
+  merged by `world3d.js merge`). `v3/js/impactlive.js` = game hooks (`impactEvent`, `imp3Start`). FX Studio 3D section
+  "Ground impact FX" = `action_settings[a].impact3d`. README "Impact FX".
+- Checked headless: all 10 render (contact sheet), World Studio click-to-test, FX Studio panel + preview (ronin), a fight
+  with every world event fired: no console errors.
+- Picked by me (tell me if wrong): which FX each world event fires by default (splat = upheaval + eruption + shock ring,
+  landing = shock ring + dust blast, heavy hit = dust blast, K.O. = fireball + upheaval, FX impact = energy dome + fissure,
+  break = shrapnel + dust blast, slide = dust blast), every default number, per-action impacts ignore the world's master
+  on / off (only its wind and "most at once"). Big FX near the over-the-shoulder camera can still fill the view: inked pieces that would swallow
+  the camera are skipped (impactlive.js impStep sets sys.cam), but FX are not in the clear-sight-line fade.

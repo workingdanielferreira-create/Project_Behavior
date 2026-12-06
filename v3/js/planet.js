@@ -30,7 +30,9 @@ function unbendP(q){const B=World3D.BEND;if(!PLANET||!(B.w>0))return q.clone();c
   return h<1e-6?new THREE.Vector3(B.x,r-R,B.z):new THREE.Vector3(B.x+cx/h*th*R,r-R,B.z+cz/h*th*R);}
 function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='function')sightClear();if(world)world.dispose();
   world=new World3D.World(scene,WORLD_CFG,seed?{seed}:{});world.setAnchor(ax||0,az||0,true);
-  world.onBreak=it=>{if(typeof camBreak==='function')camBreak(it);};   // cinecam.js: destruction shot
+  world.onBreak=(it,dir)=>{if(typeof camBreak==='function')camBreak(it);
+    const a=world.flatOf(it.u);let dx=0,dy=0;if(dir){const b=world.flatOf(it.u.clone().addScaledVector(dir,.02).normalize());dx=b.x-a.x;dy=b.z-a.z;}
+    impactEvent('break',a.x/K+W/2,a.z/K+H/2,dx,dy,it.kind==='pillar'?1.2:.8);};   // impactlive.js   // cinecam.js: destruction shot
   scene.background=new THREE.Color(world.pal.sky[1]);const fr=world.fogRange();
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
@@ -135,7 +137,7 @@ function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for
     // knockback slides carve trenches: square-cut pieces laid end to end from the last spot, rounded at both ends of the
     // slide (one seamless trench; digChain, world3d.js _bowl)
     const sp=Math.hypot(f.vx,f.vy);if(f.stun>0&&f.z<12&&sp>900&&tick-(f.trenchT||0)>=5){f.trenchT=tick;let L=f.trL;
-      if(!L||tick-L.t>8){const b=sp*5*DT;L={x:f.x-f.vx/sp*b,y:f.y-f.vy/sp*b,w:.45+Math.min(.5,sp/6000),ch:null};}   // a new slide
+      if(!L||tick-L.t>8){const b=sp*5*DT;L={x:f.x-f.vx/sp*b,y:f.y-f.vy/sp*b,w:.45+Math.min(.5,sp/6000),ch:null};impactEvent('slide',f.x,f.y,f.vx,f.vy,Math.min(1.6,sp/2200));}   // a new slide (+ impactlive.js)
       L.ch=digChain(L.ch,pX(L.x),pZ(L.y),pX(f.x),pZ(f.y),L.w,{});f.trL={x:f.x,y:f.y,t:tick,w:L.w,ch:L.ch};}}}
 // a shot this tick: true = blocked (the shot dies)
 function planetShot(s){if(!PLANET||!world)return false;
@@ -179,7 +181,8 @@ function planetFx(list){if(!PLANET||!world||!list||!list.length)return;const C=W
     else if(e.prim==='pulse'){
       if(C.impacts&&!I._wCr&&e.H.y<=C.impact_low_m&&((e.dmg>0&&e.dmg>=C.impact_min_damage)||(C.impact_min_px>0&&e.rEnd>=C.impact_min_px))){I._wCr=1;
         const rr=Math.max(.6,Math.min(4.5,e.rEnd*FX3D.U*.3))*C.impact_size_pct/100,u=world.surfaceU(e.H.x,e.H.z);
-        world.crater(u,rr);world.scorch(u,rr*1.25);shake=Math.max(shake,Math.min(.6,rr*.12));}}
+        world.crater(u,rr);world.scorch(u,rr*1.25);shake=Math.max(shake,Math.min(.6,rr*.12));
+        impactEvent('fx_impact',e.H.x/K+W/2,e.H.z/K+H/2,0,0,Math.max(.4,Math.min(2,rr/2.4)));}}   // impactlive.js
     else if(e.moving&&C.streaks&&e.dmg>0&&e.dmg>=C.streak_min_damage)fxFurrow(e,I,C.streak_low_m,Math.max(.15,Math.min(1.2,e.r*1.2*C.streak_width_pct/100)),{kind:'streak',depth:.55,lip:.5,debris:1});
     I._wPrev=e.H.clone();}}
 // scenery the effect's path crossed this tick: beam = tail -> head, else last spot -> now (sim px)
