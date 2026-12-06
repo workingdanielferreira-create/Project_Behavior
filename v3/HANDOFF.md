@@ -1618,3 +1618,25 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
   hold parry is only possible if already held from an earlier yellow. Raise / lower `ppRedMs` in Settings to try it.
 - Checked headless (Playwright + SwiftShader): player timed and hold against Sueko, Hooded Blades, Puck (beam special
   forced), Thear copy; AI vs AI Puck / Pewpew / Sueko / Hooded Blades. Every result fired; no page errors.
+
+## Swing slash: style traits (2026-12-06)
+
+- Daniel: "update the weapon swing slash fx settings to allow me to configure the unique traits of each of them. ie.
+  overshoot, let me set whether I want the overshoot fx lines to go both ways, or either way, how long the overshoot is
+  etc" ("each of them" = the 11 Slash styles; overshoot = the Overshoot streak style).
+- Done: every style's hard-coded numbers are now settings, `swing3d.traits[style]` (slashfx3d.js `TRAITS` / `traits` /
+  `extraMs` / `WHEN` / `RELAY`, builders read `S.T`; fx3d.js `swingTraits`, life from `extraMs`, band with traits goes
+  through the builder; FX Studio 3D "<Style> traits" rows under Slash style, for the original's style + any copy's own
+  style). Overshoot streak: both / forward / back, length (0 = auto), back length % + delay, lines per end + fan spread +
+  in / across the plane + length variety, follows the arc's curve %, shoot / hang / collapse ms, collapse toward the tip /
+  back into the swing / fade, widths. README "Weapon swing slash" > Style traits lists all of them.
+- Checked: Node harness on the real slashfx3d.js vs main's: all 11 styles at default draw the identical geometry (live,
+  just ended, late); every trait at its min and max (and every option) builds with no error; streak both / forward / back,
+  5 lines, bend, 2 s hang, 10 m length all draw as set. FX Studio 3D headless (ronin_copy attack_normal): picking
+  Overshoot streak shows its rows, forward hides the back rows, 4 lines shows the fan rows, values save to
+  swing3d.traits.streak and survive switching to Spin ring and back; preview plays; no page errors. Not checked in the
+  game on Windows yet.
+- Picked by me (tell me if wrong): copies use the original's traits for their style (no per-copy traits); the back
+  streak length is a % of the forward length even when "back only"; side lines of a fan are 70 % as thick.
+- **Next:** Daniel's verdict in FX Studio 3D.
+

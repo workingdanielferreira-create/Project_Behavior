@@ -1029,6 +1029,27 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   (strands, motion lines, streaks, sparks, rims, ink outlines; `SlashMesh.lw`). Copies have their own slash FX
   (Daniel 2026-12-05): copy `style` ('same' = the original's, or any style), `depth_m` / `line_pct` (-1 = the original's).
   FX Studio 3D rows "Thickness (m)", "Line weight (%)"; on each copy card "Slash style", "Thickness (m)", "Line weight (%)".
+- Style traits (Daniel 2026-12-06: "configure the unique traits of each of them. ie. overshoot, whether the overshoot fx
+  lines go both ways or either way, how long the overshoot is etc"): `swing3d.traits = {style: {trait: value}}`, one set
+  per style (switching style keeps each style's own). slashfx3d.js `TRAITS` (rows), `traits(style, raw)` (defaults +
+  clamps; a missing trait = the style's designed value, so files without `traits` look exactly as before), `extraMs`
+  (how long a stroke hangs on, from its timing traits; replaces the fixed `EXTRA` in fx3d.js), `WHEN` / `RELAY` (rows
+  shown only when they apply). Builders read `S.T`. fx3d.js `swingCfg` keeps `traits` (`swingTraits`, only the styles
+  set); phases / copies carry them (a copy drawing its own style reads the original's traits for that style); the plain
+  band goes through the builder once it has traits. FX Studio 3D: "<Style> traits" rows under "Slash style" for every
+  style in use (the original's + any copy's own style). Traits per style:
+  band: tail taper, stepped / smooth fade, inner shade start, ink outline. layered: under-sheet length / width / opacity,
+  core length, frayed tail + where it starts, tip spark chance / speed / life / length / drop. strands: count, innermost
+  radius, bunching, outer / inner length, stagger, width. smear: fatness, needle ends, speed slits + width, ink outline.
+  ring: closes (auto / always / never) + the turn that closes it, fly-out time, growth, open-arc throw, spin, thinning,
+  arc length. fan: sheet start, flash time, sheet opacity, rim width, radial streak chance + reach. angular: shard
+  length, most shards, gap, jitter, width + variety, re-cut time. **streak (overshoot)**: goes both ways / forward only /
+  back only, overshoot length (0 = auto 1.2 x the arc, 1.8-5 m), back length % + delay, lines per end + fan spread + fan
+  in / across the swing plane + length variety, follows the arc's curve %, shoot-out / hang / collapse times, collapses
+  toward its far tip / back into the swing / fades in place, streak width, arc width. wake: line count, inner / outer
+  radius, spread, drift, shortest / longest length, stagger, width. curl: turns, tightening, curl start, tail shrink,
+  with / against the swing, width, trail length, fade time. stepped: hold per drawing, ghost on / opacity, width and
+  position variety, ink outline.
 - Burst on hit (Daniel 2026-12-04, Ronin's ice theme): `burst` none / frost, `burst_color` ('' = the stroke's colour),
   `burst_size_pct`. Every hit the band LANDS (not a defended one; copies too) bursts there (fx3d.js `Runner.swingBurst` /
   `FrostBurst`, ticked in `swingStep`, ~0.75 s): a white flash, 9-14 faceted ice shards with ink backs flung along the

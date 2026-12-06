@@ -826,6 +826,15 @@ function swingCopyCfg(s) {
   c.own_frames = !!c.own_frames; c.start_frame = Math.max(0, c.start_frame);
   return c;
 }
+/* Style traits (Daniel 2026-12-06: "configure the unique traits of each of them. ie. overshoot, whether the overshoot fx
+   lines go both ways or either way, how long the overshoot is etc"): swing3d.traits = {style: {trait: value}} (slashfx3d.js
+   TRAITS / traits(): each style keeps its own, missing = the style's designed default). Only the styles set are kept,
+   each cleaned to its rows. A copy drawing a style reads the original's traits for it. */
+function swingTraits(raw) {
+  const SX = G.SLASHFX3D, out = {}; if (!raw || typeof raw !== 'object') return out;
+  for (const k in raw) if (raw[k] && typeof raw[k] === 'object') out[k] = SX && SX.TRAITS && SX.TRAITS[k] ? SX.traits(k, raw) : Object.assign({}, raw[k]);
+  return out;
+}
 const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick = a blink, not a swing
 const SWING_HANDS = ['R', 'L', 'both'], SWING_KB = ['swing', 'line', 'facing', 'auto'];
 function swingCfg(s) {
@@ -839,6 +848,7 @@ function swingCfg(s) {
   if (swStyles().indexOf(c.style) < 0) c.style = 'band'; c.depth_m = Math.max(0, c.depth_m); c.line_pct = Math.max(0, c.line_pct);
   if (SWING_BURSTS.indexOf(c.burst) < 0) c.burst = 'none'; c.burst_color = hex(c.burst_color); c.burst_size_pct = Math.max(0, c.burst_size_pct);
   c.copies = Array.isArray(s.copies) ? s.copies.map(swingCopyCfg) : [];
+  c.traits = swingTraits(s.traits);
   c.phases = Array.isArray(s.phases) ? s.phases.filter(p => p && typeof p === 'object').map(p => Object.assign({}, p, {start_frame: num(p.start_frame, 0), end_frame: num(p.end_frame, -1)})) : [];
   return c;
 }
@@ -967,8 +977,8 @@ Runner.prototype.swingStep = function (ctx) {
   for (const k of this.swStrokes) {
     const kc = k.c, cc = k.cc, trail = kc.trail_ms * (cc ? cc.length_pct / 100 : 1), sty0 = cc && cc.style !== 'same' ? cc.style : kc.style;
     const dep = cc && cc.depth_m >= 0 ? cc.depth_m : kc.depth_m, lw = (cc && cc.line_pct >= 0 ? cc.line_pct : kc.line_pct) / 100;
-    const sty = !SX ? 'band' : sty0 !== 'band' || dep > 0 ? sty0 : 'band';   // the plain band with thickness goes through the builder too
-    const extra = SX ? SX.EXTRA[sty] || 0 : 0, life = kc.lag_ms + trail + extra;
+    const viaB = !!SX && (sty0 !== 'band' || dep > 0 || !!(kc.traits && kc.traits.band)), sty = viaB ? sty0 : 'band';   // the plain band with thickness / own traits goes through the builder too
+    const T = SX && SX.traits ? SX.traits(sty, kc.traits) : null, extra = !SX ? 0 : SX.extraMs ? SX.extraMs(sty, T, trail) : SX.EXTRA[sty] || 0, life = kc.lag_ms + trail + extra;
     k.rgb = cc && cc.color ? FXK.hexRgb(cc.color, [255, 255, 255]) : this.swingRgb(kc, k.side);
     while (k.s.length && now - k.s[0].t > life) k.s.shift();
     const done = !k.open && !(k.pend && k.pend.length) && (!k.s.length || (k.endT !== undefined && now - k.endT > life));
@@ -979,7 +989,7 @@ Runner.prototype.swingStep = function (ctx) {
     }
     const al = cc && cc.alpha_pct >= 0 ? cc.alpha_pct : kc.alpha_pct, gl = cc && cc.glow !== 'same' ? cc.glow === 'on' : kc.glow;
     const show = !!cc || !kc.hide_orig;
-    if (SX && (sty !== 'band' || dep > 0)) {
+    if (viaB) {
       k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []);
       if (!k.sm) { k.sm = (this.swPool2 && this.swPool2.pop()) || new SX.SlashMesh(this.o.scene); k.sm.setVisible(!!this.ctx); }
       k.sm.begin(gl, dep, lw);
@@ -995,7 +1005,7 @@ Runner.prototype.swingStep = function (ctx) {
           const N = q.M ? q.N.clone().applyMatrix3(q.M).normalize() : q.N;
           E.push({O, I, G: Gp, R, N, w, t: q.t, age: now - q.t});
         }
-        try { SX.build(sty, k.sm, {E, now, endT: k.open || k.endT === undefined ? -1 : k.endT, lag: kc.lag_ms, trail, look, seed: (k.id * 7919) % 1000 + 1}); }
+        try { SX.build(sty, k.sm, {E, now, endT: k.open || k.endT === undefined ? -1 : k.endT, lag: kc.lag_ms, trail, look, seed: (k.id * 7919) % 1000 + 1, T}); }
         catch (err) { console.error('slashfx3d', sty, err); }
       }
       k.sm.end(); keep.push(k); continue;
