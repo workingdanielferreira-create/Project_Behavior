@@ -26,7 +26,7 @@
   "idle": {
    "trigger": "always",
    "duration_ms": 4200,
-   "frame_ms": 1050.0,
+   "frame_ms": 1050,
    "frames": []
   },
   "run": {
@@ -37,8 +37,8 @@
   },
   "attack_normal": {
    "trigger": "in_range",
-   "duration_ms": 1033,
-   "frame_ms": 16.667,
+   "duration_ms": 700,
+   "frame_ms": 11.29,
    "frames": []
   },
   "attack_normal_2": {
@@ -62,6 +62,36 @@
   "attack_normal_5": {
    "trigger": "in_range",
    "duration_ms": 2717,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_special_counter": {
+   "trigger": "in_range",
+   "duration_ms": 1867,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_special_nodachi": {
+   "trigger": "in_range",
+   "duration_ms": 617,
+   "frame_ms": 16.676,
+   "frames": []
+  },
+  "attack_special_greatsword": {
+   "trigger": "in_range",
+   "duration_ms": 1433,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "attack_special": {
+   "trigger": "in_range",
+   "duration_ms": 567,
+   "frame_ms": 16.667,
+   "frames": []
+  },
+  "ultimate": {
+   "trigger": "in_range",
+   "duration_ms": 8767,
    "frame_ms": 16.667,
    "frames": []
   }

@@ -1200,7 +1200,7 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   (active almost to each action's end) missed a dummy standing in front, so they don't count; a target elsewhere can be
   hit later than these.
 
-## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, IN REVIEW)
+## Blademaster: katana -> nodachi -> greatsword in one string (2026-12-05, merged PR #474, Daniel approved)
 
 - Daniel: "using the katana, nodachi and greatsword animation variations make a swift, lethal and powerful blademaster;
   ZZZ look, each attack flows into the next like one long choreography; swaps in movement and style, edgy, sharp lines".
@@ -1250,7 +1250,449 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
   white-hot cooling; also when a string ends on another weapon). Checked headless (Watch, blademaster v tough x3, 36 s
   twice): no errors, swing hits deal damage, the katana -> nodachi swap fires mid attack_normal_3.
 - Review: `bash v3/tools/blademaster/review/go.sh <tag>` (now with blade arc trails + the materialise).
-- NOT done: attack_special + ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
+- NOT done: ultimate (next), secondary motion (hair / coat: the placeholder body has none), no
   swap FX burst beyond the materialise. Rig Forge 3D / FX Studio 3D previews do not play the swaps (game only).
 - Picked by me (tell me if wrong): every segment above, the style-pass numbers, damages, colours, nodachi 1.45 m,
   greatsword 1.35 m, key tolerance 7 / 16 cm (18-65 keys per clip).
+
+### attack_special "Arsenal Answer" (2026-12-05, merged PR #475, Daniel: "merge and publish", "well done")
+- Daniel: researched kits, picked #1 of 7 ideas: K plays the version of the WEAPON IN HAND (until it swaps back):
+  katana = parry counter, "hold while K is held"; nodachi = "rising launch to knock the enemy into the air to begin air
+  combos" (this round: launch + jump chase; air-combo clips later); greatsword = "horizontal sweep that launches a
+  crescent blade wave that drags the enemy, knocking them back as far as the wave goes" (dropped at wave end, 8 m cap,
+  slammed into walls / pillars in the way).
+- Clips (gen_blademaster.py STRINGS sp_*): attack_special = Katana Block_Combat Parry_Combat_R (high guard, stance frame
+  0.28 s = pb_body.stance); attack_special_counter = Katana Parry_Counter_Attack_R from 0.10 s (turn, passing cut at
+  0.15 s into a low zanshin, flourish to the raised blade; 1.87 s; the flourish deals nothing); attack_special_nodachi =
+  Nodachi Attack_Up_Floor_To_Air_02 to 0.72 s (rising cut at 0.35 s, pb_body.rise: the body really rises ~3 m);
+  attack_special_greatsword = Great Sword Combo_Attack_04_01 (from the shoulder rest = N5's ending, 467 deg spin sweep at
+  waist height at 0.2 s, long follow-through, back on the shoulder; 1.43 s). Audit: 0 hard faults.
+- Kit (make_kit.py specials): attack_special by_weapon {nodachi, greatsword} + stance3d (max 1.5 s, counter within
+  280 px, AI holds while an enemy is within 330 px), cooldown 2.6 s shared; counter 64 dmg (x1.5 counter window);
+  launcher 34 dmg, knockback 15 at 62 deg up (target apex ~3.5 m, he meets it ~0.7 s in, ~1.2 m apart); sweep 30 dmg +
+  the Drag wave effect (crescent_drag, 16 dmg, ~12 m/s, carry 8 m, slam 20).
+- New runtime (README "Weapon variants, stance actions, rise clips, carry"): stance.js (new), realkits by_weapon /
+  stance3d, combat.js startAct, fighter.js, parry.js (stance counter on melee AND FX parries), glbody.js rise,
+  gravity.js, fxlive.js carry, fx3d.js swing kb_elev_deg / kb_angle_deg + lane.noAim, FX Studio 3D "Knocked up / turn".
+- Checked headless: K in N3 = launcher, K in N5 = drag wave, else stance; stance holds while K is down, releases on
+  key-up; Tough's punches into the stance are parried (0 damage) and the counter lands (96 dmg) every run; launcher
+  lifts the dummy ~3.5 m and him ~3 m; the wave carries the dummy along a straight line and drops / slams it. 0 errors.
+- Picked by me (tell me if wrong): every clip above, damages, 2.6 s cooldown, stance numbers, the wave look / speed,
+  launch angle. Known: the stance guard is a still hold (the clip stands on one frame), the jump chase relies on J /
+  the AI's jump after it (no air-combo clips yet), by_weapon / stance3d / carry have no FX Studio 3D UI yet.
+- Daniel has NOT yet tuned the numbers in "Picked by me" (he merged as is): treat them as defaults, change on request.
+
+### Blademaster: next agent, start here
+- State: `main` has the normal string (N1-N5) + attack_special (3 weapon versions + counter). Clips: attack_normal ..
+  _5, attack_special, attack_special_counter, attack_special_nodachi, attack_special_greatsword, idle, run.
+- Next task Daniel asked for: the **ultimate**. Nothing decided yet. Ask first with pop-up questions (CLAUDE.md +
+  `.claude/skills/v3-animation`): what the move is, which weapons, length, FX. Unconfirmed earlier idea: all three
+  weapons, Severian pacing (slow moving draw -> flurry -> swaps -> finisher), ending on an iai sheathe (the packs have
+  NO sheathe clip: hand-key it, or find one). Candidate pack moves: Katana Attack_Speed_Katana (start / loop / end),
+  Nodachi Ultimate_Attack (start / loop / end) / Combo_Attack_Wave / Skill_01..06, Great Sword Tornado_Attack
+  (start / loop / end) / Air_to_Floor. Pack clip names: list them from the .glb (see gen_blademaster.py Pack) or
+  `characters/ual_swordsman/packs/*.glb` animations.
+- Other open items Daniel may ask for: air-combo clips after the launcher (attack_air_normal string, airdash.js names);
+  a moving (not frozen) stance hold; FX Studio 3D UI for by_weapon / stance3d / carry; nicer drag-wave look; the
+  ultimate's FX (STYLE.md Ye Shunguang lessons: FX keyed to body beats, glint -> bloom -> hit-stop).
+- How to build: add a STRINGS entry in `v3/tools/blademaster/gen_blademaster.py` (segments = pack, clip, weapon,
+  t0, t1, action; one-segment strings for single moves; `stance` / `rise` markers), run it (~45 s, needs numpy;
+  `--sheet DIR` for stick-figure sheets, needs matplotlib), then `python v3/tools/blademaster/make_kit.py` (add the
+  action's settings there; it OVERWRITES character.json + the fxkit, so FX Studio 3D edits to blademaster are lost:
+  port them into make_kit.py first), then `python v3/tools/build_kits.py` (gitignored data/*.gen.js for local tests).
+- Gates: `python v3/tools/anim_audit.py characters/blademaster/blademaster.glb` (exit 0 = no hard faults);
+  review GIF `bash v3/tools/blademaster/review/go.sh <tag> attack_normal_5,ultimate` (out/ gitignored); show Daniel
+  key stills / the GIF with an honest /10 and the three review questions BEFORE merging; merge only on his OK.
+- Headless game test recipe (Playwright, chromium args `--use-gl=swiftshader --enable-webgl --ignore-gpu-blocklist
+  --allow-file-access-from-files`, open `file://.../v3/index.html`, wait for `KITS.blademaster`):
+  Battle: `settings.teams=[['blademaster',x3],['tough',x3]];level='handson';begin()`; Training (passive dummy):
+  `settings.training={fighter:'blademaster',dummies:[{x,y,z:0,beh:'stand',kit:'tough'}]};trainBegin()`. Log per SIM
+  tick by wrapping the global `fxTick` (RAF timing in headless is not sim time); wait on `tick`, not wall time. To test a
+  K mid-string: `startAct(f,f.k.normals[i],'normal','normal')`, wait, then `endAct(f);useSkill(f,'special')` in one
+  evaluate (the weapon is still in hand). Training refills dummy HP: read the MIN hp. Planet scenery can slam / block.
+
+### Ultimate: rough drafts from Daniel's storyboard (2026-12-05, NOT built, waiting for his pick)
+- Daniel's draft (UNTITLED.pptx, 2 slides, ink colours: katana green, nodachi grey, greatsword blue, him red, target
+  purple): the 3 swords appear as beams of light and settle at his right (katana left, greatsword middle, nodachi
+  right); he reaches across his chest for the katana, steps back (right foot) into a stance with the blade up at the
+  target, flashes THROUGH the target (one cut), lands past it in a held low stance, rises turning left, the katana goes
+  back to light and the light reveals the nodachi as his left shoulder comes round, into a horizontal sweep. Roles:
+  katana = the classic one-slash kill, nodachi = rapid slashes in quick succession, greatsword = overwhelming power.
+- `v3/tools/blademaster/previz/` (out/ gitignored): `bash go.sh <version>` -> `out/<version>.gif` (q3/4 + side +
+  timeline). Stitches pack clips (gen_blademaster seams + warp only, no physics / key pass) with per-segment turns
+  (`yaw`), flash steps (`flash`), blinks round the target (`place`), travel fitted to the target (`reach`), lifts
+  (`lift`); stand-in target, floating light swords, light swaps, rough FX. Draft only: not the shipped clip.
+- Three completions drafted, same opening: A "Meteorfall" (nodachi advancing storm + flurry + rising launch,
+  greatsword diving meteor slam), B "Tempest" (nodachi blink passes crossing the target at new angles, greatsword
+  vortex that drags it round and hurls it out), C "Last Word" (nodachi crescent-wave barrage, greatsword launch +
+  guillotine from the air, katana back for a slow sheathe: every cut opens on the click).
+- Next: Daniel picks / mixes, then build it properly in gen_blademaster.py STRINGS (style + physics pass, audit).
+- Daniel's pick (2026-12-05): version D "Daniel's mix" (`go.sh D_mix`): katana flash cut as drafted -> the turn becomes a
+  BACKWARDS RISING slash (A's knock-up) instead of the horizontal sweep -> B's blink passes crossing the target IN THE
+  AIR -> A's meteor dive cuts through it, the target is NOT dragged down -> he lands (crater + shockwave), 1 s later C's
+  slash burst on the still-airborne target -> it drops; greatsword on the shoulder. Previz fix: a segment keeps its
+  follow-through (>= 0.18 s after its last strike), a blink plays the previous pass to its end.
+- Daniel 2026-12-05 (D, greatsword): NOT a limp fall toward the target. He rises to the top with the greatsword cocked
+  back over his shoulder, hangs there ~0.5 s slightly ABOVE the target (feet about its head height, ~1.1 m beside it),
+  then an explosive dive slash straight down past it (top to floor in ~0.2 s), crater on landing. Previz: segment
+  option `hang` (hold one frame, the lift drifts it), a2fS -> a2fE (the falling loop dropped).
+- APPROVED (Daniel 2026-12-05: "That's perfect. nicely done!"): version D (`bash v3/tools/blademaster/previz/go.sh D_mix`)
+  is the Blademaster ultimate design. Next: build it for real in gen_blademaster.py STRINGS (style + physics pass,
+  secondary motion in the air hold, audit 0 hard faults), then make_kit.py (ultimate settings, damage, FX: summon beams,
+  light swaps, flash streaks, blink passes, the dive streak + crater, the slash burst), review GIF before merging.
+- Build decisions (Daniel 2026-12-05, pop-ups): trigger only with the target within **14 m** (AI and key press);
+  **invulnerable** for the whole ultimate; slashes hurt the **main target + anyone in a slash**, only the main target is
+  launched / held / burst; delivered in **two steps**: (1) clip, movement, held target, damage, coloured swing slashes;
+  (2) the FX (light-sword summon, light swaps, flash streaks, dive streak + crater, slash burst).
+
+### Ultimate step 1: built (2026-12-05, PR open, waiting for Daniel's OK on the review GIF)
+- Clip: `gen_blademaster.py ult_clip` = `previz.stitch("D_mix")` (the approved cut) -> accent + deepen + clean (same
+  style / physics pass as the strings, no swap twirl: the weapons change through light) -> baked IN PLACE (hips ground
+  path + feet altitude taken out) -> key poses (181 keys, 8.77 s; hits, swaps, blink frames kept as keys). Weapon id
+  `none` = empty hand during the summon (glbody.js glbSwap). Audit: 0 hard faults (off balance / foot slide = the
+  in-place air frames, information only).
+- Movement + beats = `pb_body.track3d.ultimate` -> make_kit.py -> `action_settings.ultimate.track3d`, played by
+  `v3/js/ult3d.js` (README "Tracked ultimate"): path off the start until the katana flash, off the target after it
+  (any gap up to 14 m), blink steps, held target (pinned, stunned, lifted to 2.6 m after the knock-up, slight bob),
+  beats' damage at their hit times (flash 120, knock-up 60, passes 4 x 45, dive 140; unblockable; the main target has no
+  combo decay), burst 220 at dive + 1 s (target + anyone within 2.4 m, thrown down beside him). Invulnerable (damage /
+  stun return early), no team chain off it. Swing slash = draw only, `swing3d.phases` per weapon colour (fx3d.js).
+- Checked headless: Training 8 m / 13 m (works, target held at ~2.7 m, ~890 dealt with the usual multipliers), 15 m
+  refused; Watch blademaster x3 v tough x3 (meter kept full): every ultimate plays the full 8.77 s, no errors.
+- Review: `bash v3/tools/blademaster/previz/go.sh D_mix_built` = the SHIPPED clip (key poses as the game tweens them) +
+  its track through the previz viewer (stand-in FX of the previz, not the game's) -> `previz/out/D_mix_built.gif`.
+- Next: Daniel's OK on the GIF -> merge. Then step 2 (FX). Damage numbers are a first guess (ULT_DMG / ULT_BURST in
+  gen_blademaster.py).
+- Step 1 merged (PR #481, Daniel OK).
+
+### Ultimate step 2: FX (2026-12-05, PR open, waiting for Daniel's OK)
+- Daniel's picks: summon + every swap = his Kingdom Hearts keyblade light blade (video reference: palm glint -> a bar of
+  light the weapon's length -> the weapon forms inside; colour "white with yellow edged tint"; NO whiteout / camera
+  cut, that was the game's own camera, he only meant the light blade); burst = "slashes across the screen like fx that
+  has an impact frame in at the moment it procs"; camera shots on the big beats; per beat glint -> bloom -> hit-stop.
+- Built: `v3/js/ult3dfx.js` (README "Tracked ultimate" FX), data in track3d (summon / draws / flashes / dive / shots,
+  gen_blademaster.py ULT_SUMMON + ult_shots); swing slash phases linger (trail_ms 380).
+- Review render: in-game frames (Playwright, Training, dummy 8 m, flat arena = planet off for the render only via a
+  routed data/world.gen.js) -> `previz/out/ult_step2_game.gif`. On the planet, hills can push the low summon shot up.
+- Found, NOT fixed (pre-existing, every fighter): combat.js startAct line 6, `camEvent('ult',f)` sits inside a `//`
+  comment, so the cinematic ultimate camera event never fires.
+
+### Daniel's Rig Forge 3D save merged with the ultimate (2026-12-05)
+- Daniel's upload f006cfb (Rig Forge 3D export of blademaster.glb) had sprint / dash / attack_dash_normal added and
+  attack_special renamed attack_special_katana, but no ultimate clip / track3d. Merged: his .glb + the ultimate
+  animation and pb_body track3d / swaps / hits from #482, clip renamed back to attack_special (his pick); fxkit gets
+  attack_dash_normal (timing 62 frames, swing3d copied from attack_normal), character.json lists ultimate.
+- The live .glb is now Daniel's Rig Forge export: re-running gen_blademaster.py would DROP his sprint / dash /
+  attack_dash_normal. Merge new generator clips into the live file instead (same way), or ask him first.
+
+## Safe saves + ground check (2026-12-05)
+- Daniel: "the rig forge keeps deleting my fx studio changes" (5 hours of FX Studio 3D work lost), and "identify when
+  characters are literally standing on nothing vs floating"; example: blademaster attack_normal_3 "in Rig Forge his feet
+  are on the ground, in FX Studio he ends up standing in the air for no reason".
+- Cause of the loss: rigforge3d.html `loadCharFiles` read `<name>.fxkit.json` once when a character opened;
+  `saveCharFiles` (every .glb Save that touched length / frames / cooldown / order / names) wrote that stale copy back
+  whole. FX Studio 3D did the same the other way. Fix: `v3/js/fxsafe.js` (three-way merge with the disk + `_backups/`,
+  last 30; the .glb backed up too). Both tools use it. Checked headless (Playwright, real File System Access handles in
+  the browser's private storage): Rig Forge save after an FX Studio save keeps the FX work + adds its own change;
+  FX Studio save after a Rig Forge save keeps both, undo steps rebased, backup written.
+- His picks: check both (3D feet vs the ground, and real ground under the body); backups last 30. Not answered (I used
+  the safe defaults): on detection = flag only (no auto fix); allowed floating = only what the sim / data already
+  call airborne (no new per-action setting).
+- Ground check: `v3/js/groundcheck.js` (shared), Rig Forge 3D + FX Studio 3D Ground strip, game `v3/js/groundsense.js`
+  (+ `world3d.js holeAt`, `planet.js planetHole`, Settings > Display > Ground check). README "Safe saves + ground check".
+- blademaster attack_normal_3 with the uploaded files: both tools now measure the same to the cm (feet 2-5 cm up on
+  frames 5-16, a small hop in the clip; everything else on the ground). Rig Forge 3D's Model placement (was
+  preview-only) is now used by FX Studio 3D and the game, and FX Studio 3D's Fighter Height (preview only, remembered in
+  the browser) is named in the readout: the two ways one tool showed the body grounded and the other floating.
+- Checked headless: game Watch fight (both fighters on the ground; a crater under them -> standing on nothing, logged),
+  placement Height 0.2 on hooded_blades -> +18.5 cm standing on nothing, Training, no page errors. Seen: ronin reads sunk
+  on some frames (feet > 5 cm into the ground), not looked into.
+- FX Studio 3D feet in / out of the floor (Daniel: blademaster attack_normal "feet in the ground on frame 1, pushed up,
+  still in the ground at the end"; fine in Rig Forge 3D): fxstudio3d.html `stripRootMotion` flattened Hips.position
+  x / z in the clip's own numbers, i.e. assumed the hips' parent is Y-up. Blademaster's skeleton root is turned -90°
+  about X (Blender export: Z up), so it flattened the hips' HEIGHT and left the travel in. Now it does exactly what the
+  game does (glbody.js glbPrepRM): the hips' parent axes are converted to the body's, only the ground path is taken out
+  (`clip.userData.rm`), and `placeFighter` carries the body along it (= glbAnim root motion) while no move3d drives it.
+  Checked: attack_normal / _2 / _3 feet now match Rig Forge 3D to the cm per frame; the body ends 1.3 / 5.4 / 1.6 m
+  forward, as in the game.
+- Next: Daniel's verdict; whether anything should auto-fix (e.g. snap the body down in the game, or a per-action
+  "may float" setting).
+
+## Weapon swing slash: 10 slash styles (2026-12-05)
+
+- Daniel: "update the weapon swing slash to have unique kinds of slash effects. Find and design 10 unique sword slash
+  effects, not variants of existing fx, anime action". My first 10 were elemental / themed (ink, petals, water ...):
+  rejected ("those are bad ... I'm talking about motion ... look what happens when characters swing their weapons in
+  Kingdom Hearts, ZZZ, Wuthering Waves ... not elements, motion fx"; elemental bursts = IMPACT FX, a different thing).
+  His pick: FX Studio 3D only (no character file changed).
+- Done: `v3/js/slashfx3d.js` (new; loaded by index.html + fxstudio3d.html before fx3d.js), `swing3d.style` in fx3d.js
+  (`SWING_DEFAULTS.style`, validated in `swingCfg`, styled strokes drawn via `SLASHFX3D.build` into a `SlashMesh`,
+  pool `swPool2`, stroke `endT`), FX Studio 3D row "Slash style". README "Weapon swing slash" -> Slash style. Styles:
+  layered, strands, smear, ring, fan, angular, streak, wake, curl, stepped (band = old look, default).
+- Checked headless: a scripted 200 deg / 320 deg swing rendered per style at 4 moments (contact sheet, all distinct,
+  no stair-stepped edges after width smoothing); real game Watch battle (ronin_copy / blademaster, the 10 styles put on
+  their swing actions in memory) 30 s, styled strokes draw on the real swings, no page errors; FX Studio 3D loads with no
+  errors. Not checked: the Studio dropdown by hand (needs the characters folder), Windows / a real GPU.
+- Picked by me (tell me if wrong): every style's numbers (layer lengths, strand radii, ring closes at 240 deg, streak
+  1.8-5 m, 50 ms holds, 11 motion lines ...). They are code constants for now; expose any as settings if wanted.
+- **Next:** Daniel picks styles per action in FX Studio 3D and judges them in game.
+
+## Swing slash: copies with their own slash FX + thickness (2026-12-05)
+
+- Daniel: "let copies have their own slash fx, also let slash fx have thickness too". Thickness = his pick "both": 3D
+  depth AND line weight.
+- Done: swing3d `depth_m` (0 = flat) + `line_pct` (100); copy `style` ('same' / any style), `depth_m` / `line_pct`
+  (-1 = the original's). slashfx3d.js: `SlashMesh.begin(glow, depth, lw)`, `slab` (front + back + edge walls + caps,
+  pointed ends take the neighbour's across), `B.band` (plain band through the builder when it has depth), Angular cut's
+  shards are diamond strips now (so they take depth). fx3d.js draw loop picks the copy's own style / depth / weight.
+  FX Studio 3D rows under Look + on each copy card. README "Weapon swing slash".
+- Checked headless: band / smear / angular / curl / ring at 0 and 0.2-0.25 m from an oblique camera (solid slabs with
+  walls), strands at 250 % weight; real game Watch battle with copies set to other styles + 0.3 m depth: copies draw
+  their own style (e.g. curl copy beside an angular original), no page errors. Not checked on Windows.
+- Picked by me: wall shading (outer 80 %, inner 55 % of the part's colour), thickness range 0-1.5 m in the slider.
+
+
+## Swing slash copies: own start / end frames (2026-12-06)
+- Daniel: "update the sword swing slash fx copies to have their own start-end frames". His pick: fully independent.
+- Done: copy `own_frames` + `start_frame` / `end_frame` (fx3d.js `SWING_COPY_DEFAULTS`, `swingStep` rewritten: the blade
+  is read while the original OR any copy is live; the original and each copy keep their own stroke per hand,
+  `swS[side].cur` / `.cp[i]`; a copy on its own frames ignores the original's frames / phases / hide; the blade is read
+  with the live phase's settings, else the action's). FX Studio 3D copy card: "Own frames", "From frame", "To frame".
+  Off = as before (existing copies unchanged). A copy added mid-stroke now joins at once. README "Weapon swing slash".
+- Checked headless (game, blademaster attack_normal with settings swapped in memory): original 0..10 + copy own 20..45 =
+  original strokes from frames 5-9 only, copy strokes from 28 / 36 / 41 (after the original ended); hidden original + a
+  plain copy = unchanged; copy own 0..12 = only the first two strokes. FX Studio 3D loads with no errors. Not checked:
+  the copy card by hand (needs the characters folder), Windows.
+
+## Blademaster ultimate: settings restored + slash copies (2026-12-06, PR open, waiting for Daniel's OK)
+- Found: Daniel's upload b627e49 (Dec 6 00:30) saved blademaster.fxkit.json WITHOUT `action_settings.ultimate` (also
+  without attack_dash_normal, and attack_special's settings now sit under attack_special_katana). Without it the game
+  played the bare clip: no tracked movement, no light-sword FX, no beats / damage, no slashes. The .glb still had the
+  clip, swaps and track3d (unchanged).
+- Daniel: "it still needs to get the fx and weapons applied" -> his picks: restore the game settings; FX = swing slashes
+  + copies; tuning like other fighters (beats unchanged: 120 + 60 + 4 x 45 + 140 + burst 220); NOT the dash attack.
+- Done: `make_kit.py --only ultimate` (new: merges only that action into the LIVE fxkit / character.json, everything
+  else kept) = the pre-loss block exactly + `swing3d.copies` from `ult_copies` (look only, each on its beat's own
+  frames): flash = two streak after-cuts crossing on the target (roll +-40, 60 / 110 ms), knock-up = layered echo,
+  air passes (frames 209-305) = angular / strands / smear cuts crossing on the held target (roll +-55 / 90, 45-130 ms),
+  dive = a 160 % streak down the cut + mirrored wake lines.
+- Checked headless (Training, dummy 10.3 m): the ultimate runs its full 8.77 s, every copy fires only on its beat
+  frames, 0 page errors; stills `scratchpad` sheet shown to Daniel.
+- Picked by me (tell me if wrong): every copy's style / offsets / delays above.
+- Still open for Daniel: attack_dash_normal has no settings (his call: leave it).
+- Merged (PR #495, Daniel OK). Then Daniel: "point K back to attack_special": attack_special_katana's settings copied
+  onto `attack_special` (the katana entry kept as is). Checked headless: K from idle = the katana guard stance, K in N3 =
+  attack_special_nodachi, K in N5 = attack_special_greatsword, no errors.
+## Parry + clash redesign: DESIGN IN PROGRESS, nothing built yet (2026-12-06)
+
+Daniel: "clean up the clash system ... it's going to be a core part of it. Currently the parries are very unclear, I
+have no idea what I need to do, when I need to do it, the visual cues are just not there, and it just doesn't look fun
+to engage with. Review, research and revise the current visual and mechanical parry system to be more intuitive,
+responsive and engaging, visually exciting." No code changed yet; the session stopped mid-design (brainstorming).
+
+### Review of today's system (why it reads badly)
+
+1. **The cue points at the wrong moment.** `hittime.js htGlint` (the tell, `settings.tellMs` 250) is brightest
+   ~100-190 ms before the hit and fades to nothing AT contact; parry.js's perfect window is the first 130 ms after the
+   press (`PARRY_DEFAULTS.perfectMs`), so pressing on the bright glint usually gives only a NORMAL parry. Nothing marks
+   the contact moment itself.
+2. **Four timing presses that look alike:** parry = RMB / Ctrl+Space; clash = J or parry on a flash; perfect snap =
+   Space; stance counters. The clash flash (`clash3d.js clashGlint`) is the same white cross as the hit tell.
+3. **Clash timing is harsh:** the flash comes at a random 350-800 ms into the lock, an early press loses outright, the
+   AI answers in 240 +- 90 ms (about human reaction time), and J is also the attack key, so habit-mashing loses.
+4. **Feedback is faint:** the parry window is a thin torus at the body; a normal and a perfect parry look close; the
+   420 ms cooldown is invisible.
+
+Prior art named: Sekiro (posture bar, per-grade sound), Street Fighter III (parry = one frozen frame, then advantage),
+Ghost of Tsushima (flash cue on the attacker), ZZZ (perfect dodge / assist + slow-mo payoff).
+
+### Mock-ups
+
+`v3/design/parry_mockups.html` (open in a browser; 2D storyboards, timing ~3x slower, NOT game footage; also published
+privately to Daniel as a claude.ai artifact "Parry and clash mock-ups"). Scenes: Today (glint vs perfect-window
+timeline), A Flash Parry (Perfect / Normal / Too early), B Blade Rhythm, C Clash Burst (Win / Stalemate), "My pick".
+- **A · Flash Parry:** a gold ring closes onto your fighter and touches exactly at contact; press parry as it touches.
+  Perfect = the world turns black ink on paper with a red sun, slow-mo (~x0.1, ~0.4 s), a huge glint on the blades,
+  "PERFECT", then colour floods back with a white flash and you dash through for a counter (lingering slash line,
+  attacker staggered, stagger bar gains). Normal = small blue spark, -60 % damage. Too early = red crack, full hit.
+- **B · Blade Rhythm:** every hit of an enemy string has its own ring; each parry alternates high / low contact,
+  "ting -> ting -> TING -> CLANG" rising in pitch / size, camera pushes in each beat, the posture bar fills; full =
+  BREAK (guard shatters, letterbox), teleport behind + a cross cut finisher, enemy launched.
+- **C · Clash Burst:** both dash in, blades lock with a shockwave, camera cuts to a split screen of both fighters'
+  EYES ("CLASH!"), then a circle shrinks onto the lock with good / great / perfect bands drawn on screen; your grade is
+  raced against the enemy's (no random flash). Win = flash-step through, lingering cut, their FX shatter. Stalemate =
+  both blown apart over a crater.
+
+### Daniel's decisions so far
+
+- **All three, by attack tier:**
+  - `attack_normal*` -> **B** quick parries (per-hit rings, rising ting, push-in, fills the bar to BREAK).
+  - Offensive **specials** -> **A** ink-world perfect when parried ("if a special attack is parried against and it's an
+    offensive action"; non-offensive specials such as defend / stance / buff do not trigger it).
+  - **Ultimates** -> started by PARRYING an ultimate (not by two attacks meeting), with a **3-band timing ring where
+    EARLIER (inside the bands) is better:** outer band = **C** clash, middle band = **A** ink flash, last moment before
+    contact = **B** quick parry; before the bands = too early (hit lands). Daniel: "based on the timing of the parry, it
+    will trigger either C, A or B ... earlier the better and more impactful". This earlier-is-better banding is for
+    **ULTIMATES ONLY** (asked explicitly; normals always give B, offensive specials always give A).
+- **NEW, still open: double / triple parry** "based on the power or knockback of an attack". My reading, NOT yet
+  confirmed: a heavier hit needs 2 or 3 parry presses in quick succession (each its own small ring, beats speeding up;
+  missing one lets part of the hit through). Alternatives offered: one press but a stronger parry (hold / press again
+  to push back). Also asked: what a nailed double / triple should feel like vs a single. Ask Daniel first.
+
+### Proposed, not yet confirmed by Daniel (my suggestions)
+
+- One cue language everywhere: a ring closing onto a target = "press parry when it touches". The ring replaces the
+  `htGlint` tell and is timed from `hittime.js htNext` (real hit moments).
+- Parry = RMB (Ctrl+Space still works) is the ONLY defence-timing key, clash press included; J = attack only.
+- B's "posture" = the existing stagger bar (`stagger.js`; a perfect parry already adds 25 % of the attacker's bar ->
+  4 in a row = BREAK) rather than a new bar.
+- The AI gets the same visuals when it parries you, in its colours.
+
+### Build approaches (laid out, Daniel had not picked when the session stopped)
+
+1. **Recommended: rework the existing pieces.** parry.js keeps the rules and gains the tiers / ring bands / grades;
+   the ring replaces the tell; the C clash reuses clash3d.js's melee lock (random flash -> shrinking circle + eye cut,
+   started by an ultimate parry); new `parryfx3d.js` for the visuals (ring, ink world, glints, BREAK, eye cut). Ink
+   world = for ~0.4 s render the scene with `scene.overrideMaterial` = flat black on a paper background behind a red
+   sun mesh, the glint over it (V3 has no post-processing / EffectComposer). Everything reading parries (stance.js,
+   AI rolls, energy.js, conditions, results) keeps working.
+2. One new module replacing parry + melee clash (cleaner, but rewrites what stance / energy / AI / FX Studio
+   conditions depend on).
+3. Visuals first on today's timing, rules after (faster to see, but teaches the old timing).
+
+### Decided 2026-12-06 (second session) + design doc
+
+Daniel's picks: double / triple parry = **2-3 quick presses** (one ring per beat, beats speeding up, each miss lets 1/n
+through); clearing every beat = **guaranteed counter**; beat count = **auto from hit weight + a per-action override**
+(FX Studio 3D); **build approach 1** (rework existing); AI parry rates = **a Settings group per tier**; two normals
+meeting -> **B** (random-flash lock removed); beam struggles / shot clashes / slash-FX locks -> **fold into C**.
+Design doc: `docs/superpowers/specs/2026-12-06-parry-clash-redesign-design.md` (DRAFT). It ends with 4 questions for
+approval (P1-P4 proposals, beats on ultimates, real-ms timings, shots -> C only when big). **Next:** Daniel approves the
+doc / answers Q1-Q4, then write the plan (`docs/superpowers/plans/`) and build.
+
+### Next steps for the next agent (original list; 1 is done)
+
+1. Settle double / triple parry with Daniel (pop-up questions), and get his pick of approach 1 / 2 / 3.
+2. Write the design doc (`docs/superpowers/specs/2026-12-06-parry-clash-redesign-design.md`), get approval, then plan.
+3. Open questions still to raise: how often the AI parries in each tier (today 5 % perfect / 8 % normal per hit);
+   whether the beam struggle / shot clashes / slash-FX locks in clash3d.js stay as they are; what happens to today's
+   random-flash melee lock when two normals meet (keep, or route into B); ring timing in real ms (the mock-ups are
+   ~3x slower); per-kit overrides (`kit.parry`) for the new numbers; Settings groups ("AI parries", "Clashes").
+
+## Phase parry for normals / specials (2026-12-06, third session)
+
+Daniel laid the normal (J) / special (K / L) parry out on the planning board (whiteboard artifact "parry planning
+board", map "Normal attacks (J) / Specials (K / L)") and asked for it built "so we can see how it plays and feels".
+It replaces the tiers A / B / C of the design doc for normals and specials. **Ultimates are untouched**: they keep
+`parry.js` (perfect / normal window); their redesign (v1-style clash, red critical circle on the attacker) is later.
+
+- `v3/js/parryphase.js` (new). Each tick (`fighter.js` updFighter -> `ppTick`) every fielded fighter scans its foes:
+  the next hit of their running normal / special (`hittime.js htNext`), their moving FX (`fxWorld`, speed from the
+  last tick, beams across you = contact now) and stand-in shots. **Signal icon** above the head (you and the AI):
+  yellow = an attack / FX within `ppFarM` (20 m), red = the hit under `ppRedMs` (1 s) away.
+- Press (right mouse / Ctrl+Space / pad LB; the held state is `PARRY_HELD`, input.js / pad.js):
+  yellow = **hold** (lasts while held), red = **timed** (armed until contact, 1.5 s max), no icon = short whiff
+  (pose + cooldown), an ultimate near = the old parry.
+- Results by what hit (`ppKind`: beam = FX prim beam, projectile = a shot / travelling FX, else ranged melee from
+  `ppMeleeM` 10 m, else melee):
+
+  | | TIMED | HOLD |
+  |---|---|---|
+  | projectile | reflect at its owner; target bar +20 % | deflect, random way; own bar +10 % once per string |
+  | beam | deflect (no weapon) / split (`k.melee`), the beam is cut at you (`inst.cap`); own bar +10 % | block: damage -60 %, no knockback; own +10 % |
+  | ranged melee | counter: attacker knocked back + staggered 0.5 s, `parry_counter`; target +20 % | block; own +10 % |
+  | melee | deflect + counter, attacker staggered `ppMeleeStagMs` 350 ms; target +20 % | block; own +10 % |
+
+  FX projectiles are ended and re-sent as stand-in shots (`ppSpawnShot`). A timed-parried beam stays off you while it
+  lasts; a timed-parried slash for 0.6 s (`pp.done`, so blades that stay out can strike again).
+- `parry_counter`: new optional action (rig_spec.json, RIG_SPEC.md, Rig Forge 3D, FX Studio 3D / glbody fallback
+  `attack_normal`, realkits `k.parryCounter`). None = the next normal attack.
+- AI: `aiHoldPct` 15 % when its icon turns yellow, `aiTimedPct` 8 % when red, once per threat (`kit.parry` overrides).
+- Settings group **Phase parry (normals / specials)**: on / off (off = the old parry for everything), icon on / size,
+  the distances / times, every bar %, block cut, both staggers, AI chances.
+- Picked by me (Daniel did not set these): block cut 60 %, AI 15 % / 8 %, melee deflect stagger 350 ms, counter
+  fallback = next normal attack, weapon holder = `k.melee`, own-bar fills once per threat.
+- **Measured headless (real kits)**: melee normals and shots are well under 1 s from start to hit, so the icon goes
+  straight to red (about 250 ms ahead in Hands-on, where the enemy wind-up holds; 10-180 ms AI vs AI). Yellow shows for
+  Puck's travelling beam special (about 1.4 s ahead) and slow / stationary FX within 20 m. So against fast attacks a
+  hold parry is only possible if already held from an earlier yellow. Raise / lower `ppRedMs` in Settings to try it.
+- Checked headless (Playwright + SwiftShader): player timed and hold against Sueko, Hooded Blades, Puck (beam special
+  forced), Thear copy; AI vs AI Puck / Pewpew / Sueko / Hooded Blades. Every result fired; no page errors.
+
+## Swing slash: style traits (2026-12-06)
+
+- Daniel: "update the weapon swing slash fx settings to allow me to configure the unique traits of each of them. ie.
+  overshoot, let me set whether I want the overshoot fx lines to go both ways, or either way, how long the overshoot is
+  etc" ("each of them" = the 11 Slash styles; overshoot = the Overshoot streak style).
+- Done: every style's hard-coded numbers are now settings, `swing3d.traits[style]` (slashfx3d.js `TRAITS` / `traits` /
+  `extraMs` / `WHEN` / `RELAY`, builders read `S.T`; fx3d.js `swingTraits`, life from `extraMs`, band with traits goes
+  through the builder; FX Studio 3D "<Style> traits" rows under Slash style, for the original's style + any copy's own
+  style). Overshoot streak: both / forward / back, length (0 = auto), back length % + delay, lines per end + fan spread +
+  in / across the plane + length variety, follows the arc's curve %, shoot / hang / collapse ms, collapse toward the tip /
+  back into the swing / fade, widths. README "Weapon swing slash" > Style traits lists all of them.
+- Checked: Node harness on the real slashfx3d.js vs main's: all 11 styles at default draw the identical geometry (live,
+  just ended, late); every trait at its min and max (and every option) builds with no error; streak both / forward / back,
+  5 lines, bend, 2 s hang, 10 m length all draw as set. FX Studio 3D headless (ronin_copy attack_normal): picking
+  Overshoot streak shows its rows, forward hides the back rows, 4 lines shows the fan rows, values save to
+  swing3d.traits.streak and survive switching to Spin ring and back; preview plays; no page errors. Not checked in the
+  game on Windows yet.
+- Picked by me (tell me if wrong): copies use the original's traits for their style (no per-copy traits); the back
+  streak length is a % of the forward length even when "back only"; side lines of a fan are 70 % as thick.
+- **Next:** Daniel's verdict in FX Studio 3D.
+
+## Water: lakes, sea planet, ripples / splashes with a hidden hold (2026-12-06)
+
+- Daniel: water and pseudo water physics in World Studio 3D: entering slowly ripples outward, faster than a configurable
+  speed splashes away from the entry like real water; a hidden value per valley = how full it is, every splash lowers it,
+  a hit faster than it empties the valley. His picks: lakes in RANDOMLY picked valleys + a "sea planet" option (deep sea =
+  only the mountains are dry), the splash rains back (no timed refill), fighters walking / thrown / falling + shots & FX
+  all count, wading slows fighters.
+- Done: World Studio 3D section `water` (`world3d.js` SECTIONS; README "Water" under the little planet). Runtime in
+  `world3d.js` (`_planWater`, `_buildWater`, `waterU` / `waterFlat` / `basinU` / `wetU`, `ripple`, `waterHit`, `_spray`,
+  `_sheet`, `_waterStep`; ring waves in `WATER_VS` / `WATER_FS`; instanced spray drops); terrain keeps each valley's blobs
+  (`tValleys`) and the dry start island (`tIsl`, also works with Mountains & valleys off). Game: `planet.js`
+  (`planetWater`, `waterShot`, `waterFx`, `planetWade`, `planetWaterDepth`), `fighter.js` (wading slow-down),
+  `gravity.js` (water breaks falls). Studio: Test splash speed + click water, water line in the HUD, stand-ins / Ground
+  view on the start island.
+- Checked headless: studio (5 lakes on seed 1234 with 100 %: 400 px/s ripples, 1,800 px/s splash = 22 % thrown out,
+  9,000 px/s empties it and 7 % rains back; sea at 6 m = island at 6.45 m) and the game (fighter at the bottom of a 3.5 m
+  lake: wade x0.6; a 3,900 px/s throw into it = WATER BLOWN OUT, spray, 0 page errors).
+- Picked by me (tell me if wrong): defaults (lakes 50 %, fill 75 %, splash 700 px/s, hold 3,500 px/s for a ~900 m³ lake,
+  rain back 60 %, wade -40 % at 1.1 m), deep water is still walked on the bottom (no swimming), lava looks get orange
+  "water", the 'empty' callout text, shots splash at half size.
+- NOT done: swimming / floating, under-water tint for the camera, shoreline foam, water in the flat arena (planet off).
+
+## Single-player camera (2026-12-06)
+
+- Daniel: drop the two-player framing and make "an amazing 1 player experience". Research first:
+  `v3/CAMERA_RESEARCH.md` (sources: Nesky's 50 camera mistakes, God of War, Ghost of Tsushima / Yotei, Cinemachine,
+  Xbox accessibility). His picks: archive all old camera modes and run only the single-player camera; the mouse always
+  turns it; the opponent's moves never take the camera; battle distance = my call -> pulled back and readable
+  (Battle distance 35 % by default, a slider).
+- `js/camera.js` rewritten (README "Single-player camera"): your orbit (mouse pointer lock + right stick S-curve, pitch
+  curve for distance / fov, eased limits), assist after 1.2 s without camera input (exploring: behind your measured
+  movement; battle: opponent kept within 30 deg, no swing when you run away; lock-on follows at once), C = behind you,
+  jump dead zone 1.2 m, 2.5 m lag cap, cut on blinks / wraps, action shots for your fighter only, off-screen arrows.
+- `js/cinecam.js` -> archived; its sight lines + X-ray are `js/sightlines.js` (unchanged code). Archived copies of the old
+  `camera.js`, `cinecam.js`, the old settings file and the old settings-menu camera section:
+  `v3/archive/camera_modes_2026-12-06/` (not loaded).
+- Settings: removed `cam`, `camKeepOn`, `camSafePct`, `cine*`, `track*`, `sky*`, `lockTrack`; added `camDist`,
+  `camShoulderM`, `camFov`, `camBattlePct`, `camJumpDeadM`, `camAuto`, `camAutoDelayS`, `camAutoDps`, `camOffscreen`,
+  `camMoments`, `camSlowmo`, `camBars`, `mouseLook`, `mouseSens`, `mouseInvertY` (once: saved `camTurnDps` capped to 120).
+- `planet.js planetAnchor`: the globe top slides from the fighters' midpoint (up to 22 m apart) onto your fighter (40 m).
+- `pad.js`: right stick feeds `camStick` (no more `padCamApply` orbit offset); View = C = recenter.
+- Action shots: the "keep my fighter in frame" check is now "anywhere on screen" (the old 80 % zone skipped Puck's
+  authored special shot every time).
+- Checked headless (Chromium, planet on): fight, mouse turn, assist, walking away in a fight, exploring with the
+  opponent parked 52 m away (arrow shows), C, look up, lock-on, Training, Watch, Esc pause / resume, Puck's action shot
+  for you and not for the opponent: 0 console errors. Not checked: real pointer lock (headless), the gamepad.
+- FX Studio 3D's "Game camera" preview runs the single-player camera (follow-up, same day: framing moved into
+  `actcam.js ACTCAM.soloFrame` / `pitchK` / `SOLO`, used by `camera.js` and the studio; the studio ports the orbit,
+  battle weight, comfort-zone assist and focus damping as `gcOrbit`, with the game's Settings defaults `SOLO_SET`).
+  Drag on the stage = the mouse, double-click / Behind = C; mode dropdown, Cinematic director and its crash zoom /
+  ultimate hero shot removed. `gameShot` / `cinePose` / `evPose` archived (`actcam_mode_shots.js.txt`). Checked headless:
+  the game camera unchanged (same test as above), the studio preview with Puck's attack_special (on, play, drag, assist
+  back to the 30 deg edge, Behind, off restores the free orbit): 0 console errors. Not checked: on Windows.
+- Picked by me (tell me if wrong): every number above (distance 4.8 m, shoulder 0.6 m, fov 56, pitch -25..+60 rest 12,
+  battle 22 / 40 m, comfort zone 30 / 110 deg, assist delay 1.2 s, recenter 100 deg/s, battle turn 120 deg/s), the K.O.
+  lean, dropping the heavy-hit crash zoom / launch / ultimate event shots.

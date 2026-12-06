@@ -72,24 +72,33 @@ function rtClips(clips,srcRoot,dstRoot){
    path is taken OUT of the clip (the hips keep only their height, so cross-fades stay put) and kept as
    clip.userData.rm {t, xz}; glbAnim moves the fighter's sim position along it while the clip plays (Solo +
    Battle). In-place clips (sway only) and sim-driven clips (GLB_RM_SKIP) are untouched.
-   The ground plane is the SCENE's (+Y up): the Hips' parent (e.g. the Blender 'root', turned -90 deg on X) can be
-   Z-up, so its local x / z are NOT the ground; every offset is turned into scene space before it is split. */
+   The ground plane is the BODY's (+Y up), never the Hips' parent's own axes: a Blender skeleton's 'root' is turned -90
+   deg about X (its z is up), so its local z is the hip HEIGHT. FX Studio 3D kept its own copies of this code: the
+   first flattened local x / z (froze the hip height at frame 0: Blademaster attack_normal, hooded_blades
+   attack_normal_2 / _3 sank up to 0.3 m through the floor), the next missed 'rise'. Keep it here, used by both. */
 const GLB_RM_MIN=.25;
 // clips the sim moves itself (knockback, K.O., dodges, tag switch, jumps): never root motion
 const GLB_RM_SKIP=/^(idle|run|walk|sprint|ko|getup|knockdown|stagger|hit_|dodge|dash|switch_|jump|land|fall|air|parry|defend)/;
-function glbPrepRM(clips,scene,h){const hips=scene&&scene.getObjectByName('Hips');if(!hips||!hips.parent)return;
+/* Rise (Daniel 2026-12-05, Blademaster's nodachi launcher: "launch + jump chase"): a clip named in the body's pb_body.rise
+   also has its hips' LIFT above the first frame taken out (dips below it stay in the clip) and kept as rm.y; while it
+   plays the fighter's real altitude f.z follows it (from where it stood at the start), so it is airborne beside the
+   target it launched; when the clip ends gravity takes over with the clip's last vertical speed (the arc carries on). */
+function glbPrepRM(clips,scene,h,rise){const hips=scene&&scene.getObjectByName('Hips');if(!hips||!hips.parent)return;
   scene.updateMatrixWorld(true);const m4=new THREE.Matrix4().copy(scene.matrixWorld).invert().multiply(hips.parent.matrixWorld);
   const M=new THREE.Matrix3().setFromMatrix4(m4),Mi=M.clone().invert(),v=new THREE.Vector3(),min=GLB_RM_MIN*(h||1.8)/1.8;
   for(const n in clips){const c=clips[n];if(c.userData&&c.userData.rmDone)continue;c.userData=c.userData||{};c.userData.rmDone=1;
     if(GLB_RM_SKIP.test(n))continue;
     const tr=c.tracks.find(t=>t.name==='Hips.position');if(!tr||tr.values.length<6)continue;
-    const V=tr.values,N=V.length/3,x0=V[0],y0=V[1],z0=V[2],xz=new Float32Array(N*2);
-    v.set(V[N*3-3]-x0,V[N*3-2]-y0,V[N*3-1]-z0).applyMatrix3(M);if(Math.hypot(v.x,v.z)<min)continue;
+    const V=tr.values,N=V.length/3,x0=V[0],y0=V[1],z0=V[2],xz=new Float32Array(N*2);const up=!!(rise&&rise.indexOf(n)>=0),y=up?new Float32Array(N):null;
+    v.set(V[N*3-3]-x0,V[N*3-2]-y0,V[N*3-1]-z0).applyMatrix3(M);if(Math.hypot(v.x,v.z)<min&&!up)continue;
     const out=new Float32Array(V.length);
     for(let i=0;i<N;i++){v.set(V[i*3]-x0,V[i*3+1]-y0,V[i*3+2]-z0).applyMatrix3(M);xz[i*2]=v.x;xz[i*2+1]=v.z;
-      v.set(0,v.y,0).applyMatrix3(Mi);out[i*3]=x0+v.x;out[i*3+1]=y0+v.y;out[i*3+2]=z0+v.z;}
-    tr.values=out;c.userData.rm={t:Float32Array.from(tr.times),xz};}}
-// a travelling clip's ground offset {x, z} (clip space) at time t
+      let hy=v.y;if(up){y[i]=Math.max(0,hy);hy-=y[i];}
+      v.set(0,hy,0).applyMatrix3(Mi);out[i*3]=x0+v.x;out[i*3+1]=y0+v.y;out[i*3+2]=z0+v.z;}
+    tr.values=out;c.userData.rm={t:Float32Array.from(tr.times),xz,y};}}
+// rm.y (rise clips) at clip time t
+function glbRMY(rm,t){const T=rm.t,n=T.length,Y=rm.y;if(t<=T[0])return Y[0];if(t>=T[n-1])return Y[n-1];
+  let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(T[m]<=t)a=m;else b=m;}return Y[a]+(Y[b]-Y[a])*(t-T[a])/Math.max(1e-9,T[b]-T[a]);}
 function glbRMAt(rm,t,o){const T=rm.t,n=T.length;if(t<=T[0]){o[0]=rm.xz[0];o[1]=rm.xz[1];return o;}
   if(t>=T[n-1]){o[0]=rm.xz[n*2-2];o[1]=rm.xz[n*2-1];return o;}
   let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(T[m]<=t)a=m;else b=m;}

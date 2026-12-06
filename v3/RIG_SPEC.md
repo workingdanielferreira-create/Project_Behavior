@@ -129,6 +129,7 @@ bone; the importer lets you point each one at any bone.
 | `defend_reflect` | | | `defend` |
 | `defend_recovery` (guard break) | | | `stagger` |
 | `parry` | | | `defend` |
+| `parry_counter` (counter attack after a timed parry of a melee / ranged melee hit; none = the next normal attack) | | | `attack_normal` |
 | `switch_in` | | | `dash` |
 | `chain_attack` (team chain attack: a partner cuts in on a dazed target, then leaves) | | | `switch_in` |
 | `switch_out` | | | `dodge_back` |

@@ -41,15 +41,15 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
     if(running&&!paused&&!ended){
       let sp=pace*acamSlow();if(slowmo>0){sp*=.35;}   // acamSlow: an action camera shot's slow-mo (camera.js)
       if(hitstopMs>0){hitstopMs-=rdt*1000;}else{acc2+=rdt*1000*sp;let n=0;while(acc2>=TICK&&n<4){acc2-=TICK;simTick();n++;if(slowmo>0)slowmo--;}if(n>=4)acc2=0;}
-      stepFx(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));planetFrame(rdt*Math.max(.4,sp));camStep(rdt);fxDraw();lockDraw();stgDraw();hud(rdt);
+      stepFx(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));groundSenseAll();planetFrame(rdt*Math.max(.4,sp));camStep(rdt);fxDraw();lockDraw();stgDraw();hud(rdt);
     }else if(!running){planetFrame(rdt,true);camStep(rdt,true);}
   }catch(err){console.error(err);}
-  renderer.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // cinecam.js: hidden fighters as silhouettes
+  renderer.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // sightlines.js: hidden fighters as silhouettes
 
 /* ================= flow ================= */
 // Game flow: new fight, end of fight, pause, back to the title. The screens
 // themselves live in menus.js; this file only says which one to open.
-function clearAll(){stgClear();chainClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
+function clearAll(){stgClear();ppClear();chainClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
 function newGame(){clearAll();planetReset();trackReset();lockRelease();training=false;document.body.classList.remove('training');
   const T0=validTeam(settings.teams[0],DEFAULT_SETTINGS.teams[0]),T1=validTeam(settings.teams[1],DEFAULT_SETTINGS.teams[1]);
   sides[0].team=T0.map(k=>mkFighter(k,0));sides[1].team=T1.map(k=>mkFighter(k,1));
@@ -66,17 +66,16 @@ function validTeam(t,def){return [0,1,2].map(i=>(t&&KITS[t[i]])?t[i]:def[i]);}
 function endGame(win){if(ended)return;ended=true;const secs=(tick*DT).toFixed(0);
   const rows=[['Fight length',secs+' s'],['Your inputs',stats.inputs],['  Snaps · chains · skills',stats.pSnaps+' · '+stats.pChains+' · '+stats.pSkills],['  Intent calls · tags',stats.pIntents+' · '+stats.pTags],['Perfect snaps',stats.perfect],['Your parries · perfect',stats.pParries+' · '+stats.perfectParries],['Parries (you · enemy)',stats.parries[0]+' · '+stats.parries[1]],['Breaks (you · enemy)',stats.breaks[1]+' · '+stats.breaks[0]],['EX · flash cancels · break frees (you)',(stats.ex||[0])[0]+' · '+(stats.flash||[0])[0]+' · '+(stats.brk||[0])[0]],['Chain cut-ins · finishers (you · enemy)',((stats.chain||[0,0])[0])+' · '+((stats.chainFin||[0,0])[0])+'  |  '+((stats.chain||[0,0])[1])+' · '+((stats.chainFin||[0,0])[1])],['Clashes won (you · enemy)',(stats.clashW||[0,0])[0]+' · '+(stats.clashW||[0,0])[1]],['Damage dealt (you · enemy)',Math.round(stats.dealt[0])+' · '+Math.round(stats.dealt[1])],['K.O.s (you · enemy)',stats.kos[1]+' · '+stats.kos[0]]];
   setTimeout(()=>Menu.results(win,rows),800);}
-function setPaused(v){if(!running||ended)return;paused=v;if(v)Menu.show('pause',true);else{Menu.close();host.focus();}}
-function begin(){newGame();running=true;paused=false;Menu.close();host.focus();document.body.classList.add('playing');
+function setPaused(v){if(!running||ended)return;paused=v;if(v)Menu.show('pause',true);else{Menu.close();host.focus();camLockMouse();}}   // camera.js: capture the mouse again
+function begin(){newGame();running=true;paused=false;Menu.close();host.focus();document.body.classList.add('playing');camLockMouse();
   callout('FIGHT',level==='watch'?'Watching AI vs AI':level==='commander'?'Commander: the AI fights, your inputs take over':'Your fighter, your moves','#e8ecfb',1.6);}
 function toTitle(){running=false;paused=false;ended=false;document.body.classList.remove('playing');newGame();Menu.show('title',true);}
 function setLevel(v){level=v;settings.level=v;saveSettings();if(running&&!ended)callout(v==='watch'?'Watch':v==='commander'?'Commander':'Hands-on',v==='watch'?'AI vs AI':v==='commander'?'AI fights, your inputs take over':'Your fighter acts only when you press','#e8ecfb',.8,true);}
-function setCam(v){camMode=v;settings.cam=v;saveSettings();cut.t=0;if(running&&!ended)callout('Camera: '+(v==='shoulder'?'over the shoulder':v),'','#e8ecfb',.6,true);}
 function setPace(pct){settings.pace=pct;pace=pct/100;saveSettings();}
 
 /* ================= boot ================= */
-level=settings.level;camMode=settings.cam;pace=settings.pace/100;applyQuality();
+level=settings.level;pace=settings.pace/100;applyQuality();
 loadGlbBody(()=>{newGame();Menu.show('title',true);requestAnimationFrame(frame);});   // the .glb body parses async
 // Debug hook (console): __pt.s for a live snapshot.
 const ish={};setInterval(()=>{if(!running||paused||ended)return;const [a,b]=onField();[a,b].forEach(f=>{const k=f.k.short+':'+f.tp.intent;ish[k]=(ish[k]||0)+1;});},50);
-window.__pt={ish,cam:v=>setCam(v),get s(){const [a,b]=onField();return {tick,z:[Math.round(a.z),Math.round(b.z)],ended,hp:[a.hp,b.hp],on:[a.k.short,b.k.short],intent:[a.tp.intent,b.tp.intent],dir:director.phase,I:director.I.toFixed(2),stats,feel:$('feel').innerText};},level:v=>setLevel(v),pace:v=>{pace=v;}};
+window.__pt={ish,get s(){const [a,b]=onField();return {tick,z:[Math.round(a.z),Math.round(b.z)],ended,hp:[a.hp,b.hp],on:[a.k.short,b.k.short],intent:[a.tp.intent,b.tp.intent],dir:director.phase,I:director.I.toFixed(2),stats,feel:$('feel').innerText};},level:v=>setLevel(v),pace:v=>{pace=v;}};

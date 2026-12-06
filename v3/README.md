@@ -99,6 +99,7 @@ Settings and teams are saved between sessions.
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
 | `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
 | `parry.js` | parry / deflect: Ctrl+Space timing windows, perfect-parry stagger + counter, shot reflect / deflect, AI rolls |
+| `parryphase.js` | phase parry for normals / specials: signal icon, hold / timed parry, reflect / deflect / split / block / counter, AI rolls |
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
@@ -111,10 +112,12 @@ Settings and teams are saved between sessions.
 | `fighter.js` | fighter creation, per-tick update, altitude, wall / ground splats |
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |
 | `input.js` | keyboard commands |
-| `camera.js` | camera modes (over the shoulder / dynamic / wide / cinematic), **steady camera** (keep your fighter in frame, smooth follow, turn limit, smooth shake), cuts, shake, punch, knockback tracking shot, sky shot, **action camera shots** (plays `cam3d`) |
-| `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the game's shot poses (`gameShot`, `cinePose`, `evPose`) so the studio previews the same shots |
-| `cinecam.js` | **cinematic camera** (director, event + destruction shots, spring rig, composed framing) + **clear sight lines** (move round obstacles, dither fade, X-ray) |
+| `camera.js` | **the single-player camera** (Daniel 2026-12-06): your orbit (mouse + right stick), the assist (behind your movement exploring, opponent kept in view in a fight, lock-on), distance / fov by pitch, jump dead zone, punch-in + smooth shake, **action camera shots** for your fighter (plays `cam3d`), off-screen arrows. The old modes are archived in `archive/camera_modes_2026-12-06/` |
+| `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the single-player camera's framing (`soloFrame`, `pitchK`, `SOLO` pitch limits), run by `camera.js` and FX Studio 3D's Game camera preview. The old modes' `gameShot` / `cinePose` / `evPose` are archived (`archive/camera_modes_2026-12-06/actcam_mode_shots.js.txt`) |
+| `sightlines.js` | **clear sight lines** (move round obstacles, dither fade, X-ray), split out of the archived `cinecam.js` |
 | `anim.js` | **animations**: pose, swing, lean, legs, recoil, flashes, shadows |
+| `groundcheck.js` | ground check maths (feet vs the ground, 4 states), shared with Rig Forge 3D + FX Studio 3D |
+| `groundsense.js` | each fighter's ground state `f.gnd` / `groundState(f)`, Settings > Ground check ring + log |
 | `hud.js` | HUD, callouts, command bar, damage numbers, feel panel |
 | `movedesc.js` | character select: a fighter's moves (groups, damage, cooldown / trigger text, auto description) |
 | `moveicons.js` | character select: move icon glyphs (SVG) |
@@ -393,12 +396,11 @@ clip (`GLB_RM_SKIP`: idle / run / ko / getup / hit_* / dodge / switch_* / jump /
 taken out of the clip (hips keep their height, so cross-fades stay put) and kept in `clip.userData.rm`; `glbAnim`
 moves the fighter's sim position along it while it plays (facing = body +Z, clamped to the arena). Solo + Battle.
 Today only the body's `attack_normal_4` (0.3 m) qualifies among game clips; library moves applied to an action do.
-The prep (`GLB_RM_MIN`, `GLB_RM_SKIP`, `glbPrepRM`, `glbRMAt`) lives in `retarget.js` so the game and FX Studio 3D share
-ONE copy (2026-12-06). The ground plane is the scene's x / z: the Hips' parent (`root`) is Z-up, so its local z is the
-hip HEIGHT. FX Studio 3D used to keep its own copy that pinned local x / z, which froze the hip height at frame 0 (a
-clip starting in a crouch, e.g. hooded_blades `attack_normal_2` / `_3`, sank up to 0.3 m through the floor) and left
-the real ground travel in. FX Studio 3D now preps with `glbPrepRM` and, with movement (`move3d`) off, carries the
-fighter along `clip.userData.rm` as `glbAnim` does.
+The prep (`GLB_RM_MIN`, `GLB_RM_SKIP`, `glbPrepRM`, `glbRMY`, `glbRMAt`) lives in `retarget.js`: ONE copy the game
+and FX Studio 3D both use (2026-12-06). The ground plane is the body's x / z: the Hips' parent (`root`) is Z-up, so its
+local z is the hip HEIGHT. FX Studio 3D used to keep its own copies: the first pinned local x / z, freezing the hip
+height at frame 0 (Blademaster `attack_normal`, hooded_blades `attack_normal_2` / `_3` sank up to 0.3 m through the
+floor), the next missed rise. Do not copy this code into a tool again; load `retarget.js`.
 
 **Fists (anim3d, 2026-11-24).** Per hand `fist: true` (clip `"fists": true` = every hand): the wrist stays locked
 straight (the forearm twist alone turns the fist so its thumb side points along `blade`) and the fingers close into a
@@ -554,6 +556,37 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
 Saving re-writes the file with three.js's exporter: the body comes back as one mesh per material and the file
 is bigger (about 1.5 MB for ronin_copy); Blender opens it the same (72 bones, 7 clips).
 
+## Safe saves + ground check (Daniel 2026-12-05)
+
+**Safe saves.** Rig Forge 3D and FX Studio 3D both write `characters/<name>/<name>.fxkit.json` (Rig Forge 3D also
+`character.json`). Each used to read the file once, when the character was opened, and write its whole copy back on
+Save, so a Rig Forge 3D save made after FX Studio 3D work threw that work away. Now every save (`js/fxsafe.js`, `PBSafe`):
+- reads the file as it is on disk right now and merges three ways (what the tool opened / what it holds now / the disk):
+  what only one tool changed is kept; a value both changed keeps this save's value and the status line names it;
+  effects merge one by one by `id`;
+- first copies the file on disk to `characters/<name>/_backups/<file>.<yyyymmdd-hhmmss-ms>.json` (Rig Forge 3D also
+  the `.glb`); the newest 30 per file are kept. `_backups/` is gitignored and never uploaded (`upload_game.py`) or packed;
+- FX Studio 3D brings the other tool's changes into its open copy (undo / redo steps too).
+To get an older version back: copy it out of `_backups`, rename it to `<name>.fxkit.json` (or `<name>.glb`).
+
+**Ground check** (`js/groundcheck.js`, shared): the lowest point of the FEET (skinned foot / toe vertices as drawn)
+against the ground under them. States: **on the ground** (within 3 cm, green), **in the air** on purpose (blue),
+**standing on nothing** (feet up while the fighter should stand, red), **sunk** (more than 5 cm below, amber). Flags only.
+- Rig Forge 3D: a Ground strip under the scrub bar (every frame of the action, model placement included; click = go
+  there) + a readout for the frame shown and in the HUD. In the air is allowed for jump / fall / air / attack_air /
+  fly_ / knockdown clips. **All frame grounded** is the fix.
+- FX Studio 3D: the same strip per tick of the action as the preview places the body (movement, rotate steps, the
+  Fighter panel). Allowed in the air: the action's movement lifts or flips it, Can fly, the clip names above. The
+  readout names what it sees: the Fighter panel's Height (preview only) or Rig Forge 3D's placement Height.
+- Game (`js/groundsense.js`): every other frame per .glb fighter, `f.gnd` = {state, gap m, hole m, air, clip};
+  `groundState(f)`, `standingOnNothing(f)`, `groundGap(f)`; in the air is allowed when the sim says it is off the
+  ground (gravity.js `onGround`) or it can fly. The ground is the terrain minus any crater / trench dug there
+  (`world.holeAt`, `planetHole`): the walk height ignores holes, so a fighter over one stands on nothing. Settings >
+  Display > **Ground check** (off by default): a ring under each fighter's feet in the state colour + a line from the
+  feet to the ground; each new standing-on-nothing / sunk case is logged to the console (F12) and `GROUND_LOG`.
+- Rig Forge 3D's **Model placement** (size / height / facing) was only shown in Rig Forge 3D. FX Studio 3D and the
+  game (`glbBuild`) now place the body the same way, so a body set lower or higher there looks the same everywhere.
+
 ## Real characters
 
 V3 plays the real characters from `characters/`. On every launch `run_v3.bat` runs
@@ -576,6 +609,15 @@ If `data/kits.gen.js` is missing, the old hand-made stand-in kits in `kits.js` a
 
 Gameplay rules are Playtest 2's, plus:
 
+- **Phase parry** (`parryphase.js`, normals J and specials K / L; Settings > Phase parry). A signal icon over the
+  defender (you and the AI) turns yellow when an attack / FX is within 20 m and red when the hit is under 1 s away.
+  Yellow + press and hold = HOLD parry, red + press = TIMED parry (armed until contact), no icon = a short whiff.
+  Projectile: timed = reflect at its owner, hold = deflect a random way. Beam: timed = deflect (split for a weapon
+  holder), hold = block. Ranged melee (10 m+): timed = counter (knockback + 0.5 s stagger). Melee: timed = deflect +
+  counter. Hold = block (-60 % damage, no knockback) for beams and weapon hits. Hold fills your own stagger bar 10 %
+  once per threat, timed fills the attacker's 20 % (a timed beam: your own 10 %). Counter = the optional
+  `parry_counter` action, else the next normal attack. AI: 15 % hold on yellow, 8 % timed on red.
+  Ultimates keep the parry below.
 - **Parry / deflect (Ctrl+Space)**, for every fighter. You press it; the AI rolls a chance (Settings > AI parries;
   5 % perfect / 8 % normal per hit, 10 % per incoming shot, 12 % parry-back while staggered, halved 2026-11-26).
   - **Perfect** (first 130 ms of the window): no damage, no knockback. A melee attacker is staggered and a counter
@@ -727,7 +769,16 @@ nothing). Start: stay / blink / dash to `self_fwd_m` / `self_side_m` / `self_up_
 `steps` run in order from `from_frame` (`fx3d.js selfPlan`): `dash` (moves by fwd / side / up, `arc_m` hop),
 `jump` (rises, eases out), `fall` (drops to the ground, eases in like gravity), `orbit` (`deg` round a pivot at
 self / start / target + `pivot_fwd` / `pivot_side`, rising by `up` = spiral), `blink` (vanishes, reappears at the offset;
-game: ghost + ring; `ms` = hidden time), `wait`. Per step: `ms`, `delay_ms`, `repeat` (+ `alt_side` zigzag),
+game: ghost + ring; `ms` = hidden time), `wait`, `rotate` (Daniel 2026-12-05: turns the whole body by `yaw_deg` (Turn,
+round its up axis, on top of Faces, + toward Side), `pitch_deg` (Flip, + = front flip) and `roll_deg` (Roll / cartwheel,
++ = head toward Side) about the body centre over `ms`, while moving by fwd / side / up (+ `arc_m`); the turns add up and
+are held until the action ends, then the body eases back upright; `plan.rot(ms)`, painted by anim.js, the yaw also turns
+the FX facing in fxlive.js; it turns the body on its OWN axis and never moves it: `rot_pivot` centre / feet (+
+`rot_fwd` / `rot_side` / `rot_up`) = the body point that stays still; `alongside` = the turn runs at its Starts at time on
+top of the step chain (a dash keeps going while it spins, nothing is cut); switching a step to rotate zeroes its own
+offsets and ticks alongside). Per step: `ms`, `start_ms` ("Starts at", Daniel 2026-12-05: ms from the
+action's start, -1 = right after the step before; earlier than the step before ends = that step is cut where it is then
+and this one takes over from that spot, a step not begun yet is dropped; scaled by `steps_fit`), `delay_ms`, `repeat` (+ `alt_side` zigzag),
 `ease`, `dir_from` forward / last (offsets along the way the last step went, + `turn`), `jitter_deg` / `jitter_m`
 (seeded wobble per run), `enabled`. Side mirrors + sideways / + degrees. `steps_fit` squeezes the list into
 from_frame .. to_frame; otherwise steps past the action's end are cut (the Studio says so). Face adds `forward` (the
@@ -735,6 +786,22 @@ locked forward). The Studio has 20 presets as foundations (Jump up, Jump up & la
 chain (each its own delay), Orbit, Spiral rise, Circle the target, Dash forward, Step back, Side step, Backflip,
 Retreat hop, Cross-up, Rise & hover, Drop down, Dive bomb, Zigzag advance, Blink chain, Wild sky storm): "Use" replaces
 the movement, "+ steps" appends their steps. Steps can be reordered, duplicated, switched off. Solo + Battle.
+
+**Boundary (`move3d.bound`, Daniel 2026-12-05).** Under Action movement → Boundary: where the body may not be while the
+action plays. `bound` on/off; overall `bound_min_m` (Closest) / `bound_max_m` (Farthest) = straight-line 3D distance
+from the target's feet, 0 = no limit; per axis `bound_x` / `bound_y` / `bound_z` + `_min` / `_max` = signed ranges in
+the target's frame, locked when the action starts: Z + = toward where the fighter stood (in front), - = behind the target;
+X + = toward Side (mirrors with the move); Y + = above the target's feet. Any spot of the move outside them snaps to the
+closest allowed spot (`FX3D.boundPlan` wraps `movePlan`, so target and free movement both obey it). Game: measured from
+where the target stands each tick (`fxlive.js mv3Tgt`; no live target = where it stood at the start). Studio: from the
+dummy, drawn round it with Path view on (cyan = Farthest, orange = Closest, green = axis box). Where the axis ranges and
+Closest cannot both hold, the axis ranges win. **Only at start** (`bound_start`): the limits hold for the first ms only
+(the start spot is snapped into them, e.g. so the fighter never starts inside the target), then the boundary is removed;
+the whole move is shifted by that snap so it carries on with no jump (`FX3D.boundPlan`). **Boundary presets** (Preset row under the Boundary heading, `BOUND_PRESETS` in fxstudio3d.html): Melee spacing (Strike
+range: Closest 0.8 / Farthest 2.5; No pass-through: Closest 0.8), Which side (Stay in front: Z 0 to 30 + Closest 0.6;
+Behind only: Z -4 to -0.5), Height (Ground only: Y 0 to 0; Low hop cap: Y 0 to 1.5; Hover above: Y 2 to 6 + Farthest 6).
+"Use" replaces every boundary setting; "+ add" layers it on (where both set the same limit, the stricter one is kept).
+Solo + Battle.
 
 **3D cel-shaded FX (Daniel 2026-11-24: "3D in shape, 2D in cell shading", starting with the foundational kinds).**
 Per effect `fx3d.render`: `auto` (default) = a real 3D shape for the kinds below, a card for the rest; `3d`; `card` =
@@ -946,6 +1013,48 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   band's last hit on it (while it keeps sweeping through it); `rehit_stroke` = each new stroke (crescent; with hand
   both, each hand's own) can hit every enemy once more. `Runner.swHit` = Map enemy -> {t last hit ms, k stroke id}.
   Both off (defaults 0 / false) = once per run, as before.
+- Slash style (Daniel 2026-12-05: "unique kinds of slash effects ... not elements, motion fx", like Kingdom Hearts /
+  Zenless Zone Zero / Wuthering Waves swings; impact FX are a separate thing): `swing3d.style` (v3/js/slashfx3d.js
+  `G.SLASHFX3D`: `STYLES`, `NAMES`, `EXTRA` ms a style hangs on after the last sample, `SlashMesh` builder, `build`), FX
+  Studio 3D row "Slash style" under Look. Same samples, colours, alpha, glow, copies and hitbox; only how the trail is
+  shaped and moves changes. `band` = the plain crescent (default, unchanged). `layered` three sheets peel apart (wide
+  soft under-sheet hangs longest + frays, colour band, razor core dies first) + streak sparks thrown off the edge that
+  shrink to dots; `strands` 5 thin lines across the blade, each with its own lag / length (outer longest); `smear` an
+  anime smear frame, needle-thin at both ends and fattest mid-arc, 4 cel bands + 2 ink speed slits; `ring` a stroke
+  turning >= 240 deg closes into a full ring that spins on and flies outward (shorter ones are thrown outward from the
+  pivot); `fan` the whole swept area (hilt-side to the edge) flashes as a sheet with radial streaks and a rim; `angular`
+  straight sharp blade-shaped chords with gaps, re-cut every 2 frames while live; `streak` a thin arc, then needle
+  streaks shoot on past the end (and a short one back past the start), hang and collapse toward their far tips;
+  `wake` 11 manga motion lines at different radii / lengths that spread apart as they fade; `curl` the tail rolls into a
+  tightening spiral; `stepped` redrawn as a fresh held drawing every 50 ms ("on threes") with the last one as a ghost.
+  Widths are smoothed along the stroke (no stair steps). Billboard lines (sparks, streaks, motion lines) face the camera.
+  Thickness + line weight (Daniel 2026-12-05 "let slash fx have thickness too", his pick: both): `depth_m` = 3D depth off
+  the swing plane (0 = flat sheet; > 0 = every part is a slab: front + back faces, edge walls a cel band darker, end caps;
+  `SlashMesh.slab`; the plain band then draws through the builder too, `B.band`), `line_pct` = weight of the thin parts
+  (strands, motion lines, streaks, sparks, rims, ink outlines; `SlashMesh.lw`). Copies have their own slash FX
+  (Daniel 2026-12-05): copy `style` ('same' = the original's, or any style), `depth_m` / `line_pct` (-1 = the original's).
+  FX Studio 3D rows "Thickness (m)", "Line weight (%)"; on each copy card "Slash style", "Thickness (m)", "Line weight (%)".
+- Style traits (Daniel 2026-12-06: "configure the unique traits of each of them. ie. overshoot, whether the overshoot fx
+  lines go both ways or either way, how long the overshoot is etc"): `swing3d.traits = {style: {trait: value}}`, one set
+  per style (switching style keeps each style's own). slashfx3d.js `TRAITS` (rows), `traits(style, raw)` (defaults +
+  clamps; a missing trait = the style's designed value, so files without `traits` look exactly as before), `extraMs`
+  (how long a stroke hangs on, from its timing traits; replaces the fixed `EXTRA` in fx3d.js), `WHEN` / `RELAY` (rows
+  shown only when they apply). Builders read `S.T`. fx3d.js `swingCfg` keeps `traits` (`swingTraits`, only the styles
+  set); phases / copies carry them (a copy drawing its own style reads the original's traits for that style); the plain
+  band goes through the builder once it has traits. FX Studio 3D: "<Style> traits" rows under "Slash style" for every
+  style in use (the original's + any copy's own style). Traits per style:
+  band: tail taper, stepped / smooth fade, inner shade start, ink outline. layered: under-sheet length / width / opacity,
+  core length, frayed tail + where it starts, tip spark chance / speed / life / length / drop. strands: count, innermost
+  radius, bunching, outer / inner length, stagger, width. smear: fatness, needle ends, speed slits + width, ink outline.
+  ring: closes (auto / always / never) + the turn that closes it, fly-out time, growth, open-arc throw, spin, thinning,
+  arc length. fan: sheet start, flash time, sheet opacity, rim width, radial streak chance + reach. angular: shard
+  length, most shards, gap, jitter, width + variety, re-cut time. **streak (overshoot)**: goes both ways / forward only /
+  back only, overshoot length (0 = auto 1.2 x the arc, 1.8-5 m), back length % + delay, lines per end + fan spread + fan
+  in / across the swing plane + length variety, follows the arc's curve %, shoot-out / hang / collapse times, collapses
+  toward its far tip / back into the swing / fades in place, streak width, arc width. wake: line count, inner / outer
+  radius, spread, drift, shortest / longest length, stagger, width. curl: turns, tightening, curl start, tail shrink,
+  with / against the swing, width, trail length, fade time. stepped: hold per drawing, ghost on / opacity, width and
+  position variety, ink outline.
 - Burst on hit (Daniel 2026-12-04, Ronin's ice theme): `burst` none / frost, `burst_color` ('' = the stroke's colour),
   `burst_size_pct`. Every hit the band LANDS (not a defended one; copies too) bursts there (fx3d.js `Runner.swingBurst` /
   `FrostBurst`, ticked in `swingStep`, ~0.75 s): a white flash, 9-14 faceted ice shards with ink backs flung along the
@@ -966,7 +1075,13 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   same / on / off. `hits` same (the original's hits + damage) / own (`damage` / `knockback`) / off; each copy is its own
   hitbox (`Runner.swHit` is now hitbox -> enemy -> {t, k}, original `o`, copy i `c<i>`; the original's re-hit rules).
   `swing3d.hide_orig` = only the copies show (the hidden original neither draws nor hits). A copy added mid-stroke joins
-  from the next stroke.
+  at once.
+- Copy frames (Daniel 2026-12-06: "copies to have their own start-end frames", fully independent): copy `own_frames`
+  (off = the original's frames, as before) + `start_frame` / `end_frame` (-1 = to the end). On = the copy reads the held
+  blade itself on its own frames, also where the original is off (outside its frames / phases) or hidden; the blade is
+  read with the live phase's settings, else the action's (speed threshold, width, reach). The original and every copy
+  keep their own stroke per hand (`swS[side].cur` / `.cp[i]`). FX Studio 3D copy card: "Own frames", "From frame",
+  "To frame".
 
 **FX Studio 3D preset picker (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are
 in there, and allow categories to be collapsable").** "+ Add from preset…" is now a pop-out panel: only presets whose
@@ -1281,6 +1396,27 @@ the game builds.
     `block_shots`); `combat.js` aims shots by true height. FX ground marks read heights over the ground under them.
   - **Camera**: `planetCam` keeps the camera above the ground and eases it up until the line to the fight clears the
     terrain between.
+- **Water** (Daniel 2026-12-06, section `water`, on by default, needs the planet): lakes in randomly picked valleys
+  (`lake_chance` %, from the world seed, filled `fill_pct` % up their valley) and / or a **Sea planet** (`sea`,
+  `sea_level_m` over the plain ground: raise it past the hills and only the mountains stay dry; `start_island` lifts the
+  start ground just above it). `world3d.js _planWater` keeps each body of water (floor / full line / area) and its HIDDEN
+  `amount` (0..1); the surface sits at floor + (full - floor) x sqrt(amount). Nothing is placed under water.
+  - **Ripple or splash**: anything entering water slower than `splash_speed` (px/s) only ripples out from where it is
+    (ring waves in the water's vertex shader, foam on the crests); faster splashes: spray drops fly away from the entry
+    point (forward along the way it moved, outward, up), two ring waves, and water leaves the lake.
+  - **The hidden hold**: each lake holds `hold_px_s` x its size (`size_holds`) x `amount` (sea: `sea_hold_px_s`). A splash
+    at least that fast throws ALL the water out (the whole surface sprays off, "WATER BLOWN OUT"); a slower one throws out
+    amount x ((speed - splash_speed) / (hold - splash_speed))^1.5 x `splash_loss_pct` %. The hold drops with the water,
+    so a drained lake empties ever more easily. Every spray drop carries its share: one landing back inside a lake's valley
+    (or the sea) returns `rainback_pct` % of it, drops on dry ground are lost. No timed refill.
+  - **In the fight** (`planet.js planetWater`, each tick): a fighter's feet crossing the surface is an entry at its 3D
+    speed (moving + knockback + the fall speed of the tick before); moving in water ripples every `wake_ms` (a spray every
+    120 ms past `splash_speed`, which drains too, at 35 %). Wading slows walking by up to `wade_slow_pct` % at
+    `wade_depth_m` (`planetWade`, fighter.js); with `cushion` a thrown fighter landing in over 0.4 m of water gets no
+    GROUND SPLAT (gravity.js). With `shots`, shots (`waterShot`) and travelling FX / beam heads (`waterFx`) that dive in
+    splash / ripple it the same way and skimming low over it leaves a wake.
+  - **World Studio 3D**: the HUD lists each lake's water left and hold; click water = drop something in at the Test splash
+    speed (top right of the preview).
 - **Destructibles** (each type on / off, each with its own regrow time; 0 = stays broken until the next fight):
   - *Pillars & boulders*: block bodies and shots; break on a single hit / shot / blast of at least `break_damage`, or a
     thrown fighter at least `break_speed` fast (smashes through, keeps 70 % speed); weaker hits chip `chip_pct` %; a thrown
@@ -1341,7 +1477,48 @@ the game builds.
   every 15 s.
 - Title screen: the planet seen from orbit.
 
+## Single-player camera (Daniel 2026-12-06)
+
+"Instead of focusing on making it a good 2 player experience, I want to focus on making it an amazing 1 player
+experience." Research and sources: `v3/CAMERA_RESEARCH.md`. His picks: archive every old camera mode and run only the
+single-player camera; the mouse always turns it; the opponent's moves never take the camera; battle distance left to
+Claude's call from the research = **pulled back and readable**, with a slider. `js/camera.js`, Settings group "Camera".
+
+- **Your orbit (the base, always yours):** the mouse (click the game to capture the cursor, Esc frees it and pauses) and
+  the pad's right stick (S-curve: slow near the middle) turn the camera round your fighter. Pitch -25 .. +60 deg, eased
+  off before the limits. **Distance**, height and fov are one curve of the pitch: look up = the camera drops and comes
+  in, up to 10 deg wider; look down = it rises and backs off. Over the right shoulder (**Shoulder offset**).
+  **Field of view**, **Mouse camera speed**, invert, pad **Camera speed** / invert are settings.
+- **Assist** (only after **Auto camera delay** with no camera input; never fights your input; **Auto camera** off = none):
+  - Exploring (no opponent within ~22 m, fully off by 40 m): the heading drifts round behind the way you really move
+    (measured, so running into a wall does not swing it), at most **Recenter speed**, eased within 45 deg; running toward
+    the camera never swings it. The pitch drifts back to level.
+  - Battle: the camera pulls back **Battle distance** % farther (plus a little with the gap), the look point leans 30 %
+    toward the opponent, and the heading keeps the opponent in a comfortable zone: within 30 deg of straight ahead it is
+    left alone, 30 .. 110 deg turns just enough to bring it back to 30 deg (**Battle turn speed**, slower up close, holds
+    when you stand on top of each other), further round (you are running away) it does not swing while you move (the
+    off-screen arrow shows the opponent) and turns slowly once you stand still. An opponent high above / below tilts the
+    pitch toward it.
+  - Locked on (T / middle mouse / LT): the heading follows the line to the target at once; mouse left / right is ignored.
+  - **C** (pad View) = the camera behind your fighter now (locked on: toward the target).
+- **Jumps:** heights under **Jump dead zone** (1.2 m) do not move the camera; higher up it follows softly (0.38 s). Your
+  fighter can never lag more than 2.5 m off the look point or 3 m in height. A blink, tag-in or globe wrap (more than 600
+  px in a frame) re-frames at once (a cut, not a whip).
+- **Moments:** action camera shots play only for **your** fighter's moves (below; **Action camera shots**, **Action shot
+  slow-mo**, **Letterbox bars**), skipped if your fighter would be off the screen. Hits keep the punch-in and the smooth
+  shake (**Shake strength**). A K.O. leans the look toward the fallen for 1.6 s.
+- **Off-screen arrows** (on / off): every opponent out of view is a red arrow on the screen edge pointing at it, bigger
+  and brighter while it attacks you.
+- **Sight lines** (`js/sightlines.js`, below) still move the camera round trees / pillars, fade what still blocks and
+  X-ray hidden fighters. Planet: the globe's top (`planet.js planetAnchor`) is the midpoint of the two fighters up to
+  22 m apart and slides onto your fighter by 40 m, so exploring away keeps you on top.
+- **Archived** (`archive/camera_modes_2026-12-06/`, not loaded): the four modes (Over the shoulder / Dynamic / Wide /
+  Cinematic director), the knockback tracking shot, the sky shot, the steady-camera guard and the destruction shot. The
+  sections below that describe them are kept for reference only.
+
 ## Knockback tracking shot (Daniel 2026-11-24)
+
+> **Archived 2026-12-06** (single-player camera): no longer runs; code in `archive/camera_modes_2026-12-06/camera.js`.
 
 Over the shoulder and Dynamic camera (`js/camera.js`, `camKnock` / `trackStep`), for either on-field fighter (the
 enemy in front or your own): when ONE hit's knockback will carry the fighter at least **Starts at knockback** px
@@ -1370,6 +1547,10 @@ glide back blend into and out of it.
 
 ## Action camera shots (Daniel 2026-11-28)
 
+> **2026-12-06 (single-player camera):** shots play only for YOUR fighter's moves (the opponent's never take the camera),
+> only lock-on outranks a `low` shot, and a shot is skipped only if your fighter would be off the screen. FX Studio 3D's
+> Game camera preview runs the single-player camera underneath (same framing code, `ACTCAM.soloFrame`).
+
 "Set how the camera will behave when the action is used so that it plays out to the best shot of each effect." Each action
 can carry its own camera shot, `action_settings[a].cam3d` in `<name>.fxkit.json`, made in FX Studio 3D section
 **Camera shot**. Maths in `js/actcam.js` (shared), played by `js/camera.js` (`actCamStart` from `combat.js startAct`,
@@ -1395,16 +1576,20 @@ can carry its own camera shot, `action_settings[a].cam3d` in `<name>.fxkit.json`
 - **Extras** (times in ms from the action's start, on the sim clock): **Slow-mo** (game speed %, for **Slow-mo for** ms of
   screen time), **Shake** (1 = a K.O.'s), **Crash zoom** (fov narrower by %, eases back), **Letterbox bars** while it plays.
 - The authored spot is played as set: sight lines don't move it (what blocks still dithers out and the X-ray still shows).
-- **FX Studio 3D:** stage button **Game camera** = the preview through the game's camera: the mode underneath (Over the
-  shoulder / Dynamic / Wide / Cinematic, the game's own pose code), **Action shot** (this shot over it, with its slow-mo
-  slowing the playback, shake, crash zoom, letterbox) and **Hit feel** (shake + punch-in on hits; Cinematic: crash zoom on
-  heavy hits and the ultimate's hero shot). Off = the free orbit, back where it was, with the shot's camera drawn as a
-  frustum. **Take from view** fills angle / distance / height / look height / zoom from the free view at the current
-  frame (side 0, flip off). **Watch it** turns the Game camera on and plays. The timeline grows to show the hold + glide
-  out. Not previewed (flat floor, the dummy never flies or falls): the planet, the knockback tracking / sky / K.O. /
-  destruction shots, sight lines, the Cinematic lead room, priority; the Cinematic director is taken as calm.
+- **FX Studio 3D:** stage button **Game camera** = the preview through the game's single-player camera (2026-12-06):
+  behind the fighter, pulled back for the fight, the look leaning toward the dummy, the comfort-zone turn and the focus
+  damping, with the game's Settings defaults (framing = `ACTCAM.soloFrame`, the same code `camera.js` runs; the orbit,
+  assist and damping are ported into the studio's `gcOrbit`). **Drag** on the stage turns it like the game's mouse
+  (the assist takes over again after 1.2 s); **double-click** or **Behind** = the game's C. **Action shot** (this shot
+  over it, with its slow-mo slowing the playback, shake, crash zoom, letterbox) and **Hit feel** (the smooth shake +
+  punch-in on hits). Off = the free orbit, back where it was, with the shot's camera drawn as a frustum. **Take from
+  view** fills angle / distance / height / look height / zoom from the free view at the current frame (side 0, flip off).
+  **Watch it** turns the Game camera on and plays. The timeline grows to show the hold + glide out. Not previewed (flat
+  floor): the planet, lock-on, the K.O. lean, sight lines, the off-screen arrows, priority, your own changed Settings.
 
 ## Sky shot (Daniel 2026-11-28)
+
+> **Archived 2026-12-06** (single-player camera): no longer runs; code in `archive/camera_modes_2026-12-06/camera.js`.
 
 `js/camera.js` (`skyStep` / `skyPose`), Over the shoulder, Dynamic and Cinematic. When one on-field fighter is high in the
 sky AND far from the other (height gap >= **Least height gap**, 6 m, and 3D distance >= **Least distance**, 10 m), the
@@ -1447,6 +1632,8 @@ combos" and "Lock-on".
 
 ## Steady camera (Daniel 2026-12-04)
 
+> **Archived 2026-12-06**: replaced by the single-player camera (your orbit can't lose your fighter); code in `archive/camera_modes_2026-12-06/camera.js`.
+
 "The camera is too rocky and makes it extremely difficult to keep track of your character." `js/camera.js`, every camera
 mode, Solo (training) + Battle; Settings group **Steady camera**:
 - **Keep my fighter in frame** (`camKeepOn`, on): after every shot (Dynamic, Cinematic, knockback tracking, sky, action
@@ -1470,7 +1657,10 @@ mode, Solo (training) + Battle; Settings group **Steady camera**:
 
 ## Cinematic camera + clear sight lines (Daniel 2026-11-26)
 
-`js/cinecam.js`. Daniel: "fighting in very condensed areas like forests ... rework how the camera captures the battle to
+> **2026-12-06:** the sight lines live on in `js/sightlines.js` (unchanged). The Cinematic mode below is **archived**
+> (`archive/camera_modes_2026-12-06/cinecam.js`, not loaded).
+
+`js/cinecam.js` (archived). Daniel: "fighting in very condensed areas like forests ... rework how the camera captures the battle to
 make it more cinematic, and avoid all instances of potentially blocking the view of the battle by environmental objects".
 
 **Sight lines (every camera mode, planet on; Settings group "Sight lines")**
@@ -1590,4 +1780,68 @@ chest coil / crunch / whip on strikes; hips sunk into every grounded strike / he
 through every swap; one target line for the whole string) and a physics clean-up (hinges, blade out of the body, feet out of the floor); clips
 split at the seams so each starts on the last one's end pose; key poses via keyreduce. LOCO adds its own idle / run.
 `v3/tools/blademaster/make_kit.py` writes the game kit (swing slash per normal in the held weapon's colour).
-Review: `bash v3/tools/blademaster/review/go.sh <tag>`.
+Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (default: the normal string).
+
+## Weapon variants, stance actions, rise clips, carry (Daniel 2026-12-05, Blademaster's attack_special)
+
+- **Weapon variants** (`stance.js wvPick`): `action_settings[a].by_weapon` = {weapon id: action} on a slot action
+  (attack_special / attack_special_2 / ultimate). `realkits.js` builds them into `def.wvar`; `startAct` plays the
+  variant of the weapon the body holds right then (`glbSwap`'s `G.wid` = the weapon of the clip playing, so K during
+  the string's greatsword = the greatsword version; once back on the resting weapon = the plain action). Cooldown,
+  conditions and key stay the slot's.
+- **Stance actions** (`stance.js`, `action_settings[a].stance3d` = {on, at_s, max_ms, min_ms, counter, counter_px,
+  lunge_px, close_px, ai_px}): the action plays to its guard frame (`at_s`; -1 = the body's `pb_body.stance[clip]`) and
+  stands there (clip, FX lane and movement held like a hold.js charge) with the parry window (parry.js) held open as
+  PERFECT: your fighter while the key that started it is down, the AI while an enemy is within `ai_px`; at least
+  `min_ms`, at most `max_ms`; then the rest of the clip plays. A hit parried in it (melee or FX) by an attacker within
+  `counter_px` staggers the attacker and cuts into the `counter` action (closes to `close_px` of it, up to `lunge_px`;
+  armoured: only a blowback-weight hit cuts it); the window stays perfect `STANCE_SAFE_MS` (0.3 s) into the counter so
+  the parried FX's re-tries are turned too. Farther shots are only turned.
+- **Rise clips** (`glbody.js glbPrepRM` + `glbRiseStep`, called from `gravity.js groundAltitude`): a clip named in
+  `pb_body.rise` has its hips' lift above the first frame taken out of the clip; while its action plays the fighter's
+  real altitude `f.z` follows it (its vertical speed kept), so the body is really airborne and gravity carries the arc on
+  after the action (Blademaster's nodachi launcher: launch + jump chase).
+- **Swing slash knockback angle**: `swing3d.kb_elev_deg` / `kb_angle_deg` tip / turn the hit's push (FX Studio 3D
+  "Knocked up" / "Knocked turn"); 60-75 = a launcher.
+- **Carry** (`fxlive.js carry*`): per effect `carry` = {on, max_m, front_m, drop_ms, slam_dmg}. An enemy the travelling
+  effect hits rides just in front of its head (stunned, dust), and is dropped (knocked down `drop_ms`) where the effect
+  ends or after `max_m` from where it caught; the arena edge or a planet pillar / tree / wall in the way = slammed
+  (`slam_dmg`, breakables hit, dropped there). The effect's lane stops re-aiming at the target once it carries
+  (`lane.noAim`), so it keeps the line it was thrown on. by_weapon / stance3d / carry have no FX Studio 3D UI yet
+  (edit the JSON or `make_kit.py`).
+
+## Tracked ultimate (Daniel 2026-12-05, Blademaster's katana -> nodachi -> greatsword ultimate)
+- An action whose FX Studio 3D settings carry `track3d` (`v3/js/ult3d.js`, Solo + Battle). Its clip is baked IN PLACE;
+  `track3d` holds the movement and the beats (built by `v3/tools/blademaster/gen_blademaster.py ult_clip` into the .glb's
+  `pb_body.track3d`, copied by `make_kit.py`): `x` / `z` / `alt` per clip frame (`fps`; metres, clip frame: +Z toward the
+  target, +X the body's left, origin = his hips at the start; alt = feet above the floor), `tx` / `tz` = the target in
+  that frame, `flash` [t0, t1] s, `blinks` [s], `phases` [{t0, t1, hit, weapon, damage, knockback, elev}], `hold`
+  {keys [[s, m]], release}, `burst` {t, damage, radius_m}, `range_m` (14).
+- Movement (fxlive.js mv3Start -> ut3Start, mv3Step): before the flash the path hangs off where he started, after it off
+  the target (blended across the flash), so the flash covers any gap; forward = start -> target at the start, the clip
+  carries its own turns; blinks = ghost + ring. Gravity / root motion / drift are off while it plays (f.mv3).
+- Held target (`f.held`, ult3d.js ut3Held from fighter.js updFighter / training.js updDummy): from the flash it is pinned
+  where it stood, stunned, no knockback; after the knock-up lifted along `hold.keys` (eases out at the top, slight bob);
+  released at the burst.
+- Beats: each phase's damage lands at its `hit` time on the main target + any enemy within 2 m of it (unblockable; no
+  combo decay on the main target; others are thrown along / tipped up by `elev`). Direct, not through the swing slash:
+  a flash step moves the hand > 1.2 m a tick, which ends a swing stroke (fx3d.js SWING_JUMP_M). Burst at `burst.t`: the
+  main target + anyone within `radius_m`, a heavy hit thrown down a little away from him.
+- He is invulnerable for the whole action (combat.js damage / stun return early); no team chain (chain3d.js) opens off
+  it. Range: `trigger_dist` max 14 m (AI) + `ut3InRange` in useSkill (your key press too).
+- Swing slash phases (fx3d.js, also FX Studio 3D's preview): `swing3d.phases` = [{start_frame, end_frame, + swing
+  settings: color, color_l, damage, knockback, kb_elev_deg, w_max_m ...}]; with phases the slash is live only inside one,
+  with its settings over the action's, each phase its own hitbox. Blademaster's ultimate uses them to draw (hits off).
+- Weapon id `none` in `pb_body.swaps` = an empty hand (glbody.js glbSwap; the ultimate's summon).
+- FX (`v3/js/ult3dfx.js`, game only, Daniel 2026-12-05 step 2), all keyed to `track3d` (gen_blademaster.py):
+  `summon` [[s, weapon]] = LIGHT BLADES (his Kingdom Hearts keyblade reference: glint, a white-hot bar of light with a
+  yellow-tinted edge, halo ring + wisps, the sword forms inside, glints run up it) that then float behind his right
+  shoulder (UFX_SLOT: katana left, greatsword middle, nodachi right; they follow his hips, bobbing); `draws` = the weapon
+  in hand returns to light, its floating copy fades, the new one forms in the fist (inside glbSwap's materialise);
+  per beat a cross-glint on the blade tip ~3 ticks before the hit + a small bloom on contact (the hit-stop / flash come
+  from damage()); `flashes` = light streak + after-images along each flash step; `dive` {hit, land} = a streak straight
+  down, then crater + shock rings + dust + cracks on the landing frame; `burst.t` = screen slashes with an IMPACT FRAME
+  (one inverted, high-contrast frame of the game canvas while black cuts strike through the target, then the cuts in the
+  three weapon colours with white-hot cores fade over ~0.5 s; a 2D canvas `#ufxSlash` over the game); `shots` [[s,
+  cam3d]] = camera shots on the big beats, played in turn through camera.js actCamStart (priority always). The held
+  main target gets no push from the beats (no LAUNCH / SPIKE); after the burst it drops beside him (no GROUND SPLAT).

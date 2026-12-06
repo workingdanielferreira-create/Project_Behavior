@@ -28,20 +28,21 @@ function loadGlbBody(done){
   for(const folder in own)jobs.push([own[folder],folder,b=>{if(b)parsed[folder]=b;}]);
   let left=jobs.length;if(!left){done();return;}
   const finish=()=>{for(const folder in parsed){const o=parsed[folder];
-      if(o.mesh){o.anchors3d=(o.rig&&o.rig.anchors)||null;GLB_OWN[folder]=o;continue;}                   // old full .glb: its own body
+      if(o.mesh){o.anchors3d=(o.rig&&o.rig.anchors)||null;o.placement=(o.rig&&o.rig.placement)||null;GLB_OWN[folder]=o;continue;}                   // old full .glb: its own body
       if(!GLB_BODY)continue;
       let mine;try{mine=rtClips(o.list,o.scene,GLB_BODY.scene);}
       catch(err){console.error('PB3: retarget failed',folder,err);continue;}
       const clips={};for(const n in GLB_BODY.clips)if(!GLB_DROP.test(n))clips[n]=GLB_BODY.clips[n];
       Object.assign(clips,mine);
-      GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,
-        wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||''};}   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
+      GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,placement:(o.rig&&o.rig.placement)||null,
+        wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||'',
+        stance:(o.meta&&o.meta.stance)||null,rise:(o.meta&&o.meta.rise)||null};}   // stance.js guard frames; rise = clips whose hips' lift is the fighter's altitude (glbPrepRM)   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
     if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
-    for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h);
+    for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h,GLB_OWN[folder].rise);
     done();};
   jobs.forEach(([b64,name,put])=>glbParse(b64,name,b=>{put(b);if(--left===0)finish();}));}
-/* Root motion prep (GLB_RM_MIN, GLB_RM_SKIP, glbPrepRM, glbRMAt) lives in retarget.js, shared with FX Studio 3D so the
-   studio previews the same clips the game plays. glbAnim moves the fighter's sim position along clip.userData.rm. */
+/* Root motion + rise prep (GLB_RM_MIN, GLB_RM_SKIP, glbPrepRM, glbRMY, glbRMAt) live in retarget.js: ONE copy shared
+   with FX Studio 3D, so the studio previews exactly the clips the game plays. */
 function glbBodyOf(k){const own=k.src&&k.src.own_glb&&GLB_OWN[k.src.folder];return own||GLB_BODY;}
 function useGlb(k){return !!glbBodyOf(k);}
 /* skinned deep copy (what three's SkeletonUtils.clone does): clone, then rebind each mesh to the copy's own bones */
@@ -51,6 +52,8 @@ function glbClone(src){const out=src.clone(true);const bones={};out.traverse(o=>
     o.bind(new THREE.Skeleton(s.skeleton.bones.map(b=>bones[b.name]),s.skeleton.boneInverses.map(m=>m.clone())),s.bindMatrix.clone());});
   return out;}
 function glbBuild(k,g){const body=glbBodyOf(k);const model=glbClone(body.scene);const s=1.8/body.h;model.scale.setScalar(s);g.add(model);
+  // Rig Forge 3D "Model placement" (size / height / facing), as Rig Forge 3D and FX Studio 3D show it (Daniel 2026-12-05: it was preview-only)
+  const pl=body.placement;if(pl){model.scale.multiplyScalar(+pl.scale||1);model.position.y=+pl.height||0;model.rotation.y=(+pl.yaw||0)*Math.PI/180;}
   const mat=new THREE.MeshToonMaterial({color:k.col,gradientMap:grad,skinning:true});
   const blade=new THREE.MeshToonMaterial({color:0xe8f4ff,gradientMap:grad,skinning:true,emissive:new THREE.Color(0x223044)});
   const inkM=new THREE.MeshToonMaterial({color:0x05070d,side:THREE.BackSide,skinning:true});
@@ -74,7 +77,7 @@ function glbSwap(G,dt){const B=G.body;if(!B.swaps||!B.wset||!G.wmats)return;
   if(L){const t=G.act.time;for(const s of L)if(s[0]<=t+1e-4)id=s[1];}
   if(!id)id=B.wrest||'';   // every other clip: the resting weapon (pb_body.wrest), so leaving a string that ends on it is no swap
   if(id!==G.wid){const real=!!G.wid;G.wid=id;   // real = a swap (also back to the resting weapon when the string ends), not the first pick
-    const R=id&&B.wset[id]?B.wset[id]:(B.weapons&&B.weapons.R);
+    const R=id==='none'?false:id&&B.wset[id]?B.wset[id]:(B.weapons&&B.weapons.R);   // 'none' = an empty hand (Blademaster's ultimate summon)
     pbwAttach(G.model,{R:R,L:B.weapons?B.weapons.L:false},G.wmats);
     G.wg=null;G.model.traverse(o=>{if(o.userData&&o.userData.pbw&&o.userData.pbwSide==='R')G.wg=o;});
     G.wT=real?GLB_SWAP_S:0;}
@@ -87,7 +90,7 @@ const GLB_SWAP_S=.14,GLB_SWAP_HOT=new THREE.Color(0xffffff);
 
 /* clip fallbacks (v3/rig_spec.json clips) */
 const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,attack_special_ex:'attack_special',attack_special_2_ex:'attack_special_2',chain_attack:'switch_in',idle_ultimate:'idle',defend_reflect:'defend',defend_recovery:'stagger',
-  parry:'defend',switch_in:'dash',switch_out:'dodge_back',transform:'ultimate',dodge_back:'dodge',dodge_left:'dodge',dodge_right:'dodge',
+  parry:'defend',parry_counter:'attack_normal',switch_in:'dash',switch_out:'dodge_back',transform:'ultimate',dodge_back:'dodge',dodge_left:'dodge',dodge_right:'dodge',
   walk:'run',sprint:'run',dash:'dodge',jump:'idle',air:'idle',air_move:'air',fall:'air',land:'idle',hit_heavy:'hit_light',hit_air:'hit_heavy',
   stagger:'hit_heavy',knockdown:'hit_heavy',getup:'idle',
   /* directional locomotion (Daniel 2026-11-26): runs, run stop, jump phases, flight directions */
@@ -171,7 +174,7 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
   G.mixer.update(hitstopMs>0?0:rdt);
   glbSwap(G,hitstopMs>0?0:rdt);
-  {const A=f.act;if(A&&(A.hold||A.wu||A.clash)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
+  {const A=f.act;if(A&&(A.hold||A.wu||A.clash||A.stance)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
     A.gseek=false;const T=Math.min(G.act.getClip().duration,A.t*TICK/1000*G.act.timeScale);G.act.time=T;if(G.rm)G.rmP=glbRMAt(G.rm,Math.min(T,G.rm.t[G.rm.t.length-1]),[0,0]);}}
   if(G.rm&&G.act&&!f.mv3){   // root motion (not while FX Studio 3D movement drives the body): carry the fighter along the clip's ground path (body forward = +Z = facing)
     const q=glbRMAt(G.rm,Math.min(G.act.time,G.rm.t[G.rm.t.length-1]),[0,0]),s=G.model.scale.x;
@@ -179,3 +182,10 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     if(lx||lz){const r=f.g.rotation.y,wx=lx*Math.cos(r)+lz*Math.sin(r),wz=-lx*Math.sin(r)+lz*Math.cos(r);
       const nx=clamp(f.x+wx/K,30,W-30),ny=clamp(f.y+wz/K,30,H-30);f.g.position.x+=(nx-f.x)*K;f.g.position.z+=(ny-f.y)*K;
       f.x=nx;f.y=ny;f.lx=f.x;f.ly=f.y;}}}
+// rise clips (glbPrepRM): gravity.js groundAltitude, each sim tick of the action: the fighter's altitude = where it stood
+// + the clip's lift at the action's time, its vertical speed kept so gravity carries the arc on after the action. True =
+// the altitude is the clip's this tick.
+function glbRiseStep(f){const a=f.act,G=f.glb;if(!a||!G||!a.def||!a.def.n2d)return false;const c=G.body.clips[a.def.n2d],rm=c&&c.userData&&c.userData.rm;
+  if(!rm||!rm.y)return false;const ct=Math.min(rm.t[rm.t.length-1],a.t*TICK/1000*c.duration/Math.max(.001,a.def.dur/1000));
+  const L=glbRMY(rm,ct)*G.model.scale.x/K;if(a.rz0===undefined){a.rz0=f.z;a.rzl=L;}
+  f.z=Math.max(0,a.rz0+L);f.vz=(L-a.rzl)/DT;a.rzl=L;if(f.z>1){f.jumps=Math.max(f.jumps||0,1);f.ffall=false;}return true;}
