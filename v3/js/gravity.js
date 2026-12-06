@@ -42,7 +42,7 @@ function groundAltitude(f,e){f.zWant=f.zWantRaw=f.z;
   f.vz-=c.gravity*(ff?c.fastFall:1)*DT;f.z+=f.vz*DT;
   if(f.z>ZMAX+200){f.z=ZMAX+200;f.vz=Math.min(0,f.vz);}
   if(f.z<=0&&f.vz<=0){const vz=f.vz;f.z=0;   // vz <= 0: a jump from below the baseline rises through it first
-    if(vz<-GRAV.splat&&f.stun>0)groundSplat(f);
+    if(vz<-GRAV.splat&&f.stun>0&&!(PLANET&&WORLD_CFG.water.cushion&&typeof planetWaterDepth==='function'&&planetWaterDepth(f,0)>.4))groundSplat(f);   // planet.js: water breaks the fall
     if(f.stun>0&&vz<-700){f.vz=-vz*GRAV.bounce;return;}   // a thrown fighter bounces once
     f.vz=0;f.jumps=0;f.ffall=false;f.landT=tick+ms2t(160);
     if(vz<-350)SND.land(f,vz<-c.landDustVz);   // sfx.js

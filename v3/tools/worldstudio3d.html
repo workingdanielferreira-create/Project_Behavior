@@ -52,6 +52,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   pointer-events: none; text-shadow: 0 1px 2px #000; max-width: calc(100% - 24px); }
 .hud b { color: #fff; font-weight: 500; }
 .vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 70%; }
+.vbar .tsp { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 7px; padding: 3px 9px; min-height: 32px; box-sizing: border-box; }
+.vbar .tsp input { width: 110px; accent-color: var(--accent); }
 .tip { position: absolute; left: 12px; bottom: 10px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: calc(100vh - 90px); min-width: 0; }
 @media (max-width: 960px) { .side { max-height: none; } }
@@ -99,8 +102,9 @@ details[open] summary .chev { transform: rotate(90deg); }
       <button type="button" id="vGround" aria-pressed="false">Ground view</button>
       <button type="button" id="vSpin" aria-pressed="true">Spin</button>
       <button type="button" id="reroll">New random world</button>
+      <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s)"><span id="tSpeedV">2000</span>&nbsp;px/s</label>
     </div>
-    <div class="tip">Drag = turn · wheel = zoom · click the planet = test blast (breaks pillars / scenery, leaves a crater)</div>
+    <div class="tip">Drag = turn · wheel = zoom · click the planet = test blast (breaks pillars / scenery, leaves a crater) · click water = test splash</div>
   </div>
   <div class="side" id="side"></div>
 </div>
@@ -147,7 +151,8 @@ function rebuild(keepCam) {
 function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v === 'orbit'); $('vGround').setAttribute('aria-pressed', v === 'ground');
   const R = world ? world.R : 55;
   if (v === 'orbit') { ctl.target.set(0, -R, 0); cam.position.set(R * 1.6, R * .7, R * 1.9); ctl.minDistance = R * 1.05; ctl.maxDistance = R * 8; }
-  else { ctl.target.set(0, 1, 0); cam.position.set(0, 4.5, 11); ctl.minDistance = 2; ctl.maxDistance = R * 3; }
+  else { const hy = world && world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0;   // on the start ground (Water: the start island)
+    ctl.target.set(0, 1 + hy, 0); cam.position.set(0, 4.5 + hy, 11); ctl.minDistance = 2; ctl.maxDistance = R * 3; }
   ctl.update(); }
 $('vOrbit').onclick = () => setView('orbit'); $('vGround').onclick = () => setView('ground');
 $('vSpin').onclick = () => { S.spin = !S.spin; $('vSpin').setAttribute('aria-pressed', S.spin); };
@@ -163,15 +168,28 @@ function drawHud() { if (!world) return; const J = jumpInfo(), C = S.cfg, P = C.
   $('hud').innerHTML = '<b>' + esc(world.lookName) + '</b> · seed ' + (P.seed || S.seed) + (P.seed ? ' (fixed)' : ' (random each fight)') + '<br>' +
     'radius ' + world.R.toFixed(0) + ' m · once round ' + circ.toFixed(0) + ' m (' + (circ / 1.8).toFixed(0) + ' bodies)' + (P.enabled ? '' : ' · <b>planet OFF: the game uses the flat arena</b>') + '<br>' +
     'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · landmarks ' + n('landmarks') + ' · marks ' + world.marks.length + '<br>' +
+    waterHud() +
     'jump ' + (J.h1 / 88).toFixed(1) + ' bodies · air time ' + J.t1.toFixed(2) + ' s · ' + J.G.maxJumps + ' jumps reach ' + (J.top / 88).toFixed(1) + ' bodies';
 }
 
+// water line: each lake / the sea with what it still holds (the game keeps this hidden)
+function waterHud() { const L = world.waterInfo(); if (!L.length) return S.cfg.water.enabled ? 'water: no lake this world (no valley picked)<br>' : '';
+  const lakes = L.filter(w => w.kind === 'lake'), sea = L.find(w => w.kind === 'sea');
+  return 'water: ' + (sea ? 'sea ' + sea.pct + ' % · ' : '') + lakes.length + ' lake' + (lakes.length === 1 ? '' : 's') +
+    (lakes.length ? ' (' + lakes.map(w => w.pct + ' % hold ' + w.hold).join(', ') + ' px/s)' : '') + '<br>'; }
+$('tSpeed').oninput = () => { $('tSpeedV').textContent = $('tSpeed').value; };
 // click the planet = a test blast (game: hits, throws, K.O.s and splats do this)
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let downAt = null;
 cvs.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || !world) return; downAt = null;
   const r = cvs.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
-  const hit = ray.intersectObject(world.ground, false)[0]; if (!hit) return;
+  const hit = ray.intersectObject(world.ground, false)[0], wh = ray.intersectObjects(world.waterMeshes(), false)[0];
+  // water nearer than the ground there: drop something in (straight down) at the test speed
+  if (wh && (!hit || wh.distance <= hit.distance + .05)) { const b = wh.object.userData.water, u = world.root.worldToLocal(wh.point.clone()).normalize(), sp = +$('tSpeed').value;
+    const hold = world.holdOf(b), res = world.waterHit(b, u, null, sp, {down: 1});
+    status('Test splash ' + sp + ' px/s into the ' + b.kind + ' (it held ' + Math.round(hold) + ' px/s): ' + (res === 'empty' ? 'EMPTIED it' : res === 'splash' ? 'splash, ' + Math.round(b.amount * 100) + ' % left (some rains back)' : 'ripple only') + '.');
+    drawHud(); return; }
+  if (!hit) return;
   const u = world.root.worldToLocal(hit.point.clone()).normalize();
   const broke = world.blastU(u, 6, 80); world.crater(u, 2.4); world.scorch(u, 3.2);
   status('Test blast: ' + broke + ' broken (radius 6 m, damage 80).'); drawHud(); });
@@ -185,7 +203,9 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
     const J = jumpInfo(), K = 1.8 / 88; const cyc = J.t1 + 2 * J.v2 / J.g + .6; let tt = t % cyc, z = 0;
     if (tt < J.t1 * .5) z = J.v1 * tt - J.g * tt * tt / 2;   // up to the top of jump 1, then double jump
     else { const z1 = J.h1, t2 = tt - J.t1 * .5; z = Math.max(0, z1 + J.v2 * t2 - J.g * t2 * t2 / 2); }
-    figs.b.position.set(2, z * K, 0); figs.b.userData.sh.position.y = -z * K + .02; }
+    figs.b.position.set(2, z * K, 0); figs.b.userData.sh.position.y = -z * K + .02;
+    figs.g.position.y = world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0; }   // on the start ground (Water: the start island)
+  if (world.waterOn && Math.round(t * 2) !== S.wHud) { S.wHud = Math.round(t * 2); drawHud(); }   // water held, as it drains / rains back
   if (S.fog && scene.fog) { const far = S.view === 'orbit'; scene.fog.near = far ? Math.max(S.fog[0], R * 3) : S.fog[0]; scene.fog.far = far ? Math.max(S.fog[1], R * 6) : S.fog[1]; }
   world.update(dt, cam.position); ctl.update(); renderer.render(scene, cam); }
 

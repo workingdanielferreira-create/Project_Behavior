@@ -54,7 +54,7 @@ function updFighter(f){
     if(!f.k.melee&&free&&Math.hypot(e.x-f.x,e.y-f.y)<130&&f.snapCd<=tick&&Math.random()<.2){const a=Math.atan2(f.y-e.y,f.x-e.x)+rnd(-.7,.7);snapTo(f,f.x+Math.cos(a)*360,f.y+Math.sin(a)*360,Math.random()<f.k.blink);}}
   if(f.act&&f.act.kind!=='ult'){drift*=.25;lv=1;}if(f.stun>0||f.gone>0||f.mv3)drift=0;
   // continuous movement at three speed levels (sprint.js; Daniel 2026-11-24: no more step-and-plant stop-start)
-  moveStep(f,drift>0?mx:0,drift>0?my:0,drift>0?drift*(f.spdMul||1):0,lv);
+  moveStep(f,drift>0?mx:0,drift>0?my:0,drift>0?drift*(f.spdMul||1)*(f.wDepth&&typeof planetWade==='function'?planetWade(f):1):0,lv);   // planet.js: wading slows walking
   stepSnap(f);
   updAltitude(f,e);
   // knockback slide (in the air it carries much further: fighters fly across the arena)

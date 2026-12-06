@@ -1640,3 +1640,25 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
   streak length is a % of the forward length even when "back only"; side lines of a fan are 70 % as thick.
 - **Next:** Daniel's verdict in FX Studio 3D.
 
+## Water: lakes, sea planet, ripples / splashes with a hidden hold (2026-12-06)
+
+- Daniel: water and pseudo water physics in World Studio 3D: entering slowly ripples outward, faster than a configurable
+  speed splashes away from the entry like real water; a hidden value per valley = how full it is, every splash lowers it,
+  a hit faster than it empties the valley. His picks: lakes in RANDOMLY picked valleys + a "sea planet" option (deep sea =
+  only the mountains are dry), the splash rains back (no timed refill), fighters walking / thrown / falling + shots & FX
+  all count, wading slows fighters.
+- Done: World Studio 3D section `water` (`world3d.js` SECTIONS; README "Water" under the little planet). Runtime in
+  `world3d.js` (`_planWater`, `_buildWater`, `waterU` / `waterFlat` / `basinU` / `wetU`, `ripple`, `waterHit`, `_spray`,
+  `_sheet`, `_waterStep`; ring waves in `WATER_VS` / `WATER_FS`; instanced spray drops); terrain keeps each valley's blobs
+  (`tValleys`) and the dry start island (`tIsl`, also works with Mountains & valleys off). Game: `planet.js`
+  (`planetWater`, `waterShot`, `waterFx`, `planetWade`, `planetWaterDepth`), `fighter.js` (wading slow-down),
+  `gravity.js` (water breaks falls). Studio: Test splash speed + click water, water line in the HUD, stand-ins / Ground
+  view on the start island.
+- Checked headless: studio (5 lakes on seed 1234 with 100 %: 400 px/s ripples, 1,800 px/s splash = 22 % thrown out,
+  9,000 px/s empties it and 7 % rains back; sea at 6 m = island at 6.45 m) and the game (fighter at the bottom of a 3.5 m
+  lake: wade x0.6; a 3,900 px/s throw into it = WATER BLOWN OUT, spray, 0 page errors).
+- Picked by me (tell me if wrong): defaults (lakes 50 %, fill 75 %, splash 700 px/s, hold 3,500 px/s for a ~900 m³ lake,
+  rain back 60 %, wade -40 % at 1.1 m), deep water is still walked on the bottom (no swimming), lava looks get orange
+  "water", the 'empty' callout text, shots splash at half size.
+- NOT done: swimming / floating, under-water tint for the camera, shoreline foam, water in the flat arena (planet off).
+
