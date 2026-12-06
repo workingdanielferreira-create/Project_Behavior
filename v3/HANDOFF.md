@@ -1479,6 +1479,7 @@ Studio 3D load with no errors. Not measured on a real GPU / at 60 fps.
 - Checked headless (Training, dummy 10.3 m): the ultimate runs its full 8.77 s, every copy fires only on its beat
   frames, 0 page errors; stills `scratchpad` sheet shown to Daniel.
 - Picked by me (tell me if wrong): every copy's style / offsets / delays above.
-- Still open for Daniel: attack_dash_normal has no settings (his call: leave it); K special reads `attack_special`
-  but the settings are under attack_special_katana: checked in game, K plays attack_special with no stance / weapon
-  versions - ask.
+- Still open for Daniel: attack_dash_normal has no settings (his call: leave it).
+- Merged (PR #495, Daniel OK). Then Daniel: "point K back to attack_special": attack_special_katana's settings copied
+  onto `attack_special` (the katana entry kept as is). Checked headless: K from idle = the katana guard stance, K in N3 =
+  attack_special_nodachi, K in N5 = attack_special_greatsword, no errors.

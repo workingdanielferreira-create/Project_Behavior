@@ -3033,6 +3033,29 @@
      ]
     ]
    }
+  },
+  "attack_special": {
+   "logic": "any",
+   "conditions": [],
+   "movement": "stand",
+   "attack_px": 40,
+   "cooldown_ms": 2600,
+   "uninterruptible_ms": 0,
+   "chain_cancel_pct": 100,
+   "by_weapon": {
+    "nodachi": "attack_special_nodachi",
+    "greatsword": "attack_special_greatsword"
+   },
+   "stance3d": {
+    "on": true,
+    "at_s": -1,
+    "max_ms": 1500,
+    "min_ms": 250,
+    "counter": "attack_special_counter",
+    "counter_px": 280,
+    "lunge_px": 200,
+    "ai_px": 330
+   }
   }
  },
  "effects": [
