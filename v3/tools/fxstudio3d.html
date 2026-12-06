@@ -1183,6 +1183,27 @@ const HIT = [
   {l: 'Hit depth (m)', p: 'fx3d.depth_m', t: 'rng', min: 0.1, max: 6, step: 0.1, show: v => v.battle.deals_damage, h: 'Card effects: how far from its plane an enemy can stand and still be hit. 3D shapes hit with their own 3D shape'},
 ];
 // Weapon swing slash (action_settings[a].swing3d, fx3d.js Runner.swingStep; Daniel 2026-11-29)
+/* Style traits (swing3d.traits[style], slashfx3d.js TRAITS; Daniel 2026-12-06 "configure the unique traits of each of
+   them"): the rows of every style in use (the original's + any copy's own style), each under its own heading */
+const swStylesUsed = v => { const u = [v.style]; (v.copies || []).forEach(c => { if (c.on && c.style && c.style !== 'same' && u.indexOf(c.style) < 0) u.push(c.style); }); return u; };
+function swTraitRows() {
+  const SX = window.SLASHFX3D, out = []; if (!SX || !SX.TRAITS) return out;
+  SX.STYLES.forEach(st => {
+    const rows = SX.TRAITS[st]; if (!rows || !rows.length) return;
+    const used = v => swOn(v) && swStylesUsed(v).indexOf(st) >= 0, nm = (SX.NAMES[st] || st).replace(/ \(.*$/, '');
+    out.push({l: nm + ' traits', t: 'h', show: used});
+    rows.forEach(r => out.push({l: r.l, p: 'traits.' + st + '.' + r.k, t: r.s && r.t === 'rng' ? 'num' : r.t,   // a slider that re-lays the panel would lose the drag: a number box
+       o: r.o, min: r.min, max: r.max, step: r.step, h: r.h, s: !!r.s,
+      show: v => used(v) && (!r.w || r.w(v.traits && v.traits[st] || SX.traits(st)))}));
+  });
+  return out;
+}
+// the swing form's view: every style's traits filled with its defaults (only the ones set are saved)
+function swView(raw) {
+  const v = FX3D.swingCfg(raw), SX = window.SLASHFX3D;
+  if (SX && SX.traits) { const t = {}; SX.STYLES.forEach(st => { t[st] = SX.traits(st, v.traits); }); v.traits = t; }
+  return v;
+}
 const swOn = v => v.on, swHit = v => v.on && v.hits;
 const SWINGF = [
   {l: 'Swing slash', p: 'on', t: 'chk', s: true, h: 'The held weapon leaves a crescent along its swing while this action plays'},
@@ -1204,6 +1225,7 @@ const SWINGF = [
   {l: 'Look', t: 'h', show: swOn},
   {l: 'Slash style', p: 'style', t: 'sel', s: true, o: (window.SLASHFX3D ? SLASHFX3D.STYLES : ['band']).map(k => [k, (window.SLASHFX3D && SLASHFX3D.NAMES[k]) || k]), show: swOn,
    h: 'How the swing\'s trail is shaped and moves (same hitbox): band = plain crescent; layered = three sheets peel apart + tip sparks; strands = bundle of thin cuts; smear = needle-ended smear frame; ring = a spin closes into a ring that flies outward; fan = the whole swept area flashes; angular = sharp chords re-cut every frame; streak = the cut shoots on past the swing; wake = manga motion lines spreading; curl = the tail rolls into a spiral; stepped = redrawn as held drawings on threes'},
+  ...swTraitRows(),
   {l: 'Thickness (m)', p: 'depth_m', t: 'rng', min: 0, max: 1.5, step: 0.01, show: swOn, h: '3D depth off the swing plane: 0 = a flat sheet (disappears edge-on); more = a solid slab of light with edge walls'},
   {l: 'Line weight (%)', p: 'line_pct', t: 'rng', min: 0, max: 400, step: 5, show: swOn, h: 'How heavy the thin parts are drawn: strands, motion lines, streaks, sparks, rims, ink outlines. 100 = as designed'},
   {l: 'Colour', p: 'color', t: 'col', show: v => swOn(v) && v.hand !== 'both', h: 'Empty = the character\'s accent colour'},
@@ -1252,8 +1274,8 @@ const SWCOPYF = [
   {l: 'Turn (°)', p: 'yaw_deg', t: 'num', step: 5, h: 'Turned about the grip round the up axis'},
   {l: 'Tilt (°)', p: 'pitch_deg', t: 'num', step: 5, h: 'Round the fighter\'s right axis'},
   {l: 'Roll (°)', p: 'roll_deg', t: 'num', step: 5, h: 'Round the fighter\'s forward axis'},
-  {l: 'Slash style', p: 'style', t: 'sel', o: [['same', 'same as the original']].concat((window.SLASHFX3D ? SLASHFX3D.STYLES : ['band']).map(k => [k, (window.SLASHFX3D && SLASHFX3D.NAMES[k]) || k])),
-    h: 'This copy\'s own slash FX (it still follows the original\'s swing)'},
+  {l: 'Slash style', p: 'style', t: 'sel', s: true, o: [['same', 'same as the original']].concat((window.SLASHFX3D ? SLASHFX3D.STYLES : ['band']).map(k => [k, (window.SLASHFX3D && SLASHFX3D.NAMES[k]) || k])),
+    h: 'This copy\'s own slash FX (it still follows the original\'s swing). Its style traits are set under the original\'s Slash style (one set per style)'},
   {l: 'Thickness (m)', p: 'depth_m', t: 'num', step: 0.02, min: -1, h: '3D depth off the swing plane. -1 = the original\'s'},
   {l: 'Line weight (%)', p: 'line_pct', t: 'num', step: 5, min: -1, h: 'Weight of the thin parts. -1 = the original\'s'},
   {l: 'Own colour', p: 'own_col', t: 'chk', s: true, h: 'Off = the original\'s colour'},
@@ -1541,7 +1563,7 @@ function buildForms() {
   } else $('moveForm').innerHTML = '';
   buildSteps();
   if (S.F) {
-    form($('swingForm'), SWINGF, FX3D.swingCfg(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); as.swing3d[p] = v; }, r => { if (r.s) buildForms(); });
+    form($('swingForm'), SWINGF, swView(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); setP(as.swing3d, p, v); }, r => { if (r.s) buildForms(); });
   } else $('swingForm').innerHTML = '';
   buildSwingCopies();
   if (S.F) {
