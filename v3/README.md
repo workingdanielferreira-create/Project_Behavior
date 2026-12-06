@@ -1275,6 +1275,27 @@ the game builds.
     `block_shots`); `combat.js` aims shots by true height. FX ground marks read heights over the ground under them.
   - **Camera**: `planetCam` keeps the camera above the ground and eases it up until the line to the fight clears the
     terrain between.
+- **Water** (Daniel 2026-12-06, section `water`, on by default, needs the planet): lakes in randomly picked valleys
+  (`lake_chance` %, from the world seed, filled `fill_pct` % up their valley) and / or a **Sea planet** (`sea`,
+  `sea_level_m` over the plain ground: raise it past the hills and only the mountains stay dry; `start_island` lifts the
+  start ground just above it). `world3d.js _planWater` keeps each body of water (floor / full line / area) and its HIDDEN
+  `amount` (0..1); the surface sits at floor + (full - floor) x sqrt(amount). Nothing is placed under water.
+  - **Ripple or splash**: anything entering water slower than `splash_speed` (px/s) only ripples out from where it is
+    (ring waves in the water's vertex shader, foam on the crests); faster splashes: spray drops fly away from the entry
+    point (forward along the way it moved, outward, up), two ring waves, and water leaves the lake.
+  - **The hidden hold**: each lake holds `hold_px_s` x its size (`size_holds`) x `amount` (sea: `sea_hold_px_s`). A splash
+    at least that fast throws ALL the water out (the whole surface sprays off, "WATER BLOWN OUT"); a slower one throws out
+    amount x ((speed - splash_speed) / (hold - splash_speed))^1.5 x `splash_loss_pct` %. The hold drops with the water,
+    so a drained lake empties ever more easily. Every spray drop carries its share: one landing back inside a lake's valley
+    (or the sea) returns `rainback_pct` % of it, drops on dry ground are lost. No timed refill.
+  - **In the fight** (`planet.js planetWater`, each tick): a fighter's feet crossing the surface is an entry at its 3D
+    speed (moving + knockback + the fall speed of the tick before); moving in water ripples every `wake_ms` (a spray every
+    120 ms past `splash_speed`, which drains too, at 35 %). Wading slows walking by up to `wade_slow_pct` % at
+    `wade_depth_m` (`planetWade`, fighter.js); with `cushion` a thrown fighter landing in over 0.4 m of water gets no
+    GROUND SPLAT (gravity.js). With `shots`, shots (`waterShot`) and travelling FX / beam heads (`waterFx`) that dive in
+    splash / ripple it the same way and skimming low over it leaves a wake.
+  - **World Studio 3D**: the HUD lists each lake's water left and hold; click water = drop something in at the Test splash
+    speed (top right of the preview).
 - **Destructibles** (each type on / off, each with its own regrow time; 0 = stays broken until the next fight):
   - *Pillars & boulders*: block bodies and shots; break on a single hit / shot / blast of at least `break_damage`, or a
     thrown fighter at least `break_speed` fast (smashes through, keeps 70 % speed); weaker hits chip `chip_pct` %; a thrown

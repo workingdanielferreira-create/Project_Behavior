@@ -48,6 +48,27 @@ const SECTIONS = [
     ['step_up_m', 'Step-up height (m)', 'num', 0.4, 0, 3, 0.05, 'A ledge this low is stepped onto without a jump.'],
     ['cliff_splat', 'Cliff splat', 'bool', true, 0, 0, 0, 'A fighter thrown hard into a cliff gets a CLIFF SPLAT.'],
     ['block_shots', 'Terrain blocks shots', 'bool', true, 0, 0, 0, 'Shots flying into a mountain side or a cliff hit it.']]},
+  {id: 'water', title: 'Water', help: 'Lakes in some of the valleys, or a whole sea. A slow entry only ripples out; a fast one splashes away from where it hits. Each lake holds a hidden amount of water: every splash throws some of it out (a hit faster than what is left empties it) and the spray rains back where it lands. Needs the planet on; lakes need Mountains & valleys.', fields: [
+    ['enabled', 'Water on', 'bool', true, 0, 0, 0, 'Off = dry valleys, no sea.'],
+    ['lake_chance', 'Valleys with a lake (%)', 'num', 50, 0, 100, 1, 'Each valley is picked at random (from the world seed).'],
+    ['fill_pct', 'Lake fill (%)', 'num', 75, 5, 100, 1, 'How far up its valley a full lake comes (100 = to the brim).'],
+    ['sea', 'Sea planet', 'bool', false, 0, 0, 0, 'Water all round the globe up to Sea level: only ground above it stays dry.'],
+    ['sea_level_m', 'Sea level (m)', 'num', 1, -60, 80, 0.5, 'Over the plain ground (0). Raise it past the hills and only the mountains stick out.'],
+    ['start_island', 'Dry start island', 'bool', true, 0, 0, 0, 'With the sea over the start spot, the fight starts on an island just above it (as wide as Flat ground at the start).'],
+    ['splash_speed', 'Splash speed (px/s)', 'num', 700, 50, 6000, 10, 'Entering or moving through water slower than this only ripples; faster splashes. Walking is 240-520 px/s, a jump lands at about 1,250.'],
+    ['hold_px_s', 'Lake hold (px/s)', 'num', 3500, 100, 20000, 50, 'The hidden amount of water, as a speed: a full lake of the usual size is emptied in one go by a hit this fast. It drops as water is thrown out, so a half-empty lake empties at half this.'],
+    ['size_holds', 'Bigger lakes hold more', 'bool', true, 0, 0, 0, 'The hold grows with how much water a lake has (wide, deep lakes are harder to empty).'],
+    ['sea_hold_px_s', 'Sea hold (px/s)', 'num', 60000, 1000, 500000, 1000, 'The same for the sea.'],
+    ['splash_loss_pct', 'Water thrown per splash (%)', 'num', 100, 0, 400, 5, 'Below the hold, how much a splash throws out (more the closer it comes to the hold).'],
+    ['rainback_pct', 'Spray that rains back (%)', 'num', 60, 0, 100, 1, 'Of the water in each spray drop that lands back inside a lake valley (or the sea). Drops landing on dry ground are lost.'],
+    ['splash_size_pct', 'Splash size (%)', 'num', 100, 20, 400, 5, 'How high and far the spray flies.'],
+    ['ripple_size_pct', 'Ripple size (%)', 'num', 100, 0, 400, 5, ''],
+    ['wake_ms', 'Wading ripple every (ms)', 'num', 260, 60, 2000, 10, 'While a fighter moves through water.'],
+    ['wade_slow_pct', 'Wading slow-down (%)', 'num', 40, 0, 95, 1, 'Walking speed lost in water this deep (next setting) or deeper; less when shallower.'],
+    ['wade_depth_m', 'Full slow-down depth (m)', 'num', 1.1, 0.1, 5, 0.05, 'A fighter is 1.8 m tall: 1.1 = waist deep.'],
+    ['cushion', 'Water breaks falls', 'bool', true, 0, 0, 0, 'A thrown fighter landing in water over 0.4 m deep gets no GROUND SPLAT.'],
+    ['shots', 'Shots & FX touch water', 'bool', true, 0, 0, 0, 'Shots, travelling FX and beam heads skimming or diving into water ripple / splash it too.'],
+    ['clarity_pct', 'See-through (%)', 'num', 30, 0, 90, 1, '']]},
   {id: 'gravity', title: 'Gravity', help: 'Jumps, falls and throws. Used on the planet AND the flat arena; 100 % = as before.', fields: [
     ['gravity_pct', 'Gravity (%)', 'num', 100, 10, 400, 1, 'How hard everything falls back down.'],
     ['jump_pct', 'Jump height (%)', 'num', 100, 10, 400, 1, 'First jump and double jump height.'],
@@ -197,13 +218,13 @@ function bendV(v) {
 
 /* ------------------------------------------------------------------ looks (palettes) */
 const PAL = {
-  meadow: {deep: 0x2f6a58, peak: 0xf2f5fa, ground: [0x4f8f3e, 0x6aa84a, 0x3b7134], dirt: 0x7a5c3a, rock: [0x8a8c98, 0x6c6f7d], grass: [0x7cc957, 0x5aa845], leaf: [0x3f9a4a, 0x2f7d3f, 0x7fb84a], trunk: 0x5a3d26, crystal: [0x7fe3ff, 0xa58bff], sky: [0x2b62b8, 0xa8d6f5], fog: 0xb4d4ec, neb: [0xffffff, 0xbfe0ff], ring: 0xdfe8f5, cloud: 0xffffff, moon: [0xf2f0e6, 0xd9d4c6]},
-  dusk: {deep: 0x0d1130, peak: 0x8e96d8, ground: [0x1a2148, 0x232c5c, 0x141a3a], dirt: 0x2c2552, rock: [0x2f3668, 0x242a52], grass: [0x3b4d8f, 0x4a3f8f], leaf: [0x3a3f8a, 0x2c3170, 0x5a4aa0], trunk: 0x1c1838, crystal: [0x9a7aff, 0x5fd0ff], sky: [0x0a0d24, 0x3a2f6a], fog: 0x1c1f44, neb: [0x7a4ad0, 0x3a6ad0], ring: 0x8a86c8, cloud: 0x8a86c8, moon: [0xe8e4ff, 0xb8b0e8]},
-  moon: {deep: 0x55575e, peak: 0xd8dae0, ground: [0x8d8f96, 0x9fa1a8, 0x76787f], dirt: 0x5e6068, rock: [0x6e7079, 0x55575f], grass: [0x9a9ca4, 0x85878f], leaf: [0x7d7f88, 0x6a6c75, 0x92949c], trunk: 0x4a4c53, crystal: [0xcfe8ff, 0xffffff], sky: [0x02030a, 0x1a1c2a], fog: 0x14151f, neb: [0x40508a, 0x8a5070], ring: 0xb8b8c0, cloud: 0x9a9aa4, moon: [0x6aa0ff, 0xffa060]},
-  crystal: {deep: 0x24184a, peak: 0xd8c8ff, ground: [0x3b2a6a, 0x4d3a8a, 0x2c2054], dirt: 0x5a3f8f, rock: [0x5c4a9a, 0x463a7a], grass: [0x8a6aff, 0x5fd0e0], leaf: [0x6a5aff, 0x40c0e0, 0xb070ff], trunk: 0x2c2054, crystal: [0x70f0ff, 0xff7af0, 0xb0a0ff], sky: [0x120a30, 0x6a3fa0], fog: 0x40306a, neb: [0xff60d0, 0x60c0ff], ring: 0xc0a0ff, cloud: 0xd0c0ff, moon: [0xffd0f8, 0xc0f0ff]},
-  lava: {deep: 0xff5a10, peak: 0x5a3a34, ground: [0x2a1a1a, 0x3a2220, 0x1c1212], dirt: 0x6a2a10, rock: [0x3a2a28, 0x2a1e1c], grass: [0xff6a1a, 0x9a3a10], leaf: [0x5a2a1a, 0x3a1c14, 0xff7a2a], trunk: 0x1a1010, crystal: [0xff8a2a, 0xffd04a], sky: [0x1a0606, 0x8a2a10], fog: 0x4a1a10, neb: [0xff4a1a, 0xffa040], ring: 0xff9a5a, cloud: 0x5a4a48, moon: [0xffc080, 0xff7040]},
-  ice: {deep: 0x8fb8dc, peak: 0xffffff, ground: [0xdde8f2, 0xc4d8ea, 0xeef4fa], dirt: 0x9ab8d4, rock: [0xa8c4dc, 0x86a6c4], grass: [0xffffff, 0xcfe4f4], leaf: [0xbfe0f0, 0x9cc8e4, 0xe8f6ff], trunk: 0x6a7f94, crystal: [0x9fe8ff, 0xd0f4ff], sky: [0x3a6aa8, 0xcfe6f8], fog: 0xdcecf8, neb: [0xa0e0ff, 0xffffff], ring: 0xe8f4ff, cloud: 0xffffff, moon: [0xffffff, 0xd8e8ff]},
-  desert: {deep: 0xa86e3a, peak: 0xf4dcb0, ground: [0xd9a860, 0xe4b874, 0xc6924c], dirt: 0xa8703a, rock: [0xb07a4a, 0x8f5f38], grass: [0xa8a040, 0xc0b060], leaf: [0x6f8f3a, 0x5a7a30, 0x9aa848], trunk: 0x6a4a2a, crystal: [0x60e0d0, 0xffe080], sky: [0x3a7ac8, 0xf0d8a8], fog: 0xf0d8b0, neb: [0xffd0a0, 0xffffff], ring: 0xf0e0c0, cloud: 0xffffff, moon: [0xfff4e0, 0xe8d8c0]}
+  meadow: {deep: 0x2f6a58, peak: 0xf2f5fa, ground: [0x4f8f3e, 0x6aa84a, 0x3b7134], dirt: 0x7a5c3a, rock: [0x8a8c98, 0x6c6f7d], grass: [0x7cc957, 0x5aa845], leaf: [0x3f9a4a, 0x2f7d3f, 0x7fb84a], trunk: 0x5a3d26, crystal: [0x7fe3ff, 0xa58bff], sky: [0x2b62b8, 0xa8d6f5], fog: 0xb4d4ec, neb: [0xffffff, 0xbfe0ff], ring: 0xdfe8f5, cloud: 0xffffff, moon: [0xf2f0e6, 0xd9d4c6], water: 0x2f8fd0, foam: 0xe8f6ff},
+  dusk: {deep: 0x0d1130, peak: 0x8e96d8, ground: [0x1a2148, 0x232c5c, 0x141a3a], dirt: 0x2c2552, rock: [0x2f3668, 0x242a52], grass: [0x3b4d8f, 0x4a3f8f], leaf: [0x3a3f8a, 0x2c3170, 0x5a4aa0], trunk: 0x1c1838, crystal: [0x9a7aff, 0x5fd0ff], sky: [0x0a0d24, 0x3a2f6a], fog: 0x1c1f44, neb: [0x7a4ad0, 0x3a6ad0], ring: 0x8a86c8, cloud: 0x8a86c8, moon: [0xe8e4ff, 0xb8b0e8], water: 0x2a3a8a, foam: 0x9fb0ff},
+  moon: {deep: 0x55575e, peak: 0xd8dae0, ground: [0x8d8f96, 0x9fa1a8, 0x76787f], dirt: 0x5e6068, rock: [0x6e7079, 0x55575f], grass: [0x9a9ca4, 0x85878f], leaf: [0x7d7f88, 0x6a6c75, 0x92949c], trunk: 0x4a4c53, crystal: [0xcfe8ff, 0xffffff], sky: [0x02030a, 0x1a1c2a], fog: 0x14151f, neb: [0x40508a, 0x8a5070], ring: 0xb8b8c0, cloud: 0x9a9aa4, moon: [0x6aa0ff, 0xffa060], water: 0x3a4a66, foam: 0xc8d4e8},
+  crystal: {deep: 0x24184a, peak: 0xd8c8ff, ground: [0x3b2a6a, 0x4d3a8a, 0x2c2054], dirt: 0x5a3f8f, rock: [0x5c4a9a, 0x463a7a], grass: [0x8a6aff, 0x5fd0e0], leaf: [0x6a5aff, 0x40c0e0, 0xb070ff], trunk: 0x2c2054, crystal: [0x70f0ff, 0xff7af0, 0xb0a0ff], sky: [0x120a30, 0x6a3fa0], fog: 0x40306a, neb: [0xff60d0, 0x60c0ff], ring: 0xc0a0ff, cloud: 0xd0c0ff, moon: [0xffd0f8, 0xc0f0ff], water: 0x5a8aff, foam: 0xf0d8ff},
+  lava: {deep: 0xff5a10, peak: 0x5a3a34, ground: [0x2a1a1a, 0x3a2220, 0x1c1212], dirt: 0x6a2a10, rock: [0x3a2a28, 0x2a1e1c], grass: [0xff6a1a, 0x9a3a10], leaf: [0x5a2a1a, 0x3a1c14, 0xff7a2a], trunk: 0x1a1010, crystal: [0xff8a2a, 0xffd04a], sky: [0x1a0606, 0x8a2a10], fog: 0x4a1a10, neb: [0xff4a1a, 0xffa040], ring: 0xff9a5a, cloud: 0x5a4a48, moon: [0xffc080, 0xff7040], water: 0xff6a1a, foam: 0xffe07a},
+  ice: {deep: 0x8fb8dc, peak: 0xffffff, ground: [0xdde8f2, 0xc4d8ea, 0xeef4fa], dirt: 0x9ab8d4, rock: [0xa8c4dc, 0x86a6c4], grass: [0xffffff, 0xcfe4f4], leaf: [0xbfe0f0, 0x9cc8e4, 0xe8f6ff], trunk: 0x6a7f94, crystal: [0x9fe8ff, 0xd0f4ff], sky: [0x3a6aa8, 0xcfe6f8], fog: 0xdcecf8, neb: [0xa0e0ff, 0xffffff], ring: 0xe8f4ff, cloud: 0xffffff, moon: [0xffffff, 0xd8e8ff], water: 0x6ac8f0, foam: 0xffffff},
+  desert: {deep: 0xa86e3a, peak: 0xf4dcb0, ground: [0xd9a860, 0xe4b874, 0xc6924c], dirt: 0xa8703a, rock: [0xb07a4a, 0x8f5f38], grass: [0xa8a040, 0xc0b060], leaf: [0x6f8f3a, 0x5a7a30, 0x9aa848], trunk: 0x6a4a2a, crystal: [0x60e0d0, 0xffe080], sky: [0x3a7ac8, 0xf0d8a8], fog: 0xf0d8b0, neb: [0xffd0a0, 0xffffff], ring: 0xf0e0c0, cloud: 0xffffff, moon: [0xfff4e0, 0xe8d8c0], water: 0x2aa0c0, foam: 0xf4fff8}
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -213,6 +234,22 @@ const UP = new THREE.Vector3(0, 1, 0);
 function gradMap() { const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]);
   const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
 const NB = {PB_NOBEND: ''};
+// water (see _planWater): ring waves per body, spray drops at once, metres per game px (a fighter = 1.8 m = 88 px)
+const WRIP = 24, DROPS = 420, PXM = 1.8 / 88;
+// water surface: unit-sphere vertex pushed out / in by the ring waves (+ a slow swell); vW = the height, for the cel bands
+const WATER_VS = `vec3 pn = normalize(position); float wd = 0.0;
+for (int i = 0; i < ${WRIP}; i++) { vec4 a = wRip[i]; vec4 b = wRipB[i]; float age = wT - a.w;
+  if (b.z <= 0.0 || age < 0.0 || age > b.z) continue;
+  float d = acos(clamp(dot(pn, a.xyz), -1.0, 1.0)) * wR; float x = d - age * b.y;
+  float env = exp(-x * x / (b.w * b.w * 1.2)) * (1.0 - age / b.z) / (1.0 + d * 0.22);
+  wd += b.x * env * cos(x * 6.2831853 / b.w); }
+wd += 0.022 * sin(dot(pn, vec3(0.8, 0.36, 0.48)) * wR * 1.6 + wT * 1.6) + 0.018 * sin(dot(pn, vec3(-0.3, 0.75, 0.59)) * wR * 2.1 - wT * 1.25);
+vW = wd;
+vec3 transformed = pn * (1.0 + wd / wR);`;
+// crests go to foam, troughs darken (toon bands, no extra lights)
+const WATER_FS = `diffuseColor.rgb = mix(diffuseColor.rgb, wFoam, smoothstep(0.06, 0.13, vW));
+diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.05, 0.14, -vW);
+diffuseColor.a = mix(diffuseColor.a, 1.0, smoothstep(0.06, 0.13, vW));`;
 // built-in materials only take defines after construction (it is not a constructor option)
 function nb(m) { m.defines = Object.assign({}, m.defines || {}, NB); return m; }
 
@@ -231,8 +268,8 @@ class World {
     this.root = new THREE.Group(); this.root.name = 'pb_planet'; scene.add(this.root);   // rolls with Q
     this.sky = new THREE.Group(); this.sky.name = 'pb_sky'; scene.add(this.sky);          // follows the camera
     this.area = 4 * Math.PI * this.R * this.R;
-    this._buildTerrain(); this._buildGround(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
-    this._buildPillars(); this._buildScenery(); this._place();
+    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
+    this._buildPillars(); this._buildScenery(); this._buildWater(); this._place();
   }
   // ---------------------------------------------------------------- materials
   toon(c, extra) { const k = 't' + c + (extra ? JSON.stringify(extra) : ''); if (!this.mats[k]) this.mats[k] = nb(new THREE.MeshToonMaterial(Object.assign({color: c, gradientMap: this.grad}, extra || {}))); return this.mats[k]; }
@@ -245,7 +282,7 @@ class World {
   // u far enough from the start spot (top, u = +Y at fight start) and from other solids
   freeU(rad, tries) { const clear = this.cfg.planet.start_clear_m / this.R;
     for (let i = 0; i < (tries || 30); i++) { const u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear + rad / this.R) continue;
-      if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; if (this.steepU(u, rad)) continue; return u; }
+      if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; if (this.steepU(u, rad)) continue; if (this.wetU(u)) continue; return u; }
     return null; }
   // orient obj so its +Y is u, random spin, base lifted
   orient(obj, u, lift, spin, foot) { obj.position.copy(u).multiplyScalar(this.R + (foot ? this.hBase(u, foot) : this.hU(u)) + (lift || 0)); obj.quaternion.setFromUnitVectors(UP, u);
@@ -268,27 +305,37 @@ class World {
      Feature table: 6 floats each (centre x y z, radius m, height m, sharpness); tp = planet space, ts = turned by Q
      (scene frame, updated in _place) so the flat-plane lookup needs no quaternion per call. */
   _buildTerrain() {
-    const T = this.cfg.terrain, P = this.cfg.planet, R = this.R; this.terrOn = false; this.tn = 0;
-    if (!T || !T.enabled || !P.enabled) return;
+    const T = this.cfg.terrain, P = this.cfg.planet, Wt = this.cfg.water, R = this.R; this.terrOn = false; this.tn = 0; this.tValleys = []; this.tIsl = null;
+    if (!P.enabled) return;
+    // Water "Dry start island" (Daniel 2026-12-06): the sea over the start spot -> the start ground is lifted just above it
+    const isl = Wt && Wt.enabled && Wt.sea && Wt.start_island && Wt.sea_level_m > -.3 ? Wt.sea_level_m + .45 : null;
+    const tOn = !!(T && T.enabled);
+    if (!tOn && isl == null) return;
     const f = [], rnd = rngOf(this.seed * 7 + 13), r = (a, b) => a + rnd() * (b - a);
     const randU = () => { const z = r(-1, 1), a = r(0, Math.PI * 2), q = Math.sqrt(1 - z * z); return new THREE.Vector3(Math.cos(a) * q, z, Math.sin(a) * q); };
     const flat = Math.max(0, T.flat_start_m);
     const away = (c, d) => { const t = new THREE.Vector3(r(-1, 1), r(-1, 1), r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) t.set(1, 0, 0).addScaledVector(c, -c.x);
       t.normalize(); return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
     const spot = rad => { for (let k = 0; k < 40; k++) { const c = randU(); if (Math.acos(Math.min(1, c.y)) * R >= flat + rad * .5) return c; } return null; };
-    const add = (c, rad, H, sh) => { if (f.length < 160 * 6 && rad > .2 && Math.abs(H) > 1e-3) f.push(c.x, c.y, c.z, rad, H, sh); };
+    const add = (c, rad, H, sh) => { if (f.length < 160 * 6 && rad > .2 && Math.abs(H) > 1e-3) { f.push(c.x, c.y, c.z, rad, H, sh); return true; } return false; };
+    // each valley's blobs are kept (Water: lakes fill some of them)
+    let vb = null; const addV = (c, rad, H) => { if (add(c, rad, H, 1)) vb.push({c: c.clone(), r: rad}); };
+    if (tOn) {
     for (let i = 0; i < Math.round(T.mountains); i++) { const rad = T.mountain_size_m * r(.7, 1.3), H = T.mountain_height_m * r(.65, 1.25), c = spot(rad); if (!c) continue;
       add(c, rad, H, r(1.05, 1.35)); const n = 2 + (rnd() * 2 | 0);
       for (let k = 0; k < n; k++) add(away(c, rad * r(.3, .8)), rad * r(.4, .65), H * r(.35, .75), r(1, 1.5)); }
     for (let i = 0; i < Math.round(T.valleys); i++) { const rad = T.valley_size_m * r(.7, 1.3), H = -T.valley_depth_m * r(.7, 1.2), c = spot(rad); if (!c) continue;
-      const n = 2 + (rnd() * 2 | 0); let prev = c, p = away(c, rad * r(.5, .8)); add(c, rad * r(.6, .9), H * r(.7, 1), 1);   // a line of sunk blobs
-      for (let k = 1; k < n; k++) { add(p, rad * r(.6, .9), H * r(.7, 1), 1); const nx = p.clone().multiplyScalar(2).sub(prev).normalize(); prev = p; p = away(nx, rad * r(0, .25)); } }
+      vb = []; const n = 2 + (rnd() * 2 | 0); let prev = c, p = away(c, rad * r(.5, .8)); addV(c, rad * r(.6, .9), H * r(.7, 1));   // a line of sunk blobs
+      for (let k = 1; k < n; k++) { addV(p, rad * r(.6, .9), H * r(.7, 1)); const nx = p.clone().multiplyScalar(2).sub(prev).normalize(); prev = p; p = away(nx, rad * r(0, .25)); }
+      if (vb.length) this.tValleys.push(vb); }
     for (let i = 0; i < Math.round(T.hills); i++) { const rad = r(4, 9), c = spot(rad * .5); if (!c) continue; add(c, rad, T.hill_height_m * r(.6, 1) * (rnd() < .55 ? 1 : -1), 1); }
+    }
     this.tn = f.length / 6; this.tp = new Float32Array(f); this.ts = new Float32Array(f);
-    this.tStep = Math.max(0, T.layer_m); this.tRamp = Math.max(.02, 1 - T.cliff_pct / 100); this.tFlat = flat; this.tBlend = Math.max(6, flat * .6);
+    this.tStep = tOn ? Math.max(0, T.layer_m) : 0; this.tRamp = Math.max(.02, 1 - T.cliff_pct / 100); this.tFlat = flat; this.tBlend = Math.max(6, flat * .6);
     this.tS = new THREE.Vector3(0, 1, 0); this.tSs = new THREE.Vector3(0, 1, 0);   // the start spot: planet space / scene frame
     this.tMax = Math.max(1, T.mountain_height_m); this.tMin = Math.max(1, T.valley_depth_m);
-    this.terrOn = this.tn > 0;
+    this.tIsl = isl; this.tIslR = Math.max(6, flat);
+    this.terrOn = this.tn > 0 || isl != null;
   }
   // height (m) at unit vector n (nx, ny, nz) with table t (tp or ts) and start spot s
   _th(nx, ny, nz, t, s) {
@@ -299,6 +346,10 @@ class World {
     if (this.tFlat > 0 || this.tBlend > 0) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, a = this.tFlat, b = a + this.tBlend;
       const q = Math.max(0, Math.min(1, (sd - a) / (b - a))); h *= q * q * (3 - 2 * q); }
     const st = this.tStep; if (st > 0) { const q = h / st, fl = Math.floor(q), x = Math.max(0, Math.min(1, (q - fl - (1 - this.tRamp)) / this.tRamp)); h = (fl + x * x * (3 - 2 * x)) * st; }
+    // dry start island (Water): flat top just over the sea, a beach sloping down over tBlend (after the layers, so the
+    // layers never sink it under the sea)
+    if (this.tIsl != null) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, q = Math.max(0, Math.min(1, (sd - this.tIslR) / this.tBlend));
+      if (q < 1) { const hi = this.tIsl - (this.tIsl + 1.5) * q * q * (3 - 2 * q); if (hi > h) h = hi; } }
     return h; }
   // planet-space unit vector u -> ground height (m)
   hU(u) { if (!this.terrOn) return 0; const l = Math.hypot(u.x, u.y, u.z) || 1; return this._th(u.x / l, u.y / l, u.z / l, this.tp, this.tS); }
@@ -340,7 +391,7 @@ class World {
         let h = seen.get(key); if (h === undefined) { h = this.hU(v); seen.set(key, h); } hv[i] = h; pos.setXYZ(i, v.x * (R + h), v.y * (R + h), v.z * (R + h)); } }
     // layer colours (Daniel 2026-12-02): deep valley floors, rocky heights, pale peaks, a light / dark band per layer and
     // striped rock on the cliff faces between layers
-    const strata = tOn && T.strata, st = this.tStep || 1, cliffCos = Math.cos((T ? T.max_slope_deg : 50) * Math.PI / 180);
+    const strata = tOn && T.enabled && T.strata, st = this.tStep || 1, cliffCos = Math.cos((T ? T.max_slope_deg : 50) * Math.PI / 180);
     const deep = new THREE.Color(pal.deep || pal.ground[2]), peak = new THREE.Color(pal.peak || pal.rock[0]), rk0 = new THREE.Color(pal.rock[0]), rk1 = new THREE.Color(pal.rock[1]);
     const rockBands = [cd.clone().multiplyScalar(.9), rk0.clone().multiplyScalar(.85), rk1.clone().multiplyScalar(.8), cd.clone().lerp(rk0, .5).multiplyScalar(.75)];
     const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nrm = new THREE.Vector3(), pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3();
@@ -434,6 +485,7 @@ class World {
       const im = new THREE.InstancedMesh(geo, mat, k === 'grass' ? n * 3 : n); let j = 0; const us = new Float32Array(im.count * 3);
       for (let i = 0; i < n; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
         if (this.terrOn && this.steepU(u, .4)) continue;   // nothing sticks out of a cliff face
+        if (this.wetU(u)) continue;   // nor out of a lake / the sea
         const blades = k === 'grass' ? 3 : 1;
         for (let b = 0; b < blades; b++) { us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; this.orient(o, u, lift, null); if (k === 'grass') { o.translateX((b - 1) * .1 * s); o.rotateZ((b - 1) * .3); o.scale.setScalar(this.r(.7, 1.3)); }
           else if (k === 'stones') { o.scale.set(this.r(.6, 1.6), this.r(.4, .9), this.r(.6, 1.6)); }
@@ -566,7 +618,7 @@ class World {
       let u = null; for (let k = 0; k < 14 && !u; k++) { const d = rad * Math.sqrt(this.rnd()) * (this.rnd() < .7 ? 1 : this.r(.3, .7)); const q = near(c, d); if (!q) continue;
         if (Math.acos(Math.min(1, q.y)) < clear + (m.r + .5) / R) continue;
         if (placed.some(p => p.u.angleTo(q) * R < p.r + m.r + S.grove_gap_m)) continue;
-        if (this.solids.some(s => s.item.kind !== 'tree' && s.u.angleTo(q) * R < s.r + m.r + .6)) continue; if (this.steepU(q, m.r + .3)) continue; u = q; }
+        if (this.solids.some(s => s.item.kind !== 'tree' && s.u.angleTo(q) * R < s.r + m.r + .6)) continue; if (this.steepU(q, m.r + .3)) continue; if (this.wetU(q)) continue; u = q; }
       if (!u) continue; placed.push({u, r: m.r}); made++; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem('tree', 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h, grove: true}); } }
   }
@@ -724,6 +776,165 @@ class World {
     this._puff(u, this.r(.1, .4), this.pal.fog || 0xaaaaaa); }
   scorch(u, size) { const G = this.cfg.ground; if (!G.enabled || !G.scorch) return; const g = new THREE.Group(); this.orient(g, u, .02);
     const m = new THREE.Mesh(new THREE.CircleGeometry(size, 12), this._decalMat(0x0a0806, .55)); m.rotation.x = -Math.PI / 2; g.add(m); this.geos.push(m.geometry); this._mark({m: g, kind: 'scorch'}); }
+  /* ---------------------------------------------------------------- water (Daniel 2026-12-06)
+     Bodies of water: lakes in randomly picked valleys (lake_chance %, from the world seed) and / or one sea round the whole
+     globe (sea_level_m). Each body b = {kind, c (planet-space centre), capM / cosCap (the area it may cover), floor / full
+     (ground height of the bottom / of a full surface, m), amount (0..1 of full: the hidden amount of water), shown (amount
+     eased for drawing; the level the game reads), sizeK}. Surface height = floor + (full - floor) * sqrt(shown) (a bowl:
+     volume ~ depth²).
+     - Below splash_speed (px/s) an entry / movement only ripples out from where it is (waves in the vertex shader: up to
+       WRIP rings per body, each from its own spot and time).
+     - Faster = a splash: spray drops fly away from the entry point (forward along the way it was moving, outward all
+       round, up), a big ring wave, and water leaves the body. The body's HIDDEN HOLD = hold_px_s x sizeK x amount (sea:
+       sea_hold_px_s x amount): a splash at least that fast throws out ALL of it (the valley empties, the spray flies off
+       the whole surface); slower ones throw out amount x ((speed - splash) / (hold - splash))^1.5 x splash_loss_pct. As the
+       amount drops the hold drops with it, so a drained lake empties ever more easily.
+     - Every drop carries its share of the thrown water; one landing back inside a lake's valley (under its full line) or
+       in the sea gives rainback_pct % of it back to that body. Drops landing on dry ground are lost.
+     The game side (planet.js) feeds fighters, shots and FX in through waterHit and reads levels through waterFlat. */
+  _planWater() {
+    const Wt = this.cfg.water, P = this.cfg.planet, R = this.R; this.waters = []; this.waterOn = false; this.drops = []; this.wTime = {value: 0};
+    if (!Wt || !Wt.enabled || !P.enabled) return;
+    const rnd = rngOf(this.seed * 11 + 5), seaFull = Wt.sea ? Wt.sea_level_m : -Infinity;
+    for (const v of this.tValleys || []) { if (rnd() * 100 >= Wt.lake_chance) continue;
+      const c = v.reduce((a, b) => a.add(b.c), new THREE.Vector3()).normalize(); let capM = 0;
+      for (const b of v) capM = Math.max(capM, c.angleTo(b.c) * R + b.r); capM += 1.5;
+      const S = this._disk(c, capM, 14); let floor = Infinity; for (const s of S) floor = Math.min(floor, s.h);
+      let rim = Infinity; for (const q of this._ring(c, capM, 40)) rim = Math.min(rim, this.hU(q));   // never spills past its area
+      const full = floor + (rim - .15 - floor) * Math.max(0, Math.min(100, Wt.fill_pct)) / 100;
+      if (full - floor < .35 || full <= seaFull + .05) continue;
+      let vol = 0; const cell = Math.PI * capM * capM / S.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
+      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol,
+        sizeK: Math.max(.35, Math.min(4, Math.sqrt(vol / 900)))}); }
+    if (Wt.sea) this.waters.push({kind: 'sea', c: new THREE.Vector3(0, 1, 0), capM: Math.PI * R, cosCap: -2, full: Wt.sea_level_m,
+      floor: Math.min(Wt.sea_level_m - 1, -(this.cfg.terrain.valley_depth_m || 9) * 1.4 - 1), amount: 1, shown: 1, vol: Infinity, sizeK: 1});
+    this.waterOn = this.waters.length > 0;
+  }
+  // ground samples {u, h} on a grid over a disk of radius rad (m) round u (n per side of the middle)
+  _disk(u, rad, n) { const t1 = new THREE.Vector3(Math.abs(u.y) < .9 ? 0 : 1, Math.abs(u.y) < .9 ? 1 : 0, 0).cross(u).normalize(), t2 = new THREE.Vector3().crossVectors(u, t1), out = [];
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = i / n * rad, z = j / n * rad; if (x * x + z * z > rad * rad) continue;
+      const q = u.clone().addScaledVector(t1, x / this.R).addScaledVector(t2, z / this.R).normalize(); out.push({u: q, h: this.hU(q)}); }
+    return out; }
+  levelOf(b, full) { return b.floor + (b.full - b.floor) * (full ? 1 : Math.sqrt(Math.max(0, b.shown))); }
+  // the hidden hold of body b right now (px/s): a splash at least this fast empties it
+  holdOf(b) { const Wt = this.cfg.water; return b.kind === 'sea' ? Wt.sea_hold_px_s * b.amount : Wt.hold_px_s * (Wt.size_holds ? b.sizeK : 1) * b.amount; }
+  // planet-space unit u with ground height h (m) -> the deepest water over it {b, level, depth} or null
+  waterU(u, h) { if (!this.waterOn) return null; if (h == null) h = this.hU(u); let best = null;
+    for (const b of this.waters) { if (b.shown <= .002) continue; if (u.x * b.c.x + u.y * b.c.y + u.z * b.c.z < b.cosCap) continue;
+      const L = this.levelOf(b); if (h < L && (!best || L - h > best.depth)) best = {b, level: L, depth: L - h}; }
+    return best; }
+  // flat sim spot (scene units) -> {b, level, depth, ground (m), u} or null
+  waterFlat(x, z) { if (!this.waterOn) return null; const u = this.surfaceU(x, z), h = this.hFlat(x, z), w = this.waterU(u, h);
+    if (w) { w.ground = h; w.u = u; } return w; }
+  // the basin a drop landing at u falls into (a lake's valley under its full line, or the sea), or null
+  basinU(u, h) { for (const b of this.waters) { if (u.x * b.c.x + u.y * b.c.y + u.z * b.c.z < b.cosCap) continue; if (h < b.full) return b; } return null; }
+  // placement: would u be under a full lake / the sea?
+  wetU(u) { if (!this.waterOn) return false; const h = this.hU(u);
+    return this.waters.some(b => u.dot(b.c) >= b.cosCap && h < b.full - .05); }
+  _buildWater() {
+    if (!this.waterOn) return; const R = this.R, pal = this.pal, Wt = this.cfg.water, foam = new THREE.Color(pal.foam || 0xffffff);
+    const op = 1 - Math.max(0, Math.min(.95, Wt.clarity_pct / 100));
+    this.waters.forEach((b, bi) => {
+      let g;
+      if (b.kind === 'sea') { g = new THREE.IcosahedronGeometry(1, Math.max(8, Math.min(80, Math.round(1.1 * R / .75) - 1))); }
+      else {   // a grid laid over the lake's disk (azimuthal: grid metres = arc metres), local +Y = its centre; quads well above
+               // the full line are left out (dry ground always covers them)
+        const step = Math.max(.3, Math.min(1.2, b.capM / 42)), n = Math.ceil(b.capM / step), q = new THREE.Quaternion().setFromUnitVectors(UP, b.c);
+        const pos = [], hgt = [], idx = [], at = new Map(), v = new THREE.Vector3();
+        const vert = (i, j) => { const k = i + ',' + j; if (at.has(k)) return at.get(k); const x = i * step, z = j * step, r = Math.hypot(x, z), a = r / R;
+          if (r < 1e-6) v.set(0, 1, 0); else v.set(x / r * Math.sin(a), Math.cos(a), z / r * Math.sin(a));
+          const id = pos.length / 3; pos.push(v.x, v.y, v.z); hgt.push(this.hU(v.clone().applyQuaternion(q))); at.set(k, id); return id; };
+        for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
+          if (Math.hypot((i + .5) * step, (j + .5) * step) > b.capM + step) continue;
+          const a = vert(i, j), c = vert(i + 1, j), d = vert(i + 1, j + 1), e = vert(i, j + 1);
+          if (Math.min(hgt[a], hgt[c], hgt[d], hgt[e]) > b.full + .6) continue; idx.push(a, e, c, c, e, d); }
+        g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); }
+      g.setAttribute('normal', g.attributes.position.clone()); this.geos.push(g);
+      b.ripA = []; b.ripB = []; for (let i = 0; i < WRIP; i++) { b.ripA.push(new THREE.Vector4(0, 1, 0, -1e6)); b.ripB.push(new THREE.Vector4(0, 0, 0, 1)); }
+      b.uR = {value: R + this.levelOf(b)};
+      const U = {wRip: {value: b.ripA}, wRipB: {value: b.ripB}, wT: this.wTime, wR: b.uR, wFoam: {value: foam}};
+      const m = nb(new THREE.MeshToonMaterial({color: pal.water || 0x2f8fd0, gradientMap: this.grad, transparent: op < .999, opacity: op}));
+      m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+        sh.vertexShader = 'uniform vec4 wRip[' + WRIP + '];\nuniform vec4 wRipB[' + WRIP + '];\nuniform float wT;\nuniform float wR;\nvarying float vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', WATER_VS);
+        sh.fragmentShader = 'uniform vec3 wFoam;\nvarying float vW;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_FS); };
+      this.mats['water' + bi] = m;
+      const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2; mesh.userData.water = b;
+      if (b.kind === 'lake') mesh.quaternion.setFromUnitVectors(UP, b.c);
+      mesh.scale.setScalar(b.uR.value); b.mesh = mesh; b.qi = mesh.quaternion.clone().invert(); b.slot = 0; this.root.add(mesh); });
+    // spray drops: one instanced mesh (planet space), up to DROPS at once
+    const dg = new THREE.IcosahedronGeometry(1, 1); this.geos.push(dg);
+    const dm = this.mats.drop = nb(new THREE.MeshBasicMaterial({color: new THREE.Color(pal.water || 0x2f8fd0).lerp(foam, .55)}));
+    this.dropMesh = new THREE.InstancedMesh(dg, dm, DROPS); this.dropMesh.count = 0; this.dropMesh.frustumCulled = false;
+    this.dropMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.root.add(this.dropMesh);
+  }
+  // the water meshes (studio: click a lake to test a splash)
+  waterMeshes() { return this.waterOn ? this.waters.filter(b => b.mesh && b.mesh.visible).map(b => b.mesh) : []; }
+  /* A ring wave on body b from planet spot u: amp (m, crest height), len (m, wavelength), speed (m/s outward), life (s),
+     delay (s). Replaces the weakest ring left on that body. */
+  ripple(b, u, amp, len, speed, life, delay) { if (!b || !b.ripA || !(amp > .004)) return;
+    let k = 0, lo = Infinity; for (let i = 0; i < WRIP; i++) { const A = b.ripA[i], B = b.ripB[i], age = this.wTime.value - A.w;
+      const e = age < 0 || age > B.z ? 0 : B.x * (1 - age / B.z); if (e < lo) { lo = e; k = i; } }
+    const l = u.clone().normalize().applyQuaternion(b.qi); b.ripA[k].set(l.x, l.y, l.z, this.wTime.value + (delay || 0)); b.ripB[k].set(amp, speed, life, Math.max(.3, len)); }
+  /* Something enters / moves through body b at planet spot u. dir = planet tangent it moves along (or null), speed px/s,
+     o = {wake (moving in it, not a fresh entry), size (x: fighter 1, shot ~.5), down (0..1 how straight down)}.
+     Returns 'ripple', 'splash' or 'empty' (it threw out all the water). */
+  waterHit(b, u, dir, speed, o) {
+    if (!b || !this.waterOn) return null; o = o || {}; const Wt = this.cfg.water, sz = o.size == null ? 1 : o.size, rk = Wt.ripple_size_pct / 100, sp = Math.max(0, speed || 0);
+    if (sp < Wt.splash_speed) { const f = Math.min(1, sp / Math.max(1, Wt.splash_speed));
+      this.ripple(b, u, (.05 + .11 * f) * rk * sz * (o.wake ? .8 : 1), .9 + .4 * f, 2 + 1.4 * f, 2.2, 0);
+      if (!o.wake && sp > Wt.splash_speed * .45) this._spray(b, u, dir, sp, Math.round(3 * sz), 0, o);   // a few flicks
+      return 'ripple'; }
+    const H = this.holdOf(b), empty = sp >= H; let lost;
+    if (empty) lost = b.amount;
+    else { const f = (sp - Wt.splash_speed) / Math.max(1, H - Wt.splash_speed); lost = b.amount * Math.min(1, Math.pow(f, 1.5) * Wt.splash_loss_pct / 100 * (o.wake ? .35 : 1)); }
+    b.amount = Math.max(0, b.amount - lost);
+    const over = Math.min(4, sp / Math.max(1, Wt.splash_speed) - 1);
+    this.ripple(b, u, (.22 + .2 * over) * rk * Math.min(2.5, sz), 1.5 + .4 * over, 4.5 + over, 2.8, 0);
+    this.ripple(b, u, (.12 + .1 * over) * rk * Math.min(2.5, sz), 1.1, 3.2 + over * .6, 2.4, .22);
+    const n = Math.round(Math.min(70, (8 + 14 * over) * Math.min(2, sz) * (o.wake ? .5 : 1)));
+    if (empty && b.kind === 'lake') { this._spray(b, u, dir, sp, Math.max(4, n >> 1), lost * .25, o); this._sheet(b, u, sp, lost * .75); }
+    else this._spray(b, u, dir, sp, Math.max(4, n), lost, o);
+    return empty ? 'empty' : 'splash'; }
+  // spray: n drops from u, flying away from where it hit (forward along dir the flatter the entry, outward all round, up);
+  // they carry `water` (amount) between them
+  _spray(b, u, dir, speed, n, water, o) { if (n <= 0) return; const Wt = this.cfg.water, R = this.R, k = Wt.splash_size_pct / 100;
+    const un = u.clone().normalize(), L = this.levelOf(b), base = un.clone().multiplyScalar(R + L + .05);
+    const t1 = new THREE.Vector3(Math.abs(un.y) < .9 ? 0 : 1, Math.abs(un.y) < .9 ? 1 : 0, 0).cross(un).normalize(), t2 = new THREE.Vector3().crossVectors(un, t1);
+    const vs = Math.min(24, speed * PXM * .3) * k, fw = dir ? Math.max(0, Math.min(.85, 1 - (o.down == null ? .3 : o.down))) : 0, sz = o.size == null ? 1 : o.size;
+    for (let i = 0; i < n; i++) { const a = this.r(0, Math.PI * 2), out = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
+      if (fw > 0) out.multiplyScalar(1 - fw).addScaledVector(dir, fw * this.r(.6, 1.6)); if (out.lengthSq() > 1e-9) out.normalize();
+      const p = base.clone().addScaledVector(out, this.r(.05, .45) * Math.min(2, sz));
+      const v = out.multiplyScalar(vs * this.r(.35, 1)).addScaledVector(un, vs * this.r(.6, 1.35) * (1 - .45 * fw));
+      this._drop(p, v, this.r(.05, .13) * Math.min(1.8, .6 + .4 * sz) * Math.sqrt(k), water / n); } }
+  // the whole lake thrown out: drops rise off its surface all over, flung away from the entry point
+  _sheet(b, u, speed, water) { const R = this.R, L = this.levelOf(b), k = this.cfg.water.splash_size_pct / 100, n = 90, un = u.clone().normalize();
+    const S = this._disk(b.c, b.capM, 9).filter(s => s.h < L); if (!S.length) return;
+    for (let i = 0; i < n; i++) { const s = S[(this.rnd() * S.length) | 0], q = s.u, away = q.clone().sub(un); away.addScaledVector(q, -away.dot(q));
+      const d = away.length() * R; if (away.lengthSq() > 1e-9) away.normalize(); else away.copy(this.tangentAt(q, 1, 0) || new THREE.Vector3(1, 0, 0));
+      const vs = Math.min(26, speed * PXM * .22) * k * this.r(.5, 1.1) * (1 / (1 + d * .04));
+      this._drop(q.clone().multiplyScalar(R + L + .05), away.multiplyScalar(vs * this.r(.6, 1.2)).addScaledVector(q, vs * this.r(.7, 1.4)), this.r(.07, .2) * Math.sqrt(k), water / n); } }
+  _drop(p, v, s, w) { if (this.drops.length >= DROPS) { const o = this.drops.shift(); if (o.w > 0) { const b = this.basinU(o.p.clone().normalize(), this.hU(o.p)); if (b) b.amount = Math.min(1, b.amount + o.w * this.cfg.water.rainback_pct / 100); } }
+    this.drops.push({p, v, s, w, t: 0}); }
+  _waterStep(dt, g) {
+    if (!this.waterOn) return; const R = this.R, Wt = this.cfg.water, ease = 1 - Math.exp(-dt * 3.5);
+    this.wTime.value += dt;
+    for (const b of this.waters) { b.shown += (b.amount - b.shown) * ease; if (Math.abs(b.amount - b.shown) < 1e-4) b.shown = b.amount;
+      const L = this.levelOf(b); b.uR.value = R + L; if (b.mesh) { b.mesh.scale.setScalar(R + L); b.mesh.visible = b.shown > .002; } }
+    if (!this.dropMesh) return; const M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), un = new THREE.Vector3();
+    let j = 0;
+    for (let i = 0; i < this.drops.length; i++) { const d = this.drops[i]; d.t += dt; const p = d.p, len = p.length();
+      d.v.addScaledVector(p, -g * dt / len); p.addScaledVector(d.v, dt); const L = p.length(); un.copy(p).divideScalar(L);
+      const h = this.hU(un), wa = this.waterU(un, h), surf = R + (wa ? wa.level : h);
+      if ((L <= surf && d.v.dot(un) < 0) || d.t > 6) {   // landed: back into water (ripple, water back) or on dry ground (lost)
+        if (wa && d.s > .08 && this.rnd() < .35) this.ripple(wa.b, un, .03 + d.s * .25, .7, 1.8, 1.2, 0);
+        const bs = d.w > 0 ? this.basinU(un, h) : null; if (bs) bs.amount = Math.min(1, bs.amount + d.w * Wt.rainback_pct / 100);
+        continue; }
+      // stretched along its flight
+      const sp = d.v.length(); Q.setFromUnitVectors(UP, sp > 1e-4 ? S.copy(d.v).divideScalar(sp) : UP); S.set(d.s, d.s * Math.min(3, 1 + sp * .06), d.s);
+      M.compose(p, Q, S); this.dropMesh.setMatrixAt(j, M); this.drops[j++] = d; }
+    this.drops.length = j; this.dropMesh.count = j; this.dropMesh.instanceMatrix.needsUpdate = true; }
+  // studio HUD / debug: [{kind, pct, hold}]
+  waterInfo() { return this.waterOn ? this.waters.map(b => ({kind: b.kind, pct: Math.round(b.amount * 100), hold: Math.round(this.holdOf(b))})) : []; }
   // ---------------------------------------------------------------- per-frame update (real seconds)
   // camPos: camera position (scene); canRegrow(item) -> false while something stands in the way (host check)
   update(dt, camPos, canRegrow) {
@@ -738,6 +949,7 @@ class World {
         const L = p.length(), gr = this.R + (this.terrOn ? this.hU(p) : 0) + d.sz * .5; if (L < gr) { p.multiplyScalar(gr / L); const n = p.clone().normalize(); const vn = d.v.dot(n); if (vn < 0) d.v.addScaledVector(n, -vn * 1.35); d.v.multiplyScalar(.6); d.spin.multiplyScalar(.6); }
         if (d.t > d.life - .4) d.m.scale.setScalar(Math.max(.01, (d.life - d.t) / .4)); }
       if (d.t >= d.life) { this.root.remove(d.m); if (d.puff) d.m.material.dispose(); this.debris.splice(i, 1); } }
+    this._waterStep(dt, g);
     for (const it of this.items) {
       if (it.wob > 0) { it.wob = Math.max(0, it.wob - dt * 4); const w = Math.sin(this.time * 60) * .06 * it.wob; it.mesh.children.forEach(c => { c.rotation.z = (c.userData.rz == null ? (c.userData.rz = c.rotation.z) : c.userData.rz) + w; }); }
       if (it.dead && it.regrowAt > 0 && this.time >= it.regrowAt && (!canRegrow || canRegrow(it))) { it.dead = false; it.hp = it.maxHp; it.mesh.visible = true; it.grow = 0; }
