@@ -119,8 +119,8 @@
   },
   "attack_normal_2": {
    "trigger": "in_range",
-   "duration_ms": 700,
-   "frame_ms": 21.875,
+   "duration_ms": 900,
+   "frame_ms": 28.125,
    "frames": [
     "attack_normal_2_01.png",
     "attack_normal_2_02.png",
