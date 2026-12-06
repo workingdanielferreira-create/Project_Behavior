@@ -1240,6 +1240,9 @@ const SWCOPYF = [
   {l: 'Off the swing plane (m)', p: 'y_m', t: 'num', step: 0.05, show: v => !swNotSlash(v)},
   {l: 'Ahead along the swing (m)', p: 'z_m', t: 'num', step: 0.05, show: v => !swNotSlash(v), h: 'Negative = behind it'},
   {l: 'Delay (ms)', p: 'delay_ms', t: 'num', step: 10, min: 0, h: 'Plays this long after the original (0 = the same moment)'},
+  {l: 'Own frames', p: 'own_frames', t: 'chk', s: true, h: 'Off = plays on the original\'s frames. On = plays on its own frames below, even where the original is off or hidden (it still follows the blade\'s swing)'},
+  {l: 'From frame', p: 'start_frame', t: 'num', step: 1, min: 0, show: v => v.own_frames},
+  {l: 'To frame', p: 'end_frame', t: 'num', step: 1, min: -1, show: v => v.own_frames, h: '-1 = to the end of the action'},
   {l: 'Size (%)', p: 'size_pct', t: 'num', step: 5, h: 'Scales the whole copy about the weapon\'s grip (the hand): 200 = a swing twice as big'},
   {l: 'Stretch right (%)', p: 'sx_pct', t: 'num', step: 5, h: 'Scale along the fighter\'s right (x), on top of Size. Negative mirrors it'},
   {l: 'Stretch up (%)', p: 'sy_pct', t: 'num', step: 5},
@@ -1276,7 +1279,7 @@ function buildSwingCopies() {
     const on = document.createElement('input'); on.type = 'checkbox'; on.checked = c.on; on.title = 'Copy on / off'; on.setAttribute('aria-label', 'Copy ' + (i + 1) + ' on');
     on.onchange = () => { pushUndo(); swObj().copies[i].on = on.checked; changed(true); };
     const lab = document.createElement('label'); lab.style.flex = '1';
-    lab.textContent = 'Copy ' + (i + 1) + ' · ' + c.from + ' ' + [c.x_m, c.y_m, c.z_m].map(x => +(+x).toFixed(2)).join(' / ') + ' m · ' + c.size_pct + ' %' + (c.delay_ms ? ' · +' + c.delay_ms + ' ms' : '');
+    lab.textContent = 'Copy ' + (i + 1) + ' · ' + c.from + ' ' + [c.x_m, c.y_m, c.z_m].map(x => +(+x).toFixed(2)).join(' / ') + ' m · ' + c.size_pct + ' %' + (c.delay_ms ? ' · +' + c.delay_ms + ' ms' : '') + (c.own_frames ? ' · f' + c.start_frame + (c.end_frame >= 0 ? '–' + c.end_frame : '+') : '');
     const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
       b.onclick = () => { pushUndo(); f(swObj().copies); changed(true); }; return b; };
     hd.append(on, lab,
