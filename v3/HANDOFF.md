@@ -1560,7 +1560,17 @@ timeline), A Flash Parry (Perfect / Normal / Too early), B Blade Rhythm, C Clash
    conditions depend on).
 3. Visuals first on today's timing, rules after (faster to see, but teaches the old timing).
 
-### Next steps for the next agent
+### Decided 2026-12-06 (second session) + design doc
+
+Daniel's picks: double / triple parry = **2-3 quick presses** (one ring per beat, beats speeding up, each miss lets 1/n
+through); clearing every beat = **guaranteed counter**; beat count = **auto from hit weight + a per-action override**
+(FX Studio 3D); **build approach 1** (rework existing); AI parry rates = **a Settings group per tier**; two normals
+meeting -> **B** (random-flash lock removed); beam struggles / shot clashes / slash-FX locks -> **fold into C**.
+Design doc: `docs/superpowers/specs/2026-12-06-parry-clash-redesign-design.md` (DRAFT). It ends with 4 questions for
+approval (P1-P4 proposals, beats on ultimates, real-ms timings, shots -> C only when big). **Next:** Daniel approves the
+doc / answers Q1-Q4, then write the plan (`docs/superpowers/plans/`) and build.
+
+### Next steps for the next agent (original list; 1 is done)
 
 1. Settle double / triple parry with Daniel (pop-up questions), and get his pick of approach 1 / 2 / 3.
 2. Write the design doc (`docs/superpowers/specs/2026-12-06-parry-clash-redesign-design.md`), get approval, then plan.
