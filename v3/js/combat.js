@@ -134,7 +134,7 @@ function hitResolve(a,t,h){ // h=[at,dmg,w,reach]
 let HIT_TAG='';   // the tag of the FX about to hit (fxlive.js fxHit), for condition hit_by_fx
 // fx3 may be {dir: [x, y, z up]} = the effect's knockback angle (fx3d.js kbDir, FX Studio 3D "Knockback direction",
 // Daniel 2026-11-28): the push goes that way and replaces the random launch / spike / blowback lift (weight still sets stun).
-function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const kd=fx3&&fx3.dir||null;
+function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const pinst=PP_INST;PP_INST=null;const kd=fx3&&fx3.dir||null;
   if(t.ko||!t.on||t.gone>0)return false;
   if(t.act&&t.act.def&&t.act.def.track3d)return false;   // ult3d.js: invulnerable through a tracked ultimate
   if(clashLocked(t))return false;   // clash3d.js: locked in a clash / beam struggle = untouchable until it resolves
@@ -144,7 +144,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
     if(t.side===0||a.side===0)callout('PARRY',t.k.name+' turns it aside',cssc(t.k.fx),.6,true);stats.parries[t.side]++;return false;}
   if(t.parry>0&&isShot&&!unblock){t.parry=0;t.deflT=tick;if(shot){shot.side=t.side;shot.vx*=-1.2;shot.vy*=-1.2;shot.dmg*=1.2;}fx_ring(t.x,t.y,0xffffff,2,.25,1.1);director.cnt++;return false;}
   // Parry / deflect (parry.js): a perfect parry takes the hit, a normal one cuts damage and knockback.
-  let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
+  let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot,dmg,pinst);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
   let k=pk;if(t.block>0&&!unblock){k=Math.min(k,.3);fx_ring(t.x,t.y,t.k.fx,1.8,.25,1);director.cnt++;}
   const jug=comboBefore(t);   // combo.js: juggled = still stunned by an earlier hit; its old flight is dropped (redirect)
   dmg*=(a.dmgMul||1)*enDmgMul(a)*chainDmgMul(a)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
@@ -197,7 +197,7 @@ function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, 
 function distSeg(px,py,ax,ay,bx,by){const abx=bx-ax,aby=by-ay,L=abx*abx+aby*aby;const t=L?clamp(((px-ax)*abx+(py-ay)*aby)/L,0,1):0;return Math.hypot(px-ax-abx*t,py-ay-aby*t);}
 function shoot(f,vx,vy,dmg,r){SND.fire(f,f.side===0?1:.7);const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:f.k.core}));const gl=new THREE.Mesh(new THREE.SphereGeometry(r*2.4,10,8),add(f.k.fx,.35));m.add(gl);
   const x=f.x+Math.cos(f.face)*40,y=f.y+Math.sin(f.face)*40;const e=enemyOf(f);const tt=Math.max(.05,Math.hypot(e.x-x,e.y-y)/(Math.hypot(vx,vy)||1));const vz=clamp((e.z+terrPx(e.x,e.y)-f.z-terrPx(x,y))/tt,-2500,2500);   // aimed by true height (mountains & valleys)
-  m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f});}
+  m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f,akind:f.act?f.act.kind:null});/* akind: parryphase.js (ultimate shots keep the old parry) */}
 function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const px=s.x,py=s.y;s.x+=s.vx*DT;s.y+=s.vy*DT;s.z=clamp((s.z||0)+(s.vz||0)*DT,0,ZMAX+200);s.life--;s.m.position.copy(VA(s.x,s.y,s.z,1.1));
   let dead=s.life<=0||s.x<0||s.x>W||s.y<0||s.y>H;
   if(!dead&&planetShot(s))dead=true;   // planet.js: pillars / landmarks block shots

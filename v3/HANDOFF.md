@@ -1578,3 +1578,43 @@ doc / answers Q1-Q4, then write the plan (`docs/superpowers/plans/`) and build.
    whether the beam struggle / shot clashes / slash-FX locks in clash3d.js stay as they are; what happens to today's
    random-flash melee lock when two normals meet (keep, or route into B); ring timing in real ms (the mock-ups are
    ~3x slower); per-kit overrides (`kit.parry`) for the new numbers; Settings groups ("AI parries", "Clashes").
+
+## Phase parry for normals / specials (2026-12-06, third session)
+
+Daniel laid the normal (J) / special (K / L) parry out on the planning board (whiteboard artifact "parry planning
+board", map "Normal attacks (J) / Specials (K / L)") and asked for it built "so we can see how it plays and feels".
+It replaces the tiers A / B / C of the design doc for normals and specials. **Ultimates are untouched**: they keep
+`parry.js` (perfect / normal window); their redesign (v1-style clash, red critical circle on the attacker) is later.
+
+- `v3/js/parryphase.js` (new). Each tick (`fighter.js` updFighter -> `ppTick`) every fielded fighter scans its foes:
+  the next hit of their running normal / special (`hittime.js htNext`), their moving FX (`fxWorld`, speed from the
+  last tick, beams across you = contact now) and stand-in shots. **Signal icon** above the head (you and the AI):
+  yellow = an attack / FX within `ppFarM` (20 m), red = the hit under `ppRedMs` (1 s) away.
+- Press (right mouse / Ctrl+Space / pad LB; the held state is `PARRY_HELD`, input.js / pad.js):
+  yellow = **hold** (lasts while held), red = **timed** (armed until contact, 1.5 s max), no icon = short whiff
+  (pose + cooldown), an ultimate near = the old parry.
+- Results by what hit (`ppKind`: beam = FX prim beam, projectile = a shot / travelling FX, else ranged melee from
+  `ppMeleeM` 10 m, else melee):
+
+  | | TIMED | HOLD |
+  |---|---|---|
+  | projectile | reflect at its owner; target bar +20 % | deflect, random way; own bar +10 % once per string |
+  | beam | deflect (no weapon) / split (`k.melee`), the beam is cut at you (`inst.cap`); own bar +10 % | block: damage -60 %, no knockback; own +10 % |
+  | ranged melee | counter: attacker knocked back + staggered 0.5 s, `parry_counter`; target +20 % | block; own +10 % |
+  | melee | deflect + counter, attacker staggered `ppMeleeStagMs` 350 ms; target +20 % | block; own +10 % |
+
+  FX projectiles are ended and re-sent as stand-in shots (`ppSpawnShot`). A timed-parried beam stays off you while it
+  lasts; a timed-parried slash for 0.6 s (`pp.done`, so blades that stay out can strike again).
+- `parry_counter`: new optional action (rig_spec.json, RIG_SPEC.md, Rig Forge 3D, FX Studio 3D / glbody fallback
+  `attack_normal`, realkits `k.parryCounter`). None = the next normal attack.
+- AI: `aiHoldPct` 15 % when its icon turns yellow, `aiTimedPct` 8 % when red, once per threat (`kit.parry` overrides).
+- Settings group **Phase parry (normals / specials)**: on / off (off = the old parry for everything), icon on / size,
+  the distances / times, every bar %, block cut, both staggers, AI chances.
+- Picked by me (Daniel did not set these): block cut 60 %, AI 15 % / 8 %, melee deflect stagger 350 ms, counter
+  fallback = next normal attack, weapon holder = `k.melee`, own-bar fills once per threat.
+- **Measured headless (real kits)**: melee normals and shots are well under 1 s from start to hit, so the icon goes
+  straight to red (about 250 ms ahead in Hands-on, where the enemy wind-up holds; 10-180 ms AI vs AI). Yellow shows for
+  Puck's travelling beam special (about 1.4 s ahead) and slow / stationary FX within 20 m. So against fast attacks a
+  hold parry is only possible if already held from an earlier yellow. Raise / lower `ppRedMs` in Settings to try it.
+- Checked headless (Playwright + SwiftShader): player timed and hold against Sueko, Hooded Blades, Puck (beam special
+  forced), Thear copy; AI vs AI Puck / Pewpew / Sueko / Hooded Blades. Every result fired; no page errors.
