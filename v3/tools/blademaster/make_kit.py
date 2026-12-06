@@ -5,6 +5,7 @@ damage, in the colour of the weapon held. No 2D frames (the 2D game is frozen).
 
     python v3/tools/blademaster/make_kit.py      (after gen_blademaster.py)
 FX Studio 3D can edit the result; re-running this overwrites it.
+    python v3/tools/blademaster/make_kit.py --only ultimate   writes only the ultimate into the live files (keeps the rest)
 """
 import json
 import os
@@ -154,6 +155,59 @@ def ultimate(lens, meta, timing, AS, order):
              "uninterruptible_ms": int(round(lens[a] * 1000)), "chain_cancel_pct": 100,
              "trigger_dist": {"enabled": True, "min_m": 0, "max_m": tr.get("range_m", 14)},
              "swing3d": sw, "track3d": tr}
+    sw["copies"] = ult_copies(tr["phases"])
+
+
+# the ultimate's slash copies (Daniel 2026-12-06: "swing slashes + copies"): each beat gets its own copies on its own
+# frames (copy own_frames, fx3d.js), look only (ult3d.js lands the beats). Flash = two after-cuts crossing on the target
+# (an X opening a beat after the flash), knock-up = a layered echo up the rising cut, the four air passes = a storm of
+# three cuts crossing on the held target at new angles, dive = a bigger streak down the cut + mirrored motion lines.
+def ult_copies(phases):
+    fr = lambda i: (int(round(phases[i]["t0"] * 60)), int(round(phases[i]["t1"] * 60)))
+    base = {"on": True, "hits": "off", "glow": "same", "alpha_pct": -1, "depth_m": -1, "line_pct": -1, "color": "",
+            "x_m": 0, "y_m": 0, "z_m": 0, "size_pct": 100, "sx_pct": 100, "sy_pct": 100, "sz_pct": 100,
+            "width_pct": 100, "length_pct": 100, "yaw_deg": 0, "pitch_deg": 0, "roll_deg": 0, "delay_ms": 0,
+            "damage": 0, "knockback": 0, "own_frames": True}
+    cp = lambda f, **kw: dict(base, start_frame=f[0], end_frame=f[1], **kw)
+    flash, knock, passes, dive = fr(0), fr(1), (fr(2)[0], fr(len(phases) - 2)[1]), fr(len(phases) - 1)
+    return [
+        cp(flash, **{"from": "target", "z_m": -1, "size_pct": 130, "roll_deg": 40, "delay_ms": 60, "width_pct": 80, "length_pct": 130, "style": "streak"}),
+        cp(flash, **{"from": "target", "z_m": -1, "size_pct": 130, "roll_deg": -40, "delay_ms": 110, "width_pct": 80, "length_pct": 130, "style": "streak"}),
+        cp(knock, **{"from": "slash", "x_m": 0.3, "size_pct": 125, "delay_ms": 40, "alpha_pct": 70, "style": "layered"}),
+        cp(passes, **{"from": "target", "z_m": -1, "size_pct": 120, "roll_deg": 55, "yaw_deg": 30, "delay_ms": 45, "width_pct": 70, "style": "angular"}),
+        cp(passes, **{"from": "target", "z_m": -1, "size_pct": 145, "roll_deg": -55, "yaw_deg": -30, "delay_ms": 90, "width_pct": 70, "style": "strands"}),
+        cp(passes, **{"from": "target", "y_m": 0.4, "z_m": -1, "size_pct": 90, "roll_deg": 90, "delay_ms": 130, "width_pct": 60, "style": "smear"}),
+        cp(dive, **{"from": "slash", "size_pct": 160, "width_pct": 150, "length_pct": 140, "style": "streak"}),
+        cp(dive, **{"from": "fighter", "sx_pct": -100, "delay_ms": 30, "alpha_pct": 70, "style": "wake"}),
+    ]
+
+
+def merge_only(names):
+    """--only a,b: write just these actions' settings + timing into the LIVE fxkit / character.json (everything else,
+    e.g. Daniel's FX Studio 3D / Rig Forge 3D edits, is kept). Only the ultimate is supported for now."""
+    j, b = r.read_glb(os.path.join(D, "blademaster.glb"))
+    meta = j["scenes"][0]["extras"]["pb_body"]
+    lens = {an["name"]: max(float(r.acc_array(j, b, s["input"])[-1, 0]) for s in an["samplers"]) for an in j["animations"]}
+    timing, AS, order = {}, {}, []
+    for a in names:
+        if a != "ultimate":
+            raise SystemExit("--only: unsupported action " + a)
+        ultimate(lens, meta, timing, AS, order)
+    fp, cp_ = os.path.join(D, "blademaster.fxkit.json"), os.path.join(D, "character.json")
+    fx, ch = json.load(open(fp, encoding="utf-8")), json.load(open(cp_, encoding="utf-8"))
+    for a in names:
+        fx["timing"][a] = timing[a]
+        fx["action_settings"][a] = AS[a]
+        if a not in fx["action_order"]:
+            fx["action_order"].append(a)
+        ch["actions"][a] = {"trigger": "in_range", "duration_ms": round(timing[a]["frames"] * timing[a]["frame_ms"]),
+                            "frame_ms": timing[a]["frame_ms"], "frames": []}
+    for path, obj in ((fp, fx), (cp_, ch)):
+        nl = open(path, "rb").read().endswith(b"\n")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(obj, f, indent=1)
+            f.write("\n" if nl else "")
+    print("merged", names)
 
 
 def wave(start_frame):
@@ -182,4 +236,7 @@ def wave(start_frame):
 
 
 if __name__ == "__main__":
-    main()
+    if "--only" in sys.argv:
+        merge_only(sys.argv[sys.argv.index("--only") + 1].split(","))
+    else:
+        main()
