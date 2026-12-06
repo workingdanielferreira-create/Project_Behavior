@@ -32,6 +32,7 @@
 <script src="lib/three.min.js"></script>
 <script src="data/world.gen.js"></script> <!-- world settings (characters/world3d.json, World Studio 3D), packed by tools/build_kits.py -->
 <script src="js/world3d.js"></script>    <!-- the little planet: settings, globe bend, environment, destructibles (shared with World Studio 3D) -->
+<script src="js/impact3d.js"></script>   <!-- Impact FX: 10 anime ground impacts (shared with World Studio 3D + FX Studio 3D); adds its world settings sections -->
 <script src="js/actcam.js"></script>     <!-- action camera shots (FX Studio 3D "Camera shot") + the game's shot poses, shared with FX Studio 3D -->
 <script src="js/core.js"></script>       <!-- constants, maths helpers -->
 <script src="js/settings.js"></script>   <!-- saved settings -->
@@ -59,6 +60,7 @@
 <script src="js/arena.js"></script>      <!-- arena / environment -->
 <script src="js/planet.js"></script>     <!-- planet in the fight: globe roll, destructibles, gravity numbers -->
 <script src="js/fx.js"></script>         <!-- FX design: primitives (slash, ring, sparks, dust ...) -->
+<script src="js/impactlive.js"></script> <!-- Impact FX in the fight: world events + FX Studio 3D per-action ground impacts -->
 <script src="js/state.js"></script>      <!-- world state, timers -->
 <script src="js/keytween.js"></script>   <!-- key poses + eases -> the in-between frames (tweening) -->
 <script src="js/retarget.js"></script>   <!-- clip retargeting onto whatever humanoid body is loaded -->

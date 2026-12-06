@@ -18,7 +18,8 @@
 const World3D = (function () {
 
 /* ------------------------------------------------------------------ settings schema
-   field: [key, label, type, default, min, max, step, help]   type: bool | num | list (default = array, min = options) */
+   field: [key, label, type, default, min, max, step, help]   type: bool | num | list (default = array, min = options) | pick (one of min = [value, label] pairs)
+   js/impact3d.js (loaded right after this file) appends the Impact FX sections. */
 const LOOKS = ['meadow', 'dusk', 'moon', 'crystal', 'lava', 'ice', 'desert'];
 const SECTIONS = [
   {id: 'planet', title: 'Planet', help: 'The globe itself. Off = the flat walled arena exactly as before.', fields: [
@@ -178,7 +179,8 @@ function merge(src) {
     for (const f of s.fields) { const x = v[f[0]];
       if (f[2] === 'bool' && typeof x === 'boolean') o[s.id][f[0]] = x;
       else if (f[2] === 'num' && typeof x === 'number' && isFinite(x)) o[s.id][f[0]] = x;
-      else if (f[2] === 'list' && Array.isArray(x)) o[s.id][f[0]] = x.filter(k => f[4].includes(k)); } }
+      else if (f[2] === 'list' && Array.isArray(x)) o[s.id][f[0]] = x.filter(k => f[4].includes(k));
+      else if (f[2] === 'pick' && typeof x === 'string' && f[4].some(p => p[0] === x)) o[s.id][f[0]] = x; } }   // pick: one of [value, label] (Impact FX, js/impact3d.js)
   return o;
 }
 

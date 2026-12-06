@@ -75,6 +75,7 @@ Settings and teams are saved between sessions.
 | File | What it holds |
 |---|---|
 | `world3d.js` | **the little planet** (shared with World Studio 3D): settings schema + defaults, the globe bend (vertex shader), ground, sky, atmosphere, ground cover, landmarks, destructibles, debris, craters / trenches / scorch |
+| `impact3d.js` | **Impact FX** (shared with World Studio 3D + FX Studio 3D): 10 anime environmental impacts (settings schema + World Studio sections, closed-form pieces, instanced cel + ink pools); see "Impact FX" |
 | `core.js` | constants (arena size, tick, body size), world settings + planet flag (`WORLD_CFG`, `PLANET`, `MAPW` x `MAPH`), maths helpers |
 | `settings.js` | saved settings (control level, speed, camera, quality, teams) |
 | `kits.js` | stand-in kits (fallback when `data/kits.gen.js` is missing) |
@@ -82,6 +83,7 @@ Settings and teams are saved between sessions.
 | `renderer.js` | WebGL renderer, scene, toon / ink / additive materials, 2D→3D mapping (`V`, `VA`) |
 | `arena.js` | the flat arena (planet off): floor, sky dome, floating rocks, pillars, rim, stars (`arenaG`) |
 | `planet.js` | the planet in the fight: new world per fight, globe roll (anchor), collisions with pillars / scenery / landmarks, shots blocked, blasts, craters, trenches, gravity numbers `GRAV` |
+| `impactlive.js` | Impact FX in the fight: world events (splat, landing, heavy hit, K.O., FX impact, scenery break, knockback slide) + FX Studio 3D per-action ground impacts |
 | `fx.js` | **FX design**: primitives (slash, ring, dome, sparks, dust, star, crack, streak, moons, blades) |
 | `state.js` | world state, timers (`later`, `ms2t`) |
 | `glbody.js` | **.glb body**: parses `data/body.gen.js` once at boot, gives each fighter a skinned copy (toon + ink, kit colour), picks its clip from the fight state |
@@ -1476,6 +1478,46 @@ the game builds.
   Without the flag (an old window) or without the file, the game keeps the settings packed at start and looks again only
   every 15 s.
 - Title screen: the planet seen from orbit.
+
+## Impact FX: anime environmental impacts (Daniel 2026-12-06)
+
+Ten ground impacts in the 2.5D cel look (flat toon bands, ink outlines, smoke that pops away instead of fading, white-hot
+cores, impact-frame flashes, speed lines), each one fully set up by its own settings. Runtime `js/impact3d.js`, shared by
+the game (`js/impactlive.js`), World Studio 3D and FX Studio 3D.
+
+| FX | What it does |
+|---|---|
+| Directional dust blast | cel smoke clouds rolled out along the ground in a fan (away from the hit / all round / fixed angle or wind), billowing up, grit thrown low, speed lines |
+| Ground shockwave ring | light ring + dust wall racing out, 1-6 rings, pebbles hop as the front passes, can be pushed into an oval one way |
+| Sky eruption | something lands straight in: a geyser of dirt and rocks shoots up into the sky, plumes at the top, rocks rain back down round it, dust skirt, crater |
+| Upheaval crater | the ground pushed out: rings of rock slabs punch up, tilted outward and stacked on each other (up to 5 high), piled higher on one side, sink back after a while |
+| Glowing fissure cracks | branching cracks race out, glow from inside (lava / energy / fighter colour), vent light and steam, plates lift along them |
+| Explosion: fireball mushroom | white-hot flash, fire ball swells and rises, cools to smoke, stem + rolling cap, dust skirt, embers |
+| Explosion: implosion -> detonation | dust, rocks and light streaks sucked into a core, a beat, then it bursts (shell, ground ring, rocks) |
+| Explosion: shrapnel burst | shards fly out low and fast with smoke trails, skip / bounce along the ground, spark where they land |
+| Explosion: chain blast line | explosions walk out in a line on an uneven beat, each kicking dirt and leaving a small crater |
+| Explosion: energy dome | layered cel dome of light, ground ring, rim debris, sparkles, light pillar, scorch |
+
+- **Settings** (every FX): its own numbers (reach, height, count, timing, tilt, stack height ...), Direction (away from the
+  hit / all round / fixed angle or wind) + Angle (+ Spread where it fans), colours (this world's ground / dirt / ash / sand /
+  snow / soot; glow colours incl. the fighter's own), and Size / Amount / Playback speed / Lasts / **Chaos** (seeded
+  randomness: pieces bunch into lobes, timing goes uneven, never two alike; 0 = tidy).
+- **World Studio 3D**: section **Impact FX** (on / off, Size and Amount for all, wind direction / speed / gusts, most at once,
+  repeat cooldown) ticks which FX each world event fires and how big: ground splat, hard landing, heavy hit, K.O., FX
+  impact on the ground, scenery break, knockback slide (the last three on the planet only). Then one section per FX
+  (**Impact FX: ...**) with its settings. The view bar's **Click:** menu fires any FX where you click the planet (blown
+  away from the camera; **Again** re-rolls it at the same spot); Ground view shows it up close.
+- **FX Studio 3D**: section **Ground impact FX** (per action, `action_settings[a].impact3d`): add any FX, its moment (ms),
+  where (the target / the fighter / in front / half way, + ahead / side metres along the line fighter -> target), only if
+  the action hit (game only), and all the FX's own settings. The preview plays them on the flat floor at their moment
+  (scrubbable; each loop = a new roll, **New roll** = now); the timeline stretches to show them out.
+- **Game**: on the planet they sit on the flat sim plane and the globe bend wraps them round like everything else; heights
+  follow the terrain; craters / scorch marks go into the planet's ground damage (on the flat arena: FX only). Shake and
+  flash use the game's own. Per-action impacts play only if that action is still running at their moment.
+- **How it is built**: every piece is closed form in its age (ballistic + drag + wind, up to two bounces, landings on the
+  terrain worked out at spawn), so FX Studio 3D scrubs it and the game just adds time. Drawn through 12 shared
+  InstancedMesh pools (smoke, fire smoke, rocks, slabs, shards, glow, cores, rings, cracks, domes), each with an ink
+  shell, so a busy fight stays a handful of draw calls.
 
 ## Single-player camera (Daniel 2026-12-06)
 

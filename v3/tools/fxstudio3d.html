@@ -283,6 +283,13 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <p class="note" id="camNote"></p>
     </section>
 
+    <section id="secImp"><h2>Ground impact FX <small id="impOut"></small></h2>
+      <p class="note">Anime ground impacts this action sets off on the world: dust blasts, shockwave rings, sky eruptions, upheaval craters with stacked slabs, glowing fissures and five kinds of explosion. Each plays at its moment, at the target / the fighter / in front, blown along the line fighter → target. The same FX the world fires on splats, landings and K.O.s (World Studio 3D "Impact FX"). On the planet they also dig craters / scorch marks (game only; here the floor is flat).</p>
+      <div class="list" id="impList"></div>
+      <div class="btns"><select id="impAdd" aria-label="Add a ground impact FX"><option value="">+ Add impact FX…</option></select><button id="impDup" type="button">Duplicate</button><button id="impDel" type="button">Delete</button><button id="impRoll" type="button" title="Every play rolls new random pieces; this rolls again now">New roll</button></div>
+      <div id="impForm"></div>
+    </section>
+
     <section id="secFx"><h2>FX of this action <small id="fxCount"></small></h2>
       <div class="list" id="fxList"></div>
       <div class="btns">
@@ -363,6 +370,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/eblade3d.js"></script>   <!-- ethereal blade swarms (fx3d.js eb_*) -->
 <script src="../js/slashfx3d.js"></script>   <!-- weapon swing slash styles (fx3d.js swing3d.style) -->
 <script src="../js/fx3d.js"></script>
+<script src="../js/impact3d.js"></script>   <!-- Impact FX: the 10 anime ground impacts ("Ground impact FX" section; the game plays them via js/impactlive.js) -->
 <script src="../js/conds3d.js"></script>
 <script src="../js/moveicons.js"></script>   <!-- move icons (the game's character select): Icon picker -->
 <script src="../js/movedesc.js"></script>    <!-- move descriptions (the game's character select): Description placeholder -->   <!-- action trigger conditions (shared with the game's realkits.js) -->
@@ -1548,7 +1556,7 @@ function buildForms() {
   if (S.F) {
     form($('hopForm'), HOPF, hopCfg3(aset(S.act) && aset(S.act).hop), (p, v) => { const as = aset(S.act, true); as.hop = hopCfg3(as.hop); as.hop[p] = v; }, r => { if (r.s) buildForms(); });
   } else $('hopForm').innerHTML = '';
-  buildCam();
+  buildCam(); buildImp();
   if (!has) { $('secParts').hidden = true; if (S.runner) S.runner.o.solo = null; ['placeForm', 'toonForm', 'lookForm', 'motionForm', 'hitForm', 'params'].forEach(id => { $(id).innerHTML = '<p class="note">' + (S.F ? 'Pick or add an effect.' : '') + '</p>'; }); $('json').value = ''; buildBars(); return; }
   const v = fxView(e);
   form($('placeForm'), PLACE, v, writeFx, () => syncGizmo());
@@ -1656,7 +1664,7 @@ document.querySelectorAll('section > h2').forEach(h => { h.tabIndex = 0; h.oncli
 /* ---------------------------------------------------------------- timeline bars */
 /* timeline = the action's own length (the body's clip fills it), plus only as long as FX it spawned are still alive
    (Daniel 2026-11-24: no fixed 700 ms tail with the body snapped to idle; the body holds its last pose there) */
-function totalMs() { if (S.tailMs == null) measureTail(); return Math.max(actDur(S.act) + (S.tailMs || 0), camEndMs()); }
+function totalMs() { if (S.tailMs == null) { measureTail(); S.impEnd = impEndMs(); } return Math.max(actDur(S.act) + (S.tailMs || 0), camEndMs(), S.impEnd || 0); }
 function measureTail() {
   if (!S.runner || !S.fighter) return;
   const dur = actDur(S.act), k0 = S.k; let last = -1;
@@ -1751,11 +1759,12 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
     action: ms < dur ? {key: S.actKey, name: S.act, frames: t.frames, frameMs: t.fms} : null, moving: false, gone: false,
     frame: Math.min(t.frames - 1, Math.floor(ms / t.fms)), groundY: 0});
   if (k === 0 && !S.measuring) gcActionStart(feet, T, face);   // camera: the action (re)starts
+  impStepSim(k, feet, T, face);   // ground impact FX reaching their moment
   pbwFxHeld(B.model, S.runner.lanes, B);   // one of each blade: the held keyblade hides while its FX copy is out (as in V3)
 }
 function simTo(k) {
   if (!S.runner || !S.fighter) return;
-  if (S.simK < 0 || k < S.simK) { S.runner.reset(); fxRep = new WeakMap(); S.actKey = {}; S.simK = -1; S.hits = []; S.dmg = 0; S.fast = true; S.plan = null; }
+  if (S.simK < 0 || k < S.simK) { S.runner.reset(); impReset(); fxRep = new WeakMap(); S.actKey = {}; S.simK = -1; S.hits = []; S.dmg = 0; S.fast = true; S.plan = null; }
   S.fast = k - S.simK > 2;
   while (S.simK < k) { S.simK++; S.k = S.simK; stepSim(S.simK, S.fast && S.simK < k); }
   S.fast = false; S.k = k;
@@ -1933,6 +1942,63 @@ function drawNums() {
   $('over').querySelectorAll('.num').forEach((n, i) => { const age = (now - +n.dataset.t0) / 1000; if (age > 0.9 || !head) { n.remove(); return; }
     const s = toScreen(head); n.style.left = (s[0] + (i % 3 - 1) * 18) + 'px'; n.style.top = (s[1] - age * 50) + 'px'; n.style.opacity = String(1 - age / 0.9); });
 }
+
+/* ---------------------------------------------------------------- ground impact FX (Daniel 2026-12-06)
+   action_settings[a].impact3d = [{kind, on, at_ms, at, ahead_m, side_m, on_hit, set: {the FX's own settings}}] (js/impact3d.js;
+   the game: js/impactlive.js imp3Start). Preview: one Impact3D.System on the stage, spawned as the timeline passes each
+   entry's moment (same seed for the whole play, so scrubbing shows the same pieces), drawn at the playhead's time. */
+const IMP = {sys: null, sel: 0, seed: (Math.random() * 1e9) | 0, done: new Set()};
+const impRaw = () => { const as = S.F && aset(S.act); return as && Array.isArray(as.impact3d) ? as.impact3d : []; };
+function impSys() { if (IMP.sys) return IMP.sys;
+  IMP.sys = new Impact3D.System(scene, {pal: () => ({dust: 0xb7b2c8, dark: 0x5c5870, rock: 0x6e6a80}),
+    onShake: k => { if (GC.on && GC.feel) GC.shake = Math.max(GC.shake, k * .6); },
+    onFlash: k => { const o = $('over'); o.style.transition = 'none'; o.style.background = 'rgba(255,255,255,' + Math.min(.7, k) + ')'; requestAnimationFrame(() => { o.style.transition = 'background .25s'; o.style.background = 'transparent'; }); }});
+  return IMP.sys; }
+function impReset() { if (IMP.sys) IMP.sys.clear(); IMP.done.clear(); }
+// stepSim: tick k, fighter feet F, target feet T
+function impStepSim(k, F, T, face) {
+  if (S.measuring) return; const ms = k * TICK, L = impRaw();
+  L.forEach((raw, i) => { const e = Impact3D.entry(raw); if (!e || !e.on || IMP.done.has(i) || ms < e.at_ms) return; IMP.done.add(i);
+    const sys = impSys(); let ax = T.x - F.x, az = T.z - F.z, d = Math.hypot(ax, az); if (d < 1e-3) { ax = Math.sin(face); az = Math.cos(face); d = 1; } ax /= d; az /= d;
+    let x = F.x, z = F.z; if (e.at === 'target') { x = T.x; z = T.z; } else if (e.at === 'mid') { x = (F.x + T.x) / 2; z = (F.z + T.z) / 2; } else if (e.at === 'front') { x += ax * .9; z += az * .9; }
+    x += ax * e.ahead_m - az * e.side_m; z += az * e.ahead_m + ax * e.side_m;
+    sys.spawn(e.kind, e.set, {x, y: 0, z}, {x: ax, z: az}, {seed: IMP.seed + i * 7919, t0: e.at_ms / 1000, col: new THREE.Color(((S.CH && S.CH.palette) || {}).body || '#8aa6ff').getHex()}); }); }
+function impDraw() { if (!IMP.sys) return; IMP.sys.mute = !S.playing; IMP.sys.setTime(S.k * TICK / 1000); }
+// how long the impacts run past the action (the timeline stretches to show them)
+function impEndMs() { let end = 0; for (const raw of impRaw()) { const e = Impact3D.entry(raw); if (!e || !e.on) continue;
+  const t = new Impact3D.System(new THREE.Group()); const x = t.spawn(e.kind, e.set, {x: 0, y: 0, z: 0}, {x: 1, z: 0}, {seed: 1, quiet: true}); if (x) end = Math.max(end, e.at_ms + x.dur / x.sp * 1000); t.dispose(); }
+  return Math.min(end, actDur(S.act) + 12000); }
+const KOPTS = Impact3D.KINDS.map(k => [k.id, k.title]);
+function impSpec(kind) { const K = Impact3D.KIND[kind];
+  return [{l: 'On', p: 'on', t: 'chk'}, {l: 'FX', p: 'kind', t: 'sel', o: KOPTS, s: true, h: 'Changing it starts the new FX from its defaults'},
+    {l: 'At (ms)', p: 'at_ms', t: 'num', step: 10, min: 0, h: 'From the action start (frame ' + timing(S.act).fms + ' ms each)'},
+    {l: 'Where', p: 'at', t: 'sel', o: Impact3D.ATS}, {l: 'Ahead (m)', p: 'ahead_m', t: 'rng', min: -10, max: 25, step: 0.1, h: 'Along the line fighter → target (a fighter is 1.8 m)'},
+    {l: 'Side (m)', p: 'side_m', t: 'rng', min: -12, max: 12, step: 0.1, h: '+ = right of that line'},
+    {l: 'Only if the action hit', p: 'on_hit', t: 'chk', h: 'Game only: skipped when the action has not landed a hit by then'},
+    {l: K.title, t: 'h'}].concat(K.fields.map(f => { const [k, l, type, d, mn, mx, st, h] = f;
+      return type === 'bool' ? {l, p: 'set.' + k, t: 'chk', h} : type === 'pick' ? {l, p: 'set.' + k, t: 'sel', o: mn, h} : {l, p: 'set.' + k, t: 'rng', min: mn, max: mx, step: st, h}; })); }
+function buildImp() {
+  const box = $('impList'); box.innerHTML = ''; $('impForm').innerHTML = '';
+  if (!S.F) { $('impOut').textContent = ''; return; } const L = impRaw(); IMP.sel = Math.min(IMP.sel, L.length - 1);
+  L.forEach((raw, i) => { const e = Impact3D.entry(raw) || {kind: raw.kind, at_ms: 0, on: false}; const d = document.createElement('div'); d.className = 'it' + (i === IMP.sel ? ' sel' : ''); d.tabIndex = 0;
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = raw.on !== false; cb.title = 'On / off';
+    cb.onclick = ev => { ev.stopPropagation(); pushUndo(); raw.on = cb.checked; changed(true); }; d.appendChild(cb);
+    const sp = document.createElement('span'); sp.textContent = (Impact3D.KIND[e.kind] || {title: e.kind}).title; d.appendChild(sp);
+    const m = document.createElement('span'); m.className = 'm'; m.textContent = e.at_ms + ' ms · ' + e.at; d.appendChild(m);
+    d.onclick = () => { IMP.sel = i; buildImp(); }; d.onkeydown = ev => { if (ev.key === 'Enter') d.onclick(); }; box.appendChild(d); });
+  $('impOut').textContent = L.length ? L.length + ' impact' + (L.length > 1 ? 's' : '') : '';
+  const raw = L[IMP.sel]; if (!raw) return; const view = Impact3D.entry(raw); if (!view) return;
+  form($('impForm'), impSpec(view.kind), view, (p, v) => { if (p === 'kind') { raw.kind = v; raw.set = Impact3D.defaults(v); return; }
+    if (p.startsWith('set.')) { raw.set = Object.assign(Impact3D.cfg(raw.kind, raw.set), raw.set || {}); } setP(raw, p, v); }, r => { if (r.s) buildImp(); });
+}
+KOPTS.forEach(([v, l]) => $('impAdd').insertAdjacentHTML('beforeend', '<option value="' + v + '">' + esc(l) + '</option>'));
+$('impAdd').onchange = function () { const kind = this.value; this.value = ''; if (!kind || !S.F) return; pushUndo(); const as = aset(S.act, true); as.impact3d = Array.isArray(as.impact3d) ? as.impact3d : [];
+  const hit = (S.hits && S.hits[0]) ? S.hits[0].k * TICK : Math.round(actDur(S.act) * .5);
+  as.impact3d.push({kind, on: true, at_ms: Math.round(hit / 10) * 10, at: 'target', ahead_m: 0, side_m: 0, set: Impact3D.defaults(kind)}); IMP.sel = as.impact3d.length - 1; changed(true);
+  status(Impact3D.KIND[kind].title + ' added at ' + as.impact3d[IMP.sel].at_ms + ' ms (the first hit of the last play, else half way). Press Play.'); };
+$('impDup').onclick = () => { const L = impRaw(), r = L[IMP.sel]; if (!r) return; pushUndo(); L.splice(IMP.sel + 1, 0, JSON.parse(JSON.stringify(r))); IMP.sel++; changed(true); };
+$('impDel').onclick = () => { const L = impRaw(); if (!L[IMP.sel]) return; pushUndo(); L.splice(IMP.sel, 1); if (!L.length) delete aset(S.act).impact3d; IMP.sel = Math.max(0, IMP.sel - 1); changed(true); };
+$('impRoll').onclick = () => { IMP.seed = (Math.random() * 1e9) | 0; S.simK = -1; };
 
 /* ---------------------------------------------------------------- camera shot + game camera preview (Daniel 2026-11-28)
    action_settings[a].cam3d = the action's camera shot (js/actcam.js: data, pose; the game plays it in camera.js). The
@@ -2126,7 +2192,7 @@ function frame(now) {
     if (S.runner && S.fighter) {
       const end = Math.ceil(totalMs() / TICK);
       if (S.playing) { S.acc += dt * 1000 * (+$('speed').value || 1) * gcSlow(); let n = 0; while (S.acc >= TICK && n < 6) { S.acc -= TICK; n++;
-          if (S.k >= end) { if ($('loop').checked) { S.simK = -1; simTo(0); } else { setPlaying(false); break; } } else simTo(S.k + 1); } }
+          if (S.k >= end) { if ($('loop').checked) { S.simK = -1; IMP.seed = (Math.random() * 1e9) | 0; simTo(0); }   /* each loop = a new roll of the impact FX */ else { setPlaying(false); break; } } else simTo(S.k + 1); } }
       else if (S.simK !== S.k || S.simK < 0) simTo(S.k);
       $('scrub').value = S.k;
       const t = timing(S.act), ms = S.k * TICK, dur = actDur(S.act);
@@ -2136,7 +2202,7 @@ function frame(now) {
       if (S.flash > 0) { S.flash -= dt; S.dummy.mat.color.setHex(0xff5a6a); } else S.dummy.mat.color.setHex(0x6a7088);
       gcStep(dt);   // the game camera (when on) / the shot's frustum (when off)
       S.runner.draw(cam, renderer.domElement.height, {});
-      drawPlanes(); drawPath(); drawAnchors(); drawNums();
+      impDraw(); drawPlanes(); drawPath(); drawAnchors(); drawNums();
       if ($('gizmo').value && !tc.dragging) syncGizmo();
       $('hud').innerHTML = '<b>' + esc(S.name) + '</b> · ' + esc(S.act) + '<br>live FX ' + S.runner.liveCount() + ' · hits on dummy ' + S.hits.length + ' · damage ' + (Math.round(S.dmg * 10) / 10);
       $('hitOut').textContent = S.hits.length ? S.hits.length + ' hit' + (S.hits.length > 1 ? 's' : '') + ', ' + Math.round(S.dmg * 10) / 10 + ' damage this play (' + [...new Set(S.hits.map(h => h.name))].slice(0, 4).join(', ') + ')' : 'No hit yet this play. Move the dummy or the FX start spot if it should be hit.';
