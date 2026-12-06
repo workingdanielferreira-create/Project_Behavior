@@ -3,8 +3,8 @@
    the best shot of each effect"). Shared by the game (camera.js) and FX Studio 3D (its Game camera preview).
 
    DATA: characters/<name>/<name>.fxkit.json action_settings[action].cam3d (ACTCAM.DEFAULTS). Edited in FX Studio 3D,
-   section "Camera shot". His picks: a framing preset + a few sliders (no keys); plays for the fighter the camera follows
-   AND the opponent, in every camera mode; a per-shot priority against the game's own shots; extras slow-mo, shake +
+   section "Camera shot". His picks: a framing preset + a few sliders (no keys); plays for your fighter only (the
+   single-player camera, 2026-12-06; it used to play for the opponent too, in every camera mode); a per-shot priority against the game's own shots; extras slow-mo, shake +
    crash zoom, letterbox bars.
 
    POSE (ACTCAM.pose): everything is measured from the LINE fighter -> target (flat, m). The camera sits round a pivot
@@ -14,9 +14,8 @@
    (deg/s), pushes in (% of the distance, negative pulls out), rises (m) and zooms to an end fov. Flip mirrors the
    angle + side (always / random each use). Lock line = the line is taken once at the start (else it follows both).
 
-   Also here, moved out of camera.js / cinecam.js unchanged so the studio previews the same shots:
-   ACTCAM.gameShot (over the shoulder / reverse / side / low / wide), ACTCAM.cinePose (the Cinematic director's base
-   shots) and ACTCAM.evPose (Cinematic event shots: ultimate / launch / K.O.). */
+   Also here: ACTCAM.soloFrame / pitchK / SOLO = the single-player camera's framing (camera.js uses it; FX Studio 3D's
+   Game camera preview runs the same code). The old modes' shots are archived (archive/camera_modes_2026-12-06). */
 (function () {
 const V = THREE.Vector3;
 const DEFAULTS = {enabled: false, shot: 'shoulder',
@@ -79,42 +78,25 @@ function moments(c, ms0, ms1) { const o = [], hit = t => ms0 < t && t <= ms1;
   if (c.crash_pct > 0 && hit(c.crash_at_ms)) o.push('crash');
   return o; }
 
-/* ---- the game's own shots (moved here unchanged so FX Studio 3D previews them) ---- */
-// camera.js camShot: over the shoulder / reverse / side / low / wide. pa / pb = the two fighters at 1.2 m, sep = their distance,
-// ax = optional steadied flat heading {x, z} of pa -> pb (camera.js steadyAxis, Daniel 2026-12-04) used in place of the raw one
-function gameShot(mode, pa, pb, sep, ax) { const dir = new V().subVectors(pb, pa); dir.y *= .35;
-  if (ax) { const h = Math.max(1e-3, Math.hypot(pb.x - pa.x, pb.z - pa.z)); dir.set(ax.x * h, dir.y, ax.z * h); }
-  if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize(); const right = new V(-dir.z, 0, dir.x).normalize();
-  if (mode === 'shoulder' || mode === 'reverse') { const A = mode === 'shoulder' ? pa : pb, B = mode === 'shoulder' ? pb : pa, dd = mode === 'shoulder' ? dir : dir.clone().negate(); const r2 = mode === 'shoulder' ? right : right.clone().negate();
-    const back = 3.6 + sep * .24; const t = A.clone().addScaledVector(dd, -back).addScaledVector(r2, 1.25 + sep * .05); t.y = A.y + .9 + sep * .1; return [t, A.clone().lerp(B, .6).add(new V(0, .35, 0))]; }
-  if (mode === 'side') { const m = pa.clone().lerp(pb, .5); const t = m.clone().addScaledVector(right, 5.5 + sep * .75); t.y = m.y + 1.2 + sep * .12; return [t, m]; }
-  if (mode === 'low') { const t = pa.clone().addScaledVector(dir, -2.6).addScaledVector(right, 1.9); t.y = Math.max(.35, pa.y - 1.3); return [t, pb.clone().add(new V(0, .8, 0))]; }
-  const m = pa.clone().lerp(pb, .5); const t = m.clone().add(new V(0, 13 + sep * .35, 19 + sep * .4)); return [t, m]; }
-// cinecam.js cinePose: S = the shot (cineShot), ctx = {pa, pb, mid, dir, right, sep}, side = the 180-degree-rule side; writes W {p, l, fov, roll}
-function cinePose(S, ctx, age, side, W) { const {pa, pb, mid, dir, right, sep} = ctx, up = new V(0, 1, 0); let p, l, fov = 50;
-  const k = S.kind;
-  if (k === 'two') { const d = (4.2 + sep * .55) * S.dk; p = mid.clone().addScaledVector(right, side * d * .87).addScaledVector(dir, -S.fb * d * .42); p.y = mid.y + 1.1 + sep * .08 * S.hk; l = mid.clone().addScaledVector(up, .75); fov = 50; }
-  else if (k === 'ots') { const A = S.subj ? pb : pa, B = S.subj ? pa : pb, dd = B.clone().sub(A); dd.y = 0; if (dd.lengthSq() < 1e-4) dd.copy(dir); dd.normalize();
-    const back = 3.2 + sep * .22; p = A.clone().addScaledVector(dd, -back).addScaledVector(right, side * (1.25 + sep * .05)); p.y = A.y + .9 + sep * .08; l = A.clone().lerp(B, .62).addScaledVector(up, .3); fov = 46; }
-  else if (k === 'low') { p = mid.clone().addScaledVector(right, side * (3.2 + sep * .42) * S.dk).addScaledVector(dir, -S.fb * 1.6); p.y = Math.max(.75, Math.min(pa.y, pb.y) - .45); l = mid.clone().addScaledVector(up, 1.25); fov = 60; }   // low, but above crater lips
-  else if (k === 'high') { p = mid.clone().addScaledVector(right, side * (5 + sep * .4)).addScaledVector(dir, -S.fb * 3); p.y = mid.y + (7 + sep * .35) * S.hk; l = mid.clone(); fov = 52; }
-  else if (k === 'orbit') { const th = S.th0 + S.orbitW * age, c = Math.cos(th), s = Math.sin(th), r = (5 + sep * .55) * S.dk;
-    const off = new V(right.x * c - right.z * s, 0, right.x * s + right.z * c).multiplyScalar(side * r); p = mid.clone().add(off); p.y = mid.y + 1.4 + sep * .1; l = mid.clone().addScaledVector(up, .7); fov = 50; }
-  else if (k === 'tele') { const d = (16 + sep * 1.1) * S.dk; p = mid.clone().addScaledVector(right, side * d).addScaledVector(dir, -S.fb * d * .25); p.y = mid.y + 2.2 * S.hk; l = mid.clone().addScaledVector(up, .7);
-    fov = Math.max(14, Math.min(40, 2 * Math.atan((sep * .62 + 2.4) / d) * 180 / Math.PI)); }
-  else { p = mid.clone().addScaledVector(right, side * (9 + sep * .5)).addScaledVector(dir, -S.fb * (6 + sep * .3)); p.y = mid.y + 8 + sep * .3; l = mid.clone(); fov = 54; }   // wide
-  // the shot's own drift: dolly in / out, truck round the look point
-  const dl = Math.max(.6, 1 - S.dolly * age), tr = S.truck * age, dx = p.x - l.x, dz = p.z - l.z, c = Math.cos(tr), s = Math.sin(tr);
-  p.set(l.x + (dx * c - dz * s) * dl, l.y + (p.y - l.y) * dl, l.z + (dx * s + dz * c) * dl);
-  W.p.copy(p); W.l.copy(l); W.fov = fov; W.roll = S.roll; }
-// cinecam.js cineEvPose (fighter shots): kind ult / launch / ko; P = that fighter's feet, fd = its facing (unit flat),
-// u = 0..1 through the shot, th0 = the K.O. orbit's start angle, dutch = settings.cineDutch (deg)
-function evPose(kind, P, fd, ctx, age, u, side, th0, dutch, W) { const up = new V(0, 1, 0);
-  if (kind === 'ult') { const pr = new V(-fd.z, 0, fd.x); const d = 2.9 * (1 - .2 * u);
-    W.p.copy(P).addScaledVector(fd, d).addScaledVector(pr, side * 1.4); W.p.y = P.y + .75; W.l.copy(P).addScaledVector(up, 1.45).addScaledVector(fd, .2); W.fov = 52; W.roll = side * dutch * .8 * Math.PI / 180; }
-  else if (kind === 'launch') { const o = ctx.pa.distanceToSquared(P) < ctx.pb.distanceToSquared(P) ? ctx.pb : ctx.pa; const ln = P.clone().sub(o); ln.y = 0; if (ln.lengthSq() < 1e-4) ln.copy(ctx.dir); ln.normalize();
-    const pr = new V(-ln.z, 0, ln.x); W.p.copy(P).addScaledVector(pr, side * (6.5 + P.y * .4)).addScaledVector(ln, -2); W.p.y = Math.max(.6, P.y * .45 + .8); W.l.copy(P).addScaledVector(up, 1); W.fov = 54; W.roll = 0; }
-  else { const th = th0 + .35 * age, r = 4.2; W.p.set(P.x + Math.cos(th) * r, P.y + .9, P.z + Math.sin(th) * r); W.l.copy(P).addScaledVector(up, .6); W.fov = 48; W.roll = side * dutch * .5 * Math.PI / 180; } }
+/* ---- the single-player camera's framing (camera.js; Daniel 2026-12-06), shared so FX Studio 3D previews the same shot ----
+   The old modes' shots (gameShot / cinePose / evPose) are archived in archive/camera_modes_2026-12-06/actcam_mode_shots.js.txt */
+const DEG = Math.PI / 180, SOLO = {pmin: -25 * DEG, pmax: 60 * DEG, p0: 12 * DEG};   // pitch limits + rest pitch (rad, + = looking down)
+// pitch -> [distance factor, extra fov] (distance + fov follow the pitch together)
+function pitchK(p) { if (p < SOLO.p0) { const u = (SOLO.p0 - p) / (SOLO.p0 - SOLO.pmin); return [1 - .45 * u, 10 * u]; } const u = (p - SOLO.p0) / (SOLO.pmax - SOLO.p0); return [1 + .35 * u, 0]; }
+// o = {look (Vector3, your fighter's damped focus point; leaned in place), h (heading: forward = (cos h, sin h) on scene x / z),
+//   p (pitch), W (battle weight 0..1), sep (m to the opponent), foe (Vector3 at 1.1 m or null), ko ({at, u} or null),
+//   floorY (your feet), set ({camDist, camBattlePct, camShoulderM, camFov})}. Returns {p, l, fov} (camera spot, look point, fov)
+function soloFrame(o) { const {look, h, p, W, sep, foe, ko, set} = o, fwd = {x: Math.cos(h), z: Math.sin(h)}, right = {x: -fwd.z, z: fwd.x};
+  const [dk, fovUp] = pitchK(p), base = Math.max(1.5, set.camDist) * dk;
+  const dist = base * (1 + Math.max(0, set.camBattlePct) / 100 * W) + W * Math.min(sep, 25) * .18;
+  if (foe && W > 0) { const lim = .45 * dist; let ox = foe.x - look.x, oy = (foe.y - look.y) * .6, oz = foe.z - look.z; const l = Math.hypot(ox, oy, oz), b = .3 * W;
+    if (l * b > lim) { const k = lim / (l * b); ox *= k; oy *= k; oz *= k; } look.x += ox * b; look.y += oy * b; look.z += oz * b; }
+  if (ko) look.lerp(ko.at, ko.u);
+  const sh = Math.max(0, set.camShoulderM) * (1 - .35 * W);
+  const t = new V(look.x - fwd.x * Math.cos(p) * dist + right.x * sh, look.y + Math.sin(p) * dist, look.z - fwd.z * Math.cos(p) * dist + right.z * sh);
+  look.x += right.x * sh * .6; look.z += right.z * sh * .6;
+  if (t.y < o.floorY + .4) t.y = o.floorY + .4;
+  return {p: t, l: look, fov: Math.max(40, Math.min(100, set.camFov || 56)) + fovUp + W * 2}; }
 
-window.ACTCAM = {DEFAULTS, PRESETS, PRIO, cfg, view, pose, lineOf, lenOf, moments, ease, gameShot, cinePose, evPose};
+window.ACTCAM = {DEFAULTS, PRESETS, PRIO, cfg, view, pose, lineOf, lenOf, moments, ease, SOLO, pitchK, soloFrame};
 })();

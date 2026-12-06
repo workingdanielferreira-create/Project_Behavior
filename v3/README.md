@@ -113,7 +113,7 @@ Settings and teams are saved between sessions.
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |
 | `input.js` | keyboard commands |
 | `camera.js` | **the single-player camera** (Daniel 2026-12-06): your orbit (mouse + right stick), the assist (behind your movement exploring, opponent kept in view in a fight, lock-on), distance / fov by pitch, jump dead zone, punch-in + smooth shake, **action camera shots** for your fighter (plays `cam3d`), off-screen arrows. The old modes are archived in `archive/camera_modes_2026-12-06/` |
-| `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the game's shot poses (`gameShot`, `cinePose`, `evPose`) so the studio previews the same shots. `gameShot` / `cinePose` / `evPose` now serve only FX Studio 3D's Game camera preview (the game no longer runs those shots) |
+| `actcam.js` | **action camera shots** (data + pose, shared with FX Studio 3D) + the single-player camera's framing (`soloFrame`, `pitchK`, `SOLO` pitch limits), run by `camera.js` and FX Studio 3D's Game camera preview. The old modes' `gameShot` / `cinePose` / `evPose` are archived (`archive/camera_modes_2026-12-06/actcam_mode_shots.js.txt`) |
 | `sightlines.js` | **clear sight lines** (move round obstacles, dither fade, X-ray), split out of the archived `cinecam.js` |
 | `anim.js` | **animations**: pose, swing, lean, legs, recoil, flashes, shadows |
 | `groundcheck.js` | ground check maths (feet vs the ground, 4 states), shared with Rig Forge 3D + FX Studio 3D |
@@ -1544,7 +1544,7 @@ glide back blend into and out of it.
 
 > **2026-12-06 (single-player camera):** shots play only for YOUR fighter's moves (the opponent's never take the camera),
 > only lock-on outranks a `low` shot, and a shot is skipped only if your fighter would be off the screen. FX Studio 3D's
-> Game camera preview still shows the archived modes underneath.
+> Game camera preview runs the single-player camera underneath (same framing code, `ACTCAM.soloFrame`).
 
 "Set how the camera will behave when the action is used so that it plays out to the best shot of each effect." Each action
 can carry its own camera shot, `action_settings[a].cam3d` in `<name>.fxkit.json`, made in FX Studio 3D section
@@ -1571,14 +1571,16 @@ can carry its own camera shot, `action_settings[a].cam3d` in `<name>.fxkit.json`
 - **Extras** (times in ms from the action's start, on the sim clock): **Slow-mo** (game speed %, for **Slow-mo for** ms of
   screen time), **Shake** (1 = a K.O.'s), **Crash zoom** (fov narrower by %, eases back), **Letterbox bars** while it plays.
 - The authored spot is played as set: sight lines don't move it (what blocks still dithers out and the X-ray still shows).
-- **FX Studio 3D:** stage button **Game camera** = the preview through the game's camera: the mode underneath (Over the
-  shoulder / Dynamic / Wide / Cinematic, the game's own pose code), **Action shot** (this shot over it, with its slow-mo
-  slowing the playback, shake, crash zoom, letterbox) and **Hit feel** (shake + punch-in on hits; Cinematic: crash zoom on
-  heavy hits and the ultimate's hero shot). Off = the free orbit, back where it was, with the shot's camera drawn as a
-  frustum. **Take from view** fills angle / distance / height / look height / zoom from the free view at the current
-  frame (side 0, flip off). **Watch it** turns the Game camera on and plays. The timeline grows to show the hold + glide
-  out. Not previewed (flat floor, the dummy never flies or falls): the planet, the knockback tracking / sky / K.O. /
-  destruction shots, sight lines, the Cinematic lead room, priority; the Cinematic director is taken as calm.
+- **FX Studio 3D:** stage button **Game camera** = the preview through the game's single-player camera (2026-12-06):
+  behind the fighter, pulled back for the fight, the look leaning toward the dummy, the comfort-zone turn and the focus
+  damping, with the game's Settings defaults (framing = `ACTCAM.soloFrame`, the same code `camera.js` runs; the orbit,
+  assist and damping are ported into the studio's `gcOrbit`). **Drag** on the stage turns it like the game's mouse
+  (the assist takes over again after 1.2 s); **double-click** or **Behind** = the game's C. **Action shot** (this shot
+  over it, with its slow-mo slowing the playback, shake, crash zoom, letterbox) and **Hit feel** (the smooth shake +
+  punch-in on hits). Off = the free orbit, back where it was, with the shot's camera drawn as a frustum. **Take from
+  view** fills angle / distance / height / look height / zoom from the free view at the current frame (side 0, flip off).
+  **Watch it** turns the Game camera on and plays. The timeline grows to show the hold + glide out. Not previewed (flat
+  floor): the planet, lock-on, the K.O. lean, sight lines, the off-screen arrows, priority, your own changed Settings.
 
 ## Sky shot (Daniel 2026-11-28)
 
