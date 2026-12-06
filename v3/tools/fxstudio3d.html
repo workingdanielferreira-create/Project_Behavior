@@ -56,6 +56,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .timeline { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .tl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tl-row .grow { flex: 1; min-width: 120px; }
+.gnd { height: 12px; min-width: 60px; border-radius: 3px; background: var(--bg); border: 1px solid var(--line); cursor: pointer; }
+#gndOut { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 #frameOut { font-family: var(--mono); font-size: 12px; color: var(--muted); min-width: 190px; }
 .bars { position: relative; border: 1px solid var(--line); border-radius: 6px; min-height: 22px; }
 .bars .b { position: absolute; height: 16px; border-radius: 4px; background: var(--accent-soft); border: 1px solid var(--accent);
@@ -176,6 +178,11 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
         <span id="frameOut">—</span>
         <label class="note"><input id="loop" type="checkbox" checked> loop</label>
         <select id="speed" aria-label="Speed"><option value="1">100%</option><option value="0.5">50%</option><option value="0.25">25%</option><option value="0.1">10%</option></select>
+      </div>
+      <div class="tl-row" title="Ground check: every tick of this action, the lowest point of the feet against the floor. Green = on the ground, blue = in the air where that is allowed (its movement lifts it, flight, jump / fall / air actions), red = standing on nothing (floating in a grounded action), amber = sunk into the floor. Click to go there.">
+        <span class="note">Ground</span>
+        <canvas id="gndStrip" class="grow gnd" aria-label="Ground contact per tick (click to go there)"></canvas>
+        <output id="gndOut">—</output>
       </div>
       <div class="bars" id="bars"></div>
     </div>
@@ -335,6 +342,8 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/retarget.js"></script>
+<script src="../js/fxsafe.js"></script>   <!-- safe saves: merge with the file on disk + _backups (shared with Rig Forge 3D) -->
+<script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with Rig Forge 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
 <!-- FX Studio's own 2D FX runtime, loaded unchanged (as in the game) -->
 <script src="../../tools/fx/studio/fxkit.js"></script>
@@ -352,6 +361,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../../tools/fx/studio/hyperfx.js"></script>   <!-- punching FX + impact FX (V3, Daniel 2026-11-26) -->
 <script src="../js/actcam.js"></script>   <!-- action camera shots + the game camera's shot poses (shared with the game's camera.js) -->
 <script src="../js/eblade3d.js"></script>   <!-- ethereal blade swarms (fx3d.js eb_*) -->
+<script src="../js/slashfx3d.js"></script>   <!-- weapon swing slash styles (fx3d.js swing3d.style) -->
 <script src="../js/fx3d.js"></script>
 <script src="../js/conds3d.js"></script>
 <script src="../js/moveicons.js"></script>   <!-- move icons (the game's character select): Icon picker -->
@@ -414,7 +424,7 @@ function clipOnlyActs(F, own) {
   return out;
 }
 const GLB_DROP = /^(idle|run|walk|sprint|attack_normal(_\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|switch_in|switch_out|defend|parry)$/;
-const GLB_FALLBACK = {idle_ultimate: 'idle', defend_reflect: 'defend', defend_recovery: 'stagger', parry: 'defend', switch_in: 'dash', switch_out: 'dodge_back', chain_attack: 'switch_in',
+const GLB_FALLBACK = {idle_ultimate: 'idle', defend_reflect: 'defend', defend_recovery: 'stagger', parry: 'defend', parry_counter: 'attack_normal', switch_in: 'dash', switch_out: 'dodge_back', chain_attack: 'switch_in',
   transform: 'ultimate', dodge_back: 'dodge', dodge_left: 'dodge', dodge_right: 'dodge', walk: 'run', sprint: 'run', dash: 'dodge', jump: 'idle', air: 'idle',
   air_move: 'air', fall: 'air', land: 'idle', hit_heavy: 'hit_light', hit_air: 'hit_heavy', stagger: 'hit_heavy', knockdown: 'hit_heavy', getup: 'idle',
   run_back: 'run', run_left: 'run', run_right: 'run', run_stop: 'idle', jump_start: 'jump', jump_air: 'fall', jump_land: 'land',
@@ -434,6 +444,10 @@ async function makeBody(ownGltf, col, melee, weapons) {
   const root = new THREE.Group(); const model = sceneB; root.add(model); scene.add(root);
   model.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(model); const h = Math.max(0.5, box.max.y - box.min.y);
   model.scale.setScalar(1.8 / h);
+  // Rig Forge 3D "Model placement" (size / height / facing): was shown only in Rig Forge 3D, so a body set lower there
+  // stood in the air here and in the game (Daniel 2026-12-05). Placed the same way now (glbody.js glbBuild does too).
+  const pl = ownGltf && ownGltf.scene.userData && ownGltf.scene.userData.pb_rig3d && ownGltf.scene.userData.pb_rig3d.placement;
+  if (pl) { model.scale.multiplyScalar(+pl.scale || 1); model.position.y = +pl.height || 0; model.rotation.y = (+pl.yaw || 0) * Math.PI / 180; }
   const mat = new THREE.MeshToonMaterial({color: col, gradientMap: grad, skinning: true});
   const blade = new THREE.MeshToonMaterial({color: 0xe8f4ff, gradientMap: grad, skinning: true, emissive: new THREE.Color(0x223044)});
   const inkM = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide, skinning: true});
@@ -457,13 +471,35 @@ function pose(B, name, ms, dur) {
   let t = dur > 0 ? Math.min(1, ms / dur) * clip.duration : (ms / 1000) % Math.max(0.01, clip.duration);
   B.act.time = Math.min(t, clip.duration - 1e-4); B.mixer.update(0); B.root.updateMatrixWorld(true);
 }
-function stripRootMotion(B) {   // the studio's movement drives the body; travelling clips stay in place (as in game when move3d is on)
-  const hips = B.model.getObjectByName('Hips'); if (!hips) return;
-  for (const n in B.clips) { const tr = B.clips[n].tracks.find(t => t.name === 'Hips.position'); if (!tr || tr.values.length < 6) continue;
-    const V = tr.values, N = V.length / 3, x0 = V[0], z0 = V[2], x1 = V[N * 3 - 3], z1 = V[N * 3 - 1];
-    if (Math.hypot(x1 - x0, z1 - z0) < 0.25 / (B.model.scale.x || 1)) continue;
-    for (let i = 0; i < N; i++) { V[i * 3] = x0; V[i * 3 + 2] = z0; } }
+/* Root motion, exactly as the game (glbody.js glbPrepRM): a travelling clip's hips GROUND path is taken out of the clip
+   (the hips keep their height) and kept as clip.userData.rm {t, xz}; placeFighter carries the body along it while no
+   FX Studio 3D movement (move3d) drives it, as the game moves the fighter.
+   Daniel 2026-12-05 (Blademaster attack_normal "feet in the ground on frame 1, pushed up, still in the ground at the
+   end"): this used to flatten Hips.position x / z of the clip's own numbers, i.e. assumed the hips' parent is Y-up. A
+   Blender-exported skeleton has its root turned -90° about X (its Z is up), so it flattened the hips' HEIGHT (crouch /
+   rise of the lunge) and left the travel in: feet pushed into / out of the floor. Now the hips' parent axes are
+   converted to the body's own (up = Y) first, as in the game. */
+const RM_SKIP = /^(idle|run|walk|sprint|ko|getup|knockdown|stagger|hit_|dodge|dash|switch_|jump|land|fall|air|parry|defend)/;   // = glbody.js GLB_RM_SKIP
+function stripRootMotion(B) {
+  const hips = B.model.getObjectByName('Hips'); if (!hips || !hips.parent) return;
+  B.model.updateMatrixWorld(true);
+  const m4 = new THREE.Matrix4().copy(B.model.matrixWorld).invert().multiply(hips.parent.matrixWorld);
+  const M = new THREE.Matrix3().setFromMatrix4(m4), Mi = M.clone().invert(), v = new THREE.Vector3(), min = 0.25 / (B.model.scale.x || 1);
+  for (const n in B.clips) { const c = B.clips[n]; c.userData = c.userData || {}; if (c.userData.rmDone) continue; c.userData.rmDone = 1;
+    if (RM_SKIP.test(n)) continue;
+    const tr = c.tracks.find(t => t.name === 'Hips.position'); if (!tr || tr.values.length < 6) continue;
+    const V = tr.values, N = V.length / 3, x0 = V[0], y0 = V[1], z0 = V[2], xz = new Float32Array(N * 2);
+    v.set(V[N * 3 - 3] - x0, V[N * 3 - 2] - y0, V[N * 3 - 1] - z0).applyMatrix3(M); if (Math.hypot(v.x, v.z) < min) continue;
+    const out = new Float32Array(V.length);
+    for (let i = 0; i < N; i++) { v.set(V[i * 3] - x0, V[i * 3 + 1] - y0, V[i * 3 + 2] - z0).applyMatrix3(M); xz[i * 2] = v.x; xz[i * 2 + 1] = v.z;
+      v.set(0, v.y, 0).applyMatrix3(Mi); out[i * 3] = x0 + v.x; out[i * 3 + 1] = y0 + v.y; out[i * 3 + 2] = z0 + v.z; }
+    tr.values = out; c.userData.rm = {t: Float32Array.from(tr.times), xz}; }
 }
+// the clip's ground travel at clip time t (body space, unscaled) = glbody.js glbRMAt
+function rmAt(rm, t, o) { const T = rm.t, n = T.length;
+  if (t <= T[0]) { o[0] = rm.xz[0]; o[1] = rm.xz[1]; return o; } if (t >= T[n - 1]) { o[0] = rm.xz[n * 2 - 2]; o[1] = rm.xz[n * 2 - 1]; return o; }
+  let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T[m] <= t) a = m; else b = m; }
+  const u = (t - T[a]) / Math.max(1e-9, T[b] - T[a]); o[0] = rm.xz[a * 2] + (rm.xz[b * 2] - rm.xz[a * 2]) * u; o[1] = rm.xz[a * 2 + 1] + (rm.xz[b * 2 + 1] - rm.xz[a * 2 + 1]) * u; return o; }
 
 /* ---------------------------------------------------------------- characters folder */
 function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_fxstudio3d', 1);
@@ -531,12 +567,13 @@ async function openChar(i) {
   const c = S.chars[i]; if (!c) return;
   status('Opening ' + c.name + '…');
   try {
-    const F = JSON.parse(await readEntry(c, c.fx));
+    const fxText = await readEntry(c, c.fx), F = JSON.parse(fxText);
     let CH = null; if (c.ch) try { CH = JSON.parse(await readEntry(c, 'character.json')); } catch (e) {}
     await bodyBuffer();
     let own = null; if (c.glb) try { own = await parseGlb(await readEntryBuf(c, c.glb)); } catch (e) { console.error(e); }
     clearScene();
     const fromClip = clipOnlyActs(F, own);   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
+    S.base = JSON.parse(fxText);   // the file as opened: PBSafe's merge base (js/fxsafe.js)
     S.F = F; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip;
     const pal = (CH && CH.palette) || {}, melee = !(CH && CH.predicates && CH.predicates.uses_melee === false);
     const meta = own && own.scene.userData && own.scene.userData.pb_body || {}, rig = own && own.scene.userData && own.scene.userData.pb_rig3d || {};
@@ -578,8 +615,16 @@ async function save() {
   if (!S.F) return;
   const txt = JSON.stringify(S.F, null, 1) + '\n';
   try {
-    if (S.entry && S.entry.h) { const h = await S.entry.h.getFileHandle(S.fxFile, {create: true}); const w = await h.createWritable(); await w.write(txt); await w.close();
-      S.dirty = false; syncUndo(); status('Saved ' + S.name + '/' + S.fxFile + '. Run V3 (run_v3.bat repacks the characters) to fight with it.'); }
+    if (S.entry && S.entry.h) {
+      /* never the whole stale copy (Daniel 2026-12-05): merged with what Rig Forge 3D (or another tab) saved since this
+         character was opened; the old file kept in _backups (js/fxsafe.js) */
+      const r = await PBSafe.saveJson(S.entry.h, S.fxFile, S.base, S.F);
+      if (r.outside) {   // bring the other tool's changes in here too, undo / redo steps included (they keep their own edits)
+        const re = js => { try { return JSON.stringify(PBSafe.merge3(S.base, JSON.parse(js), r.theirs)); } catch (e) { return js; } };
+        S.undo = S.undo.map(re); S.redo = S.redo.map(re); restore(JSON.stringify(r.merged));
+      }
+      S.base = PBSafe.clone(r.merged);
+      S.dirty = false; syncUndo(); status('Saved ' + S.name + '/' + S.fxFile + '.' + PBSafe.note(r, S.fxFile) + ' Run V3 (run_v3.bat repacks the characters) to fight with it.'); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = S.fxFile; a.click();
       S.dirty = false; syncUndo(); status('Downloaded ' + S.fxFile + ' — put it in characters/' + S.name + '/.'); }
   } catch (e) { status('Could not save: ' + e.message, true); }
@@ -1138,6 +1183,27 @@ const HIT = [
   {l: 'Hit depth (m)', p: 'fx3d.depth_m', t: 'rng', min: 0.1, max: 6, step: 0.1, show: v => v.battle.deals_damage, h: 'Card effects: how far from its plane an enemy can stand and still be hit. 3D shapes hit with their own 3D shape'},
 ];
 // Weapon swing slash (action_settings[a].swing3d, fx3d.js Runner.swingStep; Daniel 2026-11-29)
+/* Style traits (swing3d.traits[style], slashfx3d.js TRAITS; Daniel 2026-12-06 "configure the unique traits of each of
+   them"): the rows of every style in use (the original's + any copy's own style), each under its own heading */
+const swStylesUsed = v => { const u = [v.style]; (v.copies || []).forEach(c => { if (c.on && c.style && c.style !== 'same' && u.indexOf(c.style) < 0) u.push(c.style); }); return u; };
+function swTraitRows() {
+  const SX = window.SLASHFX3D, out = []; if (!SX || !SX.TRAITS) return out;
+  SX.STYLES.forEach(st => {
+    const rows = SX.TRAITS[st]; if (!rows || !rows.length) return;
+    const used = v => swOn(v) && swStylesUsed(v).indexOf(st) >= 0, nm = (SX.NAMES[st] || st).replace(/ \(.*$/, '');
+    out.push({l: nm + ' traits', t: 'h', show: used});
+    rows.forEach(r => out.push({l: r.l, p: 'traits.' + st + '.' + r.k, t: r.s && r.t === 'rng' ? 'num' : r.t,   // a slider that re-lays the panel would lose the drag: a number box
+       o: r.o, min: r.min, max: r.max, step: r.step, h: r.h, s: !!r.s,
+      show: v => used(v) && (!r.w || r.w(v.traits && v.traits[st] || SX.traits(st)))}));
+  });
+  return out;
+}
+// the swing form's view: every style's traits filled with its defaults (only the ones set are saved)
+function swView(raw) {
+  const v = FX3D.swingCfg(raw), SX = window.SLASHFX3D;
+  if (SX && SX.traits) { const t = {}; SX.STYLES.forEach(st => { t[st] = SX.traits(st, v.traits); }); v.traits = t; }
+  return v;
+}
 const swOn = v => v.on, swHit = v => v.on && v.hits;
 const SWINGF = [
   {l: 'Swing slash', p: 'on', t: 'chk', s: true, h: 'The held weapon leaves a crescent along its swing while this action plays'},
@@ -1157,6 +1223,11 @@ const SWINGF = [
   {l: 'Behind the blade (ms)', p: 'lag_ms', t: 'rng', min: 0, max: 300, step: 5, show: swOn, h: 'The crescent starts this long behind the blade, leaving a gap between them'},
   {l: 'Lasts (ms)', p: 'trail_ms', t: 'rng', min: 30, max: 1000, step: 10, show: swOn, h: 'How long each part of the crescent hangs before it fades (= how long the arc is)'},
   {l: 'Look', t: 'h', show: swOn},
+  {l: 'Slash style', p: 'style', t: 'sel', s: true, o: (window.SLASHFX3D ? SLASHFX3D.STYLES : ['band']).map(k => [k, (window.SLASHFX3D && SLASHFX3D.NAMES[k]) || k]), show: swOn,
+   h: 'How the swing\'s trail is shaped and moves (same hitbox): band = plain crescent; layered = three sheets peel apart + tip sparks; strands = bundle of thin cuts; smear = needle-ended smear frame; ring = a spin closes into a ring that flies outward; fan = the whole swept area flashes; angular = sharp chords re-cut every frame; streak = the cut shoots on past the swing; wake = manga motion lines spreading; curl = the tail rolls into a spiral; stepped = redrawn as held drawings on threes'},
+  ...swTraitRows(),
+  {l: 'Thickness (m)', p: 'depth_m', t: 'rng', min: 0, max: 1.5, step: 0.01, show: swOn, h: '3D depth off the swing plane: 0 = a flat sheet (disappears edge-on); more = a solid slab of light with edge walls'},
+  {l: 'Line weight (%)', p: 'line_pct', t: 'rng', min: 0, max: 400, step: 5, show: swOn, h: 'How heavy the thin parts are drawn: strands, motion lines, streaks, sparks, rims, ink outlines. 100 = as designed'},
   {l: 'Colour', p: 'color', t: 'col', show: v => swOn(v) && v.hand !== 'both', h: 'Empty = the character\'s accent colour'},
   {l: 'Colour (right hand)', p: 'color', t: 'col', show: v => swOn(v) && v.hand === 'both', h: 'The right weapon\'s slash. Empty = the character\'s accent colour'},
   {l: 'Colour (left hand)', p: 'color_l', t: 'col', show: v => swOn(v) && v.hand === 'both', h: 'The left weapon\'s slash, set on its own. Empty = the same as the right hand'},
@@ -1169,6 +1240,8 @@ const SWINGF = [
   {l: 'Damage', p: 'damage', t: 'num', step: 1, min: 0, show: swHit},
   {l: 'Knockback', p: 'knockback', t: 'num', step: 1, min: 0, show: swHit},
   {l: 'Knocked', p: 'kb_dir', t: 'sel', o: [['swing', 'along the swing'], ['line', 'away from the fighter'], ['facing', 'the way the fighter faces'], ['auto', 'game default']], show: swHit},
+  {l: 'Knocked up (deg)', p: 'kb_elev_deg', t: 'num', step: 5, min: -90, max: 90, show: v => swHit(v) && v.kb_dir !== 'auto', h: 'Tips the knockback up (+) or down (-). 90 = straight up: a launcher (the target is thrown into the air)'},
+  {l: 'Knocked turn (deg)', p: 'kb_angle_deg', t: 'num', step: 5, min: -180, max: 180, show: v => swHit(v) && v.kb_dir !== 'auto', h: 'Turns the knockback to the right (+) / left (-) of the chosen direction'},
   {l: 'Re-hit every (ms)', p: 'rehit_ms', t: 'num', step: 10, min: 0, show: swHit, h: 'The same enemy can be hit again once this long has passed since its last hit, while the crescent keeps sweeping through it. 0 = once'},
   {l: 'Each new stroke hits again', p: 'rehit_stroke', t: 'chk', show: swHit, h: 'Every new crescent (the blade slows below the slash speed, then swings again) can hit each enemy once more'},
   {l: 'Burst on hit', p: 'burst', t: 'sel', o: [['none', 'none'], ['frost', 'frost (ice shards, spikes, frost ring)']], show: swHit, h: 'Each hit the slash lands bursts there (visual only; the slash deals the damage). Frost = a white flash, ice shards flung along the swing, a crown of ice spikes and a frost ring on the ground (a ring round the contact when the enemy is high in the air), frost motes'},
@@ -1189,6 +1262,9 @@ const SWCOPYF = [
   {l: 'Off the swing plane (m)', p: 'y_m', t: 'num', step: 0.05, show: v => !swNotSlash(v)},
   {l: 'Ahead along the swing (m)', p: 'z_m', t: 'num', step: 0.05, show: v => !swNotSlash(v), h: 'Negative = behind it'},
   {l: 'Delay (ms)', p: 'delay_ms', t: 'num', step: 10, min: 0, h: 'Plays this long after the original (0 = the same moment)'},
+  {l: 'Own frames', p: 'own_frames', t: 'chk', s: true, h: 'Off = plays on the original\'s frames. On = plays on its own frames below, even where the original is off or hidden (it still follows the blade\'s swing)'},
+  {l: 'From frame', p: 'start_frame', t: 'num', step: 1, min: 0, show: v => v.own_frames},
+  {l: 'To frame', p: 'end_frame', t: 'num', step: 1, min: -1, show: v => v.own_frames, h: '-1 = to the end of the action'},
   {l: 'Size (%)', p: 'size_pct', t: 'num', step: 5, h: 'Scales the whole copy about the weapon\'s grip (the hand): 200 = a swing twice as big'},
   {l: 'Stretch right (%)', p: 'sx_pct', t: 'num', step: 5, h: 'Scale along the fighter\'s right (x), on top of Size. Negative mirrors it'},
   {l: 'Stretch up (%)', p: 'sy_pct', t: 'num', step: 5},
@@ -1198,6 +1274,10 @@ const SWCOPYF = [
   {l: 'Turn (°)', p: 'yaw_deg', t: 'num', step: 5, h: 'Turned about the grip round the up axis'},
   {l: 'Tilt (°)', p: 'pitch_deg', t: 'num', step: 5, h: 'Round the fighter\'s right axis'},
   {l: 'Roll (°)', p: 'roll_deg', t: 'num', step: 5, h: 'Round the fighter\'s forward axis'},
+  {l: 'Slash style', p: 'style', t: 'sel', s: true, o: [['same', 'same as the original']].concat((window.SLASHFX3D ? SLASHFX3D.STYLES : ['band']).map(k => [k, (window.SLASHFX3D && SLASHFX3D.NAMES[k]) || k])),
+    h: 'This copy\'s own slash FX (it still follows the original\'s swing). Its style traits are set under the original\'s Slash style (one set per style)'},
+  {l: 'Thickness (m)', p: 'depth_m', t: 'num', step: 0.02, min: -1, h: '3D depth off the swing plane. -1 = the original\'s'},
+  {l: 'Line weight (%)', p: 'line_pct', t: 'num', step: 5, min: -1, h: 'Weight of the thin parts. -1 = the original\'s'},
   {l: 'Own colour', p: 'own_col', t: 'chk', s: true, h: 'Off = the original\'s colour'},
   {l: 'Colour', p: 'color', t: 'col', show: v => v.own_col},
   {l: 'Opacity (%)', p: 'alpha_pct', t: 'num', step: 5, min: -1, h: '-1 = the original\'s'},
@@ -1221,7 +1301,7 @@ function buildSwingCopies() {
     const on = document.createElement('input'); on.type = 'checkbox'; on.checked = c.on; on.title = 'Copy on / off'; on.setAttribute('aria-label', 'Copy ' + (i + 1) + ' on');
     on.onchange = () => { pushUndo(); swObj().copies[i].on = on.checked; changed(true); };
     const lab = document.createElement('label'); lab.style.flex = '1';
-    lab.textContent = 'Copy ' + (i + 1) + ' · ' + c.from + ' ' + [c.x_m, c.y_m, c.z_m].map(x => +(+x).toFixed(2)).join(' / ') + ' m · ' + c.size_pct + ' %' + (c.delay_ms ? ' · +' + c.delay_ms + ' ms' : '');
+    lab.textContent = 'Copy ' + (i + 1) + ' · ' + c.from + ' ' + [c.x_m, c.y_m, c.z_m].map(x => +(+x).toFixed(2)).join(' / ') + ' m · ' + c.size_pct + ' %' + (c.delay_ms ? ' · +' + c.delay_ms + ' ms' : '') + (c.own_frames ? ' · f' + c.start_frame + (c.end_frame >= 0 ? '–' + c.end_frame : '+') : '');
     const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
       b.onclick = () => { pushUndo(); f(swObj().copies); changed(true); }; return b; };
     hd.append(on, lab,
@@ -1298,23 +1378,55 @@ const MOVE = [
   {l: 'Side', p: 'side', t: 'sel', o: ['left', 'right', 'random'], show: v => v.enabled, h: 'Mirrors the move. Free movement: + sideways / + orbit degrees go toward this side'},
   {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none'},
   {l: 'Faces', p: 'face', t: 'sel', o: v => [['target', 'the target'], ['travel', 'where it travels']].concat(v.frame === 'self' ? [['forward', 'the start forward (locked)']] : []), show: v => v.enabled},
+  /* Boundary (Daniel 2026-12-05): where the body may not be during the action; outside = snaps to the closest allowed spot */
+  {l: 'Boundary', t: 'h', show: v => v.enabled},
+  {l: 'Keep inside bounds', p: 'bound', t: 'chk', s: true, show: v => v.enabled,
+    h: 'On: while this action plays the body is never closer / farther from the target, or past the axis limits, than set below. Any spot of the move outside them snaps to the closest allowed spot. Measured from where the target stands each moment in game (the dummy here). Drawn round the dummy with Path view on'},
+  {l: 'Only at start', p: 'bound_start', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'On: the limits below only count for the first ms of the action, so the fighter never starts inside (or too near / too far from) the target. After that the boundary is removed and the move plays freely, shifted by the same amount so there is no jump. Off: the limits hold for the whole action'},
+  {l: 'Closest (m)', p: 'bound_min_m', t: 'rng', min: 0, max: 15, step: 0.1, show: v => v.enabled && v.bound,
+    h: 'Overall: never nearer the target\'s feet than this, straight-line 3D (height counts). 0 = no limit'},
+  {l: 'Farthest (m)', p: 'bound_max_m', t: 'rng', min: 0, max: 30, step: 0.1, show: v => v.enabled && v.bound,
+    h: 'Overall: never farther from the target\'s feet than this, straight-line 3D (height counts). 0 = no limit'},
+  {l: 'Limit X (side)', p: 'bound_x', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'X = across the target, side to side. + = toward Side (mirrors with the move), - = the other side. The axes are locked when the action starts (Z points from the target toward where the fighter stood)'},
+  {l: 'X from (m)', p: 'bound_x_min', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_x},
+  {l: 'X to (m)', p: 'bound_x_max', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_x},
+  {l: 'Limit Y (height)', p: 'bound_y', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'Y = height over the target\'s feet. + = above, - = below (under the baseline)'},
+  {l: 'Y from (m)', p: 'bound_y_min', t: 'rng', min: -8, max: 20, step: 0.1, show: v => v.enabled && v.bound && v.bound_y},
+  {l: 'Y to (m)', p: 'bound_y_max', t: 'rng', min: -8, max: 20, step: 0.1, show: v => v.enabled && v.bound && v.bound_y},
+  {l: 'Limit Z (front / behind)', p: 'bound_z', t: 'chk', s: true, show: v => v.enabled && v.bound,
+    h: 'Z = along the line through the target. + = in front (the side the fighter stood on when the action started), - = behind the target. e.g. 0 to 6 = never goes behind it'},
+  {l: 'Z from (m)', p: 'bound_z_min', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_z},
+  {l: 'Z to (m)', p: 'bound_z_max', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.enabled && v.bound && v.bound_z},
 ];
 /* ---- free movement steps (move3d.frame 'self', Daniel 2026-12-01) ---- */
 const STEP_SPEC = [
-  {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)']], s: true},
-  {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
-  {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit', h: '+ = toward Side'},
-  {l: 'Up (m)', p: 'up', t: 'rng', min: -15, max: 15, step: 0.1, show: v => ['dash', 'jump', 'blink', 'orbit'].indexOf(v.kind) >= 0, h: 'Height change (- = down). Orbit: rises by this while it turns (spiral). Fall always ends on the ground'},
+  {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)'], ['rotate', 'rotate (turns / flips / rolls the body)']], s: true},
+  {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
+  {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '+ = toward Side'},
+  {l: 'Runs alongside', p: 'alongside', t: 'chk', s: true, show: v => v.kind === 'rotate', h: 'On: turns ON TOP of the other steps from its Starts at time (-1 = when the step before ends): a dash / jump keeps going and the body turns during it, nothing is cut or waits. Off: a step in the chain like the others (moves by its own offsets while it turns)'},
+  {l: 'Pivot', p: 'rot_pivot', t: 'sel', s: true, o: [['centre', 'its own centre (spins on its own axis)'], ['feet', 'its feet (tips over at the feet)']], show: v => v.kind === 'rotate',
+    h: 'The point of its own body it turns about, wherever it is at that moment. Turning never moves the character: it keeps going wherever the other steps take it'},
+  {l: 'Pivot forward (m)', p: 'rot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: 'Moves the pivot ahead of its body (- = behind). Type any value'},
+  {l: 'Pivot sideways (m)', p: 'rot_side', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: '+ = toward Side'},
+  {l: 'Pivot up (m)', p: 'rot_up', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'rotate', h: 'Over the pivot point (e.g. 1 = a flip round a point above the head)'},
+  {l: 'Turn (°)', p: 'yaw_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Round its up axis, on top of Faces. + = toward Side. 180 = turns its back, 720 = two spins. Type any value'},
+  {l: 'Flip (°)', p: 'pitch_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Head over heels about its body centre. + = front flip (head goes forward), - = backflip. 360 = one full flip'},
+  {l: 'Roll (°)', p: 'roll_deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'rotate', h: 'Cartwheel / barrel roll about its body centre. + = head goes toward Side. The turn of every rotate step adds up and is kept until the action ends (then it eases back upright)'},
+  {l: 'Up (m)', p: 'up', t: 'rng', min: -15, max: 15, step: 0.1, show: v => ['dash', 'jump', 'blink', 'orbit', 'rotate'].indexOf(v.kind) >= 0 && !(v.kind === 'rotate' && v.alongside), h: 'Height change (- = down). Orbit: rises by this while it turns (spiral). Fall always ends on the ground'},
   {l: 'Turns (°)', p: 'deg', t: 'rng', min: -1080, max: 1080, step: 5, show: v => v.kind === 'orbit', h: '+ = toward Side. 360 = a full circle'},
   {l: 'Pivot at', p: 'pivot_from', t: 'sel', o: [['self', 'where it is when the step begins'], ['start', 'where it stood at the action start'], ['target', 'the target (locked at the start)']], show: v => v.kind === 'orbit'},
   {l: 'Pivot forward (m)', p: 'pivot_fwd', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit', h: 'Pivot offset from "Pivot at" along the forward. Distance to the fighter = the orbit radius'},
   {l: 'Pivot sideways (m)', p: 'pivot_side', t: 'rng', min: -10, max: 10, step: 0.1, show: v => v.kind === 'orbit'},
   {l: 'Takes (ms)', p: 'ms', t: 'num', step: 10, min: 0},
+  {l: 'Starts at (ms)', p: 'start_ms', t: 'num', step: 10, min: -1, s: true, h: 'When this step begins, in ms from the action\'s start (after a start dash at the earliest; Delay before still waits after it). -1 = right after the step before. Earlier than the step before ends = that step is cut where it is then and this one takes over from there. Fit steps to window scales it with the rest'},
   {l: 'Delay before (ms)', p: 'delay_ms', t: 'num', step: 10, min: 0, h: 'Pause before this step (every repeat waits it again)'},
   {l: 'Repeat', p: 'repeat', t: 'num', step: 1, min: 1, s: true, h: 'Runs this step this many times in a row (e.g. 3 dashes)'},
   {l: 'Alternate side', p: 'alt_side', t: 'chk', show: v => +v.repeat > 1, h: 'Every other repeat goes to the other side (zigzag)'},
   {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => ['blink', 'wait'].indexOf(v.kind) < 0, h: 'Default: jump = out (slows at the top), fall = in (speeds up like gravity), others = inout'},
-  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall'].indexOf(v.kind) >= 0, h: 'Arcs up on the way (a backflip / hop)'},
+  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall', 'rotate'].indexOf(v.kind) >= 0 && !(v.kind === 'rotate' && v.alongside), h: 'Arcs up on the way (a backflip / hop)'},
   {l: 'Directions from', p: 'dir_from', t: 'sel', o: [['forward', 'the start forward'], ['last', 'the way the last step went']], h: 'The way the last step went: chained dashes keep turning off each other'},
   {l: 'Turn after (°)', p: 'turn', t: 'rng', min: -180, max: 180, show: v => v.dir_from === 'last', h: 'Turns the heading after this step (toward Side) for the next "last step" one'},
   {l: 'Angle wobble (°)', p: 'jitter_deg', t: 'rng', min: 0, max: 90, h: 'Random turn of this step each run (seeded per action start: never twice alike)'},
@@ -1379,7 +1491,8 @@ function buildSteps() {
     on.onchange = () => { pushUndo(); mvObj().steps[i].enabled = on.checked; changed(true); };
     const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
     const lab = document.createElement('label'); lab.style.flex = '1';
-    lab.textContent = (i + 1) + '. ' + c.kind + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.delay_ms ? ' after ' + c.delay_ms : '');
+    const rd = c.kind === 'rotate' ? [['turn', c.yaw_deg], ['flip', c.pitch_deg], ['roll', c.roll_deg]].filter(x => +x[1]).map(x => x[0] + ' ' + x[1] + '°').join(' ') : '';
+    lab.textContent = (i + 1) + '. ' + c.kind + (rd ? ' ' + rd : '') + (c.kind === 'rotate' ? (c.alongside ? ' (alongside)' : '') + (c.rot_pivot === 'feet' ? ' about feet' : '') : '') + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
     const btn = (t, tip, f, dis) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.setAttribute('aria-label', tip); b.disabled = !!dis;
       b.onclick = () => { pushUndo(); f(mvObj().steps); changed(true); }; return b; };
     hd.append(on, lab,
@@ -1389,12 +1502,56 @@ function buildSteps() {
       btn('×', 'Delete step', L => L.splice(i, 1)));
     card.appendChild(hd);
     const fb = document.createElement('div'); fb.style.display = 'flex'; fb.style.flexDirection = 'column'; fb.style.gap = '4px';
-    form(fb, STEP_SPEC, c, (p, v) => { const m = mvObj(); m.steps[i][p] = v; });
+    form(fb, STEP_SPEC, c, (p, v) => { const m = mvObj(), st = m.steps[i]; st[p] = v;
+      if (p === 'kind' && v === 'rotate') Object.assign(st, {fwd: 0, side: 0, up: 0, arc_m: 0, alongside: true});   // a turn on its own axis: no travel of its own
+    });
     card.appendChild(fb); box.appendChild(card);
   });
   const nb = document.createElement('button'); nb.type = 'button'; nb.textContent = '+ Add step';
   nb.onclick = () => { pushUndo(); mvObj().steps.push({kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200}); changed(true); };
   box.appendChild(nb);
+}
+/* Boundary presets (Daniel 2026-12-05): common limits for move3d.bound. "Use" replaces every boundary setting with the
+   preset, "+ add" lays it over the current ones (e.g. Strike range + Stay in front; where both set the same limit the
+   stricter one is kept). Values are starting points. */
+const BOUND_KEYS = ['bound', 'bound_min_m', 'bound_max_m', 'bound_x', 'bound_x_min', 'bound_x_max', 'bound_y', 'bound_y_min', 'bound_y_max', 'bound_z', 'bound_z_min', 'bound_z_max'];
+const BOUND_PRESETS = [
+  {g: 'Melee spacing', n: 'Strike range', b: {bound_min_m: 0.8, bound_max_m: 2.5}, h: 'Stays within sword reach of the target: never nearer than 0.8 m (no clipping into it), never farther than 2.5 m.'},
+  {g: 'Melee spacing', n: 'No pass-through', b: {bound_min_m: 0.8}, h: 'Never nearer the target than 0.8 m, so a dash or lunge stops at its body instead of running through it. No outer limit.'},
+  {g: 'Which side', n: 'Stay in front (no cross-up)', b: {bound_min_m: 0.6, bound_z: true, bound_z_min: 0, bound_z_max: 30}, h: 'Never goes behind the target: stays on the side it started on (Z 0 to 30), at least 0.6 m away.'},
+  {g: 'Which side', n: 'Behind only (backstab)', b: {bound_z: true, bound_z_min: -4, bound_z_max: -0.5}, h: 'Only ever behind the target: 0.5 to 4 m on its far side (Z -4 to -0.5). Anything in front snaps round behind it.'},
+  {g: 'Height', n: 'Ground only', b: {bound_y: true, bound_y_min: 0, bound_y_max: 0}, h: 'Stays level with the target\'s feet: no leaping, hopping or sinking (Y 0 to 0).'},
+  {g: 'Height', n: 'Low hop cap', b: {bound_y: true, bound_y_min: 0, bound_y_max: 1.5}, h: 'Hops and leaps rise no more than 1.5 m over the target\'s feet and never go below them (Y 0 to 1.5).'},
+  {g: 'Height', n: 'Hover above', b: {bound_max_m: 6, bound_y: true, bound_y_min: 2, bound_y_max: 6}, h: 'Stays in the air over the target: 2 to 6 m up (Y 2 to 6), never farther than 6 m from it.'},
+];
+function boundPresetRow() {   // put under the Boundary heading of the movement form
+  const box = $('moveForm'), hd = [...box.querySelectorAll('h3')].find(h => h.textContent === 'Boundary'); if (!hd) return;
+  const pr = document.createElement('div'); pr.className = 'row';
+  pr.innerHTML = '<label for="bdPreset" title="Common limits. Use = replace every boundary setting with it; + add = lay it over the current ones">Preset</label>';
+  const w = document.createElement('div'); w.className = 'pair';
+  const sel = document.createElement('select'); sel.id = 'bdPreset'; sel.style.flex = '1'; sel.style.minWidth = '0';
+  sel.insertAdjacentHTML('beforeend', '<option value="">— pick a preset —</option>');
+  [...new Set(BOUND_PRESETS.map(p => p.g))].forEach(g => { const og = document.createElement('optgroup'); og.label = g;
+    BOUND_PRESETS.forEach((p, i) => { if (p.g === g) og.insertAdjacentHTML('beforeend', '<option value="' + i + '" title="' + esc(p.h) + '">' + esc(p.n) + '</option>'); });
+    sel.appendChild(og); });
+  const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Use'; use.title = 'Replace every boundary setting with the preset (undo brings them back)';
+  const add = document.createElement('button'); add.type = 'button'; add.textContent = '+ add'; add.title = 'Lay the preset over the current boundary settings: where both set the same limit, the stricter one is kept';
+  const pick = () => BOUND_PRESETS[+sel.value];
+  sel.onchange = () => { const p = pick(); status(p ? p.n + ': ' + p.h : ''); };
+  const apply = replace => { const p = pick(); if (!p) return; pushUndo(); const m = mvObj();
+    const q = clone(p.b);
+    if (replace) { const d = FX3D.MOVE_DEFAULTS; BOUND_KEYS.forEach(k => { m[k] = d[k]; }); }
+    else if (m.bound) {   // + add on top of live limits: the stricter one wins where both set it
+      if (q.bound_min_m != null && +m.bound_min_m > 0) q.bound_min_m = Math.max(q.bound_min_m, +m.bound_min_m);
+      if (q.bound_max_m != null && +m.bound_max_m > 0) q.bound_max_m = Math.min(q.bound_max_m, +m.bound_max_m);
+      ['x', 'y', 'z'].forEach(k => { if (!q['bound_' + k] || !m['bound_' + k]) return;   // both limit this axis: keep the overlap (none = the preset's)
+        const lo = Math.max(q['bound_' + k + '_min'], +m['bound_' + k + '_min']), hi = Math.min(q['bound_' + k + '_max'], +m['bound_' + k + '_max']);
+        if (lo <= hi) { q['bound_' + k + '_min'] = lo; q['bound_' + k + '_max'] = hi; } });
+    }
+    Object.assign(m, q, {bound: true}); changed(true);
+    status((replace ? 'Boundary preset "' : 'Added boundary preset "') + p.n + '". ' + p.h); };
+  use.onclick = () => apply(true); add.onclick = () => apply(false);
+  w.append(sel, use, add); pr.appendChild(w); hd.after(pr);
 }
 function buildForms() {
   const e = curFx(), has = !!e;
@@ -1402,10 +1559,11 @@ function buildForms() {
   if (S.F) {
     const mv = FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
     form($('moveForm'), MOVE, mv, (p, v) => { const as = aset(S.act, true); as.move3d = Object.assign(FX3D.moveCfg(as.move3d), as.move3d || {}); as.move3d[p] = v; }, r => { if (r.s) { buildForms(); buildActs(); } });
+    boundPresetRow();
   } else $('moveForm').innerHTML = '';
   buildSteps();
   if (S.F) {
-    form($('swingForm'), SWINGF, FX3D.swingCfg(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); as.swing3d[p] = v; }, r => { if (r.s) buildForms(); });
+    form($('swingForm'), SWINGF, swView(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); setP(as.swing3d, p, v); }, r => { if (r.s) buildForms(); });
   } else $('swingForm').innerHTML = '';
   buildSwingCopies();
   if (S.F) {
@@ -1577,11 +1735,12 @@ function plan() {
   S.plan = mv && mv.enabled ? FX3D.movePlan(mv, figFeet(), dummyFeet(), t.frames, t.fms, () => 0.3) : null;
   return S.plan;
 }
-const _c = new THREE.Vector3(), _d = new THREE.Vector3();
+const _c = new THREE.Vector3(), _d = new THREE.Vector3(), _piv = new THREE.Vector3(), _pivL = new THREE.Vector3(), _pivE = new THREE.Euler(0, 0, 0, 'YXZ'), _rot = {};
 let lastFace = 0, lastBase = 0;
-function stepSim(k, fast) {   // tick k of the action (0 = its first)
-  const B = S.fighter, Dm = S.dummy, ms = k * TICK, dur = actDur(S.act), P = plan(), T = dummyFeet();
-  const feet = P ? P.at(Math.min(ms, P.total)) : figFeet();
+/* the fighter's body at tick k: stand spot, facing, movement rotation, pose (stepSim + the ground scan) */
+function placeFighter(k) {
+  const B = S.fighter, ms = k * TICK, dur = actDur(S.act), P = plan(), T = dummyFeet();
+  let feet = P ? P.at(Math.min(ms, P.total)) : figFeet();
   // facing
   let face;
   if (P && P.face === 'forward' && P.F) face = Math.atan2(P.F.x, P.F.z);
@@ -1589,8 +1748,21 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
   else { const dx = T.x - feet.x, dz = T.z - feet.z; face = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : lastFace; }
   lastBase = face; face += FIG.turn * Math.PI / 180;   // the preview turn (0 = as the game would face it)
   lastFace = face;
-  B.root.position.copy(feet); B.root.rotation.y = face;
+  if (!P) {   // root motion (stripRootMotion): carried along the clip's ground path like the game (glbody.js, not while move3d drives the body)
+    const cn = clipName(B, S.act), clip = cn && B.clips[cn], rm = clip && clip.userData && clip.userData.rm;
+    if (rm) { const q = rmAt(rm, Math.min(1, Math.min(ms, dur) / Math.max(1, dur)) * clip.duration, [0, 0]), s = B.model.scale.x, lx = q[0] * s, lz = q[1] * s;
+      feet = feet.clone(); feet.x += lx * Math.cos(face) + lz * Math.sin(face); feet.z += -lx * Math.sin(face) + lz * Math.cos(face); } }
+  B.root.position.copy(feet); B.root.rotation.order = 'YXZ'; B.root.rotation.set(0, face, 0);
+  const R = P && P.rot ? P.rot(Math.min(ms, P.total), _rot) : null;   // rotate steps: yaw on top of the facing, flip / cartwheel about the body centre
+  if (R) { B.root.rotation.set(R.pitch, face + R.yaw, R.roll);   // body pivot (centre / feet + offsets) stays still; fixed pivots are already in feet
+    _piv.set(R.lx, R.ly, R.lz).applyEuler(B.root.rotation); _pivL.set(R.lx, R.ly, R.lz).applyEuler(_pivE.set(R.pitch - R.bpitch, face + R.yaw - R.byaw, R.roll - R.broll, 'YXZ'));
+    B.root.position.set(feet.x + _pivL.x - _piv.x, feet.y + _pivL.y - _piv.y, feet.z + _pivL.z - _piv.z); face += R.yaw; }
   pose(B, S.act, Math.min(ms, dur), dur);   // past the action's end: hold its last pose (never idle)
+  return {feet, face, R, P};
+}
+function stepSim(k, fast) {   // tick k of the action (0 = its first)
+  const B = S.fighter, Dm = S.dummy, ms = k * TICK, dur = actDur(S.act), T = dummyFeet();
+  const {feet, face} = placeFighter(k);
   Dm.root.position.copy(T); Dm.root.rotation.y = Math.atan2(feet.x - T.x, feet.z - T.z); pose(Dm, 'idle', ms, 0);
   if (!fast || k === S.k) { /* keep */ }
   const t = timing(S.act);
@@ -1609,6 +1781,44 @@ function simTo(k) {
   S.fast = false; S.k = k;
 }
 function seek(k) { setPlaying(false); simTo(Math.max(0, Math.min(k, Math.ceil(totalMs() / TICK)))); }
+/* ---------------------------------------------------------------- ground check (Daniel 2026-12-05, js/groundcheck.js)
+   "In Rig Forge his feet are on the ground, in FX Studio he ends up standing in the air for no reason." Every tick of
+   the action, the body is placed and posed exactly as the preview does it (placeFighter) and the lowest point of its
+   feet is measured against the floor (y = 0). In the air is allowed while the action's movement lifts or flips it,
+   for flight characters and for jump / fall / air actions; anything else off the floor = standing on nothing. The
+   readout names the cause it can see: the Fighter panel's Height (preview only) or Rig Forge 3D's placement Height. */
+const GND = {sm: null, B: null, sig: '', due: 0, list: null, k: ''};
+function gndScan() {
+  const B = S.fighter; if (!B || !S.F || !S.act) { GND.list = null; return; }
+  if (GND.B !== B) { GND.B = B; GND.sm = GroundCheck.sampler(B.model); }
+  const keepF = lastFace, keepB = lastBase, n = Math.ceil(totalMs() / TICK), list = [], fly = !!(S.F.flight && S.F.flight.enabled), byName = GroundCheck.airName(S.act);
+  for (let k = 0; k <= n; k++) {
+    const r = placeFighter(k), gap = GND.sm.low().y, lift = r.P ? r.feet.y - FIG.h : 0, flip = r.R && Math.abs(r.R.pitch) + Math.abs(r.R.roll) > 0.05;
+    list.push({gap, state: GroundCheck.classify(gap, byName || fly || lift > GroundCheck.TOL || !!flip), lift});
+  }
+  lastFace = keepF; lastBase = keepB; GND.list = list;
+  const k0 = S.k; S.simK = -1; simTo(k0);   // the preview back where it was
+}
+function gndTick() {
+  if (!S.fighter || S.measuring) return;
+  const pl = S.own && S.own.scene.userData && S.own.scene.userData.pb_rig3d && S.own.scene.userData.pb_rig3d.placement;
+  const sig = S.name + '|' + S.act + '|' + JSON.stringify((S.F.timing || {})[S.act] || null) + '|' + JSON.stringify((aset(S.act) || {}).move3d || null) + '|' + JSON.stringify(FIG) + '|' + JSON.stringify(DUM) + '|' + !!(S.F.flight && S.F.flight.enabled), now = performance.now();
+  if (sig !== GND.sig) { GND.sig = sig; GND.due = now + 300; }
+  if (GND.due && now >= GND.due && !tc.dragging) { GND.due = 0; gndScan(); }
+  const L = GND.list, g = L && L[Math.min(L.length - 1, S.k)], cv = $('gndStrip'), o = $('gndOut');
+  const rep = L ? GroundCheck.report(L, 'tick') : '', key = (g ? g.state + Math.round(g.gap * 100) : '') + '|' + rep + '|' + S.k + '|' + (L ? L.length : 0) + '|' + cv.clientWidth + '|' + FIG.h;
+  if (key === GND.k) return; GND.k = key;
+  const t = timing(S.act), fr = Math.min(t.frames - 1, Math.floor(S.k * TICK / t.fms));
+  o.textContent = (FIG.h > GroundCheck.TOL ? 'Fighter panel Height lifts the preview ' + FIG.h.toFixed(2) + ' m · ' : '') +
+    (g ? 'frame ' + fr + ': ' + GroundCheck.STATES[g.state].label + (g.state === 'ground' ? '' : ' (' + (g.gap >= 0 ? '+' : '') + Math.round(g.gap * 100) + ' cm)') : '—');
+  o.style.color = g && g.state !== 'ground' ? GroundCheck.STATES[g.state].col : '';
+  const why = [];
+  if (FIG.h > GroundCheck.TOL) why.push('the Fighter panel\'s Height (' + FIG.h.toFixed(2) + ' m) lifts the preview: preview only, the game stands on the ground (Back to the centre resets it)');
+  if (pl && Math.abs(+pl.height || 0) > 0.001) why.push('Rig Forge 3D model placement Height ' + (+pl.height).toFixed(3) + ' m is used (as in Rig Forge 3D and the game)');
+  o.title = S.act + ': ' + (rep || 'the feet are on the ground (or in the air where that is allowed) on every tick') + (why.length ? '. ' + why.join('. ') : '') + '.';
+  GroundCheck.paintStrip(cv, L, Math.min(L ? L.length - 1 : 0, S.k));
+}
+$('gndStrip').onclick = function (e) { if (!GND.list) return; const r = this.getBoundingClientRect(); seek(Math.floor((e.clientX - r.left) / r.width * GND.list.length)); };
 // knockback angle preview: an arrow out of the dummy along the hit's push (fx3d.js kbDir), shown ~0.8 s
 const kbArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1.6, 0xffc857, 0.35, 0.22); kbArrow.visible = false; scene.add(kbArrow);
 // a held beam / rapid re-hit: the same instance again within 500 ms = steady rumble only (game: fxlive.js fxRepeat)
@@ -1667,7 +1877,7 @@ function syncGizmo() {
   tc.setMode(g === 'figTurn' ? 'rotate' : 'translate'); tc.showX = tc.showZ = g !== 'figTurn'; tc.showY = true; gizmoObj.rotation.set(0, 0, 0);
   if (g === 'dummy' && S.dummy) { gizmoObj.position.copy(dummyFeet()); tc.attach(gizmoObj); return; }
   if ((g === 'fig' || g === 'figTurn') && S.fighter) { gizmoObj.position.copy(g === 'fig' ? figFeet() : S.fighter.root.position);
-    if (g === 'figTurn') { gizmoObj.rotation.order = 'YXZ'; gizmoObj.rotation.y = S.fighter.root.rotation.y; } tc.attach(gizmoObj); return; }
+    if (g === 'figTurn') { gizmoObj.rotation.order = 'YXZ'; gizmoObj.rotation.y = lastFace; } tc.attach(gizmoObj); return; }
   if (g === 'fx' && e) { const b = fxBase(e); if (!b) { tc.detach(); return; } const c = FX3D.cfg3d(e), A = laneAxes();
     gizmoObj.position.copy(b).addScaledVector(A.X, c.offset[0]).addScaledVector(A.Y, c.offset[1]).addScaledVector(A.L, c.offset[2]); tc.attach(gizmoObj); return; }
   tc.detach();
@@ -1694,8 +1904,33 @@ function drawPlanes() {
     pos.push(...p.P.toArray(), ...p.P.clone().add(a.multiplyScalar(1.6)).toArray()); col.push(1, 1, 1, 1, 1, 1); });
   const g = planeLines.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere();
 }
+/* Boundary preview (Daniel 2026-12-05): round the dummy, in the plan's locked frame. Cyan = Farthest sphere, orange =
+   Closest sphere (3 rings each), green = the axis-limit box (an axis without a limit spans the Farthest, else 8 m). */
+const boundLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: 0.55}));
+scene.add(boundLines); let boundKey = '';
+function drawBounds(P) {
+  const c = P && P.cfg, on = !!(P && P.bound && view.path); boundLines.visible = on; if (!on) return;
+  const key = JSON.stringify([c, P.T, P.bound.X, P.bound.Z]); if (key === boundKey) return; boundKey = key;
+  const T = P.T, X = P.bound.X, Z = P.bound.Z, pos = [], col = [];
+  const w = (x, y, z) => [T.x + X.x * x + Z.x * z, T.y + y, T.z + X.z * x + Z.z * z];
+  const seg = (a, b, k) => { pos.push(...a, ...b); col.push(...k, ...k); };
+  const ring = (r, k) => { const n = 48; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2;
+    seg(w(Math.cos(a) * r, 0, Math.sin(a) * r), w(Math.cos(b) * r, 0, Math.sin(b) * r), k);
+    seg(w(Math.cos(a) * r, Math.sin(a) * r, 0), w(Math.cos(b) * r, Math.sin(b) * r, 0), k);
+    seg(w(0, Math.sin(a) * r, Math.cos(a) * r), w(0, Math.sin(b) * r, Math.cos(b) * r), k); } };
+  const mx = +c.bound_max_m || 0, mn = +c.bound_min_m || 0;
+  if (mx > 0) ring(mx, [0.4, 0.85, 1]);
+  if (mn > 0) ring(mn, [1, 0.6, 0.25]);
+  if (c.bound_x || c.bound_y || c.bound_z) {
+    const big = mx > 0 ? mx : 8, r = (k, d0, d1) => { if (!c['bound_' + k]) return [d0, d1]; const a = +c['bound_' + k + '_min'] || 0, b = +c['bound_' + k + '_max'] || 0; return a <= b ? [a, b] : [b, a]; };
+    const [x0, x1] = r('x', -big, big), [y0, y1] = r('y', -big, big), [z0, z1] = r('z', -big, big), g = [0.45, 1, 0.55];
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]].map(q => w(...q));
+    [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => seg(v[a], v[b], g));
+  }
+  const gm = boundLines.geometry; gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gm.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gm.computeBoundingSphere();
+}
 function drawPath() {
-  const P = plan(); pathLine.visible = ringStart.visible = ringEnd.visible = !!P && view.path;
+  const P = plan(); pathLine.visible = ringStart.visible = ringEnd.visible = !!P && view.path; drawBounds(P);
   if (P && view.path) { const pts = P.samples(60); pathLine.geometry.setFromPoints(pts.map(p => p.clone().setY(p.y + 0.03))); pathLine.computeLineDistances();
     ringStart.position.copy(P.P0).setY(P.P0.y + 0.02); ringEnd.position.copy(P.E).setY(P.E.y + 0.02); }
   if (S.fighter) ringFighter.position.copy(S.fighter.root.position).setY(S.fighter.root.position.y + 0.015);
@@ -1818,7 +2053,7 @@ function cineShotS(sep, first) { const C = GC.cine, W = sep > 22 ? {wide: 3, tel
 function spring(p, v, t, w, z, dt) { const n = Math.max(1, Math.ceil(dt / .0167)), h = dt / n;
   for (let i = 0; i < n; i++) { v.x += (w * w * (t.x - p.x) - 2 * z * w * v.x) * h; v.y += (w * w * (t.y - p.y) - 2 * z * w * v.y) * h; v.z += (w * w * (t.z - p.z) - 2 * z * w * v.z) * h; p.addScaledVector(v, h); } }
 function gcStep(dt) {
-  const F = S.fighter.root.position.clone(), T = S.dummy.root.position.clone(), face = S.fighter.root.rotation.y, fd = fdOf(face), ms = S.k * TICK;
+  const F = S.fighter.root.position.clone(), T = S.dummy.root.position.clone(), face = lastFace, fd = fdOf(face), ms = S.k * TICK;
   const c = ACTCAM.cfg(aset(S.act) && aset(S.act).cam3d), len = c ? ACTCAM.lenOf(c, actDur(S.act)) : 0;
   if (!GC.on) {   // free orbit: the shot's camera as a frustum
     shotHelp.visible = !!c; if (c) { ACTCAM.pose(c, F, T, fd, Math.min(ms, len), len, GC.flip, c.lock_line ? GC.line : null, GC.pose);
@@ -1866,7 +2101,7 @@ function gcStep(dt) {
 $('camTake').onclick = () => {
   if (!S.F || !S.fighter) return; if (GC.on) { status('Turn the Game camera off, frame the shot with the free orbit, then Take from view.', true); return; }
   pushUndo(); const as = aset(S.act, true); as.cam3d = Object.assign(ACTCAM.view(as.cam3d), as.cam3d || {}, {enabled: true}); const c = ACTCAM.cfg(as.cam3d);
-  const F = S.fighter.root.position, T = S.dummy.root.position, face = S.fighter.root.rotation.y, ms = S.k * TICK, len = ACTCAM.lenOf(c, actDur(S.act));
+  const F = S.fighter.root.position, T = S.dummy.root.position, face = lastFace, ms = S.k * TICK, len = ACTCAM.lenOf(c, actDur(S.act));
   const u = ACTCAM.ease(Math.max(0, Math.min(1, ms / len))), d = c.lock_line && GC.line ? GC.line.clone() : ACTCAM.lineOf(F, T, fdOf(face)), right = new THREE.Vector3(-d.z, 0, d.x);
   const at = w => w === 'target' ? T : w === 'fighter' ? F : new THREE.Vector3().lerpVectors(F, T, .5), Pv = at(c.pivot), Lp = at(c.look);
   const v = cam.position.clone().sub(Pv), fl = Math.hypot(v.x, v.z);
@@ -1900,6 +2135,7 @@ function frame(now) {
       $('hud').innerHTML = '<b>' + esc(S.name) + '</b> · ' + esc(S.act) + '<br>live FX ' + S.runner.liveCount() + ' · hits on dummy ' + S.hits.length + ' · damage ' + (Math.round(S.dmg * 10) / 10);
       $('hitOut').textContent = S.hits.length ? S.hits.length + ' hit' + (S.hits.length > 1 ? 's' : '') + ', ' + Math.round(S.dmg * 10) / 10 + ' damage this play (' + [...new Set(S.hits.map(h => h.name))].slice(0, 4).join(', ') + ')' : 'No hit yet this play. Move the dummy or the FX start spot if it should be hit.';
     }
+    gndTick();   // ground check strip + readout (Daniel 2026-12-05)
   } catch (err) { console.error(err); status('Preview error: ' + err.message, true); }
   renderer.render(scene, cam);
 }

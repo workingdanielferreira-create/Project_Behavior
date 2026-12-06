@@ -3,9 +3,10 @@
 /* ================= combat ================= */
 function onField(){return [sides[0].team[sides[0].on],sides[1].team[sides[1].on]];}
 function enemyOf(f){return sides[1-f.side].team[sides[1-f.side].on];}
-function startAct(f,def,kind,name){def=enStart(f,def,kind);if(kind==='ult')camEvent('ult',f);   // energy.js: EX swap / boost, the ultimate empties the meter
+function startAct(f,def,kind,name){def=enStart(f,wvPick(f,def),kind);   // stance.js: the version of the weapon in handif(kind==='ult')camEvent('ult',f);   // energy.js: EX swap / boost, the ultimate empties the meter
   const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
   if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;htWindup(f,a);stgFinisher(f,a);mv3Start(f,def);actCamStart(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
+  if(def.stance)stanceInit(f,a);   // stance.js: a held perfect-parry guard
   enMark(f,a);if(f.on&&f.side===0)stats.actions++;return a;}
 // uninterruptible time (FX Studio 3D action_settings[a].uninterruptible_ms, Daniel 2026-11-29): for lockMs from its start the
 // action cannot be cut by the fighter's own other actions (triggers, defend, keys, holds, forms, jump, dash, chain, auto dodge);
@@ -113,6 +114,7 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   const sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
   if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'skill')))return false;const cdk=which;
+  if(sk.track3d&&!ut3InRange(f,e,sk))return false;   // ult3d.js: a tracked ultimate needs its target within range (14 m), key press too
   if(which==='ult'&&enOn()&&!enUltReady(f))return false;   // energy.js: the ultimate needs a full meter (its cooldown is ignored)
   if(vp&&vAir(sk)){vCutDash(f);if(f.act)endAct(f);vStartCd(f,sk);startAct(f,sk,which,which);stats.used[f.side][which==='ult'?'ult':which]++;if(which==='ult')callout(sk.name,f.k.name,cssc(f.k.fx),.9);return true;}   // an air attack: its own cooldown, not the key's
   if(f.cds[cdk]>tick&&!(which==='ult'&&enOn())){return false;}
@@ -132,8 +134,9 @@ function hitResolve(a,t,h){ // h=[at,dmg,w,reach]
 let HIT_TAG='';   // the tag of the FX about to hit (fxlive.js fxHit), for condition hit_by_fx
 // fx3 may be {dir: [x, y, z up]} = the effect's knockback angle (fx3d.js kbDir, FX Studio 3D "Knockback direction",
 // Daniel 2026-11-28): the push goes that way and replaces the random launch / spike / blowback lift (weight still sets stun).
-function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const kd=fx3&&fx3.dir||null;
+function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const pinst=PP_INST;PP_INST=null;const kd=fx3&&fx3.dir||null;
   if(t.ko||!t.on||t.gone>0)return false;
+  if(t.act&&t.act.def&&t.act.def.track3d)return false;   // ult3d.js: invulnerable through a tracked ultimate
   if(clashLocked(t))return false;   // clash3d.js: locked in a clash / beam struggle = untouchable until it resolves
   if(!shot&&!fx3&&Math.abs(a.z-t.z)>(isShot?520:420)&&t.stun<=0)return false; // too far above / below
   if(t.iframe>0){if(t.side===0&&t.perfectReady&&tick<=(t.perfectUntil||0)){t.perfectReady=false;perfect(t,a);}return false;}   // perfect snap: a hit that really reaches you during your dash's i-frames (Daniel 2026-12-03)
@@ -141,7 +144,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
     if(t.side===0||a.side===0)callout('PARRY',t.k.name+' turns it aside',cssc(t.k.fx),.6,true);stats.parries[t.side]++;return false;}
   if(t.parry>0&&isShot&&!unblock){t.parry=0;t.deflT=tick;if(shot){shot.side=t.side;shot.vx*=-1.2;shot.vy*=-1.2;shot.dmg*=1.2;}fx_ring(t.x,t.y,0xffffff,2,.25,1.1);director.cnt++;return false;}
   // Parry / deflect (parry.js): a perfect parry takes the hit, a normal one cuts damage and knockback.
-  let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
+  let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot,dmg,pinst);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
   let k=pk;if(t.block>0&&!unblock){k=Math.min(k,.3);fx_ring(t.x,t.y,t.k.fx,1.8,.25,1);director.cnt++;}
   const jug=comboBefore(t);   // combo.js: juggled = still stunned by an earlier hit; its old flight is dropped (redirect)
   dmg*=(a.dmgMul||1)*enDmgMul(a)*chainDmgMul(a)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
@@ -183,7 +186,8 @@ function kbAim(t,kd,kvx,kvy,full,wv){const M=Math.hypot(t.vx-kvx,t.vy-kvy);t.vx=
 function kbLift(t,vz,big){if(vz>300){t.vz=Math.max(t.vz,vz);t.stunKind='air';t.stun=Math.max(t.stun,ms2t(Math.min(1200,300+vz*.4)));t.stunId=(t.stunId||0)+1;t.snap=null;if(t.act)endAct(t);
     if(big){callout('LAUNCH','','#8fd3ff',.5,true);camEvent('launch',t);}}
   else if(vz<-300&&t.z>10){t.vz=Math.min(t.vz,vz);if(t.stun>0)t.stunKind='air';if(big){callout('SPIKE','','#ffc857',.5,true);camEvent('launch',t);}}}
-function stun(f,ms,kind){f.stun=Math.max(f.stun,ms2t(ms));f.stunKind=kind;f.stunId=(f.stunId||0)+1;f.snap=null;if(f.act)endAct(f);}
+function stun(f,ms,kind){if(f.act&&f.act.def&&f.act.def.track3d)return;   // ult3d.js: a tracked ultimate is invulnerable, never stunned out of it
+  f.stun=Math.max(f.stun,ms2t(ms));f.stunKind=kind;f.stunId=(f.stunId||0)+1;f.snap=null;if(f.act)endAct(f);}
 function perfect(t,a){SND.snap(t);stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
 function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
   f.ko=true;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
@@ -193,7 +197,7 @@ function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, 
 function distSeg(px,py,ax,ay,bx,by){const abx=bx-ax,aby=by-ay,L=abx*abx+aby*aby;const t=L?clamp(((px-ax)*abx+(py-ay)*aby)/L,0,1):0;return Math.hypot(px-ax-abx*t,py-ay-aby*t);}
 function shoot(f,vx,vy,dmg,r){SND.fire(f,f.side===0?1:.7);const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:f.k.core}));const gl=new THREE.Mesh(new THREE.SphereGeometry(r*2.4,10,8),add(f.k.fx,.35));m.add(gl);
   const x=f.x+Math.cos(f.face)*40,y=f.y+Math.sin(f.face)*40;const e=enemyOf(f);const tt=Math.max(.05,Math.hypot(e.x-x,e.y-y)/(Math.hypot(vx,vy)||1));const vz=clamp((e.z+terrPx(e.x,e.y)-f.z-terrPx(x,y))/tt,-2500,2500);   // aimed by true height (mountains & valleys)
-  m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f});}
+  m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f,akind:f.act?f.act.kind:null});/* akind: parryphase.js (ultimate shots keep the old parry) */}
 function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const px=s.x,py=s.y;s.x+=s.vx*DT;s.y+=s.vy*DT;s.z=clamp((s.z||0)+(s.vz||0)*DT,0,ZMAX+200);s.life--;s.m.position.copy(VA(s.x,s.y,s.z,1.1));
   let dead=s.life<=0||s.x<0||s.x>W||s.y<0||s.y>H;
   if(!dead&&planetShot(s))dead=true;   // planet.js: pillars / landmarks block shots

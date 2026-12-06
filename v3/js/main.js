@@ -41,7 +41,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
     if(running&&!paused&&!ended){
       let sp=pace*acamSlow();if(slowmo>0){sp*=.35;}   // acamSlow: an action camera shot's slow-mo (camera.js)
       if(hitstopMs>0){hitstopMs-=rdt*1000;}else{acc2+=rdt*1000*sp;let n=0;while(acc2>=TICK&&n<4){acc2-=TICK;simTick();n++;if(slowmo>0)slowmo--;}if(n>=4)acc2=0;}
-      stepFx(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));planetFrame(rdt*Math.max(.4,sp));camStep(rdt);fxDraw();lockDraw();stgDraw();hud(rdt);
+      stepFx(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));groundSenseAll();planetFrame(rdt*Math.max(.4,sp));camStep(rdt);fxDraw();lockDraw();stgDraw();hud(rdt);
     }else if(!running){planetFrame(rdt,true);camStep(rdt,true);}
   }catch(err){console.error(err);}
   renderer.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // cinecam.js: hidden fighters as silhouettes
@@ -49,7 +49,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
 /* ================= flow ================= */
 // Game flow: new fight, end of fight, pause, back to the title. The screens
 // themselves live in menus.js; this file only says which one to open.
-function clearAll(){stgClear();chainClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
+function clearAll(){stgClear();ppClear();chainClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
 function newGame(){clearAll();planetReset();trackReset();lockRelease();training=false;document.body.classList.remove('training');
   const T0=validTeam(settings.teams[0],DEFAULT_SETTINGS.teams[0]),T1=validTeam(settings.teams[1],DEFAULT_SETTINGS.teams[1]);
   sides[0].team=T0.map(k=>mkFighter(k,0));sides[1].team=T1.map(k=>mkFighter(k,1));

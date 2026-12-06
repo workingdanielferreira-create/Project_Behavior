@@ -89,6 +89,8 @@ select { min-width: 0; }
 .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
 .seg button:last-child { border-radius: 0 6px 6px 0; }
 .readout { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gnd { height: 12px; min-width: 60px; border-radius: 3px; background: var(--bg); border: 1px solid var(--line); cursor: pointer; }
+#gndOut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46%; }
 .readout b { color: var(--fg); font-weight: 500; }
 .axx { color: #d8343f; } .axy { color: #2c9a3c; } .axz { color: #2f5fe0; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -201,6 +203,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <output id="frameOut">f0 / 0</output>
         <input id="scrub" type="range" class="grow" min="0" max="0" step="1" value="0" aria-label="Frame">
         <button id="tlKey" disabled title="K: key the selected pivot here">◆ Key</button>
+      </div>
+      <div class="tl-row" title="Ground check: every frame of this action, the lowest point of the feet against the ground (height 0, model placement included). Green = on the ground, blue = in the air where that is allowed (jump / fall / air actions), red = standing on nothing (floating in a grounded action), amber = sunk into the ground. Click a frame to go there. Fix a floating action with All frame grounded.">
+        <span class="readout">Ground</span>
+        <canvas id="gndStrip" class="grow gnd" aria-label="Ground contact per frame (click a frame to go there)"></canvas>
+        <output id="gndOut" class="readout">—</output>
       </div>
       <div class="tl-row">
         <span class="readout" title="The library moves laid end to end on this action (Pose + move library: + Add after). Each move is a block; the ~ between two blocks is the tween that blends one into the next.">Moves</span>
@@ -441,6 +448,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/retarget.js"></script>
+<script src="../js/fxsafe.js"></script>   <!-- safe saves: merge with the file on disk + _backups (shared with FX Studio 3D) -->
+<script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with FX Studio 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
 <script>
 /* Rig Forge 3D (V3).  Opens a character .glb (v3/RIG_SPEC.md rig) and saves everything back INTO it, in the
@@ -2532,7 +2541,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
     exportGlb(function (buf) {
       var blob = new Blob([buf], {type: "model/gltf-binary"}), kb = Math.round(buf.byteLength / 1024);
       if (S.fileHandle && S.fileHandle.createWritable) {
-        S.fileHandle.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); })
+        /* the .glb as it was goes to characters/<name>/_backups first (js/fxsafe.js, last 30 kept) */
+        (CF.dir && CF.name ? PBSafe.backupFile(CF.dir, CF.name + ".glb") : Promise.resolve(false))
+          .then(function () { return S.fileHandle.createWritable(); })
+          .then(function (w) { return w.write(blob).then(function () { return w.close(); }); })
           .then(function () { return saveCharFiles().catch(function (e) { status("Saved the .glb, but the character files failed: " + e.message, true); return null; }); })
           .then(function (extra) { if (extra === null) return; S.dirty = false; status("Saved into " + S.fileName + " (" + kb + " KB)" + (extra || "")); })
           .catch(function (e) { status("Could not write " + S.fileName + ": " + e.message, true); });
@@ -3092,7 +3104,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
      (S.data.len, key poses keep their spacing) and on Save the character's FX file timing (frames x frame_ms, read by
      V3) gets frame_ms = length / frames, so its FX keep their frames. Trigger (character.json) and cooldown (FX file
      action_settings.cooldown_ms) are written on Save too. Pending values live in S.data.meta (undo-able). */
-  var CF = {dir: null, name: "", fx: null, ch: null, dirty: false};
+  var CF = {dir: null, name: "", fx: null, ch: null, dirty: false, fxBase: null, chBase: null};   /* *Base = the files as opened / last saved (PBSafe merge base) */
   function meta() { var m = S.data.meta || (S.data.meta = {timing: {}, trigger: {}, cool: {}}); if (!m.frames) m.frames = {}; return m; }
   function clipMs(n) { var c = S.clips[n] || lenBase(n); return c ? Math.round(frameCount(c) / FPS * 1000) : 0; }
   function gameMs(n) {
@@ -3173,7 +3185,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       "Character files: connect the characters folder (Character panel) to edit length / trigger / cooldown in the game.";
   }
   async function loadCharFiles(fileName) {
-    CF.dir = null; CF.fx = null; CF.ch = null; CF.dirty = false; CF.name = "";
+    CF.dir = null; CF.fx = null; CF.ch = null; CF.dirty = false; CF.name = ""; CF.fxBase = null; CF.chBase = null;
     var rel = S.pendingRel || (chFind(String(fileName).replace(/\.glb$/i, "")) || {}).rel; S.pendingRel = null;
     if (!CH.dir || !rel) { syncActFields(); return; }
     try {
@@ -3183,6 +3195,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       CF.dir = d; CF.name = nm;
       try { CF.fx = JSON.parse(await (await (await d.getFileHandle(nm + ".fxkit.json")).getFile()).text()); } catch (e) { CF.fx = null; }
       try { CF.ch = JSON.parse(await (await (await d.getFileHandle("character.json")).getFile()).text()); } catch (e) { CF.ch = null; }
+      CF.fxBase = PBSafe.clone(CF.fx); CF.chBase = PBSafe.clone(CF.ch);
       REF.geo = null;
     } catch (e) { CF.dir = null; }
     if (CF.fx && Array.isArray(CF.fx.action_order)) {   /* the FX file's order wins (FX Studio 3D may have changed it) */
@@ -3191,13 +3204,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     buildActs(); REF.shown = ""; refSync();
   }
-  async function writeJson(name, obj) {
-    var h = await CF.dir.getFileHandle(name, {create: true}), w = await h.createWritable();
-    await w.write(JSON.stringify(obj, null, 1) + "\n"); await w.close();
-  }
   async function saveCharFiles() {
     var M = meta(), anyM = Object.keys(M.timing).length || Object.keys(M.frames).length || Object.keys(M.trigger).length || Object.keys(M.cool).length;
     if (!CF.dir || !(CF.dirty || anyM)) return "";
+    var merged = "";
     if (CF.fx) {
       CF.fx.timing = CF.fx.timing || {}; CF.fx.action_settings = CF.fx.action_settings || {};
       /* the FX file's frame count = the action's own frames (Daniel 2026-11-28: no hidden internal frame count). Only
@@ -3223,15 +3233,19 @@ details.adv[open] > summary { margin-bottom: 6px; }
       });
       Object.keys(M.cool).forEach(function (n) { (CF.fx.action_settings[n] || (CF.fx.action_settings[n] = {})).cooldown_ms = M.cool[n]; });
       if (Array.isArray(CF.fx.action_order)) syncFxOrder();   /* keeps up with added / renamed / removed actions */
-      await writeJson(CF.name + ".fxkit.json", CF.fx);
+      /* never the whole stale copy (Daniel 2026-12-05: Rig Forge 3D wiped hours of FX Studio 3D work): merged with
+         the file on disk, the old file kept in _backups (js/fxsafe.js) */
+      var rf = await PBSafe.saveJson(CF.dir, CF.name + ".fxkit.json", CF.fxBase, CF.fx);
+      CF.fx = rf.merged; CF.fxBase = PBSafe.clone(rf.merged); merged += PBSafe.note(rf, CF.name + ".fxkit.json");
     }
     if (CF.ch) {
       Object.keys(M.trigger).forEach(function (n) { if (CF.ch.actions && CF.ch.actions[n]) CF.ch.actions[n].trigger = M.trigger[n]; });
-      await writeJson("character.json", CF.ch);
+      var rc = await PBSafe.saveJson(CF.dir, "character.json", CF.chBase, CF.ch);
+      CF.ch = rc.merged; CF.chBase = PBSafe.clone(rc.merged); merged += PBSafe.note(rc, "character.json");
     }
     CF.dirty = false; S.data.meta = {timing: {}, trigger: {}, cool: {}, frames: {}};
     buildActs();
-    return " + " + CF.name + ".fxkit.json" + (CF.ch ? " + character.json" : "");
+    return " + " + CF.name + ".fxkit.json" + (CF.ch ? " + character.json" : "") + merged;
   }
   /* scale every key of a clip to a new length in frames (key poses keep their spacing; two that land on one frame merge) */
   function scaleKeys(n, newN) {
@@ -3386,7 +3400,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
      The _N chain steps, the hold actions' _up / _down / _air / _fwd / _bwd / _left / _right versions and the air / dash chain
      steps + attack_air_dash_<slot> (airdash.js) are left out: they are added by hand (+ Action / Duplicate). */
   var SPEC_ACTS = [["idle", null], ["run", null], ["attack_normal", null], ["attack_special", null], ["ultimate", null],
-    ["attack_special_ex", "attack_special"], ["attack_special_2_ex", "attack_special"], ["chain_attack", "attack_special"],
+    ["attack_special_ex", "attack_special"], ["attack_special_2_ex", "attack_special"], ["chain_attack", "attack_special"], ["parry_counter", "attack_normal"],
     ["attack_hold", "attack_normal"], ["attack_special_hold", "attack_special"], ["attack_special_2_hold", "attack_special"], ["ultimate_hold", "ultimate"],
     ["attack_air_normal", "attack_normal"], ["attack_air_special", "attack_special"], ["attack_air_special_2", "attack_special"], ["attack_air_ultimate", "ultimate"],
     ["attack_dash_normal", "attack_normal"], ["attack_dash_special", "attack_special"], ["attack_dash_special_2", "attack_special"], ["attack_dash_ultimate", "ultimate"],
@@ -4819,6 +4833,50 @@ details.adv[open] > summary { margin-bottom: 6px; }
       renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
     }
   }
+  /* ---------------------------------------------------------------- ground check (Daniel 2026-12-05, js/groundcheck.js)
+     Every frame of the open action is measured in the background (again whenever the clip, an edit or the model
+     placement changes; never in the middle of a drag): the lowest point of the feet vs the ground (y = 0 here, the
+     model placement included, as FX Studio 3D and the game now place it). Shown as the Ground strip under the
+     scrub bar + a live readout for the frame shown. Flags only: All frame grounded is the fix. */
+  var GND = {root: null, sm: null, sig: "", due: 0, list: null, now: null, k: ""};
+  function gndSm() {
+    if (!S.root) return null;
+    if (GND.root !== S.root) { GND.root = S.root; GND.sm = GroundCheck.sampler(S.root); GND.sig = ""; GND.list = null; }
+    return GND.sm;
+  }
+  function gndMeasure() {
+    var sm = gndSm(); if (!sm) return null;
+    place.updateMatrixWorld(true); var gap = sm.low().y;
+    return {gap: gap, state: GroundCheck.classify(gap, GroundCheck.airName(S.clip))};
+  }
+  function gndScan() {
+    if (!S.action || !S.clip || !S.clips[S.clip] || !gndSm()) { GND.list = null; return; }
+    var a = S.action, t0 = a.time, p0 = a.paused, n = frameCount(S.clips[S.clip]), list = [];
+    a.paused = false;
+    for (var f = 0; f <= n; f++) { a.time = f / FPS; S.mixer.update(0); list.push(gndMeasure()); }
+    a.time = t0; S.mixer.update(0); a.paused = p0;
+    GND.list = list;
+  }
+  function gndTick() {
+    if (!S.root || PREV || !S.action) return;
+    var sig = S.clip + "|" + (S.clips[S.clip] && S.clips[S.clip].uuid) + "|" + JSON.stringify(S.data.placement), now = performance.now();
+    if (sig !== GND.sig) { GND.sig = sig; GND.due = now + 250; }
+    if (GND.due && now >= GND.due && !tc.dragging && !tcRot.dragging && !HOLD.dragging) { GND.due = 0; gndScan(); }
+    GND.now = gndMeasure();
+    var g = GND.now, pl = S.data.placement || {}, o = $("gndOut"), cv = $("gndStrip");
+    var txt = g ? "f" + S.frame + ": " + GroundCheck.STATES[g.state].label + (g.state === "ground" ? "" : " (" + (g.gap >= 0 ? "+" : "") + Math.round(g.gap * 100) + " cm)") : "—";
+    var rep = GND.list ? GroundCheck.report(GND.list) : "", key = txt + "|" + rep + "|" + S.frame + "|" + (GND.list ? GND.list.length : 0) + "|" + cv.clientWidth;
+    if (key === GND.k) return; GND.k = key;
+    o.textContent = txt; o.style.color = g && g.state !== "ground" ? GroundCheck.STATES[g.state].col : "";
+    o.title = S.clip + ": " + (rep || "the feet are on the ground (or in the air where that is allowed) on every frame") +
+      (+pl.height ? ". Model placement Height " + (+pl.height).toFixed(3) + " m is included: FX Studio 3D and the game place the body the same way." : ".") +
+      (rep ? " All frame grounded puts every key pose's lowest point on the ground." : "");
+    GroundCheck.paintStrip(cv, GND.list, S.frame);
+  }
+  $("gndStrip").onclick = function (e) {
+    if (!GND.list || !S.action) return; var r = this.getBoundingClientRect();
+    setPlaying(false); setFrame(Math.max(0, Math.min(GND.list.length - 1, Math.floor((e.clientX - r.left) / r.width * GND.list.length))));
+  };
   (function loop() {
     requestAnimationFrame(loop);
     resize();
@@ -4848,6 +4906,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
       (RING ? " · turning " + (RING.ax === "E" ? "view" : RING.ax) + " <b>" + (RING.angle * 180 / Math.PI).toFixed(1) + "°</b>" : "") +
       (S.dirty ? " · unsaved" : "");
     else hud.textContent = "";
+    gndTick();
+    if (S.root && GND.now && GND.now.state !== "ground") hud.innerHTML += ' · feet: <b style="color:' + GroundCheck.STATES[GND.now.state].col + '">' + GroundCheck.STATES[GND.now.state].label + "</b>";
     renderer.render(scene, camera);
     drawOverlay();
     var sg = dopeSig(); if (sg !== DOPE.sig) { DOPE.sig = sg; drawDope(); }

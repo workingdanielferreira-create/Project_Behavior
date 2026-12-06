@@ -18,13 +18,14 @@ function readDir(){let x=0,y=0;const ps=padDir();inputMag=1;if(ps){x=ps[0];y=ps[
 const DIR_CUT_RAD=25*Math.PI/180;   // a heading change bigger than this between two reads = a cut
 const dirHold={mask:0,off:0,cam:null};
 window.addEventListener('keydown',ev=>{if(ev.code==='ShiftLeft'||ev.code==='ShiftRight'){if(!ev.repeat&&!Menu.isOpen()&&running&&!ended&&!paused)sprintKeyDown();return;}   // sprint (sprint.js)
-  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(!ev.repeat)command('Parry');return;}
+  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(ev.isTrusted)PARRY_HELD.key=true;if(!ev.repeat)command('Parry');return;}   // held: parryphase.js hold parry
   if(ev.shiftKey&&(ev.code==='KeyK'||ev.code==='KeyL'||ev.code==='Space')){if(!ev.repeat)command(ev.code==='KeyK'?'ExK':ev.code==='KeyL'?'ExL':'Flash');return;}   // energy.js: Shift+K / L = EX, Shift+Space = flash cancel / break free
   keys[ev.code]=true;if(ev.repeat)return;holdPress(ev.code);command(ev.code);});   // holdPress: hold attacks (hold.js)
-window.addEventListener('mousedown',ev=>{if((ev.button!==1&&ev.button!==2)||Menu.isOpen()||!running||ended||paused)return;ev.preventDefault();command(ev.button===2?'Parry':'KeyT');});   // middle mouse = lock-on, right mouse = parry (Daniel 2026-12-03)
+window.addEventListener('mousedown',ev=>{if((ev.button!==1&&ev.button!==2)||Menu.isOpen()||!running||ended||paused)return;ev.preventDefault();if(ev.button===2)PARRY_HELD.mouse=true;command(ev.button===2?'Parry':'KeyT');});   // middle mouse = lock-on, right mouse = parry (Daniel 2026-12-03)
+window.addEventListener('mouseup',ev=>{if(ev.button===2)PARRY_HELD.mouse=false;});   // held right mouse = hold parry (parryphase.js)
 window.addEventListener('contextmenu',ev=>{if(running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();});   // right mouse is the parry in a fight
-window.addEventListener('keyup',ev=>{keys[ev.code]=false;holdRelease(ev.code);if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
-window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
+window.addEventListener('keyup',ev=>{keys[ev.code]=false;if(ev.isTrusted&&/^(Space|ControlLeft|ControlRight)$/.test(ev.code))PARRY_HELD.key=false;holdRelease(ev.code);if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;PARRY_HELD.key=PARRY_HELD.mouse=PARRY_HELD.pad=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;if(code!=='KeyT'&&code!=='KeyC'&&code!=='Tab'&&clashPress(code))return;   // clash3d.js: J / parry on the flash, J / K mash a beam struggle
   if((code==='KeyQ'||code==='KeyE')&&chainKey(code))return;if(chainHold()&&code!=='KeyC'&&code!=='Tab')return;   // chain3d.js: pick a partner; keys wait while one strikes
   if(code==='ExK'||code==='ExL'){if(enEx(f,code==='ExK'?'special':'special2'))f.buf=null;else deny(code==='ExK'?'KeyK':'KeyL');return;}   // energy.js
@@ -39,7 +40,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   if(level==='watch'){callout('Watch mode','Press Tab to take command','#9aa1bd',.6,true);return;}
   if(!retry)stats.inputs++;
   // Ctrl+Space: parry / deflect (parry.js). Works while staggered too (parry the counter back).
-  if(code==='Parry'){if(f.gone>0||!parryReady(f)){deny('Parry');return;}if(parryPress(f)){flashKey('Parry');f.buf=null;}else deny('Parry');return;}
+  if(code==='Parry'){if(f.gone>0){deny('Parry');return;}if(ppPress(f)){flashKey('Parry');f.buf=null;}else deny('Parry');return;}
   // R = jump / double jump, F = fast fall (ground fighters, gravity.js). Flyers hold R / F to climb / descend (main.js).
   if(code==='KeyR'){if(canFly(f))return;if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'jump'))){fail('KeyR');return;}if(f.stun>0||f.gone>0||f.snap||f.leap>0){fail('KeyR');return;}
     if(!canJump(f))return;if(f.act)endAct(f);if(jumpPress(f))f.buf=null;return;}

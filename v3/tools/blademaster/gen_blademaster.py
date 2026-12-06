@@ -63,6 +63,10 @@ NRA = "02_Attack__16_Run_Attack__AS_Run_Attack_01_Seq"
 GC1A = "02_Attack__01_Combo_Attack_01__AS_Combo_Attack_01_All_Seq"
 GREST = "01_Idle__AS_Idle_to_Idle_Combat_Seq"
 GHOLD = "01_Idle__AS_Idle_Combat_Seq"
+KGUARD = "08_Hit__02_Hit_Combat__08_Block_Combat__Parry_Combat_R"
+KPCR = "02_Attack__01_Version_01__14_Parry_Counter_Attack__Parry_Counter_Attack_R"
+NUP = "02_Attack__15_Attack_Up__AS_Attack_Up_Floor_To_Air_02_Seq"
+GSWEEP = "02_Attack__04_Combo_Attack_04__AS_Combo_Attack_04_01_Seq"
 
 # segment: (pack, clip, weapon, t0, t1, action it belongs to). t0 / t1 = where the segment may start / end; the seam
 # search looks for the transition in [t1 - span, t1 + span] of A and [t0, t0 + span] of B.
@@ -84,6 +88,18 @@ STRINGS = {
         "nowindup": (5, 6),
         "coil": 0.20,             # s of held iai coil before the draw (v3)       # segments with no strike of their own (the rest): no wind-up rule
     },
+    # attack_special = "Arsenal Answer" (Daniel 2026-12-05): K plays the version of the weapon in hand (pb_body via the
+    # kit's action_settings.attack_special.by_weapon). Each is its own clip (one segment, the same style + physics pass).
+    # katana: a high guard held while K is held (stance3d: the clip stands on pb_body.stance[clip]), lowered on release;
+    # a parried hit plays attack_special_counter (the turn, a passing cut into a low zanshin, the flourish back up).
+    "sp_katana": {"segments": [(K, KGUARD, "katana", 0.00, 0.83, "attack_special")], "span": 0.30, "nowindup": (0,),
+                  "stance": (0.10, 0.45)},
+    "sp_counter": {"segments": [(K, KPCR, "katana", 0.10, 2.55, "attack_special_counter")], "span": 0.30},
+    # nodachi: the rising cut that launches, the body following the blade up (pb_body.rise: the hips' lift becomes the
+    # fighter's real altitude in V3, so he is airborne beside the launched target when the clip ends: the jump chase)
+    "sp_nodachi": {"segments": [(N, NUP, "nodachi", 0.00, 0.72, "attack_special_nodachi")], "span": 0.30, "rise": True},
+    # greatsword: from the shoulder rest (N5's ending), a full spin sweep at waist height that throws the drag wave
+    "sp_greatsword": {"segments": [(G, GSWEEP, "greatsword", 0.00, 1.60, "attack_special_greatsword")], "span": 0.30},
 }
 
 # locomotion of its own (V3 drops the shared body's idle / run for a character with clips): (pack, clip, t0, loop end
@@ -523,6 +539,8 @@ def blade_hits(rig, pose, wpn, margin=0.015):
     (anim_audit's capsules, the drawn weapon's own length, the grip end skipped)."""
     from anim_audit import segdist  # noqa
     W, P = world_of(rig, pose)
+    if wpn not in WSET:                                  # empty hand (the ultimate's summon): nothing to cut with
+        return [], W, P, np.array([0.0, 1.0, 0.0])
     g = lambda n: P[rig.i(n)]
     h, t = g("Weapon_R"), g("WeaponTip_R")
     d = (t - h) / max(1e-9, np.linalg.norm(t - h))
@@ -693,11 +711,119 @@ def split(rig, out):
     return clips, order
 
 
+# ULTIMATE (Daniel 2026-12-05): the approved previz version D "Daniel's mix" (previz/previz.py VERSIONS["D_mix"]),
+# stitched there, then the same style + physics pass as the strings here. The clip is baked IN PLACE (hips ground path
+# and lift above the floor taken out) and its movement is kept as pb_body.track3d.ultimate, which V3 (ult3d.js) lays
+# out between where he starts and where the target stands: before the katana flash the path hangs off the start, after
+# it off the target (the flash slides across whatever the gap is, up to the 14 m trigger range).
+ULT = "D_mix"
+ULT_ACT = "ultimate"
+# per segment (label prefix): weapon, damage per stroke, knockback, kb elevation (deg); the main target is held in the
+# air by ult3d.js (no knockback on it), the rest of the enemies a slash catches are thrown as usual
+ULT_DMG = (("FLASH", "katana", 120, 14, 0), ("turn left", "nodachi", 60, 15, 62), ("NODACHI: blink pass", "nodachi", 45, 8, 0),
+           ("blink pass", "nodachi", 45, 8, 0), ("EXPLOSIVE", "greatsword", 140, 20, -40))
+ULT_BURST = {"damage": 220, "radius_m": 2.4}     # every cut opens at once, 1 s after the dive (main target + anyone near it)
+ULT_HOLD_UP = 2.6                                # m, the target's height once knocked up
+# step 2 FX (Daniel 2026-12-05): the 3 swords are summoned as light blades (his Kingdom Hearts keyblade reference: a
+# glint, a white-hot bar of light with a yellow-tinted edge, the sword forms inside it, glints run along it) and float
+# behind his right shoulder (katana left, greatsword middle, nodachi right); every swap forms the new one in his hand the
+# same way. (summon start s, weapon) in the order they appear
+ULT_SUMMON = ((0.08, "katana"), (0.30, "greatsword"), (0.52, "nodachi"))
+
+
+def ult_shots(at, flash0, up_hit, blinks, dive_hit, burst_t, end_t):
+    """camera shots keyed to the beats (ACTCAM settings, v3/js/actcam.js; played in turn by ult3d.js)."""
+    def shot(t0, t1, **o):
+        c = {"enabled": True, "priority": "always", "in_ms": 160, "out_ms": 320, "hold_ms": 0,
+             "length_ms": int(round((t1 - t0) * 1000))}
+        c.update(o)
+        return [round(t0, 3), c]
+    return [
+        shot(0.0, flash0 - 0.18, pivot="fighter", angle_deg=150, dist_m=3.4, height_m=0.5, side_m=0.4, look="fighter",
+             look_h_m=1.45, fov=52, push_pct=18),                                   # summon: low hero angle
+        shot(flash0 - 0.18, up_hit - 0.3, pivot="mid", angle_deg=90, dist_m=7.5, height_m=0.9, side_m=0, look="mid",
+             look_h_m=1.0, fov=48),                                                 # the flash cut, side on
+        shot(up_hit - 0.3, blinks[0], pivot="target", angle_deg=210, dist_m=4.2, height_m=0.4, side_m=0, look="target",
+             look_h_m=2.2, fov=56, rise_m=1.6),                                     # the knock-up, looking up
+        shot(blinks[0], blinks[-1], pivot="target", angle_deg=60, dist_m=8.5, height_m=3.2, side_m=0, look="target",
+             look_h_m=1.0, fov=50, orbit_dps=38),                                   # the blink passes, orbiting it
+        shot(blinks[-1], dive_hit - 0.05, pivot="target", angle_deg=100, dist_m=5.2, height_m=0.3, side_m=0,
+             look="fighter", look_h_m=0.9, fov=58),                                 # hanging over it, from below
+        shot(dive_hit - 0.05, burst_t - 0.12, pivot="fighter", angle_deg=105, dist_m=6.2, height_m=1.0, side_m=0,
+             look="fighter", look_h_m=0.9, fov=50, shake=0.8, shake_at_ms=60, crash_pct=14, crash_at_ms=60),   # the dive + crater
+        shot(burst_t - 0.12, burst_t + 0.95, pivot="target", angle_deg=165, dist_m=7.0, height_m=1.6, side_m=0,
+             look="target", look_h_m=1.2, fov=52),                                  # the burst
+        shot(burst_t + 0.95, end_t, pivot="fighter", angle_deg=140, dist_m=3.6, height_m=1.3, side_m=0.2,
+             look="fighter", look_h_m=1.4, fov=46, push_pct=10),                    # greatsword on the shoulder
+    ]
+
+
+def ult_clip(rig):
+    """-> (times, poses, weapons, track3d, hit times, swaps): the ultimate, in place, + its movement / beats."""
+    sys.path.insert(0, os.path.join(HERE, "previz"))
+    import previz  # noqa
+    st = previz.stitch(ULT, rig)
+    out = [(o[0], o[1] or "none", ULT_ACT) for o in st["out"]]
+    KEEP.clear()
+    out = clean(rig, deepen(rig, accent(rig, out)))
+    n = len(out)
+    hi = rig.i("Hips")
+    H = np.array([world_of(rig, o[0])[1][hi] for o in out])
+    alt = np.array([max(0.0, r.lowest_point(rig, world_of(rig, o[0])[1]) - rig.rest_low) for o in out])
+    poses = [previz.shift(rig, o[0], -(H[k][0] - H[0][0]), -(H[k][2] - H[0][2]), -alt[k]) for k, o in enumerate(out)]
+    wpn = [o[1] for o in out]
+    segs = st["segs"]
+    seg_at = lambda lab: next(i for i, s_ in enumerate(segs) if s_["lab"] == lab)
+    phases = []
+    for t, si in st["hits"]:
+        lab = segs[si]["lab"]
+        m = next((d for d in ULT_DMG if lab.startswith(d[0])), None)
+        if m:
+            phases.append({"t0": round(t - 0.16, 3), "t1": round(t + 0.24, 3), "weapon": m[1], "damage": m[2],
+                           "knockback": m[3], "elev": m[4], "hit": t})
+    blinks = [round(st["labels"][k][0], 3) for k, s_ in enumerate(segs) if s_.get("place")]
+    burst_t = st["at"]("EXPLOSIVE dive slash straight down", "h0+1.0")
+    up = seg_at("turn left: katana -> light -> nodachi, backwards RISING slash (knock-up)")
+    hits_up = [h[0] for h in st["hits"] if h[1] == up]
+    hold = [[st["flashes"][0][0], 0.0], [hits_up[0], 0.0], [round(hits_up[0] + 0.3, 3), ULT_HOLD_UP],
+            [burst_t, ULT_HOLD_UP + 0.15]]
+    track = {"fps": FPS, "tx": round(float(-H[0][0]), 3), "tz": round(float(previz.TZ - H[0][2]), 3),
+             "x": [round(float(v), 3) for v in H[:, 0] - H[0][0]], "z": [round(float(v), 3) for v in H[:, 2] - H[0][2]],
+             "alt": [round(float(v), 3) for v in alt], "flash": st["flashes"][0], "blinks": blinks, "phases": phases,
+             "hold": {"keys": hold, "release": burst_t}, "burst": dict(ULT_BURST, t=burst_t),
+             "range_m": 14}
+    dive = seg_at("EXPLOSIVE dive slash straight down")
+    dive_hit = [h[0] for h in st["hits"] if h[1] == dive][0]
+    land = next((k / FPS for k in range(int(dive_hit * FPS), n) if alt[k] < 0.03), dive_hit)
+    sw0 = [[round(k / FPS, 3), out[k][1]] for k in range(1, n) if out[k][1] != out[k - 1][1]]
+    track.update({"flashes": st["flashes"], "summon": [list(x) for x in ULT_SUMMON], "draws": sw0,
+                  "dive": {"hit": dive_hit, "land": round(land, 3)},
+                  "shots": ult_shots(st["at"], st["flashes"][0][0], hits_up[0], blinks, dive_hit, burst_t, (n - 1) / FPS)})
+    times = [k / FPS for k in range(n)]
+    sw = [[0.0, wpn[0]]]
+    for k in range(1, n):
+        if wpn[k] != wpn[k - 1]:
+            sw.append([round(k / FPS, 3), wpn[k]])
+    pk = [int(round(h[0] * FPS)) for h in st["hits"]]
+    must = sorted(set(pk + list(KEEP) + [int(round(s_[0] * FPS)) for s_ in sw] +
+                      [f for b in blinks for f in (int(round(b * FPS)) - 1, int(round(b * FPS)))]))
+    must = [f for f in must if 0 <= f < n]
+    for _ in range(4):                                   # the tween between keys must stay clean too
+        tt, pp, ee = kr.reduce(rig, times, poses, tol_body=TOL[0], tol_tip=TOL[1], must=must)
+        _, dense = kr.resample(rig, tt, pp, ee)
+        bad = [f for f in range(min(len(dense), n)) if blade_hits(rig, dense[f], wpn[f], margin=0.015)[0]]
+        if not bad:
+            break
+        must = sorted(set(must + bad))
+    return (tt, pp, ee), poses, wpn, track, [round(h[0], 3) for h in st["hits"]], sw
+
+
 def build(sheet_dir=None):
     bj, bb = r.read_glb(r.BODY)
     rig = r.Rig(bj, bb)
-    new_clips, swaps, hits, report = {}, {}, {}, {}
+    new_clips, swaps, hits, report, stance, rise = {}, {}, {}, {}, {}, []
     for sname, spec in STRINGS.items():
+        KEEP.clear()                                     # frame numbers are per string
         out, marks = build_string(rig, spec)
         out = clean(rig, place_swaps(rig, deepen(rig, accent(rig, exaggerate(rig, warp(rig, out))))))
         clips, order = split(rig, out)
@@ -710,6 +836,15 @@ def build(sheet_dir=None):
             off = c["start"] - (1 if c["start"] > 0 else 0)
             keep = [g - off for g in KEEP if 0 <= g - off < len(c["poses"])]
             must = pk + keep + [int(round(s[0] * FPS)) for s in c["swaps"]]
+            if spec.get("stance"):                       # the guard frame: the calmest frame in the window, kept as a key
+                sp_ = joint_speed(rig, [(p, None, None) for p in c["poses"]])
+                lo_, hi_ = (int(round(x * FPS)) for x in spec["stance"])
+                lo_, hi_ = min(lo_, len(sp_) - 2), min(hi_, len(sp_) - 1)
+                kf = min(range(lo_, hi_ + 1), key=lambda i: sp_[i])
+                stance[act] = round(kf / FPS, 3)
+                must = must + [kf]
+            if spec.get("rise"):
+                rise.append(act)
             for _ in range(4):                               # the tween between keys must stay clean too
                 tt, pp, ee = kr.reduce(rig, c["times"], c["poses"], tol_body=TOL[0], tol_tip=TOL[1], must=must)
                 _, dense = kr.resample(rig, tt, pp, ee)
@@ -723,6 +858,10 @@ def build(sheet_dir=None):
                                   "swaps": swaps[act]}
             if sheet_dir:
                 sheet(rig, act, c, os.path.join(sheet_dir, act + ".png"), pk)
+    uc, _, _, track, uh, usw = ult_clip(rig)
+    new_clips[ULT_ACT], hits[ULT_ACT], swaps[ULT_ACT] = uc, uh, usw
+    report[ULT_ACT] = {"len": round(len(track["x"]) / FPS, 2), "keys": len(uc[0]), "hits": uh, "swaps": usw,
+                       "phases": track["phases"], "blinks": track["blinks"]}
     pk_ = Pack(rig)
     for act, (pack, clip, t0, win) in LOCO.items():
         _, poses = pk_.dense(pack, clip)
@@ -749,6 +888,7 @@ def build(sheet_dir=None):
         report[act] = {"len": round(times[-1], 2), "keys": len(new_clips[act][0])}
     meta = {"pb_body": {"body": "ual_swordsman", "weapons": {"R": dict(WSET["katana"]), "L": False},
                         "wset": WSET, "wrest": "katana", "swaps": swaps, "hits": hits, "anim3d": [],
+                        "stance": stance, "rise": rise, "track3d": {ULT_ACT: track},
                         "source": "v3/tools/blademaster/gen_blademaster.py (stitched from characters/ual_swordsman/packs)"}}
     outj, bin_ = r.pack(bj, bb, meshes=False, keep_anims=False, new_clips=new_clips, rig=rig, extras=meta)
     os.makedirs(os.path.join(ROOT, "characters", NAME), exist_ok=True)
