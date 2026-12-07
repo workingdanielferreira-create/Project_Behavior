@@ -510,6 +510,7 @@ Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { t
   (this.cbl || []).forEach(e => { try { e.cb.dispose(); } catch (err) { console.error('eblade3d card blade', err); } if (e.inst._cb === e.cb) e.inst._cb = null; }); this.cbl = [];
   (this.swStrokes || []).forEach(k => { if (k.sm) try { k.sm.dispose(); } catch (err) { console.error('fx3d swing', err); } }); (this.swPool2 || []).forEach(m => { try { m.dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swPool2 = [];
   (this.swStrokes || []).concat(this.swPool || []).forEach(k => { try { (k.mesh || k).dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swStrokes = []; this.swPool = []; this.swS = {};
+  (this.swGashes || []).forEach(g => { try { g.dispose(); } catch (err) { console.error('fx3d carve', err); } }); this.swGashes = [];
   (this.swBursts || []).forEach(b => { try { b.dispose(); } catch (err) { console.error('fx3d swing burst', err); } }); this.swBursts = []; };
 Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
 Runner.prototype.clear = function () {
@@ -770,7 +771,15 @@ Runner.prototype.blade3Orphans = function () {
 const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min_speed: 4, along_pct: 100, out_m: 0, side_m: 0, lag_ms: 0, trail_ms: 170,
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
   hits: false, damage: 6, knockback: 6, kb_dir: 'swing', kb_elev_deg: 0, kb_angle_deg: 0, rehit_ms: 0, rehit_stroke: false, hide_orig: false,
-  burst: 'none', burst_color: '', burst_size_pct: 100, style: 'band', depth_m: 0, line_pct: 100};
+  burst: 'none', burst_color: '', burst_size_pct: 100, style: 'band', depth_m: 0, line_pct: 100,
+  carve: true, carve_reach_m: 0.3, carve_w_pct: 100, carve_hot_s: 1.2, carve_fade_s: 6, carve_world: true};
+/* Ground carving (Daniel 2026-12-07: "when a character's sword slashes through the ground, it will leave the actual slash
+   through the ground as a carving"; lines = "based on how many weapon swing slash fx it has active"): every stroke (the
+   original and each copy, so one carving per active slash) whose edge band reaches the ground (within carve_reach_m above
+   it, or through it) carves its own path there as it passes: cleave3d.js Gash, a razor-thin cut with needle ends, its edges
+   white-hot -> slash colour -> ember -> cold over carve_hot_s, scorch, a line of dust; it stays carve_fade_s, then fades.
+   Width by the stroke's width then (a faster swing cuts wider) x carve_w_pct. carve_world: also cut into the planet for real
+   (planet.js planetCleave 'dig' kind gash -> world3d.js, World Studio 3D section Cleaves). A copy's carve: same / on / off. */
 /* kb_elev_deg / kb_angle_deg (Daniel 2026-12-05, Blademaster's nodachi launcher): the hit's knockback tipped up (+) /
    down (-) from the swing / line / facing direction and turned right (+) / left about the vertical, as an effect's
    Knockback direction (kbDir). 90 = straight up: a launcher (combat.js: an upward push lifts the target into the air). */
@@ -800,7 +809,7 @@ const SWING_BURSTS = ['none', 'frost'];
    the original's re-hit rules). swing3d.hide_orig = only the copies show (the hidden original neither draws nor hits). */
 const SWING_COPY_DEFAULTS = {on: true, from: 'fighter', x_m: 0, y_m: 0, z_m: 1, size_pct: 100, sx_pct: 100, sy_pct: 100, sz_pct: 100,
   width_pct: 100, length_pct: 100, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, delay_ms: 0, color: '', alpha_pct: -1, glow: 'same',
-  hits: 'same', damage: 6, knockback: 6, style: 'same', depth_m: -1, line_pct: -1, own_frames: false, start_frame: 0, end_frame: -1};
+  hits: 'same', damage: 6, knockback: 6, style: 'same', depth_m: -1, line_pct: -1, own_frames: false, start_frame: 0, end_frame: -1, carve: 'same'};
 /* A copy's own frames (Daniel 2026-12-06: "copies to have their own start-end frames"; his pick: fully independent):
    own_frames on = the copy plays while the action is on its frames start_frame..end_frame (-1 = to the end), reading the
    held blade itself, also where the original is off (outside its frames / phases) or hidden; the original's slash
@@ -822,7 +831,7 @@ const SWING_FROM = ['fighter', 'target', 'slash'], SWING_TRI = ['same', 'on', 'o
 function swingCopyCfg(s) {
   s = s || {}; const c = {};
   for (const k in SWING_COPY_DEFAULTS) { const d = SWING_COPY_DEFAULTS[k], v = s[k] === undefined ? d : s[k]; c[k] = typeof d === 'number' ? num(v, d) : v; }
-  c.on = c.on !== false; if (SWING_FROM.indexOf(c.from) < 0) c.from = 'fighter'; if (SWING_TRI.indexOf(c.glow) < 0) c.glow = 'same'; if (SWING_CHITS.indexOf(c.hits) < 0) c.hits = 'same';
+  c.on = c.on !== false; if (SWING_FROM.indexOf(c.from) < 0) c.from = 'fighter'; if (SWING_TRI.indexOf(c.glow) < 0) c.glow = 'same'; if (SWING_TRI.indexOf(c.carve) < 0) c.carve = 'same'; if (SWING_CHITS.indexOf(c.hits) < 0) c.hits = 'same';
   c.color = typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '';
   if (c.style !== 'same' && swStyles().indexOf(c.style) < 0) c.style = 'same';
   c.delay_ms = Math.max(0, c.delay_ms); c.length_pct = Math.max(1, c.length_pct); c.width_pct = Math.max(0, c.width_pct);
@@ -843,7 +852,8 @@ const SWING_HANDS = ['R', 'L', 'both'], SWING_KB = ['swing', 'line', 'facing', '
 function swingCfg(s) {
   s = s || {}; const c = {};
   for (const k in SWING_DEFAULTS) { const d = SWING_DEFAULTS[k], v = s[k] === undefined ? d : s[k]; c[k] = typeof d === 'number' ? num(v, d) : v; }
-  c.on = !!c.on; c.hits = !!c.hits; c.glow = !!c.glow; c.rehit_stroke = !!c.rehit_stroke; c.rehit_ms = Math.max(0, c.rehit_ms);
+  c.on = !!c.on; c.hits = !!c.hits; c.glow = !!c.glow; c.carve = c.carve !== false; c.carve_world = c.carve_world !== false;
+  c.carve_reach_m = Math.max(0, c.carve_reach_m); c.carve_w_pct = Math.max(0, c.carve_w_pct); c.carve_hot_s = Math.max(0, c.carve_hot_s); c.carve_fade_s = Math.max(0, c.carve_fade_s); c.rehit_stroke = !!c.rehit_stroke; c.rehit_ms = Math.max(0, c.rehit_ms);
   if (SWING_HANDS.indexOf(c.hand) < 0) c.hand = 'R'; if (SWING_KB.indexOf(c.kb_dir) < 0) c.kb_dir = 'swing';
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
   c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
@@ -954,6 +964,7 @@ Runner.prototype.swingStep = function (ctx) {
       if (!st.cur) { st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: c._ph != null ? 'o' + c._ph : 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh()}; this.swStrokes.push(st.cur); fresh = true; }
       else st.cur.c = c;
       const qs = fresh ? [q0].concat(add) : add; for (const q of qs) st.cur.s.push(q);
+      this.swingCarve(st.cur, qs, ctx);
       if (c.hits && !c.hide_orig && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, c, st.cur, qs.length, now);
     }
     // the copies: one stroke each, fed the same samples moved / reshaped (a copy added mid-stroke joins at once)
@@ -972,6 +983,7 @@ Runner.prototype.swingStep = function (ctx) {
   for (const k of this.swStrokes) {
     if (!k.pend || !k.pend.length) continue;
     let m = 0; while (k.pend.length && k.pend[0].t <= now) { k.s.push(k.pend.shift()); m++; }
+    if (m) this.swingCarve(k, k.s.slice(-m), ctx);
     const cc = k.cc, kc = k.c, hc = cc.hits === 'off' ? null : cc.hits === 'own' ? {damage: cc.damage, knockback: cc.knockback, kb_dir: kc.kb_dir, kb_elev_deg: kc.kb_elev_deg, kb_angle_deg: kc.kb_angle_deg, rehit_ms: kc.rehit_ms, rehit_stroke: kc.rehit_stroke} : kc.hits ? kc : null;
     if (m && hc && hc.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, kc, hc, k, m, now);
   }
@@ -986,6 +998,7 @@ Runner.prototype.swingStep = function (ctx) {
     while (k.s.length && now - k.s[0].t > life) k.s.shift();
     const done = !k.open && !(k.pend && k.pend.length) && (!k.s.length || (k.endT !== undefined && now - k.endT > life));
     if (done) {
+      this.swingCarveEnd(k);
       k.mesh.set({rgb: k.rgb, core: '#ffffff', coreW: 0, alpha: 0, shade: 1, glow: false}, []); k.mesh.setVisible(false); this.swPool.push(k.mesh);
       if (k.sm) { k.sm.clear(); k.sm.setVisible(false); (this.swPool2 || (this.swPool2 = [])).push(k.sm); k.sm = null; }
       continue;
@@ -1025,8 +1038,40 @@ Runner.prototype.swingStep = function (ctx) {
     keep.push(k);
   }
   this.swStrokes = keep;
+  if (this.swGashes && this.swGashes.length) this.swGashes = this.swGashes.filter(g => { let ok = false; try { ok = g.tick(TK / 1000); } catch (err) { console.error('fx3d carve', err); } if (!ok) g.dispose(); return ok; });
   if (this.swBursts && this.swBursts.length) this.swBursts = this.swBursts.filter(b => { const ok = b.step(TK / 1000); if (!ok) b.dispose(); return ok; });
 };
+// ground carving (swing3d.carve): the newly added samples qs of stroke k; where its edge band reaches the ground the stroke's
+// own gash (cleave3d.js Gash) grows there, and (carve_world) the planet is cut along it in short chained pieces
+const _swC1 = new THREE.Vector3(), _swC2 = new THREE.Vector3(), _swCP = new THREE.Vector3();
+Runner.prototype.swingCarve = function (k, qs, ctx) {
+  const CV = G.CLEAVE3D, kc = k.c, cc = k.cc; if (!CV || !CV.Gash || !kc || !qs.length) return;
+  const on = cc && cc.carve !== 'same' ? cc.carve === 'on' : kc.carve; if (!on || (!cc && kc.hide_orig) || !(kc.carve_w_pct > 0)) { this.swingCarveEnd(k); return; }
+  const gy = num(ctx.groundY, 0), reach = kc.carve_reach_m;
+  for (const q of qs) {
+    const O = _swC1, I = _swC2; swingBand(kc, q, 1, O, I);
+    // the slash's cutting edge (outer edge, the blade's tip line) within reach of the ground carves straight under itself, so
+    // the line traces the swing smoothly (through the ground too: the tip's path under it)
+    if (O.y > gy + reach) { this.swingCarveEnd(k); continue; }   // above the ground: this carving ends (a later dip starts a new one)
+    const P = _swCP.copy(O); P.y = gy;
+    const wmax = Math.max(0.1, kc.w_max_m), hw = (0.018 + 0.045 * Math.min(1, q.w / wmax)) * kc.carve_w_pct / 100;
+    if (!k.gash) {
+      const rgb = cc && cc.color ? FXK.hexRgb(cc.color, [255, 255, 255]) : k.rgb || this.swingRgb(kc, k.side), col = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+      k.gash = new CV.Gash({scene: this.o.scene, col, hot_s: kc.carve_hot_s, fade_s: kc.carve_fade_s, seed: (k.id * 7919 + (k.nG = (k.nG || 0) + 1) * 104729) >>> 0});
+      k.gash.setVisible(!!this.ctx); (this.swGashes || (this.swGashes = [])).push(k.gash); k.gW = []; k.gCh = null;
+    }
+    if (k.gash.add(P, hw) && kc.carve_world && typeof G.planetCleave === 'function') {
+      k.gW.push([P.x, P.z]); k.gHw = hw;
+      if (k.gW.length >= 4) this.swingCarveDig(k, false);
+    }
+  }
+};
+Runner.prototype.swingCarveDig = function (k, last) {
+  const W = k.gW; if (!W || W.length < 2 || typeof G.planetCleave !== 'function') { if (W && last) W.length = 0; return; }
+  try { k.gCh = G.planetCleave('dig', {pts: W.slice(), w: k.gHw * 1.3, depth: 3, kind: 'gash', glow: false, pct: 1, chain: k.gCh}) || k.gCh; } catch (err) { console.error('fx3d carve dig', err); }
+  k.gW = last ? [] : [W[W.length - 1]];   // the next piece starts where this one ended
+};
+Runner.prototype.swingCarveEnd = function (k) { if (!k.gash) return; this.swingCarveDig(k, true); k.gash.close(); k.gash = null; k.gCh = null; };
 // a landed swing hit's burst (swing3d.burst): at = the band point that touched enemy e, V = the swing's travel
 Runner.prototype.swingBurst = function (c, K, e, at, V) {
   if (c.burst !== 'frost' || !this.o.scene) return;
@@ -3016,7 +3061,7 @@ let RID = 0;
    opts.hidden: hide body-bound FX (blinked out). */
 Runner.prototype.draw = function (cam, H, opts) {
   const ctx = this.ctx; this.cards.forEach(c => { c.used = false; }); this.toons.forEach(t => { t.used = false; }); this.auras.forEach(a => { a.used = false; });
-  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => { k.mesh.setVisible(!!ctx); if (k.sm) k.sm.setVisible(!!ctx); });
+  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => { k.mesh.setVisible(!!ctx); if (k.sm) k.sm.setVisible(!!ctx); }); (this.swGashes || []).forEach(g => g.setVisible(!!ctx));
   if (!ctx) { this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); return; }
   const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position;
   _cr.set(1, 0, 0).applyQuaternion(cam.quaternion); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cf.set(0, 0, 1).applyQuaternion(cam.quaternion);

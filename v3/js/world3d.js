@@ -980,13 +980,14 @@ class World {
     const C = this.cfg.cleaves; if (!C || !C.enabled || !a) return op === 'dig' ? (a && a.chain) || null : {broke: 0};
     const pct = num0(a.pct, 1), G = this.cfg.ground;
     if (op === 'dig') { if (!C.dig || !G.enabled || !a.pts || a.pts.length < 2) return a.chain || null;
-      const w = Math.max(.15, num0(a.w, .4) * 1.15 * pct * C.width_pct / 100), depth = 2 * w * C.depth_pct / 100 * num0(a.depth, 1), lip = w * .35 * G.lip_pct / 100;
+      // kind 'gash' (a razor carving: swing slashes that reach the ground, cleaves' cv_cut gash): thin, deep, almost no lip, few rocks
+      const gash = a.kind === 'gash', w = Math.max(gash ? .035 : .15, num0(a.w, .4) * (gash ? 1 : 1.15) * pct * C.width_pct / 100), depth = 2 * w * C.depth_pct / 100 * num0(a.depth, 1), lip = w * (gash ? .08 : .35) * G.lip_pct / 100;
       let ch = a.chain || {last: null, first: true}; const P = a.pts;
       for (let i = 0; i < P.length - 1; i++) { const sx = P[i][0], sz = P[i][1], ex = P[i + 1][0], ez = P[i + 1][1], dx = ex - sx, dz = ez - sz, d = Math.hypot(dx, dz); if (d < .05) continue;
         const u = this.surfaceU((sx + ex) / 2, (sz + ez) / 2), dir = this.tangentAt(u, dx, dz); if (!dir) continue; const caps = []; if (ch.first) caps.push('start'); if (i === P.length - 2) caps.push('end');
-        const mk = this._bowl(u, dir, d / 2, w, depth, lip, a.kind || 'trench', true, caps); mk.fade = C.fade_s; this._mark(mk); mk.fade = C.fade_s;
+        const mk = this._bowl(u, dir, d / 2, w, depth, lip, gash ? 'trench' : a.kind || 'trench', true, caps); mk.fade = C.fade_s; this._mark(mk); mk.fade = C.fade_s;
         if (a.glow && C.glow_s > 0) this._cleaveGlow(mk, d / 2 + w * .6, w, depth, a.col);
-        if (G.debris && i % 2 === 0) this.kick(u, dir, 1, 6 + w * 6);
+        if (G.debris && i % (gash ? 4 : 2) === 0) this.kick(u, dir, 1, 6 + w * 6);
         if (ch.last && ch.last.caps && ch.last.caps.end) ch.last.caps.end.visible = false; ch.last = mk; ch.first = false; }
       return ch; }
     if (op === 'crater') { if (!C.craters || !G.enabled) return {broke: 0}; const u = this.surfaceU(a.x, a.z), r = num0(a.r, 1) * pct * C.crater_pct / 100; if (r < .2) return {broke: 0};
