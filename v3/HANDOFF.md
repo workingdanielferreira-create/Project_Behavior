@@ -1729,4 +1729,12 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
 - Picked by me (tell me if wrong): every number (damages 16 / 12 / 10 / 12 / 30, lengths 12-14 m, colours, fissure depth
   140 %, glow 6 s, scenery damage 150 %, slant 28 deg, fade 40 s), slant cuts on by default, cleaves never re-hit unless
   rehit_ticks is set.
+- Follow-up (same day, Daniel: "Add them to hooded_blades' moveset"; mapping picked from a pop-up): in
+  `characters/hooded_blades/hooded_blades.fxkit.json` (added like FX Studio 3D's "Add from preset", `FXK.normalize`):
+  Horizon Reap on attack_normal_4 (frame 11), Rift Cleave on attack_hold (held J, frame 11), Tectonic Crescent on
+  attack_dash_normal (frame 12), Shatter Cross on attack_air_special (frame 0, its X slams down ~0.44 s in), Heaven
+  Splitter on the ultimate at frame 63 = the clip's ground slam, after Sky Gate Rain launches (both kept). Frames = the
+  weapon tips' fastest moment in each 3D clip (measured from the .glb), less each cleave's own wind-up.
+- Checked headless in the game (build_kits.py, hooded_blades forced into each move): all five spawn, the four that dig
+  leave marks, Horizon Reap broke scenery, the ultimate's cleave landed (21 marks, 48 damage). 0 console errors.
 
