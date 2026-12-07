@@ -369,6 +369,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/actcam.js"></script>   <!-- action camera shots + the game camera's shot poses (shared with the game's camera.js) -->
 <script src="../js/eblade3d.js"></script>   <!-- ethereal blade swarms (fx3d.js eb_*) -->
 <script src="../js/slashfx3d.js"></script>   <!-- weapon swing slash styles (fx3d.js swing3d.style) -->
+<script src="../js/cleave3d.js"></script>   <!-- ground cleaves (fx3d.js cv_*) -->
 <script src="../js/fx3d.js"></script>
 <script src="../js/impact3d.js"></script>   <!-- Impact FX: the 10 anime ground impacts ("Ground impact FX" section; the game plays them via js/impactlive.js) -->
 <script src="../js/conds3d.js"></script>
@@ -878,11 +879,11 @@ function addEffects(list) { pushUndo(); S.F.effects = S.F.effects || []; let las
    (no card at all, no punch / kick ink or gritty card parts), by family, each family a collapsible group (closed at first;
    the open ones are remembered in this browser), plus a search box. The 2D presets stay in tools/fx/studio/presets.js
    (FX Studio) as reference; they are just not offered here. */
-{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []]].forEach(([g, L]) => {
+{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []], ['Ground cleaves 3D', (window.CLEAVE3D && CLEAVE3D.PRESETS) || []]].forEach(([g, L]) => {
     if (!window.FX_PRESETS.some(p => p.group === g)) L.forEach(p => window.FX_PRESETS.push(p)); });   // V3-only presets (eblade3d.js)
-  const fam = e => window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? 'Blade throws & trails' : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
+  const fam = e => window.CLEAVE3D && CLEAVE3D.isCleave(e, e.fx3d) ? 'Ground cleaves' : window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? 'Blade throws & trails' : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
   const energyOnly = e => !['punch', 'kick'].includes(FX3D.strikeKind(e)) || ['fx_motion', 'fx_impact', 'fx_env'].every(k => { const v = (e.params || {})[k]; return v === 'energy' || v === 'off'; });
-  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ethereal blades', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
+  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ground cleaves', 'Ethereal blades', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
   const g3 = {};
   (window.FX_PRESETS || []).forEach((p, i) => {
     const ef = (p.effects || []).filter(e => e && e.enabled !== false);
@@ -1016,6 +1017,8 @@ function cardV(v) { return !is3dV(v) || !!FX3D.strikeKind(v) || !!FX3D.hyperKind
 const is3dV = v => FX3D.is3d(v, v.fx3d);
 const bladeV = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade', burstV = v => bladeV(v) && (v.fx3d.eb_burst || 'off') !== 'off';   // Blade burst (eblade3d.js / fx3d.js hopBurst)
 const bl3V = v => FX3D.blade3 && FX3D.blade3(v, FX3D.cfg3d(v));   // 3D card blade + speed trail (eblade3d.js CardBlade)
+// ground cleave (cleave3d.js, Daniel 2026-12-06): any effect can be one; its 2D copy is then hidden
+const cvV0 = v => v.fx3d.render !== 'card', cvV = v => cvV0(v) && !!v.fx3d.cv_style && v.fx3d.cv_style !== 'off', cvS = (...k) => v => cvV(v) && k.indexOf(v.fx3d.cv_style) >= 0;
 const ebV0 = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade' && v.fx3d.render !== 'card', ebV = v => ebV0(v) && !!v.fx3d.eb_swarm;   // ethereal blade swarm (eblade3d.js)
 const TOON = [
   {l: 'Render', p: 'fx3d.render', t: 'sel', s: true, o: [['auto', 'auto (3D shape for the basic kinds, punches / kicks, slashes / crescents, guns / ki; card for the rest)'], ['3d', '3D cel-shaded shape'], ['card', '2D card (the drawing)']], h: 'A blade (not a 3D swarm): auto = a real 3D blade with a speed slash when it has a Laser trail, else a card; 3D = always the 3D blade'},
@@ -1075,6 +1078,30 @@ const TOON = [
   {l: 'Blade thickness (%)', p: 'fx3d.blade_thick_pct', t: 'rng', min: 0, max: 150, show: v => is3dV(v) && !!FX3D.bladeKind(v), h: 'How thick the 3D blade is, % of its width (a lens section with a ridge; 0 = flat)'},
   {l: 'Glow size (%)', p: 'fx3d.strike_glow_pct', t: 'rng', min: 10, max: 200, show: v => is3dV(v) && !!FX3D.bladeKind(v), h: 'Spheres for FX Studio\'s soft glows (head glint, bursts, flashes), % of the glow radius'},
   {l: 'Ground crescents on the floor', p: 'fx3d.strike_ground', t: 'chk', show: v => is3dV(v) && FX3D.bladeKind(v) === 'crescent', h: 'Ground drag / moonfall stand on the floor, sparks skid on it'},
+  {l: 'Ground cleave', t: 'h', show: cvV0},
+  {l: 'Cleave', p: 'fx3d.cv_style', t: 'sel', s: true, show: cvV0, o: [['off', 'off · the effect as it is'], ['rift', 'Rift Cleave · overhead cut, a fissure races forward'], ['plough', 'Tectonic Crescent · a fin ploughs a trench, bow wave of slabs'],
+    ['cross', 'Shatter Cross · X slash on the target, slams a cross crater'], ['reap', 'Horizon Reap · wide sweep, pressure wave cuts scenery on a slant'], ['heaven', 'Heaven Splitter · a giant blade of light drops, cleaves a canyon']],
+    h: 'The effect becomes ONE 3D ground cleave with its own 3D parts and hits (its 2D drawing is hidden). Damage / knockback = Damage + Hit panels. In the game it also digs the real planet (World Studio 3D, section "Cleaves")'},
+  {l: 'Reach (m)', p: 'fx3d.cv_len_m', t: 'rng', min: 1, max: 80, step: 0.5, show: cvS('rift', 'plough', 'reap', 'heaven'), h: 'How far the fissure / trench / wave / canyon runs (a fighter is 1.8 m)'},
+  {l: 'Sweep angle (°)', p: 'fx3d.cv_arc_deg', t: 'rng', min: 20, max: 360, show: cvS('reap')},
+  {l: 'Lands on', p: 'fx3d.cv_from', t: 'sel', show: cvS('cross'), o: [['auto', 'the target (in front when there is none)'], ['target', 'the target'], ['caster', 'in front of the caster']]},
+  {l: 'Aims at', p: 'fx3d.cv_aim', t: 'sel', show: cvV, o: [['target', 'the target'], ['facing', 'where the fighter faces']]},
+  {l: 'Size (%)', p: 'fx3d.cv_size_pct', t: 'rng', min: 20, max: 400, show: cvV},
+  {l: 'Speed (%)', p: 'fx3d.cv_speed_pct', t: 'rng', min: 10, max: 400, show: cvV, h: 'The whole cleave plays faster / slower (cracks, slabs, debris)'},
+  {l: 'Start delay (ms)', p: 'fx3d.cv_delay_ms', t: 'rng', min: 0, max: 3000, step: 10, show: cvV, h: 'After the effect starts: line the cut up with the body\'s strike frame'},
+  {l: 'Chaos (%)', p: 'fx3d.cv_chaos_pct', t: 'rng', min: 0, max: 300, show: cvV, h: 'Seeded zig-zag of the cracks, tilt of the cuts, timing (0 = straight and even)'},
+  {l: 'Rock slabs (%)', p: 'fx3d.cv_slabs_pct', t: 'rng', min: 0, max: 400, show: cvV},
+  {l: 'Debris & dust (%)', p: 'fx3d.cv_debris_pct', t: 'rng', min: 0, max: 400, show: cvV},
+  {l: 'Glow (%)', p: 'fx3d.cv_glow_pct', t: 'rng', min: 0, max: 300, show: cvV, h: 'Light geysers, crack bloom, the slabs\' underglow'},
+  {l: 'Cracks glow on (ms)', p: 'fx3d.cv_linger_ms', t: 'rng', min: 0, max: 6000, step: 50, show: cvV},
+  {l: 'Colour', p: 'fx3d.cv_color', t: 'sel', s: true, show: cvV, o: [['effect', 'the effect\'s colour (Look panel)'], ['fighter', 'the fighter\'s palette colour'], ['custom', 'custom']]},
+  {l: 'Custom colour', p: 'fx3d.cv_rgb', t: 'col', show: v => cvV(v) && v.fx3d.cv_color === 'custom'},
+  {l: 'Core colour', p: 'fx3d.cv_core', t: 'col', show: cvV, h: 'The white-hot core of the cuts and cracks'},
+  {l: 'Rocks', p: 'fx3d.cv_rock', t: 'sel', s: true, show: cvV, o: [['auto', 'auto · the planet\'s ground in the game'], ['custom', 'custom colour']]},
+  {l: 'Rock colour', p: 'fx3d.cv_rock_rgb', t: 'col', show: v => cvV(v) && v.fx3d.cv_rock === 'custom'},
+  {l: 'Cuts the real world', p: 'fx3d.cv_world', t: 'chk', show: cvV, h: 'In the game: fissures / trenches / craters dug into the planet and scenery cut through (World Studio 3D section "Cleaves"). The studio has no planet'},
+  {l: 'World damage size (%)', p: 'fx3d.cv_world_pct', t: 'rng', min: 10, max: 400, show: v => cvV(v) && !!v.fx3d.cv_world},
+  {l: 'Screen shake', p: 'fx3d.cv_shake', t: 'rng', min: 0, max: 60, show: cvV},
   {l: 'Ethereal blade swarm', t: 'h', show: v => ebV0(v)},
   {l: '3D swarm', p: 'fx3d.eb_swarm', t: 'chk', s: true, show: v => ebV0(v), h: 'Portals open, the blades pour out, take formation and strike as ONE 3D swarm with its own 3D motion and 3D blade hits (off = the blade keeps FX Studio\'s 2D motion on a card)'},
   {l: 'Blade', p: 'fx3d.eb_blade', t: 'sel', show: ebV, o: [['lance', 'lance · long slim, crescent guard'], ['katana', 'katana · faceted crystal, curved'], ['great', 'greatsword · huge and broad'], ['feather', 'feather · curved sabre, no guard'], ['star', 'star blade · leaf blade, star guard']]},
@@ -1671,7 +1698,10 @@ function measureTail() {
   // an ethereal blade swarm (eblade3d.js) lives on its own clock, often seconds past the action: let the tail reach it
   const swMs = window.EBLADE3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
     return EBLADE3D.isSwarm(FXK.normalize(clone(e)), c) ? Math.max(m, EBLADE3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
-  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs)) / TICK);
+  // a ground cleave (cleave3d.js) too
+  const cvMs = window.CLEAVE3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
+    return CLEAVE3D.isCleave(e, c) ? Math.max(m, CLEAVE3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
+  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs, cvMs)) / TICK);
   S.measuring = true; S.simK = -1;
   try { for (let k = 0; k <= cap; k++) { simTo(k); if (k * TICK >= dur && S.runner.liveCount() > 0) last = k; } }
   finally { S.measuring = false; }

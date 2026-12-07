@@ -1713,3 +1713,20 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
 - Picked by me (tell me if wrong): every number above (distance 4.8 m, shoulder 0.6 m, fov 56, pitch -25..+60 rest 12,
   battle 22 / 40 m, comfort zone 30 / 110 deg, assist delay 1.2 s, recenter 100 deg/s, battle turn 120 deg/s), the K.O.
   lean, dropping the heavy-hit crash zoom / launch / ultimate event shots.
+
+## Ground cleaves: 5 slashing ground + environment FX (2026-12-06)
+
+- Daniel asked for 5 unique slashing ground cleaves with ground and environment FX; picked: FX Studio 3D + World Studio
+  3D, real world damage, the five concepts (Rift Cleave, Tectonic Crescent, Shatter Cross, Horizon Reap, Heaven
+  Splitter), colours configurable.
+- Done: `v3/js/cleave3d.js` (runtime + 5 presets), fx3d.js hooks (`cv_*` in DEF3D, `is3d`, `initInst` `_s3 = 'cleave'`,
+  `tickSwarms`, skipped by draw / hits / worldFx), FX Studio 3D "Ground cleave" section + preset family, World Studio 3D
+  section `cleaves` + click test, `world3d.js cleaveOp` / `cleaveHitItem` / `sliceItem` (slant cuts) / `_cleaveGlow`,
+  `planet.js planetCleave` / `planetPalette`, index.html, update_v3.py. README "Ground cleaves".
+- Checked headless: FX Studio 3D (Heaven Splitter on hooded_blades hits the dummy), World Studio 3D (all 5 by click, cut
+  ground, Horizon Reap slant-cut 12 scenery items), the game page loads (0 console errors besides the gitignored
+  kits.gen.js / body.gen.js 404s). Not checked: in a real fight on Windows, performance with several cleaves at once.
+- Picked by me (tell me if wrong): every number (damages 16 / 12 / 10 / 12 / 30, lengths 12-14 m, colours, fissure depth
+  140 %, glow 6 s, scenery damage 150 %, slant 28 deg, fade 40 s), slant cuts on by default, cleaves never re-hit unless
+  rehit_ticks is set.
+

@@ -149,6 +149,20 @@ const SECTIONS = [
     ['impact_min_px', 'Impact crater: or this big (FX px)', 'num', 150, 0, 2000, 10, 'Its end radius in FX Studio px (28 px = one body); counts even with no damage. 0 = size never counts.'],
     ['impact_low_m', 'Impact crater: lower than (m)', 'num', 1.5, 0, 10, 0.1, ''],
     ['impact_size_pct', 'Impact crater size (%)', 'num', 100, 10, 400, 5, '']]},
+  {id: 'cleaves', title: 'Cleaves', help: 'How FX Studio 3D ground cleaves (Rift Cleave, Tectonic Crescent, Shatter Cross, Horizon Reap, Heaven Splitter) cut the planet in the fight. Pick one under the preview and click the planet to test it.', fields: [
+    ['enabled', 'Cleaves cut the world', 'bool', true, 0, 0, 0, 'Off = cleaves are only FX (their light, slabs and dust still play).'],
+    ['dig', 'Fissures & trenches', 'bool', true, 0, 0, 0, 'The cracks are dug into the ground as real cut-in fissures (needs Ground damage on).'],
+    ['width_pct', 'Fissure width (%)', 'num', 100, 20, 400, 5, ''],
+    ['depth_pct', 'Fissure depth (% of its width)', 'num', 140, 0, 400, 5, 'Deeper than ordinary trenches: a cleave splits the ground.'],
+    ['glow_s', 'Molten glow (s)', 'num', 6, 0, 120, 0.5, 'The floor of a fresh fissure glows in the cleave\'s colour, then cools. 0 = none.'],
+    ['craters', 'Craters', 'bool', true, 0, 0, 0, 'Where a cleave slams down or ends.'],
+    ['crater_pct', 'Crater size (%)', 'num', 100, 20, 400, 5, ''],
+    ['scenery', 'Cut scenery', 'bool', true, 0, 0, 0, 'Pillars, boulders, trees and crystals in a cleave\'s path take its damage (same break / chip rules as other hits).'],
+    ['scenery_pct', 'Scenery damage (%)', 'num', 150, 0, 1000, 5, 'Of the cleave\'s own damage.'],
+    ['slice', 'Clean slant cuts', 'bool', true, 0, 0, 0, 'Scenery a cleave breaks is cut clean through on a slant: the top slides off and falls, the stump stays until it regrows. Off = it shatters as usual.'],
+    ['slice_deg', 'Cut slant (deg)', 'num', 28, 0, 70, 1, '0 = a level cut.'],
+    ['fade_s', 'Fade after (s)', 'num', 40, 0, 600, 1, '0 = stays until the next fight. (Ground damage\'s "Most marks at once" still applies.)'],
+    ['shake_pct', 'Destruction shake (%)', 'num', 100, 0, 300, 5, 'Extra camera shake when a cleave breaks scenery (game only).']]},
   {id: 'scenery', title: 'Destructible: scenery', help: 'Trees, crystal clusters and old columns. They break when hit, thrown into or blasted.', fields: [
     ['enabled', 'Breakable scenery on', 'bool', true],
     ['trees', 'Trees per 1,000 m²', 'num', 1.5, 0, 40, 0.1, 'Scattered trees, outside the forest groves.'],
@@ -252,6 +266,7 @@ vec3 transformed = pn * (1.0 + wd / wR);`;
 const WATER_FS = `diffuseColor.rgb = mix(diffuseColor.rgb, wFoam, smoothstep(0.06, 0.13, vW));
 diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.05, 0.14, -vW);
 diffuseColor.a = mix(diffuseColor.a, 1.0, smoothstep(0.06, 0.13, vW));`;
+const num0 = (v, d) => { v = +v; return isFinite(v) ? v : d; };
 // built-in materials only take defines after construction (it is not a constructor option)
 function nb(m) { m.defines = Object.assign({}, m.defines || {}, NB); return m; }
 
@@ -264,7 +279,7 @@ class World {
     this.seed = opts.seed || P.seed || ((Math.random() * 1e9) | 0); this.rnd = rngOf(this.seed);
     const looks = (P.looks && P.looks.length ? P.looks : LOOKS); this.lookName = looks[(this.rnd() * looks.length) | 0]; this.pal = PAL[this.lookName] || PAL.dusk;
     this.Q = new THREE.Quaternion(); this.A = new THREE.Vector3();   // planet roll, anchor (scene units, flat)
-    this.time = 0; this.items = []; this.solids = []; this.marks = []; this.debris = []; this.grows = []; this.cover = [];
+    this.time = 0; this.items = []; this.solids = []; this.marks = []; this.debris = []; this.grows = []; this.cover = []; this.slices = [];
     this.grad = gradMap(); this.mats = {}; this.geos = [];
     this.inkMat = nb(new THREE.MeshBasicMaterial({color: 0x04050b, side: THREE.BackSide}));
     this.root = new THREE.Group(); this.root.name = 'pb_planet'; scene.add(this.root);   // rolls with Q
@@ -951,6 +966,109 @@ class World {
     this.drops.length = j; this.dropMesh.count = j; this.dropMesh.instanceMatrix.needsUpdate = true; }
   // studio HUD / debug: [{kind, pct, hold}]
   waterInfo() { return this.waterOn ? this.waters.map(b => ({kind: b.kind, pct: Math.round(b.amount * 100), hold: Math.round(this.holdOf(b))})) : []; }
+  /* ---------------------------------------------------------------- cleaves (Daniel 2026-12-06, cleave3d.js)
+     The ground cleaves' world side, settings section `cleaves`. cleaveOp(op, a) is called by the game (planet.js
+     planetCleave) and by World Studio 3D's test click; spots are flat scene units (x, z) as everywhere on the sim plane.
+       dig     a = {pts [[x, z], ...] (the crack), w (m, half width of the FX crack), depth (x), kind, glow, col, pct, chain}
+               -> a chain {last, first} to pass back next time (one seamless fissure)
+       crater  a = {x, z, r, pct}         scorch  a = {x, z, r}
+       hitline a = {ax, az, bx, bz, r, dmg, mul}         scenery within r m of the segment takes dmg x mul x scenery_pct
+       slice   a = {x, z, fx, fz, sx, sz, r0, r1, arc, dmg, mul}   scenery in the arc (about forward f, side s) between r0 .. r1
+       blast   a = {x, z, r, dmg, mul}
+     Returns {broke: n} (or the chain for dig). */
+  cleaveOp(op, a) {
+    const C = this.cfg.cleaves; if (!C || !C.enabled || !a) return op === 'dig' ? (a && a.chain) || null : {broke: 0};
+    const pct = num0(a.pct, 1), G = this.cfg.ground;
+    if (op === 'dig') { if (!C.dig || !G.enabled || !a.pts || a.pts.length < 2) return a.chain || null;
+      const w = Math.max(.15, num0(a.w, .4) * 1.15 * pct * C.width_pct / 100), depth = 2 * w * C.depth_pct / 100 * num0(a.depth, 1), lip = w * .35 * G.lip_pct / 100;
+      let ch = a.chain || {last: null, first: true}; const P = a.pts;
+      for (let i = 0; i < P.length - 1; i++) { const sx = P[i][0], sz = P[i][1], ex = P[i + 1][0], ez = P[i + 1][1], dx = ex - sx, dz = ez - sz, d = Math.hypot(dx, dz); if (d < .05) continue;
+        const u = this.surfaceU((sx + ex) / 2, (sz + ez) / 2), dir = this.tangentAt(u, dx, dz); if (!dir) continue; const caps = []; if (ch.first) caps.push('start'); if (i === P.length - 2) caps.push('end');
+        const mk = this._bowl(u, dir, d / 2, w, depth, lip, a.kind || 'trench', true, caps); mk.fade = C.fade_s; this._mark(mk); mk.fade = C.fade_s;
+        if (a.glow && C.glow_s > 0) this._cleaveGlow(mk, d / 2 + w * .6, w, depth, a.col);
+        if (G.debris && i % 2 === 0) this.kick(u, dir, 1, 6 + w * 6);
+        if (ch.last && ch.last.caps && ch.last.caps.end) ch.last.caps.end.visible = false; ch.last = mk; ch.first = false; }
+      return ch; }
+    if (op === 'crater') { if (!C.craters || !G.enabled) return {broke: 0}; const u = this.surfaceU(a.x, a.z), r = num0(a.r, 1) * pct * C.crater_pct / 100; if (r < .2) return {broke: 0};
+      const mk = this._bowl(u, null, 0, r, r * G.crater_depth_pct / 100 * 1.2, r * .25 * G.lip_pct / 100, 'crater'); this._mark(mk); mk.fade = C.fade_s;
+      if (C.glow_s > 0 && a.col) this._cleaveGlow(mk, 0, r * .55, r * G.crater_depth_pct / 100 * 1.2, a.col, true);
+      if (G.debris) this.kick(u, null, Math.min(10, 3 + r * 2), 9 + r * 4); return {broke: 0}; }
+    if (op === 'scorch') { if (G.enabled && G.scorch) { this.scorch(this.surfaceU(a.x, a.z), num0(a.r, 1) * pct); const mk = this.marks[this.marks.length - 1]; if (mk) mk.fade = C.fade_s; } return {broke: 0}; }
+    if (!C.scenery) return {broke: 0};
+    const dmg = num0(a.dmg, 0) * num0(a.mul, 1) * C.scenery_pct / 100; if (dmg <= 0) return {broke: 0}; let broke = 0;
+    const each = (test, dirOf, slice) => { for (const it of this.items) { if (it.dead || !it.breakable) continue; const f = this.flatOf(it.u), rr = (it.cols[0] && it.cols[0].r) || .5;
+        if (!test(f, rr)) continue; const dv = dirOf(f), dir = this.tangentAt(it.u, dv[0], dv[1]);
+        if (this.cleaveHitItem(it, dmg, dir, slice && C.slice, a.col) === 'break') broke++; } };
+    if (op === 'hitline') { const ax = a.ax, az = a.az, bx = a.bx, bz = a.bz, dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, r = num0(a.r, 1);
+      each((f, rr) => { const t = L > 1e-9 ? Math.max(0, Math.min(1, ((f.x - ax) * dx + (f.z - az) * dz) / L)) : 0; return Math.hypot(f.x - ax - dx * t, f.z - az - dz * t) <= r + rr; },
+        f => { const t = L > 1e-9 ? Math.max(0, Math.min(1, ((f.x - ax) * dx + (f.z - az) * dz) / L)) : 0, ox = f.x - ax - dx * t, oz = f.z - az - dz * t, k = Math.hypot(ox, oz) || 1; return [ox / k * .6 + dx * .2, oz / k * .6 + dz * .2]; }, false); }
+    else if (op === 'slice') { const fx = a.fx, fz = a.fz, sx = a.sx, sz = a.sz, half = num0(a.arc, Math.PI) / 2;
+      each((f, rr) => { const ox = f.x - a.x, oz = f.z - a.z, d = Math.hypot(ox, oz); if (d < num0(a.r0, 0) - rr || d > num0(a.r1, 1) + rr) return false;
+        if (half >= Math.PI) return true; const an = Math.atan2(ox * sx + oz * sz, ox * fx + oz * fz); return Math.abs(an) <= half + rr / Math.max(1, d); },
+        f => { const ox = f.x - a.x, oz = f.z - a.z, d = Math.hypot(ox, oz) || 1; return [ox / d + fx * .3, oz / d + fz * .3]; }, true); }   // out along the pressure wave
+    else if (op === 'blast') { const r = num0(a.r, 2);
+      each((f, rr) => Math.hypot(f.x - a.x, f.z - a.z) <= r + rr, f => [f.x - a.x, f.z - a.z], false); }
+    return {broke}; }
+  // dmg against one item with the cleave rules: break -> a clean slant cut (slice) or the usual shatter; chip otherwise
+  cleaveHitItem(it, dmg, dir, slice, col) {
+    if (it.dead) return null; const C = this.cfgOf(it); if (!it.breakable || !C) return 'block';
+    const brk = dmg >= C.break_damage || (it.hp -= dmg * (C.chip_pct == null ? 100 : C.chip_pct) / 100) <= 0;
+    if (!brk) { it.wob = 1; return 'chip'; }
+    if (slice) this.sliceItem(it, dir, dmg, col); else this.breakItem(it, dir, dmg); return 'break'; }
+  /* A clean slant cut (Horizon Reap etc.): the item is replaced by two copies of its own mesh, each cut by the same plane in
+     the shader (its materials copied with a discard past the plane, both sides drawn so the cut shows solid): the stump stays
+     where it stood until the item regrows, the top slides down the cut, topples and fades. A glowing cut face on the stump
+     cools in the cleave's colour. Plane in the item's own frame (y = up): through (0, hc, 0), tilted slice_deg toward dir. */
+  sliceItem(it, dir, power, col) {
+    if (it.dead) return; it.dead = true; it.mesh.visible = false; this.setFade(it, 1); const C = this.cfgOf(it), Cc = this.cfg.cleaves;
+    if (this.onBreak) { try { this.onBreak(it, dir, power); } catch (e) { console.error(e); } }
+    it.regrowAt = C && C.regrow_s > 0 ? this.time + C.regrow_s : 0;
+    const m0 = it.mesh, iq = m0.quaternion.clone().invert(), dl = (dir ? dir.clone() : new THREE.Vector3(1, 0, 0).applyQuaternion(m0.quaternion)).applyQuaternion(iq).setY(0);
+    if (dl.lengthSq() < 1e-6) dl.set(1, 0, 0); dl.normalize();
+    const s = Math.max(0, Math.min(70, Cc.slice_deg)) * Math.PI / 180 * (.75 + .5 * this.rnd()), hc = it.height * this.r(.3, .55), rr = (it.cols[0] && it.cols[0].r) || .6;
+    const n = new THREE.Vector3(0, Math.cos(s), 0).addScaledVector(dl, Math.sin(s)).normalize(), plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, new THREE.Vector3(0, hc, 0));
+    const mats = [];
+    // a copy of the item's mesh kept on one side of the plane (keep +1 = above, -1 = below); the plane is turned into each part's own frame
+    const cut = keep => { const c = m0.clone(true); c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.copy(m0.scale); c.updateMatrixWorld(true);
+      c.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+        const pl = plane.clone().applyMatrix4(new THREE.Matrix4().copy(o.matrixWorld).invert()), U = {value: new THREE.Vector4(pl.normal.x * keep, pl.normal.y * keep, pl.normal.z * keep, pl.constant * keep)};
+        const m = o.material.clone(); m.defines = Object.assign({}, o.material.defines || {}); if (m.side !== THREE.BackSide) m.side = THREE.DoubleSide;
+        m.onBeforeCompile = sh => { sh.uniforms.pbCut = U;
+          sh.vertexShader = 'uniform vec4 pbCut;\nvarying float pbCv;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npbCv = dot( pbCut.xyz, transformed ) + pbCut.w;');
+          sh.fragmentShader = 'varying float pbCv;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( pbCv < 0.0 ) discard;\n#include <clipping_planes_fragment>'); };
+        m.customProgramCacheKey = () => 'pbCut'; o.material = m; mats.push(m); });
+      return c; };
+    const stump = cut(-1); stump.position.copy(m0.position); stump.quaternion.copy(m0.quaternion); this.root.add(stump);
+    // the glowing cut face on the stump
+    let face = null; if (col) { const fm = nb(new THREE.MeshBasicMaterial({color: new THREE.Color(col).lerp(new THREE.Color(1, 1, 1), .4), transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending}));
+      const fg = new THREE.CircleGeometry(rr * 1.05, 16); face = new THREE.Mesh(fg, fm); face.position.set(0, hc, 0); face.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); stump.add(face); mats.push(fm); this.geos.push(fg); }
+    const pivot = new THREE.Group(); pivot.position.copy(m0.position).addScaledVector(it.u, hc * m0.scale.y); pivot.quaternion.copy(m0.quaternion); this.root.add(pivot);
+    const top = cut(1); top.position.set(0, -hc, 0); pivot.add(top);
+    const slide = dl.clone().multiplyScalar(Math.cos(s)).addScaledVector(new THREE.Vector3(0, 1, 0), -Math.sin(s)), axis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dl).normalize();
+    it.stump = {m: stump, mats, face};
+    this.slices.push({it, pivot, top, p0: pivot.position.clone(), q0: pivot.quaternion.clone(), slide, axis, dl, hc: hc * m0.scale.y, reach: rr * 1.6 + .4, acc: 6 + 14 * Math.sin(s) + 3 * this.rnd(), t: 0, life: 3.2});
+    // a few chips and a puff at the cut
+    const base = m0.position.clone().addScaledVector(it.u, hc * m0.scale.y);
+    for (let i = 0; i < 4; i++) { const sz = this.r(.08, .2), geo = new THREE.DodecahedronGeometry(sz, 0); this.geos.push(geo); const m = this.inked(geo, it.kind === 'crystal' ? this.basic(it.color) : this.toon(it.kind === 'tree' ? this.pal.trunk : it.color));
+      m.position.copy(base); this.root.add(m); const v = dl.clone().applyQuaternion(m0.quaternion).multiplyScalar(this.r(3, 7)).addScaledVector(it.u, this.r(1, 4));
+      this.debris.push({m, v, life: this.r(.8, 1.4), t: 0, spin: new THREE.Vector3(this.r(-8, 8), this.r(-8, 8), this.r(-8, 8)), sz}); }
+    this._puff(it.u, hc * .8, this.pal.fog || 0xaaaaaa); }
+  _sliceStep(dt) {
+    for (let i = this.slices.length - 1; i >= 0; i--) { const sl = this.slices[i]; sl.t += dt; const t = sl.t;
+      const tSlide = Math.sqrt(2 * sl.reach / sl.acc), d = t < tSlide ? .5 * sl.acc * t * t : sl.reach, tt = Math.max(0, t - tSlide * .8);
+      const ang = Math.min(1.5, 3.2 * tt * tt), drop = Math.min(sl.hc * .92, 4.9 * tt * tt);
+      const off = sl.slide.clone().multiplyScalar(d).add(new THREE.Vector3(0, -drop, 0)).add(sl.dl.clone().multiplyScalar(Math.sin(ang) * .35)).applyQuaternion(sl.q0);
+      sl.pivot.position.copy(sl.p0).add(off); sl.pivot.quaternion.copy(sl.q0).multiply(new THREE.Quaternion().setFromAxisAngle(sl.axis, ang));
+      if (t > sl.life - .5) sl.pivot.scale.setScalar(Math.max(.01, (sl.life - t) / .5));
+      if (t >= sl.life) { this.root.remove(sl.pivot); sl.top.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); }); this.slices.splice(i, 1); } }
+    for (const it of this.items) if (it.stump && it.stump.face) { const m = it.stump.face.material; m.opacity = Math.max(0, m.opacity - dt * .35); if (m.opacity <= 0) { it.stump.m.remove(it.stump.face); it.stump.face = null; } } }
+  _dropStump(it) { if (!it.stump) return; this.root.remove(it.stump.m); it.stump.mats.forEach(m => m.dispose()); it.stump = null; }
+  // a molten line glowing on a fresh fissure's floor (or a disc in a crater), cooling over glow_s
+  _cleaveGlow(mk, hl, w, depth, col, disc) {
+    const geo = disc ? new THREE.CircleGeometry(w, 14) : new THREE.PlaneGeometry(hl * 2, Math.max(.06, w * .45)); geo.rotateX(-Math.PI / 2);
+    const m = nb(new THREE.MeshBasicMaterial({color: new THREE.Color(col || '#ff7a2a').lerp(new THREE.Color(1, 1, 1), .2), transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending}));
+    const g = new THREE.Mesh(geo, m); g.position.y = -depth * (disc ? .9 : .82) + .02; g.renderOrder = 1; mk.m.add(g);
+    mk.own = mk.own || {geos: [], mats: []}; mk.own.geos.push(geo); mk.own.mats.push(m); mk.glow = {m, born: this.time, s: this.cfg.cleaves.glow_s, c0: m.color.clone()}; }
   // ---------------------------------------------------------------- per-frame update (real seconds)
   // camPos: camera position (scene); canRegrow(item) -> false while something stands in the way (host check)
   update(dt, camPos, canRegrow) {
@@ -968,8 +1086,11 @@ class World {
     this._waterStep(dt, g);
     for (const it of this.items) {
       if (it.wob > 0) { it.wob = Math.max(0, it.wob - dt * 4); const w = Math.sin(this.time * 60) * .06 * it.wob; it.mesh.children.forEach(c => { c.rotation.z = (c.userData.rz == null ? (c.userData.rz = c.rotation.z) : c.userData.rz) + w; }); }
-      if (it.dead && it.regrowAt > 0 && this.time >= it.regrowAt && (!canRegrow || canRegrow(it))) { it.dead = false; it.hp = it.maxHp; it.mesh.visible = true; it.grow = 0; }
+      if (it.dead && it.regrowAt > 0 && this.time >= it.regrowAt && (!canRegrow || canRegrow(it))) { it.dead = false; it.hp = it.maxHp; it.mesh.visible = true; it.grow = 0; this._dropStump(it); }
       if (it.grow != null) { it.grow = Math.min(1, it.grow + dt * 2.5); const e = 1 - Math.pow(1 - it.grow, 3); it.mesh.scale.setScalar(Math.max(.01, e)); if (it.grow >= 1) it.grow = null; } }
+    if (this.slices.length || this.items.some(it => it.stump)) this._sliceStep(dt);
+    for (const mk of this.marks) if (mk.glow) { const g = mk.glow, k = 1 - (this.time - g.born) / Math.max(.1, g.s);
+      if (k <= 0) { g.m.opacity = 0; g.m.visible = false; mk.glow = null; } else { g.m.opacity = Math.pow(k, 1.4); g.m.color.copy(g.c0).lerp(new THREE.Color(.5, .06, 0), 1 - k); } }
     for (let i = this.marks.length - 1; i >= 0; i--) { const mk = this.marks[i]; if (!(mk.fade > 0)) continue; const age = this.time - mk.born; const left = mk.fade - age;
       if (left < 2) { const k = Math.max(0, left / 2);
         mk.m.traverse(o => { if (o.material && o.material.transparent) { if (o.material.userData.op == null) o.material.userData.op = o.material.opacity; o.material.opacity = o.material.userData.op * k; } });
@@ -977,7 +1098,8 @@ class World {
         if (mk.fadeGeos) mk.fadeGeos.forEach(f => { const p = f.geo.attributes.position; for (let j = 0; j < p.count; j++) p.setY(j, f.yb[j] + f.yo[j] * k); p.needsUpdate = true; }); }
       if (left <= 0) { this._dropMark(mk); this.marks.splice(i, 1); } }
   }
-  dispose() { this.marks.forEach(x => this._dropMark(x)); this.marks = []; this.items.forEach(it => this.setFade(it, 1));
+  dispose() { this.marks.forEach(x => this._dropMark(x)); this.marks = []; this.items.forEach(it => { this.setFade(it, 1); this._dropStump(it); });
+    this.slices.forEach(sl => { this.root.remove(sl.pivot); sl.top.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); }); }); this.slices = [];
     this.scene.remove(this.root); this.scene.remove(this.sky); this.geos.forEach(g => g.dispose && g.dispose());
     for (const k in this.mats) this.mats[k].dispose(); this.inkMat.dispose(); this.grad.dispose(); BEND.w = 0; }
 }

@@ -96,6 +96,7 @@ Settings and teams are saved between sessions.
 | `sprint.js` | **continuous movement + sprint**: speed levels Lv1 / Lv2 / Lv3, Shift (hold / double-tap), AI sprint choice, eased velocity |
 | `gravity.js` | jumps: R = jump / double jump, F = fast fall, gravity; flight (R / F climb / descend) only for kits that can fly |
 | `combat.js` | actions, triggers, hits, damage, stun, K.O., reactions, tagging, projectiles |
+| `cleave3d.js` | **Ground cleaves** (shared with FX Studio 3D + World Studio 3D, hooked in by `fx3d.js`): a sprite effect with `fx3d.cv_style` set = one 3D cleave: fissure / furrow / cross crater / pressure wave / sky blade, slabs, light geysers, debris, its own hits; cuts the planet through `planet.js planetCleave` -> `world3d.js cleaveOp` |
 | `eblade3d.js` | **Ethereal blade swarms** (shared with FX Studio 3D, hooked in by `fx3d.js`): a blade effect with `fx3d.eb_swarm` on = one 3D swarm: portals, hundreds of blades, formation, strike, 3D blade hits |
 | `fx3d.js` | **FX 3D runtime** (shared with FX Studio 3D): the basic FX kinds as 3D cel-shaded shapes, the rest as FX Studio's 2D drawings on cards placed in 3D, 3D anchors from the bones, every-enemy hits (3D shapes hit with their 3D shape), `move3d` planner |
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
@@ -1478,6 +1479,37 @@ the game builds.
   Without the flag (an old window) or without the file, the game keeps the settings packed at start and looks again only
   every 15 s.
 - Title screen: the planet seen from orbit.
+
+## Ground cleaves (Daniel 2026-12-06)
+
+Five slashing ground cleaves that split the ground itself, in 3D, with real world damage. Runtime `js/cleave3d.js`
+(`CLEAVE3D`), shared by the game, FX Studio 3D (presets family **Ground cleaves**, section **Ground cleave**) and World
+Studio 3D (click test, section **Cleaves**).
+
+| Cleave | What it does |
+|---|---|
+| Rift Cleave | an overhead cut slams down in front; a glowing fissure races forward, light geysers burst out of it, slabs tilt up on both sides, a crater where it ends |
+| Tectonic Crescent | a crescent fin half buried in the ground ploughs forward with a bow wave of slabs that crash down behind it; a molten furrow is left |
+| Shatter Cross | an X slash on the target, then a cross-shaped crater, radial cracks, a ring of slabs and a dust ring |
+| Horizon Reap | a wide horizontal sweep; its pressure wave cuts pillars, trees and crystals clean through on a slant and the tops slide off |
+| Heaven Splitter | finisher: a giant blade of light drops from the sky and cleaves a canyon; shockwave, debris, embers, the clouds part |
+
+- An effect is a cleave when `fx3d.cv_style` is not `off` (and Render is not `card`): `fx3d.js` `is3d` / `initInst` mark
+  it `_s3 = 'cleave'`, `Runner.tickSwarms` spawns one `CLEAVE3D.Cleave` per effect per cast (own clock, like a blade
+  swarm); the card / hit / worldFx passes skip it. Its parts hit each enemy once per part (`battle.rehit_ticks` to
+  re-hit), knockback `kb_dir: travel`.
+- Settings (`fx3d.cv_*`, FX Studio 3D section "Ground cleave"): style, length (m), size / speed / chaos / slabs / debris /
+  glow %, delay, linger, sweep arc (Horizon Reap), aim at target / facing, colour effect / fighter / custom (+ core colour),
+  rock colour from the planet / custom, cuts the world on / off + world damage %, shake.
+- World side (World Studio 3D section **Cleaves**, `world3d.js cleaveOp(op, a)`): `dig` = the crack dug as one seamless
+  cut-in fissure (deeper than trenches, `depth_pct`) whose floor glows in the cleave's colour and cools over `glow_s`;
+  `crater`, `scorch`, `blast`, `hitline` (scenery along a line), `slice` (scenery in a sweep). Scenery it breaks is cut
+  clean on a slant (`slice`, `slice_deg`: `sliceItem` keeps two copies of the item's mesh, each discarding one side of the
+  cut plane in its shader; the stump with a glowing cut face stays until the item regrows, the top slides, topples and
+  fades). Off = the usual shatter. Marks fade after `fade_s`. Game hook: `planet.js planetCleave` / `planetPalette`.
+- FX Studio 3D has no planet: it shows the cleave and its hits only (no world damage).
+- World Studio 3D: pick "Click: cleave · ..." and click the planet: the planet turns so that spot is on top, the spin
+  stops, and the cleave runs from there away from the camera ("Again" repeats it).
 
 ## Impact FX: anime environmental impacts (Daniel 2026-12-06)
 

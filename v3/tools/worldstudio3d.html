@@ -106,7 +106,7 @@ details[open] summary .chev { transform: rotate(90deg); }
       <button type="button" id="fxAgain" title="Fire the picked FX again at the last spot (a new random roll each time)">Again</button>
       <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s)"><span id="tSpeedV">2000</span>&nbsp;px/s</label>
     </div>
-    <div class="tip">Drag = turn · wheel = zoom · click the planet = the picked test (test blast, or an Impact FX blown away from the camera) · click water = test splash · Ground view to watch FX up close</div>
+    <div class="tip">Drag = turn · wheel = zoom · click the planet = the picked test (test blast, an Impact FX blown away from the camera, or a ground cleave running away from the camera) · click water = test splash · Ground view to watch FX up close</div>
     <div id="flashOv" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
   </div>
   <div class="side" id="side"></div>
@@ -115,6 +115,7 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/world3d.js"></script>
 <script src="../js/impact3d.js"></script>   <!-- Impact FX (10 anime ground impacts): its sections join the panel, click-to-test -->
+<script src="../js/cleave3d.js"></script>   <!-- ground cleaves (FX Studio 3D presets): click-to-test, section "Cleaves" -->
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -143,6 +144,7 @@ function standIns() {
   return {g, a: mk(0x6a8cff), b: mk(0xff5f7a)};
 }
 function rebuild(keepCam) {
+  if (typeof cleaves !== 'undefined') { cleaves.forEach(cv => cv.dispose()); cleaves = []; CVT.u = null; }
   if (world) world.dispose(); if (figs) scene.remove(figs.g); if (IMP.sys) { IMP.sys.clear(); IMP.u = null; }
   world = new World3D.World(scene, S.cfg, {seed: S.cfg.planet.seed || S.seed, studio: true});
   world.setAnchor(0, 0, true);
@@ -195,6 +197,7 @@ cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - d
     drawHud(); return; }
   if (!hit) return;
   const u = world.root.worldToLocal(hit.point.clone()).normalize();
+  if (String($('clickFx').value).startsWith('cv:')) { testCleave(u, hit.point); return; }
   if ($('clickFx').value !== 'blast') { fireFx(u); return; }
   const broke = world.blastU(u, 6, 80); world.crater(u, 2.4); world.scorch(u, 3.2);
   status('Test blast: ' + broke + ' broken (radius 6 m, damage 80).'); drawHud(); });
@@ -211,17 +214,45 @@ function impSys() { if (IMP.sys) return IMP.sys; IMP.frame = new THREE.Group();
     onFlash: k => { const o = $('flashOv'); o.style.transition = 'none'; o.style.opacity = String(Math.min(.8, k)); requestAnimationFrame(() => { o.style.transition = 'opacity .25s'; o.style.opacity = '0'; }); },
     onShake: k => { IMP.shake = Math.max(IMP.shake || 0, k); }});
   return IMP.sys; }
-function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !world) return; u = u || IMP.u; if (!u) { status('Click the planet first.', true); return; }
+function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !world) return;
+  if (kind.startsWith('cv:')) { if (CVT.u) testCleave(CVT.u, CVT.p); else status('Click the planet first.', true); return; } u = u || IMP.u; if (!u) { status('Click the planet first.', true); return; }
   const sys = impSys(), M = S.cfg.impactfx; IMP.u = u.clone(); sys.clear();
   if (IMP.frame.parent !== world.root) world.root.add(IMP.frame); world.orient(IMP.frame, IMP.u, 0); IMP.frame.updateMatrixWorld(true);
   sys.setWind(M.wind_deg, M.wind_mps, M.gust_pct);
   const d = IMP.frame.worldToLocal(cam.position.clone()).setY(0).negate();   // away from the camera
   sys.spawn(kind, S.cfg['ifx_' + kind], {x: 0, y: 0, z: 0}, {x: d.x, z: d.z}, {scale: M.size_pct / 100, amount: M.amount_pct / 100, col: 0x8aa6ff});
   const K = Impact3D.KIND[kind]; status(K.title + (M.enabled ? '' : ' (Impact FX is off for the game: switch it on in "Impact FX")') + ' · settings in "Impact FX: ' + K.title + '"'); }
-{ const sel = $('clickFx'); sel.innerHTML = '<option value="blast">Click: test blast</option>' + Impact3D.KINDS.map(k => '<option value="' + k.id + '">Click: ' + esc(k.title) + '</option>').join('');
+{ const sel = $('clickFx'); sel.innerHTML = '<option value="blast">Click: test blast</option>' + Impact3D.KINDS.map(k => '<option value="' + k.id + '">Click: ' + esc(k.title) + '</option>').join('') +
+    (window.CLEAVE3D ? CLEAVE3D.PRESETS.map((p, i) => '<option value="cv:' + i + '">Click: cleave · ' + esc(p.name) + '</option>').join('') : '');
   try { const v = localStorage.getItem('pbWorld3dClick'); if (v && sel.querySelector('option[value="' + v + '"]')) sel.value = v; } catch (e) {}
   sel.onchange = () => { try { localStorage.setItem('pbWorld3dClick', sel.value); } catch (e) {} if (sel.value !== 'blast' && S.view === 'orbit') status('Tip: Ground view shows the FX up close.'); };
   $('fxAgain').onclick = () => fireFx(); }
+/* ---------------------------------------------------------------- test cleave (cleave3d.js, Cleaves section)
+   The planet is turned so the clicked spot is on top (= the flat anchor, where the game's fight is), the spin stops,
+   and the picked FX Studio 3D preset plays there at full size, cutting the world through world.cleaveOp. */
+const CV = window.CLEAVE3D, CVT = {u: null, p: null}; let cleaves = [];
+function testCleave(u, point) {
+  if (!CV) return; const P = CV.PRESETS[+String($('clickFx').value).slice(3)]; CVT.u = u.clone(); CVT.p = point.clone(); if (!P) return; const fx = JSON.parse(JSON.stringify(P.effects[0]));
+  // heading: away from the camera, along the ground at the clicked spot
+  const look = point.clone().sub(cam.position); look.y = 0; if (look.lengthSq() < 1e-6) look.set(0, 0, -1); look.normalize();
+  S.spin = false; $('vSpin').setAttribute('aria-pressed', false);
+  const cur = world.root.quaternion.clone(), wu = u.clone().applyQuaternion(cur);
+  world.Q.copy(new THREE.Quaternion().setFromUnitVectors(wu, new THREE.Vector3(0, 1, 0)).multiply(cur)).normalize(); world.A.set(0, 0, 0); world._place();
+  World3D.BEND.x = 0; World3D.BEND.z = 0; World3D.BEND.w = world.R;   // the cleave's own shaders bend onto the planet (world3d's studio meshes are real spheres)
+  if (S.view === 'orbit') { ctl.target.set(0, 0, 0); cam.position.set(-look.x * 16, 9, -look.z * 16); }
+  const c = Object.assign({}, CV.DEF, fx.fx3d || {}), centre = new THREE.Vector3(0, .9, 0);
+  const ctx = {centre, groundY: 0, feet: new THREE.Vector3(0, 0, 0), facing: look.x >= 0 ? 1 : -1, enemies: [], target: {centre: new THREE.Vector3(look.x * 7, .9, look.z * 7)}};
+  const inst = {fx, _c: c, seed: (Math.random() * 1e9) | 0};
+  const runner = {o: {scene}, host: {onHit() {}, shake() {}}};
+  try { cleaves.push(new CV.Cleave({runner, inst, ctx, c, rgb: hexRgb(fx.color && fx.color.c1), palette: {}, X: look.clone(), seed: inst.seed, scene,
+    world: (op, a) => world.cleaveOp(op, a)})); } catch (err) { console.error(err); status('Test cleave failed: ' + err.message, true); return; }
+  status('Test cleave: ' + P.name + ' (scenery takes ' + fx.battle.damage + ' damage x the Cleaves section).'); }
+function hexRgb(h) { const n = parseInt(String(h || '#ff7a2a').slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function stepCleaves(dt) { if (!cleaves.length) return; World3D.BEND.w = world.R;
+  const ctx = {centre: new THREE.Vector3(0, .9, 0), groundY: 0, enemies: []};
+  cleaves = cleaves.filter(cv => { let alive = false; try { alive = cv.tick(Object.assign({}, ctx, {target: null}), dt); } catch (err) { console.error(err); }
+    if (!alive) { cv.dispose(); } return alive; });
+  if (!cleaves.length) World3D.BEND.w = 0; drawHud(); }
 
 let last = performance.now(), t0 = last;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!world) return;
@@ -236,7 +267,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
     figs.g.position.y = world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0; }   // on the start ground (Water: the start island)
   if (world.waterOn && Math.round(t * 2) !== S.wHud) { S.wHud = Math.round(t * 2); drawHud(); }   // water held, as it drains / rains back
   if (S.fog && scene.fog) { const far = S.view === 'orbit'; scene.fog.near = far ? Math.max(S.fog[0], R * 3) : S.fog[0]; scene.fog.far = far ? Math.max(S.fog[1], R * 6) : S.fog[1]; }
-  world.update(dt, cam.position); ctl.update();
+  stepCleaves(dt); world.update(dt, cam.position); ctl.update();
   if (IMP.sys) IMP.sys.step(dt);
   if (IMP.shake > .01) { const k = IMP.shake * .12; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; IMP.shake *= Math.pow(.02, dt); }
   renderer.render(scene, cam); }
