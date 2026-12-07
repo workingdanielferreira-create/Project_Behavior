@@ -1508,6 +1508,8 @@ Studio 3D (click test, section **Cleaves**).
   cut plane in its shader; the stump with a glowing cut face stays until the item regrows, the top slides, topples and
   fades). Off = the usual shatter. Marks fade after `fade_s`. Game hook: `planet.js planetCleave` / `planetPalette`.
 - FX Studio 3D has no planet: it shows the cleave and its hits only (no world damage).
+- hooded_blades carries all five: attack_normal_4 = Horizon Reap, attack_hold = Rift Cleave, attack_dash_normal =
+  Tectonic Crescent, attack_air_special = Shatter Cross, ultimate = Sky Gate Rain + Heaven Splitter as the finisher.
 - World Studio 3D: pick "Click: cleave · ..." and click the planet: the planet turns so that spot is on top, the spin
   stops, and the cleave runs from there away from the camera ("Again" repeats it).
 
