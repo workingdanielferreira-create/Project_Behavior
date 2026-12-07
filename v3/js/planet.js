@@ -260,3 +260,9 @@ function fxFurrow(e,I,low,w,opts){let G=e.H;const beam=e.prim==='beam';
   fx_dust(G.x/K+W/2,G.z/K+H/2,beam?3:1);I._wF={x:G.x,z:G.z};}
 function planetCrater(x,y,size){if(!PLANET||!world)return;world.crater(world.surfaceU(pX(x),pZ(y)),size);}
 function planetScorch(x,y,size){if(!PLANET||!world)return;world.scorch(world.surfaceU(pX(x),pZ(y)),size);}
+// ground cleaves (cleave3d.js, Daniel 2026-12-06): fissures / craters / cut scenery; spots are scene units (x, z). world3d.js cleaveOp
+function planetCleave(op,a){if(!PLANET||!world||!world.cleaveOp)return op==='dig'?(a&&a.chain)||null:null;
+  const r=world.cleaveOp(op,a);
+  if(op!=='dig'&&r&&r.broke>0){planetSolids=null;const C=WORLD_CFG.cleaves||{};shake=Math.max(shake,Math.min(.8,.3+.1*r.broke)*(C.shake_pct==null?100:C.shake_pct)/100);}
+  return r;}
+function planetPalette(){return PLANET&&world?world.pal:null;}
