@@ -996,6 +996,15 @@ or motion evidencing the swinging of a weapon which games typically use to damag
 `action_settings[a].swing3d` (fx3d.js `SWING_DEFAULTS` / `swingCfg` / `Runner.swingStep` / `swingHits`; drawn by
 eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studio 3D section **Weapon swing slash**.
 
+- **Carves the ground** (Daniel 2026-12-07: "when a character's sword slashes through the ground, it will leave the actual
+  slash through the ground as a carving"): every stroke, the original and each copy (so one line per active slash), whose
+  cutting edge comes within `carve_reach_m` (0.3) of the ground carves the path under it as it passes: `cleave3d.js Gash`, a
+  razor-thin cut with needle-tapered ends, its edges white-hot -> the slash colour -> ember -> cold over `carve_hot_s`
+  (1.2), faint scorch, a thin line of dust and sparks; it stays `carve_fade_s` (6), then fades. Width by the slash's width
+  at that moment x `carve_w_pct`. `carve_world` (game): also cut into the planet for real (`planet.js planetCleave` 'dig',
+  kind `gash` -> `world3d.js cleaveOp`, thin + deep; World Studio 3D section Cleaves). Copies: `carve` same / on / off.
+  `fx3d.js Runner.swingCarve` / `swingCarveDig` / `swingCarveEnd`. On by default for every swing slash.
+
 - Weapon: the HELD 3D weapon of `hand` R / L / both: the Rig Forge 3D / modelled weapon on `Weapon_<side>` (weapons3d.js
   group, its length measured once from its meshes, `userData.pbwTop`), else the body's own `Weapon_<side>` ->
   `WeaponTip_<side>` line. A weapon hidden while its FX copy is out leaves nothing.
@@ -1508,6 +1517,11 @@ Studio 3D (click test, section **Cleaves**).
   cut plane in its shader; the stump with a glowing cut face stays until the item regrows, the top slides, topples and
   fades). Off = the usual shatter. Marks fade after `fade_s`. Game hook: `planet.js planetCleave` / `planetPalette`.
 - FX Studio 3D has no planet: it shows the cleave and its hits only (no world damage).
+- Cracks look `cv_cut` (Daniel 2026-12-07: "the sharp lines through the ground from the power they wielded with their
+  sword"): `gash` (default) = every crack is a razor gash (`Gash`, the same carving as the swing slashes': near straight,
+  needle ends, hot edge cooling over `cv_hot_s`, width `cv_cut_w_pct`) and is cut into the planet as a thin deep slit;
+  `fissure` = the first version's wide glowing cracks. Big parts toned down by default (raise them again): slabs 30 %,
+  debris 40 %, `cv_geyser_pct` 30, `cv_crater_pct` 40.
 - hooded_blades carries all five: attack_normal_4 = Horizon Reap, attack_hold = Rift Cleave, attack_dash_normal =
   Tectonic Crescent, attack_air_special = Shatter Cross, ultimate = Sky Gate Rain + Heaven Splitter as the finisher.
 - World Studio 3D: pick "Click: cleave · ..." and click the planet: the planet turns so that spot is on top, the spin

@@ -29,13 +29,18 @@ const THREE = G.THREE, TAU = Math.PI * 2, D2R = Math.PI / 180;
 const STYLES = ['off', 'rift', 'plough', 'cross', 'reap', 'heaven'];
 const STYLE_NAMES = {off: 'Off', rift: 'Rift Cleave', plough: 'Tectonic Crescent', cross: 'Shatter Cross', reap: 'Horizon Reap', heaven: 'Heaven Splitter'};
 const COLORS = ['effect', 'fighter', 'custom'], ROCKS = ['auto', 'custom'], AIMS = ['target', 'facing'], FROMS = ['auto', 'caster', 'target'];
-const DEF = {cv_style: 'off', cv_len_m: 12, cv_size_pct: 100, cv_speed_pct: 100, cv_delay_ms: 0, cv_chaos_pct: 100, cv_slabs_pct: 100,
-  cv_debris_pct: 100, cv_glow_pct: 100, cv_linger_ms: 900, cv_arc_deg: 200, cv_aim: 'target', cv_from: 'auto', cv_color: 'effect',
+/* cv_cut (Daniel 2026-12-07: "more like how it looks in the ground when characters have slashed their sword across it, the
+   sharp lines through the ground"): gash = each crack is a razor-thin, dead-straight carved cut with a hot edge (Gash
+   below), the big parts toned down (slabs 30 %, debris 40 %, geysers 30 %, craters 40 %: raise them again here);
+   fissure = the wide wandering glowing crack of the first version. */
+const CUTS = ['gash', 'fissure'];
+const DEF = {cv_style: 'off', cv_len_m: 12, cv_size_pct: 100, cv_speed_pct: 100, cv_delay_ms: 0, cv_chaos_pct: 100, cv_slabs_pct: 30,
+  cv_debris_pct: 40, cv_glow_pct: 100, cv_cut: 'gash', cv_cut_w_pct: 100, cv_hot_s: 1.4, cv_geyser_pct: 30, cv_crater_pct: 40, cv_linger_ms: 900, cv_arc_deg: 200, cv_aim: 'target', cv_from: 'auto', cv_color: 'effect',
   cv_rgb: '#ff7a2a', cv_core: '#ffffff', cv_rock: 'auto', cv_rock_rgb: '#4a4450', cv_world: true, cv_world_pct: 100, cv_shake: 8};
 const RANGE = {cv_len_m: [1, 80], cv_size_pct: [20, 400], cv_speed_pct: [10, 400], cv_delay_ms: [0, 10000], cv_chaos_pct: [0, 300],
   cv_slabs_pct: [0, 400], cv_debris_pct: [0, 400], cv_glow_pct: [0, 300], cv_linger_ms: [0, 20000], cv_arc_deg: [20, 360],
-  cv_world_pct: [10, 400], cv_shake: [0, 60]};
-const ENUM = {cv_style: STYLES, cv_color: COLORS, cv_rock: ROCKS, cv_aim: AIMS, cv_from: FROMS};
+  cv_world_pct: [10, 400], cv_shake: [0, 60], cv_cut_w_pct: [10, 500], cv_hot_s: [0, 30], cv_geyser_pct: [0, 400], cv_crater_pct: [0, 400]};
+const ENUM = {cv_style: STYLES, cv_color: COLORS, cv_rock: ROCKS, cv_aim: AIMS, cv_from: FROMS, cv_cut: CUTS};
 const HEX = /^#[0-9a-f]{6}$/i;
 function num(v, d) { v = +v; return isFinite(v) ? v : d; }
 function norm(c) {
@@ -199,6 +204,99 @@ Pool.prototype.update = function (dt, gy) {
 Pool.prototype.setVisible = function (v) { this.mesh.visible = v; if (this.ink) this.ink.visible = v; };
 Pool.prototype.dispose = function () { [this.mesh, this.ink].forEach(m => { if (m && m.parent) m.parent.remove(m); }); };
 
+/* ---------------------------------------------------------------- a razor gash: the slash carved into the ground
+   (Daniel 2026-12-07). A thin, dead-sharp cut along a growing line of ground points: a slit with needle-tapered ends that
+   opens white-hot inside and goes black, its two edges glowing white-hot -> the slash colour -> ember red -> cold over hot_s
+   (each point by its own age, so the heat runs along the cut behind the blade), soft scorch either side, a thin line of
+   dust and a few sparks as it is cut. Shared: fx3d.js (weapon swing slashes that reach the ground, one gash per stroke) and
+   the cleaves (cv_cut gash). Drawn on the ground (planet bend in the shader); the real cut into the planet is dug
+   separately (world3d.js cleaveOp 'dig', kind 'gash').
+   o = {scene, col (Color), core (Color, '' = white), hot_s, fade_s (stays, then fades over FADE), scorch 0..1, dust 0..1,
+        sparks 0..1, dirt (Color), seed} ; add(p (ground point, its y = the ground), hw (half width m)) ; close() ; tick(dt) -> alive */
+const GASH_MAX = 320, GASH_FADE = 0.8;
+const GVS2 = ['attribute vec4 aC; varying vec4 vC; varying float vD;', BEND_GLSL,
+  'void main() { vC = aC; vec4 wp = modelMatrix * vec4( position, 1.0 ); vec4 mv = viewMatrix * vec4( bendP( wp.xyz ), 1.0 ); vD = -mv.z; gl_Position = projectionMatrix * mv; }'].join('\n');
+const GFS2 = ['varying vec4 vC; varying float vD;',
+  'void main() { float a = vC.a * smoothstep( 0.25, 1.2, vD ); if ( a <= 0.003 ) discard; gl_FragColor = vec4( vC.rgb, a ); }'].join('\n');
+// a ribbon whose two rows carry their own colour + alpha
+function CBand(scene, add, order) {
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(GASH_MAX * 6), col = new Float32Array(GASH_MAX * 8), ix = new Uint16Array((GASH_MAX - 1) * 6);
+  for (let i = 0; i < GASH_MAX - 1; i++) { const a = 2 * i; ix.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], i * 6); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aC', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
+  g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, 0); this.g = g;
+  this.mat = new THREE.ShaderMaterial({vertexShader: GVS2, fragmentShader: GFS2, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: {uBend: {value: bendRef()}}});
+  this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.renderOrder = order; scene.add(this.m); this.n = 0;
+}
+CBand.prototype.begin = function () { this.n = 0; };
+CBand.prototype.push = function (O, cO, aO, I, cI, aI) {
+  if (this.n >= GASH_MAX) return; const k = this.n++, P = this.g.attributes.position.array, C = this.g.attributes.aC.array;
+  P[k * 6] = O.x; P[k * 6 + 1] = O.y; P[k * 6 + 2] = O.z; P[k * 6 + 3] = I.x; P[k * 6 + 4] = I.y; P[k * 6 + 5] = I.z;
+  C[k * 8] = cO.r; C[k * 8 + 1] = cO.g; C[k * 8 + 2] = cO.b; C[k * 8 + 3] = aO; C[k * 8 + 4] = cI.r; C[k * 8 + 5] = cI.g; C[k * 8 + 6] = cI.b; C[k * 8 + 7] = aI;
+};
+CBand.prototype.end = function () { const g = this.g; g.attributes.position.needsUpdate = g.attributes.aC.needsUpdate = true; g.setDrawRange(0, this.n > 1 ? (this.n - 1) * 6 : 0); };
+CBand.prototype.dispose = function () { if (this.m.parent) this.m.parent.remove(this.m); this.g.dispose(); this.mat.dispose(); };
+const INK = new THREE.Color(0.018, 0.014, 0.024), ASH = new THREE.Color(0.07, 0.055, 0.05), EMBER = new THREE.Color(0.55, 0.07, 0.02), WHITE = new THREE.Color(1, 1, 1);
+const _gc = new THREE.Color(), _gc2 = new THREE.Color(), _gO = new THREE.Vector3(), _gI = new THREE.Vector3(), _gT = new THREE.Vector3(), _gS = new THREE.Vector3();
+function Gash(o) {
+  this.o = o; this.pts = []; this.t = 0; this.closed = false; this.R = rng(o.seed || 1); this.L = 0;
+  this.col = (o.col || new THREE.Color(1, 0.5, 0.2)).clone(); this.core = o.core ? o.core.clone() : WHITE.clone();
+  this.hot = Math.max(0.05, num(o.hot_s, 1.4)); this.fade = Math.max(0, num(o.fade_s, 6));
+  const sc = o.scene; this.slit = new CBand(sc, false, 7); this.sc1 = new CBand(sc, false, 6); this.sc2 = new CBand(sc, false, 6);
+  this.h1 = new CBand(sc, true, 8); this.h2 = new CBand(sc, true, 8); this.bands = [this.slit, this.sc1, this.sc2, this.h1, this.h2];
+  const Gm = geos(), dirt = o.dirt || new THREE.Color(0x8a7a66), dm = celMat(false, 0.5, false);
+  dm.uniforms.uCol.value.copy(dirt).lerp(WHITE, 0.3); dm.uniforms.uShade.value.copy(dirt).multiplyScalar(0.8); dm.uniforms.uHi.value.copy(dirt).lerp(WHITE, 0.5);
+  const lm = glowMat(this.col.clone().lerp(this.core, 0.4), this.core, 0); this.mats = [dm, lm];
+  this.dust = new Pool(sc, Gm.dust, dm, null, 60, 7); this.lights = new Pool(sc, Gm.bit, lm, null, 90, 8); this.pools = [this.dust, this.lights];
+}
+Gash.prototype.lastT = function () { return this.pts.length ? this.pts[this.pts.length - 1].t : this.t; };
+Gash.prototype.add = function (p, hw) {
+  const L = this.pts[this.pts.length - 1]; if (this.closed || this.pts.length >= GASH_MAX) return false;
+  if (L) { const d = Math.hypot(p.x - L.p.x, p.z - L.p.z); if (d < 0.07) return false; this.L += d; }
+  const R = this.R, q = {p: p.clone(), hw: Math.max(0.01, hw), t: this.t, s: this.L, j: 0.95 + 0.1 * R()}; this.pts.push(q);
+  const o = this.o, gy = p.y;
+  if (R() < 0.3 * num(o.dust, 1)) { const s = (0.05 + 0.08 * R()) * (0.7 + hw * 4);
+    this.dust.add({p: p.clone().setY(gy + s * 0.3), v: new THREE.Vector3((R() - 0.5) * 0.8, 0.35 + 0.6 * R(), (R() - 0.5) * 0.8), drag: 2, s: new THREE.Vector3(s, s * 0.7, s), growTo: 1.2, grow: 0.08, life: 0.5 + 0.5 * R(), out: 0.35,
+      q: new THREE.Quaternion().setFromEuler(new THREE.Euler(R() * 3, R() * 3, R() * 3)), col: new THREE.Color(1, 1, 1)}); }
+  if (R() < 0.35 * num(o.sparks, 1)) for (let i = 0; i < 1 + (R() < 0.4 ? 1 : 0); i++) { _a.set(R() - 0.5, 0.7 + R(), R() - 0.5).normalize(); const s = 0.02 + 0.025 * R();
+    this.lights.add({p: p.clone().setY(gy + 0.05), v: _a.clone().multiplyScalar(3 + 5 * R()), g: 14, drag: 1.2, s: new THREE.Vector3(s, s, s), stretch: 0.08, life: 0.2 + 0.3 * R(), out: 0.15, col: new THREE.Color(1, 1, 1)}); }
+  return true;
+};
+Gash.prototype.close = function () { this.closed = true; };
+Gash.prototype.alive = function () { return this.t < this.lastT() + this.fade + GASH_FADE || this.pools.some(p => p.items.length); };
+Gash.prototype.tick = function (dt) {
+  this.t += dt; const P = this.pts, n = P.length, t = this.t, o = this.o;
+  const f = 1 - clamp((t - this.lastT() - this.fade) / GASH_FADE), L = this.L, tap = clamp(L * 0.28, 0.04, 0.9), scK = num(o.scorch, 1);
+  this.bands.forEach(b => b.begin());
+  if (n > 1 && f > 0) for (let i = 0; i < n; i++) {
+    const q = P[i], a = q.t > t ? 0 : (t - q.t), open = clamp(a / 0.05);
+    const nx = P[Math.min(n - 1, i + 1)].p, px = P[Math.max(0, i - 1)].p; _gT.set(nx.x - px.x, 0, nx.z - px.z); if (_gT.lengthSq() < 1e-10) _gT.set(1, 0, 0); _gT.normalize();
+    _gS.crossVectors(_gT, UP).normalize();
+    const taper = Math.pow(clamp(Math.min(q.s / tap, (L - q.s) / tap)), 0.85), w = q.hw * taper * open * q.j, y = q.p.y;
+    // heat of this point: white-hot -> slash colour -> ember -> cold
+    const h = clamp(a / this.hot), heat = Math.pow(1 - h, 1.25);
+    if (h < 0.15) _gc.copy(this.core).lerp(this.col, h / 0.15); else _gc.copy(this.col).lerp(EMBER, (h - 0.15) / 0.85);
+    // slit: hot inside at first, then black
+    _gc2.copy(_gc).lerp(INK, sm(a / (this.hot * 0.35 + 0.05)));
+    _gO.copy(q.p).addScaledVector(_gS, w); _gO.y = y + 0.03; _gI.copy(q.p).addScaledVector(_gS, -w); _gI.y = y + 0.03;
+    this.slit.push(_gO, _gc2, 0.97 * f, _gI, _gc2, 0.97 * f);
+    // scorch either side
+    const sw = w + q.hw * 1.8 * taper;
+    _gO.copy(q.p).addScaledVector(_gS, w); _gO.y = y + 0.02; _gI.copy(q.p).addScaledVector(_gS, sw); _gI.y = y + 0.02; this.sc1.push(_gO, ASH, 0.32 * scK * f, _gI, ASH, 0);
+    _gO.copy(q.p).addScaledVector(_gS, -w); _gO.y = y + 0.02; _gI.copy(q.p).addScaledVector(_gS, -sw); _gI.y = y + 0.02; this.sc2.push(_gO, ASH, 0.32 * scK * f, _gI, ASH, 0);
+    // hot edges
+    const ew = w + Math.max(0.015, q.hw * 0.7) * taper * (1 + 0.8 * heat), ha = heat * f * open;
+    _gO.copy(q.p).addScaledVector(_gS, w * 0.8); _gO.y = y + 0.035; _gI.copy(q.p).addScaledVector(_gS, ew); _gI.y = y + 0.035; this.h1.push(_gO, _gc, ha, _gI, _gc, 0);
+    _gO.copy(q.p).addScaledVector(_gS, -w * 0.8); _gO.y = y + 0.035; _gI.copy(q.p).addScaledVector(_gS, -ew); _gI.y = y + 0.035; this.h2.push(_gO, _gc, ha, _gI, _gc, 0);
+  }
+  this.bands.forEach(b => b.end());
+  const gy = n ? P[n - 1].p.y : 0; this.pools.forEach(p => p.update(dt, gy));
+  return this.alive();
+};
+Gash.prototype.setVisible = function (v) { this.bands.forEach(b => { b.m.visible = v; }); this.pools.forEach(p => p.setVisible(v)); };
+Gash.prototype.dispose = function () { this.bands.forEach(b => b.dispose()); this.pools.forEach(p => p.dispose()); this.mats.forEach(m => m.dispose()); };
+
 /* ---------------------------------------------------------------- one cleave
    o = {runner, inst, ctx, c (fx3d cfg), rgb [0..255] (the effect's colour), palette {body, accent}, S (world spawn),
    X (lane forward), seed, scene (optional: World Studio 3D), world (optional: fn(op, args) instead of planetCleave)} */
@@ -252,6 +350,7 @@ Cleave.prototype.shake = function (px) { const R = this.o.runner; if (px > 0 && 
 // the world side (planet.js planetCleave in the game, World Studio 3D's own hook); never in FX Studio 3D (no planet)
 Cleave.prototype.world = function (op, a) {
   if (!this.cf.cv_world) return null; const fn = this.o.world || (typeof G.planetCleave === 'function' ? G.planetCleave : null); if (!fn) return null;
+  if (op === 'crater') { const k = this.cf.cv_crater_pct / 100; if (k <= 0) return null; a = Object.assign({}, a, {r: a.r * k}); }
   try { return fn(op, Object.assign({pct: this.cf.cv_world_pct / 100, dmg: this.dmg(1), col: '#' + this.col.getHexString()}, a)); } catch (err) { console.error('cleave3d world', err); return null; }
 };
 Cleave.prototype.dmg = function (mul) { const b = this.fx.battle || {}; return b.deals_damage === false ? 0 : Math.max(0, +b.damage || 0) * (mul || 1) * ((this.inst && this.inst.ab_g) || 1); };
@@ -327,7 +426,7 @@ Cleave.prototype.arcThrough = function (P1, P2, bulge, Np, o) {
    slabs (0..), slabSize, geysers (chance per m), dig {w, depth, kind}, endCrater (m), both (opens from the middle both
    ways)} -> polyline with an open time per point */
 Cleave.prototype.crack = function (s) {
-  const R = this.R, ch = this.ch, seg = 0.45, n = Math.max(2, Math.min(STRIP_MAX - 2, Math.ceil(s.len / seg))), side = new THREE.Vector3().crossVectors(s.dir, UP).normalize();
+  const R = this.R, gash = this.cf.cv_cut === 'gash', ch = this.ch * (gash ? 0.12 : 1), seg = 0.45, n = Math.max(2, Math.min(STRIP_MAX - 2, Math.ceil(s.len / seg))), side = new THREE.Vector3().crossVectors(s.dir, UP).normalize();
   const pts = [], open = []; let off = 0, vel = 0;
   for (let i = 0; i <= n; i++) {
     const f = i / n; vel += (R() - 0.5) * 0.9 * ch; vel *= 0.72; off += vel * seg; off *= 0.94; if (R() < 0.08 * ch) off += (R() - 0.5) * 0.6 * ch;
@@ -337,8 +436,12 @@ Cleave.prototype.crack = function (s) {
   }
   for (let i = 1; i < open.length; i++) if (!s.both) open[i] = Math.max(open[i], open[i - 1] + 0.001);
   const cr = Object.assign({pts, open, side, n, strip: null, br: [], dug: -1, ch: null, chB: null}, s);
+  if (gash) {   // razor gash (cv_cut): carved, not a glowing fissure; every main crack is cut into the ground for real
+    cr.hw = s.w * 0.3 * this.cf.cv_cut_w_pct / 100; cr.gash = this.newGash(); cr.gI = 0;
+    cr.dig = {w: cr.hw * 1.3, depth: 3, kind: 'gash', glow: false};
+  } else {
   cr.strip = new Strip(this.scene, stripMat(this.col, new THREE.Color(0.03, 0.025, 0.04), this.core, 0.28, 1, false, false), 4); this.strips.push(cr.strip);
-  cr.glow = new Strip(this.scene, stripMat(this.col, this.deep, this.core, 0.15, 0.3 * this.glowK, false, true), 8); this.strips.push(cr.glow);
+  cr.glow = new Strip(this.scene, stripMat(this.col, this.deep, this.core, 0.15, 0.3 * this.glowK, false, true), 8); this.strips.push(cr.glow); }
   // side branches: split off seeded points, own (thinner) paths
   const nb = Math.round((s.branches || 0) * (0.6 + 0.8 * R()));
   for (let b = 0; b < nb; b++) {
@@ -346,18 +449,25 @@ Cleave.prototype.crack = function (s) {
     const m = Math.max(2, Math.ceil(bl / 0.35)), bp = [], bo = [];
     let p = pts[i0].clone(), dv = dd.clone();
     for (let j = 0; j <= m; j++) { bp.push(p.clone()); bo.push(open[i0] + j * 0.35 / (s.speed * 0.7)); dv.applyAxisAngle(UP, (R() - 0.5) * 0.7 * ch).normalize(); p = p.clone().addScaledVector(dv, 0.35); }
+    const bw = s.w * (0.35 + 0.25 * R());
+    if (gash) { cr.br.push({pts: bp, open: bo, w: bw, hw: bw * 0.3 * this.cf.cv_cut_w_pct / 100, gash: this.newGash(), gI: 0}); continue; }   // a hairline cut beside the main one
     const st = new Strip(this.scene, stripMat(this.col, new THREE.Color(0.03, 0.025, 0.04), this.core, 0.22, 0.9, false, false), 4); this.strips.push(st);
-    cr.br.push({pts: bp, open: bo, w: s.w * (0.35 + 0.25 * R()), strip: st});
+    cr.br.push({pts: bp, open: bo, w: bw, strip: st});
   }
   // slab specs: pairs along the crack (both sides), spawned as the crack opens there
   cr.slabSpec = []; const sk = (s.slabs == null ? 1 : s.slabs) * this.slabK;
   if (sk > 0) { const step = Math.max(1, Math.round(1.6 / seg / Math.min(3, sk)));
     for (let i = 1; i < n; i += step) for (const sg of [-1, 1]) if (R() < 0.85) cr.slabSpec.push({i, sg, size: (s.slabSize || 1) * this.sz * (0.55 + 0.75 * R()) * (0.6 + 0.6 * Math.sin(Math.PI * i / n)), tilt: (s.tilt || 0.6) * (0.55 + 0.75 * R()), r: R()}); }
-  cr.geyserAt = []; const gk = s.geysers || 0; if (gk > 0) for (let i = 2; i < n; i += 3) if (R() < gk) cr.geyserAt.push({i, d: R() * 0.12, h: (3 + 5 * R()) * this.sz * (s.gH || 1), r: R()});
+  cr.geyserAt = []; const gk = (s.geysers || 0) * Math.min(1, this.cf.cv_geyser_pct / 100); if (gk > 0) for (let i = 2; i < n; i += 3) if (R() < gk) cr.geyserAt.push({i, d: R() * 0.12, h: (3 + 5 * R()) * this.sz * (s.gH || 1), r: R()});
   this.cracks.push(cr); const tEnd = Math.max.apply(null, open); cr.tEnd = tEnd; this.endT = Math.max(this.endT, tEnd + this.linger + 1.2);
   return cr;
 };
 Cleave.prototype.drawCrack = function (cr, dt) {
+  if (cr.gash) {   // razor gash: points join the carved cut as the crack opens there
+    const feed = (o) => { while (o.gI < o.pts.length && o.open[o.gI] <= this.T) { const i = o.gI++, n = o.pts.length - 1;
+      o.gash.add(o.pts[i], o.hw * (0.85 + 0.3 * Math.sin(i * 1.3 + this.seed))); } };
+    feed(cr); cr.br.forEach(feed);
+  }
   const T = this.T, life = cr.tEnd + this.linger, fade = 1 - sm((T - life) / 0.7), y = this.gy + 0.04;
   const draw = (pts, open, w, strip, glow) => { strip.begin(); if (glow) glow.begin(); if (fade <= 0 || T < Math.min.apply(null, open) - 0.01) { strip.end(); if (glow) glow.end(); return; }
     const n = pts.length - 1;
@@ -369,7 +479,7 @@ Cleave.prototype.drawCrack = function (cr, dt) {
       if (glow) { _a.copy(p).addScaledVector(_d, ww * 2.6); _a.y = y + 0.02; _b.copy(p).addScaledVector(_d, -ww * 2.6); _b.y = y + 0.02; glow.push(_a, _b, i / n, k > 0 ? fade * (0.6 + 0.4 * Math.sin(T * 23 + i)) : 0); }
     }
     strip.end(); if (glow) glow.end(); };
-  draw(cr.pts, cr.open, cr.w, cr.strip, cr.glow); cr.br.forEach(b => draw(b.pts, b.open, b.w, b.strip, null));
+  if (!cr.gash) { draw(cr.pts, cr.open, cr.w, cr.strip, cr.glow); cr.br.forEach(b => draw(b.pts, b.open, b.w, b.strip, null)); }
   // newly opened stretch: hits, slabs, geysers, sparks, digging
   const newly = []; for (let i = 0; i < cr.pts.length; i++) if (cr.open[i] <= T && !(cr.seenI || (cr.seenI = new Uint8Array(cr.pts.length)))[i]) { cr.seenI[i] = 1; newly.push(i); }
   if (newly.length) {
@@ -441,6 +551,7 @@ Cleave.prototype.ring = function (p, r, life, y) {
 };
 // a column of light out of the ground; hits what stands in it (key)
 Cleave.prototype.geyser = function (p, h, r, life, key, mul) {
+  const gp = this.cf.cv_geyser_pct / 100; if (gp <= 0) return; h *= Math.min(1.6, 0.35 + 0.65 * gp); r *= Math.min(1.4, 0.5 + 0.5 * gp);
   const P = p.clone().setY(this.gy);
   this.cones.add({p: P, life, out: 0, fadeCol: life * 0.7, s: new THREE.Vector3(r, 0.01, r), col: new THREE.Color(1, 1, 1).multiplyScalar(this.glowK), fn: (o, age) => {
     const k = eOut(age / (life * 0.35)); o.s.set(r * (1 - 0.4 * age / life), h * k, r * (1 - 0.4 * age / life)); }});
@@ -582,11 +693,17 @@ Cleave.prototype.tick = function (ctx, dt) {
   for (const s of this.arcs) this.drawArc(s);
   for (const cr of this.cracks) this.drawCrack(cr, dtT);
   let live = 0; for (const p of this.pools) live += p.update(dtT, this.gy);
+  if (this.gashList) for (const g of this.gashList) if (g.tick(dtT)) live++;
   const gk = Math.max(0, 1 - Math.max(0, T - this.endT + 1.5) / 1.5); this.mats[0].uniforms.uGlowK.value = this.mats[1].uniforms.uGlowK.value = 0.85 * Math.min(1, this.glowK) * gk;
   return T < this.endT || live > 0 || this.ev.length > 0;
 };
-Cleave.prototype.setVisible = function (v) { this.shown = v; this.pools.forEach(p => p.setVisible(v)); this.strips.forEach(s => { s.m.visible = v; }); };
-Cleave.prototype.dispose = function () { this.pools.forEach(p => p.dispose()); this.strips.forEach(s => s.dispose()); this.mats.forEach(m => m.dispose()); };
+Cleave.prototype.newGash = function () {
+  const g = new Gash({scene: this.scene, col: this.col, core: this.core, hot_s: this.cf.cv_hot_s, fade_s: this.linger + 2.5 + this.cf.cv_hot_s, scorch: 1, dust: this.debK + 0.3,
+    sparks: this.glowK, dirt: this.dirt, seed: (this.seed ^ ((this.gashes = (this.gashes || 0) + 1) * 2654435761)) >>> 0});
+  (this.gashList || (this.gashList = [])).push(g); return g;
+};
+Cleave.prototype.setVisible = function (v) { if (this.gashList) this.gashList.forEach(g => g.setVisible(v)); this.shown = v; this.pools.forEach(p => p.setVisible(v)); this.strips.forEach(s => { s.m.visible = v; }); };
+Cleave.prototype.dispose = function () { if (this.gashList) this.gashList.forEach(g => g.dispose()); this.pools.forEach(p => p.dispose()); this.strips.forEach(s => s.dispose()); this.mats.forEach(m => m.dispose()); };
 // for the planet / conditions: nothing (the cleave digs and cuts through planetCleave itself, so planetFx must not furrow it again)
 Cleave.prototype.worldFx = function () { return []; };
 
@@ -615,5 +732,5 @@ const PRESETS = [
    effects: [eff('Heaven Splitter', '#ffe27a', 2, 90, {cv_style: 'heaven', cv_len_m: 18, cv_shake: 14, kb_elev_deg: 70}, {damage: 30, knockback: 12})]}
 ];
 
-G.CLEAVE3D = {DEF, RANGE, ENUM, STYLES, STYLE_NAMES, COLORS, ROCKS, AIMS, FROMS, PRESETS, norm, isCleave, lengthMs, Cleave};
+G.CLEAVE3D = {DEF, RANGE, ENUM, STYLES, STYLE_NAMES, COLORS, ROCKS, AIMS, FROMS, PRESETS, CUTS, norm, isCleave, lengthMs, Cleave, Gash};
 })(window);

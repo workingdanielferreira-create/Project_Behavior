@@ -1738,3 +1738,20 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
 - Checked headless in the game (build_kits.py, hooded_blades forced into each move): all five spawn, the four that dig
   leave marks, Horizon Reap broke scenery, the ultimate's cleave landed (21 marks, 48 damage). 0 console errors.
 
+## Slashes carve the ground: razor gashes (2026-12-07)
+
+- Daniel: the cleaves should look "more like how it looks in the ground when characters have slashed their sword across
+  it, the sharp lines through the ground". Picked from a pop-up: when a sword slash goes through the ground it carves the
+  actual slash there; razor gash + hot edge; one line per active weapon swing slash FX (original + copies); big FX toned
+  down, kept as options.
+- Done: `cleave3d.js Gash` (+ `CBand`, exported `CLEAVE3D.Gash`), swing3d `carve*` keys + `Runner.swingCarve*` (fx3d.js),
+  FX Studio 3D rows (Weapon swing slash "Carves the ground", copy "Carves the ground", Ground cleave "Cracks look" / cut
+  width / hot edge / geysers / craters), cleaves `cv_cut` gash default + new defaults, world3d.js `cleaveOp` dig kind
+  `gash` (thin, deep, little lip, fewer rocks). README (swing slash + Ground cleaves).
+- Checked headless: FX Studio 3D blademaster attack_normal_5 / ultimate (curved razor cuts along the swings, cooling), World
+  Studio 3D all 5 cleaves (thin black cuts into the planet, Shatter Cross a star of cuts), the game (hooded_blades
+  attack_normal_4 swings carve the planet before Horizon Reap; attack_hold): 0 console errors.
+- Picked by me (tell me if wrong): carving ON by default for every swing slash (all characters with swing3d: ronin_copy,
+  hooded_blades, blademaster), reach 0.3 m, cut half width 1.8-6.3 cm by swing speed, hot 1.2 s, stays 6 s; cleave gash
+  width = 30 % of the old crack width; the line follows the slash's outer (cutting) edge projected onto the ground.
+
