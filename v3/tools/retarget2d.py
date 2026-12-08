@@ -44,7 +44,7 @@ CHARS = os.path.join(ROOT, "characters")
 BODY = os.path.join(CHARS, "ual_swordsman", "ual_swordsman.glb")
 
 # body clips dropped when a character brings its own moves (they fall back to the character's clips)
-DROP = re.compile(r"^(idle|run|walk|sprint|attack_normal(_\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|"
+DROP = re.compile(r"^(idle|run|walk|sprint|attack_normal(_?\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|"
                   r"switch_in|switch_out|defend|parry)$")
 CAM = np.array([-1.0, 0.0, 0.0])        # toward the viewer = the body's near (right) side
 

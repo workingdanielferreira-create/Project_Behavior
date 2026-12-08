@@ -432,7 +432,7 @@ function clipOnlyActs(F, own) {
     const N = Math.max(1, Math.round(c.duration * 60)); T[n] = {frames: N, frame_ms: 16.667}; out.push(n); });
   return out;
 }
-const GLB_DROP = /^(idle|run|walk|sprint|attack_normal(_\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|switch_in|switch_out|defend|parry)$/;
+const GLB_DROP = /^(idle|run|walk|sprint|attack_normal(_?\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|switch_in|switch_out|defend|parry)$/;
 const GLB_FALLBACK = {idle_ultimate: 'idle', defend_reflect: 'defend', defend_recovery: 'stagger', parry: 'defend', parry_counter: 'attack_normal', switch_in: 'dash', switch_out: 'dodge_back', chain_attack: 'switch_in',
   transform: 'ultimate', dodge_back: 'dodge', dodge_left: 'dodge', dodge_right: 'dodge', walk: 'run', sprint: 'run', dash: 'dodge', jump: 'idle', air: 'idle',
   air_move: 'air', fall: 'air', land: 'idle', hit_heavy: 'hit_light', hit_air: 'hit_heavy', stagger: 'hit_heavy', knockdown: 'hit_heavy', getup: 'idle',
@@ -472,7 +472,7 @@ async function makeBody(ownGltf, col, melee, weapons) {
 }
 function clipName(B, name) { { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }
   { const vc = COND3D.varClips(name); if (vc) { const own = vc.find(x => B.clips[x]); if (own) return own; name = vc[vc.length - 1]; } }   // hold + air / dash actions: as glbody.js glbClip
-  let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
+  let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_?\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
 // pose a body: clip of `name` at `ms` into an action of length `dur` (0 = natural speed, looped)
 function pose(B, name, ms, dur) {
   const n = clipName(B, name); if (!n) return; const clip = B.clips[n];
@@ -824,7 +824,7 @@ function buildConds() {
   const list = condsOf(S.act), as = aset(S.act) || {}, box = $('condList'); box.innerHTML = '';
   $('cLogic').value = as.logic === 'all' ? 'all' : 'any'; $('cLogic').disabled = list.length < 2; $('cClear').disabled = !list.length;
   $('condOut').textContent = list.length ? list.length + ' condition' + (list.length > 1 ? 's' : '') : 'none';
-  const chainN = /^attack_normal_\d+$/.test(S.act);
+  const chainN = /^attack_normal_?\d+$/.test(S.act);
   const tfN = COND3D.isTransform(S.act) ? (S.act === 'transform' ? 1 : +S.act.split('_')[1]) : 0;
   $('condNote').textContent = tfN ? (tfList().length ? 'Transformation: when these hold, the AI steps up into ' + (S.act === 'transform' ? 'the next form that has no own transform_N action (Form 1 first)' : 'Form ' + tfN) + ', once it is in the form below. Your G key ignores them (cooldown still applies).' + (list.length ? '' : ' No conditions: the AI never transforms.')
     : 'Add forms under Transformations (top of the panel) first: without forms this action never plays in V3.') :

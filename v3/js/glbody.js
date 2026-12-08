@@ -11,7 +11,7 @@
 let GLB_BODY=null;          // shared body {scene, clips:{name: AnimationClip}, h: model height, name}
 const GLB_OWN={};           // folder -> {scene, clips, h, name, weapons}
 // body clips a character with its own clips doesn't use (its own play through the fallbacks instead)
-const GLB_DROP=/^(idle|run|walk|sprint|attack_normal(_\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|switch_in|switch_out|defend|parry)$/;
+const GLB_DROP=/^(idle|run|walk|sprint|attack_normal(_?\d+)?|attack_special(_\d+)?|ultimate(_\d+)?|transform|switch_in|switch_out|defend|parry)$/;
 function glbParse(b64,name,done){
   try{const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(u8.buffer,'',g=>{ktExpandAll(g);const clips={};g.animations.forEach(c=>{clips[c.name]=c;});   // key poses -> tweened (keytween.js)
@@ -100,7 +100,7 @@ function glbClip(body,name){const C=body.clips;
   {const hc=COND3D.holdClips(name);if(hc){const own=hc.find(x=>C[x]);if(own)return own;name=hc[hc.length-1];}}   // hold actions (hold.js): own > less specific > the tap clip
   {const vc=COND3D.varClips(name);if(vc){const own=vc.find(x=>C[x]);if(own)return own;name=vc[vc.length-1];}}   // air / dash attacks (airdash.js): own > less specific > the plain key's clip
   let n=name,guard=0;
-  while(n&&!C[n]&&guard++<8){const m=n.match(/^(attack_normal|attack_special|ultimate)_\d+$/);n=m?m[1]:GLB_FALLBACK[n];}
+  while(n&&!C[n]&&guard++<8){const m=n.match(/^(attack_normal|attack_special|ultimate)_?\d+$/);n=m?m[1]:GLB_FALLBACK[n];}
   return n&&C[n]?n:'idle';}
 /* the body has a clip of its own for this name or along its fallback chain (not just the idle every name ends on) */
 function glbHas(body,name){const c=glbClip(body,name);return !!body.clips[c]&&(c!=='idle'||name==='idle');}
