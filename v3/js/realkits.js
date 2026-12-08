@@ -69,7 +69,7 @@ function realKit(R){
     const d=def(a,{name:prettyName(F,a),vmode:v.mode,vn:v.n,vtrig:vt,lunge:!air&&v.slot==='normal'&&melee?[[0,Math.min(260,(+c.attack_px||120))]]:null});
     if(vt)addTrigger(k,'x:'+a,d,c);
     if(v.slot==='normal')g.normal.push(d);else g[v.slot||'any']=d;}
-  for(const m in k.vars)k.vars[m].normal.sort((a,b)=>rank(a.n2d)-rank(b.n2d)||a.vn-b.vn);
+  for(const m in k.vars)k.vars[m].normal.sort((a,b)=>a.vn-b.vn||rank(a.n2d)-rank(b.n2d));   // the air chain plays by its number (1 > 2 > 3 ...), action_order only breaks ties
   for(const s of['special','special2','ult'])if(!k[s])k[s]={name:'—',none:true,dur:1,hits:[],fx:[],mcd:1e9,cd:1e9};
   // any other action with conditions (attack_special_3, ultimate_2 ...) fires as a trigger
   for(const a of acts){if(normals.includes(a)||['attack_special','attack_special_2','ultimate','defend','switch_in','chain_attack','attack_special_ex','attack_special_2_ex'].includes(a)||COND3D.varInfo(a)||!COND3D.triggerable(a))continue;   // air attacks: added above
