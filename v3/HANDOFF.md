@@ -1755,3 +1755,20 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
   hooded_blades, blademaster), reach 0.3 m, cut half width 1.8-6.3 cm by swing speed, hot 1.2 s, stays 6 s; cleave gash
   width = 30 % of the old crack width; the line follows the slash's outer (cutting) edge projected onto the ground.
 
+
+## Blademaster air string retimed (2026-12-08)
+- Daniel: Rig Forge 3D "just doesn't respond and react the way I would like"; asked me to "properly correct the timings"
+  of blademaster's attack_air_normal actions for "fluidity and seamlessness, natural looking". His picks: retime + join
+  the ends, I set the lengths, attack_air_normal_3 accelerating and uneven.
+- Measured on his Rig Forge save (dd717b8): _1 / _2 had ~0.2 s dead stalls after the strike and settled back to a
+  standing guard; _3 (pack "Attack Speed Katana Air Start" x4) and _4 (Air 03 + Air 04 + Air to Floor) played 2.83x
+  pack speed (blade tip ~100 m/s), _3's repeats identical, _4 had a 0.53 s dead hang; 1.2-1.3 m hand / 2-3 m tip jumps
+  between clips.
+- `v3/tools/blademaster/retime_air.py` (one shot; refuses once the clips are no longer their old lengths): his key
+  POSES kept, key TIMES warped per clip (`WARPS`, on the 60 fps grid), the last key of _1 / _2 / _3 = the next clip's
+  first pose (ease smooth), all four start with the hips on one ground spot (V3 pins a travelling clip's hips to its
+  first frame, `glbPrepRM`), _1 ends there too. Lengths 1.0 / 1.0 / 1.0 / 1.765 s -> 0.75 / 0.80 / 1.467 / 1.683 s
+  (fxkit `timing`, 16.667 ms frames; Rig Forge Moves blocks warped). _3 repeats 0.40 / 0.34 / 0.29 s then a micro-hold
+  and the lunging last cut; _4 hang -> 0.10 s, flurry 1.5x pack speed. Joins measured 0.00 m (hands, tip, feet, head,
+  hips as V3 draws them). Audit: same hard faults as before, from the pack poses (_2 backward knee, _3 blade through
+  body); _1's last frame is _2's first pose (its sideways knee was already there). Backups in characters/blademaster/_backups.
