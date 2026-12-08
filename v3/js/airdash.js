@@ -34,7 +34,9 @@ function vPick(f,s,ai){const V=f.k.vars;if(!V)return null;const m=vMode(f);if(!m
   const ok=d=>{if(!formAllows(f,d)||(ai&&d.vtrig))return false;if(vCooling(f,d)){cool=true;return false;}return true;};
   for(const [mm,sl] of COND3D.varOrder(m,VAR_SLOT[s])){const g=V[mm];if(!g)continue;
     if(sl==='normal'){const L=g.normal,n=L.length;if(!n)continue;const vi=f.vni||(f.vni={});
-      let i=tick-f.lastNormal>ms2t(900)||f.vchain!==mm?0:(vi[mm]||0);
+      // the chain resets 900 ms after the last air hit ENDED (not started: long air hits ran past it and always restarted at 1)
+      const live=f.act&&f.act.kind==='normal'&&f.act.def.vmode===mm,last=Math.max(f.lastNormal,f.vEnd==null?-1e9:f.vEnd);
+      let i=(!live&&tick-last>ms2t(900))||f.vchain!==mm?0:(vi[mm]||0);
       for(let t=0;t<n;t++,i++)if(ok(L[i%n]))return {def:L[i%n],mode:mm,i:i%n};}
     else{const d=g[sl||'any'];if(d&&ok(d))return {def:d,mode:mm,i:0};}}
   return cool?{cool:true}:null;}

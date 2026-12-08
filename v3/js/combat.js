@@ -37,6 +37,7 @@ function chainReady(f){const a=f&&f.act;if(!a)return true;const tms=a.t*TICK;
   const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;return tms>lastHit+20;}
 function endAct(f){if(!f.act)return;
   {const n=f.act.def&&f.act.def.n2d;if(n){(f.endAt||(f.endAt={}))[n]=tick;const h=f.hist||(f.hist=[]);h.push(n);if(h.length>8)h.shift();}}   // conditions since_action / after_actions
+  if(f.act.kind==='normal'&&f.act.def&&f.act.def.vmode)f.vEnd=tick;   // airdash.js vPick: the air chain's window runs from here
   f.mv3=null;f.lastEnd=tick;f.lastWhiff=!f.landedThisAct&&f.act.kind!=='react';f.act=null;f.armor=0;f.justEnded=true;}
 const fieldBlades=[];
 function condTrue(f,e,c,trig){const d=Math.hypot(f.x-e.x,f.y-e.y);

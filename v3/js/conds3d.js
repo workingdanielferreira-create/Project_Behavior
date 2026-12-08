@@ -97,7 +97,7 @@
      They REPLACE the plain action of their key when the state holds. Air ones (air / air_dash) are independent attacks
      (Daniel 2026-11-29): their own Conditions make them AI triggers (only while airborne) and their own cooldown; dash
      ones ride on their key / the plain action's conditions, so they are never triggers of their own. */
-  const VAR_RE = /^attack_(air_dash|air|dash)(?:_(normal|special_2|special|ultimate)(?:_(\d+))?)?$/;
+  const VAR_RE = /^attack_(air_dash|air|dash)(?:_(normal|special_2|special|ultimate)(?:_?(\d+))?)?$/;   // chain steps: attack_air_normal_2 or attack_air_normal2 (2026-12-08)
   const VAR_TAP = {normal: 'attack_normal', special: 'attack_special', special_2: 'attack_special_2', ultimate: 'ultimate'};
   const VAR_KEY = {normal: 'J', special: 'K', special_2: 'L', ultimate: 'I', '': 'any key'};
   function varInfo(a) { const m = VAR_RE.exec(a || ''); if (!m || (m[3] && m[2] !== 'normal')) return null;
@@ -107,7 +107,7 @@
     for (const m of M) { o.push([m, slot]); o.push([m, '']); } return o; }
   const varName = (m, s, n) => 'attack_' + m + (s ? '_' + s : '') + (s === 'normal' && n > 1 ? '_' + n : '');
   // a variant's clip: its own, then the less specific variants, then the plain key's clip (null = not a variant)
-  function varClips(a) { const v = varInfo(a); if (!v) return null; const o = [];
+  function varClips(a) { const v = varInfo(a); if (!v) return null; const o = [a];   // its own clip first (attack_air_normal2 keeps its own name)
     for (const [m, s] of varOrder(v.mode, v.slot)) { if (s === 'normal' && v.n > 1) o.push(varName(m, s, v.n)); o.push(varName(m, s, 1)); }
     if (v.tap) { if (v.n > 1) o.push(v.tap + '_' + v.n); o.push(v.tap); } else o.push('attack_normal');
     return o.filter((x, i) => o.indexOf(x) === i); }
