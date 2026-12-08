@@ -37,7 +37,7 @@ function chainReady(f){const a=f&&f.act;if(!a)return true;const tms=a.t*TICK;
   const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;return tms>lastHit+20;}
 function endAct(f){if(!f.act)return;
   {const n=f.act.def&&f.act.def.n2d;if(n){(f.endAt||(f.endAt={}))[n]=tick;const h=f.hist||(f.hist=[]);h.push(n);if(h.length>8)h.shift();}}   // conditions since_action / after_actions
-  if(f.act.kind==='normal'&&f.act.def&&f.act.def.vmode)f.vEnd=tick;   // airdash.js vPick: the air chain's window runs from here
+  if(f.act.kind==='normal'&&f.act.def){if(f.act.def.vmode)f.vEnd=tick;else f.nEnd=tick;}   // airdash.js vPick / tryAttack: the chain's window runs from here   // airdash.js vPick: the air chain's window runs from here
   f.mv3=null;f.lastEnd=tick;f.lastWhiff=!f.landedThisAct&&f.act.kind!=='react';f.act=null;f.armor=0;f.justEnded=true;}
 const fieldBlades=[];
 function condTrue(f,e,c,trig){const d=Math.hypot(f.x-e.x,f.y-e.y);
@@ -107,7 +107,7 @@ function tryAttack(f,e,forced){
   else{const cr=comboReach(e);if(d>f.k.reach*(forced?1.9:(f.k.melee?1.7:1))*cr)return false;
   if(f.k.melee&&Math.abs(f.z-e.z)>f.k.reach*(forced?1.9:1.3)*cr+60)return false;}
   if(vp){vCutDash(f);vUse(f,vp);startAct(f,vp.def,'normal','N'+(vp.i+1));stats.used[f.side].normal++;return true;}
-  if(tick-f.lastNormal>ms2t(900))f.ni=0;
+  if(tick-Math.max(f.lastNormal,f.nEnd==null?-1e9:f.nEnd)>ms2t(900))f.ni=0;   // the ground chain resets 900 ms after the last hit ENDED (was: started; long hits like attack_normal_5 restarted at 1)
   {const L=f.k.normals.length;let g=0;while(g<L&&!formAllows(f,f.k.normals[f.ni%L])){f.ni++;g++;}if(g>=L)return false;}   // forms3d.js: chain hits not usable in this form are skipped
   const def=f.k.normals[f.ni%f.k.normals.length];f.ni++;f.lastNormal=tick;startAct(f,def,'normal','N'+f.ni);stats.used[f.side].normal++;return true;}
 function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
