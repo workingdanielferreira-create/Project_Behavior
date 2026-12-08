@@ -41,7 +41,8 @@ function realKit(R){
   // normals: attack_normal, _2, _3 ... in chain order (those with their own conditions become triggers)
   // action_order (Rig Forge 3D / FX Studio 3D list, drag & drop, Daniel 2026-11-28): the combo plays in it, triggers are checked in it
   const AO=Array.isArray(F.action_order)?F.action_order:[],rank=a=>{const i=AO.indexOf(a);return i<0?1e4:i;};
-  const normals=acts.filter(a=>/^attack_normal(_\d+)?$/.test(a)).sort((a,b)=>rank(a)-rank(b)||(+(a.split('_')[2]||1))-(+(b.split('_')[2]||1)));
+  const nNum=a=>+((/(\d+)$/.exec(a)||[0,1])[1]);   // attack_normal_2 or attack_normal2 (2026-12-08)
+  const normals=acts.filter(a=>/^attack_normal(_?\d+)?$/.test(a)).sort((a,b)=>rank(a)-rank(b)||nNum(a)-nNum(b));
   for(const a of normals){const c=cfg(a);const lunge=melee?[[0,Math.min(260,(+c.attack_px||120))]]:null;
     if((c.conditions||[]).length&&a!=='attack_normal')addTrigger(k,'x:'+a,def(a,{lunge}),c);else k.normals.push(def(a,{lunge}));}
   if(!k.normals.length)k.normals.push({name:'—',dur:400,hits:[],fx:[],none:true});
