@@ -16,7 +16,7 @@
  },
  "timing": {
   "idle": {
-   "frame_ms": 150,
+   "frame_ms": 666.667,
    "frames": 12
   },
   "run": {
@@ -36,8 +36,8 @@
    "frames": 6
   },
   "ultimate": {
-   "frame_ms": 62.5,
-   "frames": 24
+   "frame_ms": 44.444,
+   "frames": 90
   }
  },
  "palette_lut": {

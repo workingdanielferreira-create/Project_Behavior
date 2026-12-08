@@ -49,10 +49,6 @@
    "frames": 40,
    "frame_ms": 10
   },
-  "attack_special_katana": {
-   "frames": 30,
-   "frame_ms": 83.333
-  },
   "attack_dash_normal": {
    "frame_ms": 11.29,
    "frames": 62
@@ -64,6 +60,22 @@
   "ultimate": {
    "frame_ms": 16.667,
    "frames": 526
+  },
+  "attack_air_normal": {
+   "frame_ms": 16.129,
+   "frames": 62
+  },
+  "attack_air_normal_2": {
+   "frame_ms": 16.129,
+   "frames": 62
+  },
+  "attack_air_normal_3": {
+   "frame_ms": 5.882,
+   "frames": 170
+  },
+  "attack_air_normal_4": {
+   "frame_ms": 5.883,
+   "frames": 300
   }
  },
  "action_settings": {
@@ -3826,7 +3838,10 @@
   "attack_dash_normal",
   "attack_special",
   "ultimate",
-  "attack_special_katana"
+  "attack_air_normal",
+  "attack_air_normal_2",
+  "attack_air_normal_3",
+  "attack_air_normal_4"
  ],
  "fight_rhythm": {
   "enabled": true,

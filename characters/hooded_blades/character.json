@@ -158,8 +158,8 @@
   },
   "attack_normal_3": {
    "trigger": "in_range",
-   "duration_ms": 800,
-   "frame_ms": 100,
+   "duration_ms": 1500,
+   "frame_ms": 187.5,
    "frames": [
     "attack_normal_3_01.png",
     "attack_normal_3_02.png",
@@ -288,8 +288,8 @@
   },
   "attack_special": {
    "trigger": "on_hit",
-   "duration_ms": 400,
-   "frame_ms": 23.529,
+   "duration_ms": 800,
+   "frame_ms": 47.059,
    "frames": [
     "attack_special_01.png",
     "attack_special_02.png",

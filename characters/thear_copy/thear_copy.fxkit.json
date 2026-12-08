@@ -28,12 +28,12 @@
    "frames": 8
   },
   "attack_normal_2": {
-   "frame_ms": 24,
-   "frames": 19
+   "frame_ms": 27.037,
+   "frames": 27
   },
   "attack_normal_3": {
-   "frame_ms": 38.4,
-   "frames": 15
+   "frame_ms": 25.714,
+   "frames": 35
   },
   "attack_special": {
    "frame_ms": 64,
@@ -15047,8 +15047,8 @@
    "prim": "ghost",
    "enabled": true,
    "tag": "ghost",
-   "start_frame": 2,
-   "end_frame": 11,
+   "start_frame": 5,
+   "end_frame": 27,
    "life_ticks": 0,
    "continuous": false,
    "always_on": false,
@@ -15146,8 +15146,8 @@
    "prim": "particles",
    "enabled": true,
    "tag": "dust",
-   "start_frame": 3,
-   "end_frame": 10,
+   "start_frame": 7,
+   "end_frame": 24,
    "life_ticks": 0,
    "continuous": false,
    "always_on": false,
@@ -15255,8 +15255,8 @@
    "prim": "weapon",
    "enabled": true,
    "tag": "cleaver",
-   "start_frame": 2,
-   "end_frame": 13,
+   "start_frame": 5,
+   "end_frame": 32,
    "life_ticks": 0,
    "continuous": false,
    "always_on": false,
@@ -15352,8 +15352,8 @@
    "prim": "glow",
    "enabled": true,
    "tag": "flash",
-   "start_frame": 9,
-   "end_frame": 9,
+   "start_frame": 22,
+   "end_frame": 22,
    "life_ticks": 6,
    "continuous": false,
    "always_on": false,
@@ -15455,8 +15455,8 @@
    "prim": "particles",
    "enabled": true,
    "tag": "air",
-   "start_frame": 9,
-   "end_frame": 9,
+   "start_frame": 22,
+   "end_frame": 22,
    "life_ticks": 30,
    "continuous": false,
    "always_on": false,
