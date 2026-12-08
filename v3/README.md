@@ -325,7 +325,10 @@ move; **+ Add after** / **+ Add mirrored after** chain the picked move AFTER the
 gets longer, same ms a frame in the game), with a tween of **Blend** frames (default 6, kept in the browser) between two
 moves: each move's last key eases smooth into the next move's first. The timeline's **Moves** row shows one labelled
 block per move (+ the ~blend between them; gold underline = the block under the playhead); click one to pick it and
-jump to its start, then **◀ Earlier** / **Later ▶** / **Remove move** (one undo step each). Re-laying cuts each block
+jump to its start, then **◀ Earlier** / **Later ▶** / **Remove move** (one undo step each). **Drag a block's left /
+right edge** (Daniel 2026-12-08) to make that move take more / fewer frames (min 2): its keys stretch with it, the
+moves after it shift along, the blends keep their length and the action gets longer / shorter at the same ms a frame
+(like + Add after); applied on release, one undo step. Re-laying cuts each block
 from the action's OWN keys in its frame range, so pose changes made inside a move are kept (keys in a blend gap are
 dropped). Keys already on an action without blocks become a first block "Existing keys". Stored in `pb_rig3d.segs`
 {action: {n: frames when laid, list: [{uid, name, a, b}]}} (ranges scale when Frames changes later).
@@ -518,8 +521,17 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
   mirrored across the body's middle using the rest-pose frames) key the pose as it looked onto the current
   frame of any clip. **Timeline = dope sheet**: an All pivots row + one row per keyed pivot (+ the selected
   one), key shape = its ease, dashes = hold, faint ends = blend out. Click a key to jump to it (selects its
-  pivot), drag to retime, **Alt + drag** to copy (a key already there is replaced), click / drag empty space
-  to scrub. ◆◀ / ▶◆ jump between keys.
+  pivot), click / drag empty space to scrub. ◆◀ / ▶◆ jump between keys.
+- **Drag frames to a new place (Daniel 2026-12-08)** in the key-pose film, the frame strip and the dope sheet.
+  **Plain drag = reorder**: the poses swap ORDER, every key frame number stays where it is (slots = that row's key
+  frames; the dragged poses go in as one block where they are dropped, pose i of the new order lands on slot i;
+  ease / steps travel with the key, a hold scales with its new gap). Film: a bar marks the drop gap. Dope sheet: All
+  pivots row = whole poses, a pivot row = only that pivot's keys; the drop previews live. **Alt + drag** (strip and
+  dope sheet) = retime: the keys move by whole frames, spacing kept (**Alt+Shift + drag** = copy there; a key already
+  on a target frame is replaced). **Several at once**: the ✓ picks (Ctrl+click / Shift+click a range, in all three
+  views; dope sheet also **Ctrl + drag** on empty space to sweep-pick) — dragging a picked key carries every picked
+  key of that row, the picks follow their poses. A press that moves less than 5 px is still the plain click. One
+  undo step per drop.
 - **Pivots on the model.** Click a pivot dot for its rings. **Press and hold, or press and drag** a pivot to pull
   the body toward the mouse (keys on that frame): hand and foot pivots bend their arm / leg with a two-bone
   solver that keeps the elbow / knee bending the way it already does; other pivots bend up their chain (neck / head down the spine). **Hips**

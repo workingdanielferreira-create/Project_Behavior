@@ -117,6 +117,14 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 .strip button.key { opacity: 1; border-color: var(--key); }
 .strip button.here { opacity: 1; outline: 2px solid var(--accent); outline-offset: -1px; }
 .strip canvas { display: block; width: 44px; height: 52px; }
+/* drag key poses to a new place (Daniel 2026-12-08): the dragged cards fade, a bar marks where they land */
+.frame.dragging, .strip button.dragging { opacity: .35; }
+.frame.dropb::before, .strip button.dropb::before, .frame.dropa::before, .strip button.dropa::before { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; background: var(--accent); z-index: 2; }
+.frame.dropb::before, .strip button.dropb::before { left: 0; }
+.frame.dropa::before, .strip button.dropa::before { right: 0; }
+.strip button.dropon { opacity: 1; outline: 2px dashed var(--accent); outline-offset: -2px; }
+.film.fdrag, .strip.fdrag, .film.fdrag button, .strip.fdrag button { cursor: grabbing; }
+.segs button.seg.resizing { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .strip .lab { position: absolute; left: 2px; bottom: 0; font-family: var(--mono); font-size: 8.5px; color: var(--muted); }
 /* moves chained on one action (Daniel 2026-11-29): one labelled block per library move, blends between them */
 .segs { display: flex; gap: 2px; align-items: stretch; min-width: 0; overflow-x: auto; }
@@ -210,7 +218,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <output id="gndOut" class="readout">—</output>
       </div>
       <div class="tl-row">
-        <span class="readout" title="The library moves laid end to end on this action (Pose + move library: + Add after). Each move is a block; the ~ between two blocks is the tween that blends one into the next.">Moves</span>
+        <span class="readout" title="The library moves laid end to end on this action (Pose + move library: + Add after). Each move is a block; the ~ between two blocks is the tween that blends one into the next. Drag a block's left / right edge to make that move take more / fewer frames (the action gets longer / shorter, same ms a frame).">Moves</span>
         <div class="segs grow" id="segs" aria-label="Moves on this action"><span class="empty">One action, one move: + Add after in the Pose + move library chains more.</span></div>
         <button id="segLeft" disabled title="Play the picked move one place earlier (keeps the key changes you made inside each move)">◀ Earlier</button>
         <button id="segRight" disabled title="Play the picked move one place later">Later ▶</button>
@@ -250,7 +258,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       </div>
       <div class="strip" id="strip" aria-label="Every frame: key poses and the in-betweens the tweening fills in"></div>
       <details class="adv" id="dopeBox"><summary>Pivot keys (advanced: one row per pivot)</summary>
-      <div class="dope" id="dopeWrap" role="slider" aria-label="Frame and keys" tabindex="0"><canvas id="dope"></canvas></div>
+      <div class="dope" id="dopeWrap" role="slider" aria-label="Frame and keys" tabindex="0" title="Click a key: go to it · Ctrl+click: pick its frame (✓) · Shift+click: pick a range · Ctrl+drag on empty space: sweep-pick · drag a key: reorder (key frames stay put; a picked key carries every picked one) · Alt+drag: retime by whole frames · Alt+Shift+drag: copy there · empty space: scrub"><canvas id="dope"></canvas></div>
       </details>
     </div>
   </div>
@@ -2259,6 +2267,77 @@ details.adv[open] > summary { margin-bottom: 6px; }
       });
     });
   }
+  /* ---- drag key poses to a new place (Daniel 2026-12-08: film, frame strip and dope sheet; the ✓ picks move together)
+     Reorder (plain drag) = the poses swap ORDER, the key frame numbers stay where they are: slots = the row's key
+     frames, the dragged ones (in their own order) go in as one block where they are dropped (fx = drop spot in
+     frames, between keys), then pose i of the new order lands on slot i. A key's hold scales with its new gap.
+     Retime (Alt + drag, strip / dope sheet) = the dragged keys move by the same number of frames (spacing kept). */
+  function reorderPlan(slots, drag, fx) {
+    var D = {}; drag.forEach(function (f) { D[f] = 1; });
+    var rest = slots.filter(function (f) { return !D[f]; }), ins = rest.filter(function (f) { return f < fx; }).length;
+    var order = rest.slice(0, ins).concat(drag, rest.slice(ins)), m = {}, hk = {}, cap = {}, same = true;
+    order.forEach(function (f, i) {
+      m[f] = slots[i]; if (f !== slots[i]) same = false;
+      var oi = slots.indexOf(f), og = oi < slots.length - 1 ? slots[oi + 1] - f : 0, ng = i < slots.length - 1 ? slots[i + 1] - slots[i] : 0;
+      hk[f] = og && ng ? ng / og : 1; if (ng) cap[f] = ng;
+    });
+    return same ? null : {m: m, hk: hk, cap: cap, ins: ins};
+  }
+  /* remapKeys for some pivots of the open clip only (cap = {old frame: most hold frames}) */
+  function remapPivots(names, m, hk, cap) {
+    var ed = S.data.edits[S.clip] || {};
+    names.forEach(function (b) {
+      if (!ed[b]) return;
+      ["rot", "pos"].forEach(function (kind) {
+        var list = ed[b][kind]; if (!list) return;
+        var out = {}; list.forEach(function (x) {
+          var y = JSON.parse(JSON.stringify(x)); y.f = m[x.f] != null ? m[x.f] : x.f;
+          if (y.h) { y.h = Math.max(0, Math.round(y.h * (hk && hk[x.f] != null ? hk[x.f] : 1))); if (cap && cap[x.f] != null) y.h = Math.min(y.h, cap[x.f]); if (!y.h) delete y.h; }
+          out[y.f] = y;
+        });
+        ed[b][kind] = Object.keys(out).map(Number).sort(function (a, c) { return a - c; }).map(function (f) { return out[f]; });
+      });
+    });
+  }
+  /* move (copy) these pivots' keys on frames `frames` by delta; keys already on the target frames are replaced */
+  function shiftKeys(names, frames, delta, copy) {
+    if (!delta) return;
+    var D = {}; frames.forEach(function (f) { D[f] = 1; });
+    names.forEach(function (n) {
+      var e = (S.data.edits[S.clip] || {})[n]; if (!e) return;
+      ["rot", "pos"].forEach(function (k) {
+        var list = e[k]; if (!list) return;
+        var moved = list.filter(function (x) { return D[x.f]; }).map(function (x) { var y = JSON.parse(JSON.stringify(x)); y.f = x.f + delta; return y; });
+        if (!moved.length) return;
+        var T = {}; moved.forEach(function (y) { T[y.f] = 1; });
+        e[k] = list.filter(function (x) { return !T[x.f] && (copy || !D[x.f]); }).concat(moved).sort(function (a, b) { return a.f - b.f; });
+      });
+    });
+  }
+  function shiftClamp(frames, delta) {                        /* keep the moved keys inside 0..last frame */
+    var n = frameCount(S.clips[S.clip]), lo = Math.min.apply(null, frames), hi = Math.max.apply(null, frames);
+    return Math.max(-lo, Math.min(n - hi, delta));
+  }
+  function remapPicks(m) {                                    /* the ✓ picks stay on the same poses */
+    if (SPREAD.pick.clip !== S.clip) return;
+    var o = {}; Object.keys(SPREAD.pick.f).map(Number).forEach(function (f) { o[m[f] != null ? m[f] : f] = 1; });
+    SPREAD.pick.f = o;
+  }
+  /* what a drag grabbing frame f carries: the ✓ picks on this row's keys when f is one of them, else f alone */
+  function dragSet(f, slots) {
+    var p = picks(); if (p.indexOf(f) < 0) return [f];
+    var s = p.filter(function (x) { return slots.indexOf(x) >= 0; });
+    return s.length ? s : [f];
+  }
+  function pickRange(a, b) {
+    if (SPREAD.pick.clip !== S.clip) SPREAD.pick = {clip: S.clip, f: {}};
+    for (var x = Math.min(a, b); x <= Math.max(a, b); x++) SPREAD.pick.f[x] = 1;
+    spreadUi(); markFilm();
+  }
+  function dragMsg(set, row, how) {
+    var who = row && row !== "*" ? label(row) + "'s key" + (set.length > 1 ? "s" : "") : "key pose" + (set.length > 1 ? "s" : "");
+    return how + " " + who + " f" + set.join(", f");
+  }
 
   /* ---------------------------------------------------------------- copy / paste / mirror
      The clipboard holds the pose AS SHOWN (each pivot's own rotation, + position for movable ones), so a paste on
@@ -2385,6 +2464,18 @@ details.adv[open] > summary { margin-bottom: 6px; }
     c.textAlign = "left"; c.fillText("frame", 6, 7);
     /* current-frame column */
     c.fillStyle = col.soft; c.fillRect(dopeX(S.frame) - DOPE.cw / 2, 0, DOPE.cw, H);
+    /* ✓ picked frames (Ctrl+click / Shift+click / Ctrl+drag): a key-coloured column + a bar under the ruler */
+    var pk = SPREAD.pick.clip === S.clip ? SPREAD.pick.f : {};
+    Object.keys(pk).map(Number).forEach(function (pf) {
+      if (pf < 0 || pf > DOPE.n) return;
+      c.fillStyle = col.key; c.globalAlpha = 0.16; c.fillRect(dopeX(pf) - DOPE.cw / 2, DOPE.HEAD, DOPE.cw, H - DOPE.HEAD);
+      c.globalAlpha = 1; c.fillRect(dopeX(pf) - DOPE.cw / 2, DOPE.HEAD - 3, DOPE.cw, 3);
+    });
+    if (DOPE.box) {                                          /* Ctrl+drag sweep */
+      var b0 = Math.min(DOPE.box.f0, DOPE.box.f1), b1 = Math.max(DOPE.box.f0, DOPE.box.f1);
+      c.strokeStyle = col.acc; c.setLineDash([4, 3]); c.lineWidth = 1;
+      c.strokeRect(dopeX(b0) - DOPE.cw / 2 + 0.5, DOPE.HEAD + 0.5, (b1 - b0 + 1) * DOPE.cw - 1, H - DOPE.HEAD - 1); c.setLineDash([]);
+    }
     rows.forEach(function (r, i) {
       var y = DOPE.HEAD + i * DOPE.ROW, mid = y + DOPE.ROW / 2;
       var selRow = r === "*" ? S.allRow : (!S.allRow && r === S.sel && S.selKind !== "anchor");
@@ -2413,8 +2504,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
         c.setLineDash([]);
         var rad = Math.max(3, Math.min(6, DOPE.cw * 0.45));
         fs.forEach(function (fk) {
-          var on = selRow && fk === S.frame;
-          c.fillStyle = r === "*" ? col.fg : col.key; c.strokeStyle = on ? col.acc : "rgba(10,14,26,0.85)"; c.lineWidth = on ? 2 : 1;
+          var on = selRow && fk === S.frame || !!(DOPE.drag && DOPE.drag.row === r && DOPE.drag.now.indexOf(fk) >= 0);
+          c.fillStyle = r === "*" ? col.fg : col.key; c.strokeStyle = on ? col.acc : (pk[fk] ? col.key : "rgba(10,14,26,0.85)"); c.lineWidth = on || pk[fk] ? 2 : 1;
           var ee = rowEase(r, fk); drawKeyShape(c, dopeX(fk), mid, ee === "mixed" ? "smooth" : ee, on ? rad + 1 : rad);
         });
       }
@@ -2424,7 +2515,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
   function dopeSig() {
     return [S.clip, S.frame, S.sel, S.selKind, S.allRow, S.grip, S.data.fade, $("dopeWrap").clientWidth, window.devicePixelRatio,
-      JSON.stringify(S.data.edits[S.clip] || null), S.pivots.length].join("|");
+      JSON.stringify(S.data.edits[S.clip] || null), S.pivots.length, JSON.stringify(SPREAD.pick), JSON.stringify(DOPE.box),
+      DOPE.drag ? DOPE.drag.now.join(",") : ""].join("|");
   }
   function dopeHit(e) {
     var r = $("dope").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -2442,17 +2534,34 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (S.sel !== r || S.selKind === "anchor" || S.allRow) select(isX(r) ? "x" : "bone", r);
   }
   function dopeNames(row) { return row === "*" ? keyedPivots() : [row]; }
+  /* Click a key = go to it; Ctrl+click = pick / unpick its frame (✓); Shift+click = pick the frames from the last
+     clicked one; Ctrl+drag on empty space = sweep-pick frames. Drag a key = reorder (the poses swap order, key frames
+     keep their places; a picked key drags every picked key of its row); Alt+drag = retime by whole frames, Alt+Shift+drag
+     = copy there (Daniel 2026-12-08). Empty space = scrub. */
+  var DOPE_ANCHOR = null;
   (function () {
     var cv = $("dope"), wrap = $("dopeWrap");
     cv.addEventListener("pointerdown", function (e) {
       if (!S.clip || e.button !== 0) return;
       var h = dopeHit(e); setPlaying(false); wrap.focus({preventScroll: true});
       if (h.label) { if (h.row) selectRow(h.row); return; }
+      var ctrl = e.ctrlKey || e.metaKey;
+      if (h.row && h.key !== null && !e.altKey && (ctrl || e.shiftKey)) {
+        if (ctrl) togglePick(h.key); else pickRange(DOPE_ANCHOR != null ? DOPE_ANCHOR : h.key, h.key);
+        DOPE_ANCHOR = h.key; FILM.anchor = h.key; FILM.anchorClip = S.clip; return;
+      }
       cv.setPointerCapture(e.pointerId);
       if (h.row && h.key !== null) {
-        selectRow(h.row); setFrame(h.key);
-        DOPE.drag = {row: h.row, from: h.key, to: h.key, copy: e.altKey, base: JSON.stringify(S.data.edits[S.clip] || null), before: snap(), moved: false};
+        selectRow(h.row); DOPE_ANCHOR = h.key; FILM.anchor = h.key; FILM.anchorClip = S.clip;
+        if (picks().length && !SPREAD.pick.f[h.key]) clearPicks();
+        setFrame(h.key);
+        var slots = rowFrames(h.row), set = dragSet(h.key, slots);
+        DOPE.drag = {row: h.row, from: h.key, set: set, slots: slots, now: set.slice(), retime: e.altKey, copy: e.altKey && e.shiftKey, sig: "",
+          base: JSON.stringify(S.data.edits[S.clip] || null), pick: JSON.stringify(SPREAD.pick), before: snap(), moved: false, msg: ""};
         return;
+      }
+      if (ctrl) {
+        DOPE.box = {f0: h.f, f1: h.f, base: JSON.stringify(SPREAD.pick), moved: false}; return;
       }
       if (h.row) selectRow(h.row);
       DOPE.scrub = true; setFrame(h.f);
@@ -2460,23 +2569,49 @@ details.adv[open] > summary { margin-bottom: 6px; }
     cv.addEventListener("pointermove", function (e) {
       var h = dopeHit(e);
       if (DOPE.scrub) { setFrame(h.f); return; }
+      if (DOPE.box) {
+        var B = DOPE.box; if (h.f === B.f1) return;
+        B.f1 = h.f; B.moved = true; SPREAD.pick = JSON.parse(B.base);
+        pickRange(B.f0, B.f1); return;
+      }
       if (DOPE.drag) {
-        var D = DOPE.drag; if (h.f === D.to) return;
+        var D = DOPE.drag, fx = (h.x - DOPE.LBL) / DOPE.cw - 0.5, plan = null, delta = 0, sig;
+        if (D.retime) { delta = shiftClamp(D.set, h.f - D.from); sig = "t" + delta + (D.copy || e.shiftKey ? "c" : ""); }
+        else { plan = reorderPlan(D.slots, D.set, fx); sig = plan ? "r" + plan.ins : "r-"; }
+        if (sig === D.sig) return;                             /* same drop spot: the preview already shows it */
+        D.sig = sig;
         var ed = JSON.parse(D.base); if (ed) S.data.edits[S.clip] = ed; else delete S.data.edits[S.clip];
-        moveKeys(dopeNames(D.row), D.from, h.f, D.copy || e.altKey); tidy(S.clip);
-        D.to = h.f; D.moved = D.to !== D.from;
-        rebake(S.clip, false); setFrame(h.f);
+        SPREAD.pick = JSON.parse(D.pick);
+        var names = dopeNames(D.row), to;
+        if (D.retime) {
+          var copy = D.copy || e.shiftKey;
+          shiftKeys(names, D.set, delta, copy); tidy(S.clip);
+          if (!copy && delta) remapPicks(D.set.reduce(function (o, f) { o[f] = f + delta; return o; }, {}));
+          D.now = D.set.map(function (f) { return f + delta; }); D.moved = !!delta; to = D.from + delta;
+          D.msg = dragMsg(D.set, D.row, copy ? "Copied" : "Moved") + (delta ? " by " + (delta > 0 ? "+" : "") + delta + " frame" + (Math.abs(delta) === 1 ? "" : "s") + "." : ".");
+        } else if (plan) {
+          remapPivots(names, plan.m, plan.hk, plan.cap); remapPicks(plan.m);
+          D.now = D.set.map(function (f) { return plan.m[f]; }); D.moved = true; to = plan.m[D.from];
+          D.msg = dragMsg(D.set, D.row, "Reordered") + " → f" + D.now.join(", f") + " (key frames kept, poses swapped order).";
+        } else { D.now = D.set.slice(); D.moved = false; to = D.from; }
+        rebake(S.clip, false); setFrame(to); spreadUi();
         return;
       }
-      cv.style.cursor = h.key !== null && h.row ? "ew-resize" : (h.label ? "pointer" : "");
+      cv.style.cursor = h.key !== null && h.row ? "grab" : (h.label ? "pointer" : "");
     });
     function end() {
       if (DOPE.drag) {
         var D = DOPE.drag; DOPE.drag = null;
         if (D.moved && D.before !== snap()) {
-          S.undo.push(D.before); S.redo = []; markDirty(); buildTree(); updatePivotOut();
-          status((D.copy ? "Copied " : "Moved ") + (D.row === "*" ? "every key on f" + D.from : label(D.row) + "'s key") + " to f" + D.to + ".");
+          S.undo.push(D.before); if (S.undo.length > 200) S.undo.shift(); S.redo = []; markDirty(); buildTree(); updatePivotOut(); markFilm();
+          status(D.msg);
         }
+      }
+      if (DOPE.box) {
+        var B = DOPE.box; DOPE.box = null;
+        if (!B.moved) { SPREAD.pick = JSON.parse(B.base); togglePick(B.f0); }
+        DOPE_ANCHOR = B.f1; FILM.anchor = B.f1; FILM.anchorClip = S.clip;
+        status("Picked " + picks().length + " frame" + (picks().length === 1 ? "" : "s") + ": drag a picked key to move them together.");
       }
       DOPE.scrub = false;
     }
@@ -2987,7 +3122,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var cv = document.createElement("canvas"); cv.width = 152; cv.height = 176; b.appendChild(cv);
       b.appendChild(mk("span", "idx", String(i + 1))); b.appendChild(mk("span", "fr", "f" + f));
       if (i < keys.length - 1) b.appendChild(mk("span", "tw", EASE_TXT[easeOfAll(f)] || ""));
-      b.title += " · Ctrl+click: pick / unpick it for pose changes";
+      b.title += " · Ctrl+click: pick / unpick it for pose changes · drag: put it (and every ✓ picked one) in a new place in the order, key frames stay put";
       b.onclick = function (e) { frameClick(e, f); };
       F.appendChild(b); filmShot(f, cv);
     });
@@ -2999,7 +3134,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       b.title = (k !== false ? "Key pose" : "In-between") + " · f" + fr;
       var cv = document.createElement("canvas"); cv.width = 88; cv.height = 104; b.appendChild(cv);
       b.appendChild(mk("span", "lab", String(fr)));
-      b.title += " · Ctrl+click: pick / unpick it for pose changes";
+      b.title += " · Ctrl+click: pick / unpick it for pose changes" + (k !== false ? " · drag: reorder (key frames stay put) · Alt+drag: move to the frame dropped on (Alt+Shift: copy) · picked ones move together" : "");
       b.onclick = function (e) { frameClick(e, fr); };
       St.appendChild(b); filmShot(fr, cv);
     })(f);
@@ -3071,6 +3206,72 @@ details.adv[open] > summary { margin-bottom: 6px; }
   $("kpLeft").onclick = function (e) { kpMove(e.shiftKey ? -5 : -1); };
   $("kpRight").onclick = function (e) { kpMove(e.shiftKey ? 5 : 1); };
   $("kpAdd").onclick = function () { addPoseKey(); };
+  /* drag key-pose cards (film) and key frames (strip) to a new place (Daniel 2026-12-08). Plain drag = reorder: the
+     poses swap order, every key frame stays where it is (a bar marks the drop gap). Strip only: Alt+drag = retime to
+     the frame dropped on (Alt+Shift = copy there). Dragging a ✓ picked one carries every picked key pose. A press
+     that does not move 5 px is still the plain click (go to / Ctrl pick / Shift range). */
+  var FDRAG = null;
+  function fdragClear(box) {
+    Array.prototype.forEach.call(box.children, function (b) { b.classList.remove("dragging", "dropb", "dropa", "dropon"); });
+    box.classList.remove("fdrag");
+  }
+  function fdragDrop(e) {                                       /* where the pointer is: {fx (frames, between keys), on (frame), el, side} */
+    var D = FDRAG, kids = Array.prototype.filter.call(D.box.children, function (b) { return b.dataset && b.dataset.f != null; });
+    if (!kids.length) return null;
+    var el = null, i;
+    for (i = 0; i < kids.length; i++) { var r = kids[i].getBoundingClientRect(); if (e.clientX < r.right + 2) { el = kids[i]; break; } }
+    if (!el) { el = kids[kids.length - 1]; return {fx: +el.dataset.f + 0.5, on: +el.dataset.f, el: el, side: "a"}; }
+    var rr = el.getBoundingClientRect(), left = e.clientX < rr.left + rr.width / 2, f = +el.dataset.f;
+    return {fx: left ? f - 0.5 : f + 0.5, on: f, el: el, side: left ? "b" : "a"};
+  }
+  function fdragSetup(box, strip) {
+    box.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || !S.clip || e.ctrlKey || e.metaKey || (e.shiftKey && !e.altKey)) return;
+      var b = e.target.closest ? e.target.closest("button") : null; if (!b || b.parentNode !== box || b.dataset.f == null) return;
+      var f = +b.dataset.f, keys = poseFrames(); if (keys.indexOf(f) < 0) return;      /* in-betweens don't drag */
+      FDRAG = {box: box, strip: strip, f: f, x0: e.clientX, id: e.pointerId, on: false, keys: keys, set: null,
+        retime: strip && e.altKey, copy: strip && e.altKey && e.shiftKey, drop: null};
+    });
+    box.addEventListener("pointermove", function (e) {
+      var D = FDRAG; if (!D || D.box !== box || e.pointerId !== D.id) return;
+      if (!D.on) {
+        if (Math.abs(e.clientX - D.x0) < 5) return;
+        D.on = true; box._eat = true; setPlaying(false);
+        try { box.setPointerCapture(D.id); } catch (er) {}
+        D.set = dragSet(D.f, D.keys); box.classList.add("fdrag");
+        Array.prototype.forEach.call(box.children, function (c) { if (c.dataset && D.set.indexOf(+c.dataset.f) >= 0) c.classList.add("dragging"); });
+      }
+      var r = box.getBoundingClientRect();                      /* scroll along near the ends */
+      if (e.clientX < r.left + 36) box.scrollLeft -= 14; else if (e.clientX > r.right - 36) box.scrollLeft += 14;
+      var d = fdragDrop(e); D.drop = d;
+      Array.prototype.forEach.call(box.children, function (c) { c.classList.remove("dropb", "dropa", "dropon"); });
+      if (d) d.el.classList.add(D.retime ? "dropon" : (d.side === "b" ? "dropb" : "dropa"));
+    });
+    function end(e) {
+      var D = FDRAG; if (!D || D.box !== box) return; FDRAG = null;
+      fdragClear(box);
+      if (!D.on || !D.drop || (e && e.type === "pointercancel")) return;
+      if (D.retime) {
+        var delta = shiftClamp(D.set, D.drop.on - D.f); if (!delta) { status("Dropped on the same frame: nothing moved."); return; }
+        pushUndo(); shiftKeys(keyedPivots(), D.set, delta, D.copy); tidy(S.clip);
+        if (!D.copy) remapPicks(D.set.reduce(function (o, f) { o[f] = f + delta; return o; }, {}));
+        afterKeys(dragMsg(D.set, "*", D.copy ? "Copied" : "Moved") + " by " + (delta > 0 ? "+" : "") + delta + " frame" + (Math.abs(delta) === 1 ? "" : "s") + ".");
+        spreadUi(); setFrame(D.f + delta); return;
+      }
+      var plan = reorderPlan(D.keys, D.set, D.drop.fx);
+      if (!plan) { status("Dropped where " + (D.set.length > 1 ? "they" : "it") + " already " + (D.set.length > 1 ? "are" : "is") + ": nothing moved."); return; }
+      pushUndo(); remapPivots(keyedPivots(), plan.m, plan.hk, plan.cap); remapPicks(plan.m);
+      afterKeys(dragMsg(D.set, "*", "Reordered") + " → f" + D.set.map(function (f) { return plan.m[f]; }).join(", f") + " (key frames kept, poses swapped order).");
+      spreadUi(); setFrame(plan.m[D.f]);
+    }
+    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+    /* the click that follows a drag is not a click (no go-to / pick) */
+    box.addEventListener("pointerdown", function () { box._eat = false; }, true);
+    box.addEventListener("click", function (e) { if (box._eat) { box._eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    box.addEventListener("lostpointercapture", function () { if (FDRAG && FDRAG.box === box) end({type: "pointercancel"}); });
+    box.addEventListener("dragstart", function (e) { e.preventDefault(); });
+  }
+  fdragSetup($("film"), false); fdragSetup($("strip"), true);
   $("kpDel").onclick = function () {
     delKey(true);
   };
@@ -4406,7 +4607,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       if (i) { var g = mk("span", "blend", "~" + Math.max(0, s.a - segs[i - 1].b)); g.title = "Tween of " + Math.max(0, s.a - segs[i - 1].b) + " frames blending the two moves"; box.appendChild(g); }
       var b = mk("button", "seg"); b.type = "button"; b.dataset.uid = s.uid; b.style.flexGrow = String(Math.max(1, s.b - s.a));
       b.setAttribute("aria-pressed", String(s.uid === SEG.sel));
-      b.title = (i + 1) + ". " + s.name + " · f" + s.a + "-" + s.b + " (" + (s.b - s.a) + " frames): click to pick it and go to its start";
+      b.title = (i + 1) + ". " + s.name + " · f" + s.a + "-" + s.b + " (" + (s.b - s.a) + " frames): click to pick it and go to its start · drag its left / right edge: more / fewer frames";
       b.appendChild(document.createTextNode((i + 1) + ". " + s.name)); b.appendChild(mk("span", "ms", "f" + s.a + "-" + s.b));
       b.onclick = function () { SEG.sel = s.uid === SEG.sel ? null : s.uid; setPlaying(false); setFrame(s.a); segBuild(); };
       box.appendChild(b);
@@ -4415,6 +4616,54 @@ details.adv[open] > summary { margin-bottom: 6px; }
     $("segLeft").disabled = !(i > 0); $("segRight").disabled = !(i >= 0 && i < segs.length - 1); $("segDel").disabled = i < 0;
     segMark();
   }
+  /* drag a move block's left / right edge (Daniel 2026-12-08): that move plays over more / fewer frames (its keys
+     stretch with it), the moves after it shift along, and the action gets longer / shorter at the same ms a frame
+     (like + Add after). Applied on release, one undo step. */
+  var SEGRZ = null, SEG_EDGE = 7;
+  function segEdgeAt(e) {
+    var b = e.target.closest ? e.target.closest("button.seg") : null; if (!b) return null;
+    var r = b.getBoundingClientRect();
+    if (e.clientX >= r.right - SEG_EDGE) return {b: b, side: 1};
+    if (e.clientX <= r.left + SEG_EDGE) return {b: b, side: -1};
+    return null;
+  }
+  (function () {
+    var box = $("segs");
+    box.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || !S.clip) return;
+      var h = segEdgeAt(e); if (!h) return;
+      var segs = segsOf(S.clip), i = -1; segs.forEach(function (s, j) { if (s.uid === h.b.dataset.uid) i = j; }); if (i < 0) return;
+      var px = 0, fr = 0;
+      Array.prototype.forEach.call(box.querySelectorAll("button.seg"), function (x, j) { px += x.getBoundingClientRect().width; fr += Math.max(1, segs[j].b - segs[j].a); });
+      e.preventDefault(); e.stopPropagation(); setPlaying(false);
+      try { box.setPointerCapture(e.pointerId); } catch (er) {}
+      SEGRZ = {b: h.b, i: i, side: h.side, x0: e.clientX, len0: Math.max(1, segs[i].b - segs[i].a), len: Math.max(1, segs[i].b - segs[i].a), a: segs[i].a, ppf: Math.max(0.5, px / Math.max(1, fr)), id: e.pointerId};
+      h.b.classList.add("resizing"); box._eat = true;
+    }, true);
+    box.addEventListener("pointermove", function (e) {
+      if (!SEGRZ) { var h = S.clip ? segEdgeAt(e) : null; box.style.cursor = h ? "ew-resize" : ""; return; }
+      var R = SEGRZ, len = Math.max(2, R.len0 + Math.round((e.clientX - R.x0) / R.ppf) * R.side);
+      if (len === R.len) return; R.len = len;
+      R.b.style.flexGrow = String(len);
+      var ms = R.b.querySelector(".ms"); if (ms) ms.textContent = len + " f (was " + R.len0 + ")";
+      status("Move " + (R.i + 1) + ": " + len + " frames (was " + R.len0 + ", " + (len > R.len0 ? "+" : "") + (len - R.len0) + "). Release to apply.");
+    });
+    function end(e) {
+      var R = SEGRZ; if (!R) return; SEGRZ = null; R.b.classList.remove("resizing");
+      if (e.type === "pointercancel" || R.len === R.len0) { segBuild(); return; }
+      var n = S.clip, blocks = segBlocks(n), B = segGap(n); if (!blocks[R.i]) { segBuild(); return; }
+      var old = frameCount(S.clips[n]);
+      pushUndo(); blocks[R.i].len = R.len; segLayout(n, blocks, B); rebake(n, false);
+      SEG.sel = blocks[R.i].uid;
+      afterKeys("“" + blocks[R.i].name + "” now plays over " + R.len + " frames (was " + R.len0 + "); " + n + " has " + frameCount(S.clips[n]) +
+        " frames (was " + old + "), same ms a frame.");
+      buildActs(); segBuild();
+      var s = segsOf(n)[R.i]; setFrame(s ? s.a : 0);
+    }
+    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+    box.addEventListener("pointerdown", function () { if (!SEGRZ) box._eat = false; });
+    box.addEventListener("click", function (e) { if (box._eat) { box._eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
   function segMark() {
     var f = S.frame;
     Array.prototype.forEach.call($("segs").querySelectorAll(".seg"), function (b) {
