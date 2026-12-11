@@ -101,8 +101,8 @@ Settings and teams are saved between sessions.
 | `fx3d.js` | **FX 3D runtime** (shared with FX Studio 3D): the basic FX kinds as 3D cel-shaded shapes, the rest as FX Studio's 2D drawings on cards placed in 3D, 3D anchors from the bones, every-enemy hits (3D shapes hit with their 3D shape), `move3d` planner |
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
 | `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
-| `parry.js` | parry / deflect: Ctrl+Space timing windows, perfect-parry stagger + counter, shot reflect / deflect, AI rolls |
-| `parryphase.js` | phase parry for normals / specials: signal icon, hold / timed parry, reflect / deflect / split / block / counter, AI rolls |
+| `parry.js` | the old parry window (used when Parry & block is off, and by stance.js), shot reflect / deflect, counter damage |
+| `parryphase.js` | **parry & block**: tap = timed parry (perfect / good / whiff), hold = block (rooted), J counter window, the ring cue, AI rolls |
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
@@ -624,24 +624,27 @@ If `data/kits.gen.js` is missing, the old hand-made stand-in kits in `kits.js` a
 
 Gameplay rules are Playtest 2's, plus:
 
-- **Phase parry** (`parryphase.js`, normals J and specials K / L; Settings > Phase parry). A signal icon over the
-  defender (you and the AI) turns yellow when an attack / FX is within 20 m and red when the hit is under 1 s away.
-  Yellow + press and hold = HOLD parry, red + press = TIMED parry (armed until contact), no icon = a short whiff.
-  Projectile: timed = reflect at its owner, hold = deflect a random way. Beam: timed = deflect (split for a weapon
-  holder), hold = block. Ranged melee (10 m+): timed = counter (knockback + 0.5 s stagger). Melee: timed = deflect +
-  counter. Hold = block (-60 % damage, no knockback) for beams and weapon hits. Hold fills your own stagger bar 10 %
-  once per threat, timed fills the attacker's 20 % (a timed beam: your own 10 %). Counter = the optional
-  `parry_counter` action, else the next normal attack. AI: 15 % hold on yellow, 8 % timed on red.
-  Ultimates keep the parry below.
-- **Parry / deflect (Ctrl+Space)**, for every fighter. You press it; the AI rolls a chance (Settings > AI parries;
-  5 % perfect / 8 % normal per hit, 10 % per incoming shot, 12 % parry-back while staggered, halved 2026-11-26).
-  - **Perfect** (first 130 ms of the window): no damage, no knockback. A melee attacker is staggered and a counter
-    window opens, in which the parrier's hits deal 150 %. A shot is sent back at its shooter, or away the way you
-    hold WASD.
-  - **Normal** (to 330 ms): damage −60 %, knockback 40 %.
-  - Then a 420 ms cooldown.
-  - A staggered fighter can parry the counter back.
-  - The perfect snap (Space) and Ronin / Tough's own parry / block stay as they were.
+- **Parry & block** (`parryphase.js`, Daniel 2026-12-11; every attack, ultimates included; Settings > Parry & block).
+  - **Tap** parry (right mouse / Ctrl+Space / pad LB) = a timed parry, graded by how soon after the press the hit
+    lands: within `ppPerfectMs` (150 ms) = **perfect**, within `ppGoodMs` (350 ms) = **good** (damage -`ppBlockPct`
+    60 %, no knockback), nothing by then = **whiff** (`ppWhiffMs` 300 ms before the next parry; the hit lands in full).
+  - **Keep holding** = **block**: you cannot move, attack, dash or jump; every hit (shots too, nothing deflected) is cut
+    60 % with no knockback. A parry with the button still down turns into a block, so a string stays covered.
+  - Perfect by what hit you: projectile = reflected at its owner; beam = deflected (split for a weapon holder), cut at
+    you; ranged melee (from `ppMeleeM` 10 m) = attacker knocked back + staggered `ppCounterStagMs`; melee = its attack hit
+    away, attacker staggered `ppMeleeStagMs`. Each fills the attacker's stagger bar `ppTimedTgtPct` (20 %).
+  - **Counter** (melee / ranged melee perfect): press **J** within `ppCounterWinMs` (600 ms) -> `parry_counter` (else
+    the next normal attack), 150 % counter damage (parry.js). The AI counters on its own.
+  - **Ring cue**: a ring closes onto your fighter as the nearest hit comes in (`ppRingLeadMs` 600 ms ahead, from
+    `hittime.js htNext`, moving FX and shots) and touches at contact: white early, blue in the good band, gold in the
+    perfect band. It replaces the weapon glint (the glint's sound stays; the AI wind-up stays). `ppRingAll` = on
+    everyone.
+  - AI: once per threat rolls `aiPerfectPct` 6 / `aiGoodPct` 8 / `aiBlockPct` 15 % (`kit.parry` overrides; while
+    stunned `recoverPct` = a perfect parry-back). Settings > AI parries off = none.
+  - `parryWindow()` reports `perfect` / `normal` (good) / `block`, so the conditions `self_parry_window`,
+    `target_defending` and the HUD see it. Parry & block off = the old parry.js window (perfect first 130 ms, normal to
+    330 ms) for everything.
+  - The perfect snap (Space) and Ronin / Tough's own parry / block / stance windows stay as they were.
 - **Jumps** (Daniel 2026-11-23; replaces "speed gravity", where speed set how high a fighter could fly):
   - R = jump (about 3.4 bodies), R again in the air = double jump (about 2.7 more); then gravity brings you down.
   - F in the air = fast fall (stronger gravity, a dust ring on landing).

@@ -33,7 +33,7 @@ function hud(rdt){const [a,b]=onField();
   const setCk=(code,ready,hot,frac)=>{const el=cmdEls[code];el.classList.toggle('off',!ready);el.classList.toggle('hot',!!hot&&ready);el.querySelector('.cd').style.width=((frac||0)*100)+'%';};
   const cdf=(k,total)=>f.cds[k]>tick?(f.cds[k]-tick)/ms2t(total):0;
   const thr=htThreat(f);setCk('Space',f.snapCd<=tick&&f.stun<=0,thr);   // hittime.js: a hit on you within the tell time
-  {const st=f.pw;const c=parryCfg(f);const left=st&&tick<st.cd?(st.cd-tick)/ms2t(c.windowMs+c.cooldownMs):0;setCk('Parry',parryReady(f)||!!(f.pp&&f.pp.phase),thr||!!(f.pp&&f.pp.phase)||incomingShot(f,c.reach*3)!=null,left);}
+  {const st=f.pw;const c=parryCfg(f);const left=st&&tick<st.cd?(st.cd-tick)/ms2t(c.windowMs+c.cooldownMs):0;setCk('Parry',parryReady(f),thr||ppSoon(f)||incomingShot(f,c.reach*3)!=null,left);}
   setCk('KeyJ',!f.act||f.act.kind==='normal',f.tp.intent==='pressure'&&Math.hypot(e.x-f.x,e.y-f.y)<f.k.reach*1.6);
   setCk('KeyK',f.cds.special<=tick,false,cdf('special',f.k.special.cd));cmdEls.KeyK.querySelector('span').textContent=f.k.special.name;
   setCk('KeyL',f.cds.special2<=tick,false,cdf('special2',f.k.special2.cd));cmdEls.KeyL.querySelector('span').textContent=f.k.special2.name;

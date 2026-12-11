@@ -24,7 +24,7 @@ function parryOpen(f,grade,player){const c=parryCfg(f),st=pstate(f);st.start=tic
   // the window: a thin ring round the body while it is open
   const g=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,6,32),add(0xdbe9ff,.85));g.rotation.x=Math.PI/2;g.position.copy(VA(f.x,f.y,f.z,1));
   temp(g,c.windowMs/1000,u=>{g.position.copy(VA(f.x,f.y,f.z,1));g.scale.setScalar(1+u*.25);g.material.opacity=.85*(1-u)*(u<c.perfectMs/c.windowMs?1:.55);g.material.color.setHex(u<c.perfectMs/c.windowMs?0xfff0b0:0x9fc8ff);});}
-function parryWindow(f){const st=f.pw;if(!st||tick>st.until)return null;if(st.grade)return st.grade==='perfect'||st.grade==='normal'?st.grade:null;/* whiff / hold / timed (parryphase.js): not this window */return tick-st.start<=ms2t(parryCfg(f).perfectMs)?'perfect':'normal';}
+function parryWindow(f){if(ppOn()&&f.pp&&f.pp.mode)return ppGrade(f);/* parryphase.js: timed (perfect / normal) or block */const st=f.pw;if(!st||tick>st.until)return null;if(st.grade)return st.grade==='perfect'||st.grade==='normal'?st.grade:null;/* whiff / hold / timed (parryphase.js): not this window */return tick-st.start<=ms2t(parryCfg(f).perfectMs)?'perfect':'normal';}
 function parryReady(f){return !f.pw||tick>=f.pw.cd;}
 
 // Player: Ctrl+Space.
@@ -39,7 +39,7 @@ function parryAiHit(t){if(!settings.aiParry||playerFig(t)||t.dummy&&t.dummy.beh=
 // Called first in damage() for a blockable hit. Returns {k, kb} (damage / knockback kept) or null when the hit is
 // parried outright (perfect).
 function parryOnHit(a,t,isShot,shot,dmg,inst){const pp=ppHit(a,t,isShot,shot,dmg,inst);if(pp!==undefined)return pp;   // parryphase.js: normals / specials
-  if(!ppOn()||(shot?shot.akind==='ult':a&&a.act&&a.act.kind==='ult'))parryAiHit(t);const w=parryWindow(t);if(!w)return {k:1,kb:1};const c=parryCfg(t);
+  if(!ppOn())parryAiHit(t);const w=parryWindow(t);if(!w)return {k:1,kb:1};const c=parryCfg(t);
   if(w==='normal'){SND.parry(t);fx_ring(t.x,t.y,0x9fc8ff,1.8,.22,1);fx_sparks(t.x,t.y,0x9fc8ff,8,5);director.cnt++;if(t.side===0&&level!=='watch')callout('PARRY','','#9fc8ff',.4,true);
     return {k:Math.max(0,1-c.normalReducePct/100),kb:Math.max(0,c.normalKbPct/100)};}
   // perfect
@@ -70,9 +70,9 @@ function parryShot(t,s,c,force){const sp=Math.max(900,Math.hypot(s.vx,s.vy))*1.1
 function parryCounterMult(a,t){const st=a&&a.pw;if(!st||st.counterOn!==t||tick>st.counterUntil)return 1;return parryCfg(a).counterDmgPct/100;}
 
 // Per tick, every fielded fighter: the AI's shot roll.
-function parryTick(f){if(!settings.aiParry||playerFig(f)||f.ko||!f.on||f.dummy&&f.dummy.beh==='stand')return;const st=pstate(f);
+function parryTick(f){if(ppOn()||!settings.aiParry||playerFig(f)||f.ko||!f.on||f.dummy&&f.dummy.beh==='stand')return;const st=pstate(f);
   if(st.seen.size>64)st.seen.clear();
   if(tick<=st.until||!parryReady(f))return;const c=parryCfg(f);
-  for(const s of shots){if(s.side===f.side||st.seen.has(s))continue;if(ppOn()&&s.akind!=='ult')continue;/* parryphase.js rolls the rest */if(Math.abs((s.z||0)-f.z)>160)continue;
+  for(const s of shots){if(s.side===f.side||st.seen.has(s))continue;if(Math.abs((s.z||0)-f.z)>160)continue;
     const dx=f.x-s.x,dy=f.y-s.y,sp=Math.hypot(s.vx,s.vy)||1;const along=(dx*s.vx+dy*s.vy)/sp;if(along<0||along>c.reach+sp*DT*3)continue;
     if(Math.abs(dx*s.vy-dy*s.vx)/sp>60)continue;st.seen.add(s);if(Math.random()*100<c.aiFxPct){parryOpen(f,'perfect');break;}}}

@@ -38,9 +38,9 @@ const DEFAULT_SETTINGS={
   feel:false,                 // live numbers vs the 2D duel (dev overlay, off by default 2026-12-03)
   quality:'high',             // low | medium | high (render resolution)
   aiParry:true,               // AI fighters parry by chance (parry.js)
-  // phase parry for normals / specials (parryphase.js, Daniel 2026-12-06)
-  ppOn:true,ppIconOn:true,ppIconPct:100,ppFarM:20,ppRedMs:1000,ppMeleeM:10,ppHoldOwnPct:10,ppTimedTgtPct:20,ppBeamOwnPct:10,ppBlockPct:60,
-  ppCounterStagMs:500,ppMeleeStagMs:350,aiHoldPct:15,aiTimedPct:8,
+  // parry & block (parryphase.js, Daniel 2026-12-11): tap = timed parry graded by time to the hit, hold = block, one ring cue
+  ppOn:true,ppPerfectMs:150,ppGoodMs:350,ppWhiffMs:300,ppCounterWinMs:600,ppRingOn:true,ppRingAll:false,ppRingLeadMs:600,
+  ppMeleeM:10,ppTimedTgtPct:20,ppBlockPct:60,ppCounterStagMs:500,ppMeleeStagMs:350,aiPerfectPct:6,aiGoodPct:8,aiBlockPct:15,
   // knockback combos + lock-on (combo.js, Daniel 2026-11-26)
   comboOn:true,               // a fighter still stunned by a hit can be hit again: each hit redirects its flight
   comboChase:false,           // auto chase: a melee attacker snaps after the fighter it knocked back (off = snap yourself)

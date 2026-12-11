@@ -55,7 +55,7 @@ function htNote(f,inst){const a=f&&f.act;if(!a||!a.def||!a.def.fx2d||a.kind==='r
 /* ---- the tell: a cross glint on the attacker before a hit that will reach your fighter ---- */
 function htTick(){htSave();if(!settings.tellOn||level==='watch')return;const me=sides[0].team[sides[0].on];if(!me||me.ko||!me.on)return;
   for(const a of foesOf(0)){if(!a||a.ko||!a.on||a.phantom||!a.act||a.gone>0)continue;
-    const seen=a.act.tells||(a.act.tells={});let n;while((n=htNext(a,me,settings.tellMs,seen))){seen[n.i]=1;htGlint(a,n.dt);}}}   // every moment due within the lead, once each
+    const seen=a.act.tells||(a.act.tells={});let n;while((n=htNext(a,me,settings.tellMs,seen))){seen[n.i]=1;if(ppOn()&&settings.ppRingOn)SND.glint(a);else htGlint(a,n.dt);}}}   // parryphase.js: the ring is the cue, the glint keeps its sound   // every moment due within the lead, once each
 // is a hit on your fighter due within the tell time? (HUD keys light up)
 function htThreat(me){if(!me)return false;for(const a of foesOf(0))if(a&&!a.ko&&a.on&&a.act&&htNext(a,me,settings.tellMs))return true;return false;}
 const _htP=new THREE.Vector3();

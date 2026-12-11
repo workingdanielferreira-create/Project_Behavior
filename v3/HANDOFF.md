@@ -1772,3 +1772,29 @@ It replaces the tiers A / B / C of the design doc for normals and specials. **Ul
   and the lunging last cut; _4 hang -> 0.10 s, flurry 1.5x pack speed. Joins measured 0.00 m (hands, tip, feet, head,
   hips as V3 draws them). Audit: same hard faults as before, from the pack poses (_2 backward knee, _3 blade through
   body); _1's last frame is _2's first pose (its sideways knee was already there). Backups in characters/blademaster/_backups.
+
+## Parry rework: tap / block / ring (2026-12-11)
+
+Daniel asked for an unbiased review of the parry loop, then approved all of it. Problems found: the yellow / red
+phases collapsed (fast hits went straight to red), the "timed" parry was armed until contact (no timing), a held parry
+was a near-free permanent guard, ultimates used other rules, two cues (icon + glint), the melee counter played itself,
+and `parryWindow()` could not see phase parries.
+
+Daniel's picks: **tap + hold** (Sekiro-style); bands **150 / 350 ms**, the same for ultimates, earlier = whiff with
+**300 ms** recovery; **block** = "you cannot move when holding parry ... it doesn't deflect and nullify the damage like
+parry does, it simply reduces the damage ... preventing you from being knocked back" (no extra bar cost); **counter =
+press J in a 600 ms window**, the AI keeps its automatic counter.
+
+Built (`parryphase.js` rewritten; parry.js, fighter.js, input.js, hittime.js, hud.js, training.js, settings.js,
+menus.js; README "Parry & block"). Picked by me (Daniel did not set these): ring lead 600 ms, ring on your fighter only
+(`ppRingAll` for all), AI 6 / 8 / 15 %, attacks / dash / jump denied while blocking, the glint keeps its sound, the
+staggers unchanged (melee 350 ms, ranged 500 ms), the good band and block share `ppBlockPct` 60 %, one AI roll per
+attack, perfect fills only `ppTimedTgtPct` (no extra `stgPerfect`).
+
+Checked headless (Playwright + SwiftShader, real kits): perfect / good / whiff / block results and grades, J counter,
+block denies J and Space, a held perfect parry turns into a block, release ends it, real `damage()` 50 -> 20 blocked
+with no knockback, rooted while blocking (0 px with W held, 78 px after release); ring shows against Hooded Blades,
+Puck, Pewpew (mostly blue / gold: most hits are first seen under 350 ms ahead, so white is rare); AI vs AI perfect
+parries fire; no page errors.
+Known: the ring (like the old glint) needs hit timing from `hittime.js`; an action with no FX hit plan and nothing
+learned yet (e.g. Ronin's `x:attack_normal_basic_2`) shows no ring until its hits have landed once.
