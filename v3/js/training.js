@@ -80,7 +80,7 @@ function updDummy(f){const D=f.dummy,p=trainPlayer();
   // guard: blocks every hit while it stands (AI parry rolls on top, parry.js)
   f.block=D.beh==='guard'&&f.stun<=0?ms2t(120):0;
   const want=Math.atan2(p.y-f.y,p.x-f.x);let d=((want-f.face+Math.PI)%TAU+TAU)%TAU-Math.PI;f.face+=d*.2;
-  if(D.beh==='guard')parryTick(f);}
+  if(D.beh==='guard'){parryTick(f);ppTick(f);}}
 
 // HP refill after a pause without being hit (no K.O.s in training).
 function trainRefill(){for(const s of sides)for(const f of s.team){if(f.phantom||!f.on)continue;

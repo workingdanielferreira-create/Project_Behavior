@@ -33,7 +33,7 @@ function updFighter(f){
     b.scale.set(1+Math.sin(tick)*.12,22,1+Math.sin(tick)*.12);b.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);shake=Math.max(shake,.2);if(f.beam.left<=0||!f.act||f.ko){scene.remove(b);f.beam=null;}}
   // leap (ult)
   if(f.leap>0){f.leap--;f.leapT=f.leapT||f.leap+1;const u=1-f.leap/f.leapT;if(f.leap<=0)f.leapT=0;f.x=f.leapFrom[0]+(f.leapTo[0]-f.leapFrom[0])*u;f.y=f.leapFrom[1]+(f.leapTo[1]-f.leapFrom[1])*u;f.h=Math.sin(u*Math.PI)*5;}else f.h=0;
-  if(f.side===0&&!clashLocked(f))holdTick(f);   // hold attacks (hold.js): a held J / K / L / I cuts its hold action in
+  if(f.side===0&&!clashLocked(f)&&!ppBlocking(f))holdTick(f);   // hold attacks (hold.js): a held J / K / L / I cuts its hold action in
   // action timeline
   if(f.act){const a=f.act;const tms=a.t*TICK;
     if(f.mv3)mv3Step(f,a);   // FX Studio 3D movement (fxlive.js)
@@ -43,7 +43,7 @@ function updFighter(f){
     if(f.act===a){if(clashHoldStep(f,a)){}else if(a.hold)holdStep(f,a);else if(a.stance&&stanceStep(f,a)){}else if(htWindStep(f,a)){}else{a.t++;const hs=a.def.hop?hopStep(f,a):0;   // bladehop3d.js: 1 = the Blade hop chain runs (the action loops), 2 = it just ended
       if(hs===2)hopFinish(f,a);else if(a.t*TICK>=a.def.dur){if(hs===1)a.t=0;else endAct(f);}}}}   // hold.js: charge / loop / repeat
   // movement: drift & snap, intent-driven
-  const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0;
+  const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0&&!ppBlocking(f);   // parryphase.js: a block stands its ground
   let mx=0,my=0,drift=0,lv=1;
   if(f.side===0&&human&&inputDir&&playerDriven(f)){lv=playerLv(f);mx=inputDir[0];my=inputDir[1];drift=f.k.speed*1.25*lvMul(f,lv)*inputMag;f.manualUntil=tick+ms2t(600);}
   else if(!handson&&!(f.side===0&&tick<f.manualUntil)){const sty=styleTarget(f,e);const tgt=sty||moveTarget(f,e);if(tgt){const dx=tgt[0]-f.x,dy=tgt[1]-f.y,d=Math.hypot(dx,dy);
@@ -52,7 +52,7 @@ function updFighter(f){
       else if(d>4){lv=aiLv(f,it,d);mx=dx/d;my=dy/d;drift=f.k.speed*(sty?sty[2]:(SPEEDMUL[it]||1))*(burst()?1.15:1)*lvMul(f,lv)*Math.min(1,d/(['engage','pressure','punish'].includes(it)?30:90));}}
     // ranged kiting: too close -> snap away
     if(!f.k.melee&&free&&Math.hypot(e.x-f.x,e.y-f.y)<130&&f.snapCd<=tick&&Math.random()<.2){const a=Math.atan2(f.y-e.y,f.x-e.x)+rnd(-.7,.7);snapTo(f,f.x+Math.cos(a)*360,f.y+Math.sin(a)*360,Math.random()<f.k.blink);}}
-  if(f.act&&f.act.kind!=='ult'){drift*=.25;lv=1;}if(f.stun>0||f.gone>0||f.mv3)drift=0;
+  if(f.act&&f.act.kind!=='ult'){drift*=.25;lv=1;}if(f.stun>0||f.gone>0||f.mv3||ppBlocking(f))drift=0;
   // continuous movement at three speed levels (sprint.js; Daniel 2026-11-24: no more step-and-plant stop-start)
   moveStep(f,drift>0?mx:0,drift>0?my:0,drift>0?drift*(f.spdMul||1)*(f.wDepth&&typeof planetWade==='function'?planetWade(f):1):0,lv);   // planet.js: wading slows walking
   stepSnap(f);
@@ -65,7 +65,7 @@ function updFighter(f){
   // facing
   if(!f.snap||f.act){const want=f.mv3&&(f.mv3.plan.face==='travel'||f.mv3.plan.face==='forward')&&f.mv3.dir!=null?f.mv3.dir:e.phantom?(mx||my?Math.atan2(my,mx):f.face):Math.atan2(e.y-f.y,e.x-f.x);let d=((want-f.face+Math.PI)%TAU+TAU)%TAU-Math.PI;f.face+=d*.35;}
   // attacks
-  if(!handson&&!(f.side===0&&f.manualNoAttack))tryAttack(f,e,false);
+  if(!handson&&!(f.side===0&&f.manualNoAttack)&&!ppBlocking(f))tryAttack(f,e,false);
   autoReact(f,e);
   parryTick(f);ppTick(f);}   // AI parry roll on incoming shots (parry.js)
 function groundSplat(f){SND.splat(f);impactEvent('splat',f.x,f.y,f.vx,f.vy,1);f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
