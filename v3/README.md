@@ -636,6 +636,17 @@ Gameplay rules are Playtest 2's, plus:
     away, attacker staggered `ppMeleeStagMs`. Each fills the attacker's stagger bar `ppTimedTgtPct` (20 %).
   - **Counter** (melee / ranged melee perfect): press **J** within `ppCounterWinMs` (600 ms) -> `parry_counter` (else
     the next normal attack), 150 % counter damage (parry.js). The AI counters on its own.
+  - **By the attack's key** (Doodo 2026-12-12): a perfect parry of a **J** attack (attack_normal chain, air / dash
+    normals) is only a **deflect**: shot glances off (`parryShot` deflect), beam turned aside, weapon hit knocked away;
+    the attacker keeps its string (`ppDeflectStagMs` 0 = no stagger), no counter window, no AI counter. **K / L**
+    attacks (specials) get the full result above + the counter. **Ultimates**: unchanged for now. Which key = the
+    shot's `akind`, else the FX instance's action (`fx.action` matched to the kit's slots), else the attacker's action
+    (`ppTier`).
+  - **Slow-mo** (`ppSlowOn`): an enemy J / K / L attack coming at your fighter slows the fight to `ppSlowPct` 30 % for
+    up to `ppSlowMs` 320 ms of game time (never past the contact; the last 30 % eases back) as its ring appears, once
+    per attack, `ppSlowCdMs` 700 ms apart. No slow-mo for ultimates or in Watch. `main.js` frame -> `ppSlowMul` /
+    `ppSlowStep`; the vignette shows. A fixed contact ring sits under the closing ring (pale gold = J, deflect;
+    orange = K / L, counter), brighter during the slow-mo.
   - **Ring cue**: a ring closes onto your fighter as the nearest hit comes in (`ppRingLeadMs` 600 ms ahead, from
     `hittime.js htNext`, moving FX and shots) and touches at contact: white early, blue in the good band, gold in the
     perfect band. It replaces the weapon glint (the glint's sound stays; the AI wind-up stays). `ppRingAll` = on

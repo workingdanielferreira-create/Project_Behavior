@@ -266,11 +266,16 @@ const Menu=(function(){
       row('Ground check',tog('groundCheck'),'A ring under each fighter\'s feet: green = on the ground, blue = in the air on purpose (jump, launch, flight, a movement lift), red = standing on nothing (feet in the air while it should stand, or over a crater / trench), amber = sunk into the ground. Each new red / amber case is logged in the console (F12) with the fighter and clip.')+
       row('AI parries',tog('aiParry'),'Computer fighters parry by chance (you always parry with Ctrl+Space).')+
       '<h3 class="sgroup">Parry &amp; block</h3>'+
-      row('Parry &amp; block',tog('ppOn'),'Every attack, ultimates included. TAP parry: graded by how soon the hit lands after the press. Perfect band: a shot is sent back, a beam deflected (split if you hold a weapon), a weapon hit is countered (J = your counter). Good band: damage cut, no knockback. Nothing by then: a whiff and a short recovery. KEEP HOLDING: block (you cannot move or attack; every hit cut, no knockback, nothing deflected). Off = the old parry window for everything.')+
+      row('Parry &amp; block',tog('ppOn'),'Every attack, ultimates included. TAP parry: graded by how soon the hit lands after the press. Perfect band: a J attack is only deflected (no counter). A K / L attack or an ultimate: a shot is sent back, a beam deflected (split if you hold a weapon), a weapon hit is countered (J = your counter). Good band: damage cut, no knockback. Nothing by then: a whiff and a short recovery. KEEP HOLDING: block (you cannot move or attack; every hit cut, no knockback, nothing deflected). Off = the old parry window for everything.')+
+      row('Slow-mo on attacks',tog('ppSlowOn'),'An enemy J / K / L attack coming at your fighter slows the fight as its ring appears (once per attack). Ultimates: no slow-mo.')+
+      num('ppSlowMs','Slow-mo length',50,1500,10,' ms','Game time it lasts (never past the hit); the last 30 % eases back to full speed.')+
+      num('ppSlowPct','Slow-mo speed',5,100,5,'%','How fast the fight runs during it.')+
+      num('ppSlowCdMs','Slow-mo gap',0,5000,50,' ms','At least this much game time between two slow-mos.')+
+      num('ppDeflectStagMs','J deflect stagger',0,2000,50,' ms','A perfect parry of a J attack only deflects it. 0 = the attacker keeps its string; more = it is staggered this long (still no counter).')+
       num('ppPerfectMs','Perfect band',30,500,10,' ms','The hit lands this soon after your press = perfect.')+
       num('ppGoodMs','Good band',50,800,10,' ms','The hit lands this soon after your press = good (damage cut, no knockback). Later = a whiff.')+
       num('ppWhiffMs','Whiff recovery',0,1000,10,' ms','After a whiffed parry you cannot parry again for this long.')+
-      num('ppCounterWinMs','Counter window',100,2000,50,' ms','After a perfect parry of a weapon hit, press J within this long for your counter (parry_counter, else your next normal attack).')+
+      num('ppCounterWinMs','Counter window',100,2000,50,' ms','After a perfect parry of a K / L (or ultimate) weapon hit, press J within this long for your counter (parry_counter, else your next normal attack).')+
       row('Ring',tog('ppRingOn'),'A ring closes onto your fighter as the next hit comes in and touches it at contact: white = early, blue = good band, gold = perfect band. Replaces the weapon glint (its sound stays).')+
       row('Ring on everyone',tog('ppRingAll'),'Show the ring on the computer fighters too.')+
       num('ppRingLeadMs','Ring lead time',200,1500,50,' ms','How long before a hit the ring appears.')+
