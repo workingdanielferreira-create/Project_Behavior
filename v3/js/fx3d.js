@@ -1169,6 +1169,30 @@ Runner.prototype.swingRgb = function (c, side) {
 };
 // hits of the band swept since last tick (the last m samples of stroke K + the one before them). c = the band's settings,
 // hc = damage / knockback / kb_dir / re-hit rules; each hitbox (K.hb: the original 'o', copy i 'c<i>') keeps its own hit list
+/* The swing's hit test (Doodo 2026-12-12): every tick's new piece of the stroke = the quads between consecutive samples,
+   tested exactly (closest point on its two triangles vs the enemy's sphere). It used to test a 4 x 3 grid of points per
+   piece, sized for a ~1 m blade: a long reach (out_m, a copy's size_pct) spread those points metres apart, so a big
+   slash passed through an enemy between them. The quad runs from the band's inner edge to its outer edge, or, for a
+   style drawn further in toward the hilt (slashfx3d.js hitInner: fan / strands), from where that drawing starts: the
+   slash hits where it is drawn. */
+const _shT = new THREE.Vector3();
+const _shAB = new THREE.Vector3(), _shAC = new THREE.Vector3(), _shAP = new THREE.Vector3(), _shBP = new THREE.Vector3(), _shCP = new THREE.Vector3();
+// closest point to P on triangle a b c (Ericson, Real-Time Collision Detection 5.1.5) -> out
+function triClosest(P, a, b, c, out) {
+  const ab = _shAB.subVectors(b, a), ac = _shAC.subVectors(c, a), ap = _shAP.subVectors(P, a);
+  const d1 = ab.dot(ap), d2 = ac.dot(ap); if (d1 <= 0 && d2 <= 0) return out.copy(a);
+  const bp = _shBP.subVectors(P, b), d3 = ab.dot(bp), d4 = ac.dot(bp); if (d3 >= 0 && d4 <= d3) return out.copy(b);
+  const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return out.copy(a).addScaledVector(ab, d1 / (d1 - d3));
+  const cp = _shCP.subVectors(P, c), d5 = ab.dot(cp), d6 = ac.dot(cp); if (d6 >= 0 && d5 <= d6) return out.copy(c);
+  const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return out.copy(a).addScaledVector(ac, d2 / (d2 - d6));
+  const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return out.copy(b).addScaledVector(_shT.subVectors(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6)));
+  const den = 1 / (va + vb + vc); return out.copy(a).addScaledVector(ab, vb * den).addScaledVector(ac, vc * den);
+}
+// the hit edge of sample q: O = outer edge, I = where the hit area starts inward (band inner edge, or fi of grip -> O)
+function swingHitEdge(c, q, fi, O, I) {
+  swingBand(c, q, 1, O, I);
+  if (fi >= 0) { const Gp = q.M ? q.H2 : q.H, Ix = _shT.copy(Gp).lerp(O, fi); if (Ix.distanceToSquared(O) > I.distanceToSquared(O)) I.copy(Ix); }
+}
 Runner.prototype.swingHits = function (ctx, c, hc, K, m, now) {
   const S = K.s, first = Math.max(1, S.length - m), O = new THREE.Vector3(), I = new THREE.Vector3(), O2 = new THREE.Vector3(), I2 = new THREE.Vector3(), Pp = new THREE.Vector3();
   const inst = this.swInst || (this.swInst = {fx: {prim: 'sprite', name: 'Swing slash', tag: 'blade', motion: {kind: 'attached'}, params: {}, battle: {}}});
@@ -1176,16 +1200,16 @@ Runner.prototype.swingHits = function (ctx, c, hc, K, m, now) {
   inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: hc.kb_dir === 'swing' ? 'travel' : hc.kb_dir, kb_elev_deg: +hc.kb_elev_deg || 0, kb_angle_deg: +hc.kb_angle_deg || 0});
   let hm = this.swHit.get(K.hb); if (!hm) this.swHit.set(K.hb, hm = new Map());
   const V = S.length ? S[S.length - 1].V : null;
+  const SX = G.SLASHFX3D, sty = K.cc && K.cc.style !== 'same' ? K.cc.style : c.style;
+  const fi = SX && SX.hitInner ? SX.hitInner(sty, SX.traits ? SX.traits(sty, c.traits) : null) : -1;
   for (const e of ctx.enemies) {
     const last = hm.get(e.ref);
     if (last && !(hc.rehit_ms > 0 && now - last.t >= hc.rehit_ms) && !(hc.rehit_stroke && last.k !== K.id)) continue;
     const rr = (e.r || 0.4) + 0.08; let hit = false;
     for (let i = first; i < S.length && !hit; i++) {
-      swingBand(c, S[i - 1], 1, O, I); swingBand(c, S[i], 1, O2, I2);
-      for (let a = 0; a <= 3 && !hit; a++) for (let b = 0; b <= 2 && !hit; b++) {
-        const fa = a / 3, fb = b / 2; Pp.copy(O).lerp(I, fa).lerp(_sw1.copy(O2).lerp(I2, fa), fb);
-        if (Pp.distanceToSquared(e.centre) <= rr * rr) hit = true;
-      }
+      swingHitEdge(c, S[i - 1], fi, O, I); swingHitEdge(c, S[i], fi, O2, I2);
+      if (triClosest(e.centre, I, O, O2, Pp).distanceToSquared(e.centre) <= rr * rr) hit = true;
+      else if (triClosest(e.centre, I, O2, I2, Pp).distanceToSquared(e.centre) <= rr * rr) hit = true;
     }
     if (!hit) continue;
     const at = Pp.clone();
