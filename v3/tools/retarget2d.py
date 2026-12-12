@@ -640,6 +640,19 @@ def write(name, j, b, rig, src, clips, body=None):
         clips = dict(clips)
         clips.update(authored)
         meta["pb_body"]["anim3d"] = sorted(authored)
+    try:                              # clips built from the animation packs (pb_body.packs, e.g. gen_sueko_packs.py) survive
+        oj, ob = read_glb(os.path.join(CHARS, name, name + ".glb"))
+        packs = ((oj["scenes"][0].get("extras") or {}).get("pb_body") or {}).get("packs") or {}
+        if packs:
+            clips = dict(clips)
+            for an in oj["animations"]:
+                if an["name"] in packs:
+                    tt, pp = keyreduce.clip_from_glb(rig, oj, ob, an)
+                    clips[an["name"]] = keyreduce.reduce(rig, tt, pp, tol_body=0.012, tol_tip=0.03)
+            meta["pb_body"]["packs"] = packs
+            meta["pb_body"]["anim3d"] = [a for a in meta["pb_body"].get("anim3d", []) if a not in packs]
+    except (OSError, KeyError, IndexError, ValueError):
+        pass
     out, bin_ = pack(j, b, meshes=False, keep_anims=False, new_clips=clips, rig=rig, extras=meta)
     path = os.path.join(CHARS, name, name + ".glb")
     total = save_glb(path, out, bin_)

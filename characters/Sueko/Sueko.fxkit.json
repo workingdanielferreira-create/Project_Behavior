@@ -24,8 +24,8 @@
    "frames": 9
   },
   "attack_normal": {
-   "frame_ms": 16.8,
-   "frames": 25
+   "frame_ms": 16.552,
+   "frames": 29
   },
   "defend": {
    "frame_ms": 250,
@@ -33,15 +33,15 @@
   },
   "attack_special": {
    "frame_ms": 16.667,
-   "frames": 69
+   "frames": 63
   },
   "ultimate": {
-   "frame_ms": 16.667,
-   "frames": 144
+   "frame_ms": 16.686,
+   "frames": 172
   },
   "attack_special_2": {
-   "frame_ms": 16.667,
-   "frames": 48
+   "frame_ms": 16.627,
+   "frames": 83
   },
   "transform": {
    "frame_ms": 130.435,
@@ -56,12 +56,12 @@
    "frames": 4
   },
   "attack_normal_2": {
-   "frame_ms": 16.8,
-   "frames": 25
+   "frame_ms": 16.552,
+   "frames": 29
   },
   "attack_normal_3": {
-   "frame_ms": 16.757,
-   "frames": 37
+   "frame_ms": 16.724,
+   "frames": 58
   }
  },
  "palette_lut": {
@@ -9045,8 +9045,8 @@
    "attack_gap_ms": 350,
    "label": "Star Lance",
    "icon": "beam",
-   "uninterruptible_ms": 520,
-   "description": "Sight down the left arm, draw the right palm back, then a held beam that leaves a long STARLINE. Fire it from the sky for a slanted line.",
+   "uninterruptible_ms": 527,
+   "description": "Swing the casting arm back, then brace with both hands forward (he lifts off the ground) and channel a held beam that leaves a long STARLINE. Fire it from the sky for a slanted line.",
    "starline3d": {
     "draw": true
    }
@@ -9156,12 +9156,12 @@
    "attack_gap_ms": 350,
    "label": "Zodiac",
    "icon": "nova",
-   "uninterruptible_ms": 1700,
-   "description": "Calls three stars down round the target: a triangle of starlines (crossing at its corners), then crushes them all at 1.65 s. Get out of the triangle, or dash through one side to break the cage.",
+   "uninterruptible_ms": 1843,
+   "description": "Calls three stars down round the target: a triangle of starlines (crossing at its corners) while he reaches for the sky, then slams them all down (1.8 s). Get out of the triangle, or dash through one side to break the cage.",
    "starline3d": {
-    "ignite_ms": 1650,
+    "ignite_ms": 1783,
     "zodiac": {
-     "at_ms": 520,
+     "at_ms": 450,
      "side_m": 7.5,
      "ext_m": 1.6
     }
@@ -9263,9 +9263,9 @@
    "label": "Starfall",
    "icon": "star",
    "uninterruptible_ms": 0,
-   "description": "The snap. Every starline flares white (the tell), then detonates along its length at 0.4 s. Where two lines cross: NOVA (more damage, launch). Inside a triangle of three lines: CONSTELLATION (caged). Hit Sueko before the snap and it fizzles; dash through a line to cut it. No lines: a short nova that pushes rushers off him.",
+   "description": "The snap. Every starline flares white (the tell), then detonates along its length on the pull (0.4 s). Where two lines cross: NOVA (more damage, launch). Inside a triangle of three lines: CONSTELLATION (caged). Hit Sueko before the snap and it fizzles; dash through a line to cut it. No lines: a short nova that pushes rushers off him.",
    "starline3d": {
-    "ignite_ms": 400
+    "ignite_ms": 417
    }
   },
   "transform": {
@@ -9624,7 +9624,7 @@
    "chain_cancel_pct": 62,
    "label": "Star Needle II",
    "icon": "beam",
-   "description": "Left palm needle. Chains into Twin Lance."
+   "description": "Left palm needle. Chains into Star Javelin."
   },
   "attack_normal_3": {
    "logic": "any",
@@ -9713,10 +9713,10 @@
    },
    "attack_gap_ms": 50,
    "chain_cancel_pct": 72,
-   "label": "Twin Lance",
+   "label": "Star Javelin",
    "icon": "beam",
-   "description": "Both palms push a thick beam that leaves a STARLINE hanging in the air along its path (6.5 s).",
-   "uninterruptible_ms": 300,
+   "description": "A deep lunge and an overhand hurl: a thick, fast bolt that leaves a STARLINE hanging in the air along its path (6.5 s).",
+   "uninterruptible_ms": 470,
    "starline3d": {
     "draw": true
    }
@@ -11697,7 +11697,7 @@
    "name": "Star needle",
    "tag": "starbeam",
    "anchor": "haR",
-   "start_frame": 8,
+   "start_frame": 9,
    "life_ticks": 14,
    "blend": "additive",
    "battle": {
@@ -11830,7 +11830,7 @@
    "name": "Star needle",
    "tag": "starbeam",
    "anchor": "haL",
-   "start_frame": 8,
+   "start_frame": 7,
    "life_ticks": 14,
    "blend": "additive",
    "battle": {
@@ -11960,24 +11960,24 @@
   },
   {
    "prim": "beam",
-   "name": "Twin lance",
+   "name": "Star javelin",
    "tag": "starbeam",
    "anchor": "haR",
-   "start_frame": 14,
-   "life_ticks": 24,
+   "start_frame": 21,
+   "life_ticks": 22,
    "blend": "additive",
    "battle": {
     "deals_damage": true,
-    "damage": 13,
+    "damage": 24,
     "pierce": true,
-    "rehit_ticks": 10,
+    "rehit_ticks": 0,
     "knockback": 12,
     "blockable": true,
     "deflectable": true,
     "armed": 1
    },
    "motion": {
-    "kind": "attached",
+    "kind": "travel",
     "aim": "target",
     "angle_deg": 0,
     "aim_offset_deg": 0,
@@ -12005,11 +12005,11 @@
     "start_fraction": 0
    },
    "params": {
-    "length": 360,
-    "w_start0": 60,
+    "length": 420,
+    "w_start0": 52,
     "w_start1": 0,
-    "w_end0": 22,
-    "w_end1": 22,
+    "w_end0": 18,
+    "w_end1": 18,
     "segments": 16,
     "glow": 7,
     "glow_color": "#ffe3a0",
@@ -12096,8 +12096,8 @@
    "name": "Lance charge",
    "tag": "starglow",
    "anchor": "haR",
-   "start_frame": 11,
-   "end_frame": 28,
+   "start_frame": 7,
+   "end_frame": 22,
    "motion": {
     "kind": "attached",
     "aim": "target",
@@ -12203,8 +12203,8 @@
    "name": "Star lance",
    "tag": "starbeam",
    "anchor": "haR",
-   "start_frame": 28,
-   "life_ticks": 32,
+   "start_frame": 22,
+   "life_ticks": 36,
    "blend": "additive",
    "battle": {
     "deals_damage": true,
@@ -12336,7 +12336,7 @@
    "name": "Starfall spark",
    "tag": "starglow",
    "anchor": "haR",
-   "start_frame": 6,
+   "start_frame": 3,
    "end_frame": 25,
    "motion": {
     "kind": "attached",
@@ -12443,8 +12443,8 @@
    "name": "Zodiac call",
    "tag": "starglow",
    "anchor": "haR",
-   "start_frame": 24,
-   "end_frame": 87,
+   "start_frame": 18,
+   "end_frame": 95,
    "motion": {
     "kind": "attached",
     "aim": "target",
@@ -13578,5 +13578,5 @@
   "idle",
   "run"
  ],
- "note": "Sueko V3 kit (2026-12-12): written by v3/tools/sueko/make_kit.py (flight, Star Needle / Twin Lance / Star Lance / Starfall / Zodiac, Starlines = starlines3d + action_settings[a].starline3d, v3/js/starline3d.js). Edit there, then rerun."
+ "note": "Sueko V3 kit (2026-12-12): written by v3/tools/sueko/make_kit.py (flight, Star Needle / Star Javelin / Star Lance / Starfall / Zodiac, Starlines = starlines3d + action_settings[a].starline3d, v3/js/starline3d.js). Edit there, then rerun."
 }
