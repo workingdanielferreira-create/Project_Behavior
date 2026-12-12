@@ -24,6 +24,7 @@ function htPlan(k,def){let p=htPlans.get(def);if(p)return p;p=[];
     const P=e.params||{},M=e.motion||{};let ms=(+e.start_frame||0)*fm;if(e.prim==='technique')ms+=(+P.swing_ticks||0)*16;
     const travel=HT_STILL[M.kind||'static']?0:Math.max(200,(+M.speed||8)*PX2D/.016);p.push({ms,travel});}
   const S=((F.action_settings||{})[n]||{}).swing3d;if(S&&S.on)p.push({ms:Math.max(0,+S.start_frame||0)*fm,travel:0});
+  const SL=((F.action_settings||{})[n]||{}).starline3d;if(SL&&+SL.ignite_ms>0)p.push({ms:+SL.ignite_ms,travel:0});   // starline3d.js: Starfall / Zodiac detonate here
   p.sort((a,b)=>a.ms-b.ms);
   // merge body-bound moments closer than HT_MERGE_MS (one beat)
   const out=[];for(const q of p){const L=out[out.length-1];if(L&&!L.travel&&!q.travel&&q.ms-L.ms<HT_MERGE_MS)continue;out.push(q);}

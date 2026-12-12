@@ -1824,3 +1824,23 @@ learned yet (e.g. Ronin's `x:attack_normal_basic_2`) shows no ring until its hit
   how it looks (no GIF made).
 - Picked by me (Daniel did not set these): every number above, N1 back to 0.75 s, N2 / N4 switched to free movement with
   strike steps (his old steps replaced), N3's 9.1 m always-on boundary removed.
+
+## Sueko's moveset + Starlines (2026-12-12)
+- Daniel: build Sueko freely; only musts = he flies and fires energy beams like Puck; plus one signature mechanic that
+  is fun to play and engaging to play against.
+- Signature = STARLINES (README "Starlines"): his beams leave lines of light hanging where they flew; Starfall detonates
+  them all; where two cross = NOVA (launch), three round a foe = CONSTELLATION (cage + stun). Counterplay is built in:
+  lines are visible, priming has a 0.4 s white tell, hitting him before the snap fizzles it, dashing through a line cuts
+  it, parry / block work.
+- Kit (make_kit.py): J = Star Needle R / Star Needle II L (fast thin travelling bolts) / Twin Lance (held beam, draws a
+  line); K = Star Lance (archer draw, long held beam, draws a line, CD 2.6 s); L = Starfall (snap, ignite 0.4 s, CD 3.2 s,
+  AI: target within 1.4 m of a line); I = Zodiac (triangle of 3 lines dropped round the target at 0.52 s, crushed at
+  1.65 s); flight on. Clips (gen_sueko.py, baked into Sueko.glb): attack_normal, _2, _3, attack_special, attack_special_2,
+  ultimate, air, air_move. Old 2D-derived clips (idle, run, defend, transform, switch_*) unchanged.
+- Checked headless: one line -> Starfall 34; target on a crossing -> 108 (NOVA + launch); Zodiac on a standing dummy ->
+  105 (CONSTELLATION); a dash through one side -> CUT, Zodiac 0; empty Starfall up close 18; hit before the snap ->
+  FIZZLE; AI watch fights 90 s vs Puck / Blademaster / Tough: 0 page errors. anim3d --check 0 hard faults on the new clips.
+  Not checked: Windows, how it looks in motion in the live game (review GIFs only), FX Studio 3D editing of the new keys.
+- Picked by me (Daniel did not set these): the name Starlines, every number above, the beam colours (gold / white), the
+  move names, the AI conditions.
+

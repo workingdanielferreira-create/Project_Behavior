@@ -7,6 +7,7 @@ function startAct(f,def,kind,name){def=enStart(f,wvPick(f,def),kind);   // stanc
   const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
   if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;htWindup(f,a);stgFinisher(f,a);mv3Start(f,def);actCamStart(f,def,a);imp3Start(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
   if(def.stance)stanceInit(f,a);   // stance.js: a held perfect-parry guard
+  if(def.star&&typeof starStart==='function')starStart(f,def,a);   // starline3d.js: Starfall primes the lines, Zodiac
   enMark(f,a);if(f.on&&f.side===0)stats.actions++;return a;}
 // uninterruptible time (FX Studio 3D action_settings[a].uninterruptible_ms, Daniel 2026-11-29): for lockMs from its start the
 // action cannot be cut by the fighter's own other actions (triggers, defend, keys, holds, forms, jump, dash, chain, auto dodge);

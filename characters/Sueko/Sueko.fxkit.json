@@ -24,24 +24,24 @@
    "frames": 9
   },
   "attack_normal": {
-   "frame_ms": 100,
-   "frames": 4
+   "frame_ms": 16.8,
+   "frames": 25
   },
   "defend": {
    "frame_ms": 250,
    "frames": 2
   },
   "attack_special": {
-   "frame_ms": 85.714,
-   "frames": 7
+   "frame_ms": 16.667,
+   "frames": 69
   },
   "ultimate": {
-   "frame_ms": 83.333,
-   "frames": 12
+   "frame_ms": 16.667,
+   "frames": 144
   },
   "attack_special_2": {
-   "frame_ms": 75,
-   "frames": 4
+   "frame_ms": 16.667,
+   "frames": 48
   },
   "transform": {
    "frame_ms": 130.435,
@@ -54,6 +54,14 @@
   "switch_out": {
    "frame_ms": 75,
    "frames": 4
+  },
+  "attack_normal_2": {
+   "frame_ms": 16.8,
+   "frames": 25
+  },
+  "attack_normal_3": {
+   "frame_ms": 16.757,
+   "frames": 37
   }
  },
  "palette_lut": {
@@ -8764,13 +8772,13 @@
    "cooldown_ms": 0,
    "conditions": [],
    "chain_next": "",
-   "chain_reset_ms": 1000,
+   "chain_reset_ms": 900,
    "fx_continuous": false,
-   "movement": "hit_retreat",
+   "movement": "stand",
    "move_speed_pct": 100,
    "anim_loops": 1,
    "back_stop_pct": 80,
-   "attack_px": 60,
+   "attack_px": 0,
    "leap": {
     "start_frame": 0,
     "land_frame": -1,
@@ -8844,7 +8852,11 @@
     "logic": "any",
     "conditions": []
    },
-   "attack_gap_ms": 50
+   "attack_gap_ms": 50,
+   "chain_cancel_pct": 62,
+   "label": "Star Needle",
+   "icon": "beam",
+   "description": "Right palm strike that fires a thin, fast needle of starlight. Chains into the left needle."
   },
   "defend": {
    "logic": "any",
@@ -8935,12 +8947,18 @@
   },
   "attack_special": {
    "logic": "any",
-   "cooldown_ms": 0,
+   "cooldown_ms": 2600,
    "conditions": [
     {
-     "type": "every_ms",
-     "ms": 5000,
+     "type": "attacks_made",
+     "count": 3,
      "not": false
+    },
+    {
+     "type": "starlines",
+     "count": 1,
+     "near_m": 0,
+     "not": true
     }
    ],
    "chain_next": "",
@@ -9024,15 +9042,27 @@
     "logic": "any",
     "conditions": []
    },
-   "attack_gap_ms": 350
+   "attack_gap_ms": 350,
+   "label": "Star Lance",
+   "icon": "beam",
+   "uninterruptible_ms": 520,
+   "description": "Sight down the left arm, draw the right palm back, then a held beam that leaves a long STARLINE. Fire it from the sky for a slanted line.",
+   "starline3d": {
+    "draw": true
+   }
   },
   "ultimate": {
    "logic": "any",
-   "cooldown_ms": 0,
+   "cooldown_ms": 14000,
    "conditions": [
     {
      "type": "every_ms",
-     "ms": 8750,
+     "ms": 12000,
+     "not": false
+    },
+    {
+     "type": "attacks_made",
+     "count": 8,
      "not": false
     }
    ],
@@ -9123,20 +9153,28 @@
     "logic": "any",
     "conditions": []
    },
-   "attack_gap_ms": 350
+   "attack_gap_ms": 350,
+   "label": "Zodiac",
+   "icon": "nova",
+   "uninterruptible_ms": 1700,
+   "description": "Calls three stars down round the target: a triangle of starlines (crossing at its corners), then crushes them all at 1.65 s. Get out of the triangle, or dash through one side to break the cage.",
+   "starline3d": {
+    "ignite_ms": 1650,
+    "zodiac": {
+     "at_ms": 520,
+     "side_m": 7.5,
+     "ext_m": 1.6
+    }
+   }
   },
   "attack_special_2": {
    "logic": "any",
-   "cooldown_ms": 0,
+   "cooldown_ms": 3200,
    "conditions": [
     {
-     "type": "projectile_count",
-     "count": 10,
-     "not": false
-    },
-    {
-     "type": "target_beyond",
-     "px": 800,
+     "type": "starlines",
+     "count": 1,
+     "near_m": 1.4,
      "not": false
     }
    ],
@@ -9221,7 +9259,14 @@
     "logic": "any",
     "conditions": []
    },
-   "attack_gap_ms": 350
+   "attack_gap_ms": 350,
+   "label": "Starfall",
+   "icon": "star",
+   "uninterruptible_ms": 0,
+   "description": "The snap. Every starline flares white (the tell), then detonates along its length at 0.4 s. Where two lines cross: NOVA (more damage, launch). Inside a triangle of three lines: CONSTELLATION (caged). Hit Sueko before the snap and it fizzles; dash through a line to cut it. No lines: a short nova that pushes rushers off him.",
+   "starline3d": {
+    "ignite_ms": 400
+   }
   },
   "transform": {
    "logic": "any",
@@ -9489,6 +9534,192 @@
     "conditions": []
    },
    "attack_gap_ms": 350
+  },
+  "attack_normal_2": {
+   "logic": "any",
+   "cooldown_ms": 0,
+   "conditions": [],
+   "chain_next": "",
+   "chain_reset_ms": 900,
+   "fx_continuous": false,
+   "movement": "stand",
+   "move_speed_pct": 100,
+   "anim_loops": 1,
+   "back_stop_pct": 80,
+   "attack_px": 0,
+   "leap": {
+    "start_frame": 0,
+    "land_frame": -1,
+    "height_px": 40,
+    "hit_px": null,
+    "height_max_px": null,
+    "dist_min_px": 300,
+    "dist_max_px": 900,
+    "damage_mode": "fixed",
+    "damage_min": 5,
+    "damage_max": 20,
+    "dist_px": 50,
+    "side": "left",
+    "hop_px": 0,
+    "arc_radius_px": 120,
+    "arc_curve_pct": 0,
+    "turn_frame": -1,
+    "retreat_px": 150,
+    "return_angle_deg": 0,
+    "flip": false,
+    "zig_count": 3,
+    "zig_angle_deg": 45,
+    "zig_len_px": 120,
+    "zig_turn": "sharp",
+    "zig_turn_pct": 50,
+    "fake_angle_deg": -20,
+    "fake_len_px": 120,
+    "flank_radius_px": 100,
+    "bf_points": [
+     {
+      "dist_px": 150,
+      "angle_deg": -60,
+      "ms": 0,
+      "pause_ms": 0,
+      "act": "",
+      "dash_act": "",
+      "dash_fit": true
+     },
+     {
+      "dist_px": 150,
+      "angle_deg": 60,
+      "ms": 0,
+      "pause_ms": 0,
+      "act": "",
+      "dash_act": "",
+      "dash_fit": true
+     }
+    ],
+    "bf_order": "pingpong",
+    "bf_seq": "",
+    "bf_loops": 2,
+    "bf_fwd_ms": 250,
+    "bf_ret_ms": 250,
+    "bf_entry_ms": 200,
+    "bf_strike": true,
+    "bf_strike_ms": 200,
+    "bf_face": "target"
+   },
+   "blink": {
+    "blinks": [],
+    "enabled": false,
+    "cooldown_ms": 100
+   },
+   "time": {
+    "enabled": false,
+    "start_frame": 0,
+    "end_frame": -1,
+    "scope": "enemy_fighters",
+    "speed": 0,
+    "keys": [],
+    "logic": "any",
+    "conditions": []
+   },
+   "attack_gap_ms": 50,
+   "chain_cancel_pct": 62,
+   "label": "Star Needle II",
+   "icon": "beam",
+   "description": "Left palm needle. Chains into Twin Lance."
+  },
+  "attack_normal_3": {
+   "logic": "any",
+   "cooldown_ms": 0,
+   "conditions": [],
+   "chain_next": "",
+   "chain_reset_ms": 900,
+   "fx_continuous": false,
+   "movement": "stand",
+   "move_speed_pct": 100,
+   "anim_loops": 1,
+   "back_stop_pct": 80,
+   "attack_px": 0,
+   "leap": {
+    "start_frame": 0,
+    "land_frame": -1,
+    "height_px": 40,
+    "hit_px": null,
+    "height_max_px": null,
+    "dist_min_px": 300,
+    "dist_max_px": 900,
+    "damage_mode": "fixed",
+    "damage_min": 5,
+    "damage_max": 20,
+    "dist_px": 50,
+    "side": "left",
+    "hop_px": 0,
+    "arc_radius_px": 120,
+    "arc_curve_pct": 0,
+    "turn_frame": -1,
+    "retreat_px": 150,
+    "return_angle_deg": 0,
+    "flip": false,
+    "zig_count": 3,
+    "zig_angle_deg": 45,
+    "zig_len_px": 120,
+    "zig_turn": "sharp",
+    "zig_turn_pct": 50,
+    "fake_angle_deg": -20,
+    "fake_len_px": 120,
+    "flank_radius_px": 100,
+    "bf_points": [
+     {
+      "dist_px": 150,
+      "angle_deg": -60,
+      "ms": 0,
+      "pause_ms": 0,
+      "act": "",
+      "dash_act": "",
+      "dash_fit": true
+     },
+     {
+      "dist_px": 150,
+      "angle_deg": 60,
+      "ms": 0,
+      "pause_ms": 0,
+      "act": "",
+      "dash_act": "",
+      "dash_fit": true
+     }
+    ],
+    "bf_order": "pingpong",
+    "bf_seq": "",
+    "bf_loops": 2,
+    "bf_fwd_ms": 250,
+    "bf_ret_ms": 250,
+    "bf_entry_ms": 200,
+    "bf_strike": true,
+    "bf_strike_ms": 200,
+    "bf_face": "target"
+   },
+   "blink": {
+    "blinks": [],
+    "enabled": false,
+    "cooldown_ms": 100
+   },
+   "time": {
+    "enabled": false,
+    "start_frame": 0,
+    "end_frame": -1,
+    "scope": "enemy_fighters",
+    "speed": 0,
+    "keys": [],
+    "logic": "any",
+    "conditions": []
+   },
+   "attack_gap_ms": 50,
+   "chain_cancel_pct": 72,
+   "label": "Twin Lance",
+   "icon": "beam",
+   "description": "Both palms push a thick beam that leaves a STARLINE hanging in the air along its path (6.5 s).",
+   "uninterruptible_ms": 300,
+   "starline3d": {
+    "draw": true
+   }
   }
  },
  "entry_sets": [],
@@ -9552,344 +9783,6 @@
  },
  "character_scale": 0.5,
  "effects": [
-  {
-   "prim": "technique",
-   "name": "Impact punch",
-   "tag": "energy",
-   "anchor": "ftR",
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 5,
-    "pierce": true,
-    "rehit_ticks": 0,
-    "knockback": 200,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 6.9894844180586535,
-    "turn_deg": 6,
-    "amplitude": 48.05270537415324,
-    "freq": 0.18,
-    "orbit_rx": 40.189535403837255,
-    "orbit_ry": 40.189535403837255,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "gradient",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c1": "#8b8ffe",
-    "c2": "#ff2200",
-    "start_fraction": 0
-   },
-   "params": {
-    "style": "impact_punch",
-    "radius": 6.9894844180586535,
-    "thickness": 6.9894844180586535,
-    "length": 35,
-    "swing_ticks": 4,
-    "hold_ticks": 3,
-    "density": 1,
-    "span": 160,
-    "rotation_deg": 0,
-    "lightning": false,
-    "lightning_rate": 1.5,
-    "aura_burst": true,
-    "aura_debris": true,
-    "aura_surges": true,
-    "aura_cracks": false,
-    "aura_part": "all",
-    "gap_px": 18,
-    "w_mode": "signature",
-    "w_scale": 1,
-    "w_flip_x": 1,
-    "w_flip_y": 1,
-    "w_yaw": 0,
-    "w_pitch": 0,
-    "w_spin": 0,
-    "w_depth": 0,
-    "ext_pivot": 0,
-    "ext_spin": 0,
-    "ext_sweep": 0,
-    "ext_spin_dir": "clockwise",
-    "ext_slide": 0,
-    "ext_slide_deg": 0,
-    "hitstop": true,
-    "hitstop_ticks": 4,
-    "kb_dir": "aim",
-    "kb_angle_deg": 0,
-    "impact_frame": "off",
-    "impact_frame_r": 90,
-    "kick_sweep": "high_low",
-    "axe_dir": "screen_down",
-    "axe_crater": "contact",
-    "spin_mode": "centered",
-    "spin_turns": 2,
-    "rise_dir": "screen_up",
-    "kick_angle_deg": 0,
-    "w_weight": 0,
-    "w_plane": 0,
-    "w_plane_roll": 0,
-    "w_side": "front",
-    "fx_motion": "gritty",
-    "motion_smear": true,
-    "motion_arcs": true,
-    "fx_impact": "gritty",
-    "fx_env": "gritty",
-    "shake": true,
-    "shake_px": 6,
-    "shake_ticks": 8,
-    "squash": true,
-    "squash_amt": 0.3,
-    "squash_ticks": 6,
-    "squash_flash": true,
-    "flip_h": false,
-    "flip_v": false,
-    "spin_vertical": false,
-    "w_blade": "both",
-    "w_grip": 0,
-    "w_flip_at": "anchor",
-    "w_move": 100,
-    "w_turn": 100,
-    "w_aim": "auto",
-    "w_follow": "off",
-    "w_hand1": "right",
-    "w_hand2": "left",
-    "w_b1_x": 0,
-    "w_b1_y": 0,
-    "w_b1_ang": 0,
-    "w_b2_x": 0,
-    "w_b2_y": 0,
-    "w_b2_ang": 0,
-    "small_ticks": 0
-   },
-   "id": "Emvdn0gkj1",
-   "action": "attack_normal",
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 1,
-   "end_frame": -1,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "offset": [
-    0,
-    0
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 78.63169970315985,
-    "turn_deg": 10,
-    "contact": 8.736855522573316,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": true,
-   "follow_each": true,
-   "keys": []
-  },
-  {
-   "prim": "technique",
-   "name": "Ki barrage",
-   "tag": "energy",
-   "anchor": "figure",
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 15,
-    "pierce": true,
-    "rehit_ticks": 3,
-    "knockback": 2,
-    "blockable": true,
-    "deflectable": true,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 6.9894844180586535,
-    "turn_deg": 6,
-    "amplitude": 48.05270537415324,
-    "freq": 0.18,
-    "orbit_rx": 40.189535403837255,
-    "orbit_ry": 40.189535403837255,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "gradient",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "c1": "#7693ea",
-    "c2": "#ffffff",
-    "start_fraction": 0
-   },
-   "params": {
-    "style": "ki_barrage",
-    "radius": 9,
-    "thickness": 20,
-    "span": 20,
-    "length": 2000,
-    "swing_ticks": 6,
-    "hold_ticks": 70,
-    "density": 1,
-    "rotation_deg": 0,
-    "lightning": false,
-    "lightning_rate": 1.5,
-    "aura_burst": true,
-    "aura_debris": true,
-    "aura_surges": true,
-    "aura_cracks": false,
-    "aura_part": "all",
-    "gap_px": 18,
-    "w_mode": "signature",
-    "w_scale": 1,
-    "w_flip_x": 1,
-    "w_flip_y": 1,
-    "w_yaw": 0,
-    "w_pitch": 0,
-    "w_spin": 0,
-    "w_depth": 0,
-    "ext_pivot": 0,
-    "ext_spin": 0,
-    "ext_sweep": 0,
-    "ext_spin_dir": "clockwise",
-    "ext_slide": 0,
-    "ext_slide_deg": 0,
-    "hitstop": false,
-    "hitstop_ticks": 4,
-    "kb_dir": "aim",
-    "kb_angle_deg": 0,
-    "impact_frame": "off",
-    "impact_frame_r": 90,
-    "kick_sweep": "high_low",
-    "axe_dir": "screen_down",
-    "axe_crater": "contact",
-    "spin_mode": "centered",
-    "spin_turns": 2,
-    "rise_dir": "screen_up",
-    "kick_angle_deg": 0,
-    "w_weight": 0,
-    "w_plane": 0,
-    "w_plane_roll": 0,
-    "w_side": "front",
-    "fx_motion": "ink",
-    "motion_smear": true,
-    "motion_arcs": true,
-    "fx_impact": "ink",
-    "fx_env": "ink",
-    "shake": false,
-    "shake_px": 6,
-    "shake_ticks": 8,
-    "squash": false,
-    "squash_amt": 0.3,
-    "squash_ticks": 6,
-    "squash_flash": true,
-    "flip_h": false,
-    "flip_v": false,
-    "spin_vertical": false,
-    "w_blade": "both",
-    "w_grip": 0,
-    "w_flip_at": "anchor",
-    "w_move": 100,
-    "w_turn": 100,
-    "w_aim": "auto",
-    "w_follow": "off",
-    "w_hand1": "right",
-    "w_hand2": "left",
-    "w_b1_x": 0,
-    "w_b1_y": 0,
-    "w_b1_ang": 0,
-    "w_b2_x": 0,
-    "w_b2_y": 0,
-    "w_b2_ang": 0,
-    "small_ticks": 0
-   },
-   "id": "Emvdobxcw1",
-   "action": "attack_special_2",
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 0,
-   "end_frame": -1,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "offset": [
-    23.589509910947953,
-    -7.863169970315986
-   ],
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": true,
-    "radius": 43.68427761286658,
-    "turn_deg": 2,
-    "contact": 1.7473711045146634,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": true,
-   "follow_each": true,
-   "keys": []
-  },
   {
    "prim": "technique",
    "name": "SSJ2 aura · Body",
@@ -11800,47 +11693,45 @@
    "action": "@retreat"
   },
   {
-   "prim": "technique",
-   "name": "Gigantic meteor",
-   "tag": "energy",
-   "anchor": "figure",
-   "offset": [
-    -9,
-    -29.5
-   ],
+   "prim": "beam",
+   "name": "Star needle",
+   "tag": "starbeam",
+   "anchor": "haR",
+   "start_frame": 8,
+   "life_ticks": 14,
    "blend": "additive",
    "battle": {
     "deals_damage": true,
-    "damage": 20,
+    "damage": 14,
     "pierce": true,
-    "rehit_ticks": 3,
-    "knockback": 0,
-    "blockable": false,
+    "rehit_ticks": 0,
+    "knockback": 8,
+    "blockable": true,
     "deflectable": true,
     "armed": 1
    },
    "motion": {
-    "kind": "attached",
+    "kind": "travel",
     "aim": "target",
     "angle_deg": 0,
     "aim_offset_deg": 0,
-    "speed": 8,
+    "speed": 153,
     "turn_deg": 6,
-    "amplitude": 55,
+    "amplitude": 49.500001767857206,
     "freq": 0.18,
-    "orbit_rx": 46,
-    "orbit_ry": 46,
+    "orbit_rx": 41.40000147857148,
+    "orbit_ry": 41.40000147857148,
     "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
     "path": "",
+    "orbit_dir": "clockwise",
     "out_px": 260,
     "return_style": "curve",
     "catch_px": 28
    },
    "color": {
     "mode": "gradient",
-    "c1": "#0008f0",
-    "c2": "#6490f7",
+    "c1": "#ffffff",
+    "c2": "#ffb43a",
     "lut_index": 128,
     "lut_index2": 128,
     "lut_offset": 0,
@@ -11848,264 +11739,34 @@
     "start_fraction": 0
    },
    "params": {
-    "style": "gigantic_meteor",
-    "radius": 2,
-    "span": 100,
-    "thickness": 146,
-    "length": 190,
-    "swing_ticks": 57,
-    "hold_ticks": 70,
-    "density": 1,
-    "rotation_deg": 0,
-    "lightning": false,
-    "lightning_rate": 1.5,
-    "aura_burst": true,
-    "aura_debris": true,
-    "aura_surges": true,
-    "aura_cracks": false,
-    "aura_part": "all",
-    "gap_px": 18,
-    "w_mode": "signature",
-    "w_scale": 1,
-    "w_flip_x": 1,
-    "w_flip_y": 1,
-    "w_yaw": 0,
-    "w_pitch": 0,
-    "w_spin": 0,
-    "w_depth": 0,
-    "w_weight": 0,
-    "w_plane": 0,
-    "w_plane_roll": 0,
-    "w_side": "front",
-    "w_blade": "both",
-    "w_grip": 0,
-    "w_flip_at": "anchor",
-    "w_move": 100,
-    "w_turn": 100,
-    "w_aim": "auto",
-    "w_follow": "off",
-    "w_hand1": "right",
-    "w_hand2": "left",
-    "w_b1_x": 0,
-    "w_b1_y": 0,
-    "w_b1_ang": 0,
-    "w_b2_x": 0,
-    "w_b2_y": 0,
-    "w_b2_ang": 0,
-    "ext_pivot": 0,
-    "ext_spin": 0,
-    "ext_sweep": 0,
-    "ext_spin_dir": "clockwise",
-    "ext_slide": 0,
-    "ext_slide_deg": 0,
-    "hitstop": false,
-    "hitstop_ticks": 4,
-    "kb_dir": "aim",
-    "kb_angle_deg": 0,
-    "impact_frame": "off",
-    "impact_frame_r": 90,
-    "fx_motion": "ink",
-    "motion_smear": true,
-    "motion_arcs": true,
-    "fx_impact": "ink",
-    "fx_env": "ink",
-    "shake": false,
-    "shake_px": 6,
-    "shake_ticks": 8,
-    "squash": false,
-    "squash_amt": 0.3,
-    "squash_ticks": 6,
-    "squash_flash": true,
-    "kick_sweep": "high_low",
-    "axe_dir": "screen_down",
-    "axe_crater": "contact",
-    "spin_mode": "centered",
-    "spin_turns": 2,
-    "spin_vertical": false,
-    "rise_dir": "screen_up",
-    "kick_angle_deg": 0,
-    "flip_h": false,
-    "flip_v": false,
-    "small_ticks": 21
+    "length": 420,
+    "w_start0": 26,
+    "w_start1": 0,
+    "w_end0": 9,
+    "w_end1": 9,
+    "segments": 16,
+    "glow": 7,
+    "glow_color": "#ffe3a0",
+    "pulse_hz": 0,
+    "jitter": 0,
+    "grow_ticks": 2,
+    "detach_ticks": 0,
+    "tip_fade": 0.25,
+    "pos_scale": true
    },
-   "flip": {
-    "enabled": true,
-    "facing": 1
-   },
-   "enabled": true,
-   "start_frame": 0,
-   "end_frame": -1,
-   "life_ticks": 0,
-   "continuous": false,
-   "always_on": false,
-   "char_every_ms": 0,
-   "layer": "front",
-   "emit": {
-    "every_ticks": 0,
-    "count": 1,
-    "fan_deg": 0
-   },
-   "cycles": {
-    "enabled": false,
-    "count": 0
-   },
-   "intercept": {
-    "enabled": false,
-    "radius": 90,
-    "turn_deg": 10,
-    "contact": 10,
-    "mode": "block",
-    "deflect_who": "enemy",
-    "hurts_owner": false,
-    "drag": false,
-    "drag_pct": 100,
-    "drag_deg": 90,
-    "drag_every": 10
-   },
-   "follow_dir": true,
-   "follow_each": true,
    "keys": [],
-   "id": "Emw90edpa2",
-   "action": "ultimate"
-  },
-  {
-   "prim": "technique",
-   "name": "Serious punch",
-   "tag": "energy",
-   "anchor": "haR",
-   "blend": "additive",
-   "battle": {
-    "deals_damage": true,
-    "damage": 30,
-    "pierce": true,
-    "rehit_ticks": 4,
-    "knockback": 0,
-    "blockable": false,
-    "deflectable": false,
-    "armed": 1
-   },
-   "motion": {
-    "kind": "attached",
-    "aim": "target",
-    "angle_deg": 0,
-    "aim_offset_deg": 0,
-    "speed": 6.9894844180586535,
-    "turn_deg": 6,
-    "amplitude": 48.05270537415324,
-    "freq": 0.18,
-    "orbit_rx": 40.189535403837255,
-    "orbit_ry": 40.189535403837255,
-    "orbit_deg": 1.12,
-    "orbit_dir": "clockwise",
-    "path": "",
-    "out_px": 260,
-    "return_style": "curve",
-    "catch_px": 28
-   },
-   "color": {
-    "mode": "gradient",
-    "c1": "#1406e0",
-    "c2": "#b3f0ff",
-    "lut_index": 128,
-    "lut_index2": 128,
-    "lut_offset": 0,
-    "flow_speed": 0.008,
-    "start_fraction": 0
-   },
-   "params": {
-    "style": "serious_punch",
-    "radius": 4,
-    "thickness": 37,
-    "length": 2852.583328120188,
-    "swing_ticks": 32,
-    "hold_ticks": 22,
-    "density": 0.9,
-    "span": 160,
-    "rotation_deg": 0,
-    "lightning": false,
-    "lightning_rate": 1.5,
-    "aura_burst": true,
-    "aura_debris": true,
-    "aura_surges": true,
-    "aura_cracks": false,
-    "aura_part": "all",
-    "gap_px": 18,
-    "w_mode": "signature",
-    "w_scale": 1,
-    "w_flip_x": 1,
-    "w_flip_y": 1,
-    "w_yaw": 0,
-    "w_pitch": 0,
-    "w_spin": 0,
-    "w_depth": 0,
-    "ext_pivot": 0,
-    "ext_spin": 0,
-    "ext_sweep": 0,
-    "ext_spin_dir": "clockwise",
-    "ext_slide": 0,
-    "ext_slide_deg": 0,
-    "hitstop": false,
-    "hitstop_ticks": 4,
-    "kb_dir": "aim",
-    "kb_angle_deg": 0,
-    "impact_frame": "off",
-    "impact_frame_r": 90,
-    "kick_sweep": "high_low",
-    "axe_dir": "screen_down",
-    "axe_crater": "contact",
-    "spin_mode": "centered",
-    "spin_turns": 2,
-    "rise_dir": "screen_up",
-    "kick_angle_deg": 0,
-    "w_weight": 0,
-    "w_plane": 0,
-    "w_plane_roll": 0,
-    "w_side": "front",
-    "fx_motion": "ink",
-    "motion_smear": true,
-    "motion_arcs": true,
-    "fx_impact": "ink",
-    "fx_env": "ink",
-    "shake": false,
-    "shake_px": 6,
-    "shake_ticks": 8,
-    "squash": false,
-    "squash_amt": 0.3,
-    "squash_ticks": 6,
-    "squash_flash": true,
-    "flip_h": false,
-    "flip_v": false,
-    "spin_vertical": false,
-    "w_blade": "both",
-    "w_grip": 0,
-    "w_flip_at": "anchor",
-    "w_move": 100,
-    "w_turn": 100,
-    "w_aim": "auto",
-    "w_follow": "off",
-    "w_hand1": "right",
-    "w_hand2": "left",
-    "w_b1_x": 0,
-    "w_b1_y": 0,
-    "w_b1_ang": 0,
-    "w_b2_x": 0,
-    "w_b2_y": 0,
-    "w_b2_ang": 0,
-    "small_ticks": 0
-   },
+   "id": "Esktszj68jv",
+   "action": "attack_normal",
+   "group": "Gsk1sdazwy9",
    "flip": {
     "enabled": true,
     "facing": 1
    },
    "enabled": true,
-   "start_frame": 0,
    "end_frame": -1,
-   "life_ticks": 0,
-   "continuous": true,
-   "always_on": false,
-   "char_every_ms": 0,
+   "continuous": false,
    "offset": [
-    14.5,
+    8,
     0
    ],
    "layer": "front",
@@ -12114,15 +11775,404 @@
     "count": 1,
     "fan_deg": 0
    },
+   "intercept": {
+    "enabled": false,
+    "radius": 0,
+    "turn_deg": 0,
+    "contact": 9.000000321428583,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": true,
+    "drag_pct": 80,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "follow_dir": true,
+   "always_on": false,
    "cycles": {
     "enabled": false,
     "count": 0
    },
+   "follow_each": false,
+   "char_every_ms": 0,
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "toon_alpha_pct": 100,
+    "toon_sides": 16,
+    "toon_bands": 3,
+    "toon_core_pct": 34,
+    "toon_shade_pct": 90,
+    "toon_ink_m": 0,
+    "beam_width_pct": 50,
+    "beam_bulb_pct": 0,
+    "beam_flare_pct": 140,
+    "beam_wobble_pct": 6,
+    "parts": {
+     "tube": {
+      "on": true
+     },
+     "flare": {
+      "on": true
+     },
+     "bulb": {
+      "on": true
+     }
+    }
+   }
+  },
+  {
+   "prim": "beam",
+   "name": "Star needle",
+   "tag": "starbeam",
+   "anchor": "haL",
+   "start_frame": 8,
+   "life_ticks": 14,
+   "blend": "additive",
+   "battle": {
+    "deals_damage": true,
+    "damage": 14,
+    "pierce": true,
+    "rehit_ticks": 0,
+    "knockback": 8,
+    "blockable": true,
+    "deflectable": true,
+    "armed": 1
+   },
+   "motion": {
+    "kind": "travel",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 153,
+    "turn_deg": 6,
+    "amplitude": 49.500001767857206,
+    "freq": 0.18,
+    "orbit_rx": 41.40000147857148,
+    "orbit_ry": 41.40000147857148,
+    "orbit_deg": 1.12,
+    "path": "",
+    "orbit_dir": "clockwise",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
+   },
+   "color": {
+    "mode": "gradient",
+    "c1": "#ffffff",
+    "c2": "#ffb43a",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "start_fraction": 0
+   },
+   "params": {
+    "length": 420,
+    "w_start0": 26,
+    "w_start1": 0,
+    "w_end0": 9,
+    "w_end1": 9,
+    "segments": 16,
+    "glow": 7,
+    "glow_color": "#ffe3a0",
+    "pulse_hz": 0,
+    "jitter": 0,
+    "grow_ticks": 2,
+    "detach_ticks": 0,
+    "tip_fade": 0.25,
+    "pos_scale": true
+   },
+   "keys": [],
+   "id": "Eskhzcxva3p",
+   "action": "attack_normal_2",
+   "group": "Gskfch36zk3",
+   "flip": {
+    "enabled": true,
+    "facing": 1
+   },
+   "enabled": true,
+   "end_frame": -1,
+   "continuous": false,
+   "offset": [
+    8,
+    0
+   ],
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
    "intercept": {
     "enabled": false,
-    "radius": 78.63169970315985,
+    "radius": 0,
+    "turn_deg": 0,
+    "contact": 9.000000321428583,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": true,
+    "drag_pct": 80,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "follow_dir": true,
+   "always_on": false,
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "follow_each": false,
+   "char_every_ms": 0,
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "toon_alpha_pct": 100,
+    "toon_sides": 16,
+    "toon_bands": 3,
+    "toon_core_pct": 34,
+    "toon_shade_pct": 90,
+    "toon_ink_m": 0,
+    "beam_width_pct": 50,
+    "beam_bulb_pct": 0,
+    "beam_flare_pct": 140,
+    "beam_wobble_pct": 6,
+    "parts": {
+     "tube": {
+      "on": true
+     },
+     "flare": {
+      "on": true
+     },
+     "bulb": {
+      "on": true
+     }
+    }
+   }
+  },
+  {
+   "prim": "beam",
+   "name": "Twin lance",
+   "tag": "starbeam",
+   "anchor": "haR",
+   "start_frame": 14,
+   "life_ticks": 24,
+   "blend": "additive",
+   "battle": {
+    "deals_damage": true,
+    "damage": 13,
+    "pierce": true,
+    "rehit_ticks": 10,
+    "knockback": 12,
+    "blockable": true,
+    "deflectable": true,
+    "armed": 1
+   },
+   "motion": {
+    "kind": "attached",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 153,
+    "turn_deg": 6,
+    "amplitude": 49.500001767857206,
+    "freq": 0.18,
+    "orbit_rx": 41.40000147857148,
+    "orbit_ry": 41.40000147857148,
+    "orbit_deg": 1.12,
+    "path": "",
+    "orbit_dir": "clockwise",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
+   },
+   "color": {
+    "mode": "gradient",
+    "c1": "#ffffff",
+    "c2": "#ffb43a",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "start_fraction": 0
+   },
+   "params": {
+    "length": 360,
+    "w_start0": 60,
+    "w_start1": 0,
+    "w_end0": 22,
+    "w_end1": 22,
+    "segments": 16,
+    "glow": 7,
+    "glow_color": "#ffe3a0",
+    "pulse_hz": 0,
+    "jitter": 0,
+    "grow_ticks": 2,
+    "detach_ticks": 0,
+    "tip_fade": 0.25,
+    "pos_scale": true
+   },
+   "keys": [],
+   "id": "Esk76bbz18h",
+   "action": "attack_normal_3",
+   "group": "Gskltb1xjsf",
+   "flip": {
+    "enabled": true,
+    "facing": 1
+   },
+   "enabled": true,
+   "end_frame": -1,
+   "continuous": false,
+   "offset": [
+    8,
+    0
+   ],
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "intercept": {
+    "enabled": false,
+    "radius": 0,
+    "turn_deg": 0,
+    "contact": 9.000000321428583,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": true,
+    "drag_pct": 80,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "follow_dir": true,
+   "always_on": false,
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "follow_each": false,
+   "char_every_ms": 0,
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "toon_alpha_pct": 100,
+    "toon_sides": 16,
+    "toon_bands": 3,
+    "toon_core_pct": 34,
+    "toon_shade_pct": 90,
+    "toon_ink_m": 0,
+    "beam_width_pct": 66,
+    "beam_bulb_pct": 0,
+    "beam_flare_pct": 140,
+    "beam_wobble_pct": 6,
+    "parts": {
+     "tube": {
+      "on": true
+     },
+     "flare": {
+      "on": true
+     },
+     "bulb": {
+      "on": true
+     }
+    }
+   }
+  },
+  {
+   "prim": "glow",
+   "name": "Lance charge",
+   "tag": "starglow",
+   "anchor": "haR",
+   "start_frame": 11,
+   "end_frame": 28,
+   "motion": {
+    "kind": "attached",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 7.200000257142866,
+    "turn_deg": 6,
+    "amplitude": 49.500001767857206,
+    "freq": 0.18,
+    "orbit_rx": 41.40000147857148,
+    "orbit_ry": 41.40000147857148,
+    "orbit_deg": 1.12,
+    "path": "",
+    "orbit_dir": "clockwise",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
+   },
+   "blend": "additive",
+   "color": {
+    "mode": "solid",
+    "c1": "#fff1c4",
+    "c2": "#ffb43a",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "start_fraction": 0
+   },
+   "params": {
+    "r_start": 2.2,
+    "r_end": 9,
+    "a_center": 230,
+    "a_mid": 110,
+    "mid": 0.4,
+    "core_r": 1.32,
+    "fade": "none",
+    "pulse_hz": 8
+   },
+   "keys": [],
+   "id": "Eskvyanjzt6",
+   "action": "attack_special",
+   "group": "Gskpwdwbox6",
+   "flip": {
+    "enabled": true,
+    "facing": 1
+   },
+   "enabled": true,
+   "life_ticks": 0,
+   "continuous": true,
+   "offset": [
+    4,
+    0
+   ],
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "battle": {
+    "deals_damage": false,
+    "damage": 0,
+    "pierce": true,
+    "rehit_ticks": 0,
+    "knockback": 0,
+    "blockable": false,
+    "deflectable": false,
+    "armed": 1
+   },
+   "intercept": {
+    "enabled": false,
+    "radius": 81.00000289285724,
     "turn_deg": 10,
-    "contact": 8.736855522573316,
+    "contact": 9.000000321428583,
     "mode": "block",
     "deflect_who": "enemy",
     "hurts_owner": false,
@@ -12132,10 +12182,368 @@
     "drag_every": 10
    },
    "follow_dir": true,
-   "follow_each": true,
+   "always_on": false,
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "follow_each": false,
+   "char_every_ms": 0,
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "size_pct": 100
+   }
+  },
+  {
+   "prim": "beam",
+   "name": "Star lance",
+   "tag": "starbeam",
+   "anchor": "haR",
+   "start_frame": 28,
+   "life_ticks": 32,
+   "blend": "additive",
+   "battle": {
+    "deals_damage": true,
+    "damage": 12,
+    "pierce": true,
+    "rehit_ticks": 8,
+    "knockback": 10,
+    "blockable": true,
+    "deflectable": true,
+    "armed": 1
+   },
+   "motion": {
+    "kind": "attached",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 153,
+    "turn_deg": 6,
+    "amplitude": 49.500001767857206,
+    "freq": 0.18,
+    "orbit_rx": 41.40000147857148,
+    "orbit_ry": 41.40000147857148,
+    "orbit_deg": 1.12,
+    "path": "",
+    "orbit_dir": "clockwise",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
+   },
+   "color": {
+    "mode": "gradient",
+    "c1": "#ffffff",
+    "c2": "#ffb43a",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "start_fraction": 0
+   },
+   "params": {
+    "length": 520,
+    "w_start0": 84,
+    "w_start1": 0,
+    "w_end0": 30,
+    "w_end1": 30,
+    "segments": 16,
+    "glow": 7,
+    "glow_color": "#ffe3a0",
+    "pulse_hz": 0,
+    "jitter": 0,
+    "grow_ticks": 2,
+    "detach_ticks": 0,
+    "tip_fade": 0.25,
+    "pos_scale": true
+   },
    "keys": [],
-   "id": "Emw90embh3",
-   "action": "attack_special"
+   "id": "Esk4b3bj8hd",
+   "action": "attack_special",
+   "group": "Gskjreu1swy",
+   "flip": {
+    "enabled": true,
+    "facing": 1
+   },
+   "enabled": true,
+   "end_frame": -1,
+   "continuous": false,
+   "offset": [
+    8,
+    0
+   ],
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "intercept": {
+    "enabled": false,
+    "radius": 0,
+    "turn_deg": 0,
+    "contact": 9.000000321428583,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": true,
+    "drag_pct": 80,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "follow_dir": true,
+   "always_on": false,
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "follow_each": false,
+   "char_every_ms": 0,
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "toon_alpha_pct": 100,
+    "toon_sides": 16,
+    "toon_bands": 3,
+    "toon_core_pct": 34,
+    "toon_shade_pct": 90,
+    "toon_ink_m": 0,
+    "beam_width_pct": 66,
+    "beam_bulb_pct": 0,
+    "beam_flare_pct": 140,
+    "beam_wobble_pct": 6,
+    "parts": {
+     "tube": {
+      "on": true
+     },
+     "flare": {
+      "on": true
+     },
+     "bulb": {
+      "on": true
+     }
+    }
+   }
+  },
+  {
+   "prim": "glow",
+   "name": "Starfall spark",
+   "tag": "starglow",
+   "anchor": "haR",
+   "start_frame": 6,
+   "end_frame": 25,
+   "motion": {
+    "kind": "attached",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 7.200000257142866,
+    "turn_deg": 6,
+    "amplitude": 49.500001767857206,
+    "freq": 0.18,
+    "orbit_rx": 41.40000147857148,
+    "orbit_ry": 41.40000147857148,
+    "orbit_deg": 1.12,
+    "path": "",
+    "orbit_dir": "clockwise",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
+   },
+   "blend": "additive",
+   "color": {
+    "mode": "solid",
+    "c1": "#fff1c4",
+    "c2": "#ffb43a",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "start_fraction": 0
+   },
+   "params": {
+    "r_start": 3,
+    "r_end": 12,
+    "a_center": 230,
+    "a_mid": 110,
+    "mid": 0.4,
+    "core_r": 1.7999999999999998,
+    "fade": "none",
+    "pulse_hz": 8
+   },
+   "keys": [],
+   "id": "Eskmfzze4dk",
+   "action": "attack_special_2",
+   "group": "Gsk91vfh4in",
+   "flip": {
+    "enabled": true,
+    "facing": 1
+   },
+   "enabled": true,
+   "life_ticks": 0,
+   "continuous": true,
+   "offset": [
+    4,
+    0
+   ],
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "battle": {
+    "deals_damage": false,
+    "damage": 0,
+    "pierce": true,
+    "rehit_ticks": 0,
+    "knockback": 0,
+    "blockable": false,
+    "deflectable": false,
+    "armed": 1
+   },
+   "intercept": {
+    "enabled": false,
+    "radius": 81.00000289285724,
+    "turn_deg": 10,
+    "contact": 9.000000321428583,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": false,
+    "drag_pct": 100,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "follow_dir": true,
+   "always_on": false,
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "follow_each": false,
+   "char_every_ms": 0,
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "size_pct": 100
+   }
+  },
+  {
+   "prim": "glow",
+   "name": "Zodiac call",
+   "tag": "starglow",
+   "anchor": "haR",
+   "start_frame": 24,
+   "end_frame": 87,
+   "motion": {
+    "kind": "attached",
+    "aim": "target",
+    "angle_deg": 0,
+    "aim_offset_deg": 0,
+    "speed": 7.200000257142866,
+    "turn_deg": 6,
+    "amplitude": 49.500001767857206,
+    "freq": 0.18,
+    "orbit_rx": 41.40000147857148,
+    "orbit_ry": 41.40000147857148,
+    "orbit_deg": 1.12,
+    "path": "",
+    "orbit_dir": "clockwise",
+    "out_px": 260,
+    "return_style": "curve",
+    "catch_px": 28
+   },
+   "blend": "additive",
+   "color": {
+    "mode": "solid",
+    "c1": "#fff1c4",
+    "c2": "#ffb43a",
+    "lut_index": 128,
+    "lut_index2": 128,
+    "lut_offset": 0,
+    "flow_speed": 0.008,
+    "start_fraction": 0
+   },
+   "params": {
+    "r_start": 3,
+    "r_end": 14,
+    "a_center": 230,
+    "a_mid": 110,
+    "mid": 0.4,
+    "core_r": 1.7999999999999998,
+    "fade": "none",
+    "pulse_hz": 8
+   },
+   "keys": [],
+   "id": "Eskn1jce77r",
+   "action": "ultimate",
+   "group": "Gskcbov72ib",
+   "flip": {
+    "enabled": true,
+    "facing": 1
+   },
+   "enabled": true,
+   "life_ticks": 0,
+   "continuous": true,
+   "offset": [
+    4,
+    0
+   ],
+   "layer": "front",
+   "emit": {
+    "every_ticks": 0,
+    "count": 1,
+    "fan_deg": 0
+   },
+   "battle": {
+    "deals_damage": false,
+    "damage": 0,
+    "pierce": true,
+    "rehit_ticks": 0,
+    "knockback": 0,
+    "blockable": false,
+    "deflectable": false,
+    "armed": 1
+   },
+   "intercept": {
+    "enabled": false,
+    "radius": 81.00000289285724,
+    "turn_deg": 10,
+    "contact": 9.000000321428583,
+    "mode": "block",
+    "deflect_who": "enemy",
+    "hurts_owner": false,
+    "drag": false,
+    "drag_pct": 100,
+    "drag_deg": 90,
+    "drag_every": 10
+   },
+   "follow_dir": true,
+   "always_on": false,
+   "cycles": {
+    "enabled": false,
+    "count": 0
+   },
+   "follow_each": false,
+   "char_every_ms": 0,
+   "escort": {
+    "enabled": false,
+    "ms": 6000,
+    "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "size_pct": 100
+   }
   }
  ],
  "groups": [
@@ -13134,5 +13542,41 @@
     }
    }
   ]
- }
+ },
+ "flight": {
+  "enabled": true
+ },
+ "starlines3d": {
+  "enabled": true,
+  "life_ms": 6500,
+  "max_lines": 3,
+  "min_len_m": 2.5,
+  "max_len_m": 26,
+  "width_m": 1.1,
+  "cross_m": 2.0,
+  "nova_m": 2.2,
+  "dmg": 34,
+  "nova_dmg": 40,
+  "cage_dmg": 55,
+  "cage_stun_ms": 900,
+  "empty_dmg": 18,
+  "empty_m": 4.5,
+  "color": "#ffd36b",
+  "cut": true
+ },
+ "action_order": [
+  "attack_normal",
+  "attack_normal_2",
+  "attack_normal_3",
+  "attack_special",
+  "attack_special_2",
+  "ultimate",
+  "defend",
+  "switch_in",
+  "switch_out",
+  "transform",
+  "idle",
+  "run"
+ ],
+ "note": "Sueko V3 kit (2026-12-12): written by v3/tools/sueko/make_kit.py (flight, Star Needle / Twin Lance / Star Lance / Starfall / Zodiac, Starlines = starlines3d + action_settings[a].starline3d, v3/js/starline3d.js). Edit there, then rerun."
 }

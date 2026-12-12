@@ -17,6 +17,7 @@ function simTick(){
   if(a.bufChain&&(!a.act||(a.act.kind==='normal'&&!a.snap&&!actLocked(a)&&chainReady(a)))){a.bufChain=false;if(a.act)endAct(a);tryAttack(a,b,true);}   // a buffered J: the next chain hit at the cancel point
   if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a))||cancelOpenFor(a,a.buf.code))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
   stepShots();
+  starTick();   // starline3d.js: Starlines lay / prime / detonate / cut
   htTick();   // hittime.js: the tell glint before a hit on your fighter
   sfxTick();   // sfx.js: strike whooshes on hit moments, shots, Lv3 rush
   planetTick();   // planet.js: pillars / scenery / landmarks vs fighters, trenches
@@ -49,7 +50,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
 /* ================= flow ================= */
 // Game flow: new fight, end of fight, pause, back to the title. The screens
 // themselves live in menus.js; this file only says which one to open.
-function clearAll(){impClear();stgClear();ppClear();chainClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
+function clearAll(){impClear();starClear();stgClear();ppClear();chainClear();clashRelease();sides.forEach(s=>s.team.forEach(fxClear));sides.forEach(s=>s.team.forEach(f=>f.aline&&scene.remove(f.aline)));fieldBlades.forEach(b=>scene.remove(b.m));fieldBlades.length=0;sides.forEach(s=>s.team.forEach(f=>{scene.remove(f.g);scene.remove(f.sh);}));shots.forEach(s=>scene.remove(s.m));shots.length=0;fxs.forEach(f=>scene.remove(f.o));fxs.length=0;lat.length=0;labels.forEach(l=>l&&l.remove());labels.length=0;nums.forEach(n=>n.el.remove());nums.length=0;sides.forEach(s=>s.team.forEach(f=>{if(f.beam){scene.remove(f.beam.m);f.beam=null;}}));}
 function newGame(){clearAll();planetReset();trackReset();lockRelease();training=false;document.body.classList.remove('training');
   const T0=validTeam(settings.teams[0],DEFAULT_SETTINGS.teams[0]),T1=validTeam(settings.teams[1],DEFAULT_SETTINGS.teams[1]);
   sides[0].team=T0.map(k=>mkFighter(k,0));sides[1].team=T1.map(k=>mkFighter(k,1));

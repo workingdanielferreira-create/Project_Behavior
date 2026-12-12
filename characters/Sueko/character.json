@@ -3,11 +3,11 @@
  "version": 1,
  "name": "Sueko",
  "display_name": "Sueko",
- "description": "",
- "archetype": "melee",
+ "description": "Flies and fights with beams of starlight. His beams leave STARLINES hanging in the sky; Starfall detonates them all (crossings go nova, a triangle cages).",
+ "archetype": "ranged",
  "predicates": {
   "can_shoot": false,
-  "uses_melee": true,
+  "uses_melee": false,
   "retreats": false,
   "charges_full": true
  },
@@ -19,7 +19,7 @@
   "chase_speed": 5,
   "follow_speed": 5,
   "scale": 1,
-  "basic_attack_radius": 60
+  "basic_attack_radius": 400
  },
  "palette": {
   "body": "#FD8A0B",
