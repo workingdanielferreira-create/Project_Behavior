@@ -35,7 +35,7 @@ function realKit(R){
     col:body,acc:acc,fx:vivid(fxCol),core:lighten(vivid(fxCol),.7),hp:+st.max_hp||2000,melee:melee,reach:reach,
     speed:clamp((+st.chase_speed||2.5)*95,160,560),blink:0,gate:false,
     t:{neutral:[350,1200],feint:20,string:[3,6],gap:[320,80],spacing:melee?40:200,reset:180},
-    normals:[],triggers:[],flight:!!(F.flight&&F.flight.enabled),
+    normals:[],triggers:[],flight:!!(F.flight&&F.flight.enabled),hoverM:F.flight&&F.flight.enabled?Math.max(0,+F.flight.hover_m||0):0,
     stagger:F.stagger&&typeof F.stagger==='object'?F.stagger:null,
     star:typeof starCfg==='function'?starCfg(F.starlines3d):null,   // starline3d.js: Starlines (Sueko)
     starDraw:Object.keys(AS).filter(a=>AS[a]&&AS[a].starline3d&&AS[a].starline3d.draw).reduce((o,a)=>(o[a]=1,o),{}),   // stagger.js: per character bar size / drain / daze (FX Studio 3D)

@@ -1988,6 +1988,10 @@ Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (defa
 - Sueko's kit is written by `v3/tools/sueko/make_kit.py` (clip lengths + release times read from
   `v3/tools/sueko/packs/report.json`). His clips come from the Paragon packs: `v3/tools/sueko/gen_sueko_packs.py`
   (`SUEKO_MOVES`: per action the theory, the hero clips stitched with Blademaster's seam search, a piecewise time warp,
-  loops closed, feet kept above the floor, key-reduced) writes them into `Sueko.glb` and lists them in `pb_body.packs`,
+  loops closed, feet kept above the floor, key-reduced; a segment marked `"air"` is put on Muriel's levitating lower
+  body with the torso's world facing kept) writes them into `Sueko.glb` and lists them in `pb_body.packs`,
   which `retarget2d.py` keeps on a rebuild. Pick clips with `v3/tools/sueko/packs/peek.py out.png Hero:clip ...` (stick
   sheets); review renders `bash v3/tools/sueko/packs/review.sh <clip> <tag>` (full mesh, side / 3/4 / front).
+- Sky fighters: fxkit `flight.hover_m` (m) = the lowest height a flying fighter settles at (realkits `k.hoverM`,
+  fighter.js updAltitude: the wanted height never goes below it); Sueko 1.6.
+

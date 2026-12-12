@@ -5,7 +5,7 @@
 
 Moveset (clips: v3/tools/sueko/gen_sueko_packs.py, Paragon pack clips; mechanic: v3/js/starline3d.js):
   J  attack_normal / _2   Star Needle     right / left palm, a thin fast beam (no line)
-  J  attack_normal_3      Star Javelin    overhand hurl, a thick fast bolt that LAYS A STARLINE
+  J  attack_normal_3      Star Comet      airborne spin + fling, a thick fast bolt that LAYS A STARLINE
   K  attack_special       Star Lance      braced two-hand channel (lifts off the ground), a held beam that LAYS A STARLINE
   L  attack_special_2     Starfall        the snap: every line detonates (crossings = nova, a triangle = constellation);
                                           no lines = a short nova that pushes rushers off
@@ -116,21 +116,21 @@ def main():
                                                "Chains into the left needle.")
     E.append(beam(B, "attack_normal", "Star needle", "haR", HIT["attack_normal"], 14, 14, 0, 8, 420, 26, 9, wpct=50))
     AS["attack_normal_2"] = settings(tmpl, chain_reset_ms=900, chain_cancel_pct=62, label="Star Needle II", icon="beam",
-                                     description="Left palm needle. Chains into Star Javelin.")
+                                     description="Left palm needle. Chains into Star Comet.")
     E.append(beam(B, "attack_normal_2", "Star needle", "haL", HIT["attack_normal_2"], 14, 14, 0, 8, 420, 26, 9, wpct=50))
-    AS["attack_normal_3"] = settings(tmpl, chain_reset_ms=900, chain_cancel_pct=72, label="Star Javelin", icon="beam",
+    AS["attack_normal_3"] = settings(tmpl, chain_reset_ms=900, chain_cancel_pct=72, label="Star Comet", icon="beam",
                                      uninterruptible_ms=int(HIT["attack_normal_3"] * 1000 + 120),
                                      starline3d={"draw": True},
-                                     description="A deep lunge and an overhand hurl: a thick, fast bolt that leaves a "
-                                                 "STARLINE hanging in the air along its path (6.5 s).")
-    E.append(beam(B, "attack_normal_3", "Star javelin", "haR", HIT["attack_normal_3"], 22, 24, 0, 12, 420, 52, 18))
+                                     description="An airborne spinning surge, the arm whipped round and flung: a thick, fast "
+                                                 "comet that leaves a STARLINE hanging in the air along its path (6.5 s).")
+    E.append(beam(B, "attack_normal_3", "Star comet", "haR", HIT["attack_normal_3"], 22, 24, 0, 12, 420, 52, 18))
     # K: Star Lance
     AS["attack_special"] = settings(AS["attack_special"], cooldown_ms=2600, label="Star Lance", icon="beam",
                                     conditions=[{"type": "attacks_made", "count": 3, "not": False},
                                                 {"type": "starlines", "count": 1, "near_m": 0, "not": True}],
                                     uninterruptible_ms=int(HIT["attack_special"] * 1000 + 160), starline3d={"draw": True},
-                                    description="Swing the casting arm back, then brace with both hands forward (he lifts "
-                                                "off the ground) and channel a held beam that leaves a long STARLINE. "
+                                    description="Swing the casting arm back, then brace with both hands forward"
+                                                " in the air and channel a held beam that leaves a long STARLINE. "
                                                 "Fire it from the sky for a slanted line.")
     k0 = HIT["attack_special"]
     E.append(glow(G, "attack_special", "Lance charge", "haR", max(0.0, k0 - 0.25), k0, 2.2, 9))
@@ -155,16 +155,16 @@ def main():
                               conditions=[{"type": "every_ms", "ms": 12000, "not": False},
                                           {"type": "attacks_made", "count": 8, "not": False}],
                               description="Calls three stars down round the target: a triangle of starlines (crossing at "
-                                          "its corners) while he reaches for the sky, then slams them all down (1.8 s). Get out of the triangle, or "
+                                          "its corners) while he rises and reaches for the sky, then crushes them all down in mid-air. Get out of the triangle, or "
                                           "dash through one side to break the cage.")
     E.append(glow(G, "ultimate", "Zodiac call", "haR", 0.30, HIT["ultimate"] - 0.2, 3, 14))
-    F["flight"] = {"enabled": True}
+    F["flight"] = {"enabled": True, "hover_m": 1.6}   # a sky fighter: never settles on the ground (fighter.js)
     F["starlines3d"] = {"enabled": True, "life_ms": 6500, "max_lines": 3, "min_len_m": 2.5, "max_len_m": 26,
                         "width_m": 1.1, "cross_m": 2.0, "nova_m": 2.2, "dmg": 34, "nova_dmg": 40, "cage_dmg": 55,
                         "cage_stun_ms": 900, "empty_dmg": 18, "empty_m": 4.5, "color": STAR, "cut": True}
     F["action_order"] = ["attack_normal", "attack_normal_2", "attack_normal_3", "attack_special", "attack_special_2",
                          "ultimate", "defend", "switch_in", "switch_out", "transform", "idle", "run"]
-    F["note"] = ("Sueko V3 kit (2026-12-12): written by v3/tools/sueko/make_kit.py (flight, Star Needle / Star Javelin / "
+    F["note"] = ("Sueko V3 kit (2026-12-12): written by v3/tools/sueko/make_kit.py (flight, Star Needle / Star Comet / "
                  "Star Lance / Starfall / Zodiac, Starlines = starlines3d + action_settings[a].starline3d, "
                  "v3/js/starline3d.js). Edit there, then rerun.")
     json.dump(F, open(FXK, "w", encoding="utf-8"), indent=1, ensure_ascii=False)

@@ -36,28 +36,28 @@ XFADE = 0.12
 SUEKO_MOVES = {
     "attack_normal": {
         "theory": "Star Needle: right palm cocked by the shoulder, snapped straight at the target, recoil to guard",
-        "segs": [("Gideon", "Attack__Primary_Attack_A_Medium", 0.0, 0.62)],
+        "segs": [("Gideon", "Attack__Primary_Attack_A_Medium", 0.0, 0.62, "air")],
         "warp": [(0.0, 0.0), (0.62, 0.48)], "strike": ("fwd", "RightHand")},
     "attack_normal_2": {
         "theory": "Star Needle II: the mirror, left palm, torso counter-rotating",
-        "segs": [("Gideon", "Attack__Primary_Attack_B_Medium", 0.0, 0.62)],
+        "segs": [("Gideon", "Attack__Primary_Attack_B_Medium", 0.0, 0.62, "air")],
         "warp": [(0.0, 0.0), (0.62, 0.48)], "strike": ("fwd", "LeftHand")},
     "attack_normal_3": {
-        "theory": "Star Javelin: deep lunge, an overhand hurl of a spear of light, dropping into a planted crouch",
-        "segs": [("Gideon", "Attack__portal_blast_fast", 0.0, 0.96)],
-        "warp": None, "strike": ("fwd", "RightHand")},
+        "theory": "Star Comet: an airborne spinning surge, the arm whipped round and flung at the target, settling back into the hover",
+        "segs": [("Fey", "Ability__Ability_RMB", 0.0, 1.43)],
+        "warp": None, "strike": ("fwd", "RightHand"), "strike_win": (0.25, 0.8)},
     "attack_special": {
         "theory": "Star Lance: casting arm swung back, plant a wide braced stance, both hands forward, hold the channel",
-        "segs": [("Phase", "Attack__Primary_Attack_C_Fast", 0.0, 0.32), ("Phase", "R_Ability_Loop", 0.0, 0.95)],
+        "segs": [("Phase", "Attack__Primary_Attack_C_Fast", 0.0, 0.32, "air"), ("Phase", "R_Ability_Loop", 0.0, 0.95)],
         "warp": None, "strike": ("reach", "RightHand", "LeftHand")},
     "attack_special_2": {
         "theory": "Starfall: reach out with open hands (the tell), clench, haul back to the chest (the detonation)",
-        "segs": [("Phase", "RMB_Pull", 0.0, 1.30)],
+        "segs": [("Phase", "RMB_Pull", 0.0, 1.30, "air")],
         "warp": [(0.0, 0.0), (0.317, 0.40), (1.30, 1.38)], "strike": ("back", "RightHand", "LeftHand")},
     "ultimate": {
-        "theory": "Zodiac: one arm to the sky then the other (call), a long held reach, slam both down (crush), rise",
-        "segs": [("Gideon", "Cosmic_Rift", 0.0, 1.88)],
-        "warp": [(0.0, 0.0), (0.27, 0.35), (0.56, 1.55), (1.88, 2.87)], "strike": ("low", "RightHand", "LeftHand")},
+        "theory": "Zodiac: rise higher with both arms thrown to the sky (call), hold the reach, crush both down in mid-air",
+        "segs": [("Fey", "Ability__Ability_R_Intro", 0.0, 1.16), ("Gideon", "Cosmic_Rift", 0.56, 1.88, "air")],
+        "warp": [(0.0, 0.0), (0.6, 0.6), (1.15, 1.5), (2.47, 2.82)], "strike": ("low", "RightHand", "LeftHand")},
     "air": {
         "theory": "Hover: levitating, one knee tucked, arms floating out",
         "segs": [("Muriel", "Travel_Idle", 0.0, 2.68)], "loop": (2.0, 2.68)},
@@ -66,6 +66,10 @@ SUEKO_MOVES = {
         "segs": [("Muriel", "Travel_Fwd", 0.0, 3.0)], "loop": (1.6, 3.0)},
 }
 _glb = {}
+if os.environ.get("SUEKO_TRY"):                          # try a clip on an action: SUEKO_TRY="act=Hero:clip:t0:t1" (review)
+    _a, _c = os.environ["SUEKO_TRY"].split("=", 1)
+    _h, _k, _t0, _t1 = _c.split(":")
+    SUEKO_MOVES[_a] = dict(SUEKO_MOVES[_a], segs=[(_h, _k, float(_t0), float(_t1))], warp=None)
 
 
 def load(rig, hero, clip):
@@ -79,6 +83,43 @@ def load(rig, hero, clip):
     return kr.clip_from_glb(rig, j, b, an)[1]
 
 
+HOVER = ("Muriel", "Travel_Idle")                       # the levitating lower body every grounded cast is put on
+
+
+def _legs(rig):
+    """joints from the hips down (hips + both legs): the hover clip's; everything else = the cast's."""
+    hi = rig.i("Hips")
+    keep = {hi}
+    for root in ("LeftUpLeg", "RightUpLeg"):
+        st = [rig.i(root)]
+        while st:
+            n = st.pop()
+            keep.add(n)
+            st += [c for c, p_ in rig.parent.items() if p_ == n]
+    return keep
+
+
+def airborne(rig, poses, phase=0.0):
+    """Sueko fights from the sky (Doodo 2026-12-12): a grounded cast is played on the hover's lower body. Hips + legs =
+    Muriel's levitation (looped), the torso keeps the cast's WORLD orientation (Spine re-solved under the new hips), so
+    arms still aim where the cast aimed; the cast's hip drop / lean is carried as a small tilt of the hips."""
+    hov = load(rig, *HOVER)
+    hov = hov[:int(2.0 * FPS)]
+    legs = _legs(rig)
+    hi, sp = rig.i("Hips"), rig.i("Spine")
+    out = []
+    for k, (loc, hT) in enumerate(poses):
+        hl, hT2 = hov[(k + int(phase * FPS)) % len(hov)]
+        new = dict(loc)
+        for n in legs:
+            new[n] = hl.get(n, rig.R[n])
+        Wc, _ = gb.world_of(rig, (loc, hT))
+        Wn, _ = gb.world_of(rig, (new, hT2))
+        new[sp] = Wn[hi].T @ Wc[hi] @ loc.get(sp, rig.R[sp])
+        out.append((new, hT2.copy()))
+    return out
+
+
 def origin(rig, poses):
     """moved so the first frame's hips stand over the origin (the pack's own +Z = toward the target, kept)."""
     hp = gb.world_of(rig, poses[0])[1][rig.i("Hips")]
@@ -88,8 +129,11 @@ def origin(rig, poses):
 def stitch(rig, segs):
     out = None
     xf = int(round(XFADE * FPS))
-    for hero, clip, t0, t1 in segs:
+    for seg in segs:
+        hero, clip, t0, t1 = seg[:4]
         poses = load(rig, hero, clip)
+        if len(seg) > 4 and seg[4] == "air":
+            poses = airborne(rig, poses)
         f0, f1 = int(round(t0 * FPS)), min(len(poses) - 1, int(round(t1 * FPS)))
         if out is None:
             out = origin(rig, poses[f0:f1 + 1])
@@ -190,7 +234,9 @@ def build(dry=False, only=None, preview=None):
         must = []
         rep = {"len": round(times[-1], 2)}
         if m.get("strike"):
-            f, v = strike(rig, poses, m["strike"])
+            w0, w1 = (int(x * FPS) for x in m.get("strike_win", (0, len(poses) / FPS)))
+            f, v = strike(rig, poses[w0:w1 + 1], m["strike"])
+            f += w0
             must.append(f)
             rep["strike_s"] = round(f / FPS, 3)
             rep["strike_frac"] = round(f / max(1, len(poses) - 1), 3)

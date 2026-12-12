@@ -12,16 +12,16 @@
   "keys": 14
  },
  "attack_normal_3": {
-  "len": 0.97,
-  "strike_s": 0.35,
-  "strike_frac": 0.362,
-  "keys": 25
+  "len": 1.43,
+  "strike_s": 0.617,
+  "strike_frac": 0.43,
+  "keys": 33
  },
  "attack_special": {
   "len": 1.05,
   "strike_s": 0.367,
   "strike_frac": 0.349,
-  "keys": 17
+  "keys": 18
  },
  "attack_special_2": {
   "len": 1.38,
@@ -30,10 +30,10 @@
   "keys": 29
  },
  "ultimate": {
-  "len": 2.87,
-  "strike_s": 1.783,
-  "strike_frac": 0.622,
-  "keys": 34
+  "len": 2.82,
+  "strike_s": 1.733,
+  "strike_frac": 0.615,
+  "keys": 41
  },
  "air": {
   "len": 2.67,

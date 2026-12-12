@@ -37,7 +37,7 @@
   },
   "ultimate": {
    "frame_ms": 16.686,
-   "frames": 172
+   "frames": 169
   },
   "attack_special_2": {
    "frame_ms": 16.627,
@@ -60,8 +60,8 @@
    "frames": 29
   },
   "attack_normal_3": {
-   "frame_ms": 16.724,
-   "frames": 58
+   "frame_ms": 16.628,
+   "frames": 86
   }
  },
  "palette_lut": {
@@ -9046,7 +9046,7 @@
    "label": "Star Lance",
    "icon": "beam",
    "uninterruptible_ms": 527,
-   "description": "Swing the casting arm back, then brace with both hands forward (he lifts off the ground) and channel a held beam that leaves a long STARLINE. Fire it from the sky for a slanted line.",
+   "description": "Swing the casting arm back, then brace with both hands forward in the air and channel a held beam that leaves a long STARLINE. Fire it from the sky for a slanted line.",
    "starline3d": {
     "draw": true
    }
@@ -9156,10 +9156,10 @@
    "attack_gap_ms": 350,
    "label": "Zodiac",
    "icon": "nova",
-   "uninterruptible_ms": 1843,
-   "description": "Calls three stars down round the target: a triangle of starlines (crossing at its corners) while he reaches for the sky, then slams them all down (1.8 s). Get out of the triangle, or dash through one side to break the cage.",
+   "uninterruptible_ms": 1793,
+   "description": "Calls three stars down round the target: a triangle of starlines (crossing at its corners) while he rises and reaches for the sky, then crushes them all down in mid-air. Get out of the triangle, or dash through one side to break the cage.",
    "starline3d": {
-    "ignite_ms": 1783,
+    "ignite_ms": 1733,
     "zodiac": {
      "at_ms": 450,
      "side_m": 7.5,
@@ -9624,7 +9624,7 @@
    "chain_cancel_pct": 62,
    "label": "Star Needle II",
    "icon": "beam",
-   "description": "Left palm needle. Chains into Star Javelin."
+   "description": "Left palm needle. Chains into Star Comet."
   },
   "attack_normal_3": {
    "logic": "any",
@@ -9713,10 +9713,10 @@
    },
    "attack_gap_ms": 50,
    "chain_cancel_pct": 72,
-   "label": "Star Javelin",
+   "label": "Star Comet",
    "icon": "beam",
-   "description": "A deep lunge and an overhand hurl: a thick, fast bolt that leaves a STARLINE hanging in the air along its path (6.5 s).",
-   "uninterruptible_ms": 470,
+   "description": "An airborne spinning surge, the arm whipped round and flung: a thick, fast comet that leaves a STARLINE hanging in the air along its path (6.5 s).",
+   "uninterruptible_ms": 737,
    "starline3d": {
     "draw": true
    }
@@ -11960,10 +11960,10 @@
   },
   {
    "prim": "beam",
-   "name": "Star javelin",
+   "name": "Star comet",
    "tag": "starbeam",
    "anchor": "haR",
-   "start_frame": 21,
+   "start_frame": 37,
    "life_ticks": 22,
    "blend": "additive",
    "battle": {
@@ -12444,7 +12444,7 @@
    "tag": "starglow",
    "anchor": "haR",
    "start_frame": 18,
-   "end_frame": 95,
+   "end_frame": 92,
    "motion": {
     "kind": "attached",
     "aim": "target",
@@ -13544,7 +13544,8 @@
   ]
  },
  "flight": {
-  "enabled": true
+  "enabled": true,
+  "hover_m": 1.6
  },
  "starlines3d": {
   "enabled": true,
@@ -13578,5 +13579,5 @@
   "idle",
   "run"
  ],
- "note": "Sueko V3 kit (2026-12-12): written by v3/tools/sueko/make_kit.py (flight, Star Needle / Star Javelin / Star Lance / Starfall / Zodiac, Starlines = starlines3d + action_settings[a].starline3d, v3/js/starline3d.js). Edit there, then rerun."
+ "note": "Sueko V3 kit (2026-12-12): written by v3/tools/sueko/make_kit.py (flight, Star Needle / Star Comet / Star Lance / Starfall / Zodiac, Starlines = starlines3d + action_settings[a].starline3d, v3/js/starline3d.js). Edit there, then rerun."
 }
