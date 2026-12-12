@@ -1379,7 +1379,7 @@ const HOPF = [
 ];
 const MOVE = [
   {l: 'Moves the body', p: 'enabled', t: 'chk', s: true},
-  {l: 'Measured from', p: 'frame', t: 'sel', o: [['target', 'the target (homes in: spots round it)'], ['self', 'itself (free movement: steps, no homing)']], s: true, show: v => v.enabled,
+  {l: 'Measured from', p: 'frame', t: 'sel', o: [['target', 'the target (homes in: spots round it)'], ['self', 'itself (free movement: steps; a Strike step homes in)']], s: true, show: v => v.enabled,
     h: 'Itself: every spot is an offset from the fighter along a forward locked when the action starts (toward the target then, or its facing with no target); the target moving afterwards changes nothing. Build the move from steps below, or start from a preset'},
   {l: 'Start', t: 'h', show: v => v.enabled},
   {l: 'Begins', p: 'start_mode', t: 'sel', o: [['stay', 'where it stands'], ['blink', 'blinks to the start spot'], ['dash', 'dashes to the start spot'], ['blade', 'blinks onto one of its hop blades']], s: true, show: v => v.enabled,
@@ -1405,6 +1405,8 @@ const MOVE = [
   {l: 'Zigs', p: 'zigs', t: 'num', step: 1, min: 1, show: v => v.enabled && v.frame !== 'self' && v.path === 'zigzag'},
   {l: 'Side', p: 'side', t: 'sel', o: ['left', 'right', 'random'], show: v => v.enabled, h: 'Mirrors the move. Free movement: + sideways / + orbit degrees go toward this side'},
   {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none'},
+  {l: 'Follows the target (%)', p: 'track_pct', t: 'rng', min: 0, max: 100, step: 5, show: v => v.enabled && v.frame !== 'self',
+    h: 'Game: how much of the target\'s movement since the action began the move follows, blended in along the path (none at a "where it stands" start, all of it at the end spot), so a target that stepped away or was knocked back by the first hit is still struck. 0 = the spots stay where the target stood at the start (the old behaviour). The preview dummy never moves, so it looks the same here'},
   {l: 'Faces', p: 'face', t: 'sel', o: v => [['target', 'the target'], ['travel', 'where it travels']].concat(v.frame === 'self' ? [['forward', 'the start forward (locked)']] : []), show: v => v.enabled},
   /* Boundary (Daniel 2026-12-05): where the body may not be during the action; outside = snaps to the closest allowed spot */
   {l: 'Boundary', t: 'h', show: v => v.enabled},
@@ -1431,8 +1433,10 @@ const MOVE = [
 ];
 /* ---- free movement steps (move3d.frame 'self', Daniel 2026-12-01) ---- */
 const STEP_SPEC = [
-  {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)'], ['rotate', 'rotate (turns / flips / rolls the body)']], s: true},
-  {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
+  {l: 'Does', p: 'kind', t: 'sel', o: [['dash', 'dash (moves by the offsets)'], ['jump', 'jump (rises, slows at the top)'], ['fall', 'fall (drops to the ground)'], ['orbit', 'orbit (turns round a pivot)'], ['blink', 'blink (vanishes, reappears at the offset)'], ['wait', 'wait (stands / hovers)'], ['rotate', 'rotate (turns / flips / rolls the body)'], ['strike', 'strike (dashes onto the target, follows it)']], s: true},
+  {l: 'Stops short (m)', p: 'fwd', t: 'rng', min: -8, max: 15, step: 0.1, show: v => v.kind === 'strike', h: 'Strike: ends this far short of the target along the way it comes in (- = past it). It follows the target live in the game, and every step after it goes on from where it struck'},
+  {l: 'Over its feet (m)', p: 'up', t: 'rng', min: -8, max: 15, step: 0.1, show: v => v.kind === 'strike', h: 'Strike: height of its feet over the target\'s feet when it arrives (e.g. 0.6 = a slash in the air at body height)'},
+  {l: 'Forward (m)', p: 'fwd', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && v.kind !== 'strike' && !(v.kind === 'rotate' && v.alongside), h: '- = backward. Fall / jump: drift while it drops / rises. Type any value'},
   {l: 'Sideways (m)', p: 'side', t: 'rng', min: -15, max: 15, step: 0.1, show: v => v.kind !== 'wait' && v.kind !== 'orbit' && !(v.kind === 'rotate' && v.alongside), h: '+ = toward Side'},
   {l: 'Runs alongside', p: 'alongside', t: 'chk', s: true, show: v => v.kind === 'rotate', h: 'On: turns ON TOP of the other steps from its Starts at time (-1 = when the step before ends): a dash / jump keeps going and the body turns during it, nothing is cut or waits. Off: a step in the chain like the others (moves by its own offsets while it turns)'},
   {l: 'Pivot', p: 'rot_pivot', t: 'sel', s: true, o: [['centre', 'its own centre (spins on its own axis)'], ['feet', 'its feet (tips over at the feet)']], show: v => v.kind === 'rotate',
@@ -1453,8 +1457,8 @@ const STEP_SPEC = [
   {l: 'Delay before (ms)', p: 'delay_ms', t: 'num', step: 10, min: 0, h: 'Pause before this step (every repeat waits it again)'},
   {l: 'Repeat', p: 'repeat', t: 'num', step: 1, min: 1, s: true, h: 'Runs this step this many times in a row (e.g. 3 dashes)'},
   {l: 'Alternate side', p: 'alt_side', t: 'chk', show: v => +v.repeat > 1, h: 'Every other repeat goes to the other side (zigzag)'},
-  {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => ['blink', 'wait'].indexOf(v.kind) < 0, h: 'Default: jump = out (slows at the top), fall = in (speeds up like gravity), others = inout'},
-  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall', 'rotate'].indexOf(v.kind) >= 0 && !(v.kind === 'rotate' && v.alongside), h: 'Arcs up on the way (a backflip / hop)'},
+  {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => ['blink', 'wait'].indexOf(v.kind) < 0, h: 'Default: jump = out (slows at the top), fall / strike = in (speeds up like gravity), others = inout'},
+  {l: 'Hop height (m)', p: 'arc_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => ['dash', 'jump', 'fall', 'rotate', 'strike'].indexOf(v.kind) >= 0 && !(v.kind === 'rotate' && v.alongside), h: 'Arcs up on the way (a backflip / hop)'},
   {l: 'Directions from', p: 'dir_from', t: 'sel', o: [['forward', 'the start forward'], ['last', 'the way the last step went']], h: 'The way the last step went: chained dashes keep turning off each other'},
   {l: 'Turn after (°)', p: 'turn', t: 'rng', min: -180, max: 180, show: v => v.dir_from === 'last', h: 'Turns the heading after this step (toward Side) for the next "last step" one'},
   {l: 'Angle wobble (°)', p: 'jitter_deg', t: 'rng', min: 0, max: 90, h: 'Random turn of this step each run (seeded per action start: never twice alike)'},
@@ -1517,7 +1521,7 @@ function buildSteps() {
     const card = document.createElement('div'); card.className = 'cond'; const hd = document.createElement('div'); hd.className = 'hd';
     const on = document.createElement('input'); on.type = 'checkbox'; on.checked = raw.enabled !== false; on.title = 'Step on / off'; on.setAttribute('aria-label', 'Step ' + (i + 1) + ' on');
     on.onchange = () => { pushUndo(); mvObj().steps[i].enabled = on.checked; changed(true); };
-    const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
+    const c = FX3D.stepCfg(raw); if (raw.ease === undefined) c.ease = c.kind === 'fall' || c.kind === 'strike' ? 'in' : c.kind === 'jump' ? 'out' : c.ease;   // the planner's kind defaults
     const lab = document.createElement('label'); lab.style.flex = '1';
     const rd = c.kind === 'rotate' ? [['turn', c.yaw_deg], ['flip', c.pitch_deg], ['roll', c.roll_deg]].filter(x => +x[1]).map(x => x[0] + ' ' + x[1] + '°').join(' ') : '';
     lab.textContent = (i + 1) + '. ' + c.kind + (rd ? ' ' + rd : '') + (c.kind === 'rotate' ? (c.alongside ? ' (alongside)' : '') + (c.rot_pivot === 'feet' ? ' about feet' : '') : '') + (+c.repeat > 1 ? ' ×' + c.repeat : '') + ' · ' + (c.kind === 'blink' ? 'hidden ' : '') + c.ms + ' ms' + (+c.start_ms >= 0 ? ' @ ' + c.start_ms + ' ms' : '') + (+c.delay_ms ? ' after ' + c.delay_ms : '');
