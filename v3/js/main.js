@@ -10,6 +10,7 @@ function simTick(){
   const [a,b]=onField();
   // started counters for tempo
   [a,b].forEach(f=>{const n=stats.starts[f.side];f.startedNow=n-(f._ls||0);f._ls=n;});
+  sysTick();   // space3d.js: gravity wells, handover to another planet, space mode on / off
   clashTick();   // clash3d.js: a clash in progress, else melee hits about to meet
   if(training)trainSimTick();   // training.js: you + every dummy
   else{updFighter(a);updFighter(b);clashPin();
@@ -42,7 +43,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
     if(running&&!paused&&!ended){
       let sp=pace*acamSlow()*ppSlowMul();if(slowmo>0){sp*=.35;}   // ppSlowMul: parryphase.js, an enemy attack's slow-mo   // acamSlow: an action camera shot's slow-mo (camera.js)
       if(hitstopMs>0){hitstopMs-=rdt*1000;}else{acc2+=rdt*1000*sp;let n=0;while(acc2>=TICK&&n<4){acc2-=TICK;simTick();n++;if(slowmo>0)slowmo--;ppSlowStep();}if(n>=4)acc2=0;}
-      stepFx(rdt*Math.max(.4,sp));impStep(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));groundSenseAll();planetFrame(rdt*Math.max(.4,sp));camStep(rdt);fxDraw();lockDraw();stgDraw();hud(rdt);
+      stepFx(rdt*Math.max(.4,sp));impStep(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));groundSenseAll();planetFrame(rdt*Math.max(.4,sp));camStep(rdt);sysCamPost(rdt);sysFrame(rdt);fxDraw();lockDraw();stgDraw();hud(rdt);
     }else if(!running){planetFrame(rdt,true);camStep(rdt,true);}
   }catch(err){console.error(err);}
   renderer.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // sightlines.js: hidden fighters as silhouettes

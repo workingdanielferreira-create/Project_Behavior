@@ -30,7 +30,7 @@ const planetHole=(x,z)=>PLANET&&world?world.holeAt(x,z):0;
 function unbendP(q){const B=World3D.BEND;if(!PLANET||!(B.w>0))return q.clone();const R=B.w,cx=q.x-B.x,cy=q.y+R,cz=q.z-B.z,r=Math.hypot(cx,cy,cz)||1e-6;
   const th=Math.acos(Math.max(-1,Math.min(1,cy/r))),h=Math.hypot(cx,cz);
   return h<1e-6?new THREE.Vector3(B.x,r-R,B.z):new THREE.Vector3(B.x+cx/h*th*R,r-R,B.z+cz/h*th*R);}
-function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='function')sightClear();if(world)world.dispose();
+function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='function')sightClear();if(typeof sysTeardown==='function')sysTeardown();if(world)world.dispose();
   world=new World3D.World(scene,WORLD_CFG,seed?{seed}:{});world.setAnchor(ax||0,az||0,true);
   world.onBreak=(it,dir)=>{if(typeof camBreak==='function')camBreak(it);   // a camera hook (the destruction shot is archived: archive/camera_modes_2026-12-06)
     const a=world.flatOf(it.u);let dx=0,dy=0;if(dir){const b=world.flatOf(it.u.clone().addScaledVector(dir,.02).normalize());dx=b.x-a.x;dy=b.z-a.z;}
@@ -38,7 +38,8 @@ function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='funct
   scene.background=new THREE.Color(world.pal.sky[1]);const fr=world.fogRange();
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
-  if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));}   // new ground: walk from here
+  if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));   // new ground: walk from here
+  if(typeof sysBuild==='function')sysBuild();}   // space3d.js: the planet system (the other planets, wells, planet HP)
 let planetFog=null;
 // the spot the globe keeps on top (Daniel 2026-11-24): the midpoint of the two on-field fighters measured the SHORT way
 // round the planet. Single-player camera (Daniel 2026-12-06): the farther apart they are, the more it stays on YOUR
@@ -78,7 +79,7 @@ function planetSight(maxM,fr){if(!PLANET||!world)return [];const f=fr;if(planetS
     const B=bendP(new THREE.Vector3(p.x,0,p.z)),n=B.clone().sub(O).normalize(),e1=new THREE.Vector3().crossVectors(n,Math.abs(n.x)<.9?X:Z).normalize(),e2=new THREE.Vector3().crossVectors(n,e1);
     l.push({it,B,n,e1,e2,s:it.mesh.scale.y||1,fx:p.x,fz:p.z});}
   planetSightC={t:f,w:world,l};return l;}
-function allFighters(){const out=[];sides.forEach(s=>s.team.forEach(f=>{if(f&&f.on&&!f.ko&&!f.phantom)out.push(f);}));return out;}
+function allFighters(){const out=[];sides.forEach(s=>s.team.forEach(f=>{if(f&&f.on&&!f.ko&&!f.phantom&&!(f.sx&&f.sx.space))out.push(f);}));return out;}   // space3d.js: a fighter in space moves itself
 
 /* ---------------- sim side */
 let planetSolids=null;
@@ -96,7 +97,7 @@ let planetWrapped=false;   // camera.js: an on-field fighter was moved round thi
 function planetWrap(){const C=planetCirc(),ax=world.A.x/K+W/2,ay=world.A.z/K+H/2;
   const wrap=o=>{const dx=o.x-ax,dy=o.y-ay,d=Math.hypot(dx,dy);if(d<=C/2)return null;const sx=-dx/d*C,sy=-dy/d*C;o.x+=sx;o.y+=sy;return [sx,sy];};
   const [a,b]=onField();
-  sides.forEach(s=>s.team.forEach(f=>{if(!f||!f.on||f.phantom||f.mv3||f.leap>0)return;const m=wrap(f);if(!m)return;
+  sides.forEach(s=>s.team.forEach(f=>{if(!f||!f.on||f.phantom||f.mv3||f.leap>0||(f.sx&&f.sx.space))return;const m=wrap(f);if(!m)return;
     f.lx+=m[0];f.ly+=m[1];if(f.snap){f.snap.tx+=m[0];f.snap.ty+=m[1];f.snap.sx+=m[0];f.snap.sy+=m[1];}
     if(f===a||f===b)planetWrapped=true;}));
   shots.forEach(s=>wrap(s));}

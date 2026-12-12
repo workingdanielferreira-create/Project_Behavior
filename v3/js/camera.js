@@ -33,7 +33,7 @@ cam.fov=BASE_FOV;cam.updateProjectionMatrix();
 const camReduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CAM_DEG=Math.PI/180,CAM_PMIN=ACTCAM.SOLO.pmin,CAM_PMAX=ACTCAM.SOLO.pmax,CAM_P0=ACTCAM.SOLO.p0;   // pitch limits + rest pitch (rad)
 // orbit state: h = heading the camera looks along the ground (rad, sim / scene x-z angle), p = pitch (+ = looking down)
-const orb={h:null,p:CAM_P0,w:0,inAt:-1e9,fp:new THREE.Vector3(),fv:new THREE.Vector3(),fy:0,fyv:0,init:false,
+const orb={h:null,p:CAM_P0,w:0,lr:0,side:1,inAt:-1e9,fp:new THREE.Vector3(),fv:new THREE.Vector3(),fy:0,fyv:0,init:false,
   lx:0,ly:0,vx:0,vy:0,ko:null,koUntil:0,punch:0,shA:0,shT:0,shP:[rnd(0,TAU),rnd(0,TAU),rnd(0,TAU),rnd(0,TAU)],mx:0,my:0};
 const camAng=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI;
 const camSmooth=u=>u*u*(3-2*u);
@@ -69,7 +69,7 @@ function camRecenter(){camRecenterReq=true;}
 // kind: heavy | launch | ult | ko. The single-player camera only reacts to the K.O. (the look leans toward the fallen).
 function camEvent(kind,f){if(kind==='ko'&&f){orb.ko=f;orb.koUntil=performance.now()/1000+1.6;}}
 function camKnock(){}   // the knockback tracking shot is archived (archive/camera_modes_2026-12-06)
-function trackReset(){orb.init=false;orb.h=null;orb.p=CAM_P0;orb.w=0;orb.ko=null;orb.punch=0;orb.shA=0;orb.mx=orb.my=0;camStick=null;camRecenterReq=false;acamReset();
+function trackReset(){orb.init=false;orb.h=null;orb.p=CAM_P0;orb.w=0;orb.lr=0;orb.side=1;orb.ko=null;orb.punch=0;orb.shA=0;orb.mx=orb.my=0;camStick=null;camRecenterReq=false;acamReset();
   cam.fov=BASE_FOV;cam.updateProjectionMatrix();}
 
 /* ---------------- helpers ---------------- */
@@ -101,6 +101,14 @@ function camStep(rdt,idle){sightFrame++;
     orb.lx=you.x;orb.ly=you.y;}
   if(jumped){orb.vx=orb.vy=0;if(PLANET)planetWrapped=false;}
   if(orb.h==null)orb.h=foe?Math.atan2(foe.y-you.y,foe.x-you.x):you.face||0;
+  // ---- long range (planet system, space3d.js; Doodo 2026-12-12): the opponent on another planet / out in space. The camera stays
+  // anchored over YOUR shoulder (you never leave the frame), turns + tilts so the opponent sits in the frame, pans sideways to the
+  // shoulder that keeps the two of you apart on screen, and widens a little: big you in front, small far opponent = the distance.
+  // dv = where the opponent is drawn, from you (scene = flat space round you: the anchor sits under you at range)
+  let LRw=0,dv=null;
+  if(foe&&typeof sysActive==='function'&&sysActive()){const ds=sysPos(foe).distanceTo(sysPos(you));LRw=camSmooth(clamp((ds-30)/40,0,1));
+    if(LRw>0)dv=bendP(VA(foe.x,foe.y,foe.z,1.1)).sub(bendP(VA(you.x,you.y,you.z,1.1)));}
+  orb.lr+=(LRw-(orb.lr||0))*(1-Math.exp(-rdt/.6));const LR=orb.lr||0;
   // ---- battle weight: an opponent near enough to fight (fades in / out slowly, no lurch)
   const sep=foe?VA(you.x,you.y,you.z,1.2).distanceTo(VA(foe.x,foe.y,foe.z,1.2)):1e9;
   const wT=lock?1:sep<=22?1:sep>=40?0:1-(sep-22)/18;orb.w+=(wT-orb.w)*(1-Math.exp(-rdt/.9));const W=camSmooth(Math.max(0,Math.min(1,orb.w)));
@@ -129,6 +137,9 @@ function camStep(rdt,idle){sightFrame++;
       // tilt toward an opponent high above / far below
       const up=(foe.z-you.z)*K,pT=CAM_P0-Math.max(-.35,Math.min(.45,Math.atan2(up,Math.max(2,hz))*.6));
       orb.p=camTurn(orb.p,pT,40*CAM_DEG*rdt);}
+    else if(dv&&LR>.05){const hz=Math.hypot(dv.x,dv.z),want=Math.atan2(dv.z,dv.x),d=camAng(want-orb.h),ad=Math.abs(d),mx=Math.max(10,settings.camTurnDps)*CAM_DEG*rdt;
+      const need=ad<=18*CAM_DEG?0:d-Math.sign(d)*18*CAM_DEG;if(need)orb.h+=Math.max(-mx,Math.min(mx,need*(1-Math.exp(-4*rdt))));
+      const el=Math.atan2(dv.y,Math.max(1,hz)),pT=clamp(CAM_P0-el*.7,CAM_PMIN,CAM_PMAX);orb.p=camTurn(orb.p,pT,35*CAM_DEG*rdt);}
     else{const sp=Math.hypot(orb.vx,orb.vy);
       if(sp>150){const vh=Math.atan2(orb.vy,orb.vx),d=camAng(vh-orb.h);
         if(Math.abs(d)<120*CAM_DEG){const mx=Math.max(5,settings.camAutoDps)*CAM_DEG*rdt*Math.min(1,sp/600),k=Math.min(1,Math.abs(d)/(45*CAM_DEG));orb.h+=Math.sign(d)*Math.min(Math.abs(d),mx*k);}}
@@ -147,6 +158,14 @@ function camStep(rdt,idle){sightFrame++;
   const ko=orb.ko&&now<orb.koUntil&&orb.ko.on?{at:VA(orb.ko.x,orb.ko.y,orb.ko.z,.6),u:Math.min(1,(orb.koUntil-now)/.5)*.35}:null;
   const fr=ACTCAM.soloFrame({look:new THREE.Vector3(orb.fp.x,orb.fy,orb.fp.z),h:orb.h,p:orb.p,W,sep,foe:foe?VA(foe.x,foe.y,foe.z,1.1):null,ko,floorY:foot.y,set:settings});
   const tgt=fr.p,look=fr.l;
+  if(LR>.01){const dist=fr.p.distanceTo(fr.l),rx=-Math.sin(orb.h),rz=Math.cos(orb.h);
+    // the side the opponent is on (relative to your heading) picks the shoulder; eased so it never snaps across
+    const sideT=dv?(Math.sign(camAng(Math.atan2(dv.z,dv.x)-orb.h))||1):(orb.side||1);orb.side=(orb.side||1)+(sideT-(orb.side||1))*(1-Math.exp(-rdt/.8));
+    const shK=Math.max(0,settings.camShoulderM)*(1-.35*W),ex=(orb.side*(1+1.2*LR)-1)*shK*LR;
+    tgt.x+=rx*ex;tgt.z+=rz*ex;look.x+=rx*ex*.6;look.z+=rz*ex*.6;
+    // the look leans toward the opponent (it enters the frame; the lean stays shorter than the camera's distance, so you stay in)
+    if(dv){const n=dv.clone().normalize(),k=dist*.38*LR;look.addScaledVector(n,k);}
+    fr.fov+=6*LR;}
   // sight lines (sightlines.js): swing / rise / pull in to a clear line past trees, pillars, landmarks
   const placed=sightAdjust(tgt,look,rdt,jumped);
   camPos.copy(placed);camLook.copy(look);cam.position.copy(placed);camLookT.copy(look);

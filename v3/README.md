@@ -84,6 +84,8 @@ Settings and teams are saved between sessions.
 | `renderer.js` | WebGL renderer, scene, toon / ink / additive materials, 2D→3D mapping (`V`, `VA`) |
 | `arena.js` | the flat arena (planet off): floor, sky dome, floating rocks, pillars, rim, stars (`arenaG`) |
 | `planet.js` | the planet in the fight: new world per fight, globe roll (anchor), collisions with pillars / scenery / landmarks, shots blocked, blasts, craters, trenches, gravity numbers `GRAV` |
+| `lod3d.js` | **efficiency layers** (framework): distance layers bubble / near / far / horizon, view layers in / edge / out (frustum, grown frustum, horizon test behind the home planet), size + hysteresis + stagger conditions, `lodRate` (cosmetic sim rate per layer) |
+| `space3d.js` | **the planet system**: three planets (satellite World3Ds placed from system space), gravity wells + handover, space mode (fighters moving in system space), planet leap (V) + AI seek, soft edge, planet HP / cracks / shatter, far-opponent marker, planet HP bars, layer readout |
 | `impactlive.js` | Impact FX in the fight: world events (splat, landing, heavy hit, K.O., FX impact, scenery break, knockback slide) + FX Studio 3D per-action ground impacts |
 | `fx.js` | **FX design**: primitives (slash, ring, dome, sparks, dust, star, crack, streak, moons, blades) |
 | `state.js` | world state, timers (`later`, `ms2t`) |
@@ -1530,6 +1532,54 @@ the game builds.
   Without the flag (an old window) or without the file, the game keeps the settings packed at start and looks again only
   every 15 s.
 - Title screen: the planet seen from orbit.
+
+## The planet system (Doodo 2026-12-12)
+
+Three planets instead of one. Settings: World Studio 3D section **Planet system** (`system` in `characters/world3d.json`;
+on by default, needs the planet on; training keeps one planet). Code: `js/space3d.js` (system) + `js/lod3d.js` (efficiency
+layers).
+
+- **System space (S)**: one fixed frame; planet i = centre `c_i`, radius `R_i` (planet 0 at the origin, the fight starts
+  on its top). The others are placed so they hang `elev_deg` over the start spot's horizon, `gap_m` of open space apart,
+  sized `size_mix_pct` up / down, each its own World3D (`opts.sat`: no sky of its own, never writes the bend, a different
+  ground look).
+- **Home planet** = the planet whose gravity your fighter is in = planet.js `world`: everything that worked on the single
+  planet works on it unchanged (bend, roll, terrain, water, destructibles, every kit move). `chartToSig` / `sigToChart`
+  convert the sim's chart (x, y px + height) to S and back (exact: the bend is spherical coordinates about the home centre).
+  Satellites are placed every frame from S (they turn with the home planet's roll).
+- **Gravity wells + handover**: a point belongs to the planet it is lowest over, `well_margin_m` before another one takes
+  it, at most one handover per 1.5 s. Your well changing = `sysHandover`: everyone is re-charted from S onto the new home,
+  the old home becomes a satellite, shots / kit FX in flight are dropped, the camera eases from its old pose to the new
+  "up" over `handover_ms`.
+- **Space mode** (`sysStep`, replaces walking / altitude / knockback slides in `updFighter` via `sysMove`): on another
+  planet, higher than `space_alt_m`, or on a planet leap, a fighter moves in S: gravity toward its planet
+  (`space_gravity_pct`), flyers fly straight (`space_speed_pct`; yours: WASD + R / F), knockback / launches become S
+  velocity, its planet's ground (with terrain) stops it, dashes / snaps become short straight dashes. Its chart position is
+  written back every tick (camera, hits, shots keep working). An AI fighter on another planet doesn't attack (`sysNoAttack`)
+  and only travels.
+- **Planet leap (V)**: hold, aim with the camera, let go after `leap_charge_ms`: an arc to the planet the camera centre
+  points at, or toward the opponent when you aim at open space ("Seek"). Cooldown `leap_cd_ms`. The AI seeks you the same
+  way once it is farther than `seek_m` (after up to `seek_delay_s`); flyers fly to you. Nobody is ever moved because someone
+  else travelled.
+- **Soft edge**: `edge_m` past the outermost planet, outward speed is damped and `edge_pull` turns you back.
+- **Planet HP** (`planet_hp`): a hit landing on a fighter at the ground passes on `ult_pct` (ultimates) / `counter_pct`
+  (`parry_counter`) / `slam_pct` (heavy hits, spikes) % of its damage; ground splats `splat_dmg`, K.O.s `ko_dmg`. Cracks
+  (crater + scorch + callout) at 66 / 33 %; 0 = **shatter**: chunks fly, everyone in its gravity is thrown into space and
+  falls to the nearest planet, the planet is gone for the match (`last_safe` keeps the last one). HP bars top centre
+  (the home planet marked).
+- **Camera** (camera.js, long range = opponent 30-70 m+ away in S): stays over your shoulder (you never leave the frame),
+  turns (18 deg dead zone) and tilts so the opponent is in the frame, pans to the shoulder that keeps you apart on screen,
+  widens a little (big you in front + small far opponent = the distance). Far opponent marker (`markers`): a ring on the
+  body + name / distance, on the screen edge when off screen.
+- **Efficiency layers** (`lod3d.js`; `bubble_m` / `near_m` / `far_m`): planets: home = full (its scenery horizon culled,
+  `cull_items`), satellite bubble = full, near = scenery over 1.5 m on the half facing the camera (no cover / clouds),
+  far = bare shell (ground + landmarks), horizon = a stand-in sphere; out of view = not drawn and its cosmetic sims frozen
+  (satellites' `update` runs at `lodRate`). Fighters: real body near and in the home well, else a stand-in + marker (also
+  where the bend would stretch it). The bend widens anything high up by (R + h) / R: bodies are narrowed by the same
+  (`sysFighterDraw`). `lod_readout` = a readout of the layers + the system's ms per frame. Measured headless (SwiftShader,
+  same camera): level view 602 -> 265 draw calls, looking up at a planet 4389 -> 2068.
+- Not yet: the leap on the gamepad, kit FX / beams aimed across planets are still drawn through the home bend (they curve),
+  the AI doesn't attack across planets.
 
 ## Ground cleaves (Daniel 2026-12-06)
 
