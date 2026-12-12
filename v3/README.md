@@ -767,6 +767,10 @@ of the effects that touched a target never dealt damage. Fixed in `fx3d.js` / `f
   it can still land. Particles are tested one chunk at a time for this. A dodged FX shows a ghost + ring on the dodger.
 - **No height-gap check for FX:** `damage(..., fx3)` skips the stand-in melee's "too far above / below" test (the
   FX's own 3D contact decides), so an FX fired from a jump lands on a grounded body.
+- **Homing effects** (motion homing, 2026-12-11): sized (`size_pct`) and tilted (`tilt_deg` / pitch / yaw) about their
+  OWN point, not where they spawned. They steer in the lane's own 2D frame, so sized / tilted about the spawn point
+  their whole flight path was shrunk and turned with them and they homed onto a spot beside / above the target
+  (Blademaster's air crescents at 54 % / 54 deg circled 2 m round a point 5 m over the target's head and never hit).
 - **Swept test:** a fast free sprite / glow / technique is also tested at points along this tick's path
   (`Runner.sweep`), so a 150-200 px a tick homing punch can't skip over a body.
 
@@ -776,6 +780,12 @@ dash (`start_ms`) to a spot `start_dist_m` from the target at `start_angle_deg` 
 hit_retreat from `from_frame` to `to_frame` (-1 = the end) to the end spot (`end_dist_m`, `end_angle_deg`,
 `end_height_m`), shaped by `arc_m` / `zigs`, eased by `ease`; `face` target / travel. While it runs, the clip's root
 motion, the lunge, drift and gravity stand aside; afterwards a ground fighter falls back down. Solo + Battle.
+**Follows the target** (`track_pct`, default 100, 2026-12-11): the spots follow the target LIVE. The plan used to aim at
+where the target stood when the action started, so a target that stepped away, or was knocked back by the first hit,
+was missed. Now `track_pct` % of the target's move since the start is added, blended in along the path (none at a
+"where it stands" start spot, all of it at the end spot; a blink / dash start spot is the target's from the first tick;
+hit & retreat goes back to where it started), so the start never jumps and the end lands on the target. 0 = the old
+locked spots. Game only (the Studio dummy never moves).
 Heights have no floor (Daniel 2026-11-29; Studio sliders -8..8 m, any typed value): below 0 = under the baseline.
 A ground fighter left below it stays there (gravity.js `groundAltitude`) until it jumps (rises through the baseline,
 lands on the ground), is hit with stun (back on the ground) or a move / snap lifts it; a flyer flies back up.
@@ -785,7 +795,10 @@ from: itself" in FX Studio 3D. Every spot is an offset from the fighter along a 
 (toward the target then; with no target, its facing, so it also runs without one; the target moving later changes
 nothing). Start: stay / blink / dash to `self_fwd_m` / `self_side_m` / `self_up_m` (e.g. up 6 = starts in the sky). Then
 `steps` run in order from `from_frame` (`fx3d.js selfPlan`): `dash` (moves by fwd / side / up, `arc_m` hop),
-`jump` (rises, eases out), `fall` (drops to the ground, eases in like gravity), `orbit` (`deg` round a pivot at
+`jump` (rises, eases out), `fall` (drops to the ground, eases in like gravity), `strike` (2026-12-11: dashes onto the
+target, stopping `fwd` m short of it along the way it comes in (- = past it), `side` aside, `up` over its feet, `arc_m`
+hop, eases in; it follows the target LIVE and every step after it goes on from where it struck: the one homing step in
+free movement), `orbit` (`deg` round a pivot at
 self / start / target + `pivot_fwd` / `pivot_side`, rising by `up` = spiral), `blink` (vanishes, reappears at the offset;
 game: ghost + ring; `ms` = hidden time), `wait`, `rotate` (Daniel 2026-12-05: turns the whole body by `yaw_deg` (Turn,
 round its up axis, on top of Faces, + toward Side), `pitch_deg` (Flip, + = front flip) and `roll_deg` (Roll / cartwheel,
@@ -815,7 +828,9 @@ where the target stands each tick (`fxlive.js mv3Tgt`; no live target = where it
 dummy, drawn round it with Path view on (cyan = Farthest, orange = Closest, green = axis box). Where the axis ranges and
 Closest cannot both hold, the axis ranges win. **Only at start** (`bound_start`): the limits hold for the first ms only
 (the start spot is snapped into them, e.g. so the fighter never starts inside the target), then the boundary is removed;
-the whole move is shifted by that snap so it carries on with no jump (`FX3D.boundPlan`). **Boundary presets** (Preset row under the Boundary heading, `BOUND_PRESETS` in fxstudio3d.html): Melee spacing (Strike
+the whole move is shifted by that snap so it carries on with no jump (`FX3D.boundPlan`); measured from the target the
+shift fades out along the path (2026-12-11), so the end spot still lands where it is set instead of being carried off
+the target by the snap. **Boundary presets** (Preset row under the Boundary heading, `BOUND_PRESETS` in fxstudio3d.html): Melee spacing (Strike
 range: Closest 0.8 / Farthest 2.5; No pass-through: Closest 0.8), Which side (Stay in front: Z 0 to 30 + Closest 0.6;
 Behind only: Z -4 to -0.5), Height (Ground only: Y 0 to 0; Low hop cap: Y 0 to 1.5; Hover above: Y 2 to 6 + Farthest 6).
 "Use" replaces every boundary setting; "+ add" layers it on (where both set the same limit, the stricter one is kept).

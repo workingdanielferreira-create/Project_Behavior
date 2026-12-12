@@ -113,7 +113,7 @@ const MOVE_PATHS = ['none', 'line', 'leap', 'arc', 'zigzag', 'flank', 'hit_retre
 // Free movement (Daniel 2026-12-01): `frame` 'self' = no homing. Spots are measured from the fighter itself along a
 // forward locked at the action's start (toward the target then, else its facing) and the move is a list of `steps`.
 const MOVE_FRAMES = ['target', 'self'];
-const STEP_KINDS = ['dash', 'jump', 'fall', 'orbit', 'blink', 'wait', 'rotate'];
+const STEP_KINDS = ['dash', 'jump', 'fall', 'orbit', 'blink', 'wait', 'rotate', 'strike'];   // strike = dashes onto the target and follows it live (2026-12-11)
 const STEP_DEFAULTS = {kind: 'dash', fwd: 2, side: 0, up: 0, ms: 200, start_ms: -1, delay_ms: 0, repeat: 1, alt_side: false, ease: 'inout',
   arc_m: 0, deg: 360, yaw_deg: 0, pitch_deg: 0, roll_deg: 0, alongside: false, rot_pivot: 'centre', rot_fwd: 0, rot_side: 0, rot_up: 0, pivot_from: 'self', pivot_fwd: 1.5, pivot_side: 0, pivot_up: 0, turn: 0, jitter_deg: 0, jitter_m: 0, dir_from: 'forward'};
 const STEP_PIVOTS = ['self', 'start', 'target'];   // orbit centre: the fighter's spot when the step begins / the action's start spot / the target
@@ -126,6 +126,12 @@ const MOVE_EASES = ['inout', 'linear', 'in', 'out'];
 const MOVE_DEFAULTS = {enabled: false, start_mode: 'stay', start_dist_m: 2.5, start_angle_deg: 0, start_height_m: 0, start_ms: 120,
   path: 'line', from_frame: 0, to_frame: -1, end_dist_m: 0.9, end_angle_deg: 0, end_height_m: 0, arc_m: 1.5, side: 'left', zigs: 3,
   ease: 'inout', face: 'target', blade_pick: 'newest',
+  // track_pct (2026-12-11, Blademaster air attacks "won't home onto the target"): measured from the target, the move
+  // used to aim at where the target stood when the action STARTED, so a target that moved (or was knocked back by the
+  // first hit) was missed. Now the spots follow the target live: track_pct % of the target's move since the start is
+  // added, blended in along the path (0 at a 'stay' start spot, all of it at the end spot), so the start never jumps
+  // and the end lands on the target. 0 = the old locked spots
+  track_pct: 100,
   frame: 'target', self_fwd_m: 0, self_side_m: 0, self_up_m: 0, steps: [], steps_fit: false, seed_mode: 'random',
   // Boundary (Daniel 2026-12-05): where the body may not be while the action plays, measured from the target's feet as
   // it stands each tick (game: live; studio: the dummy). bound_min_m / bound_max_m = straight-line 3D distance (0 = no
@@ -1258,6 +1264,11 @@ Runner.prototype.boundLat = function (l, inst) {
 // where an instance's card lies: pivot (world), turn, metres per 2D px
 Runner.prototype.xform = function (l, inst, out) {
   const c = inst._c, lay = inst._lay, Us = U * c.size_pct / 100;
+  // a homing effect steers in the lane's own 2D frame (FXK moveInst), so its card is sized / tilted about its OWN point
+  // now (2026-12-11): sized / tilted about where it spawned, its whole flight path was shrunk and turned with it and it
+  // homed onto a spot beside / above the target (Blademaster's air crescents: size 54 %, tilt 54 deg = circled 2 m
+  // round a point 5 m over the target's head, never hit)
+  if (c.pivot !== 'figure' && inst.fx.motion && inst.fx.motion.kind === 'homing') { inst._pv[0] = inst.x; inst._pv[1] = inst.y; }
   const lat = FXK.bodyBound(inst) ? this.boundLat(l, inst) : inst._lat;
   const P = out.P.copy(l.O).addScaledVector(l.X, inst._pv[0] * U).addScaledVector(l.Y, -inst._pv[1] * U).addScaledVector(l.L, lat);
   if (lay === 'ground') P.y = l.groundY + 0.03;
@@ -3311,15 +3322,29 @@ function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
     return out;
   }
   const endP = c.path === 'hit_retreat' ? P0 : E;
-  function at(ms, out) {
+  function at0(ms, out) {
     out = out || new THREE.Vector3();
     if (ms < startEnd) return out.copy(S).lerp(P0, easeU('out', ms / startEnd));
     if (c.path === 'none' || ms <= t0) return out.copy(P0);
     if (ms >= t1) return out.copy(endP);
     return path((ms - t0) / (t1 - t0), out);
   }
+  // path progress 0 (start spot) .. 1 (end spot); hit_retreat goes out and back (1 at the turn, 0 again at the end)
+  function prog(ms) {
+    if (c.path === 'none' || ms <= t0) return 0;
+    if (ms >= t1) return c.path === 'hit_retreat' ? 0 : 1;
+    const u = (ms - t0) / (t1 - t0);
+    return c.path === 'hit_retreat' ? (u < 0.5 ? easeU(c.ease, u * 2) : 1 - easeU(c.ease, (u - 0.5) * 2)) : easeU(c.ease, u);
+  }
+  // track_pct: how much of the target's move since the start the body follows at ms. A start spot round the target
+  // (blink / dash) is the target's from the first tick; a 'stay' / blade start is the fighter's own, so the share grows
+  // along the path and the end spot is the live target's
+  const trk = Math.max(0, num(c.track_pct, 100)) / 100, own = c.start_mode === 'stay' || c.start_mode === 'blade';
+  function follow(ms) { if (ms < startEnd) return own ? 0 : easeU('out', ms / startEnd); return own ? prog(ms) : 1; }
+  const _dT = new THREE.Vector3();
+  function at(ms, out, Tlive) { out = at0(ms, out); if (Tlive && trk > 0) out.addScaledVector(_dT.copy(Tlive).sub(T), trk * follow(ms)); return out; }
   function samples(n) { const pts = []; n = n || 48; for (let i = 0; i <= n; i++) pts.push(at(total * i / n)); return pts; }
-  return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, sgn, blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
+  return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, sgn, prog, track: trk > 0, blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
 }
 
 /* Free movement (frame 'self'): forward F = level from S toward T at the start (locked), else fallbackYaw (radians,
@@ -3399,6 +3424,14 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
       if (st.kind === 'wait') g.B = cur.clone();
       else if (st.kind === 'fall') { g.B = off(cur, f, l, 0, eF, eL); g.B.y = 0; g.ease = raw.ease === undefined ? 'in' : st.ease; }
       else if (st.kind === 'jump') { g.B = off(cur, f, l, raw.up === undefined ? 3 : u, eF, eL); g.ease = raw.ease === undefined ? 'out' : st.ease; }
+      else if (st.kind === 'strike') {   // onto the target: stops fwd short of it along the approach (- = past it), side
+        // aside, up over its feet; follows it live (plan.at's Tlive), so a target that moved is still struck
+        let ax = T.x - cur.x, az = T.z - cur.z, al = Math.hypot(ax, az);
+        if (al < 1e-4) { ax = eF.x; az = eF.z; al = 1; } ax /= al; az /= al;
+        const sx = az * sgn * flip, sz = -ax * sgn * flip;
+        g.B = new THREE.Vector3(T.x - ax * f + sx * num(st.side, 0), T.y + u, T.z - az * f + sz * num(st.side, 0)); g.home = true;
+        if (raw.ease === undefined) g.ease = 'in';
+      }
       else if (st.kind === 'orbit') {
         const pb = st.pivot_from === 'start' ? S : st.pivot_from === 'target' ? T : cur;
         g.C = off(pb, num(st.pivot_fwd, 0), num(st.pivot_side, 0) * flip, 0, eF, eL); g.C.y = cur.y;
@@ -3442,7 +3475,12 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   // rotate events: progress (eased, held after the end / cut), live ones in start order
   const RV = rots.filter(e => !e.dead).sort((a, b) => a.t0 - b.t0);
   const evU = (e, ms) => ms < e.t0 ? -1 : easeU(e.ease, (Math.min(ms, e.tc === undefined ? e.t1 : e.tc) - e.t0) / Math.max(1e-6, e.t1 - e.t0));
-  const at = baseAt;   // turning never moves the body
+  // strike steps follow the target live: the target's move since the start is added in along a strike (eased like it)
+  // and kept for every step after it (they go on from where it struck)
+  const homes = segs.filter(g => g.home), _dT = new THREE.Vector3();
+  function homeW(ms) { let w = 0; for (const g of homes) { if (ms < g.t0) break; const te = g.tc === undefined ? g.t1 : g.tc;
+      w = ms >= te ? 1 : Math.max(w, easeU(g.ease, (ms - g.t0) / Math.max(1e-6, g.t1 - g.t0))); } return w; }
+  const at = homes.length ? function (ms, out, Tlive) { out = baseAt(ms, out); if (Tlive) { const w = homeW(ms); if (w > 0) out.addScaledVector(_dT.copy(Tlive).sub(T), w); } return out; } : baseAt;   // turning never moves the body
   function rotAt(ms, out) {   // the body's turn at ms (held after each step, kept to the action's end)
     out = out || {}; out.yaw = out.pitch = out.roll = out.byaw = out.bpitch = out.broll = 0; let lp = null;
     for (let i = 0; i < RV.length; i++) { const e = RV[i], u = evU(e, ms); if (u < 0) break;
@@ -3453,7 +3491,7 @@ function selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   }
   const E = at(Math.max(total, stepsEnd) + 1);
   function samples(n) { const pts = []; n = n || 48; const end = Math.max(total, stepsEnd); for (let i = 0; i <= n; i++) pts.push(at(end * i / n)); return pts; }
-  return {at, rot: RV.length ? rotAt : null, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, sgn, self: true,
+  return {at, rot: RV.length ? rotAt : null, total, face: c.face, P0, E, S, T, F, startEnd, t0: at0, t1: stepsEnd, stepsEnd, blinks, samples, cfg: c, sgn, self: true, track: homes.length > 0,
     fwdYaw: Math.atan2(F.z, F.x), blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
 }
 function orbitAt(g, v, out) {
@@ -3503,14 +3541,16 @@ function boundPlan(P, fallbackYaw) {
   if (!P || !boundOn(P.cfg)) return P;
   const c = P.cfg, Fr = boundFrame(P, fallbackYaw), raw = P.at;
   if (c.bound_start) {   // Only at start: snap the first ms into bounds, then no boundary; the rest rides the same offset
-    const r0 = raw(0, new THREE.Vector3()), d = boundClamp(c, Fr, r0, P.T, new THREE.Vector3()).sub(r0);
-    P.at = function (ms, out) { return raw(ms, out).add(d); };
+    // (measured from the target: the offset fades out along the path, 2026-12-11, so the end spot still lands where
+    // it is set instead of being carried off the target by the snap)
+    const r0 = raw(0, new THREE.Vector3()), d = boundClamp(c, Fr, r0, P.T, new THREE.Vector3()).sub(r0), pg = !P.self && P.prog;
+    P.at = function (ms, out, Tlive) { return raw(ms, out, Tlive).addScaledVector(d, pg ? 1 - pg(ms) : 1); };
     P.samples = function (n) { const pts = []; n = n || 48; const end = Math.max(P.total, P.stepsEnd || 0); for (let i = 0; i <= n; i++) pts.push(P.at(end * i / n)); return pts; };
     P.P0 = P.P0.clone().add(d); P.E = P.E.clone().add(d);
     P.bound = {X: Fr.X, Z: Fr.Z, start: true, clamp: (p, T, out) => boundClamp(c, Fr, p, T || P.T, out)};
     return P;
   }
-  P.at = function (ms, out, Tlive) { out = raw(ms, out); return boundClamp(c, Fr, out, Tlive || P.T, out); };
+  P.at = function (ms, out, Tlive) { out = raw(ms, out, Tlive); return boundClamp(c, Fr, out, Tlive || P.T, out); };
   P.samples = function (n) { const pts = []; n = n || 48; const end = Math.max(P.total, P.stepsEnd || 0); for (let i = 0; i <= n; i++) pts.push(P.at(end * i / n)); return pts; };
   P.P0 = boundClamp(c, Fr, P.P0, P.T); P.E = boundClamp(c, Fr, P.E, P.T);
   P.bound = {X: Fr.X, Z: Fr.Z, clamp: (p, T, out) => boundClamp(c, Fr, p, T || P.T, out)};

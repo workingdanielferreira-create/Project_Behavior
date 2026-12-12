@@ -1798,3 +1798,29 @@ Puck, Pewpew (mostly blue / gold: most hits are first seen under 350 ms ahead, s
 parries fire; no page errors.
 Known: the ring (like the old glint) needs hit timing from `hittime.js`; an action with no FX hit plan and nothing
 learned yet (e.g. Ronin's `x:attack_normal_basic_2`) shows no ring until its hits have landed once.
+
+## Blademaster air attacks: homing fixed + retuned (2026-12-11)
+- Daniel: "review blademaster's air attacks. I just cannot get it to look good and home onto the target properly".
+- Why they missed (measured headless, Training dummy): (1) move3d measured from the target planned the whole path from
+  where the target stood when the action STARTED (`movePlan` locked T): a target that moved or was knocked back was
+  missed; free movement (frame self) never homes by design, so neither mode could follow a target. (2) Boundary "Only
+  at start" shifted the WHOLE move by its start snap, end spot included (N4's bound_z snapped him 2 m and carried the
+  slam off target). (3) N3's homing crescents (size 54 %, tilt 54 deg) were sized / tilted about their spawn point, so
+  their 2D homing path was shrunk and turned: they circled 2 m round a point 5 m above the target, 0 hits. (4) N1 was
+  stretched to 2 s (clip 0.75 s): the move ended at frame 6, then 1.7 s standing on the ground, so the air chain broke.
+  (5) N4's swing slash read the right weapon, which never moves in that clip (the left one does): no slash, no hits.
+- Engine: move3d `track_pct` (default 100; 0 = old), strike step (free movement's homing step), boundary start snap
+  fades along a target move, homing FX sized / tilted about their own point (fx3d.js xform), Studio rows. README updated.
+  Also affects Puck's attack_normal .. _4 (target-frame moves): they now follow the target too.
+- Data (blademaster.fxkit.json, `move3d` / timing / crescent frames / impact3d only): N1 0.75 s, arc swoop onto the
+  target by frame 3, stays 0.5 m up; N2 strike to 1.3 m short at body height, holds for the big cut (24-27), dashes
+  past (cross-up); N3 backs off to 6 m / 2.5 m up while 4 crescents fire on the clip's swings (15 / 22 / 37 / 43 instead
+  of 16 / 37 / 55 / 83, two were in the static hold); N4 strike in for the flurry (frame ~49), wait, jump 3 m, strike dive
+  onto the target for the slam (frame ~107), swing hand both, shock ring + dust blast at the landing; uninterruptible
+  shortened past each clip's dead hold (N1 420, N3 820, N4 1950 ms).
+- Checked headless (hitstop drained each tick, else the mixer freezes in a probe): chain N1 > N2 > N3 > N4 from 5 m up at
+  2.4 / 5 / 8 m: every attack lands (N1 2-3, N2 1, N3 4/4 crescents, N4 2-3 hits); target strafing 4.8 m/s: N1 ends
+  0.7 m from it tracked vs 2.6 m locked. Watch fight 60 s and FX Studio 3D load: 0 page errors. Not checked: Windows,
+  how it looks (no GIF made).
+- Picked by me (Daniel did not set these): every number above, N1 back to 0.75 s, N2 / N4 switched to free movement with
+  strike steps (his old steps replaced), N3's 9.1 m always-on boundary removed.
