@@ -276,7 +276,7 @@ const Menu=(function(){
       num('ppGoodMs','Good band',50,800,10,' ms','The hit lands this soon after your press = good (damage cut, no knockback). Later = a whiff.')+
       num('ppWhiffMs','Whiff recovery',0,1000,10,' ms','After a whiffed parry you cannot parry again for this long.')+
       num('ppCounterWinMs','Counter window',100,2000,50,' ms','After a perfect parry of a K / L (or ultimate) weapon hit, press J within this long for your counter (parry_counter, else your next normal attack).')+
-      row('Ring',tog('ppRingOn'),'A ring closes onto your fighter as the next hit comes in and touches it at contact: white = early, blue = good band, gold = perfect band. Replaces the weapon glint (its sound stays).')+
+      row('Ring',tog('ppRingOn'),'A ring closes onto the attacking opponent as its next hit comes in and touches it at contact: white = early, blue = good band, gold = perfect band. Replaces the weapon glint (its sound stays).')+
       row('Ring on everyone',tog('ppRingAll'),'Show the ring on the computer fighters too.')+
       num('ppRingLeadMs','Ring lead time',200,1500,50,' ms','How long before a hit the ring appears.')+
       num('ppBlockPct','Block / good cut',0,100,5,'%','Damage a block or a good parry takes off (no knockback).')+
