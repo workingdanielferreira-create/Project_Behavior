@@ -103,6 +103,7 @@ input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var
 .list .it.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
 .list .it.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
 .list .it .m { font-family: var(--mono); font-size: 11px; opacity: .75; margin-left: auto; white-space: nowrap; }
+.list .it .m.own { margin-left: 0; color: #ffcf5a; opacity: 1; }
 .list .it input { margin: 0; }
 /* preset picker (3D presets only, collapsible families) */
 .ppanel { margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow: auto; }
@@ -205,6 +206,12 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <p class="note">Forms on top of the base, stepped up one at a time: the AI by the <b>transform</b> action's conditions (transform_2, transform_3 … for Form 2, 3 … when the character has them, else transform), you with <b>G</b>. A form lasting 0 ms stays; otherwise it drops back one form when it runs out. In a form the body plays <code>clip@N</code> clips where they exist (e.g. idle@1, made in Rig Forge 3D).</p>
       <div id="tfList"></div>
       <div class="btns"><button id="tfAdd" type="button">+ Add form</button><button id="tfDel" type="button">Remove last form</button></div>
+    </section>
+
+    <section id="secFset"><h2>Editing moveset <small id="fsOut"></small></h2>
+      <div class="row"><label for="fsSel" title="Which form's moveset the Actions, Conditions, FX and every other action panel below edit. Base = the character untransformed">Moveset of</label><select id="fsSel"></select></div>
+      <p class="note" id="fsNote">Add a form under Transformations to give it its own moveset.</p>
+      <div class="btns"><button id="fsReset" type="button" title="Throw away this form's own version of the selected action: it plays the version it inherits again">Reset action to inherited</button></div>
     </section>
 
     <section id="secActs"><h2>Actions <small id="actOut"></small></h2>
@@ -372,6 +379,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/cleave3d.js"></script>   <!-- ground cleaves (fx3d.js cv_*) -->
 <script src="../js/fx3d.js"></script>
 <script src="../js/impact3d.js"></script>   <!-- Impact FX: the 10 anime ground impacts ("Ground impact FX" section; the game plays them via js/impactlive.js) -->
+<script src="../js/formsets.js"></script>   <!-- per-transformation movesets (form_sets): the "Editing moveset" picker -->
 <script src="../js/conds3d.js"></script>
 <script src="../js/moveicons.js"></script>   <!-- move icons (the game's character select): Icon picker -->
 <script src="../js/movedesc.js"></script>    <!-- move descriptions (the game's character select): Description placeholder -->   <!-- action trigger conditions (shared with the game's realkits.js) -->
@@ -470,7 +478,8 @@ async function makeBody(ownGltf, col, melee, weapons) {
   return {root, model, clips, mixer, mat, h, cur: '', act: null,
     bone: n => { if (!(n in bones)) bones[n] = model.getObjectByName(n) || null; return bones[n]; }};
 }
-function clipName(B, name) { { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }
+function clipName(B, name) { if (S.form && B === S.fighter && B.clips[name + '@' + S.form]) return name + '@' + S.form;   // the form's own clip (game: glbody.js glbFormClip)
+  { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }
   { const vc = COND3D.varClips(name); if (vc) { const own = vc.find(x => B.clips[x]); if (own) return own; name = vc[vc.length - 1]; } }   // hold + air / dash actions: as glbody.js glbClip
   let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_?\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
 // pose a body: clip of `name` at `ms` into an action of length `dur` (0 = natural speed, looped)
@@ -562,7 +571,7 @@ async function openChar(i) {
     clearScene();
     const fromClip = clipOnlyActs(F, own);   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
     S.base = JSON.parse(fxText);   // the file as opened: PBSafe's merge base (js/fxsafe.js)
-    S.F = F; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip;
+    S.F = F; S.form = 0; S.FF = null; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip;
     const pal = (CH && CH.palette) || {}, melee = !(CH && CH.predicates && CH.predicates.uses_melee === false);
     const meta = own && own.scene.userData && own.scene.userData.pb_body || {}, rig = own && own.scene.userData && own.scene.userData.pb_rig3d || {};
     S.anchors3d = rig.anchors || null;
@@ -587,26 +596,62 @@ function clearScene() {
 }
 
 /* ---------------------------------------------------------------- save / undo */
-function snapshot() { return JSON.stringify(S.F); }
+/* per-transformation movesets (js/formsets.js, Doodo 2026-12-12): S.form = the form being edited (0 = base). In a form,
+   S.F is that form's VIEW (the file as the form plays it) and S.FF the file itself; fileF() folds the view back in
+   (actions that now differ from what the form inherits become its own, the rest stay inherited). Undo / save always
+   hold the whole file. */
+function fileF() { if (!S.F) return S.F; if (!S.form) return S.F; FORMSETS.fold(S.FF, S.F, S.form); return S.FF; }
+function setForm(n) { if (!S.F) return; const F = fileF(); n = Math.max(0, Math.min(n | 0, FORMSETS.nForms(F)));
+  const cur = curFx(), id = cur && cur.id; S.form = n; S.FF = n ? F : null; S.F = n ? FORMSETS.view(F, n) : F;
+  S.sel = (S.F.effects || []).findIndex(e => id && e.id === id); if (S.sel < 0) { const l = fxOf(S.act); S.sel = l.length ? l[0][1] : -1; }
+  if (S.runner) S.runner.reload(previewF(S.F)); if (S.fighter) S.fighter.cur = null; S.simK = -1; S.plan = null; S.tailMs = null; buildActs(); buildFxList(); buildForms(); syncUndo();
+  status(n ? 'Editing ' + fsName(n) + '\'s moveset: an action you change here becomes its own; the others play what it inherits.' : 'Editing the base moveset.'); }
+function fsName(n) { const L = tfList(); return n ? ((L[n - 1] && L[n - 1].name) || 'Form ' + n) : 'Base'; }
+function buildFset() {
+  const L = tfList(), sel = $('fsSel'); if (S.F && S.form > L.length) { setForm(0); return; }
+  sel.innerHTML = ['Base'].concat(L.map((f, i) => 'Form ' + (i + 1) + ' · ' + (f.name || 'Form ' + (i + 1)))).map((t, i) => '<option value="' + i + '">' + esc(t) + '</option>').join('');
+  sel.value = String(S.form || 0); sel.disabled = !S.F || !L.length;
+  const F = S.F ? (S.form ? S.FF : S.F) : null, a = S.act;
+  let note = 'Add a form under Transformations to give it its own moveset.', own = 0;
+  if (F && L.length) {
+    const tag = m => m ? fsName(m) + '\'s own' : 'the base';
+    if (!S.form) note = 'Base moveset. Pick a form above to give its actions their own FX, reach, colour, movement, conditions… Forms inherit every action they leave alone (from the form below, else the base).';
+    else { FORMSETS.fold(S.FF, S.F, S.form); own = FORMSETS.owner(S.FF, a, S.form);
+      note = a ? '<b>' + esc(a) + '</b> in ' + esc(fsName(S.form)) + ': ' + (own === S.form ? 'its own version (changes stay in this form).' : 'inherits ' + tag(own) + ' version; change anything and it becomes this form\'s own.') : ''; }
+    const n = Object.keys((F.form_sets || {})).reduce((t, m) => t + Object.keys(F.form_sets[m] || {}).length, 0);
+    $('fsOut').textContent = (S.form ? fsName(S.form) : 'base') + (n ? ' · ' + n + ' own' : '');
+  } else $('fsOut').textContent = '';
+  $('fsNote').innerHTML = note; $('fsReset').hidden = !S.form; $('fsReset').disabled = !(S.form && own === S.form);
+}
+// after an edit in a form view: fold, then re-mark the form's own actions (without rebuilding the panels being typed in)
+function refreshOwn() { if (!S.form || !S.FF) return; buildFset();
+  $('acts').querySelectorAll('.it').forEach(d => { const o = d.querySelector('.own'); if (o) o.hidden = FORMSETS.owner(S.FF, d.dataset.n, S.form) !== S.form; }); }
+$('fsSel').onchange = function () { setForm(+this.value); };
+$('fsReset').onclick = () => { if (!S.form || !S.act) return; pushUndo(); FORMSETS.reset(S.FF, S.act, S.form); const n = S.form; S.form = 0; S.F = S.FF; S.FF = null; setForm(n); S.dirty = true; syncUndo();
+  status(S.act + ' in ' + fsName(n) + ' now plays the version it inherits.'); };
+function snapshot() { return JSON.stringify(fileF()); }
 function pushUndo() { if (!S.F) return; S.undo.push(snapshot()); if (S.undo.length > 80) S.undo.shift(); S.redo = []; syncUndo(); }
 function beginEdit() { if (!S.editing) { pushUndo(); S.editing = true; } clearTimeout(beginEdit.t); beginEdit.t = setTimeout(() => { S.editing = false; }, 700); }
 function syncUndo() { $('undo').disabled = !S.undo.length; $('redo').disabled = !S.redo.length; $('save').textContent = S.dirty ? 'Save •' : 'Save'; }
 function changed(structural) {
   S.dirty = true; syncUndo(); if (S.runner) S.runner.reload(previewF(S.F)); S.simK = -1; S.plan = null; S.tailMs = null;
-  if (structural) { buildActs(); buildFxList(); buildForms(); } else { buildBars(); syncJson(); updateCounts(); }
+  if (structural) { buildActs(); buildFxList(); buildForms(); } else { buildBars(); syncJson(); updateCounts();
+    if (S.form) { clearTimeout(changed.t); changed.t = setTimeout(refreshOwn, 250); } }   // a form view: refresh the ◆ marks / note
 }
-function restore(js) { const cur = curFx(), id = cur && cur.id; S.F = JSON.parse(js); syncSprint(); $('flight').checked = !!(S.F.flight && S.F.flight.enabled);
+function restore(js) { const cur = curFx(), id = cur && cur.id; S.F = JSON.parse(js);
+  if (S.form) { if (S.form > FORMSETS.nForms(S.F)) { S.form = 0; S.FF = null; } else { S.FF = S.F; S.F = FORMSETS.view(S.FF, S.form); } } syncSprint(); $('flight').checked = !!(S.F.flight && S.F.flight.enabled);
   S.sel = (S.F.effects || []).findIndex(e => id && e.id === id); if (S.sel < 0) { const l = fxOf(S.act); S.sel = l.length ? l[l.length - 1][1] : -1; } S.dirty = true; if (S.runner) S.runner.reload(previewF(S.F)); S.simK = -1; S.plan = null; S.tailMs = null; buildActs(); buildFxList(); buildForms(); syncUndo(); }
 $('undo').onclick = () => { if (!S.undo.length) return; S.redo.push(snapshot()); restore(S.undo.pop()); };
 $('redo').onclick = () => { if (!S.redo.length) return; S.undo.push(snapshot()); restore(S.redo.pop()); };
 async function save() {
   if (!S.F) return;
-  const txt = JSON.stringify(S.F, null, 1) + '\n';
+  const FILE = fileF();   // in a form: the view folded back into the whole file
+  const txt = JSON.stringify(FILE, null, 1) + '\n';
   try {
     if (S.entry && S.entry.h) {
       /* never the whole stale copy (Daniel 2026-12-05): merged with what Rig Forge 3D (or another tab) saved since this
          character was opened; the old file kept in _backups (js/fxsafe.js) */
-      const r = await PBSafe.saveJson(S.entry.h, S.fxFile, S.base, S.F);
+      const r = await PBSafe.saveJson(S.entry.h, S.fxFile, S.base, FILE);
       if (r.outside) {   // bring the other tool's changes in here too, undo / redo steps included (they keep their own edits)
         const re = js => { try { return JSON.stringify(PBSafe.merge3(S.base, JSON.parse(js), r.theirs)); } catch (e) { return js; } };
         S.undo = S.undo.map(re); S.redo = S.redo.map(re); restore(JSON.stringify(r.merged));
@@ -631,7 +676,7 @@ function syncSprint() { const sp = Object.assign({}, SPRINT_DEF, (S.F && S.F.spr
 const TF_MAX = 5, TF_FIELDS = [['name', 'Name', 'text'], ['speed_pct', 'Speed (%)', 100], ['damage_pct', 'Damage (%)', 100], ['taken_pct', 'Damage taken (%)', 100], ['lasts_ms', 'Lasts (ms, 0 = stays)', 0]];
 function tfList() { return (S.F && S.F.transform3d && Array.isArray(S.F.transform3d.forms)) ? S.F.transform3d.forms : []; }
 function tfEdit(fn) { if (!S.F) return; pushUndo(); const T = S.F.transform3d || (S.F.transform3d = {forms: []}); if (!Array.isArray(T.forms)) T.forms = []; fn(T.forms);
-  if (!T.forms.length) delete S.F.transform3d; changed(false); buildTforms(); buildActs(); }
+  if (!T.forms.length) delete S.F.transform3d; changed(false); buildTforms(); buildActs(); buildFset(); }
 function tfAction(i) { const T = (S.F && S.F.timing) || {}; return i > 1 && T['transform_' + i] ? 'transform_' + i : T.transform ? 'transform' : ''; }
 function buildTforms() {
   const L = tfList(), box = $('tfList'); box.innerHTML = '';
@@ -650,7 +695,7 @@ function buildTforms() {
   });
 }
 $('tfAdd').onclick = () => tfEdit(F => { if (F.length < TF_MAX) F.push({name: 'Form ' + (F.length + 1), speed_pct: 120, damage_pct: 120, taken_pct: 100, lasts_ms: 0}); });
-$('tfDel').onclick = () => tfEdit(F => { const n = F.length; F.pop();
+$('tfDel').onclick = () => tfEdit(F => { const n = F.length; F.pop(); if (S.F.form_sets) { delete S.F.form_sets[n]; FORMSETS.prune(S.F); }
   Object.values(S.F.action_settings || {}).forEach(as => { if (Array.isArray(as.in_forms)) { as.in_forms = as.in_forms.filter(x => x < n); if (!as.in_forms.length) delete as.in_forms; } }); });
 // "Usable in" (Actions panel): base + each form
 function syncInForms() {
@@ -701,10 +746,12 @@ function fxOf(a) { return (S.F.effects || []).map((e, i) => [e, i]).filter(p => 
 const CANCEL_ROUTES = [['dash', 0], ['jump', 50], ['skill', 70]];
 function buildActs() {
   const box = $('acts'); box.innerHTML = '';
+  if (S.form && S.FF) FORMSETS.fold(S.FF, S.F, S.form);   // which actions are this form's own (marked ◆)
   actions().forEach(a => { const n = fxOf(a).length, m = aset(a) && aset(a).move3d && aset(a).move3d.enabled;
+    const ownF = S.form && S.FF && FORMSETS.owner(S.FF, a, S.form) === S.form;
     const d = document.createElement('div'); d.className = 'it' + (a === S.act ? ' sel' : ''); d.tabIndex = 0;
     const nw = S.fromClip && S.fromClip.indexOf(a) >= 0;   // added from its clip on open, not saved yet
-    d.innerHTML = '<span>' + esc(a) + (nw ? ' <span class="m" title="Made in Rig Forge 3D without FX timing: timed to its clip length here. Save to keep it.">· new</span>' : '') + '</span><span class="m">' + (m ? '↝ ' : '') + n + ' fx · ' + actDur(a) + ' ms</span>';
+    d.innerHTML = '<span><span class="m own" title="This form\'s own version"' + (ownF ? '' : ' hidden') + '>◆ </span>' + esc(a) + (nw ? ' <span class="m" title="Made in Rig Forge 3D without FX timing: timed to its clip length here. Save to keep it.">· new</span>' : '') + '</span><span class="m">' + (m ? '↝ ' : '') + n + ' fx · ' + actDur(a) + ' ms</span>';
     d.onclick = () => selAction(a); d.onkeydown = e => { if (e.key === 'Enter') selAction(a); };
     d.draggable = true; d.dataset.n = a; d.title = 'Drag to move it in the list (sets the combo order and trigger priority)';
     d.ondragstart = e => { ACT_DRAG = a; d.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', a); } catch (x) {} };
@@ -721,7 +768,7 @@ function buildActs() {
   syncMoveInfo();
   const as = aset(S.act); $('aCool').value = as ? +as.cooldown_ms || 0 : 0; $('aLock').value = as ? +as.uninterruptible_ms || 0 : 0; $('aChain').value = as && as.chain_cancel_pct != null ? +as.chain_cancel_pct : 60; CANCEL_ROUTES.forEach(([r, d]) => { const c = as && as.cancel && as.cancel[r]; $('aCx_' + r).value = c && c.from_pct != null ? +c.from_pct : d; $('aCh_' + r).checked = c && c.on_hit != null ? !!c.on_hit : true; });
   const td = tdOf(S.act); $('aTd').checked = td.enabled; $('aTdMin').value = td.min_m; $('aTdMax').value = td.max_m; $('aTdMin').disabled = $('aTdMax').disabled = !td.enabled; syncTd();
-  buildConds(); syncInForms(); buildHold();
+  buildConds(); syncInForms(); buildHold(); buildFset();
 }
 /* hold behaviour (action_settings[a].hold3d, Daniel 2026-11-28; game: hold.js, COND3D.holdCfg): shown for hold actions only
    (attack_hold, attack_special_hold, attack_special_2_hold, ultimate_hold + _up / _down / _air / _fwd / _bwd / _left / _right) */
@@ -2252,7 +2299,7 @@ function frame(now) {
       S.runner.draw(cam, renderer.domElement.height, {});
       impDraw(); drawPlanes(); drawPath(); drawAnchors(); drawNums();
       if ($('gizmo').value && !tc.dragging) syncGizmo();
-      $('hud').innerHTML = '<b>' + esc(S.name) + '</b> · ' + esc(S.act) + '<br>live FX ' + S.runner.liveCount() + ' · hits on dummy ' + S.hits.length + ' · damage ' + (Math.round(S.dmg * 10) / 10);
+      $('hud').innerHTML = '<b>' + esc(S.name) + '</b>' + (S.form ? ' <b style="color:#ffcf5a">[' + esc(fsName(S.form)) + ']</b>' : '') + ' · ' + esc(S.act) + '<br>live FX ' + S.runner.liveCount() + ' · hits on dummy ' + S.hits.length + ' · damage ' + (Math.round(S.dmg * 10) / 10);
       $('hitOut').textContent = S.hits.length ? S.hits.length + ' hit' + (S.hits.length > 1 ? 's' : '') + ', ' + Math.round(S.dmg * 10) / 10 + ' damage this play (' + [...new Set(S.hits.map(h => h.name))].slice(0, 4).join(', ') + ')' : 'No hit yet this play. Move the dummy or the FX start spot if it should be hit.';
     }
     gndTick();   // ground check strip + readout (Daniel 2026-12-05)

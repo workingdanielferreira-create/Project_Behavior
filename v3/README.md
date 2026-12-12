@@ -1361,6 +1361,23 @@ stays), saved as `transform3d.forms` in the fxkit file (packed by `build_kits.py
   Form N lists / creates them).
 - Replaces the old hard-coded Puck forms (60 % / 30 % HP). No character file has forms yet: add them in the studio.
 
+**Per-transformation movesets (Doodo 2026-12-12, `js/formsets.js`).** Every action can play differently in each form:
+its FX (colour, reach, size, any effect setting, added / removed effects) and every Actions-panel / per-action setting
+(conditions, cooldown, lunge / attack_px, movement, camera shot, impacts, label ...). FX Studio 3D, panel **Editing
+moveset** (under Transformations): **Moveset of** Base / Form 1..N picks which form every action panel below edits.
+- Inheritance: an action a form leaves alone plays what it inherits = the nearest form below that has its own version,
+  else the base. Change anything about an action while editing a form and that WHOLE action (its settings + all its
+  effects) becomes the form's own (marked ◆ in the Actions list); set it back to identical and it inherits again.
+  **Reset action to inherited** throws the form's version away. Base edits still reach every form that inherits.
+- Shared by every form: timing / clips (`clip@N` still picks the form's clip, also in the studio preview), the forms
+  list itself, **Usable in** (`in_forms`), and all character-wide settings (edited in a form, they still go to the file).
+- Data: fxkit `form_sets` = `{"<N>": {<action>: {settings: action_settings[a] without in_forms | null, effects: [...]}}}`
+  (packed by `build_kits.py`). `FORMSETS.view(F, n)` = the fxkit as Form n plays it; the studio edits that view and
+  `FORMSETS.fold` writes it back (undo / save always hold the whole file). Removing a form drops its set.
+- Game: `realkits.js` builds one whole kit per form (`k.formKits[n]`) from `FORMSETS.view`; `forms3d.js formApply`
+  swaps the fighter onto it (`formKit`, keeping its name / colours / HP, so mirror-match alt colours stay) and reloads
+  its FX runner, both ways (stepping up and dropping back).
+
 **Start at = target fix (Daniel 2026-11-26).** FX Studio 3D's "Start at" rides as `3d:<id>`; `anchor2d` checked
 `figure` / `target` before stripping the prefix, so `3d:target` found no bone and fell back to the body centre. Fixed, and
 an effect started on the target now also lies at the target's own side offset (`lane.tgtLat`, followed while attached)
