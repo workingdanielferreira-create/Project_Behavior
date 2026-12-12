@@ -41,6 +41,7 @@ const DEFAULT_SETTINGS={
   // parry & block (parryphase.js, Daniel 2026-12-11): tap = timed parry graded by time to the hit, hold = block, one ring cue
   ppOn:true,ppPerfectMs:150,ppGoodMs:350,ppWhiffMs:300,ppCounterWinMs:600,ppRingOn:true,ppRingAll:false,ppRingLeadMs:600,
   ppMeleeM:10,ppTimedTgtPct:20,ppBlockPct:60,ppCounterStagMs:500,ppMeleeStagMs:350,aiPerfectPct:6,aiGoodPct:8,aiBlockPct:15,
+  ppSlowOn:true,ppSlowMs:320,ppSlowPct:30,ppSlowCdMs:700,ppDeflectStagMs:0,   // Daniel 2026-12-12: slow-mo on an enemy attack, J = deflect only
   // knockback combos + lock-on (combo.js, Daniel 2026-11-26)
   comboOn:true,               // a fighter still stunned by a hit can be hit again: each hit redirects its flight
   comboChase:false,           // auto chase: a melee attacker snaps after the fighter it knocked back (off = snap yourself)

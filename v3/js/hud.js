@@ -52,7 +52,7 @@ function hud(rdt){const [a,b]=onField();
     el.style.left=((p.x+1)/2*r.width)+'px';el.style.top=((1-p.y)/2*r.height)+'px';const it=parryWindow(g)?'parry':g.act&&g.act.kind==='react'?g.act.name:g.stun>0?'stunned':(g.side===0&&level==='handson')?'—':g.dummy&&g.dummy.beh!=='fight'?('D'+g.dummy.n+' · '+g.dummy.beh+(g===b?' · target':'')):g.k.rhythm===false?(g.formChannel>=0?'transform':'style: '+(g.hp/g.max<=.3?'keep away':Math.hypot(g.x-enemyOf(g).x,g.y-enemyOf(g).y)>=500?'orbit':'kite')):g.tp.intent;
     el.textContent=it+(g.z>60?'  ↑'+Math.round(g.z/BODY*1.8)+'m':'');el.style.color=it==='punish'?'#ffc857':it==='pressure'||it==='engage'?'#ff8a9a':it==='stunned'?'#9aa1bd':it==='parry'||it==='block'?'#ffffff':'#8fd3ff';});
   if(coT>0){coT-=rdt;if(coT<=0)co.classList.remove('on');}
-  $('vig').classList.toggle('on',slowmo>0||burst());
+  $('vig').classList.toggle('on',slowmo>0||PP_SLOW>0||burst());
   feelPanel();}
 /* feel panel: rolling 20 s window vs 2D duel ranges */
 let feelT=0;

@@ -1863,3 +1863,22 @@ learned yet (e.g. Ronin's `x:attack_normal_basic_2`) shows no ring until its hit
   flyer settles at; Sueko 1.6 m (90 s AI fights: median height 4-44 m, 10th percentile 2.3-3.7 m; it can still touch down
   briefly after a knockdown).
 
+## Parry: slow-mo on attacks, J = deflect, K / L = counter (Doodo 2026-12-12)
+
+Ask: "when [the enemy] starts [an] attack, there should be a moment of slowmotion that has a ring indication just like
+how we attempted earlier. j attacks simply gets deflected, k and l attacks where damage is possible gets countered and
+ultimates we can look at a bit later".
+
+Built in `parryphase.js` (+ main.js, hud.js, settings.js, menus.js; README "Parry & block"): the earlier ring
+(`ppRing`) is reused and gets a fixed contact ring under it. `ppScan` now records the nearest threat's key tier
+(`ppTier` / `ppTierOf` / `ppFxTier`); `ppSlowTry` starts the slow-mo for your fighter; `ppHit` sends a perfect parry of
+a J attack to `ppDeflect` (no counter). K / L and ultimates keep the Dec 11 result + J counter window.
+Picked by me (Doodo did not set these): slow 30 % for 320 ms of game time with an eased end, 700 ms between slow-mos,
+one per attack (each J string hit counts as its own attack if the gap allows), J deflect does not stagger the
+attacker (`ppDeflectStagMs` 0, Sekiro-style), the K / L counter stays the press-J window Daniel picked on Dec 11
+(not automatic), contact ring colours.
+Checked headless: direct `damage()` with a perfect parry open: J melee -> DEFLECT, 0 damage, attacker not stunned, no
+counter window; J shot -> deflected, now the parrier's; K melee / L ranged melee / ultimate -> PERFECT PARRY + counter
+window; K shot -> sent back; the AI as defender: J deflect, K counter. Live fights (blademaster / hooded_blades / puck /
+ual_swordsman / tough): slow-mo starts with the ring on J / K / L, never on ultimates; 20 s real-time fight: 0 page errors.
+Not checked: Windows, how the slow-mo feels in hand.
