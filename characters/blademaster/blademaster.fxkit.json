@@ -3617,7 +3617,7 @@
     "seed_mode": "random",
     "bound": true,
     "bound_start": true,
-    "bound_min_m": 1.0,
+    "bound_min_m": 1,
     "bound_max_m": 0,
     "bound_x": false,
     "bound_x_min": -3,
@@ -3769,7 +3769,7 @@
     "seed_mode": "random",
     "bound": false,
     "bound_start": true,
-    "bound_min_m": 1.0,
+    "bound_min_m": 1,
     "bound_max_m": 0,
     "bound_x": false,
     "bound_x_min": -3,
@@ -5523,5 +5523,173 @@
   "lv2_pct": 250,
   "lv3": false,
   "lv3_pct": 300
+ },
+ "transform3d": {
+  "forms": [
+   {
+    "name": "Form 1",
+    "speed_pct": 300,
+    "damage_pct": 120,
+    "taken_pct": 100,
+    "lasts_ms": 0
+   }
+  ]
+ },
+ "form_sets": {
+  "1": {
+   "attack_normal": {
+    "settings": {
+     "logic": "any",
+     "cooldown_ms": 0,
+     "conditions": [],
+     "movement": "stand",
+     "attack_px": 40,
+     "uninterruptible_ms": 544,
+     "chain_cancel_pct": 45,
+     "swing3d": {
+      "on": true,
+      "hand": "R",
+      "start_frame": 19,
+      "end_frame": 37,
+      "min_speed": 23.5,
+      "along_pct": 189,
+      "out_m": 4.78,
+      "side_m": -0.26,
+      "lag_ms": 0,
+      "trail_ms": 170,
+      "w_min_m": 0.46,
+      "w_max_m": 1.48,
+      "spd_min": 28,
+      "spd_max": 82,
+      "color": "#29f0ff",
+      "color_l": "#e8fdff",
+      "core_pct": 12,
+      "alpha_pct": 79,
+      "shade_pct": 34,
+      "glow": true,
+      "hits": true,
+      "damage": 22,
+      "knockback": 5,
+      "kb_dir": "swing",
+      "kb_elev_deg": 0,
+      "kb_angle_deg": 0,
+      "rehit_ms": 0,
+      "rehit_stroke": true,
+      "hide_orig": true,
+      "burst": "none",
+      "burst_color": "",
+      "burst_size_pct": 100,
+      "style": "fan",
+      "depth_m": 0,
+      "line_pct": 100,
+      "carve": true,
+      "carve_reach_m": 0.3,
+      "carve_w_pct": 100,
+      "carve_hot_s": 1.2,
+      "carve_fade_s": 6,
+      "carve_world": true,
+      "copies": [
+       {
+        "on": true,
+        "from": "slash",
+        "x_m": 0.7,
+        "y_m": 0.05,
+        "z_m": 1,
+        "size_pct": 190,
+        "sx_pct": 100,
+        "sy_pct": 100,
+        "sz_pct": 100,
+        "width_pct": 190,
+        "length_pct": 221,
+        "yaw_deg": -55,
+        "pitch_deg": 5,
+        "roll_deg": 5,
+        "delay_ms": 0,
+        "color": "",
+        "alpha_pct": 64,
+        "glow": "on",
+        "hits": "own",
+        "damage": 30,
+        "knockback": 20,
+        "style": "same",
+        "depth_m": 0.12,
+        "line_pct": 0,
+        "own_frames": false,
+        "start_frame": 0,
+        "end_frame": -1,
+        "carve": "same"
+       }
+      ],
+      "traits": {
+       "fan": {
+        "inner_pct": 0,
+        "flash_ms": 60,
+        "sheet_alpha_pct": 100,
+        "rim_w_pct": 100,
+        "streaks_pct": 30,
+        "streak_len_m": 0.3
+       }
+      },
+      "phases": []
+     },
+     "move3d": {
+      "enabled": true,
+      "start_mode": "stay",
+      "start_dist_m": 2.5,
+      "start_angle_deg": 0,
+      "start_height_m": 0,
+      "start_ms": 120,
+      "path": "line",
+      "from_frame": 10,
+      "to_frame": 24,
+      "end_dist_m": 0.9,
+      "end_angle_deg": 0,
+      "end_height_m": 0,
+      "arc_m": 1.5,
+      "side": "left",
+      "zigs": 3,
+      "ease": "inout",
+      "face": "target",
+      "blade_pick": "newest",
+      "track_pct": 100,
+      "frame": "self",
+      "self_fwd_m": 0,
+      "self_side_m": 0,
+      "self_up_m": 0,
+      "steps": [
+       {
+        "kind": "dash",
+        "fwd": 0,
+        "ms": 160,
+        "side": 0,
+        "ease": "in"
+       }
+      ],
+      "steps_fit": true,
+      "seed_mode": "random",
+      "bound": true,
+      "bound_start": true,
+      "bound_min_m": 5.4,
+      "bound_max_m": 0,
+      "bound_x": false,
+      "bound_x_min": -3,
+      "bound_x_max": 3,
+      "bound_y": false,
+      "bound_y_min": 0,
+      "bound_y_max": 4,
+      "bound_z": false,
+      "bound_z_min": 0.5,
+      "bound_z_max": 6
+     },
+     "trigger_dist": {
+      "enabled": true,
+      "min_m": 1.6,
+      "max_m": 5.6
+     },
+     "icon": "crescent"
+    },
+    "effects": []
+   }
+  }
  }
 }
