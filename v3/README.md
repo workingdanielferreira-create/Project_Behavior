@@ -647,7 +647,7 @@ Gameplay rules are Playtest 2's, plus:
     per attack, `ppSlowCdMs` 700 ms apart. No slow-mo for ultimates or in Watch. `main.js` frame -> `ppSlowMul` /
     `ppSlowStep`; the vignette shows. A fixed contact ring sits under the closing ring (pale gold = J, deflect;
     orange = K / L, counter), brighter during the slow-mo.
-  - **Ring cue**: a ring closes onto your fighter as the nearest hit comes in (`ppRingLeadMs` 600 ms ahead, from
+  - **Ring cue**: a ring closes onto the attacker (Doodo 2026-12-12; was your fighter) as the nearest hit comes in (`ppRingLeadMs` 600 ms ahead, from
     `hittime.js htNext`, moving FX and shots) and touches at contact: white early, blue in the good band, gold in the
     perfect band. It replaces the weapon glint (the glint's sound stays; the AI wind-up stays). `ppRingAll` = on
     everyone.

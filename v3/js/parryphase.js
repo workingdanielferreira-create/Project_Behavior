@@ -19,7 +19,7 @@
    with the 150 % counter damage of parry.js. The AI counters on its own.
    SLOW-MO (ppSlowOn): an enemy J / K / L attack coming at YOUR fighter slows the fight to ppSlowPct % for up to ppSlowMs
    (sim ms, eased back at the end, never past the contact) as its ring appears, once per attack, ppSlowCdMs apart.
-   THE RING: one ring round your fighter closes onto it as the nearest hit comes in (ppRingLeadMs ahead) and touches at
+   THE RING: one ring round the ATTACKER (Doodo 2026-12-12) closes onto it as the nearest hit comes in (ppRingLeadMs ahead) and touches at
    contact: white = early, blue = the good band, gold = the perfect band. It replaces the glint (hittime.js keeps its sound).
    AI: once per threat rolls aiPerfectPct / aiGoodPct / aiBlockPct (kit.parry overrides; while stunned recoverPct = a
    perfect parry-back). Settings > AI parries off = none. ppOn off = the old parry.js window for everything. */
@@ -201,15 +201,16 @@ function ppBeams(t,p){if(!p.beams.length)return;const tx=(t.x-W/2)*K,tz=(t.y-H/2
 
 /* ---- the ring: closes onto the defender as the nearest hit comes in, touches at contact ---- */
 function ppRing(f){const p=ppS(f),L=settings.ppRingLeadMs||600;
-  const show=ppOn()&&settings.ppRingOn&&(settings.ppRingAll||playerFig(f))&&!p.mode&&p.dt<L&&!f.ko&&f.on&&f.gone<=0;
+  const o=p.src;   // the ring sits on the attacker (Doodo 2026-12-12: on the opponent, not on me)
+  const show=ppOn()&&settings.ppRingOn&&(settings.ppRingAll||playerFig(f))&&!p.mode&&p.dt<L&&!f.ko&&f.on&&f.gone<=0&&!!o&&!o.ko&&o.on&&!(o.gone>0);
   if(!show){if(p.ring)p.ring.visible=false;if(p.ringT)p.ringT.visible=false;return;}
   if(!p.ringT){p.ringT=new THREE.Mesh(new THREE.TorusGeometry(.6,.02,6,48),new THREE.MeshBasicMaterial({color:0xffc857,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
     p.ringT.rotation.x=Math.PI/2;p.ringT.renderOrder=997;scene.add(p.ringT);}   // the contact mark: the closing ring meets it at the hit
-  {const T=p.ringT;T.visible=true;T.position.copy(VA(f.x,f.y,f.z,1));T.material.opacity=PP_SLOW>0?.75:.35;T.scale.setScalar(PP_SLOW>0?1+.05*Math.sin(tick*.9):1);
+  {const T=p.ringT;T.visible=true;T.position.copy(VA(o.x,o.y,o.z,1));T.material.opacity=PP_SLOW>0?.75:.35;T.scale.setScalar(PP_SLOW>0?1+.05*Math.sin(tick*.9):1);
     T.material.color.setHex(p.tier==='J'?0xffe7a0:0xff9a5a);}   // J = deflect (pale gold), K / L = counter (orange)
   if(!p.ring){p.ring=new THREE.Mesh(new THREE.TorusGeometry(.6,.045,6,48),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
     p.ring.rotation.x=Math.PI/2;p.ring.renderOrder=998;scene.add(p.ring);}
-  const R=p.ring,u=clamp(p.dt/L,0,1);R.visible=true;R.position.copy(VA(f.x,f.y,f.z,1));R.scale.setScalar(1+u*3.5);
+  const R=p.ring,u=clamp(p.dt/L,0,1);R.visible=true;R.position.copy(VA(o.x,o.y,o.z,1));R.scale.setScalar(1+u*3.5);
   R.material.color.setHex(p.dt<=settings.ppPerfectMs?0xffc857:p.dt<=settings.ppGoodMs?0x9fc8ff:0xffffff);R.material.opacity=.45+.55*(1-u);}
 function ppClear(){PP_SLOW=0;PP_SLOW_NEXT=0;PP_SLOW_KEY=null;for(const s of sides)for(const f of s.team){const p=f.pp;if(!p)continue;if(p.ring){scene.remove(p.ring);p.ring=null;}if(p.ringT){scene.remove(p.ringT);p.ringT=null;}for(const B of p.beams)if(B.inst)B.inst.cap=null;f.pp=null;}}
 
