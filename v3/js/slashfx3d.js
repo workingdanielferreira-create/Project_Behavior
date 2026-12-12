@@ -177,6 +177,14 @@ function extraMs(style, T, trail) {
   if (style === 'strands') return T.stagger_ms + 66 + longer(Math.max(T.len_outer_pct, T.len_inner_pct));
   return EXTRA[style] || 0;
 }
+/* Hit reach (Doodo 2026-12-12, Blademaster's Form 1 normal "extended its range significantly but it doesn't hit"): a
+   style that draws past the edge band toward the hilt (fan = the whole swept sheet from inner_pct of the blade; strands =
+   the innermost strand at inner_pct) hits where it is drawn, not only in the band. Returns the fraction of grip -> outer
+   edge the drawn shape starts at, or -1 = the plain band (fx3d.js swingHits). */
+function hitInner(style, T) {
+  if (style !== 'fan' && style !== 'strands') return -1;
+  T = T || traits(style); return cl(T.inner_pct / 100, 0, 1);
+}
 const MAXV = 16000, MAXI = 48000;
 const BEND_GLSL = [
   'uniform vec4 uBend;',
@@ -606,5 +614,5 @@ function smoothW(E) {
   E.forEach((e, i) => { if (e.w > 1e-6) { e.I = e.O.clone().addScaledVector(e.R, -w[i]); e.w = w[i]; } });
 }
 function build(style, M, S) { const f = B[style]; if (!f) return; if (!S.T) S.T = traits(style); smoothW(S.E); f(M, S); }
-G.SLASHFX3D = {STYLES, NAMES, EXTRA, TRAITS, traits, extraMs, SlashMesh, build};
+G.SLASHFX3D = {STYLES, NAMES, EXTRA, TRAITS, traits, extraMs, hitInner, SlashMesh, build};
 })(window);
