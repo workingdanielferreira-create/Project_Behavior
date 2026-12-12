@@ -97,6 +97,10 @@ function realKit(R){
       chaseSpd:ch?clamp(((ch.modifiers||{}).speed_pct||100)/100,.5,3):1};}
   // trigger priority: when several are ready on the same tick the first in action_order fires (stable sort: unlisted keep the old order)
   if(AO.length){const nm=tr=>(k[tr.slot]&&k[tr.slot].n2d)||tr.slot;k.triggers.sort((a,b)=>rank(nm(a))-rank(nm(b)));}
+  // per-transformation movesets (formsets.js, Doodo 2026-12-12): one whole kit per form, built from the fxkit as that form
+  // plays it (its own actions' FX / settings, the rest inherited); forms3d.js formApply swaps the fighter onto it
+  if(k.forms3d&&window.FORMSETS&&FORMSETS.has(F)){k.formKits=[k];
+    for(let i=1;i<=k.forms3d.length;i++){try{k.formKits[i]=realKit(Object.assign({},R,{fxkit:FORMSETS.view(F,i)}));}catch(err){console.error('PB3: kit '+R.key+' form '+i+' failed',err);k.formKits[i]=k;}}}
   return k;}
 function prettyName(F,a){// an action's FX name (first enabled damaging effect), else the action id; action_settings[a].label wins
   {const L=((F.action_settings||{})[a]||{}).label;if(typeof L==='string'&&L.trim())return L.trim();}

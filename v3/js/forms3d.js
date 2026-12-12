@@ -15,7 +15,11 @@ function formStart(f,i,byKey){const d=f.k['tform'+i];if(!d||actLocked(f))return 
   if(f.on)callout('TRANSFORM',f.k.name+' → '+d.name,cssc(f.k.fx),.8);return true;}
 // your G key: the next form if it is ready and the fighter is free (or only in a normal attack)
 function formPress(f){const i=formReady(f);if(!i||f.stun>0||f.gone>0||f.snap||(f.act&&f.act.kind!=='normal'))return false;return formStart(f,i,true);}
+// the kit of form n (realkits.js k.formKits: each form's own moveset); keeps the fighter's own look (alt colours of a mirror match)
+function formKit(f,n){const B=f.kForm0||(f.kForm0=f.k);const src=B.formKits&&B.formKits[n];if(!n||!src||src===B.formKits[0])return B;
+  const o=Object.assign({},src);for(const key of['key','name','short','col','acc','fx','core','hp'])o[key]=B[key];return o;}
 function formApply(f,n,drop){const K=f.k.forms3d||[];n=clamp(n,0,K.length);const F=n?K[n-1]:null;f.form3=n;
+  const nk=formKit(f,n);if(nk!==f.k){f.k=nk;if(f.fx3)f.fx3.run.reload(nk.src.fxkit||{});}   // the form's own moveset (formsets.js)
   f.spdMul=F?F.spd:1;f.dmgMul=F?F.dmg:1;f.takenMul=F?F.taken:1;f.form3Until=F&&F.lasts>0?tick+ms2t(F.lasts):0;
   if(!f.on)return;
   if(drop){fx_ring(f.x,f.y,0x9aa1bd,2,.3,1);callout(F?F.name:'Base form',f.k.name+' drops back','#9aa1bd',.5,true);return;}
