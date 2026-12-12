@@ -54,21 +54,22 @@ function updFighter(f){
     if(!f.k.melee&&free&&Math.hypot(e.x-f.x,e.y-f.y)<130&&f.snapCd<=tick&&Math.random()<.2){const a=Math.atan2(f.y-e.y,f.x-e.x)+rnd(-.7,.7);snapTo(f,f.x+Math.cos(a)*360,f.y+Math.sin(a)*360,Math.random()<f.k.blink);}}
   if(f.act&&f.act.kind!=='ult'){drift*=.25;lv=1;}if(f.stun>0||f.gone>0||f.mv3||ppBlocking(f))drift=0;
   // continuous movement at three speed levels (sprint.js; Daniel 2026-11-24: no more step-and-plant stop-start)
+  if(!(typeof sysMove==='function'&&sysMove(f,drift>0?mx:0,drift>0?my:0,drift))){   // space3d.js: in space / on another planet the fighter moves in system space instead
   moveStep(f,drift>0?mx:0,drift>0?my:0,drift>0?drift*(f.spdMul||1)*(f.wDepth&&typeof planetWade==='function'?planetWade(f):1):0,lv);   // planet.js: wading slows walking
   stepSnap(f);
   updAltitude(f,e);
   // knockback slide (in the air it carries much further: fighters fly across the arena)
   f.x+=f.vx*DT;f.y+=f.vy*DT;const fr=Math.exp(-(f.z>25&&f.stun>0?GRAV.airFric:GRAV.groundFric)*DT);f.vx*=fr;f.vy*=fr;
   if(f.x<20||f.x>W-20){const sp=Math.abs(f.vx);f.x=clamp(f.x,20,W-20);if(sp>700&&f.stun>0){wallSplat(f);}f.vx*=-.3;}
-  if(f.y<20||f.y>H-20){const sp=Math.abs(f.vy);f.y=clamp(f.y,20,H-20);if(sp>700&&f.stun>0){wallSplat(f);}f.vy*=-.3;}
+  if(f.y<20||f.y>H-20){const sp=Math.abs(f.vy);f.y=clamp(f.y,20,H-20);if(sp>700&&f.stun>0){wallSplat(f);}f.vy*=-.3;}}
   if(f.held)ut3Held(f);   // ult3d.js: held by a tracked ultimate (pinned in the air, stunned)
   // facing
   if(!f.snap||f.act){const want=f.mv3&&(f.mv3.plan.face==='travel'||f.mv3.plan.face==='forward')&&f.mv3.dir!=null?f.mv3.dir:e.phantom?(mx||my?Math.atan2(my,mx):f.face):Math.atan2(e.y-f.y,e.x-f.x);let d=((want-f.face+Math.PI)%TAU+TAU)%TAU-Math.PI;f.face+=d*.35;}
   // attacks
-  if(!handson&&!(f.side===0&&f.manualNoAttack)&&!ppBlocking(f))tryAttack(f,e,false);
+  if(!handson&&!(f.side===0&&f.manualNoAttack)&&!ppBlocking(f)&&!(typeof sysNoAttack==='function'&&sysNoAttack(f)))tryAttack(f,e,false);   // space3d.js: no attacks from another planet
   autoReact(f,e);
   parryTick(f);ppTick(f);}   // AI parry roll on incoming shots (parry.js)
-function groundSplat(f){SND.splat(f);impactEvent('splat',f.x,f.y,f.vx,f.vy,1);f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(f.hp<=0)ko(f);}
+function groundSplat(f){SND.splat(f);impactEvent('splat',f.x,f.y,f.vx,f.vy,1);f.stun=Math.max(f.stun,ms2t(800));f.hp=Math.max(0,f.hp-50);fx_crack(f.x,f.y,5);planetCrater(f.x,f.y,2.2);planetBlast(f.x,f.y,0,120,40);fx_dome(f.x,f.y,0xffc857,4);fx_dust(f.x,f.y,16);shake=Math.max(shake,1);hitstopMs=Math.max(hitstopMs,110);callout('GROUND SPLAT','','#ffc857',.6,true);director.hits++;if(typeof sysSplat==='function')sysSplat(f);if(f.hp<=0)ko(f);}
 // Altitude. Ground fighters (everyone for now): jumps, double jumps and gravity (gravity.js groundAltitude).
 // Flight fighters (kit.flight): attack intents close the height gap to the target; neutral / reset spread out
 // vertically; big height changes are 3D snaps; R / F (held) climb / descend and the height stays where you let go;
@@ -76,8 +77,9 @@ function groundSplat(f){SND.splat(f);impactEvent('splat',f.x,f.y,f.vx,f.vy,1);f.
 function updAltitude(f,e){
   if(!canFly(f)){groundAltitude(f,e);return;}
   const ceil=ZMAX;
-  if(tick>=f.zPrefT){f.zPrefT=tick+ms2t(rnd(1200,3500));const r=Math.random();f.zPref=r<.22?0:r<.55?rnd(150,500):rnd(500,ZMAX*(burst()?1:.8));}
+  if(tick>=f.zPrefT){f.zPrefT=tick+ms2t(rnd(1200,3500));const r=Math.random();f.zPref=r<.22?0:r<.55?rnd(150,500):rnd(500,ZMAX*(burst()?1:.8));if(typeof sysActive==='function'&&sysActive())f.zPref=Math.min(f.zPref,WORLD_CFG.system.space_alt_m*.5/K);}
   const it=f.tp.intent,d=Math.hypot(f.x-e.x,f.y-e.y);let want;
+  if(e.sx&&e.sx.space)e={x:e.x,y:e.y,z:0};   // space3d.js: an opponent out in space / on another planet: its chart height means nothing here
   if(f.side===0&&f.manualZ!=null)want=f.manualZ;
   else if(f.side===0&&level==='handson')want=f.z;
   else if(f.k.rhythm===false)want=d>=500?e.z+240*Math.sin(tick*DT*1.3):e.z;

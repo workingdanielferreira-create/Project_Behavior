@@ -1,7 +1,7 @@
 'use strict';
 /* Input: keyboard state, camera-relative WASD, commands (snap, chain, skills, intents, tag, jump / fast fall or fly, sprint, camera recenter, control level). Mouse look: camera.js. */
 /* ================= input ================= */
-const keys={};let inputDir=null;const GAMEK={KeyR:1,KeyF:1,KeyC:1,KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Space:1,KeyJ:1,KeyK:1,KeyL:1,KeyI:1,Digit1:1,Digit2:1,Digit3:1,Digit4:1,KeyQ:1,KeyE:1,KeyT:1,KeyG:1,Tab:1,Escape:1,KeyP:1};
+const keys={};let inputDir=null;const GAMEK={KeyR:1,KeyF:1,KeyC:1,KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Space:1,KeyJ:1,KeyK:1,KeyL:1,KeyI:1,Digit1:1,Digit2:1,Digit3:1,Digit4:1,KeyQ:1,KeyE:1,KeyT:1,KeyG:1,KeyV:1,Tab:1,Escape:1,KeyP:1};
 let inputMag=1;   // how far the move input is pushed (0..1): keys = 1, the pad's left stick = its depth (pad.js)
 function readDir(){let x=0,y=0;const ps=padDir();inputMag=1;if(ps){x=ps[0];y=ps[1];inputMag=pad.mag;}else{if(keys.KeyW||keys.ArrowUp)y-=1;if(keys.KeyS||keys.ArrowDown)y+=1;if(keys.KeyA||keys.ArrowLeft)x-=1;if(keys.KeyD||keys.ArrowRight)x+=1;}const l=Math.hypot(x,y);if(!l){dirHold.mask=0;dirHold.off=0;return null;}x/=l;y/=l;
   // locked on (combo.js): W = toward the target, S = away, A / D = circle it
@@ -24,7 +24,7 @@ window.addEventListener('keydown',ev=>{if(ev.code==='ShiftLeft'||ev.code==='Shif
 window.addEventListener('mousedown',ev=>{if((ev.button!==1&&ev.button!==2)||Menu.isOpen()||!running||ended||paused)return;ev.preventDefault();if(ev.button===2)PARRY_HELD.mouse=true;command(ev.button===2?'Parry':'KeyT');});   // middle mouse = lock-on, right mouse = parry (Daniel 2026-12-03)
 window.addEventListener('mouseup',ev=>{if(ev.button===2)PARRY_HELD.mouse=false;});   // held right mouse = hold parry (parryphase.js)
 window.addEventListener('contextmenu',ev=>{if(running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();});   // right mouse is the parry in a fight
-window.addEventListener('keyup',ev=>{keys[ev.code]=false;if(ev.isTrusted&&/^(Space|ControlLeft|ControlRight)$/.test(ev.code))PARRY_HELD.key=false;holdRelease(ev.code);if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
+window.addEventListener('keyup',ev=>{keys[ev.code]=false;if(ev.isTrusted&&/^(Space|ControlLeft|ControlRight)$/.test(ev.code))PARRY_HELD.key=false;holdRelease(ev.code);if(ev.code==='KeyV')sysLeapRelease();if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;PARRY_HELD.key=PARRY_HELD.mouse=PARRY_HELD.pad=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;if(code!=='KeyT'&&code!=='KeyC'&&code!=='Tab'&&clashPress(code))return;   // clash3d.js: J / parry on the flash, J / K mash a beam struggle
   if((code==='KeyQ'||code==='KeyE')&&chainKey(code))return;if(chainHold()&&code!=='KeyC'&&code!=='Tab')return;   // chain3d.js: pick a partner; keys wait while one strikes
@@ -37,6 +37,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   // a press during an action's uninterruptible time waits until it is up (+400 ms); if the action is still busy then, the usual 400 ms wait
   const fail=c=>{if(busy()&&(!retry||(f.buf&&f.buf.lock&&!actLocked(f)))){const L=retry?0:actLockLeft(f);f.buf={code:c,until:tick+ms2t(400+L),lock:L>0};return;}if(!retry||tick>=(f.buf&&f.buf.until||0))deny(c);};
   if(code==='KeyC'){camRecenter();return;}   // camera.js: the camera behind your fighter now
+  if(code==='KeyV'){if(level==='watch')return;sysLeapPress(f);return;}   // space3d.js: hold V = aim a planet leap, let go = leap
   if(code==='Tab'){const L=['watch','commander','handson'];setLevel(L[(L.indexOf(level)+1)%3]);return;}
   if(code==='KeyT'&&level!=='watch'){lockToggle();return;}   // lock-on (combo.js); middle mouse too
   if(level==='watch'){callout('Watch mode','Press Tab to take command','#9aa1bd',.6,true);return;}

@@ -179,6 +179,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   stgHit(a,t,wv,k,rep,jug);   // stagger.js: the hit fills the target's stagger bar (a full bar = dazed)   // combo.js: re-stun / juggle lift / decay / cap on a combo hit, auto chase
   if(!rep)camKnock(t,t.vx-kvx,t.vy-kvy);   // camera.js: knockback tracking shot (view only)
   planetHit(t,wv,dm);   // planet.js: the impact reaches scenery / pillars round the target
+  if(typeof sysHitDamage==='function')sysHitDamage(a,t,dm,wv);   // space3d.js: ultimates / counters / slams at the ground wear the planet down
   if(t.hp<=0)ko(t);return true;}
 // Knockback angle: turn the push this hit added (t.v - kv0) onto kd (sim unit [x, y, z up]); its up / down part lifts / spikes.
 const KB_VK=1.7;   // vertical speed per px/s of push (a heavy hit's ~850 px/s push straight up ~ the old launch, 1250-1650)
@@ -193,7 +194,7 @@ function stun(f,ms,kind){if(f.act&&f.act.def&&f.act.def.track3d)return;   // ult
 function perfect(t,a){SND.snap(t);stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
 function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
   f.ko=true;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
-  callout('K.O.',f.k.name,'#ff3b55',.9);impactEvent('ko',f.x,f.y,f.vx,f.vy,1,f.k.fx);fx_dome(f.x,f.y,0xffffff,5);planetCrater(f.x,f.y,2.6);planetBlast(f.x,f.y,f.z,220,80);flash(.3);shake=1;slowmo=ms2t(400);
+  callout('K.O.',f.k.name,'#ff3b55',.9);impactEvent('ko',f.x,f.y,f.vx,f.vy,1,f.k.fx);fx_dome(f.x,f.y,0xffffff,5);planetCrater(f.x,f.y,2.6);planetBlast(f.x,f.y,f.z,220,80);if(typeof sysKo==='function')sysKo(f);flash(.3);shake=1;slowmo=ms2t(400);
   later(450,()=>{const alive=s.team.map((g,i)=>i).filter(i=>!s.team[i].ko);if(!alive.length){endGame(f.side===1);return;}tagIn(f.side,alive[0],'rescue');});}
 
 function distSeg(px,py,ax,ay,bx,by){const abx=bx-ax,aby=by-ay,L=abx*abx+aby*aby;const t=L?clamp(((px-ax)*abx+(py-ay)*aby)/L,0,1):0;return Math.hypot(px-ax-abx*t,py-ay-aby*t);}

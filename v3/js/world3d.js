@@ -30,6 +30,38 @@ const SECTIONS = [
     ['patches', 'Ground patchiness (%)', 'num', 60, 0, 100, 1, 'How blotchy the ground colours are.'],
     ['start_clear_m', 'Open ground at the start (m)', 'num', 14, 0, 80, 1, 'Nothing is placed this close to where the fight starts.'],
     ['roll_ease', 'Globe turn speed', 'num', 3, 0.5, 20, 0.5, 'How quickly the globe turns to keep the fight on top (higher = tighter).']]},
+  {id: 'system', title: 'Planet system', help: 'Three planets instead of one (Doodo 2026-12-12). The planet you stand on is the home ground (everything above works on it); the others hang in the sky. Fly or Planet leap (V) between them: crossing into another planet\'s gravity makes it the home ground. Planets have HP: ultimates, slams, countered K / L hits, splats and K.O.s wear them down, and at 0 a planet shatters for the rest of the match. Needs the planet on. Game only (the studio previews one planet).', fields: [
+    ['enabled', 'Planet system on', 'bool', true, 0, 0, 0, 'Off = the single little planet as before.'],
+    ['planets', 'Planets', 'num', 3, 1, 3, 1, 'How many planets (the first is where the fight starts).'],
+    ['gap_m', 'Gap between planets (m)', 'num', 110, 30, 600, 5, 'Open space between two planet surfaces. A fighter is 1.8 m tall.'],
+    ['size_mix_pct', 'Size difference (%)', 'num', 30, 0, 80, 1, 'The other planets are Planet radius x (100 +/- this) %.'],
+    ['elev_deg', 'Height in the sky (deg)', 'num', 42, 10, 85, 1, 'How high over the horizon the other planets hang, seen from the start spot.'],
+    ['planet_hp', 'Planet HP', 'num', 3000, 100, 50000, 50, 'Each planet\'s health. 0 = it shatters (gone for the rest of the match).'],
+    ['ult_pct', 'Ultimate damage to the planet (%)', 'num', 100, 0, 1000, 5, 'An ultimate hit on a fighter at the ground passes this % of its damage to the planet.'],
+    ['counter_pct', 'Countered K / L damage (%)', 'num', 150, 0, 1000, 5, 'A parry counter hit at the ground passes this % of its damage to the planet.'],
+    ['slam_pct', 'Slam damage (%)', 'num', 40, 0, 1000, 5, 'Heavy hits (and spikes) at the ground pass this % of their damage to the planet.'],
+    ['splat_dmg', 'Splat damage', 'num', 60, 0, 2000, 5, 'A ground splat / thrown fighter landing hard.'],
+    ['ko_dmg', 'K.O. damage', 'num', 250, 0, 5000, 10, 'A K.O. on the planet.'],
+    ['last_safe', 'Last planet can\'t shatter', 'bool', true, 0, 0, 0, 'The last planet standing stops at 1 HP.'],
+    ['space_alt_m', 'Space starts at (m)', 'num', 85, 20, 300, 1, 'Higher than this over a planet = space flight (straight lines, weaker gravity). Flyers climb past it with R; the normal flight ceiling is about 92 m.'],
+    ['space_gravity_pct', 'Gravity in space (%)', 'num', 45, 0, 200, 1, '% of the normal gravity, pulling toward the planet whose gravity you are in.'],
+    ['space_speed_pct', 'Flight speed in space (%)', 'num', 260, 50, 1000, 5, 'Flyers in space: % of their running speed.'],
+    ['well_margin_m', 'Gravity handover margin (m)', 'num', 12, 0, 40, 1, 'Another planet takes you only once it is this much closer than yours (no flip-flopping).'],
+    ['handover_ms', 'Handover camera blend (ms)', 'num', 900, 0, 3000, 10, 'The camera eases round to the new "up" over this long.'],
+    ['leap', 'Planet leap (V)', 'bool', true, 0, 0, 0, 'Hold V, let go: a big leap to the planet you aim at (the camera centre), or toward the opponent when you aim at open space. Everyone can leap; the AI leaps to find you.'],
+    ['leap_charge_ms', 'Leap charge (ms)', 'num', 350, 0, 2000, 10, 'Hold V at least this long.'],
+    ['leap_speed', 'Leap speed (m/s)', 'num', 75, 10, 400, 1, ''],
+    ['leap_cd_ms', 'Leap cooldown (ms)', 'num', 2500, 0, 20000, 50, ''],
+    ['seek_m', 'AI seeks you past (m)', 'num', 45, 10, 400, 1, 'An AI opponent farther than this (on another planet / in space) travels toward you.'],
+    ['seek_delay_s', 'AI seek delay (s)', 'num', 2.5, 0, 30, 0.1, 'It waits up to this long first (random).'],
+    ['edge_m', 'Soft edge past the planets (m)', 'num', 160, 20, 2000, 5, 'Space ends this far out from the outermost planet: past it you are slowed and gently turned back (never pulled by someone else\'s travel).'],
+    ['edge_pull', 'Soft edge pull', 'num', 6, 0, 60, 0.5, 'm/s\u00b2 per 10 m past the edge.'],
+    ['bubble_m', 'Fight bubble (m)', 'num', 40, 10, 200, 1, 'Efficiency layer 1: within this of the camera = full detail, full sim.'],
+    ['near_m', 'Near layer (m)', 'num', 170, 30, 1000, 5, 'Layer 2: full models, planets keep their scenery.'],
+    ['far_m', 'Far layer (m)', 'num', 650, 100, 5000, 10, 'Layer 3: planets as bare shells, fighters as markers. Past it (layer 4) = a cheap stand-in sphere.'],
+    ['cull_items', 'Horizon culling', 'bool', true, 0, 0, 0, 'Scenery behind a planet\'s horizon (as the camera sees it) is not drawn.'],
+    ['markers', 'Far opponent marker', 'bool', true, 0, 0, 0, 'A marker + distance over an opponent that is far away (and on the screen edge when off screen).'],
+    ['lod_readout', 'Show the layer readout', 'bool', false, 0, 0, 0, 'A small readout (top left): what is in each layer and the system\'s ms per frame.']]},
   {id: 'terrain', title: 'Mountains & valleys', help: 'Real ground height: mountains, valleys and small hills built from stacked layers (terraces). Fighters walk on it, fall off ledges, slide along cliffs (the AI jumps up them) and splat into them when thrown. Needs the planet on.', fields: [
     ['enabled', 'Mountains & valleys on', 'bool', true, 0, 0, 0, 'Off = the smooth round globe as before.'],
     ['mountains', 'Mountains', 'num', 8, 0, 30, 1, 'Over the whole planet. Each is a main peak with a few shoulders round it.'],
@@ -275,9 +307,12 @@ class World {
   // scene: THREE.Scene. cfg: merged settings. opts: {seed, studio}
   constructor(scene, cfg, opts) {
     opts = opts || {}; this.scene = scene; this.cfg = cfg; this.studio = !!opts.studio;
-    const P = cfg.planet; this.R = Math.max(2, P.radius_m);
+    // sat = a satellite planet of the planet system (v3/js/space3d.js): no sky / motes of its own, never writes the bend
+    // (space3d.js places its root); radius / look may be given (opts.radius, opts.look)
+    this.sat = !!opts.sat;
+    const P = cfg.planet; this.R = Math.max(2, opts.radius || P.radius_m);
     this.seed = opts.seed || P.seed || ((Math.random() * 1e9) | 0); this.rnd = rngOf(this.seed);
-    const looks = (P.looks && P.looks.length ? P.looks : LOOKS); this.lookName = looks[(this.rnd() * looks.length) | 0]; this.pal = PAL[this.lookName] || PAL.dusk;
+    const looks = (P.looks && P.looks.length ? P.looks : LOOKS); this.lookName = looks[(this.rnd() * looks.length) | 0]; if (opts.look && PAL[opts.look]) this.lookName = opts.look; this.pal = PAL[this.lookName] || PAL.dusk;
     this.Q = new THREE.Quaternion(); this.A = new THREE.Vector3();   // planet roll, anchor (scene units, flat)
     this.time = 0; this.items = []; this.solids = []; this.marks = []; this.debris = []; this.grows = []; this.cover = []; this.slices = [];
     this.grad = gradMap(); this.mats = {}; this.geos = [];
@@ -390,7 +425,7 @@ class World {
     const nx = this.A.x + (x - this.A.x) * k, nz = this.A.z + (z - this.A.z) * k; const dx = nx - this.A.x, dz = nz - this.A.z, d = Math.hypot(dx, dz);
     if (d > 1e-7) { const axis = new THREE.Vector3(-dz / d, 0, dx / d); this.Q.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, d / this.R)).normalize(); }
     this.A.set(nx, 0, nz); this._place(); }
-  _place() { this._tScene(); this.root.position.set(this.A.x, -this.R, this.A.z); this.root.quaternion.copy(this.Q);
+  _place() { this._tScene(); if (this.sat) return; this.root.position.set(this.A.x, -this.R, this.A.z); this.root.quaternion.copy(this.Q);
     BEND.x = this.A.x; BEND.z = this.A.z; BEND.w = this.studio ? 0 : this.R; }
   // ---------------------------------------------------------------- ground
   _buildGround() {
@@ -442,6 +477,7 @@ class World {
   // ---------------------------------------------------------------- sky (stars, nebula, moons) + ring
   _buildSky() {
     const S = this.cfg.sky, pal = this.pal, on = S.enabled;
+    if (this.sat) { this._buildRing(on); return; }   // a satellite planet: only its own ring (the sky belongs to the first planet)
     // dome: sky gradient (+ nebula blotches), never fogged, drawn first
     const g = new THREE.SphereGeometry(300, 40, 20); this.geos.push(g); const pos = g.attributes.position, c = [];
     const top = new THREE.Color(pal.sky[0]), hz = new THREE.Color(pal.sky[1]); const nebs = [];
@@ -466,12 +502,15 @@ class World {
         // a darker crescent shadow over one side
         const sh = new THREE.Mesh(mg, nb(new THREE.MeshBasicMaterial({color: pal.sky[0], fog: false, transparent: true, opacity: .55, depthWrite: false})));
         sh.position.set(r * .35, r * .1, r * .3); sh.scale.setScalar(.98); mm.add(sh); this.sky.add(mm); }
-      if (this.rnd() * 100 < S.ring_chance) { const R = this.R, w = S.ring_width_pct / 100; const rg = new THREE.RingGeometry(R * 1.55, R * (1.55 + .8 * w), 128, 3); this.geos.push(rg);
+      this._buildRing(on); }
+  }
+  _buildRing(on) { const S = this.cfg.sky, pal = this.pal;
+    if (on && this.rnd() * 100 < S.ring_chance) { const R = this.R, w = S.ring_width_pct / 100; const rg = new THREE.RingGeometry(R * 1.55, R * (1.55 + .8 * w), 128, 3); this.geos.push(rg);
         const rc = rg.attributes.position, cc = []; const a = new THREE.Color(pal.ring), b = new THREE.Color(pal.ring).offsetHSL(0, 0, -.25);
         for (let i = 0; i < rc.count; i++) { const d = Math.hypot(rc.getX(i), rc.getY(i)); const t = Math.sin(d * 1.7) * .5 + .5; const q = a.clone().lerp(b, t); cc.push(q.r, q.g, q.b); }
         rg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
         const ring = new THREE.Mesh(rg, nb(new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .55, depthWrite: false, fog: false})));
-        ring.rotation.set(Math.PI / 2 + this.r(-.5, .5), 0, this.r(-.4, .4)); this.root.add(ring); this.ring = ring; } }
+        ring.rotation.set(Math.PI / 2 + this.r(-.5, .5), 0, this.r(-.4, .4)); this.root.add(ring); this.ring = ring; }
   }
   // ---------------------------------------------------------------- atmosphere: clouds + motes (fog is set by the host)
   _buildAtmos() {
@@ -481,7 +520,7 @@ class World {
         for (let k = 0; k < n; k++) { const sg = new THREE.IcosahedronGeometry(s * this.r(.6, 1.1), 1); this.geos.push(sg); const b = new THREE.Mesh(sg, cm); b.position.set((k - n / 2) * s * .8, this.r(-.2, .4) * s, this.r(-.5, .5) * s); b.scale.y = .55; c.add(b); }
         this.orient(c, u, A.cloud_height_m * this.r(.8, 1.25)); this.clouds.add(c); }
       this.cloudAxis = this.randU(); }
-    if (A.motes > 0) { const n = Math.round(A.motes), p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = this.r(-30, 30);
+    if (A.motes > 0 && !this.sat) { const n = Math.round(A.motes), p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = this.r(-30, 30);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.geos.push(g);
       this.motes = new THREE.Points(g, nb(new THREE.PointsMaterial({color: this.pick(this.pal.crystal), size: .12, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending})));
       this.motes.frustumCulled = false; this.motesV = Array.from({length: n}, () => [this.r(-.4, .4), this.r(-.2, .3), this.r(-.4, .4)]); this.sky.add(this.motes); }
@@ -1102,7 +1141,7 @@ class World {
   dispose() { this.marks.forEach(x => this._dropMark(x)); this.marks = []; this.items.forEach(it => { this.setFade(it, 1); this._dropStump(it); });
     this.slices.forEach(sl => { this.root.remove(sl.pivot); sl.top.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); }); }); this.slices = [];
     this.scene.remove(this.root); this.scene.remove(this.sky); this.geos.forEach(g => g.dispose && g.dispose());
-    for (const k in this.mats) this.mats[k].dispose(); this.inkMat.dispose(); this.grad.dispose(); BEND.w = 0; }
+    for (const k in this.mats) this.mats[k].dispose(); this.inkMat.dispose(); this.grad.dispose(); if (!this.sat) BEND.w = 0; }
 }
 
 // Gravity numbers for the game (gravity.js / fighter.js / combat.js read these; 100 % = the old constants).
