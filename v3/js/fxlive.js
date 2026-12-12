@@ -13,7 +13,8 @@ function fxRunner(f){if(f.fx3)return f.fx3;if(!f.k.fx2d||!window.FX3D||!window.F
   const bones={};const bone=n=>{if(!f.glb)return null;if(!(n in bones))bones[n]=f.glb.model.getObjectByName(n)||null;return bones[n];};
   f.fx3={run,bone};return f.fx3;}
 // dir = fx3d.js kbDir: the effect's knockback angle (world unit vector, y up) or null; to sim axes [x, y, z up]
-function fxHit(f,e,dmg,kb,inst,dir){if(!e||e.ko||!e.on)return;const fx=inst.fx||{};const kd=dir?[dir.x,dir.z,dir.y]:null;
+function fxHit(f,e,dmg,kb,inst,dir){if(!e||e.ko||!e.on)return;const fx=inst.fx||{};if(f.k.starDraw&&f.k.starDraw[fx.action])inst._starHit=bodyC(e);   // starline3d.js: the line runs through where the beam last struck
+  const kd=dir?[dir.x,dir.z,dir.y]:null;
   // a transformation burst with no damage (hyperfx.js, Daniel 2026-11-26 "knockback, no damage"): a pure push
   if(!(dmg>0)&&window.HYPERFX&&HYPERFX.isTransform((fx.params||{}).style)){fxShove(f,e,kb,kd);return;}
   const w=kb>=20?'B':kb>=13?'H':kb>=7?'M':'L';const shot=fx.motion&&fx.motion.kind!=='attached'&&fx.motion.kind!=='orbit';

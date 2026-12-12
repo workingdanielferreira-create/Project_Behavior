@@ -27,7 +27,7 @@ function realKit(R){
   const dur=a=>Math.max(120,Math.round((T[a].frames||1)*(T[a].frame_ms||16)));
   const cfg=a=>AS[a]||{};
   const def=(a,extra)=>Object.assign({n2d:a,name:a.replace(/_/g,' '),dur:dur(a),hits:[],fx:[],fx2d:true,frames:T[a].frames||1,frameMs:T[a].frame_ms||16,
-    mcd:+cfg(a).cooldown_ms||0,lockMs:Math.max(0,+cfg(a).uninterruptible_ms||0),cancel:cfg(a).cancel&&typeof cfg(a).cancel==='object'?cfg(a).cancel:null,cancelPct:cfg(a).chain_cancel_pct!=null&&isFinite(+cfg(a).chain_cancel_pct)?clamp(+cfg(a).chain_cancel_pct,0,100):60,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),hop:cfg(a).hop&&cfg(a).hop.enabled?cfg(a).hop:null,cam3d:ACTCAM.cfg(cfg(a).cam3d),stance:stanceCfg3d(cfg(a).stance3d),track3d:cfg(a).track3d&&cfg(a).track3d.x?cfg(a).track3d:null,imp3d:Impact3D.actList(cfg(a).impact3d)},extra||{});   // stance: stance.js (held perfect-parry guard -> counter)   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
+    mcd:+cfg(a).cooldown_ms||0,lockMs:Math.max(0,+cfg(a).uninterruptible_ms||0),cancel:cfg(a).cancel&&typeof cfg(a).cancel==='object'?cfg(a).cancel:null,cancelPct:cfg(a).chain_cancel_pct!=null&&isFinite(+cfg(a).chain_cancel_pct)?clamp(+cfg(a).chain_cancel_pct,0,100):60,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),hop:cfg(a).hop&&cfg(a).hop.enabled?cfg(a).hop:null,cam3d:ACTCAM.cfg(cfg(a).cam3d),stance:stanceCfg3d(cfg(a).stance3d),track3d:cfg(a).track3d&&cfg(a).track3d.x?cfg(a).track3d:null,imp3d:Impact3D.actList(cfg(a).impact3d),star:cfg(a).starline3d&&typeof cfg(a).starline3d==='object'?cfg(a).starline3d:null},extra||{});   // stance: stance.js (held perfect-parry guard -> counter)   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
   const melee=pr.uses_melee!==false;
   const reach=clamp((+st.basic_attack_radius||(melee?120:400))*(melee?1:PX2D*.5),70,melee?260:900);
   const acts=Object.keys(T).filter(a=>!SKIP_ACTIONS[a]&&!TFORM_RE.test(a));
@@ -35,8 +35,10 @@ function realKit(R){
     col:body,acc:acc,fx:vivid(fxCol),core:lighten(vivid(fxCol),.7),hp:+st.max_hp||2000,melee:melee,reach:reach,
     speed:clamp((+st.chase_speed||2.5)*95,160,560),blink:0,gate:false,
     t:{neutral:[350,1200],feint:20,string:[3,6],gap:[320,80],spacing:melee?40:200,reset:180},
-    normals:[],triggers:[],flight:!!(F.flight&&F.flight.enabled),
-    stagger:F.stagger&&typeof F.stagger==='object'?F.stagger:null,   // stagger.js: per character bar size / drain / daze (FX Studio 3D)
+    normals:[],triggers:[],flight:!!(F.flight&&F.flight.enabled),hoverM:F.flight&&F.flight.enabled?Math.max(0,+F.flight.hover_m||0):0,
+    stagger:F.stagger&&typeof F.stagger==='object'?F.stagger:null,
+    star:typeof starCfg==='function'?starCfg(F.starlines3d):null,   // starline3d.js: Starlines (Sueko)
+    starDraw:Object.keys(AS).filter(a=>AS[a]&&AS[a].starline3d&&AS[a].starline3d.draw).reduce((o,a)=>(o[a]=1,o),{}),   // stagger.js: per character bar size / drain / daze (FX Studio 3D)
     sprint:F.sprint?{lv3:!!F.sprint.lv3,lv2Pct:+F.sprint.lv2_pct||0,lv3Pct:+F.sprint.lv3_pct||0}:null};   // sprint levels (sprint.js; FX Studio 3D)   // can fly (gravity.js); set by the future FX Studio 3D
   // normals: attack_normal, _2, _3 ... in chain order (those with their own conditions become triggers)
   // action_order (Rig Forge 3D / FX Studio 3D list, drag & drop, Daniel 2026-11-28): the combo plays in it, triggers are checked in it
@@ -44,7 +46,7 @@ function realKit(R){
   const nNum=a=>+((/(\d+)$/.exec(a)||[0,1])[1]);   // attack_normal_2 or attack_normal2 (2026-12-08)
   const normals=acts.filter(a=>/^attack_normal(_?\d+)?$/.test(a)).sort((a,b)=>rank(a)-rank(b)||nNum(a)-nNum(b));
   for(const a of normals){const c=cfg(a);const lunge=melee?[[0,Math.min(260,(+c.attack_px||120))]]:null;
-    if((c.conditions||[]).length&&a!=='attack_normal')addTrigger(k,'x:'+a,def(a,{lunge}),c);else k.normals.push(def(a,{lunge}));}
+    const X=typeof c.label==='string'&&c.label.trim()?{lunge,name:c.label.trim()}:{lunge};if((c.conditions||[]).length&&a!=='attack_normal')addTrigger(k,'x:'+a,def(a,X),c);else k.normals.push(def(a,X));}   // label: FX Studio 3D / make_kit name
   if(!k.normals.length)k.normals.push({name:'—',dur:400,hits:[],fx:[],none:true});
   k.defOf=a=>T[a]?def(a):null;   // any action of the file by its 2D name (bladehop3d.js: a Blade hop chain's finisher, e.g. switch_out)
   // named slots the HUD / keys use
@@ -96,7 +98,8 @@ function realKit(R){
   // trigger priority: when several are ready on the same tick the first in action_order fires (stable sort: unlisted keep the old order)
   if(AO.length){const nm=tr=>(k[tr.slot]&&k[tr.slot].n2d)||tr.slot;k.triggers.sort((a,b)=>rank(nm(a))-rank(nm(b)));}
   return k;}
-function prettyName(F,a){// an action's FX name (first enabled damaging effect), else the action id
+function prettyName(F,a){// an action's FX name (first enabled damaging effect), else the action id; action_settings[a].label wins
+  {const L=((F.action_settings||{})[a]||{}).label;if(typeof L==='string'&&L.trim())return L.trim();}
   const e=(F.effects||[]).find(x=>x.action===a&&x.enabled!==false&&(x.battle||{}).deals_damage&&x.name);
   const n=e?String(e.name).split(/[·:]/).pop().replace(/\s*(copy|\d+)(\s+(copy|\d+))*$/i,'').trim():'';
   const t=s=>s.replace(/\b\w/g,c=>c.toUpperCase());return t(n&&n.length<26?n:a.replace(/_/g,' '));}
@@ -200,6 +203,7 @@ function realCond(f,e,c,trig,name){const d=Math.hypot(f.x-e.x,f.y-e.y),now=tick,
   case'self_parry_window':{const w=parryWindow(f);v=!!w&&(!c.grade||c.grade==='any'||w===c.grade);break;}
   case'own_form':{const n=f.form3||0,w=cnum(c.form,1);v=c.op==='below'?n<w:c.op==='at_least'?n>=w:n===w;break;}
   case'target_form':{const n=e.form3||0,w=cnum(c.form,1);v=c.op==='below'?n<w:c.op==='at_least'?n>=w:n===w;break;}
+  case'starlines':v=typeof starCond==='function'&&starCond(f,e,cnum(c.count,1),cnum(c.near_m,0));break;   // starline3d.js
   case'counter_ready':v=!!(f.pw&&f.pw.counterOn===e&&tick<=f.pw.counterUntil);break;}
   return neg?!v:v;}
 

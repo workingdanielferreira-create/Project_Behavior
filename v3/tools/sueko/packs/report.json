@@ -1,0 +1,46 @@
+{
+ "attack_normal": {
+  "len": 0.48,
+  "strike_s": 0.15,
+  "strike_frac": 0.31,
+  "keys": 14
+ },
+ "attack_normal_2": {
+  "len": 0.48,
+  "strike_s": 0.117,
+  "strike_frac": 0.241,
+  "keys": 14
+ },
+ "attack_normal_3": {
+  "len": 1.43,
+  "strike_s": 0.617,
+  "strike_frac": 0.43,
+  "keys": 33
+ },
+ "attack_special": {
+  "len": 1.05,
+  "strike_s": 0.367,
+  "strike_frac": 0.349,
+  "keys": 18
+ },
+ "attack_special_2": {
+  "len": 1.38,
+  "strike_s": 0.417,
+  "strike_frac": 0.301,
+  "keys": 29
+ },
+ "ultimate": {
+  "len": 2.82,
+  "strike_s": 1.733,
+  "strike_frac": 0.615,
+  "keys": 41
+ },
+ "air": {
+  "len": 2.67,
+  "keys": 5
+ },
+ "air_move": {
+  "len": 3.0,
+  "keys": 15
+ }
+}

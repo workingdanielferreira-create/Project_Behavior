@@ -85,6 +85,7 @@ function updAltitude(f,e){
   else if(it==='neutral')want=e.z*.5+f.zPref*.5+70*Math.sin(tick*DT*1.7+f.tp.swayPh);
   else want=f.zPref;
   if(!f.k.melee&&it!=='punish')want=Math.max(want,e.z+180);
+  if(f.k.hoverM>0)want=Math.max(want,f.k.hoverM/K);   // a sky fighter (fxkit flight.hover_m, Sueko): never settles on the ground
   want=clamp(want,0,ZMAX);const rawWant=want;want=Math.min(want,ceil);f.zWant=want;f.zWantRaw=rawWant;
   if(f.snap||f.leap>0||f.mv3)return;
   if(f.stun>0||f.vz>900||f.vz<-900){f.vz-=JUMP.gravity*DT;f.z+=f.vz*DT;if(f.z<=0){if(f.vz<-GRAV.splat&&f.stun>0)groundSplat(f);f.z=0;f.vz=f.vz<-700?-f.vz*GRAV.bounce:0;}if(f.z>ZMAX+200){f.z=ZMAX+200;f.vz=Math.min(0,f.vz);}return;}

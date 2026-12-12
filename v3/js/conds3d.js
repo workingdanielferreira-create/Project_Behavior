@@ -84,6 +84,7 @@
       h: 'This fighter\'s transformation form (FX Studio 3D Transformations; 0 = base) is exactly / at least / below this one.'},
     target_form: {g: '3D (V3 only)', l: 'target form is', f: [['op', 'Compare', 'sel', 'at_least', ['exactly', 'at_least', 'below']], ['form', 'Form (0 = base)', 'count', 1]],
       h: 'The target\'s transformation form (0 = base) is exactly / at least / below this one.'},
+    starlines: {g: '3D (V3 only)', l: 'own starlines held (target near one)', f: [['count', 'Lines at least', 'count', 1], ['near_m', 'Target within (m) of a line, 0 = anywhere', 'm', 0]], h: 'Starlines (Sueko): this fighter has at least this many starlines in the air; with a distance, the target\'s body is also that close to one of them (what Starfall needs to land).'},
     counter_ready: {g: '3D (V3 only)', l: 'counter window after a perfect parry', f: [], h: 'This fighter perfect-parried the target and its counter window (hits x counter bonus) is still open.'}
   };
   // actions V3 never starts from conditions (locomotion, poses, hit reactions; attack_normal = first chain hit; switch_in plays on a tag-in)

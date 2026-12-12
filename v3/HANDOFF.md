@@ -1824,3 +1824,42 @@ learned yet (e.g. Ronin's `x:attack_normal_basic_2`) shows no ring until its hit
   how it looks (no GIF made).
 - Picked by me (Daniel did not set these): every number above, N1 back to 0.75 s, N2 / N4 switched to free movement with
   strike steps (his old steps replaced), N3's 9.1 m always-on boundary removed.
+
+## Sueko's moveset + Starlines (2026-12-12)
+- Daniel: build Sueko freely; only musts = he flies and fires energy beams like Puck; plus one signature mechanic that
+  is fun to play and engaging to play against.
+- Signature = STARLINES (README "Starlines"): his beams leave lines of light hanging where they flew; Starfall detonates
+  them all; where two cross = NOVA (launch), three round a foe = CONSTELLATION (cage + stun). Counterplay is built in:
+  lines are visible, priming has a 0.4 s white tell, hitting him before the snap fizzles it, dashing through a line cuts
+  it, parry / block work.
+- Kit (make_kit.py): J = Star Needle R / Star Needle II L (fast thin travelling bolts) / Star Comet (airborne spin + fling, thick
+  bolt, draws a line); K = Star Lance (archer draw, long held beam, draws a line, CD 2.6 s); L = Starfall (snap, ignite 0.4 s, CD 3.2 s,
+  AI: target within 1.4 m of a line); I = Zodiac (triangle of 3 lines dropped round the target at 0.52 s, crushed at
+  1.65 s); flight on. Clips (gen_sueko.py, baked into Sueko.glb): attack_normal, _2, _3, attack_special, attack_special_2,
+  ultimate, air, air_move. Old 2D-derived clips (idle, run, defend, transform, switch_*) unchanged.
+- Checked headless: one line -> Starfall 34; target on a crossing -> 108 (NOVA + launch); Zodiac on a standing dummy ->
+  105 (CONSTELLATION); a dash through one side -> CUT, Zodiac 0; empty Starfall up close 18; hit before the snap ->
+  FIZZLE; AI watch fights 90 s vs Puck / Blademaster / Tough: 0 page errors. anim3d --check 0 hard faults on the new clips.
+  Not checked: Windows, how it looks in motion in the live game (review GIFs only), FX Studio 3D editing of the new keys.
+- Picked by me (Daniel did not set these): the name Starlines, every number above, the beam colours (gold / white), the
+  move names, the AI conditions.
+- Clips redone from the packs (Doodo 2026-12-12: "these animations won't do ... define the actions from a theoretical
+  standpoint, then refer to all available animation asset packs"): the hand-posed anim3d clips were dropped (gen_sueko.py
+  / Sueko.anim3d.json removed). Theory per move = `gen_sueko_packs.py` SUEKO_MOVES (+ moveset_theory.md in the thread).
+  Picks: N1 / N2 Gideon Primary Attack A / B (one-hand casts, retimed 0.48 s); N3 Gideon portal blast fast (overhand hurl
+  into a planted crouch -> renamed Star Javelin, a travelling bolt); K Phase Primary Attack C fast + R Ability Loop
+  (levitating two-hand channel); L Phase RMB Pull (reach, clench, haul: ignite on the pull 0.42 s); I Gideon Cosmic Rift
+  (reach to the sky slowed into a held call, slam at 1.78 s = ignite); air Muriel Travel Idle; air_move Muriel Travel Fwd.
+  Searched: all 32 Paragon heroes, UAL move pack, Dual Sword / Katana / Nodachi / Great Sword (no casting there).
+  Audit: no hard fault on the 8 clips (the hard faults left are the old 2D clips idle / run / defend / transform /
+  switch_*). Starline tests re-run (line 34, nova 108, cage 105) + 90 s AI fights: 0 page errors. Not looked at by Doodo yet.
+- Doodo's review (2026-12-12): N3 "more finesse and intent, not so stiff and robotic"; "why is he on the ground when he does
+  his ultimate? He was supposed to be a fighter from the sky"; "all his actions are on the ground". Done: every action is
+  airborne. Grounded casts get `"air"` on their segment = `gen_sueko_packs.airborne`: hips + legs from Muriel Travel Idle
+  (looped), Spine re-solved so the torso keeps the cast's world facing (arms still aim). N3 = Fey Ability RMB (airborne
+  spin + fling, renamed Star Comet; picked by ranking ~500 caster clips on torso turn / lean / body speed / hand speed,
+  then 3D renders). Zodiac = Fey Ability R Intro (rise, arms to the sky) + Gideon Cosmic Rift's slam on the hover body
+  (crush 1.73 s). Engine: fxkit `flight.hover_m` (realkits `k.hoverM`, fighter.js updAltitude) = the lowest height a
+  flyer settles at; Sueko 1.6 m (90 s AI fights: median height 4-44 m, 10th percentile 2.3-3.7 m; it can still touch down
+  briefly after a knockdown).
+

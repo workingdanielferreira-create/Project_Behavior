@@ -79,6 +79,7 @@ Settings and teams are saved between sessions.
 | `core.js` | constants (arena size, tick, body size), world settings + planet flag (`WORLD_CFG`, `PLANET`, `MAPW` x `MAPH`), maths helpers |
 | `settings.js` | saved settings (control level, speed, camera, quality, teams) |
 | `kits.js` | stand-in kits (fallback when `data/kits.gen.js` is missing) |
+| `starline3d.js` | **Starlines** (Sueko's signature): beams marked `starline3d.draw` leave lines of light in the air, Starfall (`starline3d.ignite_ms`) detonates them, crossings = NOVA, a triangle = CONSTELLATION cage, a foe dashing through a line cuts it, condition `starlines` (loaded before realkits.js) |
 | `realkits.js` | real kits from `data/kits.gen.js` → V3 kits (actions, triggers, dodge, movement) |
 | `renderer.js` | WebGL renderer, scene, toon / ink / additive materials, 2D→3D mapping (`V`, `VA`) |
 | `arena.js` | the flat arena (planet off): floor, sky dome, floating rocks, pillars, rim, stars (`arenaG`) |
@@ -1965,3 +1966,32 @@ Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (defa
   three weapon colours with white-hot cores fade over ~0.5 s; a 2D canvas `#ufxSlash` over the game); `shots` [[s,
   cam3d]] = camera shots on the big beats, played in turn through camera.js actCamStart (priority always). The held
   main target gets no push from the beats (no LAUNCH / SPIKE); after the burst it drops beside him (no GROUND SPLAT).
+
+## Starlines: Sueko's signature mechanic (2026-12-12)
+- Runtime `v3/js/starline3d.js` (game only), settings `<name>.fxkit.json` top-level `starlines3d` (STAR_DEF: life_ms 6500,
+  max_lines 3, min_len_m 2.5, max_len_m 26, width_m 1.1, cross_m 2.0, nova_m 2.2, dmg 34, nova_dmg 40, cage_dmg 55,
+  cage_stun_ms 900, empty_dmg 18, empty_m 4.5, color, cut) -> kit `k.star` (realkits.js `starCfg`).
+- Drawing: an action with `action_settings[a].starline3d.draw` (kit `k.starDraw`) lays a line while its FX beam is out:
+  tail fixed where the beam left the palm, aimed along the beam (or through the spot the beam last struck a foe,
+  `inst._starHit` from fxlive.js fxHit, so two connecting beams cross at the target), length = the head's reach (cap
+  max_len_m), committed when the beam ends (shorter than min_len_m = dropped). Oldest dies past max_lines; each lasts
+  life_ms (blinks its last second). Fire from the air for slanted lines.
+- Igniting: `starline3d.ignite_ms` on an action (Starfall) primes every line at the start (white, shivering, glint
+  sound = the tell) and detonates them at ignite_ms: a foe touching a line (body segment within width_m) takes dmg per
+  line (max 2); within nova_m of a crossing (lines within cross_m) + nova_dmg and a launch; inside the ground-plan triangle
+  of 3 lines + cage_dmg and a cage_stun_ms stagger (CONSTELLATION). No lines = a small nova round him (empty_dmg within
+  empty_m) that pushes rushers off. `starline3d.zodiac` {at_ms, side_m, ext_m} (ultimate) drops 3 primed lines in a
+  triangle round the target (corners crossing) at at_ms. hittime.js plans ignite_ms as the hit (tell ring / AI parry).
+- Counterplay: the action cut before ignite_ms (hit, stun) = FIZZLE, the lines stay unprimed; a foe in a snap / dash
+  (i-frames) touching a line CUTS it (one cut side breaks the cage); parry / block work on the ignition hit.
+- Condition `starlines` (conds3d.js, group 3D): count of his lines, optional near_m = the target within that of one.
+- Sueko's kit is written by `v3/tools/sueko/make_kit.py` (clip lengths + release times read from
+  `v3/tools/sueko/packs/report.json`). His clips come from the Paragon packs: `v3/tools/sueko/gen_sueko_packs.py`
+  (`SUEKO_MOVES`: per action the theory, the hero clips stitched with Blademaster's seam search, a piecewise time warp,
+  loops closed, feet kept above the floor, key-reduced; a segment marked `"air"` is put on Muriel's levitating lower
+  body with the torso's world facing kept) writes them into `Sueko.glb` and lists them in `pb_body.packs`,
+  which `retarget2d.py` keeps on a rebuild. Pick clips with `v3/tools/sueko/packs/peek.py out.png Hero:clip ...` (stick
+  sheets); review renders `bash v3/tools/sueko/packs/review.sh <clip> <tag>` (full mesh, side / 3/4 / front).
+- Sky fighters: fxkit `flight.hover_m` (m) = the lowest height a flying fighter settles at (realkits `k.hoverM`,
+  fighter.js updAltitude: the wanted height never goes below it); Sueko 1.6.
+
