@@ -77,7 +77,8 @@ def build():
             skipped.append((folder, "no damaging effect"))
             continue
         key = folder.lower()
-        kit = {"key": key, "folder": folder, "own_glb": os.path.exists(os.path.join(d, folder + ".glb"))}
+        kit = {"key": key, "folder": folder, "own_glb": os.path.exists(os.path.join(d, folder + ".glb")),
+               "c3d": os.path.exists(os.path.join(d, folder + ".char3d.json"))}   # Character Studio 3D body (write_body)
         kit.update({k: ch.get(k) for k in CH_KEYS if k in ch})
         kit["fxkit"] = {k: fx.get(k) for k in FX_KEYS if k in fx}
         kits[key] = kit
@@ -125,6 +126,7 @@ def write_body(kits):
                 data = base64.b64encode(g.read()).decode("ascii")
             f.write("window.PB3_BODIES[%s]=\"%s\";\n" % (json.dumps(folder), data))
             print("V3 body: %s wears its own %s.glb (%d KB)" % (folder, folder, len(data) // 1024))
+        write_c3d(f, kits)
         # modelled weapons (weapons3d.js shape "mesh", e.g. Oathkeeper & Oblivion): window.PB3_WEAPONS = {id: glb}
         f.write("window.PB3_WEAPONS={};\n")
         for path in sorted(glob.glob(os.path.join(WEAPONS_DIR, "*.glb"))):
@@ -135,6 +137,39 @@ def write_body(kits):
             print("V3 weapon mesh: %s (%d KB)" % (wid, len(data) // 1024))
     os.replace(tmp, BODY_OUT)
 
+
+def write_c3d(f, kits):
+    """Character Studio 3D (Daniel 2026-12-13, "per fighter"): a kit whose folder holds <folder>.char3d.json wears that
+    character. Packs the designs and every file they name (base body, skin, parts; weapons are in PB3_WEAPONS, the
+    placeholder body in PB3_BODY): window.PB3_C3D = {designs: {folder: design}, files: {path: base64}}. glbody.js builds
+    them with char3d.js at load. A missing file is reported and left out (that part is then not worn)."""
+    designs, files = {}, {}
+    for kit in kits.values():
+        if not kit.get("c3d"):
+            continue
+        folder = kit["folder"]
+        try:
+            d = load(os.path.join(CHARS, folder, folder + ".char3d.json"))
+        except Exception as e:
+            print("  Character Studio body for %s unreadable: %s" % (folder, e))
+            continue
+        designs[folder] = d
+        need = [d.get("base_file"), d.get("skin_file")] + [(p or {}).get("file") for p in (d.get("parts") or {}).values()]
+        for rel in need:
+            if not rel or rel in files:
+                continue
+            path = os.path.abspath(os.path.join(CHARS, rel))
+            if os.path.abspath(path) == os.path.abspath(BODY_GLB):
+                continue            # already packed as PB3_BODY
+            if not path.startswith(os.path.abspath(CHARS)) or not os.path.isfile(path):
+                print("  Character Studio body for %s: missing %s" % (folder, rel))
+                continue
+            with open(path, "rb") as g:
+                files[rel] = base64.b64encode(g.read()).decode("ascii")
+        print("V3 body: %s wears its Character Studio 3D character (%s)" % (folder, d.get("base", "?")))
+    f.write("window.PB3_C3D={designs:%s,files:{}};\n" % json.dumps(designs, separators=(",", ":"), ensure_ascii=False))
+    for rel, data in sorted(files.items()):
+        f.write("window.PB3_C3D.files[%s]=\"%s\";\n" % (json.dumps(rel), data))
 
 
 def write_world():

@@ -99,7 +99,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <button id="reconnect" type="button" hidden>Reconnect</button>
     <select id="openSel" aria-label="Open a saved character" title="Saved characters (characters/&lt;name&gt;/&lt;name&gt;.char3d.json)"><option value="">Open character…</option></select>
     <button id="newBtn" type="button" title="Start a new character from the default body">New</button>
-    <input id="name" type="text" aria-label="Character name (its folder in characters/)" title="Character name = its folder in characters/" spellcheck="false">
+    <input id="name" type="text" list="fighterList" aria-label="Character name (its folder in characters/)" title="Character name = its folder in characters/. A fighter's name puts this character on that fighter in the game" spellcheck="false"><datalist id="fighterList"></datalist>
     <button id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
     <button id="redoBtn" type="button" title="Redo (Ctrl+Y or Ctrl+Shift+Z)">Redo</button>
     <select id="rndScope" aria-label="What Randomise changes" title="What Randomise changes"><option value="all">All</option><option value="body">Body</option><option value="parts">Parts</option><option value="colours">Colours</option></select>
@@ -160,13 +160,14 @@ async function load(path) {
 pbwMeshSource = id => load('weapons3d/' + id + '.glb');
 /* list the folder: bases (any skinned humanoid .glb in bases/ that is not a part), parts, clip files, saved characters */
 async function scan() {
-  const F = {bases: [], parts: [], clips: [], saved: []};
+  const F = {bases: [], parts: [], clips: [], saved: [], kits: []};
   if (!S.dir) { F.parts = C3D_PART_FILES.slice(); F.clips = ['ual_swordsman/ual_swordsman.glb']; S.files = F; return F; }
   const walk = async (h, pre, depth) => { for await (const [n, e] of h.entries()) { const p = pre + n;
     if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|skins|packs|paragon)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }
     if (/\.glb$/i.test(n)) { if (/^bases\//.test(p)) { if (!C3D_BASES.some(b => b.file === p)) F.parts.push(p); }
       else if (depth === 1 && !/^weapons3d\//.test(p) && !/_drafts\.glb$/.test(p)) F.clips.push(p); }
-    if (/\.char3d\.json$/i.test(n) && depth === 1) F.saved.push(p); } };
+    if (/\.char3d\.json$/i.test(n) && depth === 1) F.saved.push(p);
+    if (/\.fxkit\.json$/i.test(n) && depth === 1) F.kits.push(p.split('/')[0]); } };
   try { await walk(S.dir, '', 0); } catch (e) { status('Could not read the folder: ' + e.message, true); }
   F.parts = F.parts.filter(p => !/quaternius_outfits\/[^/]+\.glb$/.test(p));   // the pack's whole-outfit files = the same parts (Outfits buttons)
   F.parts.sort(); F.clips.sort((a, b) => (/ual_swordsman\/ual_swordsman/.test(b) - /ual_swordsman\/ual_swordsman/.test(a)) || a.localeCompare(b));
@@ -174,9 +175,9 @@ async function scan() {
 
 /* ---------------------------------------------------------------- 3D preview */
 const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true, preserveDrawingBuffer: true});
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));   // linear output, as the game renders
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x10162a);
-scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x2a2030, .75)); const sun = new THREE.DirectionalLight(0xffffff, .85); sun.position.set(2.5, 5, 4); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xb0c0ff, 0x201018, .8)); const sun = new THREE.DirectionalLight(0xffffff, .8); sun.position.set(-10, 20, 10); scene.add(sun);   // the game's lights (renderer.js)
 const gd = new Uint8Array([60, 60, 60, 255, 140, 140, 140, 255, 255, 255, 255, 255]), grad = new THREE.DataTexture(gd, 3, 1, THREE.RGBAFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;   // the game's toon steps (renderer.js)
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshBasicMaterial({color: 0x1b2340})); floor.rotation.x = -Math.PI / 2; scene.add(floor);
@@ -433,11 +434,15 @@ async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON
 $('rndBtn').onclick = randomise;
 
 /* ---------------------------------------------------------------- HUD */
+/* a fighter = a folder with its own clips file (characters/<name>/<name>.glb) or FX file: saving under its name puts
+   this character on it in the game (Daniel 2026-12-13, "per fighter") */
+function fighterOf(name) { return !!(S.files && (S.files.clips.some(p => p === name + '/' + name + '.glb') || (S.files.kits || []).indexOf(name) >= 0)); }
 function drawHud() { if (!S.ch) { $('hud').innerHTML = ''; return; } const r = c3dRigCheck(S.ch), d = S.d;
   $('hud').innerHTML = '<b>' + esc(d.name) + '</b> · ' + esc(S.ch.base.name) + ' · ' + d.height.toFixed(2) + ' m<br>' +
     'rig: ' + r.bones + ' bones · RIG_SPEC body ' + '<span class="' + (r.missing.length ? 'bad' : 'good') + '">' + r.spec_found + '/' + r.spec_total + '</span>' +
     ' · weapon bones ' + (r.weapon_bones.length ? r.weapon_bones.length + '/4' : '<span class="bad">none</span>') +
     ' · ' + r.meshes + ' meshes ' + (r.skinned_to_base ? '<span class="good">all on one skeleton</span>' : '<span class="bad">NOT all on one skeleton</span>') + '<br>' +
+    (fighterOf(d.name) ? '<span class="good">fighter ' + esc(d.name) + ' wears this in the game (after Save + run_v3.bat)</span><br>' : 'not a fighter folder: name it after a fighter to put it on that fighter<br>') +
     (S.pose ? 'clip: ' + esc(S.pose.split('|')[1]) + ' (from ' + esc(S.pose.split('|')[0].split('/')[0]) + ', retargeted)' : 'rest pose') + (dirty() ? ' · <b>unsaved</b>' : ''); }
 
 /* ---------------------------------------------------------------- folder: pick / remember / save / open */
@@ -452,7 +457,8 @@ $('dirBtn').onclick = () => {
     .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
   else status('This browser cannot open a folder: use Edge or Chrome.', true); };
 $('reconnect').onclick = () => { if (!S.dir) return; S.dir.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(S.dir); }); };
-function fillOpen() { const sel = $('openSel'); sel.innerHTML = '<option value="">Open character…</option>';
+function fillOpen() { const dl = $('fighterList'); dl.innerHTML = ''; [...new Set((S.files ? S.files.kits : []))].sort().forEach(k => { const o = document.createElement('option'); o.value = k; dl.appendChild(o); });
+  const sel = $('openSel'); sel.innerHTML = '<option value="">Open character…</option>';
   (S.files ? S.files.saved : []).forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p.split('/')[0]; sel.appendChild(o); }); }
 $('openSel').onchange = async () => { const p = $('openSel').value; $('openSel').value = ''; if (!p) return;
   if (dirty() && !confirm('Open ' + p.split('/')[0] + '? Unsaved changes here are lost (Undo can still bring them back).')) return;

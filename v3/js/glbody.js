@@ -37,13 +37,34 @@ function loadGlbBody(done){
       GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,placement:(o.rig&&o.rig.placement)||null,
         wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||'',
         stance:(o.meta&&o.meta.stance)||null,rise:(o.meta&&o.meta.rise)||null};}   // stance.js guard frames; rise = clips whose hips' lift is the fighter's altitude (glbPrepRM)   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
-    if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
-    for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h,GLB_OWN[folder].rise);
-    done();};
+    const prep=()=>{if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
+      for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h,GLB_OWN[folder].rise);
+      done();};
+    glbC3D(parsed).then(prep,err=>{console.error('PB3: Character Studio bodies failed',err);prep();});};
   jobs.forEach(([b64,name,put])=>glbParse(b64,name,b=>{put(b);if(--left===0)finish();}));}
 /* Root motion + rise prep (GLB_RM_MIN, GLB_RM_SKIP, glbPrepRM, glbRMY, glbRMAt) live in retarget.js: ONE copy shared
    with FX Studio 3D, so the studio previews exactly the clips the game plays. */
-function glbBodyOf(k){const own=k.src&&k.src.own_glb&&GLB_OWN[k.src.folder];return own||GLB_BODY;}
+function glbBodyOf(k){const own=k.src&&(k.src.own_glb||k.src.c3d)&&GLB_OWN[k.src.folder];return own||GLB_BODY;}
+/* Character Studio 3D bodies (Daniel 2026-12-13, "per fighter"): a kit whose folder holds <folder>.char3d.json wears
+   that character, built at load by char3d.js (the studio's own code) from the files build_kits.py packed
+   (window.PB3_C3D = {designs: {folder: design}, files: {path: base64}}). Its own clips (and the shared body's hit
+   reactions, dodges ...) are retargeted onto it with retarget.js, the same way they reach the placeholder body. The
+   body keeps its own colours (the kit colour does not tint it); hit flashes still light it. */
+async function glbC3D(parsed){const P=window.PB3_C3D;if(!P||!P.designs||typeof c3dBuild!=='function'||!GLB_BODY)return;
+  const load=async path=>{if(P.files&&P.files[path])return pbwB64(P.files[path]);
+    if(window.PB3_BODY&&/ual_swordsman\/ual_swordsman\.glb$/.test(path))return pbwB64(window.PB3_BODY.glb);return null;};
+  for(const folder in P.designs){try{const ch=await c3dBuild(P.designs[folder],load,grad);
+      ch.root.remove(ch.model);ch.model.position.set(0,0,0);ch.model.updateMatrixWorld(true);
+      const o=parsed[folder],meta=(o&&o.meta)||{},clips={};
+      const shared=rtClips(GLB_BODY.list||Object.values(GLB_BODY.clips),GLB_BODY.scene,ch.model);
+      for(const n in shared)if(!o||!GLB_DROP.test(n))clips[n]=shared[n];
+      if(o&&!o.mesh)Object.assign(clips,rtClips(o.list,o.scene,ch.model));
+      const W=ch.design.weapons,own=W&&(W.R||W.L);
+      GLB_OWN[folder]={scene:ch.model,clips,h:ch.restH||1.8,name:folder,c3d:ch,c3dScale:(ch.design.height||1.8)/1.8,
+        weapons:own?{R:W.R||false,L:W.L||false}:(meta.weapons||null),anchors3d:(o&&o.rig&&o.rig.anchors)||null,placement:(o&&o.rig&&o.rig.placement)||null,
+        wset:meta.wset||null,swaps:meta.swaps||null,wrest:meta.wrest||'',stance:meta.stance||null,rise:meta.rise||null};
+      if(ch.problems.length)console.warn('PB3: '+folder+' Character Studio body:',ch.problems.join('; '));}
+    catch(err){console.error('PB3: Character Studio body failed',folder,err);}}}
 function useGlb(k){return !!glbBodyOf(k);}
 /* skinned deep copy (what three's SkeletonUtils.clone does): clone, then rebind each mesh to the copy's own bones */
 function glbClone(src){const out=src.clone(true);const bones={};out.traverse(o=>{if(o.isBone)bones[o.name]=o;});
@@ -51,7 +72,7 @@ function glbClone(src){const out=src.clone(true);const bones={};out.traverse(o=>
   out.traverse(o=>{if(!o.isSkinnedMesh)return;const s=orig[o.name]||o;
     o.bind(new THREE.Skeleton(s.skeleton.bones.map(b=>bones[b.name]),s.skeleton.boneInverses.map(m=>m.clone())),s.bindMatrix.clone());});
   return out;}
-function glbBuild(k,g){const body=glbBodyOf(k);const model=glbClone(body.scene);const s=1.8/body.h;model.scale.setScalar(s);g.add(model);
+function glbBuild(k,g){const body=glbBodyOf(k);if(body.c3d)return glbBuildC3D(k,g,body);const model=glbClone(body.scene);const s=1.8/body.h;model.scale.setScalar(s);g.add(model);
   // Rig Forge 3D "Model placement" (size / height / facing), as Rig Forge 3D and FX Studio 3D show it (Daniel 2026-12-05: it was preview-only)
   const pl=body.placement;if(pl){model.scale.multiplyScalar(+pl.scale||1);model.position.y=+pl.height||0;model.rotation.y=(+pl.yaw||0)*Math.PI/180;}
   const mat=new THREE.MeshToonMaterial({color:k.col,gradientMap:grad,skinning:true});
@@ -68,6 +89,22 @@ function glbBuild(k,g){const body=glbBodyOf(k);const model=glbClone(body.scene);
     inkW.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','transformed += normalize(objectNormal) * 0.006;\n#include <project_vertex>');};
     var wmats={blade:blade,hilt:new THREE.MeshToonMaterial({color:0x2a2f3c,gradientMap:grad}),ink:inkW};pbwAttach(model,body.weapons,wmats);}
   return {model,mat,mixer,body,cur:'',curId:null,act:null,wmats:wmats||null,wid:''};}
+/* a Character Studio body: its own toon + ink meshes and colours (per-fighter material copies, so one fighter's hit
+   flash lights only it). mat = a stand-in the game can tint / flash: its colour is ignored, its emissive is shared by
+   every copied material. */
+function glbBuildC3D(k,g,body){const model=glbClone(body.scene);model.scale.setScalar(1.8/body.h*(body.c3dScale||1));g.add(model);
+  const pl=body.placement;if(pl){model.scale.multiplyScalar(+pl.scale||1);model.position.y=+pl.height||0;model.rotation.y=(+pl.yaw||0)*Math.PI/180;}
+  const em=new THREE.Color(0),mats=[];
+  model.traverse(o=>{if(!o.isSkinnedMesh)return;o.frustumCulled=false;if(/_ink$/.test(o.name))return;
+    const m=o.material.clone();m.emissive=em;mats.push(m);o.material=m;});
+  const mat={color:new THREE.Color(k.col),emissive:em};
+  Object.defineProperty(mat,'emissiveIntensity',{get(){return mats.length?mats[0].emissiveIntensity:1;},set(v){mats.forEach(m=>{m.emissiveIntensity=v;});}});
+  const mixer=new THREE.AnimationMixer(model);let wmats=null;
+  if(body.weapons){const inkW=new THREE.MeshToonMaterial({color:0x05070d,side:THREE.BackSide});
+    inkW.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','transformed += normalize(objectNormal) * 0.006;\n#include <project_vertex>');};
+    wmats={blade:new THREE.MeshToonMaterial({color:0xe8f4ff,gradientMap:grad,emissive:new THREE.Color(0x223044)}),hilt:new THREE.MeshToonMaterial({color:0x2a2f3c,gradientMap:grad}),ink:inkW};
+    pbwAttach(model,body.weapons,wmats);}
+  return {model,mat,mixer,body,cur:'',curId:null,act:null,wmats,wid:''};}
 /* Weapon swaps inside a clip (Daniel 2026-12-05, blademaster: katana -> nodachi -> greatsword in one string). The
    character's .glb extras pb_body.wset = {id: weapons3d cfg} and pb_body.swaps = {clip: [[t s, id], ...]}: while that
    clip plays, the right hand holds the weapon of the last swap at or before the clip time (clips without a list and

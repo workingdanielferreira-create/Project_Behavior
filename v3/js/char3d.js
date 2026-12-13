@@ -116,6 +116,10 @@ function c3dMerge(j) {
     base: typeof o.base === 'string' && o.base ? o.base : D.base, skin: typeof o.skin === 'string' ? o.skin : D.skin,
     skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, hide_skin: o.hide_skin !== false, base_meshes: {}, parts: {},
     weapons: {R: false, L: false}, grip: {}, notes: typeof o.notes === 'string' ? o.notes : ''};
+  /* the files the base + skin come from, written into the file too, so a reader (build_kits.py packs them for the
+     game) needs no copy of the catalogue */
+  const B = c3dBase(out.base); out.base_file = B ? B.file : String(o.base_file || out.base);
+  const sk = B && B.skins.find(x => x.id === out.skin); out.skin_file = sk ? sk.file : '';
   const b = o.body || {};
   C3D_BODY.forEach(s => { const keys = s.side ? [s.k + '_L', s.k + '_R'] : [s.k];
     keys.forEach(k => { out.body[k] = c3dNum(b[k] != null ? b[k] : b[s.k], 1, .2, 3); }); });
@@ -140,7 +144,7 @@ const C3D_TEX = {};
 function c3dTexture(load, path) { if (!C3D_TEX[path]) C3D_TEX[path] = load(path).then(b => new Promise((res, rej) => {
     if (!b) { rej(new Error('missing ' + path)); return; }
     const img = new Image(), url = URL.createObjectURL(new Blob([b])); img.onload = () => { const t = new THREE.Texture(img); t.flipY = false;
-      t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; URL.revokeObjectURL(url); res(t); }; img.onerror = () => rej(new Error('bad image ' + path)); img.src = url; }));
+      t.encoding = THREE.LinearEncoding; t.needsUpdate = true; URL.revokeObjectURL(url); res(t); }; img.onerror = () => rej(new Error('bad image ' + path)); img.src = url; }));
   C3D_TEX[path].catch(() => { delete C3D_TEX[path]; }); return C3D_TEX[path]; }
 
 /* skinned deep copy with its own bones (same as glbody.js glbClone) */
@@ -152,7 +156,11 @@ function c3dClone(src) { const out = src.clone(true), bones = {}; out.traverse(o
 
 /* toon + ink look (the game's), keeping the model's own texture and vertex colours */
 function c3dMaterials(mesh, grad) {
-  const src = mesh.material || {}, morph = !!(mesh.geometry.morphAttributes && mesh.geometry.morphAttributes.position);
+  const src = mesh.material || {};
+  /* colours as stored (the game renders without sRGB output, like Rig Forge 3D's weapons in it): the studio and the
+     game then show the same colours */
+  if (src.map) { src.map.encoding = THREE.LinearEncoding; src.map.needsUpdate = true; }
+  const morph = !!(mesh.geometry.morphAttributes && mesh.geometry.morphAttributes.position);
   const mat = new THREE.MeshToonMaterial({map: src.map || null, color: 0xffffff, gradientMap: grad || null, skinning: true, morphTargets: morph,
     vertexColors: !!src.vertexColors, transparent: !!src.transparent, alphaTest: src.alphaTest || 0, side: src.side != null ? src.side : THREE.FrontSide});
   mat.userData.baseColor = (src.color || new THREE.Color(1, 1, 1)).clone();   // the model's own colour (tint multiplies it)
@@ -192,13 +200,18 @@ function c3dWrap(mesh, bones, grad, info) {
    AnimationMixer / rtClips), bones (name -> bone, real + canonical names), meshes: [{mesh, kind: 'base' | 'part', slot,
    name}], design, problems: [text]}. Nothing is baked yet: call c3dApply(ch) (the studio calls it after each change). */
 async function c3dBuild(design, load, grad) {
-  const d = c3dMerge(design), B = c3dBase(d.base) || {id: d.base, file: d.base, name: d.base, skins: []}, problems = [];
+  const d = c3dMerge(design), B = c3dBase(d.base) || {id: d.base, file: d.base_file, name: d.base, skins: []}, problems = [];
   const gl = await c3dGltf(load, B.file);
   const model = c3dClone(gl.scene); model.name = 'c3d_body';
+  /* bones take their RIG_SPEC (Mixamo) names (upperarm_l -> LeftArm ...), so every V3 system that looks a bone up by
+     name (anchors, weapons, root motion, ground check) finds it. Only the NAME changes: the bones, their rest pose and
+     every skin weight stay exactly as modelled. */
+  model.traverse(o => { if (!o.isBone) return; const c = rtCanon(o.name); if (c !== o.name && !model.getObjectByName(c)) { o.userData.srcName = o.name; o.name = c; } });
   const root = new THREE.Group(); root.name = 'c3d_' + d.name; root.add(model);
   const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load};
   model.updateMatrixWorld(true);
   model.traverse(o => { if (o.isBone) { ch.bones[o.name] = o; const c = rtCanon(o.name); if (!ch.bones[c]) ch.bones[c] = o;
+    if (o.userData.srcName && !ch.bones[o.userData.srcName]) ch.bones[o.userData.srcName] = o;
     ch.rest.set(o, {p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone()}); } });
   // the base's own meshes (body, eyes, brows ...)
   const own = []; model.traverse(o => { if (o.isSkinnedMesh) own.push(o); });
@@ -212,7 +225,7 @@ async function c3dBuild(design, load, grad) {
   return ch;}
 /* the base's body mesh = the one with the most vertices */
 function c3dSkinMesh(ch) { let best = null; ch.meshes.forEach(m => { if (m.kind === 'base' && (!best || m.mesh.geometry.attributes.position.count > best.mesh.geometry.attributes.position.count)) best = m; }); return best; }
-async function c3dSetSkin(ch, id) { const s = (ch.base.skins || []).find(x => x.id === id), body = c3dSkinMesh(ch); ch.design.skin = s ? s.id : '';
+async function c3dSetSkin(ch, id) { const s = (ch.base.skins || []).find(x => x.id === id), body = c3dSkinMesh(ch); ch.design.skin = s ? s.id : ''; ch.design.skin_file = s ? s.file : '';
   if (!body) return; const mat = body.mesh.material; if (!mat.userData.map0) mat.userData.map0 = mat.map || 'none';
   let tex = mat.userData.map0 === 'none' ? null : mat.userData.map0;
   if (s) { try { tex = await c3dTexture(ch.load, s.file); } catch (e) { ch.problems.push('skin: ' + e.message); } }
@@ -444,7 +457,9 @@ function c3dClaudeMarkdown(ch, extra) {
     '- Skeleton of the base body, unchanged in names and bone directions: ' + rig.bones + ' bones; RIG_SPEC body bones found ' + rig.spec_found + ' / ' + rig.spec_total + (rig.missing.length ? ' (missing: ' + rig.missing.join(', ') + ')' : '') + '.',
     '- Bone names are matched to RIG_SPEC (Mixamo) names by `v3/js/retarget.js` `rtCanon` (e.g. `upperarm_l` = `LeftArm`). Clips move this body through `rtClips`, the same code the game uses.',
     '- Weapon bones: ' + (rig.weapon_bones.join(', ') || 'none') + '. Every part is skinned to the base skeleton: ' + (rig.skinned_to_base ? 'yes' : 'NO') + '.',
-    '- Body sliders are baked into the meshes and the rest skeleton (bone lengths only, no bone scale), so animation drives the body exactly like the unedited base.', '');
+    '- Body sliders are baked into the meshes and the rest skeleton (bone lengths only, no bone scale), so animation drives the body exactly like the unedited base.',
+    '- Bones carry their RIG_SPEC names in the built character (the base file\'s own names are kept in each bone\'s userData.srcName).',
+    '- In the game: a fighter whose folder holds `<folder>.char3d.json` wears this body (built by v3/js/char3d.js at load, clips retargeted onto it).', '');
   L.push('## Credits', '', '- Base: ' + src(B.src));
   const used = new Set(Object.values(d.parts).map(p => c3dPartInfo(p.file).src)); used.forEach(k => { if (k && k !== B.src) L.push('- Parts: ' + src(k)); });
   if (d.weapons.R || d.weapons.L) L.push('- Weapons: ' + src('weapons'));
