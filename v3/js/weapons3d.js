@@ -22,10 +22,46 @@ const PBW_SHAPES={
      as for the other shapes; the rest unused. Keeps its own texture, drawn toon + ink like the rest. */
   mesh:      {len:0,   w:0,   thick:0,   curve:0,   tip:0,  single:false,guard:0,  handle:0}};
 const PBW_KEYS=['len','w','thick','curve','tip','guard','handle'];
+/* Modelled weapon catalogue (Daniel 2026-12-13, the basic weapon set; v3/tools/weapons_import.py, credits in
+   characters/weapons3d/CREDITS.md). id -> name (lists), kind (group in the lists), hands (one / two / off = off-hand),
+   hand (R / L: the hand it is meant for), and its OWN starting settings, used when it is picked in Rig Forge 3D and as
+   the defaults of a cfg that leaves them out: len (grip -> tip m, 0 = as modelled), grip, roll, and the mesh-only
+   settings below. note = what its settings do on this weapon (shown in Rig Forge 3D). A mesh not listed here (a new
+   file dropped in weapons3d/) still works with the plain defaults and its file name. */
+const PBW_MODELS={
+  kk_sword:        {name:'Sword (low-poly)',         kind:'Swords', hands:'one', hand:'R',grip:0,    roll:0,  note:'Arming sword. Bulk widens the blade; Tilt leans it in the swing plane.'},
+  kk_greatsword:   {name:'Greatsword (low-poly)',    kind:'Swords', hands:'two', hand:'R',grip:0,    roll:0,  note:'Two-handed. Grip slides it up so the second hand fits on the long handle.'},
+  ph_katana:       {name:'Katana (detailed)',        kind:'Swords', hands:'two', hand:'R',grip:0,    roll:0,  note:'Curved single edge on the weapon edge side (+X). Roll 180 flips the edge.'},
+  kk_dagger:       {name:'Dagger (low-poly)',        kind:'Swords', hands:'one', hand:'R',grip:0,    roll:0,  note:'Short blade. Roll 180 + Tilt 180 holds it reverse-grip.'},
+  kk_axe:          {name:'Axe (low-poly)',           kind:'Axes & blunt', hands:'one', hand:'R',grip:-0.06,roll:0,  note:'Head on the edge side (+X). Grip slides the fist toward the butt for a longer swing.'},
+  kk_great_axe:    {name:'Great axe (low-poly)',     kind:'Axes & blunt', hands:'two', hand:'R',grip:-0.1, roll:0,  note:'Double head. Two-handed: grip low on the haft.'},
+  ph_mace:         {name:'Mace (detailed)',          kind:'Axes & blunt', hands:'one', hand:'R',grip:0,    roll:0,  note:'Flanged head. Bulk thickens the whole mace.'},
+  ph_war_hammer:   {name:'War hammer (detailed)',    kind:'Axes & blunt', hands:'one', hand:'R',grip:0,    roll:0,  note:'Hammer face on the edge side (+X), spike on the back. Roll 180 swings with the spike.'},
+  kk_staff:        {name:'Staff (low-poly)',         kind:'Staves & ranged', hands:'two', hand:'R',grip:0,    roll:0,  note:'Held mid-shaft. Grip moves the hold toward either end.'},
+  kk_wand:         {name:'Wand (low-poly)',          kind:'Staves & ranged', hands:'one', hand:'R',grip:0,    roll:0,  note:'Short focus. Tip = where wand FX should start (anchor wtip).'},
+  kk_crossbow:     {name:'Crossbow (low-poly)',      kind:'Staves & ranged', hands:'one', hand:'R',grip:0,    roll:0,  note:'Like the pistol: grip in the fist, the bolt points out the edge side (+X). Tilt aims it up / down.'},
+  kk_shield:       {name:'Round shield (low-poly)',  kind:'Shields', hands:'off', hand:'L',grip:0,    roll:0,  side:0.02, note:'Face out the edge side (+X). Side pushes it off the fist, Tilt turns its face up / down, Roll round the forearm.'},
+  kk_shield_spiked:{name:'Spiked shield (low-poly)', kind:'Shields', hands:'off', hand:'L',grip:0,    roll:0,  side:0.02, note:'As the round shield, with spikes on its face.'},
+  oathkeeper:      {name:'Oathkeeper (keyblade)',    kind:'Keyblades', hands:'one', hand:'R',grip:0,    roll:0,  note:'Keyblade, teeth on the edge side.'},
+  oblivion:        {name:'Oblivion (keyblade)',      kind:'Keyblades', hands:'one', hand:'L',grip:0,    roll:0,  note:'Keyblade, teeth on the edge side.'}};
+/* mesh-only settings: bulk = width / thickness scale (1 = as modelled, the length is len's), side = m out along the
+   edge side (+X, shields off the fist), tilt = degrees turned in the edge plane (about the flat-face axis), tint = a
+   colour laid over the model's own texture, tint_pct = how much (0 = its own colours). */
+const PBW_MESH_DEF={bulk:1,side:0,tilt:0,tint:'#ffffff',tint_pct:0};
+const PBW_MESH_KEYS=['bulk','side','tilt','tint_pct'];
+function pbwModel(id){const m=PBW_MODELS[id];return m?m:{name:String(id||''),kind:'Other',hands:'one',hand:'R',grip:0,roll:0,note:''};}
+/* the model's own starting cfg (Rig Forge 3D: picking a model) */
+function pbwModelCfg(id,on){const m=pbwModel(id),c={on:on!==false,shape:'mesh',mesh:id,len:m.len||0,grip:m.grip||0,roll:m.roll||0};
+  Object.keys(PBW_MESH_DEF).forEach(k=>{c[k]=m[k]!=null?m[k]:PBW_MESH_DEF[k];});return c;}
 function pbwOn(c){return c&&typeof c==='object'?c.on!==false:!!c;}
 function pbwCustom(c){return !!(c&&typeof c==='object'&&c.shape&&PBW_SHAPES[c.shape]);}
 function pbwFull(c){const d=PBW_SHAPES[c.shape]||PBW_SHAPES.sword,o={on:c.on!==false,shape:c.shape,grip:+c.grip||0,roll:+c.roll||0,single:d.single};
   if(c.mesh)o.mesh=String(c.mesh);
+  if(c.shape==='mesh'){const m=PBW_MODELS[o.mesh]||{};
+    if(c.grip==null)o.grip=+m.grip||0;if(c.roll==null)o.roll=+m.roll||0;
+    PBW_MESH_KEYS.forEach(k=>{const v=c[k]!=null?+c[k]:m[k]!=null?+m[k]:PBW_MESH_DEF[k];o[k]=isFinite(v)?v:PBW_MESH_DEF[k];});
+    o.bulk=Math.max(0.1,o.bulk);o.tint_pct=Math.max(0,Math.min(100,o.tint_pct));
+    const t=c.tint!=null?c.tint:m.tint;o.tint=typeof t==='string'&&/^#[0-9a-f]{6}$/i.test(t)?t:PBW_MESH_DEF.tint;}
   PBW_KEYS.forEach(k=>{o[k]=c[k]!=null&&isFinite(+c[k])?+c[k]:d[k];});return o;}
 /* weapon meshes by id: the game packs them (window.PB3_WEAPONS = {id: base64 glb}, tools/build_kits.py); a tool can
    set pbwMeshSource = async id => ArrayBuffer (Rig Forge 3D / FX Studio 3D read characters/weapons3d/ from the picked
@@ -47,13 +83,17 @@ function pbwMesh(id,fn){let M=PBW_MESH[id];
     new THREE.GLTFLoader().parse(buf,'',g=>{M.tpl=g.scene;g.scene.updateMatrixWorld(true);
       const box=new THREE.Box3().setFromObject(g.scene);M.len=Math.max(.05,box.max.y);end(true);},
       err=>{console.error('PB3: weapon mesh failed',id,err);end(false);});});}
-/* fill group g with a copy of the mesh (toon with its own texture + ink), scaled to c.len */
-function pbwMeshInto(g,c,mats){pbwMesh(c.mesh,M=>{if(!M||g.userData.pbwGone)return;
-  const s=c.len>0?c.len/M.len:1,grad=mats.blade&&mats.blade.gradientMap||null,cp=M.tpl.clone(true);
-  cp.scale.setScalar(s);
+/* fill group g with a copy of the mesh (toon with its own texture + ink), scaled to c.len (width / thickness x bulk),
+   tinted tint_pct toward tint; side / tilt are placed on g by pbwBuild */
+function pbwMeshInto(g,c,mats){pbwMesh(c.mesh,M=>{if(!M)return;for(let x=g;x;x=x.parent)if(x.userData.pbwGone)return;
+  const s=c.len>0?c.len/M.len:1,b=c.bulk>0?c.bulk:1,grad=mats.blade&&mats.blade.gradientMap||null,cp=M.tpl.clone(true);
+  cp.scale.set(s*b,s,s*b);
+  const tk=Math.max(0,Math.min(1,(+c.tint_pct||0)/100)),tc=new THREE.Color(c.tint||'#ffffff');
   const ms=[];cp.traverse(o=>{if(o.isMesh)ms.push(o);});   // collected first: the ink copies are added as children
   ms.forEach(o=>{const src=o.material||{};
-    o.material=new THREE.MeshToonMaterial({map:src.map||null,color:src.map?0xffffff:(src.color||0xcccccc),gradientMap:grad});
+    const col=new THREE.Color(src.map?0xffffff:(src.color||0xcccccc));if(tk>0)col.lerp(tc,tk);
+    o.material=new THREE.MeshToonMaterial({map:src.map||null,color:col,gradientMap:grad});
+    if(tk>0&&src.map)o.material.emissive=tc.clone().multiplyScalar(0.35*tk);
     o.castShadow=false;o.frustumCulled=false;
     if(mats.ink){const ink=new THREE.Mesh(o.geometry,mats.ink);ink.renderOrder=-1;o.add(ink);}});
   g.add(cp);});}
@@ -80,7 +120,9 @@ function pbwPistol(c,add,mats){const top=c.handle*0.3,rake=Math.atan(c.curve);
 function pbwBuild(cfg,mats){const c=pbwFull(cfg),g=new THREE.Group();g.name='pbw_'+c.shape;
   const add=(geo,mat)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=false;g.add(m);if(mats.ink)g.add(pbwInk(geo,mats.ink));return m;};
   if(c.shape==='pistol'){pbwPistol(c,add,mats);return g;}
-  if(c.shape==='mesh'){if(c.mesh)pbwMeshInto(g,c,mats);return g;}
+  if(c.shape==='mesh'){if(!c.mesh)return g;
+    const inner=new THREE.Group();inner.position.x=c.side||0;inner.rotation.z=-(c.tilt||0)*Math.PI/180;g.add(inner);
+    pbwMeshInto(inner,c,mats);g.userData.pbwInner=inner;return g;}
   add(pbwBladeGeo(c),mats.blade);
   if(c.guard>0){const gg=new THREE.BoxGeometry(c.single?c.guard*0.6:c.guard,c.thick*2.2,c.thick*3.2);gg.translate(0,-c.thick*1.1,0);add(gg,mats.hilt||mats.blade);}
   if(c.handle>0){const hg=new THREE.CylinderGeometry(c.thick*1.5,c.thick*1.7,c.handle,10);hg.translate(0,-c.thick*2.2-c.handle/2,0);add(hg,mats.hilt||mats.blade);}

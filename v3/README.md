@@ -460,6 +460,22 @@ First pair: **Oathkeeper & Oblivion** on hooded_blades (R = oathkeeper, L = obli
 held keyblade that IS that FX blade hides, and so does the hand the FX rides (w_follow on or Hold mode, w_hand1 / 2);
 back when it's gone (`pbwFxHeld`, called by fxlive.js in the game and by FX Studio 3D).
 
+**Basic weapon set (Daniel 2026-12-13).** 13 CC0 models in `characters/weapons3d/`: KayKit low-poly `kk_sword`,
+`kk_greatsword`, `kk_axe`, `kk_great_axe`, `kk_dagger`, `kk_staff`, `kk_wand`, `kk_crossbow`, `kk_shield`,
+`kk_shield_spiked` and Poly Haven `ph_katana`, `ph_mace`, `ph_war_hammer` (sources, authors and licences in
+`characters/weapons3d/CREDITS.md`; rebuilt from the downloads by `v3/tools/weapons_import.py`, no Blender). Catalogue =
+weapons3d.js `PBW_MODELS` (name, kind, hands, hand, its own grip / roll / side defaults, a note per weapon); a file
+not in it still works under Other. Modelled weapons have their own settings besides len / grip / roll: **bulk**
+(width / thickness x), **side** (m out along +X: shields off the fist), **tilt** (deg in the edge plane), **tint** +
+**tint_pct** (colour laid over the texture). Rig Forge 3D: the Model list is grouped by kind with names, picking a model
+starts it from ITS OWN settings (`pbwModelCfg`), the note says what its settings do, Reset = the model's settings.
+**As FX (FX Studio 3D):** fx3d `bs_shape` `mesh:<id>` makes a 3D card blade (eblade3d.js CardBlade) the weapon model:
+its texture in toon bands + ink, the planet bend, grip at the 2D blade's hilt, grip -> tip = the 2D blade's length
+(radius x stretch); `bs_mesh_tint_pct` (toward the effect colour), `bs_mesh_spin` (turns / s end over end about its
+middle, signed), `bs_mesh_roll_deg` (about its length). The 3D blade list holds every model; preset family
+**Weapons (models)** = one throw per weapon (`EBLADE3D.WEAPON_PRESETS`: blades point first, axes / blunt / staves /
+shields spinning). Hits stay the 2D sprite's. Hop blades (`hop`) with a mesh shape still draw the lance.
+
 **Key poses (Daniel 2026-11-22).** A clip with `pb_keys` opens as its key poses: they become the tool's own keys on
 every bone over a still rest pose, so posing a key pose IS editing the clip and the frames up to the neighbouring key
 poses follow (tweening). Posing between key poses adds a key there. Timeline (the original Rig Forge's frame cards):

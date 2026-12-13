@@ -817,10 +817,47 @@ const SFS = ['uniform vec3 uCol; uniform vec3 uShade; uniform vec3 uCore; unifor
   '  vec3 c = v < uCoreW * ( 1.0 - 0.6 * u ) ? uCore : v < 0.74 ? uCol : uShade;',
   '  gl_FragColor = vec4( c, a ); }'].join('\n');
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3();
-/* o = {scene, rgb [r, g, b] 0..255, shape (BLADES), seed} */
+/* Modelled weapons as the 3D blade (Daniel 2026-12-13, the basic weapon set): fx3d.bs_shape 'mesh:<id>' = the weapon
+   model characters/weapons3d/<id>.glb (weapons3d.js pbwMesh; V3 packs them, the tools read the picked folder) instead of a
+   crystal blade: its own texture in flat toon bands + ink, the planet bend, the grip at the 2D blade's hilt and its
+   grip -> tip length = the 2D blade's length (radius x stretch). Per effect: bs_mesh_tint_pct = how far its colours go
+   toward the effect's colour (0 = its own), bs_mesh_spin = end-over-end turns per second about its middle (a thrown
+   axe; + / - = the way round), bs_mesh_roll_deg = turn about its own length (which way the edge / head faces).
+   Until the model has loaded (or if it is missing) the lance stands in. */
+const MESH_PRE = 'mesh:';
+const meshId = sh => typeof sh === 'string' && sh.indexOf(MESH_PRE) === 0 ? sh.slice(MESH_PRE.length) : '';
+let MGRAD = null;
+function meshGrad() { if (MGRAD) return MGRAD; const t = new THREE.DataTexture(new Uint8Array([110, 180, 255]), 3, 1, THREE.LuminanceFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return (MGRAD = t); }
+// a three.js material drawn through the planet bend (+ an ink inflate along the normals, object units)
+function bendMat(m, ink) {
+  m.userData.uInk = {value: 0};
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uBend = {value: bendRef()}; sh.uniforms.uInkW = m.userData.uInk;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uInkW;\n' + BEND_GLSL)
+      .replace('#include <project_vertex>', (ink ? 'transformed += normalize( normal ) * uInkW;\n' : '') +
+        'vec4 mvPosition = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nmvPosition = instanceMatrix * mvPosition;\n#endif\n' +
+        'vec4 bwp = modelMatrix * mvPosition; bwp.xyz = bendP( bwp.xyz ); mvPosition = viewMatrix * bwp; gl_Position = projectionMatrix * mvPosition;');
+  };
+  return m;
+}
+const _mq = new THREE.Quaternion(), _mx = new THREE.Vector3(), _mz = new THREE.Vector3(), _mm = new THREE.Matrix4(), _md = new THREE.Vector3(), _mh = new THREE.Vector3();
+/* o = {scene, rgb [r, g, b] 0..255, shape (BLADES or 'mesh:<id>'), seed} */
 function CardBlade(o) {
   this.R = rng(o.seed || 1); this.jit = this.R() * 2 - 1; this.trail = []; this.pool = []; this.pe = null; this.spd = 0;
   this.shape = BLADES.indexOf(o.shape) >= 0 ? o.shape : 'lance'; this.geo = bladeGeo(this.shape); this.top = this.geo.userData.top;
+  this.mid = meshId(o.shape); this.mg = null; this.mt = 0;
+  if (this.mid && typeof G.pbwMesh === 'function') {
+    this.mg = new THREE.Group(); this.mg.visible = false; this.mMats = []; this.mInk = bendMat(new THREE.MeshBasicMaterial({color: 0x05070d, side: THREE.BackSide}), true);
+    o.scene.add(this.mg);
+    G.pbwMesh(this.mid, M => { if (!M || this.gone) return;
+      const cp = M.tpl.clone(true), ms = []; cp.traverse(x => { if (x.isMesh) ms.push(x); });
+      ms.forEach(x => { const src = x.material || {};
+        const mt = bendMat(new THREE.MeshToonMaterial({map: src.map || null, color: src.map ? 0xffffff : (src.color || 0xcccccc), gradientMap: meshGrad()}), false);
+        mt.userData.base = mt.color.clone(); this.mMats.push(mt); x.material = mt; x.frustumCulled = false; x.renderOrder = 4;
+        const ink = new THREE.Mesh(x.geometry, this.mInk); ink.renderOrder = 3; ink.frustumCulled = false; x.add(ink); });
+      this.mg.add(cp); this.mTop = Math.max(0.05, M.len); });
+  }
   this.col = new THREE.Color(o.rgb[0] / 255, o.rgb[1] / 255, o.rgb[2] / 255);
   this.mat = celMat(false, false, 1); this.inkM = celMat(true, false, 1);
   this.mesh = new THREE.InstancedMesh(this.geo, this.mat, 1); this.ink = new THREE.InstancedMesh(this.geo, this.inkM, 1); this.ink.instanceMatrix = this.mesh.instanceMatrix;
@@ -841,17 +878,36 @@ CardBlade.prototype.step = function (s) {
   [this.mat, this.inkM].forEach(m => { const u = m.uniforms; u.uCol.value.copy(this.col); u.uShade.value.copy(this.col).multiplyScalar(Math.max(0, c.toon_shade_pct) / 100);
     u.uCore.value.set(c.toon_core); u.uBands.value = c.toon_bands; u.uCoreT.value = clamp(c.toon_core_pct / 100, 0, 0.95); u.uInflate.value = Math.max(0, c.toon_ink_m) / Math.max(0.2, sc); });
   this.show = !!s.show && s.k > 0.001;
-  if (this.show) { _qq.setFromUnitVectors(YA, s.dir); const th = Math.max(0.05, num(c.blade_thick_pct, 35) / 35); _m.compose(s.hilt, _qq, _s.set(sc * s.k * th, sc * s.k, sc * s.k * th)); this.mesh.setMatrixAt(0, _m); }
+  let hilt = s.hilt, dir = s.dir, top = this.top, msc = sc;
+  if (this.mTop) {   // a modelled weapon: spun end over end about its middle, then placed (grip at the hilt, flat faces off the aim plane)
+    top = this.mTop; msc = Math.max(0.02, s.len / top); this.mt += dt;
+    const spin = num(c.bs_mesh_spin, 0);
+    if (spin && s.plane && s.plane.lengthSq() > 1e-8) {
+      const half = msc * top / 2, M = _mh.copy(s.hilt).addScaledVector(s.dir, half);
+      dir = _md.copy(s.dir).applyAxisAngle(_mz.copy(s.plane).normalize(), spin * 2 * Math.PI * this.mt).normalize(); hilt = M.addScaledVector(dir, -half);
+    }
+    if (this.show) {
+      _mz.copy(s.plane && s.plane.lengthSq() > 1e-8 ? s.plane : UP); _mz.addScaledVector(dir, -_mz.dot(dir)); if (_mz.lengthSq() < 1e-8) _mz.set(1, 0, 0).addScaledVector(dir, -dir.x);
+      _mz.normalize(); _mx.crossVectors(dir, _mz).normalize(); _mm.makeBasis(_mx, dir, _mz); _mq.setFromRotationMatrix(_mm);
+      const roll = num(c.bs_mesh_roll_deg, 0); if (roll) _mq.multiply(_qr.setFromAxisAngle(YA, roll * Math.PI / 180));
+      const th = Math.max(0.05, num(c.blade_thick_pct, 35) / 35);
+      this.mg.position.copy(hilt); this.mg.quaternion.copy(_mq); this.mg.scale.set(msc * s.k * th, msc * s.k, msc * s.k * th);
+      const tk = clamp(num(c.bs_mesh_tint_pct, 0) / 100);
+      this.mMats.forEach(m => { m.color.copy(m.userData.base).lerp(this.col, tk); m.emissive.copy(this.col).multiplyScalar(0.3 * tk); });
+      this.mInk.color.set(0x05070d); this.mInk.userData.uInk.value = Math.max(0, c.toon_ink_m) / Math.max(0.05, msc * s.k);
+    }
+    this.mg.visible = this.show && this.vis !== false; this.mesh.setMatrixAt(0, HIDE);
+  } else if (this.show) { _qq.setFromUnitVectors(YA, s.dir); const th = Math.max(0.05, num(c.blade_thick_pct, 35) / 35); _m.compose(s.hilt, _qq, _s.set(sc * s.k * th, sc * s.k, sc * s.k * th)); this.mesh.setMatrixAt(0, _m); }
   else this.mesh.setMatrixAt(0, HIDE);
   this.mesh.instanceMatrix.needsUpdate = true;
   // the emitter and its speed this tick
-  const E = _sa.copy(s.hilt).addScaledVector(s.dir, sc * this.top * num(c.bs_along_pct, 70) / 100);
+  const E = _sa.copy(hilt).addScaledVector(dir, msc * top * num(c.bs_along_pct, 70) / 100);
   const v = this.pe ? E.distanceTo(this.pe) / dt : 0; this.pe = (this.pe || new THREE.Vector3()).copy(E);
   this.spd = v;
   const n = Math.max(0, Math.min(SL_MAX - 1, Math.round(s.n)));
   if (s.add && c.bs_slash && n > 0 && v > 0.05) {
-    const a = _sb.crossVectors(s.dir, s.plane); if (a.lengthSq() < 1e-6) a.crossVectors(s.dir, UP); if (a.lengthSq() < 1e-6) a.set(1, 0, 0);
-    a.normalize().applyAxisAngle(s.dir, (num(c.bs_sheet_deg, 0) + this.jit * num(c.bs_sheet_jit_deg, 0)) * Math.PI / 180);
+    const a = _sb.crossVectors(dir, s.plane); if (a.lengthSq() < 1e-6) a.crossVectors(dir, UP); if (a.lengthSq() < 1e-6) a.set(1, 0, 0);
+    a.normalize().applyAxisAngle(dir, (num(c.bs_sheet_deg, 0) + this.jit * num(c.bs_sheet_jit_deg, 0)) * Math.PI / 180);
     const lo = num(c.bs_spd_min, 10), hi = num(c.bs_spd_max, 100), q = hi > lo ? sm((v - lo) / (hi - lo)) : v >= hi ? 1 : 0;
     const smp = this.pool.pop() || {p: new THREE.Vector3(), a: new THREE.Vector3(), w: 0};
     smp.p.copy(E); smp.a.copy(a); smp.w = Math.max(0, lerp(num(c.bs_w_min_m, 0.06), num(c.bs_w_max_m, 0.9), q));
@@ -886,10 +942,12 @@ CardBlade.prototype.build = function (c) {
   g.attributes.position.needsUpdate = true; g.attributes.aUV.needsUpdate = true; g.setDrawRange(0, Math.max(0, k - 1) * 6);
 };
 CardBlade.prototype.live = function () { return this.show || this.trail.length > 1; };
-CardBlade.prototype.setVisible = function (v) { this.slash.visible = this.mesh.visible = this.ink.visible = !!v; };
+CardBlade.prototype.setVisible = function (v) { this.vis = !!v; this.slash.visible = this.mesh.visible = this.ink.visible = !!v; if (this.mg) this.mg.visible = !!v && !!this.show && !!this.mTop; };
 CardBlade.prototype.dispose = function () {
-  [this.slash, this.mesh, this.ink].forEach(m => { if (m.parent) m.parent.remove(m); });
+  this.gone = true;
+  [this.slash, this.mesh, this.ink, this.mg].forEach(m => { if (m && m.parent) m.parent.remove(m); });
   [this.mat, this.inkM, this.sMat].forEach(m => m.dispose()); this.sg.dispose();
+  if (this.mg) { this.mMats.forEach(m => m.dispose()); this.mInk.dispose(); }   // the geometry / texture are the shared template's
 };
 
 /* ---------------------------------------------------------------- weapon swing slash (one stroke)
@@ -966,9 +1024,29 @@ const BLADE3_PRESETS = [
      fx3d: {bs_shape: 'great', bs_bow_m: 0.8, bs_along_pct: 50, bs_side_m: 0.3, bs_gap_m: 0.5, bs_spd_min: 8, bs_spd_max: 40, bs_w_min_m: 0.3, bs_w_max_m: 1.6, bs_sheet_jit_deg: 10, blade_thick_pct: 45}})]}
 ];
 
+/* Modelled weapon throws (Daniel 2026-12-13, FX Studio 3D group "Weapons 3D"): one preset per basic weapon model
+   (characters/weapons3d, weapons3d.js PBW_MODELS), each a 3D blade (bs_shape 'mesh:<id>') thrown at the target at its
+   own size (radius x stretch = its grip -> tip length), with a trail; blades fly point first, axes / blunt / staves /
+   shields turn end over end. Every setting stays editable (the 3D blade list swaps the model). The 2D sprite behind it
+   still does the hits. [id, grip -> tip m, turns / s, colour, speed, damage, knockback, lodge ms] */
+const WEAPON_THROWS = [
+  ['kk_sword', 0.93, 0, '#cfe6ff', 15, 6, 3, 600], ['kk_greatsword', 1.34, 0, '#ffd27a', 11, 12, 7, 900], ['ph_katana', 0.88, 0, '#e8f0ff', 18, 7, 3, 600],
+  ['kk_dagger', 0.43, 0, '#b8ffd9', 22, 3, 1, 400], ['kk_axe', 0.73, 2.6, '#ff9a5a', 13, 8, 5, 700], ['kk_great_axe', 1.06, 1.8, '#ff6a3a', 10, 13, 8, 900],
+  ['ph_mace', 0.67, 2.2, '#ffcf8a', 12, 9, 6, 0], ['ph_war_hammer', 0.73, 2.0, '#9fd0ff', 12, 10, 7, 0], ['kk_staff', 1.0, 1.4, '#9dff7a', 13, 6, 4, 0],
+  ['kk_wand', 0.39, 3.0, '#d69bff', 18, 3, 1, 0], ['kk_crossbow', 0.16, 0.8, '#ffe58a', 12, 4, 2, 0], ['kk_shield', 0.31, 3.2, '#8fc4ff', 14, 6, 6, 0],
+  ['kk_shield_spiked', 0.34, 3.2, '#ff8f8f', 14, 8, 6, 0]];
+const WEAPON_PRESETS = WEAPON_THROWS.map(([id, reach, spin, col, spd, dmg, kb, lodge]) => {
+  const M = (G.PBW_MODELS && G.PBW_MODELS[id]) || (typeof PBW_MODELS !== 'undefined' && PBW_MODELS[id]) || {name: id};
+  const nm = String(M.name || id).replace(/ \((low-poly|detailed)\)$/, '');
+  return {name: nm + ' throw', group: 'Weapons 3D', desc: 'The ' + nm.toLowerCase() + ' model hurled at the target' + (spin ? ', turning end over end' : ', point first') +
+      ', with a trail that swells with its speed. Swap the model in 3D blade; Spin / Roll / Tint under it',
+    effects: [b3(nm + ' throw', col, 2, {spd, r: Math.max(0.3, 1.94 * reach), st: 4, at: [8, -34], life: 80, lodge, trail: 16, battle: {damage: dmg, knockback: kb, pierce: false},
+      fx3d: {bs_shape: MESH_PRE + id, bs_mesh_spin: spin, bs_bow_m: spin ? 0.9 : 1.3, bs_w_min_m: 0.05, bs_w_max_m: 0.5, bs_spd_min: 10, bs_spd_max: 60, bs_along_pct: spin ? 50 : 80, toon_ink_m: 0.012}})]};
+});
+
 // how long a swarm with these settings lives (ms), same timeline as Swarm
 function lengthMs(c) { const o = norm(c), end = o.eb_strike === 'converge' ? 'burst' : o.eb_end === 'auto' ? AUTO_END[o.eb_strike] : o.eb_end;
   return (o.eb_spawn_ms / 1000 + 0.6 + o.eb_hold_ms / 1000 + o.eb_strike_ms / 1000 + 1.3 + (end === 'plant' ? o.eb_after_ms / 1000 : 0.2) + 0.6) * 1000; }
 
-G.EBLADE3D = {DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade, CardBlade, SwingStroke, SW_MAX, BLADE3_PRESETS};
+G.EBLADE3D = {MESH_PRE, meshId, DEF, RANGE, BURSTS, BURST_AFTER, BLADES, PORTALS, FORMS, STRIKES, ENDS, HUES, MAX, PRESETS, norm, isSwarm, lengthMs, Swarm, HopBlade, CardBlade, SwingStroke, SW_MAX, BLADE3_PRESETS, WEAPON_PRESETS};
 })(window);

@@ -60,7 +60,8 @@ const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn
   rot_axis: 'facing', rot_centre: 'middle', rot_off: [0, 0, 0], spin_deg_s: 0, spin_dir: 'cw', spin_jit_pct: 0, spin_wobble_pct: 0,
   spin_ramp_ms: 0, spin_stop_ms: 0, turn_from_deg: 0, turn_to_deg: 0, turn_ms: 0, turn_ease: 'inout',
   bs_shape: 'lance', bs_bow_m: 1.2, bs_slash: true, bs_trail: 0, bs_w_min_m: 0.06, bs_w_max_m: 0.9, bs_spd_min: 10, bs_spd_max: 100,
-  bs_side_m: 0, bs_gap_m: 0, bs_along_pct: 70, bs_sheet_deg: 0, bs_sheet_jit_deg: 25, bs_alpha_pct: 85, bs_core_pct: 35, bs_glow: false};
+  bs_side_m: 0, bs_gap_m: 0, bs_along_pct: 70, bs_sheet_deg: 0, bs_sheet_jit_deg: 25, bs_alpha_pct: 85, bs_core_pct: 35, bs_glow: false,
+  bs_mesh_tint_pct: 0, bs_mesh_spin: 0, bs_mesh_roll_deg: 0};
 /* 3D card blades (Daniel 2026-11-29, "the blade laser on a 3D plane" + speed slashes; eblade3d.js CardBlade): an FX Studio
    blade sprite (not a 3D swarm) with a Laser trail (params.laser_trail > 0) or Render 3d is a real 3D blade instead of
    a card. bs_shape = its 3D blade; bs_bow_m = how far its flight bows out of the aim plane (seeded side and 35-100 % of
@@ -71,6 +72,11 @@ const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn
 const BS_NUMS = ['bs_bow_m', 'bs_trail', 'bs_w_min_m', 'bs_w_max_m', 'bs_spd_min', 'bs_spd_max', 'bs_side_m', 'bs_gap_m', 'bs_along_pct', 'bs_sheet_deg',
   'bs_sheet_jit_deg', 'bs_alpha_pct', 'bs_core_pct'];
 const BS_SHAPES = ['lance', 'katana', 'great', 'feather', 'star'];
+/* Modelled weapon as the 3D blade (Daniel 2026-12-13, eblade3d.js CardBlade): bs_shape 'mesh:<id>' = characters/weapons3d/<id>.glb
+   (weapons3d.js PBW_MODELS lists the basic set), bs_mesh_tint_pct (0..100, toward the effect colour), bs_mesh_spin (turns / s
+   end over end, signed), bs_mesh_roll_deg (about its length). */
+const BS_MESH = /^mesh:[A-Za-z0-9_\-]+$/;
+const BS_MESH_NUMS = ['bs_mesh_tint_pct', 'bs_mesh_spin', 'bs_mesh_roll_deg'];
 /* Card performance (Daniel 2026-11-29, new_fighter's ultimate: two homing Ethereal blades each repainted + re-uploaded a
    2048 x 2048 card every frame). Per effect, card effects only: card_fit = what the card's canvas covers: fx = only the
    effect's own drawings (+ margin), centre = also the fighter's body centre (the old box: a shot far from the body
@@ -171,7 +177,8 @@ function cfg3d(fx) {
   c.impact_shell = c.impact_shell !== false; c.impact_ring = c.impact_ring !== false;
   if (typeof c.toon_core !== 'string' || !/^#[0-9a-f]{6}$/i.test(c.toon_core)) c.toon_core = DEF3D.toon_core;
   BS_NUMS.forEach(k => { c[k] = num(c[k], DEF3D[k]); }); c.bs_trail = Math.max(0, Math.min(60, Math.round(c.bs_trail)));
-  if (BS_SHAPES.indexOf(c.bs_shape) < 0) c.bs_shape = 'lance'; c.bs_slash = c.bs_slash !== false; c.bs_glow = c.bs_glow === true;
+  if (BS_SHAPES.indexOf(c.bs_shape) < 0 && !BS_MESH.test(String(c.bs_shape || ''))) c.bs_shape = 'lance';
+  BS_MESH_NUMS.forEach(k => { c[k] = num(c[k], DEF3D[k]); }); c.bs_mesh_tint_pct = Math.max(0, Math.min(100, c.bs_mesh_tint_pct)); c.bs_slash = c.bs_slash !== false; c.bs_glow = c.bs_glow === true;
   if (ROT_AXES.indexOf(c.rot_axis) < 0) c.rot_axis = 'facing';
   if (ROT_CENTRES.indexOf(c.rot_centre) < 0) c.rot_centre = 'middle';
   if (SPIN_DIRS.indexOf(c.spin_dir) < 0) c.spin_dir = 'cw';

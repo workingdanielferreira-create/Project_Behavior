@@ -122,6 +122,18 @@ Zenless Zone Zero showcase on skowt.cc (e.g. Ellen: https://skowt.cc/a/C7sbRpSCm
   controls, turn-then-lean, ground contact and stepping feet. **Next:** Daniel's verdict on the new hit 1 in game,
   then hits 2..5 the same way (stills first).
 
+## Basic weapon set in Rig Forge 3D + FX Studio 3D (2026-12-13)
+
+- Task: free permissively licensed models for basic weapons, in Rig Forge 3D's weapon picker with per-weapon settings,
+  and each one an FX in FX Studio 3D. Daniel's pick: KayKit low-poly CC0 (10) + Poly Haven CC0 katana / mace / war hammer.
+- Done: `characters/weapons3d/kk_*.glb`, `ph_*.glb` (`v3/tools/weapons_import.py`; credits table in CREDITS.md),
+  weapons3d.js `PBW_MODELS` / `pbwModelCfg` + mesh settings bulk / side / tilt / tint, Rig Forge 3D grouped Model list +
+  note + new sliders, fx3d `bs_shape: "mesh:<id>"` + `bs_mesh_*`, eblade3d.js CardBlade model mode + `WEAPON_PRESETS`,
+  FX Studio 3D rows + preset family "Weapons (models)". README "Basic weapon set".
+- Not confirmed (ask): per-model sizes (KayKit scaled to sword 0.93 m grip -> tip, greatsword 1.34, great axe 1.06 ...),
+  which way the axe / hammer heads should face at roll 0, whether a spear / bow should be added (no CC0 one found in the
+  two packs).
+
 ## Oathkeeper & Oblivion keyblades on Hooded Blades (2026-11-25)
 
 - Daniel uploaded "Oathkeeper and Oblivion (Kingdom Hearts)" (Sketchfab, PronoesPro, CC-BY-4.0: credit in
