@@ -13,7 +13,9 @@
    can also read the files through a picked folder (EnvKits.source). Each kit is parsed once; a part's geometry is
    de-quantized and baked once on first use (shared by every copy); materials become cel (toon) copies per world. */
 const EnvKits = (function () {
-const FILES = {nature: 'stylized_nature', props: 'fantasy_props', village: 'medieval_village', scifi: 'scifi', city: 'downtown_city', rocks: 'polyhaven_rocks'};
+const FILES = {nature: 'stylized_nature', props: 'fantasy_props', village: 'medieval_village', scifi: 'scifi', city: 'downtown_city', rocks: 'polyhaven_rocks',
+  // baked with @threenative/procedural-environment (MIT generators, CC0 scans): textured leaf cards / flowers / towers, see CREDITS.md
+  garden: 'baked_garden', jungle: 'baked_jungle', dunes: 'baked_dunes', metro: 'baked_metropolis'};
 // the game page sits in v3/, the studios in v3/tools/: try the likely folder first (a miss only logs a 'not found')
 const BASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
 const K = {};          // kit -> {state: 0 loading / 1 ok / -1 failed, nodes: {name: Object3D}, parts: {name: part}, wait: []}
@@ -61,7 +63,47 @@ const THEMES = {
     pillars: {list: ['Column_Round', 'Column_Hollow', 'Column_Pipes', 'Column_Simple'], h: [3.5, 6.5], stack: ['Prop_Crate3', 'Prop_Crate4', 'Prop_Barrel_Large']},
     columns: {list: ['Column_Large_Straight'], h: [6, 9]},
     props: {list: ['Prop_Barrel_Large', 'Prop_Crate3', 'Prop_Crate4', 'Prop_Computer', 'Prop_Chest', 'Prop_ItemHolder', 'Prop_Fan_Small', 'Prop_PipeHolder'], h: null},
-    builds: ['room', 'room', 'pad']}
+    builds: ['room', 'room', 'pad']}  ,
+  /* Baked themes (2026-12-13, "small and efficient, but must not look low poly"): textured leaf-card trees at their
+     lightest LOD (1.3-4k triangles), real flower / grass clumps (50-500 triangles), all swaying in the wind (WIND below).
+     'part:<name>' in builds = that whole piece of the theme's kit as a set piece (a grand tree, a tower). */
+  garden: {label: 'Sakura garden (baked)', kits: ['garden', 'nature', 'rocks'], kit: 'garden',
+    trees: {pine: {list: ['Bamboo_1', 'Bamboo_2'], h: [6, 9]}, round: {list: seq('Sakura_', 1, 3), h: [4.5, 7]}, dead: {list: ['Maple_1', 'Maple_2'], h: [3.5, 5.5]},
+      twisted: {list: ['Ginkgo_1', 'Ginkgo_2'], h: [6, 9]}},
+    grass: {list: ['lushgrass', 'meadowgrass', 'seedgrass', 'clover', 'daisy', 'bluebell', 'lavender', 'sasa', 'plume', 'poppy', 'fireweed'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.3, .7]},
+    stones: {list: seq('Pebble_Round_', 1, 5).map(n => [n, 'nature']), h: [.12, .3], wide: true},
+    pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.2, 6], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
+    columns: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_3', 'nature']], h: [3, 5]},
+    props: {list: ['Shrub_azalea', 'Shrub_hazel', 'Shrub_blueberry'], h: [.8, 1.6]},
+    builds: ['part:Sakura_Grand_4', 'part:Sakura_Grand_5', 'part:Ginkgo_Grand_3', 'rock_face'], grand: [9, 13]},
+  jungle: {label: 'Jungle (baked)', kits: ['jungle', 'nature', 'rocks'], kit: 'jungle',
+    trees: {pine: {list: ['Araucaria_1', 'Araucaria_2'], h: [7, 10]}, round: {list: ['Kapok_1', 'Kapok_2'], h: [6, 9]}, dead: {list: seq('Coconut_', 1, 3), h: [5, 8]},
+      twisted: {list: ['Jacaranda_1', 'Jacaranda_2'], h: [5, 8]}},
+    grass: {list: ['lushgrass', 'sasa', 'swordfern', 'bracken', 'treefernling', 'reeds', 'tussock', 'clover'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.35, .9]},
+    stones: {list: seq('Pebble_Round_', 1, 5).map(n => [n, 'nature']), h: [.12, .3], wide: true},
+    pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.2, 6], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
+    columns: {list: [['Rock_Medium_2', 'nature']], h: [3, 5]},
+    props: {list: ['Shrub_elephantear', 'Shrub_bromeliad', 'Shrub_salal', 'Banana_1'], h: [.9, 2.2]},
+    builds: ['part:Kapok_Grand_3', 'part:Kapok_Grand_4', 'part:Baobab_Grand_1', 'rock_face'], grand: [10, 14]},
+  dunes: {label: 'Desert dunes (baked)', kits: ['dunes', 'nature', 'rocks'], kit: 'dunes',
+    trees: {pine: {list: seq('Saguaro_', 1, 3), h: [3, 5.5]}, round: {list: ['Acacia_1', 'Acacia_2'], h: [4, 6.5]}, dead: {list: ['Joshua_1', 'Joshua_2'], h: [3.5, 6]},
+      twisted: {list: ['FanPalm_1', 'FanPalm_2'], h: [4.5, 7]}},
+    grass: {list: ['drygrass', 'bunchgrass', 'savannagrass', 'marigold'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.3, .7]},
+    stones: {list: seq('Pebble_Square_', 1, 6).map(n => [n, 'nature']), h: [.12, .3], wide: true},
+    pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.5, 7], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
+    columns: {list: [['Rock_Medium_3', 'nature']], h: [3, 5]},
+    props: {list: ['Shrub_agave', 'Shrub_creosote', 'Shrub_thornbush', 'Shrub_rosemary'], h: [.7, 1.5]},
+    builds: ['part:Baobab_Grand_2', 'rock_face', 'rock_face'], grand: [8, 11]},
+  metropolis: {label: 'Metropolis (baked)', kits: ['metro', 'city', 'garden', 'props'], kit: 'metro',
+    trees: {pine: {list: [['Ginkgo_1', 'garden'], ['Ginkgo_2', 'garden']], h: [5, 7]}, round: {list: seq('Sakura_', 1, 3).map(n => [n, 'garden']), h: [4.5, 6.5]},
+      dead: {list: [['Maple_1', 'garden']], h: [3.5, 5]}, twisted: {list: [['Maple_2', 'garden']], h: [3.5, 5]}},
+    grass: {list: ['Cover_lushgrass', 'Cover_clover'], h: [.25, .5]},
+    stones: {list: ['Manhole', ['Prop_Drain', 'city'], ['Prop_ManholeCover', 'city']], h: null, wide: true},
+    pillars: {list: ['pillar:metal'], h: [4, 7], stack: [['Crate_Metal', 'props'], ['Barrel', 'props'], 'Dumpster']},
+    columns: {list: ['Lamp', 'Shelter', 'Antenna'], h: null},
+    props: {list: ['Hydrant', 'Mailbox', 'Dumpster', 'Barrier', 'Kerb', ['Prop_Bollard', 'city'], ['Prop_Planter_Single', 'city']], h: null},
+    builds: ['part:Tower_A', 'part:Tower_B', 'part:Tower_C', 'part:Office_A', 'part:Office_B', 'part:Apartments_A', 'part:Apartments_B', 'part:Store_A', 'part:Store_B', 'part:Rowhouses_A', 'part:Warehouse_A', 'part:House_A'],
+    budget: {props: 3200}}
 };
 const THEME_IDS = Object.keys(THEMES);
 
@@ -102,6 +144,10 @@ function part(kit, name) {
   const meshes = [], box = new THREE.Box3();
   node.traverse(o => { if (!o.isMesh || !o.geometry) return; const src = o.geometry, geo = new THREE.BufferGeometry();
     for (const k of ['position', 'normal', 'uv']) if (src.attributes[k]) geo.setAttribute(k, floatAttr(src.attributes[k]));
+    // the baked kits colour grass / leaf scans per vertex (COLOR_0, linear): keep it, as sRGB like the textures
+    if (src.attributes.color && o.material && [].concat(o.material)[0].vertexColors) { const c = floatAttr(src.attributes.color), a = c.array;
+      for (let i = 0; i < a.length; i++) if (c.itemSize < 4 || i % 4 !== 3) a[i] = a[i] <= .0031308 ? a[i] * 12.92 : 1.055 * Math.pow(a[i], 1 / 2.4) - .055;
+      geo.setAttribute('color', c); }
     if (src.index) geo.setIndex(src.index.clone());
     geo.applyMatrix4(o.matrixWorld); if (!geo.attributes.normal) geo.computeVertexNormals();
     geo.computeBoundingBox(); box.union(geo.boundingBox);
@@ -115,18 +161,37 @@ function partOf(theme, entry) { const T = THEMES[theme]; if (Array.isArray(entry
 
 /* ---------------------------------------------------------------- per-world materials + ink */
 // world: the World3D world (its grad map, nb() defines, palette); tint: 0..1 toward the look colour for plants / ground
-const PLANT = /leaf|leaves|grass|flower|vine|clover|plant|fern|bush/i, BARK = /bark|trunk/i, ROCKY = /rock|path|pebble|stone|moon/i;
+const PLANT = /leaf|leaves|foliage|grass|flower|vine|clover|plant|fern|bush/i, BARK = /bark|trunk/i, ROCKY = /rock|path|pebble|stone|moon/i;
 function matFor(world, m, tint) {
   const W = world._kitMats || (world._kitMats = new Map()); let c = W.get(m); if (c) return c;
   const alpha = m.alphaTest > 0 || (m.userData && m.userData.alphaMode === 'MASK'), blend = !!m.transparent && m.opacity < 1 || (m.userData && m.userData.alphaMode === 'BLEND');
   const col = m.color ? m.color.clone() : new THREE.Color(1, 1, 1), pal = world.pal, nm = m.name || '';
   const pc = PLANT.test(nm) ? pal.leaf[0] : BARK.test(nm) ? pal.trunk : ROCKY.test(nm) ? pal.rock[0] : null;
   if (pc != null && tint > 0) col.lerp(new THREE.Color(pc).multiplyScalar(1.6), tint * .6);
-  c = new THREE.MeshToonMaterial({color: col, map: m.map || null, gradientMap: world.grad, side: THREE.DoubleSide,
+  c = new THREE.MeshToonMaterial({color: col, map: m.map || null, gradientMap: world.grad, side: THREE.DoubleSide, vertexColors: !!m.vertexColors,
     alphaTest: alpha ? Math.max(.4, m.alphaTest || .5) : 0, transparent: blend && !alpha, opacity: blend ? Math.max(.35, m.opacity) : 1, depthWrite: !(blend && !alpha)});
   if (m.emissive && m.emissive.getHex()) { c.emissive = m.emissive.clone(); if (m.emissiveMap) c.emissiveMap = m.emissiveMap; }
   c.defines = Object.assign({}, c.defines || {}, {PB_NOBEND: ''}); c.userData.kitAlpha = alpha || blend;
+  if (PLANT.test(nm) && alpha && world.cfg.kits && world.cfg.kits.wind_pct !== 0) addWind(c, (world.cfg.kits.wind_pct == null ? 100 : world.cfg.kits.wind_pct) / 100);
   W.set(m, c); return c; }
+/* Wind (2026-12-13): grass, flowers and leaves sway on the GPU, no extra geometry or CPU work. The bend grows with the
+   height above the piece's base (soft cap, so a 10 m tree moves ~0.5 m at the top and a 0.5 m tuft ~5 cm) and each
+   instance / copy gets its own phase from where it stands, so a field ripples instead of swinging in step. */
+const WIND = {value: 0};
+if (typeof requestAnimationFrame !== 'undefined') { const tick = t => { WIND.value = t / 1000; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+function addWind(mat, k) { const A = {value: .11 * k};
+  mat.onBeforeCompile = sh => { sh.uniforms.pbT = WIND; sh.uniforms.pbWA = A;
+    sh.vertexShader = 'uniform float pbT;\nuniform float pbWA;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 pbP = instanceMatrix[3].xyz;
+      #else
+        vec3 pbP = modelMatrix[3].xyz;
+      #endif
+      float pbH = max(transformed.y, 0.0), pbPh = dot(pbP, vec3(.37, .21, .29)) * 3.0;
+      float pbS = pbWA * pbH / (1.0 + .15 * pbH);
+      transformed.x += pbS * (sin(pbT * 1.7 + pbPh) * .7 + sin(pbT * 3.3 + pbPh * 1.9 + transformed.y) * .3);
+      transformed.z += pbS * .55 * cos(pbT * 1.3 + pbPh * 1.3);`); };
+  mat.customProgramCacheKey = () => 'pbKitWind'; mat.userData.wind = A; }
 // back-face ink pushed out along the normal (works on any mesh, unlike the hand-made shapes' scaled copies)
 function inkFor(world) { if (world._kitInk) return world._kitInk;
   const m = new THREE.MeshBasicMaterial({color: 0x04050b, side: THREE.BackSide}); m.defines = {PB_NOBEND: ''}; const U = {value: .035};

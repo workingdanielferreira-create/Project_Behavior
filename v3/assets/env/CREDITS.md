@@ -25,3 +25,20 @@ Notes
   pack's `License.txt`: CC0 1.0.
 - `scifi.glb`: the pack's `Decal_Line_90.gltf` was skipped (its .bin is missing from the source zip).
 - Poly Haven models are photo-scanned; they were picked as the low-poly ones that read well under the cel shading.
+
+## Baked kits (baked_garden / baked_jungle / baked_dunes / baked_metropolis .glb), 2026-12-13
+
+Generated with **@threenative/procedural-environment 0.1.26** (npm, **MIT**), script `v3/tools/assets_bake.mjs`, then
+merged with `assets_kit.mjs` (1024 px max textures, quantized). The generators it vendors are MIT, Copyright (c) 2026
+João Paulo Furtado: **Arbor** (trees), **forest-kit** (grass, flowers, shrubs), **Outcrop** (rocks) and **Apex City Kit**
+(buildings and street furniture). The textures are the package's photo scans, all **CC0**: Poly Haven
+(https://polyhaven.com, e.g. sakura_bark, palm_bark, japanese_cedar_bark, grass_medium_02, fern_02, jacaranda_tree,
+island_tree_01, brick_wall_001, asphalt_02, concrete_layers_02) and ambientCG (https://ambientcg.com, LeafSet012 / 016 / 027).
+Nothing was taken from the package's CC-BY parts (the Narva vehicle donors) or its remote gateway models.
+
+| File | Pieces |
+|---|---|
+| baked_garden.glb | Sakura_1-3, Maple_1-2, Ginkgo_1-2, Bamboo_1-2, Sakura_Grand_4/5, Ginkgo_Grand_3, Cover_* (11 grasses / flowers x2), Shrub_azalea / hazel / blueberry |
+| baked_jungle.glb | Kapok_1-2, Jacaranda_1-2, Araucaria_1-2, Coconut_1-3, Banana_1, Kapok_Grand_3/4, Baobab_Grand_1, Cover_* (8 x2), Shrub_elephantear / bromeliad / salal |
+| baked_dunes.glb | Acacia_1-2, Saguaro_1-3, Joshua_1-2, FanPalm_1-2, Baobab_Grand_2, Cover_* (4 x2), Shrub_agave / creosote / thornbush / rosemary |
+| baked_metropolis.glb | Tower_A-C, Office_A/B, Apartments_A/B, Store_A/B, Rowhouses_A, Warehouse_A, Garage_A, House_A, Lamp, Shelter, Hydrant, Mailbox, Dumpster, Antenna, Manhole, Barrier, Kerb, Cover_lushgrass / clover |

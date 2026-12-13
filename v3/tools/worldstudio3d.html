@@ -93,6 +93,7 @@ details[open] summary .chev { transform: rotate(90deg); }
     <label class="auto" title="Saves characters/world3d.json half a second after each change; a running game (run_v3.bat) picks it up within a second."><input id="autoSave" type="checkbox"> Auto-save &amp; live game</label>
     <button id="openBtn" type="button">Open file…</button>
     <input id="fileIn" type="file" accept=".json,application/json" hidden>
+    <select id="presetSel" title="Ready-made tiny-planet battle worlds (js/planetpresets.js). Applying one only changes what it lists; Save to keep it."><option value="">Planet preset…</option></select>
     <span id="status">Settings for the planet V3 fights on.</span>
   </div>
   <div class="stage">
@@ -117,7 +118,8 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/world3d.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
-<script src="../js/envkits.js"></script>   <!-- environment kits: one theme of CC0 art per planet (section "Environment kits") -->
+<script src="../js/envkits.js"></script>
+<script src="../js/planetpresets.js"></script>   <!-- ready-made tiny-planet worlds for the "Planet preset…" menu -->   <!-- environment kits: one theme of CC0 art per planet (section "Environment kits") -->
 <script src="../js/impact3d.js"></script>   <!-- Impact FX (10 anime ground impacts): its sections join the panel, click-to-test -->
 <script src="../js/cleave3d.js"></script>   <!-- ground cleaves (FX Studio 3D presets): click-to-test, section "Cleaves" -->
 <script>
@@ -371,6 +373,9 @@ $('openBtn').onclick = () => $('fileIn').click();
 $('fileIn').onchange = async function () { const f = this.files && this.files[0]; if (!f) return;
   try { S.cfg = World3D.merge(JSON.parse(await f.text())); S.dirty = true; buildPanel(); rebuild(true); status('Opened ' + f.name + ' (not saved to the folder yet).'); if (autoOn() && S.dir) autoSave(); }
   catch (e) { status('Not a world file: ' + e.message, true); } this.value = ''; };
+PLANET_PRESETS.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; o.title = p.note; $('presetSel').appendChild(o); });
+$('presetSel').onchange = function () { const p = PLANET_PRESETS.find(q => q.id === this.value); this.value = ''; if (!p) return;
+  S.cfg = World3D.merge(applyPlanetPreset(S.cfg, p)); S.dirty = true; buildPanel(); rebuild(true); status('Preset ' + p.name + ': ' + p.note + ' (Save to keep it.)'); if (autoOn() && S.dir) autoSave(); };
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 // the art folder picked before (remembered): read the kits through it when the disk can't be read directly
