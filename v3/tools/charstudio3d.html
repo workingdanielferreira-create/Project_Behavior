@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Character Studio 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Character Studio 3D (V3, Daniel 2026-12-13): make and customise characters from the CC0 bodies, outfit parts, hair
+   and weapons in characters/. Preview left (the game's toon + ink look, playing the game's own clips through
+   retarget.js), settings right. Save writes characters/<name>/<name>.char3d.json; "Export for Claude" writes
+   <name>.claude.md (+ a front / side picture). The building code is v3/js/char3d.js (shared, so the game can wear it). */
+:root {
+  --bg: #0d1120; --panel: #151b2e; --line: #29314a; --fg: #e6e9f2; --muted: #98a1b8;
+  --accent: #8aa6ff; --accent-soft: #1e2847; --stage: #0a0e1a; --ok: #5fd39a; --warn: #ff9a6b; --on: #5fd39a;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #eef0f5; --panel: #ffffff; --line: #d5d9e4; --fg: #141a2b; --muted: #5b6479;
+  --accent: #1d3f9a; --accent-soft: #e2e8f8; --stage: #dfe3ec; --ok: #1f7a4d; --warn: #a2461c; --on: #1f7a4d; color-scheme: light;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #eef0f5; --panel: #ffffff; --line: #d5d9e4; --fg: #141a2b; --muted: #5b6479;
+  --accent: #1d3f9a; --accent-soft: #e2e8f8; --stage: #dfe3ec; --ok: #1f7a4d; --warn: #a2461c; --on: #1f7a4d; color-scheme: light } }
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
+.app { box-sizing: border-box; min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 420px;
+  grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); } }
+.bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar h1 { font-family: var(--display); font-size: 20px; margin: 0 8px 0 0; letter-spacing: -.01em; }
+#status { font-family: var(--mono); font-size: 12px; color: var(--ok); margin-left: auto; min-width: 0; overflow-wrap: anywhere; }
+#status.warn { color: var(--warn); }
+button, select, input[type=text] { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px 11px; min-height: 32px; box-sizing: border-box; }
+button, select { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+:root[data-theme="light"] button.primary { color: #fff; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) button.primary { color: #fff; } }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#name { width: 170px; font-family: var(--mono); }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  height: calc(100vh - 90px); min-height: 420px; }
+@media (max-width: 980px) { .stage { height: 62vh; } }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.hud { position: absolute; left: 12px; top: 54px; font-family: var(--mono); font-size: 12px; color: #c4cbe0; line-height: 1.55;
+  pointer-events: none; text-shadow: 0 1px 2px #000; max-width: calc(100% - 24px); }
+.hud b { color: #fff; font-weight: 500; } .hud .bad { color: #ff9a6b; } .hud .good { color: #5fd39a; }
+.vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 72%; }
+.vbar select { max-width: 230px; }
+.tip { position: absolute; left: 12px; bottom: 10px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); color: #c4cbe0; pointer-events: none; text-align: center; padding: 24px; }
+.side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: calc(100vh - 90px); min-width: 0; display: flex; flex-direction: column; }
+@media (max-width: 980px) { .side { max-height: none; } }
+.tabs { display: flex; gap: 4px; padding: 10px 10px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; flex-wrap: wrap; }
+.tabs button { border-radius: 7px 7px 0 0; border-bottom: none; min-height: 34px; }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.pane { padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.pane h3 { font-family: var(--display); font-size: 14px; margin: 6px 0 0; letter-spacing: .01em; }
+.help { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
+.f { display: grid; grid-template-columns: 1fr minmax(90px, 150px) 66px 26px; align-items: center; gap: 6px; }
+.f label { min-width: 0; font-size: 13px; }
+.f input[type=range] { width: 100%; accent-color: var(--accent); }
+.f input[type=number] { width: 66px; font-family: var(--mono); font-size: 12px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 5px; box-sizing: border-box; }
+.f .reset { min-height: 24px; padding: 0; font-size: 12px; color: var(--muted); width: 26px; }
+.f.changed label { color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { min-height: 30px; padding: 3px 10px; font-size: 12.5px; }
+.slot { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.slot.flash { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.slot .top { display: flex; align-items: center; gap: 6px; }
+.slot .top b { width: 82px; flex: none; font-size: 13px; }
+.slot .top select { flex: 1; min-width: 0; }
+.slot .top button { min-width: 32px; padding: 3px 8px; }
+.slot details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.slot details[open] { display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row label { font-size: 13px; }
+input[type=color] { width: 38px; height: 28px; padding: 0 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); cursor: pointer; }
+textarea { font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px; min-height: 160px; resize: vertical; }
+.note { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 7px; padding: 8px 10px; line-height: 1.45; }
+body.busy .side, body.busy .bar > :not(#status) { pointer-events: none; opacity: .6; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <h1>Character Studio 3D</h1>
+    <button id="dirBtn" type="button" title="Pick the game's characters folder once (remembered): every body, part, weapon, clip and saved character in it is listed">Characters folder…</button>
+    <button id="reconnect" type="button" hidden>Reconnect</button>
+    <select id="openSel" aria-label="Open a saved character" title="Saved characters (characters/&lt;name&gt;/&lt;name&gt;.char3d.json)"><option value="">Open character…</option></select>
+    <button id="newBtn" type="button" title="Start a new character from the default body">New</button>
+    <input id="name" type="text" aria-label="Character name (its folder in characters/)" title="Character name = its folder in characters/" spellcheck="false">
+    <button id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redoBtn" type="button" title="Redo (Ctrl+Y or Ctrl+Shift+Z)">Redo</button>
+    <select id="rndScope" aria-label="What Randomise changes" title="What Randomise changes"><option value="all">All</option><option value="body">Body</option><option value="parts">Parts</option><option value="colours">Colours</option></select>
+    <button id="rndBtn" type="button" title="Randomise (R): a new roll of the picked scope; Undo brings the last one back">Randomise</button>
+    <button id="saveBtn" type="button" class="primary" title="Save (Ctrl+S): characters/&lt;name&gt;/&lt;name&gt;.char3d.json">Save</button>
+    <button id="claudeBtn" type="button" title="Writes characters/&lt;name&gt;/&lt;name&gt;.claude.md + .claude.png: everything about the character, made for Claude to read">Export for Claude</button>
+    <span id="status">Pick the characters folder to start.</span>
+  </div>
+  <div class="stage">
+    <canvas id="view" aria-label="Character preview"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="vbar">
+      <select id="poseSel" aria-label="Pose or animation to preview" title="Rest pose, or any clip the game has: it is moved onto this body by the game's own retargeting"><option value="">Rest pose</option></select>
+      <button type="button" id="playBtn" aria-pressed="true" title="Play / pause the clip (Space)">Pause</button>
+      <button type="button" id="vFront">Front</button>
+      <button type="button" id="vSide">Side</button>
+      <button type="button" id="vBack">Back</button>
+      <button type="button" id="spinBtn" aria-pressed="false" title="Turntable">Spin</button>
+      <button type="button" id="bonesBtn" aria-pressed="false" title="Show the skeleton (B)">Bones</button>
+    </div>
+    <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>5</kbd> tabs</div>
+    <div id="loading">Loading…</div>
+  </div>
+  <div class="side" id="side">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="base">Base</button>
+      <button type="button" role="tab" data-tab="body">Body</button>
+      <button type="button" role="tab" data-tab="parts">Parts</button>
+      <button type="button" role="tab" data-tab="weapons">Weapons</button>
+      <button type="button" role="tab" data-tab="notes">Notes</button>
+    </div>
+    <div id="pane" class="pane"></div>
+  </div>
+</div>
+<script src="../lib/three.min.js"></script>
+<script src="../lib/GLTFLoader.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script src="../js/retarget.js"></script>
+<script src="../js/keytween.js"></script>
+<script src="../js/fxsafe.js"></script>
+<script src="../js/weapons3d.js"></script>
+<script src="../js/char3d.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const S = {d: c3dDefault(), ch: null, dir: null, tab: 'body', link: true, hist: [], fut: [], saved: '', files: null, clipSrc: {}, pose: '', play: true, spin: false, busy: 0};
+function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
+const dirty = () => JSON.stringify(S.d) !== S.saved;
+
+/* ---------------------------------------------------------------- files: the picked folder, else next to the page */
+async function dirFile(path) { let h = S.dir; const parts = path.split('/'); for (let i = 0; i < parts.length - 1; i++) h = await h.getDirectoryHandle(parts[i]);
+  return (await h.getFileHandle(parts[parts.length - 1])).getFile(); }
+async function load(path) {
+  if (S.dir) { try { return await (await dirFile(path)).arrayBuffer(); } catch (e) { /* fall through */ } }
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path); if (r.ok) return await r.arrayBuffer(); } catch (e) {} }
+  return null; }
+pbwMeshSource = id => load('weapons3d/' + id + '.glb');
+/* list the folder: bases (any skinned humanoid .glb in bases/ that is not a part), parts, clip files, saved characters */
+async function scan() {
+  const F = {bases: [], parts: [], clips: [], saved: []};
+  if (!S.dir) { F.parts = C3D_PART_FILES.slice(); F.clips = ['ual_swordsman/ual_swordsman.glb']; S.files = F; return F; }
+  const walk = async (h, pre, depth) => { for await (const [n, e] of h.entries()) { const p = pre + n;
+    if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|skins|packs|paragon)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }
+    if (/\.glb$/i.test(n)) { if (/^bases\//.test(p)) { if (!C3D_BASES.some(b => b.file === p)) F.parts.push(p); }
+      else if (depth === 1 && !/^weapons3d\//.test(p) && !/_drafts\.glb$/.test(p)) F.clips.push(p); }
+    if (/\.char3d\.json$/i.test(n) && depth === 1) F.saved.push(p); } };
+  try { await walk(S.dir, '', 0); } catch (e) { status('Could not read the folder: ' + e.message, true); }
+  F.parts = F.parts.filter(p => !/quaternius_outfits\/[^/]+\.glb$/.test(p));   // the pack's whole-outfit files = the same parts (Outfits buttons)
+  F.parts.sort(); F.clips.sort((a, b) => (/ual_swordsman\/ual_swordsman/.test(b) - /ual_swordsman\/ual_swordsman/.test(a)) || a.localeCompare(b));
+  S.files = F; return F; }
+
+/* ---------------------------------------------------------------- 3D preview */
+const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputEncoding = THREE.sRGBEncoding;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x10162a);
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x2a2030, .75)); const sun = new THREE.DirectionalLight(0xffffff, .85); sun.position.set(2.5, 5, 4); scene.add(sun);
+const gd = new Uint8Array([60, 60, 60, 255, 140, 140, 140, 255, 255, 255, 255, 255]), grad = new THREE.DataTexture(gd, 3, 1, THREE.RGBAFormat);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;   // the game's toon steps (renderer.js)
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshBasicMaterial({color: 0x1b2340})); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new THREE.GridHelper(2.8, 14, 0x2b3557, 0x222a46); grid.position.y = .002; scene.add(grid);
+const cam = new THREE.PerspectiveCamera(32, 1, .05, 100);
+const ctl = new THREE.OrbitControls(cam, cvs); ctl.enableDamping = true; ctl.minDistance = .6; ctl.maxDistance = 14;
+function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(cvs); resize();
+function view(yawDeg) { const h = S.d.height || 1.8, a = yawDeg * Math.PI / 180, dist = h * 2.6;
+  ctl.target.set(0, h * .52, 0); cam.position.set(Math.sin(a) * dist, h * .62, Math.cos(a) * dist); ctl.update(); }
+$('vFront').onclick = () => view(0); $('vSide').onclick = () => view(90); $('vBack').onclick = () => view(180);
+$('spinBtn').onclick = () => { S.spin = !S.spin; $('spinBtn').setAttribute('aria-pressed', S.spin); };
+let skelHelp = null;
+$('bonesBtn').onclick = () => toggleBones();
+function toggleBones(on) { on = on == null ? !skelHelp : on; if (skelHelp) { scene.remove(skelHelp); skelHelp = null; }
+  if (on && S.ch) { skelHelp = new THREE.SkeletonHelper(S.ch.model); skelHelp.material.depthTest = false; skelHelp.renderOrder = 9; scene.add(skelHelp); }
+  $('bonesBtn').setAttribute('aria-pressed', !!skelHelp); }
+
+/* ---------------------------------------------------------------- animation preview: the game's clips, retargeted */
+let mixer = null, action = null; const clock = new THREE.Clock();
+async function clipFile(path) { if (S.clipSrc[path]) return S.clipSrc[path];
+  const buf = await load(path); if (!buf) throw new Error('missing ' + path); const g = await c3dParse(buf);
+  if (typeof ktExpandAll === 'function') ktExpandAll(g);   // key poses -> tweened, as the game does
+  return S.clipSrc[path] = g; }
+async function setPose(val) { S.pose = val; if (mixer) { mixer.stopAllAction(); mixer = null; action = null; }
+  if (!S.ch) return; c3dRestPose(S.ch); if (!val) { drawHud(); return; }
+  const [path, name] = val.split('|'); try { const g = await clipFile(path), clip = g.animations.find(c => c.name === name);
+    if (!clip || S.pose !== val) return;
+    c3dRestPose(S.ch); S.ch.model.updateMatrixWorld(true);
+    const out = rtClips([clip], g.scene, S.ch.model)[name];   // the game's retargeting (retarget.js), onto THIS body
+    mixer = new THREE.AnimationMixer(S.ch.model); action = mixer.clipAction(out); action.play(); action.paused = !S.play; }
+  catch (e) { status('Could not play ' + name + ': ' + e.message, true); } drawHud(); }
+let poseT = 0; function rePose() { clearTimeout(poseT); if (S.pose) poseT = setTimeout(() => { const t = action ? action.time : 0; setPose(S.pose).then(() => { if (action) action.time = t; }); }, 120); }
+$('poseSel').onchange = () => setPose($('poseSel').value);
+$('playBtn').onclick = () => { S.play = !S.play; $('playBtn').textContent = S.play ? 'Pause' : 'Play'; $('playBtn').setAttribute('aria-pressed', S.play); if (action) action.paused = !S.play; };
+async function fillPoses() { const sel = $('poseSel'), keep = sel.value; sel.innerHTML = '<option value="">Rest pose</option>';
+  for (const p of (S.files ? S.files.clips : [])) { try { const g = await clipFile(p); if (!g.animations.length) continue;
+      const og = document.createElement('optgroup'); og.label = /ual_swordsman\/ual_swordsman/.test(p) ? 'Game body moves' : p.split('/')[0];
+      g.animations.map(c => c.name).sort().forEach(n => { const o = document.createElement('option'); o.value = p + '|' + n; o.textContent = n; og.appendChild(o); });
+      sel.appendChild(og); } catch (e) {} }
+  if (!keep) { const idle = [...sel.options].find(o => /\|idle$/.test(o.value)); if (idle) { sel.value = idle.value; setPose(idle.value); } }
+  else sel.value = keep; }
+
+/* ---------------------------------------------------------------- building + changes */
+let buildN = 0;
+async function rebuild() { const n = ++buildN; $('loading').hidden = false; $('loading').textContent = 'Building ' + S.d.name + '…'; document.body.classList.add('busy');
+  try { const ch = await c3dBuild(S.d, load, grad); if (n !== buildN) return;
+    if (S.ch) scene.remove(S.ch.root); S.ch = ch; S.d = ch.design; scene.add(ch.root);
+    if (ch.problems.length) status(ch.problems.join(' · '), true);
+    toggleBones(!!skelHelp); await setPose(S.pose); }
+  catch (e) { status('Could not build: ' + e.message + (S.dir ? '' : ' (pick the characters folder)'), true); }
+  if (n === buildN) { $('loading').hidden = true; document.body.classList.remove('busy'); } drawHud(); render(); }
+/* body / colour / offset values: no new files, just a re-bake (live while dragging) */
+function apply() { if (!S.ch) return; S.ch.design = S.d; c3dApply(S.ch); if (S.pose && !mixer) c3dRestPose(S.ch); drawHud(); }
+/* history: one entry per finished change */
+function commit(why) { const s = JSON.stringify(S.d); const last = S.hist[S.hist.length - 1]; if (last && last.s === s) return;
+  S.hist.push({s, why}); if (S.hist.length > 300) S.hist.shift(); S.fut = []; undoUi(); draft(); rePose(); }
+function undoUi() { $('undoBtn').disabled = S.hist.length < 2; $('redoBtn').disabled = !S.fut.length;
+  $('undoBtn').title = 'Undo' + (S.hist.length > 1 ? ': ' + S.hist[S.hist.length - 1].why : '') + ' (Ctrl+Z)'; }
+async function restore(s) { const old = S.d; S.d = c3dMerge(JSON.parse(s));
+  if (old.base !== S.d.base) { await rebuild(); }
+  else { await busy(syncFiles(old)); apply(); }
+  $('name').value = S.d.name; draw(); draft(); rePose(); }
+async function undo() { if (S.hist.length < 2) return; S.fut.push(S.hist.pop()); await restore(S.hist[S.hist.length - 1].s); undoUi(); status('Undone: ' + S.fut[S.fut.length - 1].why); }
+async function redo() { if (!S.fut.length) return; const e = S.fut.pop(); S.hist.push(e); await restore(e.s); undoUi(); status('Redone: ' + e.why); }
+$('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
+/* bring worn parts + skin in line with S.d (after undo / randomise / outfit) */
+async function syncFiles(old) { const ch = S.ch; if (!ch) return; ch.design = S.d;
+  const want = S.d.parts, have = {}; ch.meshes.forEach(m => { if (m.kind === 'part') have[m.slot] = m.file || true; });
+  for (const [slot] of C3D_SLOTS) { const w = want[slot], o = old && old.parts[slot];
+    if (!w && have[slot]) await c3dSetPart(ch, slot, null);
+    else if (w && (!have[slot] || !o || o.file !== w.file)) { try { const keep = Object.assign({}, w); await c3dSetPart(ch, slot, keep); } catch (e) { delete S.d.parts[slot]; status(e.message, true); } } }
+  ch.design = S.d; if (!old || old.skin !== S.d.skin) await c3dSetSkin(ch, S.d.skin); }
+function draft() { try { localStorage.setItem('pbChar3dDraft', JSON.stringify(S.d)); } catch (e) {} }
+
+/* ---------------------------------------------------------------- the panel */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(); });
+function slider(id, label, val, min, max, step, def, title) {
+  const ch = Math.abs(val - def) > 1e-9 ? ' changed' : '';
+  return '<div class="f' + ch + '" data-id="' + id + '"' + (title ? ' title="' + esc(title) + '"' : '') + '><label>' + esc(label) + '</label>' +
+    '<input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" aria-label="' + esc(label) + '">' +
+    '<input type="number" min="' + min + '" max="' + max + '" step="' + step + '" value="' + (+val.toFixed(3)) + '" aria-label="' + esc(label) + ' value">' +
+    '<button type="button" class="reset" data-reset="' + def + '" title="Reset to ' + def + '" aria-label="Reset ' + esc(label) + '">↺</button></div>'; }
+const pctLabel = v => v;
+function draw() {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  const P = $('pane'), d = S.d; let h = '';
+  if (S.tab === 'base') {
+    h += '<p class="help">The body everything else is fitted to. Parts are made for one skeleton: the base bodies share the outfit pack\'s, the game body (mannequin) is the one every fighter wears now.</p><div class="chips">';
+    C3D_BASES.forEach(b => { h += '<button type="button" data-base="' + b.id + '" aria-pressed="' + (d.base === b.id) + '">' + esc(b.name) + '</button>'; });
+    h += '</div>';
+    const B = c3dBase(d.base);
+    if (B && B.skins.length) { h += '<h3>Skin</h3><div class="row chips">'; B.skins.forEach(s => { h += '<button type="button" data-skin="' + s.id + '" aria-pressed="' + (d.skin === s.id) + '">' + esc(s.name) + '</button>'; });
+      h += '<label>Tint <input type="color" data-skintint value="' + d.skin_tint + '"></label></div>'; }
+    h += '<h3>Size</h3>' + slider('height', 'Height (m)', d.height, 1, 2.6, .01, 1.8, 'Standing height in metres (the game draws every fighter 1.8 m today)');
+    h += '<h3>Base meshes</h3><p class="help">Show / hide and tint the body\'s own pieces.</p>';
+    (S.ch ? S.ch.meshes.filter(m => m.kind === 'base') : []).forEach(m => { const bm = d.base_meshes[m.name] || {on: true, tint: '#ffffff'};
+      h += '<div class="row"><label style="flex:1"><input type="checkbox" data-bmon="' + esc(m.name) + '"' + (bm.on ? ' checked' : '') + '> ' + esc(m.name) + '</label><input type="color" data-bmtint="' + esc(m.name) + '" value="' + bm.tint + '" aria-label="Tint ' + esc(m.name) + '"></div>'; });
+  }
+  if (S.tab === 'body') {
+    h += '<div class="row"><button type="button" id="linkBtn" aria-pressed="' + S.link + '" title="Linked: a side slider moves both sides">Link left / right</button>' +
+      '<button type="button" data-mirror="LR" title="Copy every left value to the right">Left → right</button><button type="button" data-mirror="RL" title="Copy every right value to the left">Right → left</button>' +
+      '<button type="button" data-bodyreset="1">Reset body</button></div>';
+    h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_BODY_PRESETS).forEach(k => { h += '<button type="button" data-preset="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>';
+    let g = ''; C3D_BODY.forEach(s => { if (s.g !== g) { g = s.g; h += '<h3>' + esc(g) + '</h3>'; }
+      if (!s.side) h += slider('b.' + s.k, s.l, d.body[s.k], s.min, s.max, .01, 1);
+      else if (S.link) h += slider('b.' + s.k + '_L', s.l, d.body[s.k + '_L'], s.min, s.max, .01, 1, 'Both sides (Link is on)');
+      else { h += slider('b.' + s.k + '_L', s.l + ' (left)', d.body[s.k + '_L'], s.min, s.max, .01, 1); h += slider('b.' + s.k + '_R', s.l + ' (right)', d.body[s.k + '_R'], s.min, s.max, .01, 1); } });
+    h += '<p class="help">1 = as modelled. These change bone lengths and the flesh round each bone, baked into the mesh: the skeleton keeps its bones and directions, so every clip moves the body the way it moves the base.</p>';
+  }
+  if (S.tab === 'parts') {
+    const ok = partsFor(); if (ok.all.length) { h += '<h3>Outfits</h3><div class="chips">';
+    Object.keys(C3D_OUTFITS).forEach(k => { h += '<button type="button" data-outfit="' + esc(k) + '">' + esc(k) + '</button>'; });
+    h += '<button type="button" data-outfit="">Clear all</button></div>' +
+      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (torso, arms, legs, feet: the body never pokes through)</label>'; }
+    if (!ok.all.length) h += '<p class="note">This base has no parts made for its skeleton yet.</p>';
+    C3D_SLOTS.forEach(([slot, label]) => { const list = ok.bySlot[slot] || [], cur = d.parts[slot]; if (!list.length && !cur) return;
+      h += '<div class="slot" data-slot="' + slot + '"><div class="top"><b>' + esc(label) + '</b>' +
+        '<button type="button" data-step="-1" aria-label="Previous ' + esc(label) + '">◀</button><select data-part="' + slot + '" aria-label="' + esc(label) + '"><option value="">None</option>';
+      list.forEach(p => { h += '<option value="' + esc(p.file) + '"' + (cur && cur.file === p.file ? ' selected' : '') + '>' + esc(p.name) + '</option>'; });
+      h += '</select><button type="button" data-step="1" aria-label="Next ' + esc(label) + '">▶</button></div>';
+      if (cur) { const id = 'p.' + slot + '.';
+        h += '<div class="row"><label>Colour <input type="color" data-ptint="' + slot + '" value="' + cur.tint + '"></label>' + (hasFit(slot) ? '' : '') + '</div>';
+        if (hasFit(slot)) h += slider(id + 'fit', 'Fit (looser)', cur.fit, 0, 1, .01, 0, 'The part\'s own "Size" shape: loosens it to fit a bigger body');
+        h += '<details' + (S.open && S.open[slot] ? ' open' : '') + ' data-adj="' + slot + '"><summary>Adjust position / turn / size</summary>' +
+          slider(id + 'pos.0', 'Left / right (m)', cur.pos[0], -.3, .3, .002, 0) + slider(id + 'pos.1', 'Up / down (m)', cur.pos[1], -.3, .3, .002, 0) +
+          slider(id + 'pos.2', 'Back / front (m)', cur.pos[2], -.3, .3, .002, 0) + slider(id + 'rot.0', 'Tip (deg)', cur.rot[0], -45, 45, .5, 0) +
+          slider(id + 'rot.1', 'Turn (deg)', cur.rot[1], -45, 45, .5, 0) + slider(id + 'rot.2', 'Lean (deg)', cur.rot[2], -45, 45, .5, 0) +
+          slider(id + 'scale', 'Size', cur.scale, .5, 2, .01, 1) + '</details>'; }
+      h += '</div>'; });
+    const bad = ok.other.length; if (bad) h += '<p class="help">' + bad + ' part(s) are hidden: made for another skeleton than this base.</p>';
+  }
+  if (S.tab === 'weapons') {
+    h += '<p class="help">The same weapon models and settings as Rig Forge 3D, held on the hand\'s weapon bone (RIG_SPEC <code>Weapon_R</code> / <code>Weapon_L</code>).</p>';
+    [['R', 'Right hand'], ['L', 'Left hand']].forEach(([s, label]) => { const w = d.weapons[s], id = 'w.' + s + '.';
+      h += '<div class="slot" data-wslot="' + s + '"><div class="top"><b>' + label + '</b><button type="button" data-wstep="-1" aria-label="Previous weapon">◀</button><select data-weapon="' + s + '" aria-label="' + label + ' weapon"><option value="">Empty</option>';
+      const kinds = {}; Object.keys(PBW_MODELS).forEach(k => { const m = PBW_MODELS[k]; (kinds[m.kind] = kinds[m.kind] || []).push([k, m.name]); });
+      Object.keys(kinds).forEach(k => { h += '<optgroup label="' + esc(k) + '">'; kinds[k].forEach(([id2, nm]) => { h += '<option value="' + id2 + '"' + (w && w.mesh === id2 ? ' selected' : '') + '>' + esc(nm) + '</option>'; }); h += '</optgroup>'; });
+      h += '</select><button type="button" data-wstep="1" aria-label="Next weapon">▶</button></div>';
+      if (w && w.shape === 'mesh') { const m = pbwModel(w.mesh);
+        if (m.note) h += '<p class="help">' + esc(m.note) + '</p>';
+        h += slider(id + 'size', 'Size', w.size != null ? w.size : 1, .3, 3, .01, 1) + slider(id + 'grip', 'Grip (slide along, m)', w.grip || 0, -.6, .6, .005, m.grip || 0) +
+          slider(id + 'roll', 'Roll (deg)', w.roll || 0, -180, 180, 1, m.roll || 0);
+        h += slider(id + 'tilt', 'Tilt (deg)', +w.tilt || 0, -180, 180, 1, +m.tilt || 0) + slider(id + 'side', 'Side offset (m)', +w.side || 0, -.3, .3, .002, +m.side || 0) +
+          slider(id + 'bulk', 'Bulk', w.bulk != null ? +w.bulk : 1, .3, 3, .01, m.bulk != null ? +m.bulk : 1) +
+          '<div class="row"><label>Tint <input type="color" data-wtint="' + s + '" value="' + (w.tint || '#ffffff') + '"></label></div>' + slider(id + 'tint_pct', 'Tint strength (%)', +w.tint_pct || 0, 0, 100, 1, 0);
+        pbwParts(w.mesh).forEach(p => { h += slider(id + 'parts.' + p.k, p.l, (w.parts && w.parts[p.k]) || 1, .2, 3, .01, 1); });
+        const g = d.grip[s]; h += '<details' + (S.open && S.open['w' + s] ? ' open' : '') + ' data-adj="w' + s + '"><summary>Hand grip (where the weapon bone sits)</summary>' +
+          slider('g.' + s + '.pos.0', 'Edge side (m)', g.pos[0], -.1, .1, .001, 0) + slider('g.' + s + '.pos.1', 'Along (m)', g.pos[1], -.1, .1, .001, 0) + slider('g.' + s + '.pos.2', 'Across (m)', g.pos[2], -.1, .1, .001, 0) +
+          slider('g.' + s + '.rot.0', 'Tip (deg)', g.rot[0], -180, 180, 1, 0) + slider('g.' + s + '.rot.1', 'Twist (deg)', g.rot[1], -180, 180, 1, 0) + slider('g.' + s + '.rot.2', 'Lean (deg)', g.rot[2], -180, 180, 1, 0) + '</details>'; }
+      h += '</div>'; });
+  }
+  if (S.tab === 'notes') {
+    h += '<p class="help">Anything Claude should know about this character (personality, fighting style, look you are aiming for, what to change next). It goes into the Claude export word for word.</p>' +
+      '<textarea id="notes" aria-label="Designer notes">' + esc(d.notes) + '</textarea>' +
+      '<p class="note">Export for Claude writes <code>characters/' + esc(d.name) + '/' + esc(d.name) + '.claude.md</code>: a summary, every body value, every part with its source and licence, weapons, the rig check, measurements in metres, the exact design JSON, the character\'s FX Studio actions when it has a folder, plus a front / side picture (<code>.claude.png</code>). Attach both to a Claude chat.</p>';
+  }
+  P.innerHTML = h; undoUi(); }
+function hasFit(slot) { return !!(S.ch && S.ch.meshes.some(m => m.kind === 'part' && m.slot === slot && m.mesh.morphTargetInfluences && m.mesh.morphTargetInfluences.length)); }
+/* parts listed for this base: only those whose bones the base has */
+const partBones = {};
+function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], other = [], bySlot = {}, fam = S.ch ? S.ch.base.id : '';
+  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_/.test(f) : fam === 'ual' ? false : true;
+    (ok ? all : other).push(i); if (ok) (bySlot[i.slot] = bySlot[i.slot] || []).push(i); });
+  return {all, other, bySlot}; }
+
+/* sliders: live re-bake while dragging, one history entry on release */
+function setVal(id, v) { const d = S.d, p = id.split('.');
+  if (p[0] === 'height') d.height = v;
+  else if (p[0] === 'b') { const k = p[1]; d.body[k] = v; if (S.link && /_L$|_R$/.test(k)) d.body[k.replace(/_[LR]$/, k.endsWith('_L') ? '_R' : '_L')] = v; }
+  else if (p[0] === 'p') { const c = d.parts[p[1]]; if (!c) return; if (p.length === 4) c[p[2]][+p[3]] = v; else c[p[2]] = v; }
+  else if (p[0] === 'w') { const w = d.weapons[p[1]]; if (!w) return; if (p[2] === 'parts') { w.parts = w.parts || {}; w.parts[p[3]] = v; } else w[p[2]] = v; S.ch && (S.ch.wkey = ''); }
+  else if (p[0] === 'g') d.grip[p[1]][p[2]][+p[3]] = v; }
+const labelOf = el => { const f = el.closest('.f'); return f ? f.querySelector('label').textContent : 'value'; };
+$('pane').addEventListener('input', e => { const t = e.target, f = t.closest('.f');
+  if (f && (t.type === 'range' || t.type === 'number')) { const v = +t.value; if (!isFinite(v)) return; setVal(f.dataset.id, v);
+    f.querySelectorAll('input').forEach(i => { if (i !== t) i.value = t.type === 'range' ? +v.toFixed(3) : v; }); f.classList.toggle('changed', Math.abs(v - +f.querySelector('.reset').dataset.reset) > 1e-9); apply(); return; }
+  if (t.dataset.skintint != null) { S.d.skin_tint = t.value; apply(); }
+  if (t.dataset.ptint) { S.d.parts[t.dataset.ptint].tint = t.value; apply(); }
+  if (t.dataset.bmtint) { bmOf(t.dataset.bmtint).tint = t.value; apply(); }
+  if (t.dataset.wtint) { S.d.weapons[t.dataset.wtint].tint = t.value; if (S.ch) S.ch.wkey = ''; apply(); }
+  if (t.id === 'notes') S.d.notes = t.value; });
+$('pane').addEventListener('change', e => { const t = e.target, f = t.closest('.f');
+  if (f && (t.type === 'range' || t.type === 'number')) { if (S.link && /^b\..*_L$/.test(f.dataset.id)) draw(); commit(labelOf(t)); return; }
+  if (t.dataset.skintint != null) commit('skin tint'); if (t.dataset.ptint) commit(t.dataset.ptint + ' colour'); if (t.dataset.bmtint) commit(t.dataset.bmtint + ' tint'); if (t.dataset.wtint) commit('weapon tint');
+  if (t.dataset.bmon) { bmOf(t.dataset.bmon).on = t.checked; apply(); commit(t.dataset.bmon + (t.checked ? ' shown' : ' hidden')); }
+  if (t.dataset.part != null) pickPart(t.dataset.part, t.value);
+  if (t.dataset.hideskin != null) { S.d.hide_skin = t.checked; apply(); commit(t.checked ? 'hide skin under clothes' : 'show skin under clothes'); }
+  if (t.dataset.weapon) pickWeapon(t.dataset.weapon, t.value);
+  if (t.id === 'notes') commit('notes'); });
+$('pane').addEventListener('toggle', e => { const t = e.target; if (t.dataset && t.dataset.adj) { S.open = S.open || {}; S.open[t.dataset.adj] = t.open; } }, true);
+function bmOf(n) { return S.d.base_meshes[n] || (S.d.base_meshes[n] = {on: true, tint: '#ffffff'}); }
+$('pane').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = S.d;
+  if (b.dataset.reset != null) { const f = b.closest('.f'); setVal(f.dataset.id, +b.dataset.reset); apply(); draw(); commit('reset ' + labelOf(b)); return; }
+  if (b.id === 'linkBtn') { S.link = !S.link; draw(); return; }
+  if (b.dataset.mirror) { const [a, c] = b.dataset.mirror === 'LR' ? ['_L', '_R'] : ['_R', '_L']; C3D_BODY.forEach(s => { if (s.side) d.body[s.k + c] = d.body[s.k + a]; }); apply(); draw(); commit('mirror ' + b.textContent); return; }
+  if (b.dataset.bodyreset) { c3dBodyKeys().forEach(k => { d.body[k] = 1; }); apply(); draw(); commit('reset body'); return; }
+  if (b.dataset.preset != null) { const P = C3D_BODY_PRESETS[b.dataset.preset]; c3dBodyKeys().forEach(k => { const base = k.replace(/_[LR]$/, ''); d.body[k] = P[base] != null ? P[base] : 1; }); apply(); draw(); commit('body preset ' + b.dataset.preset); return; }
+  if (b.dataset.base) { if (b.dataset.base === d.base) return; const B = c3dBase(b.dataset.base); d.base = B.id; d.skin = B.skins[0] ? B.skins[0].id : '';
+    // keep only parts the new base can wear; outfit pieces made for the other body swap to the matching one
+    const ok = /^ubc_/.test(B.id), files = S.files ? S.files.parts : C3D_PART_FILES;
+    Object.keys(d.parts).forEach(s => { if (!ok) { delete d.parts[s]; return; } const i = c3dPartInfo(d.parts[s].file);
+      if (!i.sex || !B.sex || i.sex === B.sex) return;
+      const fam = (i.id.match(/_(Ranger|Peasant)_/) || [])[1], twin = files.map(c3dPartInfo).find(x => x.slot === s && x.sex === B.sex && (!fam || x.id.indexOf(fam) >= 0));
+      if (twin) d.parts[s] = Object.assign({}, d.parts[s], {file: twin.file}); else delete d.parts[s]; });
+    d.base_meshes = {};
+    await rebuild(); draw(); view(0); commit('base ' + B.name); return; }
+  if (b.dataset.skin) { d.skin = b.dataset.skin; await c3dSetSkin(S.ch, d.skin); draw(); commit('skin ' + d.skin); return; }
+  if (b.dataset.outfit != null) { const O = C3D_OUTFITS[b.dataset.outfit], old = JSON.parse(JSON.stringify(d));
+    ['head', 'shoulders', 'torso', 'belt', 'arms', 'bracers', 'legs', 'knees', 'feet'].forEach(s => { delete d.parts[s]; });
+    if (O) for (const s in O.parts) { const f = (S.files ? S.files.parts : C3D_PART_FILES).find(p => p.endsWith('/' + O.parts[s] + '.glb')); if (f) d.parts[s] = c3dPartDef(f); }
+    await busy(syncFiles(old)); apply(); draw(); commit(O ? 'outfit ' + b.dataset.outfit : 'clear outfit'); return; }
+  if (b.dataset.step) { const sel = b.closest('.slot').querySelector('select'), n = sel.options.length; sel.selectedIndex = (sel.selectedIndex + +b.dataset.step + n) % n;
+    if (sel.dataset.part != null) pickPart(sel.dataset.part, sel.value); return; }
+  if (b.dataset.wstep) { const sel = b.closest('.slot').querySelector('select'), n = sel.options.length; sel.selectedIndex = (sel.selectedIndex + +b.dataset.wstep + n) % n; pickWeapon(sel.dataset.weapon, sel.value); return; } });
+async function busy(p) { $('loading').hidden = false; $('loading').textContent = 'Loading…'; document.body.classList.add('busy');
+  try { return await p; } finally { $('loading').hidden = true; document.body.classList.remove('busy'); } }
+async function pickPart(slot, file) { const d = S.d, old = d.parts[slot];
+  try { if (!file) await c3dSetPart(S.ch, slot, null);
+    else { const cfg = old ? Object.assign({}, old, {file, pos: old.pos.slice(), rot: old.rot.slice()}) : c3dPartDef(file); await busy(c3dSetPart(S.ch, slot, cfg)); }
+    apply(); draw(); commit(slot + ': ' + (file ? c3dPartInfo(file).name : 'none')); }
+  catch (e) { status(e.message, true); if (old) d.parts[slot] = old; draw(); } }
+function pickWeapon(side, id) { const d = S.d; d.weapons[side] = id ? pbwModelCfg(id, true) : false; if (S.ch) S.ch.wkey = '';
+  apply(); draw(); commit((side === 'R' ? 'right' : 'left') + ' hand: ' + (id ? pbwModel(id).name : 'empty')); }
+
+/* click a part in the preview = jump to it */
+let down = null; cvs.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+cvs.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || !S.ch) return; down = null;
+  const r = cvs.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera({x: (e.clientX - r.left) / r.width * 2 - 1, y: -(e.clientY - r.top) / r.height * 2 + 1}, cam);
+  const was = S.pose; if (mixer) { c3dRestPose(S.ch); S.ch.root.updateMatrixWorld(true); }   // skinned meshes are hit in their rest shape
+  const hit = ray.intersectObjects(S.ch.meshes.filter(m => m.mesh.visible).map(m => m.mesh), false)[0]; void was;
+  if (!hit) return; const m = S.ch.meshes.find(x => x.mesh === hit.object);
+  if (m.kind === 'part') { S.tab = 'parts'; draw(); const el = document.querySelector('.slot[data-slot="' + m.slot + '"]'); if (el) { el.scrollIntoView({block: 'center', behavior: 'smooth'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } status('Picked ' + m.slot + ': ' + m.name); }
+  else { S.tab = 'base'; draw(); status('Picked the base mesh ' + m.name); } });
+
+/* ---------------------------------------------------------------- randomise */
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
+const PALETTE = ['#3b4a6b', '#6b2f3a', '#2f5d4a', '#7a5a2e', '#4a3b6b', '#2e5f7a', '#8a8f99', '#c9b48a', '#5a3524', '#1f2430', '#9a3b2e', '#d7d2c4'];
+const HAIR = ['#1a1412', '#3b2416', '#6a4223', '#a7743c', '#d8b56a', '#e8e2d6', '#8a1f1f', '#3a3f8a', '#ffffff'];
+async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON.parse(JSON.stringify(d));
+  if (sc === 'all' || sc === 'body') { C3D_BODY.forEach(s => { const span = (s.max - s.min) * .18, v = +Math.max(s.min, Math.min(s.max, 1 + rnd(-span, span))).toFixed(2);
+    if (s.side) { d.body[s.k + '_L'] = v; d.body[s.k + '_R'] = v; } else d.body[s.k] = v; }); }
+  if (sc === 'all' || sc === 'parts') { const ok = partsFor().bySlot, sex = (c3dBase(d.base) || {}).sex;
+    const outs = Object.keys(C3D_OUTFITS).filter(k => !sex || C3D_OUTFITS[k].sex === sex);
+    C3D_SLOTS.forEach(([s]) => { delete d.parts[s]; });
+    const O = outs.length && Math.random() < .85 ? C3D_OUTFITS[pick(outs)] : null;
+    if (O) for (const s in O.parts) { if (Math.random() < .18 && !/torso|legs/.test(s)) continue; const f = (ok[s] || []).find(p => p.id === O.parts[s]); if (f) d.parts[s] = c3dPartDef(f.file); }
+    ['hair', 'eyebrows', 'beard'].forEach(s => { const L = (ok[s] || []).filter(p => !sex || !p.sex || p.sex === sex || s === 'hair'); if (L.length && (s !== 'beard' || sex !== 'female') && Math.random() < (s === 'beard' ? .35 : .9)) d.parts[s] = c3dPartDef(pick(L).file); });
+    if (!d.parts.head && d.parts.hair == null && ok.hair) d.parts.hair = c3dPartDef(pick(ok.hair).file); }
+  if (sc === 'all' || sc === 'colours') { const hair = pick(HAIR);
+    for (const s in d.parts) d.parts[s].tint = /hair|eyebrows|beard/.test(s) ? hair : (Math.random() < .5 ? '#ffffff' : pick(PALETTE));
+    const B = c3dBase(d.base); if (B && B.skins.length) d.skin = pick(B.skins).id; }
+  await busy(syncFiles(old)); apply(); draw(); commit('randomise ' + sc); status('Randomised (' + sc + '). Undo brings the last one back.'); }
+$('rndBtn').onclick = randomise;
+
+/* ---------------------------------------------------------------- HUD */
+function drawHud() { if (!S.ch) { $('hud').innerHTML = ''; return; } const r = c3dRigCheck(S.ch), d = S.d;
+  $('hud').innerHTML = '<b>' + esc(d.name) + '</b> · ' + esc(S.ch.base.name) + ' · ' + d.height.toFixed(2) + ' m<br>' +
+    'rig: ' + r.bones + ' bones · RIG_SPEC body ' + '<span class="' + (r.missing.length ? 'bad' : 'good') + '">' + r.spec_found + '/' + r.spec_total + '</span>' +
+    ' · weapon bones ' + (r.weapon_bones.length ? r.weapon_bones.length + '/4' : '<span class="bad">none</span>') +
+    ' · ' + r.meshes + ' meshes ' + (r.skinned_to_base ? '<span class="good">all on one skeleton</span>' : '<span class="bad">NOT all on one skeleton</span>') + '<br>' +
+    (S.pose ? 'clip: ' + esc(S.pose.split('|')[1]) + ' (from ' + esc(S.pose.split('|')[0].split('/')[0]) + ', retargeted)' : 'rest pose') + (dirty() ? ' · <b>unsaved</b>' : ''); }
+
+/* ---------------------------------------------------------------- folder: pick / remember / save / open */
+function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_charstudio3d', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
+const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); fillOpen(); await rebuild(); draw(); fillPoses();
+  status('Folder: ' + h.name + ' · ' + S.files.parts.length + ' parts · ' + S.files.clips.length + ' clip files · ' + S.files.saved.length + ' saved characters.'); }
+$('dirBtn').onclick = () => {
+  if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
+    .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
+  else status('This browser cannot open a folder: use Edge or Chrome.', true); };
+$('reconnect').onclick = () => { if (!S.dir) return; S.dir.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(S.dir); }); };
+function fillOpen() { const sel = $('openSel'); sel.innerHTML = '<option value="">Open character…</option>';
+  (S.files ? S.files.saved : []).forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p.split('/')[0]; sel.appendChild(o); }); }
+$('openSel').onchange = async () => { const p = $('openSel').value; $('openSel').value = ''; if (!p) return;
+  if (dirty() && !confirm('Open ' + p.split('/')[0] + '? Unsaved changes here are lost (Undo can still bring them back).')) return;
+  try { const j = JSON.parse(await (await dirFile(p)).text()); S.d = c3dMerge(j); $('name').value = S.d.name; await rebuild(); S.saved = JSON.stringify(S.d); draw(); view(0); commit('open ' + S.d.name); status('Opened ' + p + '.'); }
+  catch (e) { status('Could not open ' + p + ': ' + e.message, true); } };
+$('newBtn').onclick = async () => { if (dirty() && !confirm('Start a new character? Unsaved changes here are lost (Undo can still bring them back).')) return;
+  S.d = c3dDefault(); $('name').value = S.d.name; await rebuild(); draw(); view(0); commit('new character'); };
+$('name').onchange = () => { const v = c3dMerge(Object.assign({}, S.d, {name: $('name').value})).name; $('name').value = v; S.d.name = v; if (S.ch) S.ch.design = S.d; commit('rename ' + v); drawHud(); };
+async function writeFile(folder, file, data) { const h = await S.dir.getDirectoryHandle(folder, {create: true});
+  if (typeof PBSafe !== 'undefined' && /\.json$/.test(file)) { try { await PBSafe.backupFile(h, file); } catch (e) {} }   // the old copy -> <folder>/_backups/
+  const w = await (await h.getFileHandle(file, {create: true})).createWritable(); await w.write(data); await w.close(); }
+function download(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], {type})); a.download = name; a.click(); }
+async function save() { const d = S.d, txt = JSON.stringify(d, null, 2) + '\n', file = d.name + '.char3d.json';
+  try { if (S.dir) { await writeFile(d.name, file, txt); S.saved = JSON.stringify(d); await scan(); fillOpen(); status('Saved characters/' + d.name + '/' + file + '.'); }
+    else { download(file, txt, 'application/json'); S.saved = JSON.stringify(d); status('Downloaded ' + file + ' (pick the characters folder to save in place).'); } }
+  catch (e) { status('Could not save: ' + e.message, true); } drawHud(); }
+$('saveBtn').onclick = save;
+/* front + side picture for Claude */
+async function snapshot() { const keepP = cam.position.clone(), keepT = ctl.target.clone(), keepS = S.spin, W = 640, H = 900;
+  S.spin = false; const c = document.createElement('canvas'); c.width = W * 2; c.height = H; const x = c.getContext('2d');
+  const old = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
+  [0, 90].forEach((a, i) => { view(a); renderer.render(scene, cam); x.drawImage(cvs, i * W, 0, W, H); });
+  x.fillStyle = '#c4cbe0'; x.font = '20px monospace'; x.fillText(S.d.name + ' · front', 14, 30); x.fillText('side (its left)', W + 14, 30);
+  renderer.setPixelRatio(pr); renderer.setSize(old.x, old.y, false); resize(); cam.position.copy(keepP); ctl.target.copy(keepT); ctl.update(); S.spin = keepS;
+  return new Promise(res => c.toBlob(res, 'image/png')); }
+async function gameInfo(name) { if (!S.dir) return {}; const out = {};
+  try { const h = await S.dir.getDirectoryHandle(name);
+    try { const kit = JSON.parse(await (await (await h.getFileHandle(name + '.fxkit.json')).getFile()).text()); const acts = kit.action_settings ? Object.keys(kit.action_settings) : [];
+      if (acts.length) out.actions = acts.map(a => '- `' + a + '`').join('\n'); } catch (e) {}
+    try { const cj = JSON.parse(await (await (await h.getFileHandle('character.json')).getFile()).text());
+      out.game = 'characters/' + name + '/character.json' + (cj.max_hp ? ', max HP ' + cj.max_hp : '') + (cj.actions ? ', ' + Object.keys(cj.actions).length + ' actions' : ''); } catch (e) {}
+  } catch (e) {} return out; }
+$('claudeBtn').onclick = async () => { if (!S.ch) return; const d = S.d, was = S.pose;
+  try { if (mixer) await setPose('');
+    const md = c3dClaudeMarkdown(S.ch, await gameInfo(d.name)), png = await snapshot();
+    if (was) { await setPose(was); $('poseSel').value = was; }
+    if (S.dir) { await writeFile(d.name, d.name + '.claude.md', md); await writeFile(d.name, d.name + '.claude.png', png);
+      status('Wrote characters/' + d.name + '/' + d.name + '.claude.md + .claude.png: attach both to a Claude chat.'); }
+    else { download(d.name + '.claude.md', md, 'text/markdown'); download(d.name + '.claude.png', png); status('Downloaded ' + d.name + '.claude.md + .png.'); } }
+  catch (e) { status('Could not export: ' + e.message, true); } };
+
+/* ---------------------------------------------------------------- keys */
+window.addEventListener('keydown', e => { const typing = /input|textarea|select/i.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+  const k = e.key.toLowerCase();
+  if (document.body.classList.contains('busy') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('busy')) return;
+  if (k === 'r') randomise(); else if (k === 'b') toggleBones(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
+  else if (/^[1-5]$/.test(k)) { S.tab = ['base', 'body', 'parts', 'weapons', 'notes'][+k - 1]; draw(); } });
+window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------------------------------------------------------------- loop + start */
+function render() { renderer.render(scene, cam); }
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta());
+  if (mixer) mixer.update(dt); if (S.spin && S.ch) S.ch.root.rotation.y += dt * .6; ctl.update(); render(); }
+(async function start() {
+  try { const dft = JSON.parse(localStorage.getItem('pbChar3dDraft') || 'null'); if (dft) S.d = c3dMerge(dft); } catch (e) {}
+  $('name').value = S.d.name; view(0); draw(); requestAnimationFrame(frame);
+  let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
+  if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); commit('start'); return; }
+  if (h) { S.dir = null; const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h).then(() => commit('start')); }); }
+  await scan(); await rebuild(); draw(); fillPoses(); commit('start');
+  if (!S.ch) status('Pick the characters folder (Characters folder…) to load the bodies.', true);
+  else status(h ? 'Click Reconnect to use “' + h.name + '” again.' : 'Pick the characters folder to save and to list every part and clip.'); })();
+</script>
+</body>
+</html>

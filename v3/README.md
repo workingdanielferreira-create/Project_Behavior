@@ -2133,3 +2133,45 @@ library to build from. Sources, authors and licences: the `CREDITS.md` in each f
 - Tools: `v3/tools/itch_free.py` (downloads ONLY the free tier of a $0 "name your own price" itch.io page, refuses
   paid pages), `v3/tools/assets_kit.mjs` (merge a folder of glTF props into one kit), `v3/tools/assets_fx.py`
   (flipbooks + index).
+
+## Character Studio 3D (Daniel 2026-12-13)
+
+`Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit
+parts, hair and weapons in `characters/`. The building code is `v3/js/char3d.js` (ONE copy, so the game / Rig Forge 3D /
+FX Studio 3D can wear the same characters later). Pick the characters folder once (remembered, like the other studios).
+
+- **Files.** A character = `characters/<name>/<name>.char3d.json` (format `pb_char3d` v1: base, skin + tint, height,
+  body values, hide_skin, base mesh show / tint, one part per slot {file, tint, fit, pos, rot, scale}, weapons R / L
+  (weapons3d.js cfgs, the same as Rig Forge 3D), grip offsets, notes). Save backs the old copy up into `_backups/`
+  (fxsafe.js). **Export for Claude** writes `<name>.claude.md` (summary, every body value in %, measurements in m,
+  parts with sources + licences, weapons, rig check, the exact design JSON, rig / anchor positions JSON, and the
+  character's FX Studio actions when its folder has a `<name>.fxkit.json`) + `<name>.claude.png` (front + side).
+- **Assets read.** Bases: Quaternius Universal Base Characters male / female (+ light / dark skins) and the game's own
+  body `ual_swordsman.glb`. Parts: every .glb in `characters/bases/` (slot from the file name, `C3D_SLOT_RULES`;
+  `C3D_PART_FILES` is the list used without a folder). Outfit buttons = the pack's 4 outfits as parts. Weapons: every
+  `PBW_MODELS` entry (characters/weapons3d). Clips for the preview: every `characters/<folder>/<folder>.glb` + the game
+  body's own clips (keytween-expanded like the game).
+- **The rig is never changed** (Daniel's top rule). Body sliders only change bone LENGTHS (a child's rest offset along
+  / across its parent) and the flesh round a bone, and are BAKED: each skinned mesh is reshaped in its rest pose with
+  its own skin weights (`c3dBakeMesh`: per joint bind^-1 * W'_j * S_j * W_j^-1 * bind, blended by the weights; normals
+  by the inverse transpose; outfit "Size" morphs moved too), then re-bound to the new rest skeleton (fresh inverse bind
+  matrices). No bone is added (except Weapon_R / Weapon_L + tips under the hands when a base has none), removed,
+  renamed, turned or scaled, so the clips play through the game's own `retarget.js` (`rtClips`) exactly as on the base.
+  Feet stay on the ground (the hips move by what the legs gained). Parts are bound to the base's own bones by name and
+  baked with the same values, so they follow every slider. The HUD shows the rig check (RIG_SPEC body bones found,
+  weapon bones, every mesh on one skeleton).
+- **Sliders** (`C3D_BODY`, 1 = as modelled): build, head, neck length / thickness, torso length, chest, waist, hips,
+  and per side (Link left / right, mirror buttons) shoulder width, upper arm / forearm length + thickness, hand,
+  thigh / shin length + thickness, foot. Body presets (`C3D_BODY_PRESETS`). Height in m (the game still draws every
+  fighter 1.8 m until the studio is wired in).
+- **Parts.** One per slot (hair, eyebrows, beard, headwear, shoulders, torso, belt, arms, bracers, legs, knee pads,
+  feet): dropdown + ◀ ▶ to flick through, colour, Fit (the part's own "Size" shape key), position / turn / size
+  (moves the part on the body before the bake, so it still follows the bones). Parts made for another skeleton are not
+  listed. Switching male <-> female swaps worn outfit pieces to the matching ones. **Hide skin under clothes** (on by
+  default): base body triangles whose strongest bone a worn part covers are not drawn (`C3D_COVER`).
+- **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
+  body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
+  draft kept in the browser between sessions, keys 1-5 = tabs, Space = play / pause, B = bones.
+- **Not done yet:** the game, Rig Forge 3D and FX Studio 3D do not wear a studio character yet (next step: a fighter
+  picks a `.char3d.json` as its body; the game builds it with char3d.js and keeps retargeting the clips onto it).
+  Face shapes, more parts / accessories on any bone, and saved full presets are on the improvement list.
