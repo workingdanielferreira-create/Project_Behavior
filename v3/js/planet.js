@@ -41,6 +41,11 @@ function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='funct
   if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));   // new ground: walk from here
   if(typeof sysBuild==='function')sysBuild();}   // space3d.js: the planet system (the other planets, wells, planet HP)
 let planetFog=null;
+// environment kit art that finished loading after a planet was built with the hand-made shapes (theme changed live in
+// World Studio 3D, or the art came in late): rebuild round the fight with the same seed (as worldlive.js does)
+if(typeof EnvKits!=='undefined')EnvKits.onLoad(()=>{if(!PLANET||!world)return;
+  const waiting=world.kitWait||(typeof SYS!=='undefined'&&SYS.pl&&SYS.pl.some(p=>p.w&&p.w.kitWait));
+  if(waiting){if(typeof sides!=="undefined")sides.forEach(s=>s.team.forEach(f=>{if(f)f.trL=null;}));planetReset(world.seed,world.A.x,world.A.z);}});
 // the spot the globe keeps on top (Daniel 2026-11-24): the midpoint of the two on-field fighters measured the SHORT way
 // round the planet. Single-player camera (Daniel 2026-12-06): the farther apart they are, the more it stays on YOUR
 // fighter (midpoint up to 22 m apart, your fighter from 40 m), so exploring away from the fight keeps you on top.
