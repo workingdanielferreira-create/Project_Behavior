@@ -40,8 +40,8 @@
    "frames": 46
   },
   "ultimate": {
-   "frame_ms": 11.719,
-   "frames": 456
+   "frame_ms": 11.72,
+   "frames": 386
   },
   "defend": {
    "frame_ms": 24,
@@ -14344,7 +14344,7 @@
    "time": {
     "enabled": true,
     "start_frame": 0,
-    "end_frame": 254,
+    "end_frame": 211,
     "scope": "enemy_fighters",
     "speed": 0,
     "keys": [
@@ -14359,7 +14359,7 @@
    },
    "leap": {
     "start_frame": 137,
-    "land_frame": 267,
+    "land_frame": 211,
     "height_px": 40,
     "hit_px": null,
     "height_max_px": null,
@@ -14465,17 +14465,20 @@
     "steps": [
      {
       "kind": "jump",
-      "fwd": 0,
+      "fwd": 0.5,
       "up": 15,
-      "ms": 1350,
-      "start_ms": 2800,
-      "arc_m": 8,
-      "ease": "out"
+      "ms": 320,
+      "arc_m": 3,
+      "start_ms": 1808
+     },
+     {
+      "kind": "wait",
+      "ms": 390
      },
      {
       "kind": "fall",
-      "fwd": 0,
-      "ms": 420
+      "fwd": 0.5,
+      "ms": 300
      }
     ],
     "steps_fit": false,
@@ -14493,6 +14496,59 @@
     "bound_z": false,
     "bound_z_min": 0.5,
     "bound_z_max": 6
+   },
+   "swing3d": {
+    "on": true,
+    "hand": "R",
+    "start_frame": 0,
+    "end_frame": -1,
+    "min_speed": 0,
+    "along_pct": 105,
+    "out_m": -0.08,
+    "side_m": 0,
+    "lag_ms": 0,
+    "trail_ms": 210,
+    "w_min_m": 0.34,
+    "w_max_m": 0.33,
+    "spd_min": 35,
+    "spd_max": 113,
+    "color": "",
+    "color_l": "",
+    "core_pct": 16,
+    "alpha_pct": 95,
+    "shade_pct": 43,
+    "glow": false,
+    "hits": false,
+    "damage": 6,
+    "knockback": 6,
+    "kb_dir": "swing",
+    "kb_elev_deg": 0,
+    "kb_angle_deg": 0,
+    "rehit_ms": 0,
+    "rehit_stroke": false,
+    "hide_orig": false,
+    "burst": "none",
+    "burst_color": "",
+    "burst_size_pct": 100,
+    "style": "layered",
+    "depth_m": 0,
+    "line_pct": 0,
+    "carve": true,
+    "carve_reach_m": 0.3,
+    "carve_w_pct": 100,
+    "carve_hot_s": 1.2,
+    "carve_fade_s": 6,
+    "carve_world": true,
+    "copies": [],
+    "traits": {
+     "band": {
+      "taper": 0.6,
+      "fade": "smooth",
+      "shade_at_pct": 72,
+      "ink_m": 0
+     }
+    },
+    "phases": []
    }
   },
   "defend": {
