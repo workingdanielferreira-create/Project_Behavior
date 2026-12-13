@@ -510,6 +510,9 @@ async function scan() {
   if (S.dir) {
     for await (const h of S.dir.values()) {
       if (h.kind !== 'directory' || h.name.charAt(0) === '.') continue;
+      if (h.name.toLowerCase() === 'weapons3d') {   // modelled weapons: the 3D blade list (bsShapeOpts)
+        S.weaponIds = []; for await (const f of h.values()) if (f.kind === 'file' && /\.glb$/i.test(f.name)) S.weaponIds.push(f.name.replace(/\.glb$/i, ''));
+        continue; }
       let fx = '', glb = false, ch = false;
       for await (const f of h.values()) { if (f.kind !== 'file') continue;
         if (/\.fxkit\.json$/i.test(f.name) && (!fx || f.name.toLowerCase() === h.name.toLowerCase() + '.fxkit.json')) fx = f.name;
@@ -926,11 +929,11 @@ function addEffects(list) { pushUndo(); S.F.effects = S.F.effects || []; let las
    (no card at all, no punch / kick ink or gritty card parts), by family, each family a collapsible group (closed at first;
    the open ones are remembered in this browser), plus a search box. The 2D presets stay in tools/fx/studio/presets.js
    (FX Studio) as reference; they are just not offered here. */
-{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []], ['Ground cleaves 3D', (window.CLEAVE3D && CLEAVE3D.PRESETS) || []]].forEach(([g, L]) => {
+{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []], ['Weapons 3D', EBLADE3D.WEAPON_PRESETS || []], ['Ground cleaves 3D', (window.CLEAVE3D && CLEAVE3D.PRESETS) || []]].forEach(([g, L]) => {
     if (!window.FX_PRESETS.some(p => p.group === g)) L.forEach(p => window.FX_PRESETS.push(p)); });   // V3-only presets (eblade3d.js)
-  const fam = e => window.CLEAVE3D && CLEAVE3D.isCleave(e, e.fx3d) ? 'Ground cleaves' : window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? 'Blade throws & trails' : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
+  const fam = e => window.CLEAVE3D && CLEAVE3D.isCleave(e, e.fx3d) ? 'Ground cleaves' : window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? (/^mesh:/.test(String((e.fx3d || {}).bs_shape || '')) ? 'Weapons (models)' : 'Blade throws & trails') : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
   const energyOnly = e => !['punch', 'kick'].includes(FX3D.strikeKind(e)) || ['fx_motion', 'fx_impact', 'fx_env'].every(k => { const v = (e.params || {})[k]; return v === 'energy' || v === 'off'; });
-  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ground cleaves', 'Ethereal blades', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
+  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ground cleaves', 'Ethereal blades', 'Weapons (models)', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
   const g3 = {};
   (window.FX_PRESETS || []).forEach((p, i) => {
     const ef = (p.effects || []).filter(e => e && e.enabled !== false);
@@ -1064,6 +1067,18 @@ function cardV(v) { return !is3dV(v) || !!FX3D.strikeKind(v) || !!FX3D.hyperKind
 const is3dV = v => FX3D.is3d(v, v.fx3d);
 const bladeV = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade', burstV = v => bladeV(v) && (v.fx3d.eb_burst || 'off') !== 'off';   // Blade burst (eblade3d.js / fx3d.js hopBurst)
 const bl3V = v => FX3D.blade3 && FX3D.blade3(v, FX3D.cfg3d(v));   // 3D card blade + speed trail (eblade3d.js CardBlade)
+/* the 3D blade list: the crystal blades + every modelled weapon (weapons3d.js PBW_MODELS + any other weapons3d/*.glb found
+   in the picked folder), value 'mesh:<id>' (Daniel 2026-12-13, the basic weapon set) */
+const bsMeshV = v => bl3V(v) && /^mesh:/.test(String(v.fx3d.bs_shape || ''));
+function bsShapeOpts(v) {
+  const o = [['lance', 'lance · long slim, crescent guard'], ['katana', 'katana · faceted crystal, curved'], ['great', 'greatsword · huge and broad'], ['feather', 'feather · curved sabre, no guard'], ['star', 'star blade · leaf blade, star guard']];
+  const ids = Object.keys(typeof PBW_MODELS !== 'undefined' ? PBW_MODELS : {});
+  (S.files || []).forEach(f => { const m = /(^|\/)weapons3d\/([^\/]+)\.glb$/i.exec(f.webkitRelativePath || ''); if (m && ids.indexOf(m[2]) < 0) ids.push(m[2]); });
+  (S.weaponIds || []).forEach(id => { if (ids.indexOf(id) < 0) ids.push(id); });
+  const cur = String((v && v.fx3d && v.fx3d.bs_shape) || ''); if (/^mesh:/.test(cur) && ids.indexOf(cur.slice(5)) < 0) ids.push(cur.slice(5));
+  ids.forEach(id => { const m = typeof pbwModel === 'function' ? pbwModel(id) : {name: id, kind: ''}; o.push(['mesh:' + id, 'Weapon · ' + (m.name || id) + (m.kind ? ' (' + m.kind + ')' : '')]); });
+  return o;
+}
 // ground cleave (cleave3d.js, Daniel 2026-12-06): any effect can be one; its 2D copy is then hidden
 const cvV0 = v => v.fx3d.render !== 'card', cvV = v => cvV0(v) && !!v.fx3d.cv_style && v.fx3d.cv_style !== 'off', cvS = (...k) => v => cvV(v) && k.indexOf(v.fx3d.cv_style) >= 0;
 const ebV0 = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade' && v.fx3d.render !== 'card', ebV = v => ebV0(v) && !!v.fx3d.eb_swarm;   // ethereal blade swarm (eblade3d.js)
@@ -1078,7 +1093,10 @@ const TOON = [
   {l: 'Opacity (%)', p: 'fx3d.toon_alpha_pct', t: 'rng', min: 5, max: 100, show: is3dV},
   {l: 'Sides', p: 'fx3d.toon_sides', t: 'rng', min: 3, max: 32, show: is3dV, h: 'Facets round tubes / spheres (low = chunky, faceted)'},
   {l: '3D blade + trail', t: 'h', show: bl3V},
-  {l: '3D blade', p: 'fx3d.bs_shape', t: 'sel', show: bl3V, o: [['lance', 'lance · long slim, crescent guard'], ['katana', 'katana · faceted crystal, curved'], ['great', 'greatsword · huge and broad'], ['feather', 'feather · curved sabre, no guard'], ['star', 'star blade · leaf blade, star guard']], h: 'Its length is the 2D blade\'s (radius x stretch)'},
+  {l: '3D blade', p: 'fx3d.bs_shape', t: 'sel', show: bl3V, o: bsShapeOpts, h: 'Its length is the 2D blade\'s (radius x stretch). Weapon · = a modelled weapon from characters/weapons3d (its grip -> tip at that length)'},
+  {l: 'Weapon tint (%)', p: 'fx3d.bs_mesh_tint_pct', t: 'rng', min: 0, max: 100, show: bsMeshV, h: 'How far the model\'s own colours go toward the effect colour (0 = its own)'},
+  {l: 'Weapon spin (turns/s)', p: 'fx3d.bs_mesh_spin', t: 'rng', min: -8, max: 8, step: 0.1, show: bsMeshV, h: 'End over end about its middle, in the aim plane (a thrown axe or shield). 0 = flies point first; minus = the other way round'},
+  {l: 'Weapon roll (deg)', p: 'fx3d.bs_mesh_roll_deg', t: 'rng', min: -180, max: 180, show: bsMeshV, h: 'Turns it about its own length: which way the edge / head / shield face points'},
   {l: 'Blade thickness (%)', p: 'fx3d.blade_thick_pct', t: 'rng', min: 5, max: 200, show: bl3V, h: '35 = the shape as made'},
   {l: 'Bow out of the plane (m)', p: 'fx3d.bs_bow_m', t: 'rng', min: -8, max: 8, step: 0.1, show: bl3V, h: 'Its flight curves sideways out of the aim plane in 3D: none at launch and at the target, most halfway (a seeded side and 35-100 % of it per blade). 0 = stays in the plane. It hits where it is drawn'},
   {l: 'Trail', p: 'fx3d.bs_slash', t: 'chk', s: true, show: bl3V, h: 'A ribbon trail behind the blade while it flies'},

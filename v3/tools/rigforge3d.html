@@ -348,8 +348,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <label class="check"><input type="checkbox" id="wpCustom"> Build it here (off = the body's own plain blade)</label>
       <div class="row"><label for="wpShape">Shape</label><select id="wpShape" class="grow"><option value="sword">Sword</option><option value="katana">Katana (curved, single edge)</option><option value="dagger">Dagger</option><option value="greatsword">Greatsword</option><option value="rapier">Rapier</option><option value="cleaver">Cleaver</option><option value="pistol">Pistol (len = barrel, width = slide height, handle = grip, curve = grip rake)</option><option value="mesh">Modelled (characters/weapons3d: len = grip to tip, 0 = as modelled)</option></select></div>
       <div class="row" id="wpMeshRow" hidden><label for="wpMesh">Model</label><select id="wpMesh" class="grow"></select></div>
+      <p class="note" id="wpNote" hidden></p>
+      <div class="row" id="wpTintRow" hidden><label for="wpTint">Tint colour</label><input type="color" id="wpTint" value="#ffffff"></div>
       <div id="wpSliders"></div>
-      <div class="row"><button id="wpCopy">Copy from the other hand</button><button id="wpReset">Reset to the shape</button></div>
+      <div class="row"><button id="wpCopy">Copy from the other hand</button><button id="wpReset">Reset to the shape / model</button></div>
     </section>
 
     <section aria-labelledby="h-ref">
@@ -4969,17 +4971,29 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!e) return Promise.resolve(null);
     return (e.file ? Promise.resolve(e.file) : e.handle.getFile()).then(function (f) { return f.arrayBuffer(); });
   };
+  /* the Model list: every weapons3d/*.glb in the picked folder, grouped by kind with its catalogue name
+     (weapons3d.js PBW_MODELS; a file not in the catalogue is listed under Other by its file name) */
+  function wpMeshIds() { return (CH.weapons || []).map(function (c) { return c.rel.split("/").pop().replace(/\.glb$/i, ""); }); }
   function wpMeshList() {
-    var sel = $("wpMesh"), ids = (CH.weapons || []).map(function (c) { return c.rel.split("/").pop().replace(/\.glb$/i, ""); });
+    var sel = $("wpMesh"), ids = wpMeshIds();
     var c = S.data && S.data.weapons ? S.data.weapons[WP.side] : null, cur = c && c.mesh;
     if (cur && ids.indexOf(cur) < 0) ids.push(cur);
-    sel.innerHTML = ids.length ? ids.map(function (id) { return '<option value="' + esc(id) + '">' + esc(id) + "</option>"; }).join("")
-      : '<option value="">(pick the characters folder: weapons3d/)</option>';
+    var cat = Object.keys(PBW_MODELS), rank = function (id) { var i = cat.indexOf(id); return i < 0 ? cat.length : i; };
+    ids.sort(function (a, b) { return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0); });   /* catalogue order, then by name */
+    var kinds = {}, order = [];
+    ids.forEach(function (id) { var k = pbwModel(id).kind; if (!kinds[k]) { kinds[k] = []; order.push(k); } kinds[k].push(id); });
+    sel.innerHTML = ids.length ? order.map(function (k) {
+      return '<optgroup label="' + esc(k) + '">' + kinds[k].map(function (id) { var m = pbwModel(id);
+        return '<option value="' + esc(id) + '">' + esc(m.name || id) + (m.hands === "two" ? " · two-handed" : m.hands === "off" ? " · off-hand" : "") + "</option>"; }).join("") + "</optgroup>";
+    }).join("") : '<option value="">(pick the characters folder: weapons3d/)</option>';
     if (cur) sel.value = cur;
   }
   var WP_SLIDERS = [["len", "Length", 0.15, 2.2, 0.01, "m"], ["w", "Width", 0.008, 0.3, 0.002, "m"], ["thick", "Thickness", 0.004, 0.05, 0.001, "m"],
     ["curve", "Curve", -0.2, 0.2, 0.005, ""], ["tip", "Point", 0, 0.6, 0.01, ""], ["guard", "Guard", 0, 0.5, 0.01, "m"],
-    ["handle", "Handle", 0, 0.6, 0.01, "m"], ["grip", "Grip", -0.5, 0.5, 0.005, "m"], ["roll", "Roll", -180, 180, 1, "°"]];
+    ["handle", "Handle", 0, 0.6, 0.01, "m"], ["grip", "Grip", -0.5, 0.5, 0.005, "m"], ["roll", "Roll", -180, 180, 1, "°"],
+    /* modelled weapons only (weapons3d.js PBW_MESH_KEYS): each model starts from its own values (PBW_MODELS) */
+    ["bulk", "Bulk", 0.3, 3, 0.01, "×"], ["side", "Side", -0.4, 0.4, 0.005, "m"], ["tilt", "Tilt", -180, 180, 1, "°"], ["tint_pct", "Tint", 0, 100, 1, "%"]];
+  var WP_MESH_ONLY = ["bulk", "side", "tilt", "tint_pct"], WP_MESH_USE = ["len", "grip", "roll"].concat(WP_MESH_ONLY);
   function wpMats() {
     if (WP.mats) return WP.mats;
     var ink = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide});
@@ -5006,12 +5020,17 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (custom) $("wpShape").value = c.shape;
     var isMesh = custom && c.shape === "mesh";
     $("wpMeshRow").hidden = !isMesh; if (isMesh) wpMeshList();
+    var mm = isMesh ? pbwModel(c.mesh) : null;
+    $("wpNote").hidden = !(mm && mm.note); if (mm) $("wpNote").textContent = mm.note + (mm.hand && mm.hand !== WP.side ? " Meant for the " + (mm.hand === "L" ? "left" : "right") + " hand." : "");
+    $("wpTintRow").hidden = !isMesh; if (isMesh) $("wpTint").value = full.tint;
     var box = $("wpSliders");
     if (!box.children.length) box.innerHTML = WP_SLIDERS.map(function (d) {
       return '<div class="row"><label for="wp_' + d[0] + '">' + d[1] + '</label><input id="wp_' + d[0] + '" type="range" min="' + d[2] + '" max="' + d[3] + '" step="' + d[4] + '"><output id="wp_' + d[0] + 'Out"></output></div>';
     }).join("");
     WP_SLIDERS.forEach(function (d) {
-      var el = $("wp_" + d[0]); el.disabled = !custom || (isMesh && ["len", "grip", "roll"].indexOf(d[0]) < 0);   /* a model: length / grip / roll only */
+      var el = $("wp_" + d[0]), meshOnly = WP_MESH_ONLY.indexOf(d[0]) >= 0;
+      el.parentNode.hidden = meshOnly && !isMesh;                                  /* bulk / side / tilt / tint: models only */
+      el.disabled = !custom || (isMesh && WP_MESH_USE.indexOf(d[0]) < 0);         /* a model: length / grip / roll + its own settings */
       var v = full ? (d[0] === "grip" ? full.grip : d[0] === "roll" ? full.roll : full[d[0]]) : 0;
       if (!WP.dragging) el.value = v;
       $("wp_" + d[0] + "Out").textContent = custom ? (+v).toFixed(d[4] < 0.01 ? 3 : (d[4] < 1 ? 2 : 0)) + (d[5] ? " " + d[5] : "") : "–";
@@ -5031,10 +5050,16 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var on = this.checked;
     wpSet(function (W) { var c = W[WP.side], was = c == null ? true : pbwOn(c); W[WP.side] = on ? {on: was, shape: "sword"} : was; });
   };
-  $("wpShape").onchange = function () { var sh = this.value; wpSet(function (W) { var c = W[WP.side]; W[WP.side] = {on: pbwOn(c), shape: sh, grip: c.grip || 0, roll: c.roll || 0};
-    if (sh === "mesh") W[WP.side].mesh = c.mesh || ((CH.weapons || [])[0] ? CH.weapons[0].rel.split("/").pop().replace(/\.glb$/i, "") : ""); }); };
-  $("wpMesh").onchange = function () { var id = this.value; if (!id) return; wpSet(function (W) { var c = W[WP.side]; if (pbwCustom(c) && c.shape === "mesh") c.mesh = id; }); };
-  $("wpReset").onclick = function () { wpSet(function (W) { var c = W[WP.side]; W[WP.side] = {on: pbwOn(c), shape: c.shape}; if (c.mesh) W[WP.side].mesh = c.mesh; }); };
+  $("wpShape").onchange = function () { var sh = this.value; wpSet(function (W) { var c = W[WP.side];
+    if (sh === "mesh") { var id = c.mesh || wpMeshIds()[0] || ""; W[WP.side] = id ? pbwModelCfg(id, pbwOn(c)) : {on: pbwOn(c), shape: "mesh", mesh: ""}; return; }
+    W[WP.side] = {on: pbwOn(c), shape: sh, grip: c.grip || 0, roll: c.roll || 0}; }); };
+  /* picking a model starts it from ITS OWN settings (weapons3d.js PBW_MODELS: grip, roll, side ...) */
+  $("wpMesh").onchange = function () { var id = this.value; if (!id) return; wpSet(function (W) { var c = W[WP.side]; if (pbwCustom(c) && c.shape === "mesh") W[WP.side] = pbwModelCfg(id, pbwOn(c)); }); };
+  $("wpTint").oninput = function () { var v = this.value; if (!WP.dragging) { pushUndo(); WP.dragging = true; }
+    var cc = wpCfg(); if (!pbwCustom(cc) || cc.shape !== "mesh") return; cc.tint = v; if (!(+cc.tint_pct > 0)) cc.tint_pct = 50; wpApply(); wpSync(); markDirty(); };
+  $("wpTint").onchange = function () { WP.dragging = false; };
+  $("wpReset").onclick = function () { wpSet(function (W) { var c = W[WP.side];
+    W[WP.side] = c.shape === "mesh" && c.mesh ? pbwModelCfg(c.mesh, pbwOn(c)) : {on: pbwOn(c), shape: c.shape}; }); };
   $("wpCopy").onclick = function () { wpSet(function (W) { var o = W[WP.side === "R" ? "L" : "R"]; W[WP.side] = o == null ? true : JSON.parse(JSON.stringify(o)); }); };
 
   /* ---------------------------------------------------------------- collapsible menu (Daniel 2026-11-22) */
