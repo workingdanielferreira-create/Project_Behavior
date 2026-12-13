@@ -249,11 +249,13 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <button id="pickClear" hidden title="Drop the picked frames (Esc)">Clear picks</button>
       </div>
       <div class="tl-row" style="flex-wrap:wrap">
-        <span class="readout" title="In-betweens = the frames the tweening fills in between key poses. Deleting them makes the action shorter by the same ms a frame, so the movement plays at the same speed. Key poses are never deleted.">Delete tween frames</span>
+        <span class="readout" title="In-betweens = the frames the tweening fills in between key poses. Deleting them makes the action shorter by the same ms a frame, so the movement plays at the same speed (key poses are kept). Delete key poses = the keys go, the frames stay as in-betweens. Shift+click two frames in the strip to fill the range.">Delete frames / key poses</span>
         <label for="twDelFrom" class="readout">f</label><input type="number" id="twDelFrom" min="0" step="1" value="0" style="width:60px" aria-label="Delete tween frames from frame">
         <label for="twDelTo" class="readout">to f</label><input type="number" id="twDelTo" min="0" step="1" value="0" style="width:60px" aria-label="Delete tween frames to frame">
         <button id="twDelRange" class="danger" disabled title="Delete every in-between from f(From) to f(To); key poses in the range are kept. One undo step.">Delete range</button>
         <button id="twDelPick" class="danger" disabled title="Delete the picked in-betweens (Ctrl+click frames in the strip; Shift+click picks every frame from the last clicked one to this one). Picked key poses are kept. One undo step.">Delete picked</button>
+        <button id="kpDelRange" class="danger" disabled title="Delete every key pose from f(From) to f(To) (all pivots); the frames stay as in-betweens. One undo step.">Delete key poses in range</button>
+        <button id="kpDelPick" class="danger" disabled title="Delete the key poses on the picked frames (all pivots; Delete / Shift+Delete do the same while frames are picked). One undo step.">Delete picked key poses</button>
         <span class="readout" id="twDelOut"></span>
       </div>
       <div class="strip" id="strip" aria-label="Every frame: key poses and the in-betweens the tweening fills in"></div>
@@ -511,6 +513,15 @@ details.adv[open] > summary { margin-bottom: 6px; }
                 LeftLeg: {up: "LeftUpLeg", end: "LeftFoot", kind: "knee"}, RightLeg: {up: "RightUpLeg", end: "RightFoot", kind: "knee"}};
   var HINGE_DEF = {on: true, elbow: [0, 160], knee: [0, 160], inv: {}, collar: 30};
   function movable(n) { return n === "Hips" || WEAPONS.indexOf(n) >= 0; }
+  /* end markers (…_End, WeaponTip_*, finger tips …4) are not pivots: never shown, never keyed (Daniel 2026-12-13:
+     frame-by-frame library moves keyed them on every frame, and those hidden keys blocked deleting in-betweens) */
+  function isPivot(n) { return !/_End$/.test(n) && !/^WeaponTip_/.test(n) && !/Hand(Thumb|Index|Middle|Ring|Pinky)4$/.test(n); }
+  function dropMarkerKeys(clip) {                           /* remove keys on end markers; returns how many frames lost keys */
+    var ed = S.data.edits[clip]; if (!ed) return 0;
+    var gone = 0; Object.keys(ed).forEach(function (n) { if (!isPivot(n)) { gone += (ed[n].rot || []).length + (ed[n].pos || []).length; delete ed[n]; } });
+    if (!Object.keys(ed).length) delete S.data.edits[clip];
+    return gone;
+  }
 
   /* ---------------------------------------------------------------- three.js scene */
   var canvas = $("view"), over = $("over"), octx = over.getContext("2d");
@@ -721,6 +732,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
     c.tracks.forEach(function (tr) {
       var dot = tr.name.lastIndexOf("."), bn = tr.name.slice(0, dot), prop = tr.name.slice(dot + 1), b = S.bones[bn];
       if (!b || (prop !== "quaternion" && prop !== "position")) { tracks.push(tr.clone()); return; }
+      if (!isPivot(bn)) {                                     /* end marker: still at rest, no keys */
+        tracks.push(prop === "quaternion" ? constTrack(THREE.QuaternionKeyframeTrack, tr.name, times, b.userData.restQ.toArray())
+                                          : constTrack(THREE.VectorKeyframeTrack, tr.name, times, b.userData.restP.toArray()));
+        return;
+      }
       var T = tr.times, V = tr.values, into = (inf.b && inf.b[tr.name]) || (inf.e && inf.e.length === T.length ? inf.e : null);
       var list = [], at = {}, rq = b.userData.restQ, rp = b.userData.restP, r0 = rq.clone().invert();
       for (var k = 0; k < T.length; k++) {
@@ -872,9 +888,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       o.position.copy(st[1]); o.quaternion.copy(o.userData.restQ);
       S.bones[x.id] = o;
     }
-    S.pivots = Object.keys(S.bones).filter(function (n) {
-      return !/_End$/.test(n) && !/^WeaponTip_/.test(n) && !/Hand(Thumb|Index|Middle|Ring|Pinky)4$/.test(n);
-    });
+    S.pivots = Object.keys(S.bones).filter(isPivot);
     if (keepSel && !S.bones[keepSel] && S.selKind !== "anchor") { S.sel = null; S.selKind = null; }
     if (S.selKind === "anchor" && !S.data.anchors[S.sel]) { S.sel = null; S.selKind = null; }
   }
@@ -1145,6 +1159,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     });
     initAnchors();
     syncStructure();
+    var markerKeys = 0; Object.keys(S.data.edits).forEach(function (n) { markerKeys += dropMarkerKeys(n); });   /* old files: hidden end-marker keys */
     S.order.forEach(function (n) { S.clips[n] = applyEdits(S.baseClips[n], n, 1); S.clips[n].name = n; });
     $("clip").innerHTML = S.order.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + " · " + frameCount(S.baseClips[n]) + "f</option>"; }).join("");
     loadCharFiles(name); refLoadAll(name); if (typeof libBuild === "function") libBuild();
@@ -1159,7 +1174,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     setClip(S.order.indexOf("idle") >= 0 ? "idle" : S.order[0], 0);
     buildCard();
     charSelSync(handle, name);
-    status("Opened " + name + (ext ? " (with saved edits)" : ""));
+    status("Opened " + name + (ext ? " (with saved edits)" : "") + (markerKeys ? " · dropped " + markerKeys + " hidden end-marker keys (fingertips / toe and head ends / weapon tips): Save to keep it clean" : ""));
   }
   function initAnchors() {
     var A = S.data.anchors;
@@ -2249,11 +2264,29 @@ details.adv[open] > summary { margin-bottom: 6px; }
     });
     tidy(S.clip);
   }
+  /* Delete / Shift+Delete: on the ✓ picked frames when there are picks (mass delete, Daniel 2026-12-13), else this frame */
   function delKey(all) {
-    var names = (all || S.allRow || !keyable()) ? framesOnFrame(S.frame) : (hasKey(S.clip, S.sel, S.frame) ? [S.sel] : []);
-    if (!names.length) { status("No key on f" + S.frame + (all || S.allRow || !keyable() ? "." : " for " + label(S.sel) + "."), true); return; }
+    var whole = all || S.allRow || !keyable(), p = picks();
+    if (p.length) { deleteKeyPoses(p, whole ? null : S.sel); return; }
+    var names = whole ? framesOnFrame(S.frame) : (hasKey(S.clip, S.sel, S.frame) ? [S.sel] : []);
+    if (!names.length) { status("No key on f" + S.frame + (whole ? "." : " for " + label(S.sel) + "."), true); return; }
     pushUndo(); deleteKeys(names, S.frame);
     afterKeys("Deleted " + (names.length === 1 ? label(names[0]) + "'s key" : names.length + " keys") + " on f" + S.frame + ".");
+  }
+  /* delete the keys on many frames at once (one undo step); bone = only that pivot's keys, else every pivot's.
+     The frames stay: they become in-betweens (Delete tween frames removes those) */
+  function keyPosesIn(list, bone) {
+    var on = {}, seen = {}; (bone ? framesOf(bone) : poseFrames()).forEach(function (f) { on[f] = 1; });
+    return list.filter(function (f) { if (!on[f] || seen[f]) return false; seen[f] = 1; return true; }).sort(function (a, b) { return a - b; });
+  }
+  function deleteKeyPoses(list, bone) {
+    var fr = keyPosesIn(list, bone);
+    if (!fr.length) { status("No key poses " + (bone ? "of " + label(bone) + " " : "") + "on those frames.", true); return; }
+    pushUndo();
+    fr.forEach(function (f) { deleteKeys(bone ? [bone] : framesOnFrame(f), f); });
+    clearPicks();
+    afterKeys("Deleted " + (bone ? label(bone) + "'s keys" : "the key poses") + " on " + fr.length + " frame" + (fr.length === 1 ? "" : "s") +
+      " (f" + fr[0] + (fr.length > 1 ? "-f" + fr[fr.length - 1] : "") + "); they are in-betweens now.");
   }
   /* move (or copy) the keys of these pivots from frame `from` to `to`; a key already on `to` is replaced */
   function moveKeys(names, from, to, copy) {
@@ -3153,6 +3186,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       if (SPREAD.pick.clip !== S.clip) SPREAD.pick = {clip: S.clip, f: {}};
       var a = Math.min(FILM.anchor, f), b = Math.max(FILM.anchor, f);
       for (var x = a; x <= b; x++) SPREAD.pick.f[x] = 1;
+      $("twDelFrom").value = a; $("twDelTo").value = b;          /* the range boxes follow a Shift+click range */
       spreadUi(); markFilm(); return;
     }
     FILM.anchor = f; FILM.anchorClip = S.clip;
@@ -3462,7 +3496,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
      next key pose; changing that re-spaces the other gaps so the action keeps its length. */
   function clipKeyFrames(n) {                              /* every frame any pivot of clip n is keyed on */
     var ed = S.data.edits[n] || {}, s2 = {};
-    Object.keys(ed).forEach(function (b) { (ed[b].rot || []).concat(ed[b].pos || []).forEach(function (k) { s2[k.f] = 1; }); });
+    Object.keys(ed).forEach(function (b) { if (!isPivot(b)) return; (ed[b].rot || []).concat(ed[b].pos || []).forEach(function (k) { s2[k.f] = 1; }); });
     return Object.keys(s2).map(Number).sort(function (a, c) { return a - c; });
   }
   /* move every key of clip n: m = {old frame: new frame}; a key's hold scales with its own gap (hk {old frame: x}, else k) */
@@ -4000,8 +4034,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
     $("twDelFrom").max = $("twDelTo").max = n;
     var r = key ? tweenFramesIn(twDelRangeList()).length : 0, p = key ? tweenFramesIn(picks()).length : 0;
     $("twDelRange").disabled = !r; $("twDelPick").disabled = !p;
-    $("twDelOut").textContent = !S.clip ? "" : !key ? "Only key-pose actions have tween frames." :
-      r + " in the range" + (p ? ", " + p + " picked" : "") + " (" + n + " frames, " + gameMs(S.clip) + " ms)";
+    var kr = S.clip && S.clips[S.clip] ? keyPosesIn(twDelRangeList()).length : 0, kp = S.clip && S.clips[S.clip] ? keyPosesIn(picks()).length : 0;
+    $("kpDelRange").disabled = !kr; $("kpDelPick").disabled = !kp;
+    $("twDelOut").textContent = !S.clip ? "" : (!key ? "Only key-pose actions have tween frames. " :
+      r + " in-between" + (r === 1 ? "" : "s") + " in the range" + (p ? ", " + p + " picked" : "") + " (" + n + " frames, " + gameMs(S.clip) + " ms). ") +
+      kr + " key pose" + (kr === 1 ? "" : "s") + " in the range" + (kp ? ", " + kp + " picked" : "") + ".";
   }
   $("twDelFrom").oninput = $("twDelTo").oninput = twDelSync;
   function deleteTweens(list) {
@@ -4032,6 +4069,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
   $("twDelRange").onclick = function () { deleteTweens(twDelRangeList()); };
   $("twDelPick").onclick = function () { deleteTweens(picks()); };
+  $("kpDelRange").onclick = function () { deleteKeyPoses(twDelRangeList(), null); };
+  $("kpDelPick").onclick = function () { deleteKeyPoses(picks(), null); };
   /* FX / action-setting frame numbers of action n after deleting frames del (sorted, out of N): later ones move
      earlier, a deleted one lands on the next kept frame; -1 and non-numbers stay (same keys as rescaleFxFrames) */
   function cutFxFrames(n, del, N) {
@@ -4434,7 +4473,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!$("libKeepLen").checked) { N = Math.max(2, Math.round(mv.ms / 1000 * FPS)); S.data.len[S.clip] = N; meta().timing[S.clip] = mv.ms; meta().frames[S.clip] = N; rebake(S.clip, false); }
     var ed = {};
     Object.keys(mv.keys).forEach(function (bn) {
-      if (!S.bones[bn]) return;                                 /* every bone, fingers included (a grip must stay closed) */
+      if (!S.bones[bn] || !isPivot(bn)) return;                 /* every pivot, fingers included (a grip must stay closed); end markers never */
       var o = {}, src = mv.keys[bn];
       ["rot", "pos"].forEach(function (kind) {
         var at = {};
@@ -4525,7 +4564,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     blocks.forEach(function (bk, i) {
       var A = list[i].a, L = bk.len, seam = i < blocks.length - 1;
       Object.keys(bk.keys).forEach(function (bn) {
-        if (!S.bones[bn]) return;
+        if (!S.bones[bn] || !isPivot(bn)) return;
         ["rot", "pos"].forEach(function (kind) {
           var src = bk.keys[bn][kind]; if (!src || !src.length) return;
           var at2 = {}, last = -1;

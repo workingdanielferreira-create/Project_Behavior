@@ -263,7 +263,12 @@ body turns on the hips so its facing (up x (left hip - right hip)) matches the b
 Shift+click picks every frame from the last clicked one, including frames the strip doesn't show); key poses are never
 deleted. Later key poses move earlier, each key's hold shrinks with its gap, chained move blocks follow, Length drops by
 the same ms a frame (movement speed kept). On Save the FX file's frame numbers of that action move earlier the same way
-(`meta().cuts` [{N, del}], replayed in `saveCharFiles` via `cutFxFrames`, so Undo covers it).
+(`meta().cuts` [{N, del}], replayed in `saveCharFiles` via `cutFxFrames`, so Undo covers it). Same row (Daniel 2026-12-13): **Delete key poses
+in range** / **Delete picked key poses** remove every pivot's keys on those frames in one undo step (the frames stay, as
+in-betweens); Delete / Shift+Delete do the same on the ✓ picked frames when there are picks; a Shift+click range fills
+From / To. End markers (`…_End`, `WeaponTip_*`, finger tips `…4`) are never keyed (`isPivot`): frame-by-frame library
+moves used to key them on every frame, and those keys were hidden (no pivot row) yet counted as key frames, so the
+in-betweens there could not be deleted. They are dropped on open (`keyClipIn`, `dropMarkerKeys`) and on Save.
 
 **Part 2: reference images.** Panel "Reference images": an image per key pose (load / paste / Ctrl+V; shown from that
 key pose until the next one with an image; Image → all key poses), or **Follow the character's 2D drawings**: its own
