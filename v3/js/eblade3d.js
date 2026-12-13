@@ -856,7 +856,10 @@ function CardBlade(o) {
         const mt = bendMat(new THREE.MeshToonMaterial({map: src.map || null, color: src.map ? 0xffffff : (src.color || 0xcccccc), gradientMap: meshGrad()}), false);
         mt.userData.base = mt.color.clone(); this.mMats.push(mt); x.material = mt; x.frustumCulled = false; x.renderOrder = 4;
         const ink = new THREE.Mesh(x.geometry, this.mInk); ink.renderOrder = 3; ink.frustumCulled = false; x.add(ink); });
-      this.mg.add(cp); this.mTop = Math.max(0.05, M.len); });
+      /* guns / crossbow (PBW_MODELS ax 'x'): barrel turned onto the flight line, sized by the barrel's reach */
+      const PM = G.PBW_MODELS || (typeof PBW_MODELS !== 'undefined' ? PBW_MODELS : {}), alongX = (PM[this.mid] || {}).ax === 'x' && M.max;
+      if (alongX) cp.rotation.z = Math.PI / 2;
+      this.mg.add(cp); this.mTop = Math.max(0.05, alongX ? M.max[0] : M.len); });
   }
   this.col = new THREE.Color(o.rgb[0] / 255, o.rgb[1] / 255, o.rgb[2] / 255);
   this.mat = celMat(false, false, 1); this.inkM = celMat(true, false, 1);
@@ -1033,8 +1036,16 @@ const WEAPON_THROWS = [
   ['kk_sword', 0.93, 0, '#cfe6ff', 15, 6, 3, 600], ['kk_greatsword', 1.34, 0, '#ffd27a', 11, 12, 7, 900], ['ph_katana', 0.88, 0, '#e8f0ff', 18, 7, 3, 600],
   ['kk_dagger', 0.43, 0, '#b8ffd9', 22, 3, 1, 400], ['kk_axe', 0.73, 2.6, '#ff9a5a', 13, 8, 5, 700], ['kk_great_axe', 1.06, 1.8, '#ff6a3a', 10, 13, 8, 900],
   ['ph_mace', 0.67, 2.2, '#ffcf8a', 12, 9, 6, 0], ['ph_war_hammer', 0.73, 2.0, '#9fd0ff', 12, 10, 7, 0], ['kk_staff', 1.0, 1.4, '#9dff7a', 13, 6, 4, 0],
-  ['kk_wand', 0.39, 3.0, '#d69bff', 18, 3, 1, 0], ['kk_crossbow', 0.16, 0.8, '#ffe58a', 12, 4, 2, 0], ['kk_shield', 0.31, 3.2, '#8fc4ff', 14, 6, 6, 0],
-  ['kk_shield_spiked', 0.34, 3.2, '#ff8f8f', 14, 8, 6, 0]];
+  ['kk_wand', 0.39, 3.0, '#d69bff', 18, 3, 1, 0], ['kk_crossbow', 0.66, 0.8, '#ffe58a', 12, 4, 2, 0], ['kk_shield', 0.31, 3.2, '#8fc4ff', 14, 6, 6, 0],
+  ['kk_shield_spiked', 0.34, 3.2, '#ff8f8f', 14, 8, 6, 0],
+  /* second round (Daniel 2026-12-13): polearms, more swords / axes / hammers, bow, guns */
+  ['q_claymore', 1.34, 0, '#ffe0a0', 11, 12, 7, 900], ['oga_double_sword', 0.98, 0, '#d8e6ff', 15, 8, 4, 600],
+  ['oga_double_blade', 1.19, 2.4, '#ff7ad9', 14, 11, 5, 0], ['q_spear', 1.51, 0, '#c8ff9a', 20, 10, 6, 900],
+  ['gen_lance', 2.42, 0, '#ffd86a', 17, 14, 10, 0], ['q_scythe', 0.95, 2.0, '#b48cff', 12, 11, 6, 0],
+  ['q_double_axe', 1.05, 2.2, '#ff7a4a', 11, 13, 8, 900], ['q_double_hammer', 0.87, 1.8, '#9ab8ff', 10, 14, 10, 0],
+  ['q_bow', 0.6, 2.8, '#d6ffb0', 15, 4, 2, 0], ['q_sniper', 0.89, 1.2, '#cfd6e0', 12, 6, 4, 0],
+  ['q_shotgun', 0.73, 1.4, '#e0c49a', 12, 6, 4, 0], ['q_rifle', 0.85, 1.4, '#b0c0b0', 12, 6, 4, 0],
+  ['q_smg', 0.49, 2.0, '#a0a8c0', 14, 5, 3, 0], ['q_revolver', 0.27, 2.6, '#e0d0a0', 16, 4, 2, 0]];
 const WEAPON_PRESETS = WEAPON_THROWS.map(([id, reach, spin, col, spd, dmg, kb, lodge]) => {
   const M = (G.PBW_MODELS && G.PBW_MODELS[id]) || (typeof PBW_MODELS !== 'undefined' && PBW_MODELS[id]) || {name: id};
   const nm = String(M.name || id).replace(/ \((low-poly|detailed)\)$/, '');

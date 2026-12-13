@@ -476,6 +476,21 @@ middle, signed), `bs_mesh_roll_deg` (about its length). The 3D blade list holds 
 **Weapons (models)** = one throw per weapon (`EBLADE3D.WEAPON_PRESETS`: blades point first, axes / blunt / staves /
 shields spinning). Hits stay the 2D sprite's. Hop blades (`hop`) with a mesh shape still draw the lance.
 
+**More weapons + part settings (Daniel 2026-12-13, round 2).** 14 more in `characters/weapons3d/`: Quaternius CC0
+(OpenGameArt) `q_claymore`, `q_spear`, `q_scythe`, `q_double_axe`, `q_double_hammer`, `q_bow`, `q_sniper`,
+`q_shotgun`, `q_rifle`, `q_smg`, `q_revolver`; `oga_double_sword` (OpenGameArt, CC0), `oga_double_blade` (two of it
+joined hilt to hilt) and `gen_lance` (built by the import script). New kinds Polearms and Guns (guns / crossbow: `ax`
+`x`, the barrel out the edge side like the pistol). **Length now stretches a model** along its length axis to that
+many metres (0 = as modelled; the fist stays put); **size** scales it evenly. Every model has its OWN part settings
+(`PBW_MODELS[id].parts`, stored as `cfg.parts = {key: multiplier}`): e.g. sword handle / blade length, blade width /
+thickness, guard size; axe haft length / thickness, head height / reach / thickness; spear shaft / head; gun stock /
+body / barrel length + barrel thickness; bow grip / limb length, depth; shield diameter / height / width / thickness /
+spikes. A part is a range along the axis: `len` parts stretch that stretch (everything past it moves out from the fist),
+`wid` parts widen it with soft edges (`pbwPlan` / `pbwDeformGeo` deform a copy of the geometry, normals corrected).
+Rig Forge 3D lists a model's part sliders under its settings and hides the built shapes' width / curve / point rows;
+with a Length set, a part change keeps the stretch. FX throws (`WEAPON_PRESETS`) cover every model; guns fly barrel
+first. FX blades use the model as modelled (no part settings there).
+
 **Key poses (Daniel 2026-11-22).** A clip with `pb_keys` opens as its key poses: they become the tool's own keys on
 every bone over a still rest pose, so posing a key pose IS editing the clip and the frames up to the neighbouring key
 poses follow (tweening). Posing between key poses adds a key there. Timeline (the original Rig Forge's frame cards):
