@@ -792,7 +792,8 @@ const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min
    slows or stops. The crescent is measured along the tip's path instead of by time: it shows the last len_min_m (slow)
    .. len_max_m (fast) metres of the swing, and the whole crescent's width is w_min_m .. w_max_m, both by the CURRENT tip
    speed between spd_min and spd_max (smooth, eased tick to tick). A blade at rest keeps its last len_min_m of arc at the
-   slow width. Lasts (trail_ms) is then only how fast it fades out once the frames end. Off = the timed trail as before. */
+   slow width. Lasts (trail_ms) still sets how long the slash hangs (the speed-sized length is only its least arc), and how
+   fast it fades out once the frames end. Off = the timed trail as before. */
 /* Ground carving (Daniel 2026-12-07: "when a character's sword slashes through the ground, it will leave the actual slash
    through the ground as a carving"; lines = "based on how many weapon swing slash fx it has active"): every stroke (the
    original and each copy, so one carving per active slash) whose edge band reaches the ground (within carve_reach_m above
@@ -1044,7 +1045,7 @@ Runner.prototype.swingStep = function (ctx) {
     k.rgb = cc && cc.color ? FXK.hexRgb(cc.color, [255, 255, 255]) : this.swingRgb(kc, k.side);
     // persist: each sample's age is its distance back along the tip's path (synthetic), the crescent's length and width by
     // the current speed; once the frames end it slides out over trail_ms like a timed one
-    const syn = kc.persist ? this.swingSyn(k, kc, cc, trail, now) : null;
+    const syn = kc.persist ? this.swingSyn(k, kc, cc, trail, now, life) : null;
     if (!syn) while (k.s.length && now - k.s[0].t > life) k.s.shift();
     const done = !k.open && !(k.pend && k.pend.length) && (!k.s.length || (k.endT !== undefined && now - k.endT > life));
     if (done) {
@@ -1092,8 +1093,10 @@ Runner.prototype.swingStep = function (ctx) {
   if (this.swBursts && this.swBursts.length) this.swBursts = this.swBursts.filter(b => { const ok = b.step(TK / 1000); if (!ok) b.dispose(); return ok; });
 };
 // persist (swing3d.persist): stroke k's samples as drawn = {q: samples with the crescent's current width, age: synthetic ms}.
-// age = lag_ms + trail_ms x (distance back along the tip's path / the current length), + the time since the frames ended
-Runner.prototype.swingSyn = function (k, kc, cc, trail, now) {
+// age = the YOUNGER of its real age and lag_ms + trail_ms x (distance back along the tip's path / the current length), + the
+// time since the frames ended. So Lasts (trail_ms) still sets how long the slash hangs (Daniel 2026-12-13: "Lasts is not
+// working"), and the speed-sized length only keeps it from ever shrinking below that arc when the blade slows or rests.
+Runner.prototype.swingSyn = function (k, kc, cc, trail, now, life) {
   const n = k.s.length; if (!n) return {q: [], age: []};
   const v = k.v == null ? 0 : k.v, sw = swingW(kc, v), Lv = Math.max(1e-3, kc.len_min_m + (kc.len_max_m - kc.len_min_m) * sw.q);
   const wk = cc ? cc.width_pct / 100 : 1, keepL = Math.max(kc.len_min_m, kc.len_max_m, Lv) * 1.15;
@@ -1103,8 +1106,9 @@ Runner.prototype.swingSyn = function (k, kc, cc, trail, now) {
   tipOf(k.s[n - 1], _swP1);
   for (let i = n - 1; i >= 0; i--) {
     if (i < n - 1) { tipOf(k.s[i], _swP2); arc += _swP2.distanceTo(_swP1); _swP1.copy(_swP2); }
-    if (k.open && arc > keepL && cut < 0) cut = i;
-    age[i] = kc.lag_ms + trail * arc / Lv + shift;
+    const real = now - k.s[i].t;
+    if (k.open && arc > keepL && real > life && cut < 0) cut = i;
+    age[i] = Math.min(real, kc.lag_ms + trail * arc / Lv) + shift;
     q[i] = Object.assign({}, k.s[i], {w: sw.w * wk});
   }
   if (cut > 0) { k.s.splice(0, cut); age.splice(0, cut); q.splice(0, cut); }   // far past the longest crescent: dropped
