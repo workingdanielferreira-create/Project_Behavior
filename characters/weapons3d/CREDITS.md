@@ -43,3 +43,34 @@ attribution is required, it is given here anyway.
   https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (folder
   `addons/kaykit_character_pack_adventures/Assets/gltf`), licence file `LICENSE.txt` in that repository: CC0.
 - Poly Haven models: the 1k glTF downloads; Poly Haven's licence page (https://polyhaven.com/license): every asset is CC0.
+
+## More weapons (Daniel 2026-12-13, second round): q_*.glb, oga_double_sword.glb, oga_double_blade.glb, gen_lance.glb
+
+Converted by `v3/tools/weapons_import.py` (OBJ / FBX read with the `bpy` package, then as above: re-oriented and scaled
+to the V3 weapon frame, merged into one mesh, the flat material colours turned into a small palette texture). The
+guns keep their grip in the fist with the barrel toward +X, like the pistol shape.
+
+| File | Source model | Author | Licence |
+|---|---|---|---|
+| q_scythe.glb | Scythe | Quaternius (LowPoly Medieval Weapons) | CC0 1.0 |
+| q_spear.glb | Spear | Quaternius (LowPoly Medieval Weapons) | CC0 1.0 |
+| q_bow.glb | Bow_Wooden | Quaternius (LowPoly Medieval Weapons) | CC0 1.0 |
+| q_double_hammer.glb | Hammer_Double | Quaternius (LowPoly Medieval Weapons) | CC0 1.0 |
+| q_claymore.glb | Claymore | Quaternius (LowPoly Medieval Weapons) | CC0 1.0 |
+| q_double_axe.glb | Axe_Double | Quaternius (LowPoly Medieval Weapons) | CC0 1.0 |
+| q_sniper.glb | SniperRifle_1 | Quaternius (Low Poly Guns Pack) | CC0 1.0 |
+| q_shotgun.glb | Shotgun_1 | Quaternius (Low Poly Guns Pack) | CC0 1.0 |
+| q_rifle.glb | AssaultRifle_1 | Quaternius (Low Poly Guns Pack) | CC0 1.0 |
+| q_smg.glb | SubmachineGun_1 | Quaternius (Low Poly Guns Pack) | CC0 1.0 |
+| q_revolver.glb | Revolver_1 | Quaternius (Low Poly Guns Pack) | CC0 1.0 |
+| oga_double_sword.glb | Double Sword (DoubleSword.fbx) | inog (OpenGameArt) | CC0 1.0 |
+| oga_double_blade.glb | made here from Double Sword: hilt lengthened 1.8x, two copies joined hilt to hilt | inog (source model) | CC0 1.0 |
+| gen_lance.glb | made here from code (`gen_lance` in the import script): no outside source | Project Behavior | (repo's own) |
+
+- "LowPoly Medieval Weapons" by Quaternius, https://opengameart.org/content/lowpoly-medieval-weapons (download
+  "Medieval Weapons Pack - Sept 2018.zip", OBJ folder), licence on the page: CC0.
+- "Low Poly Guns Pack" by Quaternius, https://opengameart.org/content/low-poly-guns-pack (download
+  "ultimate_gun_pack_by_quaternius.zip", OBJ folder), licence on the page: CC0.
+- "Double Sword" by inog, https://opengameart.org/content/double-sword (download "doublesword.zip"), licence on the
+  page: CC0 ("Credit is appreciated but not required"). The source has no materials: blade / guard / hilt colours were
+  picked here.

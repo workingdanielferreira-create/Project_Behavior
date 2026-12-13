@@ -133,6 +133,12 @@ Zenless Zone Zero showcase on skowt.cc (e.g. Ellen: https://skowt.cc/a/C7sbRpSCm
 - Not confirmed (ask): per-model sizes (KayKit scaled to sword 0.93 m grip -> tip, greatsword 1.34, great axe 1.06 ...),
   which way the axe / hammer heads should face at roll 0, whether a spear / bow should be added (no CC0 one found in the
   two packs).
+- Round 2 (same day, Daniel: "length adjusts the actual length", "variations of length", "each weapon its own
+  configurations", missing weapons): + scythe, spear, lance, double-bladed sword, sniper, shotgun and more (14, Quaternius /
+  OpenGameArt CC0, credits table 2), Length = stretch, Size, per-model `parts` (README "More weapons + part settings").
+  OBJ / FBX read with pip `bpy` (no Blender app needed); Google Drive links of the packs are quota-blocked, the OGA
+  mirrors work. Not confirmed: part ranges were read off width profiles, the double-bladed sword's colours are picked
+  (source has none).
 
 ## Oathkeeper & Oblivion keyblades on Hooded Blades (2026-11-25)
 
