@@ -785,7 +785,14 @@ const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min
   w_min_m: 0.12, w_max_m: 0.85, spd_min: 6, spd_max: 30, color: '', color_l: '', core_pct: 30, alpha_pct: 90, shade_pct: 55, glow: false,
   hits: false, damage: 6, knockback: 6, kb_dir: 'swing', kb_elev_deg: 0, kb_angle_deg: 0, rehit_ms: 0, rehit_stroke: false, hide_orig: false,
   burst: 'none', burst_color: '', burst_size_pct: 100, style: 'band', depth_m: 0, line_pct: 100,
-  carve: true, carve_reach_m: 0.3, carve_w_pct: 100, carve_hot_s: 1.2, carve_fade_s: 6, carve_world: true};
+  carve: true, carve_reach_m: 0.3, carve_w_pct: 100, carve_hot_s: 1.2, carve_fade_s: 6, carve_world: true,
+  persist: false, len_min_m: 0.5, len_max_m: 2.5};
+/* Always on, sized by speed (Daniel 2026-12-13, Thear's ultimate: "constantly active, and adjusts by size based on speed"):
+   persist on = the stroke never ends on a slow blade (min_speed is ignored) and never shrinks to nothing when the blade
+   slows or stops. The crescent is measured along the tip's path instead of by time: it shows the last len_min_m (slow)
+   .. len_max_m (fast) metres of the swing, and the whole crescent's width is w_min_m .. w_max_m, both by the CURRENT tip
+   speed between spd_min and spd_max (smooth, eased tick to tick). A blade at rest keeps its last len_min_m of arc at the
+   slow width. Lasts (trail_ms) is then only how fast it fades out once the frames end. Off = the timed trail as before. */
 /* Ground carving (Daniel 2026-12-07: "when a character's sword slashes through the ground, it will leave the actual slash
    through the ground as a carving"; lines = "based on how many weapon swing slash fx it has active"): every stroke (the
    original and each copy, so one carving per active slash) whose edge band reaches the ground (within carve_reach_m above
@@ -832,7 +839,7 @@ const SWING_COPY_DEFAULTS = {on: true, from: 'fighter', x_m: 0, y_m: 0, z_m: 1, 
    {start_frame, end_frame, + any swing setting (color, color_l, damage, knockback, kb_elev_deg ...)}. When the list is
    not empty the swing is live only inside a phase, with that phase's settings over the action's own; each phase is its
    own hitbox (every enemy can be hit once per phase). */
-const SWING_PHASE_KEYS = ['color', 'color_l', 'damage', 'knockback', 'kb_dir', 'kb_elev_deg', 'kb_angle_deg', 'out_m', 'w_min_m', 'w_max_m', 'trail_ms', 'min_speed', 'alpha_pct', 'core_pct', 'glow', 'hits', 'burst', 'burst_color'];
+const SWING_PHASE_KEYS = ['color', 'color_l', 'damage', 'knockback', 'kb_dir', 'kb_elev_deg', 'kb_angle_deg', 'out_m', 'w_min_m', 'w_max_m', 'trail_ms', 'min_speed', 'len_min_m', 'len_max_m', 'alpha_pct', 'core_pct', 'glow', 'hits', 'burst', 'burst_color'];
 function swingPhase(c, fr) {
   if (!c || !c.phases.length) return c;
   const i = c.phases.findIndex(p => fr >= p.start_frame && (p.end_frame < 0 || fr <= p.end_frame)); if (i < 0) return null;
@@ -860,7 +867,29 @@ function swingTraits(raw) {
   for (const k in raw) if (raw[k] && typeof raw[k] === 'object') out[k] = SX && SX.TRAITS && SX.TRAITS[k] ? SX.traits(k, raw) : Object.assign({}, raw[k]);
   return out;
 }
-const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick = a blink, not a swing
+const SWING_JUMP_M = 1.2;   // the hand moving more than this in one tick RELATIVE TO THE BODY = a snap, not a swing
+const SWING_BLINK_M = 4;    // the body itself moving more than this in one tick = a blink / teleport (a fast leap or fall is not)
+const SWING_REST_M = 0.008; // persist: a sample whose tip moved less than this replaces the last one (a blade at rest piles none up)
+// the swing width at tip speed v (w_min_m .. w_max_m between spd_min .. spd_max, smoothstep)
+function swingW(c, v) {
+  const q = c.spd_max > c.spd_min ? Math.max(0, Math.min(1, (v - c.spd_min) / (c.spd_max - c.spd_min))) : v >= c.spd_max ? 1 : 0;
+  return {q: q * q * (3 - 2 * q), w: Math.max(0, c.w_min_m + (c.w_max_m - c.w_min_m) * q * q * (3 - 2 * q))};
+}
+// add samples qs to stroke k (persist: a tip that has not moved replaces the last sample, so a resting blade keeps its arc)
+function swingPush(k, qs) {
+  let lo = k.s.length;   // returns how many samples at the end are new or changed (the hit test sweeps those)
+  for (const q of qs) {
+    const l = k.s[k.s.length - 1];
+    if (k.c && k.c.persist && l && (l.M ? 1 : 0) === (q.M ? 1 : 0)) {
+      const a = _swP1.copy(l.H).addScaledVector(l.D, l.L), b = _swP2.copy(q.H).addScaledVector(q.D, q.L);
+      if (l.M) { a.sub(l.H).applyMatrix3(l.M).add(l.H2); b.sub(q.H).applyMatrix3(q.M).add(q.H2); }
+      if (a.distanceTo(b) < SWING_REST_M && k.s.length > 1) { k.s[k.s.length - 1] = q; lo = Math.min(lo, k.s.length - 1); continue; }
+    }
+    k.s.push(q);
+  }
+  return k.s.length - lo;
+}
+const _swP1 = new THREE.Vector3(), _swP2 = new THREE.Vector3();
 const SWING_HANDS = ['R', 'L', 'both'], SWING_KB = ['swing', 'line', 'facing', 'auto'];
 function swingCfg(s) {
   s = s || {}; const c = {};
@@ -871,6 +900,7 @@ function swingCfg(s) {
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '';
   c.color = hex(c.color); c.color_l = hex(c.color_l);   // color_l = the left hand's own colour when hand is both (Daniel 2026-11-29; empty = color)
   c.trail_ms = Math.max(16, c.trail_ms); c.lag_ms = Math.max(0, c.lag_ms); c.hide_orig = !!c.hide_orig;
+  c.persist = !!c.persist; c.len_min_m = Math.max(0, c.len_min_m); c.len_max_m = Math.max(0, c.len_max_m);
   if (swStyles().indexOf(c.style) < 0) c.style = 'band'; c.depth_m = Math.max(0, c.depth_m); c.line_pct = Math.max(0, c.line_pct);
   if (SWING_BURSTS.indexOf(c.burst) < 0) c.burst = 'none'; c.burst_color = hex(c.burst_color); c.burst_size_pct = Math.max(0, c.burst_size_pct);
   c.copies = Array.isArray(s.copies) ? s.copies.map(swingCopyCfg) : [];
@@ -956,12 +986,14 @@ Runner.prototype.swingStep = function (ctx) {
     const P = st.prev; st.prev = {H: seg.H.clone(), D: seg.D.clone(), L: seg.L, T: tip.clone(), C: ctx.centre.clone()};
     if (!P) continue;
     // a blink / teleport / snap (the hand jumps): the stroke ends there, never an arc across the map
-    if (P.H.distanceTo(seg.H) > SWING_JUMP_M) { endAll(st); continue; }
+    // (measured against the body, so a fast leap / fall / dash carrying the fighter never cuts the slash: Daniel 2026-12-13)
+    const bodyStep = _sw1.copy(ctx.centre).sub(P.C);
+    if (bodyStep.length() > SWING_BLINK_M || _sw3.copy(seg.H).sub(P.H).sub(bodyStep).length() > SWING_JUMP_M) { endAll(st); st.vS = null; continue; }
     // swing speed = the tip's speed relative to the body (a dash or knockback alone never thickens it)
-    const vel = _sw3.copy(tip).sub(P.T).sub(_sw1.copy(ctx.centre).sub(P.C)), v = vel.length() / (TK / 1000);
-    if (v < sc.min_speed) { endAll(st); continue; }   // too slow: this stroke ends
-    const q01 = sc.spd_max > sc.spd_min ? Math.max(0, Math.min(1, (v - sc.spd_min) / (sc.spd_max - sc.spd_min))) : v >= sc.spd_max ? 1 : 0;
-    const w = Math.max(0, sc.w_min_m + (sc.w_max_m - sc.w_min_m) * q01 * q01 * (3 - 2 * q01));
+    const vel = _sw3.copy(tip).sub(P.T).sub(bodyStep), v = vel.length() / (TK / 1000);
+    st.vS = st.vS == null ? v : st.vS + (v - st.vS) * 0.35;   // eased speed: the persist crescent's size follows it smoothly
+    if (!sc.persist && v < sc.min_speed) { endAll(st); continue; }   // too slow: this stroke ends (persist: never)
+    const w = swingW(sc, v).w;
     const N = new THREE.Vector3().crossVectors(seg.D, vel); if (N.lengthSq() < 1e-10) N.set(0, 1, 0); N.normalize();
     const V = vel.lengthSq() > 1e-10 ? vel.clone().normalize() : null;
     // this tick's samples: q0 = where the blade was last tick (a new stroke starts there), then sub-steps so a fast arc stays round
@@ -976,9 +1008,10 @@ Runner.prototype.swingStep = function (ctx) {
       let fresh = false;
       if (!st.cur) { st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: c._ph != null ? 'o' + c._ph : 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh()}; this.swStrokes.push(st.cur); fresh = true; }
       else st.cur.c = c;
-      const qs = fresh ? [q0].concat(add) : add; for (const q of qs) st.cur.s.push(q);
+      st.cur.v = st.vS;
+      const qs = fresh ? [q0].concat(add) : add, nq = swingPush(st.cur, qs);
       this.swingCarve(st.cur, qs, ctx);
-      if (c.hits && !c.hide_orig && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, c, st.cur, qs.length, now);
+      if (nq && c.hits && !c.hide_orig && c.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, c, c, st.cur, nq, now);
     }
     // the copies: one stroke each, fed the same samples moved / reshaped (a copy added mid-stroke joins at once)
     cb.copies.forEach((cc, ci) => {
@@ -987,7 +1020,7 @@ Runner.prototype.swingStep = function (ctx) {
       if (!cLive[ci]) return;
       let fresh = false;
       if (!k) { k = st.cp[ci] = {id: (this.swId = (this.swId || 0) + 1), hb: 'c' + ci, ci, cc, s: [], pend: [], c: sc, side, rgb: null, open: true, mesh: newMesh()}; this.swStrokes.push(k); fresh = true; }
-      k.c = sc; k.cc = cc;
+      k.c = sc; k.cc = cc; k.v = st.vS;
       for (const q of fresh ? [q0].concat(add) : add) k.pend.push(swingCopySample(q, cc, ctx, now));
     });
     for (const ci in st.cp) if (!cb.copies[ci]) endCopy(st, ci);   // a copy deleted mid-stroke
@@ -995,8 +1028,9 @@ Runner.prototype.swingStep = function (ctx) {
   // copies: samples whose delay has run join their stroke (and hit then)
   for (const k of this.swStrokes) {
     if (!k.pend || !k.pend.length) continue;
-    let m = 0; while (k.pend.length && k.pend[0].t <= now) { k.s.push(k.pend.shift()); m++; }
-    if (m) this.swingCarve(k, k.s.slice(-m), ctx);
+    let m = 0; const got = []; while (k.pend.length && k.pend[0].t <= now) { got.push(k.pend.shift()); m++; }
+    if (m) m = swingPush(k, got);
+    if (got.length) this.swingCarve(k, got, ctx);
     const cc = k.cc, kc = k.c, hc = cc.hits === 'off' ? null : cc.hits === 'own' ? {damage: cc.damage, knockback: cc.knockback, kb_dir: kc.kb_dir, kb_elev_deg: kc.kb_elev_deg, kb_angle_deg: kc.kb_angle_deg, rehit_ms: kc.rehit_ms, rehit_stroke: kc.rehit_stroke} : kc.hits ? kc : null;
     if (m && hc && hc.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, kc, hc, k, m, now);
   }
@@ -1008,7 +1042,10 @@ Runner.prototype.swingStep = function (ctx) {
     const viaB = !!SX && (sty0 !== 'band' || dep > 0 || !!(kc.traits && kc.traits.band)), sty = viaB ? sty0 : 'band';   // the plain band with thickness / own traits goes through the builder too
     const T = SX && SX.traits ? SX.traits(sty, kc.traits) : null, extra = !SX ? 0 : SX.extraMs ? SX.extraMs(sty, T, trail) : SX.EXTRA[sty] || 0, life = kc.lag_ms + trail + extra;
     k.rgb = cc && cc.color ? FXK.hexRgb(cc.color, [255, 255, 255]) : this.swingRgb(kc, k.side);
-    while (k.s.length && now - k.s[0].t > life) k.s.shift();
+    // persist: each sample's age is its distance back along the tip's path (synthetic), the crescent's length and width by
+    // the current speed; once the frames end it slides out over trail_ms like a timed one
+    const syn = kc.persist ? this.swingSyn(k, kc, cc, trail, now) : null;
+    if (!syn) while (k.s.length && now - k.s[0].t > life) k.s.shift();
     const done = !k.open && !(k.pend && k.pend.length) && (!k.s.length || (k.endT !== undefined && now - k.endT > life));
     if (done) {
       this.swingCarveEnd(k);
@@ -1028,11 +1065,11 @@ Runner.prototype.swingStep = function (ctx) {
           ink: col.clone().multiplyScalar(0.1).add(new THREE.Color(0.02, 0.025, 0.045)), coreW: Math.max(0, Math.min(1, kc.core_pct / 100)), alpha: Math.max(0, Math.min(1, al / 100))};
         const E = [], s0 = Math.max(0, k.s.length - 220);
         for (let i = s0; i < k.s.length; i++) {
-          const q = k.s[i], O = new THREE.Vector3(), I = new THREE.Vector3(); swingBand(kc, q, 1, O, I);
+          const q = syn ? syn.q[i] : k.s[i], O = new THREE.Vector3(), I = new THREE.Vector3(); swingBand(kc, q, 1, O, I);
           const Gp = q.M ? q.H2.clone() : q.H.clone(), R = O.clone().sub(I); let w = R.length();
           if (w > 1e-5) R.divideScalar(w); else { R.copy(O).sub(Gp); const l = R.length(); if (l > 1e-5) R.divideScalar(l); else R.set(0, 1, 0); w = 0; }
           const N = q.M ? q.N.clone().applyMatrix3(q.M).normalize() : q.N;
-          E.push({O, I, G: Gp, R, N, w, t: q.t, age: now - q.t});
+          E.push({O, I, G: Gp, R, N, w, t: syn ? now - syn.age[i] : q.t, age: syn ? syn.age[i] : now - q.t});
         }
         try { SX.build(sty, k.sm, {E, now, endT: k.open || k.endT === undefined ? -1 : k.endT, lag: kc.lag_ms, trail, look, seed: (k.id * 7919) % 1000 + 1, T}); }
         catch (err) { console.error('slashfx3d', sty, err); }
@@ -1042,7 +1079,7 @@ Runner.prototype.swingStep = function (ctx) {
     if (k.sm) { k.sm.clear(); k.sm.setVisible(false); (this.swPool2 || (this.swPool2 = [])).push(k.sm); k.sm = null; }
     const quads = [];
     if (show) for (let i = k.s.length - 1; i >= 0; i--) {
-      const q = k.s[i], age = now - q.t; if (age < kc.lag_ms) continue;
+      const q = syn ? syn.q[i] : k.s[i], age = syn ? syn.age[i] : now - q.t; if (age < kc.lag_ms) continue;
       const u = Math.max(0, Math.min(1, (age - kc.lag_ms) / trail));
       const O = new THREE.Vector3(), I = new THREE.Vector3(); swingBand(kc, q, Math.pow(1 - u, 0.6), O, I); quads.push([O, I, u]);
     }
@@ -1053,6 +1090,25 @@ Runner.prototype.swingStep = function (ctx) {
   this.swStrokes = keep;
   if (this.swGashes && this.swGashes.length) this.swGashes = this.swGashes.filter(g => { let ok = false; try { ok = g.tick(TK / 1000); } catch (err) { console.error('fx3d carve', err); } if (!ok) g.dispose(); return ok; });
   if (this.swBursts && this.swBursts.length) this.swBursts = this.swBursts.filter(b => { const ok = b.step(TK / 1000); if (!ok) b.dispose(); return ok; });
+};
+// persist (swing3d.persist): stroke k's samples as drawn = {q: samples with the crescent's current width, age: synthetic ms}.
+// age = lag_ms + trail_ms x (distance back along the tip's path / the current length), + the time since the frames ended
+Runner.prototype.swingSyn = function (k, kc, cc, trail, now) {
+  const n = k.s.length; if (!n) return {q: [], age: []};
+  const v = k.v == null ? 0 : k.v, sw = swingW(kc, v), Lv = Math.max(1e-3, kc.len_min_m + (kc.len_max_m - kc.len_min_m) * sw.q);
+  const wk = cc ? cc.width_pct / 100 : 1, keepL = Math.max(kc.len_min_m, kc.len_max_m, Lv) * 1.15;
+  const shift = !k.open && k.endT !== undefined ? Math.max(0, now - k.endT) : 0;
+  const tipOf = (q, o) => { o.copy(q.H).addScaledVector(q.D, q.L); if (q.M) o.sub(q.H).applyMatrix3(q.M).add(q.H2); return o; };
+  const age = new Array(n), q = new Array(n); let arc = 0, cut = -1;
+  tipOf(k.s[n - 1], _swP1);
+  for (let i = n - 1; i >= 0; i--) {
+    if (i < n - 1) { tipOf(k.s[i], _swP2); arc += _swP2.distanceTo(_swP1); _swP1.copy(_swP2); }
+    if (k.open && arc > keepL && cut < 0) cut = i;
+    age[i] = kc.lag_ms + trail * arc / Lv + shift;
+    q[i] = Object.assign({}, k.s[i], {w: sw.w * wk});
+  }
+  if (cut > 0) { k.s.splice(0, cut); age.splice(0, cut); q.splice(0, cut); }   // far past the longest crescent: dropped
+  return {q, age};
 };
 // ground carving (swing3d.carve): the newly added samples qs of stroke k; where its edge band reaches the ground the stroke's
 // own gash (cleave3d.js Gash) grows there, and (carve_world) the planet is cut along it in short chained pieces
