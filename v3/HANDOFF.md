@@ -1919,3 +1919,5 @@ Not checked: Windows, how the slow-mo feels in hand.
   own clips retargeted. Not checked: Windows; Rig Forge 3D / FX Studio 3D previews still use the placeholder.
 - Next: Daniel's picks from the quality-of-life list (face sliders, accessories on any bone, saved presets, slot
   locks for Randomise, A/B compare, shared palette, mirror a part, more CC0 packs).
+- QoL 1 of 8 (Daniel: "do each of them, one at a time"): face sliders + RIG_SPEC expression shape keys + live face
+  (blinks, clip mood) in the studio and the game (README "Character Studio 3D", Face). Next: 2 accessories on any bone.

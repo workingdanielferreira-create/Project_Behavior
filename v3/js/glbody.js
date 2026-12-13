@@ -97,6 +97,11 @@ function glbBuildC3D(k,g,body){const model=glbClone(body.scene);model.scale.setS
   const em=new THREE.Color(0),mats=[];
   model.traverse(o=>{if(!o.isSkinnedMesh)return;o.frustumCulled=false;if(/_ink$/.test(o.name))return;
     const m=o.material.clone();m.emissive=em;mats.push(m);o.material=m;});
+  /* live face (Character Studio 3D shape keys): a clone gets its own influence list, so each ink shell is pointed back
+     at its mesh's list again; glbAnim drives them (blinks, mood of the clip playing) */
+  const byName={};model.traverse(o=>{if(o.isSkinnedMesh&&!/_ink$/.test(o.name))byName[o.name]=o;});
+  model.traverse(o=>{if(o.isSkinnedMesh&&/_ink$/.test(o.name)){const b=byName[o.name.slice(0,-4)];if(b&&b.morphTargetInfluences)o.morphTargetInfluences=b.morphTargetInfluences;}});
+  const face=typeof c3dFaceMeshes==='function'?c3dFaceMeshes(model):[];
   const mat={color:new THREE.Color(k.col),emissive:em};
   Object.defineProperty(mat,'emissiveIntensity',{get(){return mats.length?mats[0].emissiveIntensity:1;},set(v){mats.forEach(m=>{m.emissiveIntensity=v;});}});
   const mixer=new THREE.AnimationMixer(model);let wmats=null;
@@ -104,7 +109,7 @@ function glbBuildC3D(k,g,body){const model=glbClone(body.scene);model.scale.setS
     inkW.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','transformed += normalize(objectNormal) * 0.006;\n#include <project_vertex>');};
     wmats={blade:new THREE.MeshToonMaterial({color:0xe8f4ff,gradientMap:grad,emissive:new THREE.Color(0x223044)}),hilt:new THREE.MeshToonMaterial({color:0x2a2f3c,gradientMap:grad}),ink:inkW};
     pbwAttach(model,body.weapons,wmats);}
-  return {model,mat,mixer,body,cur:'',curId:null,act:null,wmats,wid:''};}
+  return {model,mat,mixer,body,cur:'',curId:null,act:null,wmats,wid:'',face,faceSt:{}};}
 /* Weapon swaps inside a clip (Daniel 2026-12-05, blademaster: katana -> nodachi -> greatsword in one string). The
    character's .glb extras pb_body.wset = {id: weapons3d cfg} and pb_body.swaps = {clip: [[t s, id], ...]}: while that
    clip plays, the right hand holds the weapon of the last swap at or before the clip time (clips without a list and
@@ -210,6 +215,7 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     G.act=act;G.cur=name;G.curId=p[1];
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
   G.mixer.update(hitstopMs>0?0:rdt);
+  if(G.face&&G.face.length)c3dFaceTick(G.faceSt,G.face,c3dMood(G.cur),hitstopMs>0?0:rdt);   // studio characters: blink + the clip's mood
   glbSwap(G,hitstopMs>0?0:rdt);
   {const A=f.act;if(A&&(A.hold||A.wu||A.clash||A.stance)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
     A.gseek=false;const T=Math.min(G.act.getClip().duration,A.t*TICK/1000*G.act.timeScale);G.act.time=T;if(G.rm)G.rmP=glbRMAt(G.rm,Math.min(T,G.rm.t[G.rm.t.length-1]),[0,0]);}}
