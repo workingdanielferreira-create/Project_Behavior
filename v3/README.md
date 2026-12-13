@@ -2134,6 +2134,26 @@ Free, shareable (**CC0**) assets for V3 arenas, effects and fighters. The enviro
   paid pages), `v3/tools/assets_kit.mjs` (merge a folder of glTF props into one kit), `v3/tools/assets_fx.py`
   (flipbooks + index).
 
+## Baked kits + planet presets (2026-12-13)
+
+Light, textured art that does not look low poly: real photo-scanned bark / leaf / grass textures (CC0 Poly Haven /
+ambientCG) on procedural trees, flowers and city blocks, alpha-cut leaves, vertex-colour ambient occlusion, WebP
+textures and quantized meshes (each kit 2.6-5.3 MB). Baked by `v3/tools/assets_bake.mjs` (@threenative/procedural-environment,
+MIT) and merged by `assets_kit.mjs`; credits in `v3/assets/env/CREDITS.md`.
+
+- **New Environment kit themes** (World Studio 3D, section "Environment kits", per planet): **Sakura garden** (sakura,
+  maple, ginkgo, bamboo, giant sakura / ginkgo, 11 flowers and grasses), **Jungle** (kapok, jacaranda, araucaria, palms,
+  banana, giant baobab, ferns, reeds), **Desert dunes** (acacia, saguaro, joshua tree, fan palm, agave, dry grasses),
+  **Metropolis** (3 skyscrapers, offices, apartments, stores, rowhouses, warehouse, street lamps / shelters / hydrants ...).
+  Same triangle budget and toon + ink look as the other kits.
+- **Wind sway (%)** (kits section): grass, flowers and leaves of the kit art sway in the wind, done in the vertex shader
+  (free on the CPU). 0 = still.
+- **Planet preset… menu** (World Studio 3D toolbar, list in `v3/js/planetpresets.js`): 8 ready-made tiny-planet battle
+  worlds - Sakura Shrine, Neon Metropolis, Jungle Archipelago, Desert Colossus, Crystal Moon (low gravity), Lava Forge,
+  Frozen Peaks, Duel Garden (one small planet). A preset only changes what it lists (planet, system, kits, terrain,
+  water, scenery, cover, sky, atmosphere); impact FX, cleaves and destructibles stay yours. Pick one, tweak, Save.
+  To add one, copy an entry in `planetpresets.js` (keys = the section / field ids in world3d.js).
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit

@@ -22,7 +22,8 @@ const World3D = (function () {
    js/impact3d.js (loaded right after this file) appends the Impact FX sections. */
 const LOOKS = ['meadow', 'dusk', 'moon', 'crystal', 'lava', 'ice', 'desert'];
 // Environment kit themes (v3/js/envkits.js): one per planet ('random' = one the other planets don't use)
-const KIT_THEMES = [['random', 'Random'], ['nature', 'Nature'], ['village', 'Medieval village'], ['city', 'City'], ['scifi', 'Sci-fi']];
+const KIT_THEMES = [['random', 'Random'], ['nature', 'Nature'], ['village', 'Medieval village'], ['city', 'City'], ['scifi', 'Sci-fi'],
+  ['garden', 'Sakura garden (baked)'], ['jungle', 'Jungle (baked)'], ['dunes', 'Desert dunes (baked)'], ['metropolis', 'Metropolis (baked)']];
 const SECTIONS = [
   {id: 'planet', title: 'Planet', help: 'The globe itself. Off = the flat walled arena exactly as before.', fields: [
     ['enabled', 'Planet on', 'bool', true, 0, 0, 0, 'Off = the old flat arena with walls (everything else on this page except Gravity is ignored).'],
@@ -223,6 +224,7 @@ const SECTIONS = [
     ['building_size_pct', 'Building size (%)', 'num', 100, 30, 300, 5, ''],
     ['props', 'Props per 1,000 m²', 'num', 2.5, 0, 40, 0.5, 'Small breakable props of the theme (bushes, crates, barrels, stalls, bollards, terminals ...). They use the "Destructible: scenery" break rules.'],
     ['tint_pct', 'Tint plants to the planet look (%)', 'num', 35, 0, 100, 1, 'Leaves, grass and rocks lean toward the planet look colours (0 = the packs\' own colours).'],
+    ['wind_pct', 'Wind sway (%)', 'num', 100, 0, 300, 5, 'Grass, flowers and leaves of the kit art sway in the wind (on the GPU: free). 0 = still.'],
     ['outline', 'Ink outline', 'bool', true, 0, 0, 0, 'A thin dark outline round solid kit pieces, like the fighters.']]}
 ];
 function defaults() {
@@ -812,6 +814,11 @@ class World {
       const b = EnvKits.build(this, p, sc, {centre: false, tint}); inner.add(b.g); cols.push([0, 0, 1.1 * sc, b.h]); return {g, h: b.h, rad: 3 * sc, cols}; }
     if (kind === 'rock_face') { const p = EnvKits.part('rocks', this.pick(['rock_face_01_1k', 'rock_face_02_1k'])); if (!p) return null;
       const b = EnvKits.build(this, p, s * this.r(1.8, 2.6), {tint}); inner.add(b.g); grid(b.w, b.d, b.h, 1); return {g, h: b.h, rad: Math.hypot(b.w, b.d) * .42, cols}; }
+    if (/^part:/.test(kind)) { const T = EnvKits.THEMES[th], p = EnvKits.part(T.kit, kind.slice(5)); if (!p) return null;   // a whole piece of a baked kit (grand tree, tower)
+      const ph = Math.max(.1, p.box.max.y - p.box.min.y), sc = T.grand ? s * this.r(T.grand[0], T.grand[1]) / ph : s * this.r(.5, .62);
+      const b = EnvKits.build(this, p, sc, {tint: T.grand ? tint : 0}); inner.add(b.g);
+      if (T.grand) cols.push([0, 0, Math.max(.8, Math.min(b.w, b.d) * .08), b.h]); else grid(b.w * .9, b.d * .9, b.h, 1);
+      return {g, h: b.h, rad: T.grand ? Math.max(2.5, Math.min(b.w, b.d) * .35) : Math.hypot(b.w, b.d) * .5, cols}; }
     if (/^Building_/.test(kind)) { const p = EnvKits.part('city', kind); if (!p) return null;
       const b = EnvKits.build(this, p, s * this.r(.5, .62), {tint: 0}); inner.add(b.g); grid(b.w * .9, b.d * .9, b.h, 1); return {g, h: b.h, rad: Math.hypot(b.w, b.d) * .5, cols}; }
     return null; }

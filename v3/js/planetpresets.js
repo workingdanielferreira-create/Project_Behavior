@@ -1,0 +1,72 @@
+'use strict';
+/* Planet presets (2026-12-13): ready-made tiny-planet battle worlds for World Studio 3D ("Planet preset…" next to
+   Open file…). A preset only sets the keys it lists; everything else (impact FX, cleaves, destructibles ...) keeps the
+   user's current values. Each one is a whole planet system: Planet 1 = where the fight starts, 2 and 3 = the worlds
+   you leap / get knocked to. Themes come from envkits.js (the baked ones are the light, textured, wind-swayed kits).
+   Apply, look, tweak, then Save: the game reads characters/world3d.json as always. */
+const PLANET_PRESETS = [
+  {id: 'sakura_shrine', name: 'Sakura Shrine', note: 'Pink sakura and ginkgo groves, flower meadows swaying, calm lakes in the valleys.',
+    cfg: {planet: {radius_m: 42, looks: ['meadow'], patches: 45, start_clear_m: 14},
+      system: {planets: 3}, kits: {enabled: true, planet1: 'garden', planet2: 'jungle', planet3: 'village', buildings: 6, props: 4, tint_pct: 10, wind_pct: 120},
+      terrain: {enabled: true, mountains: 5, mountain_height_m: 10, mountain_size_m: 16, valleys: 5, valley_depth_m: 6, hills: 22, hill_height_m: 1.4, layer_m: 2, cliff_pct: 60},
+      water: {enabled: true, lake_chance: 75, fill_pct: 85, sea: false, clarity_pct: 45},
+      scenery: {enabled: true, trees: 3, forest: true, groves: 12, grove_density: 7}, cover: {enabled: true, grass: 70, stones: 4, crystals: 0},
+      sky: {enabled: true, stars: 300, nebula: false, moons: 1, ring_chance: 10}, atmosphere: {enabled: true, fog: true, fog_pct: 120, clouds: 28, cloud_height_m: 18, motes: 350}}},
+  {id: 'neon_metropolis', name: 'Neon Metropolis', note: 'A night city planet: glass towers, offices and street furniture, flat streets, a starry ringed sky.',
+    cfg: {planet: {radius_m: 58, looks: ['dusk'], patches: 20, start_clear_m: 16},
+      system: {planets: 3}, kits: {enabled: true, planet1: 'metropolis', planet2: 'city', planet3: 'scifi', buildings: 22, building_size_pct: 110, props: 6, tint_pct: 0, wind_pct: 80},
+      terrain: {enabled: true, mountains: 0, valleys: 0, hills: 6, hill_height_m: .6, layer_m: 0, cliff_pct: 0, flat_start_m: 30},
+      water: {enabled: true, lake_chance: 0, sea: false},
+      scenery: {enabled: true, trees: .8, forest: false, crystals: 0, columns: 1.5}, cover: {enabled: true, grass: 12, stones: 3, crystals: 0},
+      sky: {enabled: true, stars: 1500, nebula: true, moons: 2, ring_chance: 60, ring_width_pct: 120}, atmosphere: {enabled: true, fog: true, fog_pct: 140, clouds: 8, motes: 420}}},
+  {id: 'jungle_archipelago', name: 'Jungle Archipelago', note: 'A sea planet: only the jungle-covered mountains stay dry; fights start on an island.',
+    cfg: {planet: {radius_m: 60, looks: ['meadow'], patches: 55},
+      system: {planets: 3}, kits: {enabled: true, planet1: 'jungle', planet2: 'garden', planet3: 'dunes', buildings: 8, props: 5, tint_pct: 15, wind_pct: 130},
+      terrain: {enabled: true, mountains: 10, mountain_height_m: 12, mountain_size_m: 20, valleys: 4, hills: 26, hill_height_m: 2, layer_m: 2.5, cliff_pct: 70},
+      water: {enabled: true, sea: true, sea_level_m: 2.5, start_island: true, lake_chance: 30, clarity_pct: 55, splash_size_pct: 130},
+      scenery: {enabled: true, trees: 3.5, forest: true, groves: 14, grove_density: 8}, cover: {enabled: true, grass: 75, stones: 3},
+      sky: {enabled: true, stars: 400, moons: 2, ring_chance: 25}, atmosphere: {enabled: true, fog: true, fog_pct: 110, clouds: 42, cloud_height_m: 22, motes: 300}}},
+  {id: 'desert_colossus', name: 'Desert Colossus', note: 'Sandstone mesas cut in tall terraces, saguaro and acacia, a giant baobab, dust in the air.',
+    cfg: {planet: {radius_m: 55, looks: ['desert'], patches: 70},
+      system: {planets: 3}, kits: {enabled: true, planet1: 'dunes', planet2: 'metropolis', planet3: 'nature', buildings: 5, props: 3, tint_pct: 20, wind_pct: 60},
+      terrain: {enabled: true, mountains: 10, mountain_height_m: 14, mountain_size_m: 18, valleys: 6, valley_depth_m: 10, hills: 14, layer_m: 3, cliff_pct: 92},
+      water: {enabled: true, lake_chance: 10, fill_pct: 40, sea: false},
+      scenery: {enabled: true, trees: 1.2, forest: false}, cover: {enabled: true, grass: 25, stones: 12, crystals: 0},
+      sky: {enabled: true, stars: 600, moons: 3, ring_chance: 80, ring_width_pct: 150}, atmosphere: {enabled: true, fog: true, fog_pct: 170, clouds: 6, motes: 700}}},
+  {id: 'crystal_moon', name: 'Crystal Moon', note: 'A tiny low-gravity moon: long triple jumps, crystal fields, a huge ringed sky.',
+    cfg: {planet: {radius_m: 34, looks: ['crystal', 'moon'], patches: 60, start_clear_m: 10},
+      system: {planets: 3, gap_m: 90}, kits: {enabled: true, planet1: 'scifi', planet2: 'nature', planet3: 'metropolis', buildings: 4, props: 2, wind_pct: 40},
+      gravity: {gravity_pct: 55, jump_pct: 140, max_jumps: 3, launch_carry_pct: 160},
+      terrain: {enabled: true, mountains: 6, mountain_height_m: 10, mountain_size_m: 12, valleys: 4, valley_depth_m: 6, hills: 12, layer_m: 2, cliff_pct: 85},
+      water: {enabled: true, lake_chance: 0, sea: false},
+      scenery: {enabled: true, trees: .3, forest: false, crystals: 3}, cover: {enabled: true, grass: 0, stones: 14, crystals: 14},
+      landmarks: {enabled: true, count: 8}, sky: {enabled: true, stars: 3000, nebula: true, moons: 4, moon_size_pct: 140, ring_chance: 100, ring_width_pct: 180},
+      atmosphere: {enabled: true, fog: false, clouds: 0, motes: 500}}},
+  {id: 'lava_forge', name: 'Lava Forge', note: 'Black volcanic peaks and deep valleys, embers drifting, sparse desert scrub.',
+    cfg: {planet: {radius_m: 50, looks: ['lava'], patches: 75},
+      system: {planets: 3}, kits: {enabled: true, planet1: 'dunes', planet2: 'scifi', planet3: 'village', buildings: 3, props: 2, tint_pct: 60, wind_pct: 50},
+      terrain: {enabled: true, mountains: 12, mountain_height_m: 13, mountain_size_m: 16, valleys: 8, valley_depth_m: 12, hills: 18, layer_m: 2.5, cliff_pct: 88},
+      water: {enabled: true, lake_chance: 0, sea: false},
+      scenery: {enabled: true, trees: .6, forest: false, crystals: 1.5}, cover: {enabled: true, grass: 8, stones: 18, crystals: 6},
+      sky: {enabled: true, stars: 800, nebula: true, moons: 1, ring_chance: 30}, atmosphere: {enabled: true, fog: true, fog_pct: 180, clouds: 30, cloud_height_m: 25, motes: 900}}},
+  {id: 'frozen_peaks', name: 'Frozen Peaks', note: 'Towering ice mountains, clear glacier lakes, snow drifting through the pines.',
+    cfg: {planet: {radius_m: 48, looks: ['ice'], patches: 50},
+      system: {planets: 3}, kits: {enabled: true, planet1: 'nature', planet2: 'village', planet3: 'garden', buildings: 5, props: 2, tint_pct: 50, wind_pct: 90},
+      terrain: {enabled: true, mountains: 12, mountain_height_m: 15, mountain_size_m: 22, valleys: 6, valley_depth_m: 8, hills: 20, layer_m: 3, cliff_pct: 75},
+      water: {enabled: true, lake_chance: 80, fill_pct: 90, sea: false, clarity_pct: 70},
+      scenery: {enabled: true, trees: 2.5, forest: true, groves: 10}, cover: {enabled: true, grass: 20, stones: 10, crystals: 3},
+      sky: {enabled: true, stars: 1200, nebula: true, moons: 2, ring_chance: 40}, atmosphere: {enabled: true, fog: true, fog_pct: 150, clouds: 40, cloud_height_m: 30, motes: 800}}},
+  {id: 'duel_garden', name: 'Duel Garden (one tiny planet)', note: 'One small garden planet for close one-on-one duels: you come round the globe fast.',
+    cfg: {planet: {radius_m: 28, looks: ['meadow', 'dusk'], patches: 40, start_clear_m: 18},
+      system: {planets: 1}, kits: {enabled: true, planet1: 'garden', buildings: 3, props: 3, tint_pct: 10, wind_pct: 120},
+      terrain: {enabled: true, mountains: 3, mountain_height_m: 6, mountain_size_m: 10, valleys: 2, valley_depth_m: 4, hills: 10, hill_height_m: 1, layer_m: 1.5, cliff_pct: 55, flat_start_m: 20},
+      water: {enabled: true, lake_chance: 60, fill_pct: 80, sea: false},
+      scenery: {enabled: true, trees: 2, forest: true, groves: 6}, cover: {enabled: true, grass: 60, stones: 3, crystals: 0},
+      sky: {enabled: true, stars: 600, moons: 2, ring_chance: 50}, atmosphere: {enabled: true, fog: true, clouds: 16, cloud_height_m: 12, motes: 300}}}
+];
+/* cfg (a full world config) with a preset's keys laid over it; returns a new object (merge() it afterwards) */
+function applyPlanetPreset(cfg, preset) {
+  const o = JSON.parse(JSON.stringify(cfg || {}));
+  for (const sec in preset.cfg) { o[sec] = Object.assign({}, o[sec] || {}, preset.cfg[sec]); }
+  return o; }
+if (typeof window !== 'undefined') { window.PLANET_PRESETS = PLANET_PRESETS; window.applyPlanetPreset = applyPlanetPreset; }
