@@ -2236,7 +2236,8 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   default): base body triangles whose strongest bone a worn part covers are not drawn (`C3D_COVER`).
 - **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
   body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
-  draft kept in the browser between sessions, keys 1-6 = tabs, Space = play / pause, B = bones, F = face close-up.
+  draft kept in the browser between sessions, keys 1-6 = tabs, Space = play / pause, B = bones, F = face close-up, O / Outline button = show / hide the
+  line art (ink shells round body, parts, weapons; view only, remembered in the browser, the game is unchanged).
 - **In the game (Daniel 2026-12-13: "per fighter").** A fighter whose folder holds `<folder>.char3d.json` (save the
   studio character under the fighter's name: the name box lists the fighters, the HUD says when the name is one)
   wears it. `build_kits.py` (`write_c3d`) packs the designs + every file they name into `body.gen.js`
