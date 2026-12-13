@@ -1913,5 +1913,9 @@ Not checked: Windows, how the slow-mo feels in hand.
   Not checked: Windows / Edge folder saving (the File System Access path is the same as World Studio 3D's).
 - Picked by me (Daniel did not set these): slider list + ranges, presets, slot list, Hide skin under clothes on by
   default, weapon bone placement on bases without one (middle of the fist, pinky -> index knuckle line).
-- Next (ask Daniel): how a fighter wears a studio character in the game (recommended: per fighter, a `.char3d.json`
-  picked as its body; the game builds it with char3d.js), then his picks from the quality-of-life list.
+- Daniel picked "per fighter": built the same day (README "Character Studio 3D", In the game): a fighter wears
+  `characters/<folder>/<folder>.char3d.json`, packed by build_kits.py, built by glbody.js `glbC3D` with char3d.js.
+  Checked headless with a test design on tough (not committed): body, outfit, colours and katana in the fight, its
+  own clips retargeted. Not checked: Windows; Rig Forge 3D / FX Studio 3D previews still use the placeholder.
+- Next: Daniel's picks from the quality-of-life list (face sliders, accessories on any bone, saved presets, slot
+  locks for Randomise, A/B compare, shared palette, mirror a part, more CC0 packs).

@@ -2172,9 +2172,20 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
 - **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
   body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
   draft kept in the browser between sessions, keys 1-5 = tabs, Space = play / pause, B = bones.
-- **Not done yet:** the game, Rig Forge 3D and FX Studio 3D do not wear a studio character yet (next step: a fighter
-  picks a `.char3d.json` as its body; the game builds it with char3d.js and keeps retargeting the clips onto it).
-  Face shapes, more parts / accessories on any bone, and saved full presets are on the improvement list.
+- **In the game (Daniel 2026-12-13: "per fighter").** A fighter whose folder holds `<folder>.char3d.json` (save the
+  studio character under the fighter's name: the name box lists the fighters, the HUD says when the name is one)
+  wears it. `build_kits.py` (`write_c3d`) packs the designs + every file they name into `body.gen.js`
+  (`window.PB3_C3D = {designs, files}`; designs carry `base_file` / `skin_file` so no catalogue copy is needed);
+  `glbody.js` `glbC3D` builds each with `c3dBuild` at load, then retargets the fighter's own clips and the shared body's
+  clips (hit reactions, dodges ...) onto it with `rtClips`, like for the placeholder. `glbBuildC3D` keeps the body's
+  own materials (per-fighter copies; the kit colour does not tint it, hit flashes still light it through a shared
+  emissive) and scales it by the design height / 1.8 on top of Rig Forge 3D's placement. Weapons: the design's when it
+  sets a hand, else the fighter's own (Rig Forge 3D). Built bones carry RIG_SPEC names (`upperarm_l` -> `LeftArm`,
+  original in `userData.srcName`), so anchors, weapons, root motion and the ground check find them. Studio and game
+  use the same lights and linear colours, so the studio shows the game's look.
+- **Not done yet:** Rig Forge 3D and FX Studio 3D still preview fighters on the placeholder body; a mirror match's
+  enemy copy keeps the same colours (the kit's alternate colour does not tint a studio body). Face shapes, more parts /
+  accessories on any bone, and saved full presets are on the improvement list.
 
 ## Planet themes from the environment kits (Doodo 2026-12-13)
 
