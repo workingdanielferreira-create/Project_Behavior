@@ -119,8 +119,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <button type="button" id="vBack">Back</button>
       <button type="button" id="spinBtn" aria-pressed="false" title="Turntable">Spin</button>
       <button type="button" id="bonesBtn" aria-pressed="false" title="Show the skeleton (B)">Bones</button>
+      <button type="button" id="inkBtn" aria-pressed="true" title="Show / hide the black line art round the body, parts and weapons (O). View only: the saved character and the game are unchanged">Outline</button>
     </div>
-    <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>6</kbd> tabs · <kbd>F</kbd> face close-up</div>
+    <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>6</kbd> tabs · <kbd>F</kbd> face close-up · <kbd>O</kbd> outline</div>
     <div id="loading">Loading…</div>
   </div>
   <div class="side" id="side">
@@ -198,6 +199,10 @@ $('vFront').onclick = () => view(0); $('vSide').onclick = () => view(90); $('vBa
 $('spinBtn').onclick = () => { S.spin = !S.spin; $('spinBtn').setAttribute('aria-pressed', S.spin); };
 let skelHelp = null;
 $('bonesBtn').onclick = () => toggleBones();
+/* line art (the ink shells round body, parts, weapons): a view switch, remembered in this browser */
+S.ink = localStorage.getItem('pbChar3dInk') !== '0';
+function toggleInk() { S.ink = !S.ink; try { localStorage.setItem('pbChar3dInk', S.ink ? '1' : '0'); } catch (e) {} $('inkBtn').setAttribute('aria-pressed', S.ink); }
+$('inkBtn').onclick = toggleInk; $('inkBtn').setAttribute('aria-pressed', S.ink);
 function toggleBones(on) { on = on == null ? !skelHelp : on; if (skelHelp) { scene.remove(skelHelp); skelHelp = null; }
   if (on && S.ch) { skelHelp = new THREE.SkeletonHelper(S.ch.model); skelHelp.material.depthTest = false; skelHelp.renderOrder = 9; scene.add(skelHelp); }
   $('bonesBtn').setAttribute('aria-pressed', !!skelHelp); }
@@ -533,7 +538,7 @@ window.addEventListener('keydown', e => { const typing = /input|textarea|select/
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('busy')) return;
-  if (k === 'r') randomise(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
+  if (k === 'r') randomise(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === 'o') toggleInk(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
   else if (/^[1-6]$/.test(k)) setTab(['base', 'body', 'face', 'parts', 'weapons', 'notes'][+k - 1]); });
 window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -541,6 +546,7 @@ window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.prevent
 function render() { renderer.render(scene, cam); }
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta());
   if (mixer) mixer.update(dt); if (S.spin && S.ch) S.ch.root.rotation.y += dt * .6;
+  if (S.ch) { S.ch.meshes.forEach(m => { m.mesh.userData.c3d.ink.material.visible = S.ink; }); if (S.ch.wmats) S.ch.wmats.ink.visible = S.ink; }   // every frame: also covers parts / weapons put on later
   if (S.ch) { const fk = S.ch.meshes.map(m => m.mesh.id).join(); if (S.faceKey !== fk) { S.faceKey = fk; S.faceList = c3dFaceMeshes(S.ch.root); }   // re-listed when parts change
     const look = S.expr !== 'Neutral' ? C3D_EXPR_LOOKS[S.expr] : S.live && S.pose ? c3dMood(S.pose.split('|')[1]) : {};
     c3dFaceTick(S.faceSt, S.faceList, look, dt, S.live && S.expr === 'Neutral'); }
