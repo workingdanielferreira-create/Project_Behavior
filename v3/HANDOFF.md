@@ -1900,3 +1900,18 @@ counter window; J shot -> deflected, now the parrier's; K melee / L ranged melee
 window; K shot -> sent back; the AI as defender: J deflect, K counter. Live fights (blademaster / hooded_blades / puck /
 ual_swordsman / tough): slow-mo starts with the ring on J / K / L, never on ultimates; 20 s real-time fight: 0 page errors.
 Not checked: Windows, how the slow-mo feels in hand.
+
+## Character Studio 3D (2026-12-13)
+- Daniel: a new sister studio to create / customise characters at a granular level from obtained 3D assets; must read
+  the assets the other apps use, export a Claude-readable file, size every body part, add / remove / position parts,
+  fast-change assets, auto-map parts on the rigged bases, and above all never disturb how the rig moves the model.
+- Step 1 built (README "Character Studio 3D"): `v3/tools/charstudio3d.html` + shared `v3/js/char3d.js`, design file
+  `.char3d.json`, Claude export `.claude.md` + `.png`. Body sliders are baked (bone lengths + skin-weighted reshape,
+  re-bound), never bone scale, so retarget.js clips play unchanged. Checked headless: male / female / mannequin bases,
+  presets incl. Chibi / Brawler, Ranger / Peasant outfits, katana / claymore / spear + shield, idle / run /
+  attack_normal retargeted onto the reshaped body, undo / redo, randomise, Claude export: 0 page errors.
+  Not checked: Windows / Edge folder saving (the File System Access path is the same as World Studio 3D's).
+- Picked by me (Daniel did not set these): slider list + ranges, presets, slot list, Hide skin under clothes on by
+  default, weapon bone placement on bases without one (middle of the fist, pinky -> index knuckle line).
+- Next (ask Daniel): how a fighter wears a studio character in the game (recommended: per fighter, a `.char3d.json`
+  picked as its body; the game builds it with char3d.js), then his picks from the quality-of-life list.
