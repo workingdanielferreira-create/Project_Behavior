@@ -77,7 +77,12 @@ function setPace(pct){settings.pace=pct;pace=pct/100;saveSettings();}
 
 /* ================= boot ================= */
 level=settings.level;pace=settings.pace/100;applyQuality();
-loadGlbBody(()=>{newGame();Menu.show('title',true);requestAnimationFrame(frame);});   // the .glb body parses async
+// environment kit art (envkits.js) for the planets' themes loads first, so the first planet is already dressed (missing
+// files / no file access = the hand-made shapes; capped at 20 s so a stuck read never holds the game)
+function envKitsFirst(go){const KC=WORLD_CFG.kits;if(typeof EnvKits==='undefined'||!KC||!KC.enabled||!WORLD_CFG.planet.enabled){go();return;}
+  const ids=['planet1','planet2','planet3'].map(k=>KC[k]),want=ids.includes('random')?null:ids;let done=false;const fin=()=>{if(!done){done=true;go();}};
+  setTimeout(fin,20000);EnvKits.load(want,fin);}
+envKitsFirst(()=>loadGlbBody(()=>{newGame();Menu.show('title',true);requestAnimationFrame(frame);}));   // the .glb body parses async   // the .glb body parses async
 // Debug hook (console): __pt.s for a live snapshot.
 const ish={};setInterval(()=>{if(!running||paused||ended)return;const [a,b]=onField();[a,b].forEach(f=>{const k=f.k.short+':'+f.tp.intent;ish[k]=(ish[k]||0)+1;});},50);
 window.__pt={ish,get s(){const [a,b]=onField();return {tick,z:[Math.round(a.z),Math.round(b.z)],ended,hp:[a.hp,b.hp],on:[a.k.short,b.k.short],intent:[a.tp.intent,b.tp.intent],dir:director.phase,I:director.I.toFixed(2),stats,feel:$('feel').innerText};},level:v=>setLevel(v),pace:v=>{pace=v;}};

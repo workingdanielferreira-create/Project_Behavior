@@ -21,6 +21,8 @@ const World3D = (function () {
    field: [key, label, type, default, min, max, step, help]   type: bool | num | list (default = array, min = options) | pick (one of min = [value, label] pairs)
    js/impact3d.js (loaded right after this file) appends the Impact FX sections. */
 const LOOKS = ['meadow', 'dusk', 'moon', 'crystal', 'lava', 'ice', 'desert'];
+// Environment kit themes (v3/js/envkits.js): one per planet ('random' = one the other planets don't use)
+const KIT_THEMES = [['random', 'Random'], ['nature', 'Nature'], ['village', 'Medieval village'], ['city', 'City'], ['scifi', 'Sci-fi']];
 const SECTIONS = [
   {id: 'planet', title: 'Planet', help: 'The globe itself. Off = the flat walled arena exactly as before.', fields: [
     ['enabled', 'Planet on', 'bool', true, 0, 0, 0, 'Off = the old flat arena with walls (everything else on this page except Gravity is ignored).'],
@@ -198,7 +200,7 @@ const SECTIONS = [
   {id: 'scenery', title: 'Destructible: scenery', help: 'Trees, crystal clusters and old columns. They break when hit, thrown into or blasted.', fields: [
     ['enabled', 'Breakable scenery on', 'bool', true],
     ['trees', 'Trees per 1,000 m²', 'num', 1.5, 0, 40, 0.1, 'Scattered trees, outside the forest groves.'],
-    ['tree_kinds', 'Tree kinds to pick from', 'list', ['pine', 'round', 'dead'], ['pine', 'round', 'dead'], 0, 0, ''],
+    ['tree_kinds', 'Tree kinds to pick from', 'list', ['pine', 'round', 'dead'], ['pine', 'round', 'dead', 'twisted'], 0, 0, 'Twisted = the big gnarled trees of the nature kit (a round tree without kit art).'],
     ['forest', 'Forest groves', 'bool', true, 0, 0, 0, 'Trees also grow in dense groves with open clearings between them (the fight starts in a clearing). Off = scattered trees only.'],
     ['groves', 'Groves', 'num', 10, 1, 60, 1, ''],
     ['grove_radius_m', 'Grove radius (m)', 'num', 10, 3, 60, 1, ''],
@@ -211,7 +213,17 @@ const SECTIONS = [
     ['break_speed', 'Smash-through speed (px/s)', 'num', 900, 100, 8000, 50, ''],
     ['break_damage', 'One-hit break damage', 'num', 25, 1, 500, 1, ''],
     ['solid', 'Solid (fighters bump into them)', 'bool', true, 0, 0, 0, 'Off = fighters pass through; they still break when hit.'],
-    ['regrow_s', 'Regrow after (s)', 'num', 20, 0, 600, 1, '0 = stays broken until the next fight.']]}
+    ['regrow_s', 'Regrow after (s)', 'num', 20, 0, 600, 1, '0 = stays broken until the next fight.']]},
+  {id: 'kits', title: 'Environment kits (art)', help: 'Doodo 2026-12-13: each planet is dressed end to end by ONE theme of modelled art (v3/assets/env, free CC0 packs): its trees, grass, stones, pillars, columns, props and buildings all come from that theme. The amounts and break rules above still apply. Off, or while the art loads / is missing = the hand-made shapes as before.', fields: [
+    ['enabled', 'Kit art on', 'bool', true, 0, 0, 0, 'Off = the hand-made shapes on every planet.'],
+    ['planet1', 'Planet 1 theme (where the fight starts)', 'pick', 'nature', KIT_THEMES, 0, 0, ''],
+    ['planet2', 'Planet 2 theme', 'pick', 'village', KIT_THEMES, 0, 0, ''],
+    ['planet3', 'Planet 3 theme', 'pick', 'scifi', KIT_THEMES, 0, 0, 'Random = a theme the other planets do not use, if one is left.'],
+    ['buildings', 'Buildings / set pieces', 'num', 7, 0, 40, 1, 'Over the whole planet: village houses, city blocks, sci-fi rooms and landing pads, or (nature) giant trees and rock faces. Solid, never break.'],
+    ['building_size_pct', 'Building size (%)', 'num', 100, 30, 300, 5, ''],
+    ['props', 'Props per 1,000 m²', 'num', 2.5, 0, 40, 0.5, 'Small breakable props of the theme (bushes, crates, barrels, stalls, bollards, terminals ...). They use the "Destructible: scenery" break rules.'],
+    ['tint_pct', 'Tint plants to the planet look (%)', 'num', 35, 0, 100, 1, 'Leaves, grass and rocks lean toward the planet look colours (0 = the packs\' own colours).'],
+    ['outline', 'Ink outline', 'bool', true, 0, 0, 0, 'A thin dark outline round solid kit pieces, like the fighters.']]}
 ];
 function defaults() {
   const o = {format: 'pb_world3d', version: 1};
@@ -320,9 +332,24 @@ class World {
     this.root = new THREE.Group(); this.root.name = 'pb_planet'; scene.add(this.root);   // rolls with Q
     this.sky = new THREE.Group(); this.sky.name = 'pb_sky'; scene.add(this.sky);          // follows the camera
     this.area = 4 * Math.PI * this.R * this.R;
+    this._pickTheme(opts);
     this._buildTerrain(); this._planWater(); this._buildGround(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
-    this._buildPillars(); this._buildScenery(); this._buildWater(); this._place();
+    this._buildKitBuilds(); this._buildPillars(); this._buildScenery(); this._buildWater(); this._place();
   }
+  /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
+     system (space3d.js), else the Planet 1 setting; 'random' = one not in opts.usedThemes. kitsOn only once the theme's
+     art is loaded: until then the hand-made shapes are used and kitWait asks the host to rebuild (EnvKits.onLoad). */
+  _pickTheme(opts) {
+    this.theme = null; this.kitsOn = false; this.kitWait = false; const KC = this.cfg.kits;
+    if (!KC || !KC.enabled || typeof EnvKits === 'undefined') return;
+    let t = opts.theme || KC.planet1;
+    if (!EnvKits.THEMES[t]) { const ids = EnvKits.THEME_IDS, used = opts.usedThemes || [], free = ids.filter(i => !used.includes(i)), L = free.length ? free : ids;
+      t = L[(rngOf(this.seed ^ 0x5bd1e995)() * L.length) | 0]; }
+    this.theme = t; this.kitsOn = EnvKits.ready(t);
+    if (!this.kitsOn && EnvKits.wanted(t)) { this.kitWait = true; EnvKits.load([t]); } }
+  // a kit piece of this world's theme (null = use the hand-made shape): key / sub in EnvKits.THEMES, s = size factor
+  kit(key, sub, s) { if (!this.kitsOn) return null; return EnvKits.make(this, this.theme, key, sub, s); }
+  kitTheme() { return this.kitsOn ? EnvKits.THEMES[this.theme] : null; }
   // ---------------------------------------------------------------- materials
   toon(c, extra) { const k = 't' + c + (extra ? JSON.stringify(extra) : ''); if (!this.mats[k]) this.mats[k] = nb(new THREE.MeshToonMaterial(Object.assign({color: c, gradientMap: this.grad}, extra || {}))); return this.mats[k]; }
   basic(c, extra) { const k = 'b' + c + (extra ? JSON.stringify(extra) : ''); if (!this.mats[k]) this.mats[k] = nb(new THREE.MeshBasicMaterial(Object.assign({color: c}, extra || {}))); return this.mats[k]; }
@@ -536,7 +563,10 @@ class World {
       ['stones', new THREE.DodecahedronGeometry(.22 * s, 0), this.pal.rock, .08 * s],
       ['crystals', new THREE.OctahedronGeometry(.22 * s, 0), this.pal.crystal, .3 * s]];
     const clear = this.cfg.planet.start_clear_m * .35 / this.R; const o = new THREE.Object3D(), col = new THREE.Color();
-    for (const [k, geo, cols, lift] of kinds) { const n = Math.min(12000, Math.round(C[k] * per)); if (!n) continue; this.geos.push(geo);
+    const KT = this.kitTheme();
+    for (const [k, geo, cols, lift] of kinds) { const n = Math.min(12000, Math.round(C[k] * per)); if (!n) continue;
+      if (KT && k !== 'crystals') { const L = KT[k]; if (L && L.list.length) this._kitCover(L, Math.round(n * (k === 'grass' ? 1.4 : 1)), clear, s); continue; }
+      this.geos.push(geo);
       const mat = k === 'crystals' ? nb(new THREE.MeshBasicMaterial({color: 0xffffff})) : nb(new THREE.MeshToonMaterial({color: 0xffffff, gradientMap: this.grad}));
       const im = new THREE.InstancedMesh(geo, mat, k === 'grass' ? n * 3 : n); let j = 0; const us = new Float32Array(im.count * 3);
       for (let i = 0; i < n; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
@@ -550,6 +580,23 @@ class World {
       im.count = j; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; this.root.add(im);
       this.cover.push({im, us, keep: im.instanceMatrix.array.slice(), hid: new Uint16Array(j)}); }
   }
+  /* Kit ground cover: up to 5 pieces of the theme's list, each mesh one InstancedMesh (same hide / show bookkeeping as the
+     hand-made cover), n spread over them. Sized by the list's height range (or footprint width for stones). */
+  _kitCover(L, n, clear, s) {
+    const all = L.list.slice().sort(() => this.rnd() - .5).map(e => EnvKits.partOf(this.theme, e)).filter(Boolean), cap = EnvKits.BUDGET[L === this.kitTheme().grass ? 'grass' : 'stones'];
+    const light = all.filter(p => p.tris <= cap), vars = (light.length ? light : all).slice(0, 5); if (!vars.length) return;
+    const tint = this.cfg.kits.tint_pct / 100, o = new THREE.Object3D(), M = new THREE.Matrix4(), S = new THREE.Matrix4(), col = new THREE.Color();
+    vars.forEach((p, vi) => { const b = p.box, ph = Math.max(.02, b.max.y - b.min.y), wd = Math.max(.02, b.max.x - b.min.x, b.max.z - b.min.z);
+      const mid = L.h ? (L.h[0] + L.h[1]) / 2 * s : s, sc = L.h ? mid / (L.wide ? wd : ph) : s; const m = Math.ceil(n / vars.length);
+      const T = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+      const ims = p.meshes.map(mm => new THREE.InstancedMesh(mm.geo, EnvKits.matFor(this, mm.mat, tint), m)); const us = new Float32Array(m * 3); let j = 0;
+      for (let i = 0; i < m; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
+        if (this.terrOn && this.steepU(u, .4)) continue; if (this.wetU(u)) continue;
+        this.orient(o, u, -.02, null); o.updateMatrix(); const k = sc * this.r(.75, 1.3); S.makeScale(k, k * this.r(.85, 1.15), k);
+        M.copy(o.matrix).multiply(S).multiply(T); col.setScalar(this.r(.86, 1));
+        ims.forEach(im => { im.setMatrixAt(j, M); im.setColorAt(j, col); }); us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; j++; }
+      ims.forEach(im => { im.count = j; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; this.root.add(im);
+        this.cover.push({im, us: us.subarray(0, j * 3), keep: im.instanceMatrix.array.slice(), hid: new Uint16Array(j)}); }); }); }
   // Ground cover inside a new hole (bowl group g: local x along it, half length hl, half width w) is hidden while the
   // hole lasts (else grass would float over it); returns the list to give back (_dropMark -> _showCover).
   _hideCover(g, hl, w) {
@@ -580,7 +627,9 @@ class World {
     mesh.position.set(0, 0, 0); mesh.quaternion.identity(); mesh.scale.set(1, 1, 1); mesh.updateMatrixWorld(true);
     const box = o => { const b = new THREE.Box3().setFromObject(o); return {r: Math.max(.2, Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z)), y0: Math.max(0, b.min.y), y1: b.max.y}; };
     let out;
-    if (kind === 'tree' && mesh.children.length > 1) { const tr = box(mesh.children[0]), rest = mesh.children.slice(1);
+    if (kind === 'tree' && mesh.userData.kitTree) { const b = box(mesh);   // kit tree: one mesh; trunk = the lower third, crown above
+      out = [{r: .45, y0: 0, y1: b.y1 * .35}, {r: b.r, y0: b.y1 * .3, y1: b.y1}]; }
+    else if (kind === 'tree' && mesh.children.length > 1) { const tr = box(mesh.children[0]), rest = mesh.children.slice(1);
       const b = new THREE.Box3(); rest.forEach(c => b.expandByObject(c)); tr.r = Math.min(tr.r, .45);
       out = [tr, {r: Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z)), y0: Math.max(0, b.min.y), y1: b.max.y}]; }
     else out = [box(mesh)];
@@ -624,7 +673,24 @@ class World {
       if (!L.solid) cols = [];
       this._addItem('landmark', 'landmarks', u, g, cols, {breakable: false, solid: !!L.solid, color: pal.rock[0], height: 8 * s}); }
   }
-  _pillarMesh(s, stack) { const pal = this.pal, g = new THREE.Group(); let y = 0; const parts = [];
+  /* kit pillar: one piece sized to the theme's height range, a stack of 2-3 pieces (rocks, crates, barrels; the city's
+     metal column = bottom / centre / top in order), or the city's tall metal column (bottom + centres + top, thickened) */
+  _kitPillar(s, stack) {
+    const KT = this.kitTheme(); if (!KT || !KT.pillars) return null; const P = KT.pillars, th = this.theme, g = new THREE.Group(), parts = []; let y = 0, r = 0;
+    const put = (p, sc, overlap) => { const b = EnvKits.build(this, p, sc, {tint: this.cfg.kits.tint_pct / 100}); b.g.position.set(this.r(-.08, .08) * b.w, y, this.r(-.08, .08) * b.d);
+      b.g.rotation.y = this.r(0, Math.PI * 2); g.add(b.g); parts.push(b.g); y += b.h * (overlap || 1); r = Math.max(r, Math.min(b.w, b.d) * .48); };
+    if (stack && P.stack) { const ordered = th === 'city', n = ordered ? 3 : 2 + (this.rnd() * 2 | 0), big = th === 'nature' ? this.r(.8, 1.1) : this.r(1.4, 1.9);
+      for (let k = 0; k < n; k++) { const p = EnvKits.partOf(th, ordered ? P.stack[k] : this.pick(P.stack)); if (!p) continue; put(p, s * (ordered ? 1.1 : big * this.r(.85, 1.1)), th === 'nature' ? .78 : 1); }
+      if (parts.length) return {g, h: y, r: Math.max(.5, r), parts}; return null; }
+    const e = this.pick(P.list);
+    if (e === 'pillar:metal') { const want = this.r(P.h[0], P.h[1]) * s, mid = Math.max(0, Math.round(want / 2.4) - 2), sc = want / (3 * (2 + mid)) * 1.5;
+      const seq = ['Metal_Column_Bottom']; for (let k = 0; k < mid; k++) seq.push('Metal_Column_Center'); seq.push('Metal_Column_Top');
+      const spin = this.r(0, Math.PI * 2);
+      for (const nm of seq) { const p = EnvKits.part('city', nm); if (!p) return null; const b = EnvKits.build(this, p, sc, {tint: 0}); b.g.position.y = y; b.g.rotation.y = spin; g.add(b.g); parts.push(b.g); y += b.h; r = Math.max(r, Math.min(b.w, b.d) * .5); }
+      return {g, h: y, r: Math.max(.5, r), parts}; }
+    const m = this.kit('pillars', null, s); if (!m) return null; return {g: m.g, h: m.h, r: Math.max(.4, Math.min(m.w, m.d) * .45), parts: [m.g]}; }
+  _pillarMesh(s, stack) { const kp = this._kitPillar(s, stack); if (kp) return kp;
+    const pal = this.pal, g = new THREE.Group(); let y = 0; const parts = [];
     if (stack) { const n = 2 + (this.rnd() * 2 | 0); let r = this.r(1.2, 1.8) * s;
       for (let k = 0; k < n; k++) { const b = this.inked(new THREE.DodecahedronGeometry(r, 0), this.toon(pal.rock[k % 2])); b.scale.y = .8; b.position.set(this.r(-.2, .2) * r, y + r * .8, this.r(-.2, .2) * r); b.rotation.set(this.r(0, 3), this.r(0, 3), 0); g.add(b); parts.push(b); y += r * 1.45; r *= this.r(.65, .85); }
       return {g, h: y, r: 1.6 * s, parts}; }
@@ -637,10 +703,12 @@ class World {
     for (let i = 0; i < n; i++) { const stack = this.rnd() * 100 < P.multi_chance; const pm = this._pillarMesh(s, stack); const u = this.freeU(pm.r); if (!u) continue;
       this.orient(pm.g, u, -.1, undefined, pm.r); this._addItem('pillar', 'pillars', u, pm.g, [{r: pm.r, h: pm.h}], {hp: P.hp, maxHp: P.hp, color: this.pal.rock[0], height: pm.h, parts: pm.parts}); }
   }
-  _treeMesh(kind, s) { const pal = this.pal, g = new THREE.Group(); const trunk = this.toon(pal.trunk); let h;
+  _treeMesh(kind, s) { const kt = this.kit('trees', kind, s);
+    if (kt) { kt.g.userData.kitTree = true; return {g: kt.g, h: kt.h, r: Math.max(.3, Math.min(.9, .45 * s * kt.h / 5.5))}; }
+    const pal = this.pal, g = new THREE.Group(); const trunk = this.toon(pal.trunk); let h;
     if (kind === 'pine') { h = this.r(4, 7) * s; const t = this.inked(new THREE.CylinderGeometry(.18 * s, .28 * s, h * .4, 6), trunk); t.position.y = h * .2; g.add(t);
       const lc = this.toon(this.pick(pal.leaf)); for (let k = 0; k < 3; k++) { const c = this.inked(new THREE.ConeGeometry((1.6 - k * .4) * s, h * .38, 7), lc, 1.05); c.position.y = h * (.38 + k * .2); c.rotation.y = this.r(0, 1); g.add(c); } }
-    else if (kind === 'round') { h = this.r(3.5, 6) * s; const t = this.inked(new THREE.CylinderGeometry(.2 * s, .32 * s, h * .55, 6), trunk); t.position.y = h * .27; g.add(t);
+    else if (kind === 'round' || kind === 'twisted') { h = this.r(3.5, 6) * s; const t = this.inked(new THREE.CylinderGeometry(.2 * s, .32 * s, h * .55, 6), trunk); t.position.y = h * .27; g.add(t);
       const lc = this.toon(this.pick(pal.leaf)); for (let k = 0; k < 3; k++) { const c = this.inked(new THREE.IcosahedronGeometry(this.r(1, 1.6) * s, 0), lc, 1.05); c.position.set(this.r(-.6, .6) * s, h * .7 + this.r(-.3, .4) * s, this.r(-.6, .6) * s); g.add(c); } }
     else { h = this.r(3, 5.5) * s; const t = this.inked(new THREE.CylinderGeometry(.12 * s, .3 * s, h, 5), trunk); t.position.y = h / 2; g.add(t);
       for (let k = 0; k < 4; k++) { const L = this.r(.8, 1.6) * s; const b = this.inked(new THREE.CylinderGeometry(.04 * s, .1 * s, L, 4), trunk); const a = this.r(0, 6.28); b.position.set(Math.cos(a) * L * .35, h * this.r(.55, .9), Math.sin(a) * L * .35); b.rotation.set(Math.sin(a) * .9, 0, -Math.cos(a) * .9); g.add(b); } }
@@ -650,12 +718,17 @@ class World {
     const add = (kind, n, make) => { for (let i = 0; i < Math.min(500, Math.round(n * per)); i++) { const m = make(); const u = this.freeU(m.r + .5); if (!u) continue; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem(kind, 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h}); } };
     const tree = () => { const k = this.pick(S.tree_kinds); const m = this._treeMesh(k, s); m.col = pal.leaf[0]; return m; };
-    if (S.tree_kinds.length && S.forest) this._buildGroves(S, tree);
-    if (S.tree_kinds.length) add('tree', S.trees, tree);
+    const KT = this.kitTheme(), trees = S.tree_kinds.length && !(KT && KT.noTrees);   // the sci-fi theme has no trees
+    if (trees && S.forest) this._buildGroves(S, tree);
+    if (trees) add('tree', S.trees, tree);
+    // kit props (crates, barrels, bushes, bollards ...): breakable scenery of the theme
+    if (KT && this.cfg.kits.props > 0) add('prop', this.cfg.kits.props, () => { const m = this.kit('props', null, s); if (!m) return {g: new THREE.Group(), h: .1, r: .3, col: pal.rock[0]};
+      m.r = Math.max(.25, Math.min(1.6, Math.max(m.w, m.d) * .42)); m.col = pal.dirt; return m; });
     add('crystal', S.crystals, () => { const g = new THREE.Group(); const c = this.pick(pal.crystal); const cm = this.basic(c); let h = 0;
       for (let k = 0; k < 4; k++) { const q = this.inked(new THREE.OctahedronGeometry(1, 0), cm, 1.1); const hh = this.r(1, 2.6) * s; q.scale.set(.35 * s, hh, .35 * s); const a = k * 1.7; q.position.set(Math.cos(a) * .4 * s, hh * .6, Math.sin(a) * .4 * s); q.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); g.add(q); h = Math.max(h, hh * 1.6); }
       return {g, h, r: .8 * s, col: c}; });
-    add('column', S.columns, () => { const g = new THREE.Group(); const h = this.r(2, 5) * s; const m = this.toon(pal.rock[0]);
+    add('column', S.columns, () => { const kc = this.kit('columns', null, s); if (kc) { kc.r = Math.max(.4, Math.min(2.4, Math.min(kc.w, kc.d) * .45)); kc.col = pal.rock[0]; return kc; }
+      const g = new THREE.Group(); const h = this.r(2, 5) * s; const m = this.toon(pal.rock[0]);
       const c = this.inked(new THREE.CylinderGeometry(.5 * s, .55 * s, h, 10), m); c.position.y = h / 2; g.add(c); const b = this.inked(new THREE.BoxGeometry(1.4 * s, .35 * s, 1.4 * s), this.toon(pal.rock[1])); b.position.y = .17 * s; g.add(b);
       if (this.rnd() < .5) { const t = this.inked(new THREE.BoxGeometry(1.3 * s, .3 * s, 1.3 * s), this.toon(pal.rock[1])); t.position.y = h; g.add(t); } else c.rotation.z = this.r(-.05, .05);
       return {g, h, r: .6 * s, col: pal.rock[0]}; });
@@ -678,6 +751,70 @@ class World {
       if (!u) continue; placed.push({u, r: m.r}); made++; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem('tree', 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h, grove: true}); } }
   }
+  // ---------------------------------------------------------------- kit buildings / set pieces (landmarks: solid, never break)
+  _buildKitBuilds() {
+    const KT = this.kitTheme(), KC = this.cfg.kits; if (!KT || !KT.builds || !(KC.buildings > 0)) return; const s = KC.building_size_pct / 100;
+    for (let i = 0; i < Math.min(40, KC.buildings); i++) { const b = this._kitBuild(this.pick(KT.builds), s); if (!b) continue;
+      const u = this.freeU(b.rad, 60); if (!u) continue;
+      this.orient(b.g, u, -.15, this.r(0, Math.PI * 2), Math.min(b.rad * .6, 6));
+      const cols = b.cols.map(c => ({u: new THREE.Vector3(c[0], 0, c[1]).applyQuaternion(b.g.quaternion).add(b.g.position).normalize(), r: c[2], h: c[3]}));
+      this._addItem('building', 'landmarks', u, b.g, cols, {breakable: false, solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme}); } }
+  /* one set piece of the theme, built round its own origin: {g, h, rad (footprint radius, m), cols: [[x, z, r, h]] (local, m)}
+     house / tower_house = Medieval Village modular walls (2 m x 3.12 m) on a W x D module grid, corner posts, a round-tile
+     roof sized to it, a door, sometimes a second floor / chimney; room = Sci-Fi 4 m cells walled round with one door; pad =
+     a round landing pad ringed by tall columns; Building_* = a whole Downtown City building; grand_tree / rock_face = the
+     nature kit's giant twisted trees and the Poly Haven rock faces. */
+  _kitBuild(kind, s) {
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); const cols = [], th = this.theme, tint = this.cfg.kits.tint_pct / 100;
+    const piece = (kit, name, x, y, z, ry, sc, parent) => { const p = EnvKits.part(kit, name); if (!p) return null;
+      const b = EnvKits.build(this, p, sc || 1, {centre: false, tint}); b.g.position.set(x, y, z); b.g.rotation.y = ry || 0; (parent || inner).add(b.g); return b; };
+    const grid = (w, d, h, k) => { const st = Math.max(1.4, Math.min(w, d) / 2), nx = Math.max(1, Math.round(w / st)), nz = Math.max(1, Math.round(d / st));
+      for (let a = 0; a < nx; a++) for (let c = 0; c < nz; c++) cols.push([(-w / 2 + (a + .5) * w / nx) * k, (-d / 2 + (c + .5) * d / nz) * k, Math.max(w / nx, d / nz) * .62 * k, h * k]); };
+    if (kind === 'house' || kind === 'tower_house') {
+      const tower = kind === 'tower_house', W = tower ? 2 : 2 + (this.rnd() < .4 ? 1 : 0), D = tower ? 2 : W + (this.rnd() * 2 | 0), floors = tower ? 3 : 1 + (this.rnd() < .45 ? 1 : 0);
+      const brick = this.rnd() < .5, FH = 3.12, sc = s * this.r(.95, 1.1);
+      const set = st => st === 0 && brick ? ['Wall_UnevenBrick_Straight', 'Wall_UnevenBrick_Window_Wide_Round', 'Wall_UnevenBrick_Window_Thin_Round', 'Wall_UnevenBrick_Window_Wide_Flat', 'Wall_UnevenBrick_Door_Round']
+        : ['Wall_Plaster_Straight', 'Wall_Plaster_Window_Wide_Round', 'Wall_Plaster_Window_Thin_Round', 'Wall_Plaster_WoodGrid', 'Wall_Plaster_Door_Round'];
+      const sides = [[W, i => [-W + 1 + 2 * i, D], 0], [W, i => [W - 1 - 2 * i, -D], Math.PI], [D, i => [-W, D - 1 - 2 * i], -Math.PI / 2], [D, i => [W, -D + 1 + 2 * i], Math.PI / 2]];
+      const doorAt = (W / 2) | 0;
+      for (let st = 0; st < floors; st++) { const y = st * FH, L = set(st);
+        sides.forEach(([n, at, ry], si) => { for (let i = 0; i < n; i++) { const [x, z] = at(i), door = st === 0 && si === 0 && i === doorAt;
+          const w = piece('village', door ? L[4] : L[(this.rnd() * 4) | 0], x, y, z, ry); if (door && w) piece('village', 'Door_1_Round', -.53, .03, -.1, 0, 1, w.g); } });
+        for (const [x, z] of [[-W, -D], [W, -D], [-W, D], [W, D]]) piece('village', 'Corner_ExteriorWide_Wood', x, y, z, 0); }
+      const top = floors * FH, roof = tower ? 'Roof_Tower_RoundTiles' : 'Roof_RoundTiles_' + 2 * W + 'x' + 2 * D; const rf = piece('village', roof, 0, top, 0, 0);
+      if (!rf) return null;
+      if (!tower && this.rnd() < .5) piece('village', 'Prop_Chimney', W - .8, top - 1.2, -D + 1, 0);
+      inner.scale.setScalar(sc); grid(W * 2, D * 2, top, sc);
+      return {g, h: (top + rf.h * .8) * sc, rad: Math.hypot(W, D) * sc + .5, cols}; }
+    if (kind === 'room') {
+      const shapes = [[[0, 0]], [[0, 0], [1, 0]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]]], cells = this.pick(shapes), C = 4, sc = s * this.r(.95, 1.1);
+      const has = (a, b) => cells.some(c => c[0] === a && c[1] === b), mx = Math.max(...cells.map(c => c[0])), mz = Math.max(...cells.map(c => c[1]));
+      const ox = -mx * C / 2, oz = -mz * C / 2; const walls = ['WallAstra_Straight', 'WallAstra_Straight_Window', 'WallWindow_Straight', 'WallBand_Straight', 'WallAstra_Straight_Divided'];
+      const edges = []; cells.forEach(([a, b]) => { const x = ox + a * C, z = oz + b * C;
+        piece('scifi', this.pick(['Platform_DarkPlates', 'Platform_Metal2', 'Platform_Squares']), x, .04, z, 0);
+        if (!has(a - 1, b)) edges.push([x, z, 0, x - 2, z]); if (!has(a + 1, b)) edges.push([x, z, Math.PI, x + 2, z]);
+        if (!has(a, b + 1)) edges.push([x, z, Math.PI / 2, x, z + 2]); if (!has(a, b - 1)) edges.push([x, z, -Math.PI / 2, x, z - 2]);
+        if (this.rnd() < .55) piece('scifi', this.pick(['Prop_Computer', 'Prop_Crate3', 'Prop_Barrel_Large', 'Prop_ItemHolder']), x + this.r(-1, 1), 0, z + this.r(-1, 1), this.r(0, 6.28)); });
+      const door = (this.rnd() * edges.length) | 0;
+      edges.forEach(([x, z, ry, ex, ez], k) => { const along = Math.abs(Math.sin(ry)) > .5 ? [1, 0] : [0, 1];   // the wall runs along x when it closes a +/- z side
+        if (k === door) { piece('scifi', 'Door_Frame_Square', ex, 0, ez, along[0] ? 0 : Math.PI / 2);
+          for (const q of [-1, 1]) cols.push([(ex + along[0] * q * 2.1) * sc, (ez + along[1] * q * 2.1) * sc, .45 * sc, 5 * sc]); return; }
+        piece('scifi', this.pick(walls), x, 0, z, ry);
+        for (const q of [-1, 1]) cols.push([(ex + along[0] * q) * sc, (ez + along[1] * q) * sc, 1.1 * sc, 3 * sc]); });
+      inner.scale.setScalar(sc); return {g, h: 5 * sc, rad: Math.hypot(mx + 1, mz + 1) * C / 2 * sc + .5, cols}; }
+    if (kind === 'pad') { const sc = s * this.r(1, 1.25), n = 2 + (this.rnd() * 3 | 0), a0 = this.r(0, 6.28);
+      if (!piece('scifi', 'Platform_Round1', 0, .03, 0, 0)) return null;
+      for (let k = 0; k < n; k++) { const a = a0 + k / n * Math.PI * 2, x = Math.cos(a) * 3.6, z = Math.sin(a) * 3.6;
+        piece('scifi', 'Column_Large_Straight', x, 0, z, -a, this.r(.55, .8)); cols.push([x * sc, z * sc, .8 * sc, 8 * sc]); }
+      for (let k = 0; k < 4; k++) { const a = a0 + (k + .5) / 4 * Math.PI * 2; piece('scifi', 'Prop_Light_Floor', Math.cos(a) * 2.6, .05, Math.sin(a) * 2.6, -a); }
+      inner.scale.setScalar(sc); return {g, h: 8 * sc, rad: 4.4 * sc, cols}; }
+    if (kind === 'grand_tree') { const p = EnvKits.part('nature', 'TwistedTree_' + (1 + (this.rnd() * 5 | 0))); if (!p) return null; const sc = s * this.r(.85, 1.15);
+      const b = EnvKits.build(this, p, sc, {centre: false, tint}); inner.add(b.g); cols.push([0, 0, 1.1 * sc, b.h]); return {g, h: b.h, rad: 3 * sc, cols}; }
+    if (kind === 'rock_face') { const p = EnvKits.part('rocks', this.pick(['rock_face_01_1k', 'rock_face_02_1k'])); if (!p) return null;
+      const b = EnvKits.build(this, p, s * this.r(1.8, 2.6), {tint}); inner.add(b.g); grid(b.w, b.d, b.h, 1); return {g, h: b.h, rad: Math.hypot(b.w, b.d) * .42, cols}; }
+    if (/^Building_/.test(kind)) { const p = EnvKits.part('city', kind); if (!p) return null;
+      const b = EnvKits.build(this, p, s * this.r(.5, .62), {tint: 0}); inner.add(b.g); grid(b.w * .9, b.d * .9, b.h, 1); return {g, h: b.h, rad: Math.hypot(b.w, b.d) * .5, cols}; }
+    return null; }
   // ---------------------------------------------------------------- hits on items
   cfgOf(it) { return it.group === 'pillars' ? this.cfg.pillars : it.group === 'scenery' ? this.cfg.scenery : null; }
   // dmg = damage of a hit / shot / blast, speed = px/s of a thrown fighter (0 if none). dir = planet tangent (optional).
@@ -1141,7 +1278,7 @@ class World {
   dispose() { this.marks.forEach(x => this._dropMark(x)); this.marks = []; this.items.forEach(it => { this.setFade(it, 1); this._dropStump(it); });
     this.slices.forEach(sl => { this.root.remove(sl.pivot); sl.top.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); }); }); this.slices = [];
     this.scene.remove(this.root); this.scene.remove(this.sky); this.geos.forEach(g => g.dispose && g.dispose());
-    for (const k in this.mats) this.mats[k].dispose(); this.inkMat.dispose(); this.grad.dispose(); if (!this.sat) BEND.w = 0; }
+    for (const k in this.mats) this.mats[k].dispose(); if (typeof EnvKits !== 'undefined') EnvKits.disposeWorld(this); this.inkMat.dispose(); this.grad.dispose(); if (!this.sat) BEND.w = 0; }
 }
 
 // Gravity numbers for the game (gravity.js / fighter.js / combat.js read these; 100 % = the old constants).

@@ -2112,8 +2112,8 @@ Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (defa
 
 ## Collected art assets: environment kits, FX textures, base characters (2026-12-13)
 
-Free, shareable (**CC0**) assets for V3 arenas, effects and fighters. Not wired into the game yet: they are the
-library to build from. Sources, authors and licences: the `CREDITS.md` in each folder.
+Free, shareable (**CC0**) assets for V3 arenas, effects and fighters. The environment kits now dress the planets
+(next section); the FX textures and base characters are not wired in yet. Sources, authors and licences: the `CREDITS.md` in each folder.
 
 - **`v3/assets/env/<kit>.glb`** (46 MB): one .glb per pack, one top-level node per prop named after the source model,
   at the origin, shared textures stored once. Kits: `stylized_nature` (68: trees, rocks, flowers, paths),
@@ -2175,3 +2175,33 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
 - **Not done yet:** the game, Rig Forge 3D and FX Studio 3D do not wear a studio character yet (next step: a fighter
   picks a `.char3d.json` as its body; the game builds it with char3d.js and keeps retargeting the clips onto it).
   Face shapes, more parts / accessories on any bone, and saved full presets are on the improvement list.
+
+## Planet themes from the environment kits (Doodo 2026-12-13)
+
+Doodo picked **one full theme per planet**: each planet of the planet system is dressed end to end by one theme of the
+`v3/assets/env` kits. World Studio 3D section **"Environment kits (art)"**: Kit art on, Planet 1 / 2 / 3 theme (Nature,
+Medieval village, City, Sci-fi, Random = one the planets before it don't use), Buildings / set pieces, Building size,
+Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts and break rules of the other sections
+(Ground cover, Pillars, Scenery, Landmarks) still apply; the theme only swaps what the pieces are.
+
+- **`v3/js/envkits.js`** (game + World Studio 3D): `THEMES` table (per theme: kits, trees by tree kind, grass, stones,
+  pillars (+ stacks), columns, props, building kinds), loads a kit once (XMLHttpRequest on file://, or World Studio 3D's
+  linked "Art folder…"), bakes a part's quantized geometry to float once on first use (shared by every copy), cel (toon)
+  copies of the pack materials per world (plants / rocks tinted toward the look), back-face ink pushed along the normal
+  (only on solid meshes up to `INK_MAX` triangles). `BUDGET` = most triangles a piece of each list may have (lighter
+  pieces are preferred: a world holds hundreds of trees / props).
+- **`world3d.js`**: `World._pickTheme` (opts.theme / usedThemes from space3d.js, else Planet 1), `kitsOn` only once the
+  theme's art is loaded; until then the hand-made shapes are used and `kitWait` makes the host rebuild
+  (`EnvKits.onLoad`: planet.js `planetReset` with the same seed, World Studio 3D `rebuild`). Kit pieces: `_kitCover`
+  (instanced, same hide-in-holes bookkeeping), `_treeMesh` (kit tree, sight shapes = trunk + crown), `_kitPillar`,
+  scenery `column` / new breakable kind `prop`, `_buildKitBuilds` / `_kitBuild` (group `landmarks`, kind `building`,
+  solid, never break): `house` / `tower_house` (Medieval Village 2 m wall modules on a W x D grid, corner posts, round-tile
+  roof sized to it, door, 2nd floor / chimney), `room` (Sci-Fi 4 m cells walled round, one door), `pad` (landing pad +
+  tall columns), `Building_*` (Downtown City), `grand_tree` / `rock_face` (nature). Sci-fi has no trees.
+- Game boot (`main.js envKitsFirst`) loads the themes' kits before the first planet is built (capped at 20 s).
+- Cost: with kit art the start planet renders ~2.5 M triangles per frame in a test (hand-made shapes ~0.7 M) but far
+  fewer draw calls (~1,000 vs ~3,400). If a machine struggles, lower trees / grove density or switch Kit art off.
+- World Studio 3D: "Planet 1 / 2 / 3" picker in the view bar previews each planet's theme. Opened straight from
+  `World Studio 3D.bat` the browser can't read `v3/assets/env` by itself: click **Art folder…** once and pick that folder
+  (remembered).
+

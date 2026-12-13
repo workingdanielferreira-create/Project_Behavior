@@ -88,6 +88,7 @@ details[open] summary .chev { transform: rotate(90deg); }
     <h1>World Studio 3D</h1>
     <button id="dirBtn" type="button">Characters folder…</button>
     <button id="reconnect" type="button" hidden>Reconnect</button>
+    <button id="artBtn" type="button" hidden title="The environment kit art (v3/assets/env) could not be read straight from disk here: pick that folder once (remembered), or open World Studio 3D with its .bat">Art folder…</button>
     <button id="saveBtn" type="button" class="primary">Save</button>
     <label class="auto" title="Saves characters/world3d.json half a second after each change; a running game (run_v3.bat) picks it up within a second."><input id="autoSave" type="checkbox"> Auto-save &amp; live game</label>
     <button id="openBtn" type="button">Open file…</button>
@@ -102,6 +103,7 @@ details[open] summary .chev { transform: rotate(90deg); }
       <button type="button" id="vGround" aria-pressed="false">Ground view</button>
       <button type="button" id="vSpin" aria-pressed="true">Spin</button>
       <button type="button" id="reroll">New random world</button>
+      <select id="showPlanet" aria-label="Which planet of the planet system to preview" title="Preview planet 1, 2 or 3 (their themes: section Environment kits)"><option value="1">Planet 1</option><option value="2">Planet 2</option><option value="3">Planet 3</option></select>
       <select id="clickFx" aria-label="What a click on the planet does" title="What a click on the planet fires"></select>
       <button type="button" id="fxAgain" title="Fire the picked FX again at the last spot (a new random roll each time)">Again</button>
       <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s)"><span id="tSpeedV">2000</span>&nbsp;px/s</label>
@@ -114,6 +116,8 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../lib/three.min.js"></script>
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/world3d.js"></script>
+<script src="../lib/GLTFLoader.js"></script>
+<script src="../js/envkits.js"></script>   <!-- environment kits: one theme of CC0 art per planet (section "Environment kits") -->
 <script src="../js/impact3d.js"></script>   <!-- Impact FX (10 anime ground impacts): its sections join the panel, click-to-test -->
 <script src="../js/cleave3d.js"></script>   <!-- ground cleaves (FX Studio 3D presets): click-to-test, section "Cleaves" -->
 <script>
@@ -146,13 +150,15 @@ function standIns() {
 function rebuild(keepCam) {
   if (typeof cleaves !== 'undefined') { cleaves.forEach(cv => cv.dispose()); cleaves = []; CVT.u = null; }
   if (world) world.dispose(); if (figs) scene.remove(figs.g); if (IMP.sys) { IMP.sys.clear(); IMP.u = null; }
-  world = new World3D.World(scene, S.cfg, {seed: S.cfg.planet.seed || S.seed, studio: true});
+  const pn = +$('showPlanet').value || 1, theme = S.cfg.kits ? S.cfg.kits['planet' + pn] : null;
+  world = new World3D.World(scene, S.cfg, {seed: ((S.cfg.planet.seed || S.seed) + 7919 * (pn - 1)) % 2147483647 || pn, studio: true, theme});
   world.setAnchor(0, 0, true);
   scene.background = new THREE.Color(world.pal.sky[1]); const fr = world.fogRange();
   scene.fog = new THREE.Fog(world.pal.fog, fr ? fr[0] : 1e5, fr ? fr[1] : 2e5); S.fog = fr;
   figs = standIns(); scene.add(figs.g);
   if (!keepCam) setView(S.view);
   drawHud();
+  if (world.kitWait) EnvKits.load([world.theme], () => drawHud());   // the HUD says when the art is missing
 }
 function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v === 'orbit'); $('vGround').setAttribute('aria-pressed', v === 'ground');
   const R = world ? world.R : 55;
@@ -160,6 +166,18 @@ function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v ===
   else { const hy = world && world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0;   // on the start ground (Water: the start island)
     ctl.target.set(0, 1 + hy, 0); cam.position.set(0, 4.5 + hy, 11); ctl.minDistance = 2; ctl.maxDistance = R * 3; }
   ctl.update(); }
+$('showPlanet').onchange = () => rebuild(true);
+// kit art: rebuild once it has loaded; if it can't be read from disk (browser without file access), offer the folder link
+EnvKits.onLoad(() => { if (world && world.kitWait) rebuild(true); });
+function kitNote() { if (!world || !world.theme) return S.cfg.kits && S.cfg.kits.enabled ? '' : 'kit art off';
+  const T = EnvKits.THEMES[world.theme], name = T ? T.label : world.theme;
+  if (world.kitsOn) { $('artBtn').hidden = true; return 'theme <b>' + esc(name) + '</b>'; }
+  if (EnvKits.wanted(world.theme)) return 'theme <b>' + esc(name) + '</b> · loading the art…';
+  $('artBtn').hidden = false; return 'theme <b>' + esc(name) + '</b> · <b>art not found</b>: click Art folder… and pick v3/assets/env'; }
+async function artSource(h) { EnvKits.source = async f => { try { return await (await (await h.getFileHandle(f)).getFile()).arrayBuffer(); } catch (e) { return null; } }; }
+$('artBtn').onclick = () => { if (!window.showDirectoryPicker || inFrame()) { status('This browser cannot open a folder: open World Studio 3D with "World Studio 3D.bat".', true); return; }
+  window.showDirectoryPicker({id: 'pbart', mode: 'read'}).then(h => { artSource(h); db('readwrite', st => st.put(h, 'art')).catch(() => {}); EnvKits.retry(); rebuild(true); })
+    .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); }); };
 $('vOrbit').onclick = () => setView('orbit'); $('vGround').onclick = () => setView('ground');
 $('vSpin').onclick = () => { S.spin = !S.spin; $('vSpin').setAttribute('aria-pressed', S.spin); };
 $('reroll').onclick = () => { S.seed = (Math.random() * 1e9) | 0; if (S.cfg.planet.seed) status('World seed is fixed (' + S.cfg.planet.seed + '): set it to 0 for random worlds.', true); rebuild(true); };
@@ -171,7 +189,7 @@ function jumpInfo() { const G = World3D.gravityOf(S.cfg); const h1 = 300 * G.jum
 function drawHud() { if (!world) return; const J = jumpInfo(), C = S.cfg, P = C.planet;
   const circ = 2 * Math.PI * world.R, live = world.items.filter(i => !i.dead);
   const n = k => live.filter(i => i.group === k).length;
-  $('hud').innerHTML = '<b>' + esc(world.lookName) + '</b> · seed ' + (P.seed || S.seed) + (P.seed ? ' (fixed)' : ' (random each fight)') + '<br>' +
+  $('hud').innerHTML = '<b>' + esc(world.lookName) + '</b> · ' + kitNote() + ' · seed ' + (P.seed || S.seed) + (P.seed ? ' (fixed)' : ' (random each fight)') + '<br>' +
     'radius ' + world.R.toFixed(0) + ' m · once round ' + circ.toFixed(0) + ' m (' + (circ / 1.8).toFixed(0) + ' bodies)' + (P.enabled ? '' : ' · <b>planet OFF: the game uses the flat arena</b>') + '<br>' +
     'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · landmarks ' + n('landmarks') + ' · marks ' + world.marks.length + '<br>' +
     waterHud() +
@@ -355,6 +373,9 @@ $('fileIn').onchange = async function () { const f = this.files && this.files[0]
   catch (e) { status('Not a world file: ' + e.message, true); } this.value = ''; };
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+// the art folder picked before (remembered): read the kits through it when the disk can't be read directly
+if (window.showDirectoryPicker && window.indexedDB && !inFrame()) db('readonly', st => st.get('art')).then(h => { if (!h || !h.queryPermission) return;
+  return h.queryPermission({mode: 'read'}).then(p => { if (p === 'granted') { artSource(h); if (world && world.theme && !world.kitsOn && !EnvKits.wanted(world.theme)) { EnvKits.retry(); rebuild(true); } } }); }).catch(() => {});
 buildPanel(); rebuild(); requestAnimationFrame(frame);
 </script>
 </body>

@@ -71,7 +71,9 @@ function sysBuild(){sysTeardown();const C=SC();if(!PLANET||!world||!C||!C.enable
     const d=new THREE.Vector3(Math.cos(el)*Math.cos(az[k-1]),Math.sin(el),Math.cos(el)*Math.sin(az[k-1])),b=S0.dot(d);
     const D=-b+Math.sqrt(Math.max(0,b*b-S0.lengthSq()+T*T)),c=S0.clone().addScaledVector(d,D);
     const free=looks.filter(l=>!used.includes(l)),look=(free.length?free:looks)[(world.seed*(k+3))%(free.length||looks.length)];used.push(look);
-    const w=new World3D.World(scene,WORLD_CFG,{seed:(world.seed+7919*k)%2147483647||k,sat:true,radius:R,look});
+    // environment kit theme (envkits.js): the Planet 2 / 3 setting ('random' = one the planets before it don't use)
+    const KC=WORLD_CFG.kits,theme=KC?KC['planet'+(k+1)]:null,usedT=SYS.pl.map(p=>p.w.theme).filter(Boolean);
+    const w=new World3D.World(scene,WORLD_CFG,{seed:(world.seed+7919*k)%2147483647||k,sat:true,radius:R,look,theme,usedThemes:usedT});
     SYS.pl.push({i:k,w,c,R,hp:C.planet_hp,max:C.planet_hp,dead:false,cracks:0,flash:0,imp:null,acc:0});}
   SYS.c0.set(0,0,0);SYS.pl.forEach(p=>SYS.c0.add(p.c));SYS.c0.multiplyScalar(1/SYS.pl.length);
   SYS.edgeR=Math.max(...SYS.pl.map(p=>p.c.distanceTo(SYS.c0)+p.R))+C.edge_m;
