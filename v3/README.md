@@ -2109,3 +2109,27 @@ Review: `bash v3/tools/blademaster/review/go.sh <tag> [action,action,...]` (defa
 - Sky fighters: fxkit `flight.hover_m` (m) = the lowest height a flying fighter settles at (realkits `k.hoverM`,
   fighter.js updAltitude: the wanted height never goes below it); Sueko 1.6.
 
+
+## Collected art assets: environment kits, FX textures, base characters (2026-12-13)
+
+Free, shareable (**CC0**) assets for V3 arenas, effects and fighters. Not wired into the game yet: they are the
+library to build from. Sources, authors and licences: the `CREDITS.md` in each folder.
+
+- **`v3/assets/env/<kit>.glb`** (46 MB): one .glb per pack, one top-level node per prop named after the source model,
+  at the origin, shared textures stored once. Kits: `stylized_nature` (68: trees, rocks, flowers, paths),
+  `fantasy_props` (94: banners, braziers, crates, potions, weapon stands), `medieval_village` (176: walls, roofs,
+  stairs, windows), `scifi` (189: walls, platforms, columns, props, decals), `downtown_city` (153: brick buildings,
+  roads, rooftops, street props), `polyhaven_rocks` (13: moon rocks, rock faces, statue, lantern). Load with
+  `GLTFLoader` and take a prop with `gltf.scene.getObjectByName('<name>').clone()`. Vertex data is quantized
+  (KHR_mesh_quantization, no decoder needed).
+- **`v3/assets/fx/<pack>/`** (19 MB): Kenney Particle Pack + Smoke (single PNGs, mostly white = tintable), and
+  OpenGameArt sets packed as **flipbooks** (grid PNG + `index.json` with frames / cols / rows / frame size): slash
+  shapes, weapon-slash swings, earth impact, blue ring, plasma / electric, volumetric explosions / flames / rings /
+  shockwaves, summoning circles, charge, explosion atlas.
+- **`characters/bases/`** (34 MB): Quaternius Universal Base Characters (male / female bodies, hairstyles,
+  eyebrows, light / dark skins) and Modular Character Outfits - Fantasy (4 outfits + 26 parts), all on one shared
+  Unreal-style skeleton. To play V3 clips on them, rename the bones to the Mixamo names and retarget the rest pose
+  (mapping in `characters/bases/CREDITS.md`).
+- Tools: `v3/tools/itch_free.py` (downloads ONLY the free tier of a $0 "name your own price" itch.io page, refuses
+  paid pages), `v3/tools/assets_kit.mjs` (merge a folder of glTF props into one kit), `v3/tools/assets_fx.py`
+  (flipbooks + index).

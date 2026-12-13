@@ -1,0 +1,27 @@
+{
+ "circle4.png": {
+  "h": 1000,
+  "type": "still",
+  "w": 1000
+ },
+ "circle5.png": {
+  "h": 1000,
+  "type": "still",
+  "w": 1000
+ },
+ "circle6.png": {
+  "h": 1000,
+  "type": "still",
+  "w": 1000
+ },
+ "circle7.png": {
+  "h": 1000,
+  "type": "still",
+  "w": 1000
+ },
+ "summoning_circle_cbk.png": {
+  "h": 512,
+  "type": "still",
+  "w": 768
+ }
+}

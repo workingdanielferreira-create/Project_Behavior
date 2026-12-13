@@ -1,0 +1,12 @@
+{
+ "charge_0.png": {
+  "h": 960,
+  "type": "still",
+  "w": 960
+ },
+ "charge_1.png": {
+  "h": 1024,
+  "type": "still",
+  "w": 128
+ }
+}

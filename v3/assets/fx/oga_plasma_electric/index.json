@@ -1,0 +1,122 @@
+{
+ "electrical_zap.png": {
+  "cols": 3,
+  "frame_h": 6,
+  "frame_w": 6,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "gravity_burst.png": {
+  "cols": 3,
+  "frame_h": 92,
+  "frame_w": 92,
+  "frames": 9,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "loop_electrical_charging.png": {
+  "cols": 3,
+  "frame_h": 27,
+  "frame_w": 25,
+  "frames": 9,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "loop_electro_storm.png": {
+  "cols": 2,
+  "frame_h": 70,
+  "frame_w": 70,
+  "frames": 4,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "loop_gravity_core.png": {
+  "cols": 2,
+  "frame_h": 28,
+  "frame_w": 28,
+  "frames": 3,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "loop_plasma_anomaly.png": {
+  "cols": 2,
+  "frame_h": 92,
+  "frame_w": 92,
+  "frames": 4,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "plasma_ball.png": {
+  "cols": 3,
+  "frame_h": 11,
+  "frame_w": 11,
+  "frames": 8,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "plasma_bubble.png": {
+  "cols": 4,
+  "frame_h": 9,
+  "frame_w": 9,
+  "frames": 10,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "plasma_burst.png": {
+  "cols": 3,
+  "frame_h": 38,
+  "frame_w": 38,
+  "frames": 7,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "plasma_giga_shockwave.png": {
+  "cols": 4,
+  "frame_h": 256,
+  "frame_w": 256,
+  "frames": 11,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "plasma_puff.png": {
+  "cols": 2,
+  "frame_h": 5,
+  "frame_w": 5,
+  "frames": 4,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "plasma_sparkle.png": {
+  "cols": 3,
+  "frame_h": 13,
+  "frame_w": 13,
+  "frames": 8,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "plasma_spurt.png": {
+  "cols": 4,
+  "frame_h": 5,
+  "frame_w": 5,
+  "frames": 10,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "plasma_super_blast.png": {
+  "cols": 3,
+  "frame_h": 256,
+  "frame_w": 256,
+  "frames": 9,
+  "rows": 3,
+  "type": "flipbook"
+ },
+ "plasma_surge.png": {
+  "cols": 2,
+  "frame_h": 16,
+  "frame_w": 16,
+  "frames": 4,
+  "rows": 2,
+  "type": "flipbook"
+ }
+}

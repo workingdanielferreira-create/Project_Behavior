@@ -1,0 +1,42 @@
+{
+ "earth_impact_1.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 150,
+  "frames": 5,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "earth_impact_2.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 150,
+  "frames": 5,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "earth_impact_3.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 150,
+  "frames": 5,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "earth_impact_4.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 150,
+  "frames": 5,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "earth_impact_5.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 150,
+  "frames": 5,
+  "rows": 2,
+  "type": "flipbook"
+ }
+}

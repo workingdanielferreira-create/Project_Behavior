@@ -1,0 +1,162 @@
+{
+ "alternative_1_1.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_1_2.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_1_3.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_1_4.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_1_5.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_2_1.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_2_2.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_2_3.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_2_4.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_2_5.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_3_1.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_3_2.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_3_3.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_3_4.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "alternative_3_5.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "classic_1.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "classic_2.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "classic_3.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "classic_4.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ },
+ "classic_5.png": {
+  "cols": 3,
+  "frame_h": 150,
+  "frame_w": 126,
+  "frames": 6,
+  "rows": 2,
+  "type": "flipbook"
+ }
+}

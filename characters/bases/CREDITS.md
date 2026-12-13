@@ -1,0 +1,23 @@
+# Base characters + outfits (V3) — credits
+
+Collected 2026-12-13 as starting bodies for V3 fighters (hair, outfits and toon materials go on top). Both sources
+are **CC0 1.0** (public domain, http://creativecommons.org/publicdomain/zero/1.0/), by Quaternius: no attribution
+is required, it is given here anyway. Licence checked on the itch.io pages ("Creative Commons Zero v1.0 Universal")
+and in each pack's licence file. Only the free [Standard] downloads were taken ($0 "name your own price"); the
+paid [Source] tiers were not.
+
+| Folder | Source | Page |
+|---|---|---|
+| quaternius_ubc/ | Universal Base Characters [Standard]: `Superhero_Male.glb`, `Superhero_Female.glb` (body, eyes, eyebrows, default hair), hairstyles + eyebrows rigged to the `Head` bone, `skins/` = light / dark skin base colours (1024 px JPEG, swap the body material's map) | https://quaternius.itch.io/universal-base-characters (https://quaternius.com/packs/universalbasecharacters.html) |
+| quaternius_outfits/ | Modular Character Outfits - Fantasy [Standard]: 4 full outfits (Male/Female Peasant, Ranger) + `parts/` (26 separate pieces: body, arms, legs, feet, hoods, pauldrons, bracers, belts, kneepads) | https://quaternius.itch.io/modular-character-outfits-fantasy (https://quaternius.com/packs/modularcharacteroutfitsfantasy.html) |
+
+Changes: glTF -> .glb, textures resized to 1024 px, normal / roughness maps (and opaque base colours) as JPEG,
+unused vertex attributes pruned. Skeletons and skin weights untouched (no quantization on skinned meshes).
+
+**Skeleton:** these use Quaternius' Unreal-style skeleton (`root, pelvis, spine_01..03, neck_01, Head, clavicle_l,
+upperarm_l, lowerarm_l, hand_l, thigh_l, calf_l, foot_l, ball_l` + fingers, 65 bones), the same as the outfits, so
+an outfit is worn by binding it to the base body's bones by name. The V3 rig (`v3/RIG_SPEC.md`) uses Mixamo names
+(`Hips, Spine, LeftArm ...`): to put V3 clips on these bodies, rename the bones (pelvis -> Hips, spine_01..03 ->
+Spine/Spine1/Spine2, neck_01 -> Neck, clavicle_l -> LeftShoulder, upperarm_l -> LeftArm, lowerarm_l -> LeftForeArm,
+hand_l -> LeftHand, thigh_l -> LeftUpLeg, calf_l -> LeftLeg, foot_l -> LeftFoot, ball_l -> LeftToeBase, same for
+_r / Right) and retarget the rest pose the way `v3/tools/blender/paragon_moves.py` does for Unreal-skeleton packs.
