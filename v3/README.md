@@ -2184,6 +2184,22 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   and per side (Link left / right, mirror buttons) shoulder width, upper arm / forearm length + thickness, hand,
   thigh / shin length + thickness, foot. Body presets (`C3D_BODY_PRESETS`). Height in m (the game still draws every
   fighter 1.8 m until the studio is wired in).
+- **Face** (QoL 1, Daniel 2026-12-13; tab Face, key 3; `C3D_FACE`, design `face` {key: -1..1, 0 = as modelled}): 24
+  sliders in 7 groups (head shape, eyes, brows, nose, mouth, jaw & chin, cheeks & ears) + face presets
+  (`C3D_FACE_PRESETS`). The UBC heads have no face bones or shape keys, so the face is BAKED like the body: each slider is
+  a soft region round a landmark (`c3dFaceMarks`, found on the base itself: eye + brow meshes, the face profile for nose
+  tip / mouth / chin, the widest head points for the ears; unit = eye distance) that moves / scales the head's rest
+  vertices (`c3dFaceField`, applied in `c3dFaceBake` before the bone bake). Every mesh skinned to Head gets the same
+  field, weighted by its Head weight (skin, eyes, brows, hair, hood, beard move together; the neck seam never tears).
+  No bone is added or moved. **Expressions**: every head mesh gets the 9 RIG_SPEC shape keys (`C3D_EXPR`: Blink_L / R,
+  Mouth_Open, Brow_Angry / Up / Sad, Mouth_Smile / Grit, Eyes_Wide) as relative morph targets, generated at each bake
+  from the edited face (`c3dExprDelta`), so they fit whatever the sliders made. Preview chips (`C3D_EXPR_LOOKS`: Blink,
+  Wink, Smile, Angry, Shout, Surprised, Sad, Effort; preview only, not saved). **Live face** (`c3dFaceTick`, studio
+  "Live face" + the game's `glbAnim`): blinks every 2-6 s (sometimes twice) and eases into the mood of the clip playing
+  (`C3D_MOODS`: attacks angry + grit, ultimate shout, hits wince, defend grit, dodge wide-eyed, KO / knockdown eyes
+  shut). Close-up button / F = camera on the face (follows the head while a clip plays). Randomise has a Face scope.
+  The Claude export lists the face values and the shape keys. Mouth_Open on the UBC heads opens the lips onto the
+  dark inside (no teeth / tongue in the pack).
 - **Parts.** One per slot (hair, eyebrows, beard, headwear, shoulders, torso, belt, arms, bracers, legs, knee pads,
   feet): dropdown + ◀ ▶ to flick through, colour, Fit (the part's own "Size" shape key), position / turn / size
   (moves the part on the body before the bake, so it still follows the bones). Parts made for another skeleton are not
@@ -2191,7 +2207,7 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   default): base body triangles whose strongest bone a worn part covers are not drawn (`C3D_COVER`).
 - **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
   body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
-  draft kept in the browser between sessions, keys 1-5 = tabs, Space = play / pause, B = bones.
+  draft kept in the browser between sessions, keys 1-6 = tabs, Space = play / pause, B = bones, F = face close-up.
 - **In the game (Daniel 2026-12-13: "per fighter").** A fighter whose folder holds `<folder>.char3d.json` (save the
   studio character under the fighter's name: the name box lists the fighters, the HUD says when the name is one)
   wears it. `build_kits.py` (`write_c3d`) packs the designs + every file they name into `body.gen.js`
@@ -2204,8 +2220,10 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   original in `userData.srcName`), so anchors, weapons, root motion and the ground check find them. Studio and game
   use the same lights and linear colours, so the studio shows the game's look.
 - **Not done yet:** Rig Forge 3D and FX Studio 3D still preview fighters on the placeholder body; a mirror match's
-  enemy copy keeps the same colours (the kit's alternate colour does not tint a studio body). Face shapes, more parts /
-  accessories on any bone, and saved full presets are on the improvement list.
+  enemy copy keeps the same colours (the kit's alternate colour does not tint a studio body); no Jaw / LeftEye / RightEye
+  bones (the face is shape keys only). QoL list being built in order (Daniel 2026-12-13): 1 face (done), 2 accessories
+  on any bone, 3 presets + favourites, 4 slot lock for Randomise, 5 A/B compare, 6 shared palette, 7 mirror part,
+  8 more CC0 outfits / hair.
 
 ## Planet themes from the environment kits (Doodo 2026-12-13)
 
