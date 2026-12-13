@@ -2154,6 +2154,35 @@ MIT) and merged by `assets_kit.mjs`; credits in `v3/assets/env/CREDITS.md`.
   water, scenery, cover, sky, atmosphere); impact FX, cleaves and destructibles stay yours. Pick one, tweak, Save.
   To add one, copy an entry in `planetpresets.js` (keys = the section / field ids in world3d.js).
 
+## Landforms: mountain / valley / hill forms (2026-12-13)
+
+World Studio 3D, section "Mountains & valleys". Each form is a recipe that builds the shape out of the same terrain
+pieces (round blobs, plus new ridge and carve strips along a path). The classic forms are the defaults, and they give
+exactly the same worlds as before.
+
+- **Mountain form.**
+  - *Peaks (classic)*: a main peak with a few shoulders.
+  - *Great mountains*: a big massif (a wide skirt, a body and a summit stacked up) with 3-5 ridges running down its sides.
+    Its radius is always at least twice its height, so even a 40 m mountain has slopes you can climb terrace by terrace
+    and never turns into a spike.
+  - *Mountain ranges*: a chain of 4-6 peaks joined by a ridge.
+- **Height spread (%)**: each mountain is this much above or below Mountain height, at random.
+- **Mountain placement.**
+  - *Scattered*: anywhere.
+  - *Ring round the start*: an arena bowl. Ranges follow the ring, so they wall the fight in.
+  - *Far side*: on the other half of the planet, rising over the horizon as a backdrop.
+- **Mountains no closer than / no further than (m)**: a distance band from the start spot.
+- **Valley form.** *Hollows (classic, lakes fill them)* or *Gorges*. A gorge is a deep narrow channel cut from inside a
+  mountain, through the nearest other mountain and out to the plain. **Gorge exits** (1-4) sets how many ways out it
+  has; each exit ramps back up to the plain. **Gorge width**: the flat floor is about 40 % of it, the rest is steep wall.
+  Gorges are carved after everything else, so they cut straight through mountains. A sea fills them; lakes do not.
+- **Hill form.** *Bumps & dips (classic)* or *Rounded hills*: 3 stacked layers each, so every hill is a smooth dome
+  from its top to its foot. **Hill radius** sets their size; 3-8 m tall looks best.
+- Big mountains and the camera: the camera's sight-line swing (`sightlines.js`) already looks past terrain in the way.
+  Great mountains on the far side, or round the start with Mountains no closer than set, keep the fight itself open.
+- The planet presets use these forms: Desert Colossus (great mountains with gorges), Lava Forge (a ring of ranges with
+  gorges out), Frozen Peaks (great mountains), Jungle Archipelago (ranges), Sakura Shrine and Duel Garden (rounded hills).
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit
