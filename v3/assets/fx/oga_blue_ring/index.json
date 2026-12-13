@@ -1,0 +1,10 @@
+{
+ "blue_ring_explosion.png": {
+  "cols": 5,
+  "frame_h": 200,
+  "frame_w": 200,
+  "frames": 19,
+  "rows": 4,
+  "type": "flipbook"
+ }
+}
