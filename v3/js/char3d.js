@@ -102,7 +102,7 @@ const C3D_BODY_PRESETS = {
 function c3dDefault() {
   const body = {}; c3dBodyKeys().forEach(k => { body[k] = 1; });
   return {format: C3D_FORMAT, version: C3D_VERSION, name: 'new_character', base: 'ubc_male', skin: 'light', skin_tint: '#ffffff',
-    height: 1.8, body, hide_skin: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
+    height: 1.8, body, face: c3dFaceDefault(), hide_skin: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
     weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, notes: ''};}
 function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1}; }
 function c3dGripDef() { return {pos: [0, 0, 0], rot: [0, 0, 0]}; }
@@ -114,7 +114,7 @@ function c3dMerge(j) {
   const D = c3dDefault(), o = j && typeof j === 'object' ? j : {};
   const out = {format: C3D_FORMAT, version: C3D_VERSION, name: String(o.name || D.name).replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_') || D.name,
     base: typeof o.base === 'string' && o.base ? o.base : D.base, skin: typeof o.skin === 'string' ? o.skin : D.skin,
-    skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, hide_skin: o.hide_skin !== false, base_meshes: {}, parts: {},
+    skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, face: {}, hide_skin: o.hide_skin !== false, base_meshes: {}, parts: {},
     weapons: {R: false, L: false}, grip: {}, notes: typeof o.notes === 'string' ? o.notes : ''};
   /* the files the base + skin come from, written into the file too, so a reader (build_kits.py packs them for the
      game) needs no copy of the catalogue */
@@ -123,6 +123,7 @@ function c3dMerge(j) {
   const b = o.body || {};
   C3D_BODY.forEach(s => { const keys = s.side ? [s.k + '_L', s.k + '_R'] : [s.k];
     keys.forEach(k => { out.body[k] = c3dNum(b[k] != null ? b[k] : b[s.k], 1, .2, 3); }); });
+  const fc = o.face || {}; C3D_FACE.forEach(s => { out.face[s.k] = c3dNum(fc[s.k], 0, -2, 2); });
   const bm = o.base_meshes || {};
   for (const n in bm) { const m = bm[n] || {}; out.base_meshes[n] = {on: m.on !== false, tint: c3dCol(m.tint, '#ffffff')}; }
   const P = o.parts && typeof o.parts === 'object' ? o.parts : D.parts;
@@ -194,6 +195,7 @@ function c3dWrap(mesh, bones, grad, info) {
   const ink = new THREE.SkinnedMesh(g, M.ink); ink.name = mesh.name + '_ink'; ink.frustumCulled = false; ink.bind(out.skeleton, out.bindMatrix);
   if (out.morphTargetInfluences) { ink.morphTargetDictionary = out.morphTargetDictionary; ink.morphTargetInfluences = out.morphTargetInfluences; }
   out.userData.c3d = Object.assign({src, inv0, ink}, info || {});
+  const U = out.userData.c3d; U.hw = c3dHeadWeights(out); if (U.hw) c3dAddExprMorphs(out, U);   // on the head: face edits + expressions
   return out;}
 
 /* Build a character. Returns {root (Group: add to the scene), model (the base body scene: bones + meshes; give it to
@@ -217,7 +219,7 @@ async function c3dBuild(design, load, grad) {
   const own = []; model.traverse(o => { if (o.isSkinnedMesh) own.push(o); });
   own.forEach(o => { const w = c3dWrap(o, ch.bones, grad, {kind: 'base', name: o.name}), par = o.parent; par.remove(o);
     if (w) { par.add(w); ch.meshes.push({mesh: w, kind: 'base', name: o.name}); } else problems.push('base mesh ' + o.name + ' has bones outside its skeleton'); });
-  ch.feet0 = c3dFeetY(ch);
+  ch.feet0 = c3dFeetY(ch); ch.fm = c3dFaceMarks(ch);
   c3dWeaponBones(ch);
   await c3dSetSkin(ch, d.skin);
   for (const slot in d.parts) { try { await c3dSetPart(ch, slot, d.parts[slot]); } catch (e) { problems.push(slot + ': ' + e.message); } }
@@ -346,12 +348,12 @@ function c3dBakeMesh(ch, m, W, sc) {
     sk.boneInverses[j].copy(Wn).invert(); }
   const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, na = g.attributes.normal;
   const A = new Float32Array(16), mp = g.morphAttributes.position || [], mn = g.morphAttributes.normal || [];
-  const pos = pa.array, nor = na ? na.array : null, src = U.src;
+  const pos = pa.array, nor = na ? na.array : null, src = U.src, fp = c3dFaceBake(ch, o);   // fp = rest positions with the face edit
   for (let i = 0, cnt = pa.count; i < cnt; i++) {
     A.fill(0);
     for (let k = 0; k < 4; k++) { const w = sw.array[i * 4 + k]; if (!w) continue;
       const j = si.array[i * 4 + k], o16 = j * 16; for (let q = 0; q < 16; q++) A[q] += w * J[o16 + q]; }
-    const x = src.pos[i * 3], y = src.pos[i * 3 + 1], z = src.pos[i * 3 + 2];
+    const x = fp[i * 3], y = fp[i * 3 + 1], z = fp[i * 3 + 2];
     pos[i * 3] = A[0] * x + A[4] * y + A[8] * z + A[12]; pos[i * 3 + 1] = A[1] * x + A[5] * y + A[9] * z + A[13]; pos[i * 3 + 2] = A[2] * x + A[6] * y + A[10] * z + A[14];
     if (nor || mp.length) {
       // inverse-transpose of the 3x3 part for normals; the 3x3 itself for morph deltas
@@ -390,7 +392,7 @@ function c3dLooks(ch) { const d = ch.design; c3dMask(ch);
     else { const bm = d.base_meshes[m.name]; if (bm) { on = bm.on !== false; tint = bm.tint; }
       if (m === c3dSkinMesh(ch)) tint = c3dMulHex(tint, d.skin_tint); }
     mat.color.copy(base).multiply(new THREE.Color(tint)); o.visible = on; o.userData.c3d.ink.visible = on;
-    if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length) o.morphTargetInfluences[0] = fit; }); }
+    if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; }); }
 function c3dMulHex(a, b) { return '#' + new THREE.Color(a).multiply(new THREE.Color(b)).getHexString(); }
 function c3dWeapons(ch) { const d = ch.design; if (!ch.wmats) { const inkW = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide});
     inkW.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'transformed += normalize(objectNormal) * 0.006;\n#include <project_vertex>'); };
@@ -404,6 +406,170 @@ function c3dRestHeight(ch) { const b = new THREE.Box3(); ch.root.updateMatrixWor
   return b.isEmpty() ? 0 : b.max.y - Math.min(0, b.min.y);}
 /* put the skeleton back in the (new) rest pose: the studio's "Rest pose" view */
 function c3dRestPose(ch) { ch.rest.forEach((r, b) => { b.quaternion.copy(r.q); }); if (ch.bones.Hips && ch.hipRest) ch.bones.Hips.position.copy(ch.hipRest); }
+
+/* ================================================================== face ======================================= */
+/* The UBC heads have no face bones and no shape keys, so the face is shaped the same way the body is: BAKED into the
+   rest mesh, never by moving a bone. Each slider is a soft region (a smooth falloff round a landmark: eye, brow, nose,
+   mouth, chin, cheek, ear) that moves / scales the head's vertices; every mesh on the head (skin, eyes, brows, hair,
+   hood, beard) gets the same field, so they stay together. Values -1..1, 0 = as modelled. Only vertices skinned to
+   Head move, weighted by how much they follow Head, so the neck seam never tears and the rig is untouched.
+   Landmarks are found on the base itself (eye meshes, brow meshes, the profile of the face), so any UBC-like base
+   works. Units: u = the distance between the eyes. */
+const C3D_FACE = [
+  {k: 'head_width', g: 'Head shape', l: 'Head width'}, {k: 'head_height', g: 'Head shape', l: 'Head height'}, {k: 'head_depth', g: 'Head shape', l: 'Head depth'},
+  {k: 'eye_size', g: 'Eyes', l: 'Eye size'}, {k: 'eye_spacing', g: 'Eyes', l: 'Eye spacing'}, {k: 'eye_height', g: 'Eyes', l: 'Eye height'}, {k: 'eye_tilt', g: 'Eyes', l: 'Eye tilt (outer corners up)'},
+  {k: 'brow_height', g: 'Brows', l: 'Brow height'}, {k: 'brow_tilt', g: 'Brows', l: 'Brow tilt (outer ends up)'}, {k: 'brow_depth', g: 'Brows', l: 'Brow ridge'},
+  {k: 'nose_size', g: 'Nose', l: 'Nose size'}, {k: 'nose_length', g: 'Nose', l: 'Nose length (sticks out)'}, {k: 'nose_height', g: 'Nose', l: 'Nose height'}, {k: 'nose_width', g: 'Nose', l: 'Nose width'},
+  {k: 'mouth_width', g: 'Mouth', l: 'Mouth width'}, {k: 'mouth_height', g: 'Mouth', l: 'Mouth height'}, {k: 'lips', g: 'Mouth', l: 'Lips (fuller)'},
+  {k: 'jaw_width', g: 'Jaw & chin', l: 'Jaw width'}, {k: 'chin_length', g: 'Jaw & chin', l: 'Chin length'}, {k: 'chin_forward', g: 'Jaw & chin', l: 'Chin forward'}, {k: 'chin_width', g: 'Jaw & chin', l: 'Chin width'},
+  {k: 'cheeks', g: 'Cheeks & ears', l: 'Cheeks (fuller)'}, {k: 'ear_size', g: 'Cheeks & ears', l: 'Ear size'}, {k: 'ear_out', g: 'Cheeks & ears', l: 'Ears stick out'}];
+const C3D_FACE_PRESETS = {
+  'Neutral': {}, 'Heroic': {jaw_width: .5, chin_length: .3, chin_forward: .3, brow_depth: .4, nose_length: .2, eye_size: -.2, cheeks: -.3},
+  'Anime': {eye_size: .9, eye_height: -.3, nose_size: -.6, nose_length: -.5, mouth_width: -.3, chin_width: -.6, jaw_width: -.6, chin_length: .2, head_height: .1},
+  'Brute': {jaw_width: 1, chin_width: .6, brow_depth: .8, brow_height: -.5, eye_size: -.5, nose_size: .5, nose_width: .6, lips: .3, head_width: .15, ear_out: .3},
+  'Elf': {ear_size: .9, ear_out: .5, eye_tilt: .6, brow_tilt: .6, chin_width: -.5, jaw_width: -.4, cheeks: -.4, nose_width: -.3, head_height: .1},
+  'Gentle': {eye_size: .3, brow_height: .3, brow_tilt: -.3, cheeks: .5, chin_length: -.3, jaw_width: -.3, lips: .3, mouth_width: -.1},
+  'Stern': {brow_height: -.6, brow_tilt: .4, brow_depth: .5, eye_size: -.35, mouth_width: .15, lips: -.5, jaw_width: .3, cheeks: -.5}};
+/* expressions = the RIG_SPEC shape keys, made from the same landmarks; they follow the face sliders */
+const C3D_EXPR = ['Blink_L', 'Blink_R', 'Mouth_Open', 'Brow_Angry', 'Brow_Up', 'Brow_Sad', 'Mouth_Smile', 'Mouth_Grit', 'Eyes_Wide'];
+const C3D_EXPR_LOOKS = {   // studio preview buttons (a mix of shape keys), name -> {key: amount}
+  'Neutral': {}, 'Blink': {Blink_L: 1, Blink_R: 1}, 'Wink': {Blink_L: 1, Mouth_Smile: .5}, 'Smile': {Mouth_Smile: 1, Eyes_Wide: .1}, 'Angry': {Brow_Angry: 1, Mouth_Grit: .7},
+  'Shout': {Mouth_Open: 1, Brow_Angry: .8}, 'Surprised': {Eyes_Wide: 1, Brow_Up: 1, Mouth_Open: .6}, 'Sad': {Brow_Sad: 1, Mouth_Grit: .2, Blink_L: .25, Blink_R: .25},
+  'Effort': {Mouth_Grit: 1, Brow_Angry: .6, Blink_L: .4, Blink_R: .4}};
+function c3dFaceDefault() { const f = {}; C3D_FACE.forEach(s => { f[s.k] = 0; }); return f; }
+/* head weight per vertex of a wrapped mesh (0..1: how much it follows Head), null when nothing does */
+function c3dHeadWeights(mesh) { const sk = mesh.skeleton, g = mesh.geometry, hi = sk.bones.findIndex(b => rtCanon(b.name) === 'Head');
+  if (hi < 0) return null; const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = g.attributes.position.count, hw = new Float32Array(n); let any = false;
+  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (si[i * 4 + k] === hi) w += sw[i * 4 + k]; hw[i] = w; if (w > .01) any = true; }
+  return any ? hw : null; }
+/* add the expression shape keys (empty, filled at bake) to a mesh that sits on the head */
+function c3dAddExprMorphs(out, U) { const g = out.geometry, n = g.attributes.position.count;
+  if (!g.morphAttributes.position) g.morphAttributes.position = []; const hasN = g.morphAttributes.normal && g.morphAttributes.normal.length;
+  g.morphTargetsRelative = true;   // deltas (as glTF stores them), never absolute positions
+  U.expr0 = g.morphAttributes.position.length; out.morphTargetDictionary = Object.assign({}, out.morphTargetDictionary || {});
+  C3D_EXPR.forEach((name, e) => { const a = new THREE.BufferAttribute(new Float32Array(n * 3), 3); a.name = name; g.morphAttributes.position.push(a); U.src.morph.push(new Float32Array(n * 3));
+    if (hasN) { g.morphAttributes.normal.push(new THREE.BufferAttribute(new Float32Array(n * 3), 3)); U.src.morphN.push(new Float32Array(n * 3)); }
+    out.morphTargetDictionary[name] = U.expr0 + e; });
+  out.morphTargetInfluences = (out.morphTargetInfluences || []).concat(C3D_EXPR.map(() => 0));
+  out.material.morphTargets = true; out.material.needsUpdate = true; const ink = U.ink; ink.material.morphTargets = true; ink.material.needsUpdate = true;
+  ink.morphTargetDictionary = out.morphTargetDictionary; ink.morphTargetInfluences = out.morphTargetInfluences; }
+/* landmarks of the base's face (model space, rest), found once per build */
+function c3dFaceMarks(ch) {
+  const pts = (m, test) => { const o = m.mesh, U = o.userData.c3d, s = U.src.pos, hw = U.hw, out = [], v = new THREE.Vector3();
+    for (let i = 0; i < s.length / 3; i++) { if (test && !test(hw ? hw[i] : 0)) continue; v.set(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]).applyMatrix4(o.bindMatrix); out.push(v.clone()); } return out; };
+  const mid = a => a.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, a.length));
+  const body = c3dSkinMesh(ch); if (!body || !body.mesh.userData.c3d.hw) return null;
+  const H = pts(body, w => w > .5); if (H.length < 50) return null;
+  const box = new THREE.Box3().setFromPoints(H), top = box.max.y, hb = ch.bones.Head; ch.model.updateMatrixWorld(true);
+  const piv = hb.getWorldPosition(new THREE.Vector3()).applyMatrix4(ch.model.matrixWorld.clone().invert());
+  const named = re => ch.meshes.find(m => m.kind === 'base' && re.test(m.name) && m !== body);
+  const eyeM = named(/eye(?!brow|lash)/i), browM = named(/brow/i);
+  let EL, ER; if (eyeM) { const P = pts(eyeM); EL = mid(P.filter(p => p.x > 0)); ER = mid(P.filter(p => p.x < 0)); }
+  if (!EL || !EL.lengthSq()) { const y = top - (top - piv.y) * .48, z = box.max.z - .03; EL = new THREE.Vector3(.035, y, z); ER = new THREE.Vector3(-.035, y, z); }
+  const u = Math.max(.02, EL.x - ER.x);
+  let BL, BR; if (browM) { const P = pts(browM); BL = mid(P.filter(p => p.x > 0)); BR = mid(P.filter(p => p.x < 0)); }
+  if (!BL || !BL.lengthSq()) { BL = EL.clone().add(new THREE.Vector3(0, .32 * u, .05 * u)); BR = ER.clone().add(new THREE.Vector3(0, .32 * u, .05 * u)); }
+  const ey = (EL.y + ER.y) / 2, ez = (EL.z + ER.z) / 2;
+  // front surface z near (x, y), from the skin
+  const surf = (x, y, r) => { let z = -Infinity; r = r || .15 * u; H.forEach(p => { if (Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && p.z > z) z = p.z; }); return isFinite(z) ? z : ez; };
+  // nose tip = the front-most point of the middle line below the eyes; chin = the lowest front point of the head
+  let N = null; H.forEach(p => { if (Math.abs(p.x) < .1 * u && p.y < ey - .2 * u && p.y > ey - 1.6 * u && (!N || p.z > N.z)) N = p; });
+  if (!N) N = new THREE.Vector3(0, ey - .6 * u, ez + .25 * u);
+  let chinY = Infinity; H.forEach(p => { if (Math.abs(p.x) < .2 * u && p.z > N.z - .6 * u && p.y < N.y) chinY = Math.min(chinY, p.y); });
+  if (!isFinite(chinY)) chinY = N.y - 1.1 * u;
+  const my = N.y - .475 * (N.y - chinY), M = new THREE.Vector3(0, my, surf(0, my, .08 * u));
+  const cy = chinY + .25 * (N.y - chinY), CH = new THREE.Vector3(0, cy, surf(0, cy, .1 * u));
+  const kx = EL.x * 1.55, ky = (ey + N.y) / 2 - .2 * u, KL = new THREE.Vector3(kx, ky, surf(kx, ky) - .1 * u), KR = new THREE.Vector3(-kx, ky, surf(-kx, ky) - .1 * u);
+  // ears: the widest head points between the nose and the brows, behind the eyes
+  const ear = s => { const band = H.filter(p => p.x * s > 0 && p.y < ey + .4 * u && p.y > N.y - .4 * u && p.z < ez - .4 * u); if (!band.length) return null;
+    const mx = Math.max(...band.map(p => p.x * s)), e = band.filter(p => p.x * s > mx - .35 * u); const c = mid(e); return {c, root: c.clone().setX(c.x - s * .3 * u), out: mx}; };
+  const EaL = ear(1), EaR = ear(-1);
+  // the face's middle in the Head bone's own frame (the studio's close-up follows the head while a clip plays)
+  const hm = ch.model.matrixWorld.clone().invert().multiply(hb.matrixWorld), look = new THREE.Vector3(0, (ey + chinY) / 2, ez).applyMatrix4(hm.invert());
+  return {u, piv, look, top, EL, ER, BL, BR, N, M, CH, chinY, KL, KR, EaL, EaR, hx: (box.max.x - box.min.x) / 2, front: box.max.z, back: box.min.z};}
+/* the face field: returns f(p) -> displacement (model space) for the design's face values; null = nothing to do */
+function c3dFaceField(F, k) { if (!F) return null; const on = C3D_FACE.some(s => k[s.k]); if (!on) return null;
+  const u = F.u, V = n => k[n] || 0, G = (p, c, rx, ry, rz) => { const dx = (p.x - c.x) / rx, dy = (p.y - c.y) / ry, dz = (p.z - c.z) / rz; return Math.exp(-(dx * dx + dy * dy + dz * dz)); };
+  const rot = (d, p, c, ang, w) => { if (!ang || w < 1e-4) return; const x = p.x - c.x, y = p.y - c.y, a = ang * w, cs = Math.cos(a), sn = Math.sin(a); d.x += x * cs - y * sn - x; d.y += x * sn + y * cs - y; };
+  return p => { const d = new THREE.Vector3();
+    // head shape: about the Head bone (the neck joint stays where it is)
+    d.x += (p.x - F.piv.x) * .22 * V('head_width'); d.y += (p.y - F.piv.y) * .22 * V('head_height'); d.z += (p.z - (F.front + F.back) / 2) * .22 * V('head_depth');
+    [[F.EL, F.BL, F.KL, F.EaL, 1], [F.ER, F.BR, F.KR, F.EaR, -1]].forEach(([E, B, K, Ea, s]) => {
+      let g = G(p, E, .55 * u, .45 * u, .6 * u);
+      if (g > 1e-4) { const sc = .4 * V('eye_size'); d.x += (p.x - E.x) * sc * g; d.y += (p.y - E.y) * sc * g; d.z += (p.z - E.z) * sc * .5 * g;
+        d.x += s * .14 * u * V('eye_spacing') * g; d.y += .14 * u * V('eye_height') * g; rot(d, p, E, s * .3 * V('eye_tilt'), g); }
+      g = G(p, B, .6 * u, .3 * u, .55 * u);
+      if (g > 1e-4) { d.y += .16 * u * V('brow_height') * g; d.z += .1 * u * V('brow_depth') * g; rot(d, p, B, s * .35 * V('brow_tilt'), g); }
+      g = G(p, K, .5 * u, .45 * u, .6 * u);
+      if (g > 1e-4 && V('cheeks')) { d.x += s * .1 * u * V('cheeks') * g; d.z += .07 * u * V('cheeks') * g; }
+      if (Ea) { g = G(p, Ea.c, .45 * u, .65 * u, .55 * u); if (g > 1e-4 && (p.x * s > Ea.root.x * s)) { const t = Math.min(1, (p.x * s - Ea.root.x * s) / (.3 * u));
+        const sc = .45 * V('ear_size') * g * t; d.x += (p.x - Ea.root.x) * sc; d.y += (p.y - Ea.c.y) * sc; d.z += (p.z - Ea.c.z) * sc;
+        d.x += s * .25 * u * V('ear_out') * g * t; } } });
+    let g = G(p, F.N, .45 * u, .5 * u, .4 * u);
+    if (g > 1e-4) { const base = new THREE.Vector3(0, F.N.y, F.N.z - .35 * u), sc = .35 * V('nose_size') * g;
+      d.x += (p.x - base.x) * sc + p.x * .45 * V('nose_width') * g; d.y += (p.y - base.y) * sc + .12 * u * V('nose_height') * g; d.z += (p.z - base.z) * sc;
+      d.z += .2 * u * V('nose_length') * Math.max(0, Math.min(1, (p.z - base.z) / (.35 * u))) * g; }
+    g = G(p, F.M, .75 * u, .3 * u, .45 * u);
+    if (g > 1e-4) { d.x += p.x * .35 * V('mouth_width') * g; d.y += .12 * u * V('mouth_height') * g;
+      const gl = G(p, F.M, .55 * u, .2 * u, .35 * u); d.z += .07 * u * V('lips') * gl; d.y += (p.y - F.M.y) * .35 * V('lips') * gl; }
+    // jaw: the lower head widens / narrows more the lower it is (above the nose nothing changes)
+    if (V('jaw_width') && p.y < F.N.y) { const t = Math.min(1, (F.N.y - p.y) / Math.max(1e-4, F.N.y - F.chinY)); d.x += p.x * .25 * V('jaw_width') * t * t * (p.z > F.piv.z - .5 * u ? 1 : .5); }
+    g = G(p, F.CH, .8 * u, .55 * u, .7 * u);
+    if (g > 1e-4) { d.y -= .18 * u * V('chin_length') * g; d.z += .15 * u * V('chin_forward') * g; d.x += p.x * .4 * V('chin_width') * g; }
+    return d; }; }
+/* expression shape key e (index in C3D_EXPR) at p (after the face edit; F = landmarks moved by the edit) */
+function c3dExprDelta(F, e, p) { const u = F.u, d = new THREE.Vector3(), G = (c, rx, ry, rz) => { const dx = (p.x - c.x) / rx, dy = (p.y - c.y) / ry, dz = (p.z - c.z) / rz; return Math.exp(-(dx * dx + dy * dy + dz * dz)); };
+  const G4 = (c, rx, ry, rz) => { const dx = (p.x - c.x) / rx, dy = (p.y - c.y) / ry, dz = (p.z - c.z) / rz, q = dx * dx + dy * dy + dz * dz; return Math.exp(-q * q); };   // flat-topped: the whole lid closes
+  const name = C3D_EXPR[e];
+  if (name === 'Blink_L' || name === 'Blink_R') { const E = name === 'Blink_L' ? F.EL : F.ER, g = G4(E, .62 * u, .26 * u, .55 * u);
+    const lid = E.y - .08 * u; d.y += (lid - p.y) * .97 * g; d.z -= .04 * u * g * (p.y > E.y ? 1 : 0); }
+  else if (name === 'Eyes_Wide') { [F.EL, F.ER].forEach(E => { const g = G(E, .6 * u, .45 * u, .55 * u); d.y += (p.y - E.y) * .45 * g; }); }
+  else if (name === 'Brow_Up') { [F.BL, F.BR].forEach(B => { d.y += .2 * u * G(B, .75 * u, .4 * u, .6 * u); }); }
+  else if (name === 'Brow_Angry' || name === 'Brow_Sad') { const s = name === 'Brow_Angry' ? -1 : 1;
+    [[F.BL, 1], [F.BR, -1]].forEach(([B, sd]) => { const inner = B.clone().setX(B.x * .35), outer = B.clone().setX(B.x * 1.5), gi = G(inner, .4 * u, .35 * u, .5 * u), go = G(outer, .4 * u, .35 * u, .5 * u);
+      d.y += s * .18 * u * gi - s * .06 * u * go; if (s < 0) { d.x -= sd * .06 * u * gi; d.z += .04 * u * gi; } }); }
+  else if (name === 'Mouth_Open') {   // the jaw turns down round a pivot behind the mouth; the lower lip and chin go with it
+    const J = new THREE.Vector3(0, F.M.y + .25 * u, F.M.z - 1.4 * u), half = .05 * u + 1.6 * Math.max(0, Math.abs(p.x) - .34 * u);   // past the corners the skin bends softly (no fold)
+    const below = Math.max(0, Math.min(1, (F.M.y - p.y) / (2 * half) + .5));
+    const front = Math.max(0, Math.min(1, (p.z - (F.M.z - 1.3 * u)) / (.5 * u))), side = Math.exp(-Math.pow(p.x / (1.2 * u), 4)), w = below * front * side;
+    if (w > 1e-4) { const a = .26 * w, y = p.y - J.y, z = p.z - J.z, cs = Math.cos(a), sn = Math.sin(a); d.y += y * cs + z * sn - y; d.z += -y * sn + z * cs - z; } }
+  else if (name === 'Mouth_Smile') { [1, -1].forEach(s => { const C = new THREE.Vector3(s * .42 * u, F.M.y, F.M.z - .12 * u), g = G(C, .35 * u, .3 * u, .45 * u);
+      d.y += .2 * u * g; d.x += s * .07 * u * g; d.z -= .03 * u * g; const K = s > 0 ? F.KL : F.KR; d.y += .05 * u * G(K, .5 * u, .4 * u, .6 * u); }); }
+  else if (name === 'Mouth_Grit') { const g = G(F.M, .75 * u, .3 * u, .45 * u); d.x += p.x * .18 * g; d.y += (p.y - F.M.y) * .6 * G(F.M, .6 * u, .22 * u, .4 * u);
+    [1, -1].forEach(s => { d.y -= .05 * u * G(new THREE.Vector3(s * .42 * u, F.M.y, F.M.z - .12 * u), .3 * u, .3 * u, .45 * u); }); }
+  return d;}
+/* the face part of a bake: positions (mesh space) with the face edit, and the expression shape keys; cached per
+   face values */
+function c3dFaceBake(ch, o) { const U = o.userData.c3d; if (!U.hw) return U.src.pos;
+  const key = JSON.stringify(ch.design.face); if (U.fkey === key && U.fpos) return U.fpos;
+  const F0 = ch.fm, f = c3dFaceField(F0, ch.design.face || {}), s = U.src.pos, n = s.length / 3;
+  const fpos = U.fpos && U.fpos.length === s.length ? U.fpos : new Float32Array(s.length);
+  const bind = o.bindMatrix, bindI = bind.clone().invert(), b3 = new THREE.Matrix3().setFromMatrix4(bindI), p = new THREE.Vector3(), q = new THREE.Vector3();
+  // landmarks moved with the edit, so the expressions fit the edited face
+  let F = F0; if (f && F0) { F = Object.assign({}, F0); ['EL', 'ER', 'BL', 'BR', 'N', 'M', 'CH', 'KL', 'KR'].forEach(n2 => { F[n2] = F0[n2].clone().add(f(F0[n2])); }); }
+  for (let i = 0; i < n; i++) { const w = U.hw[i]; fpos[i * 3] = s[i * 3]; fpos[i * 3 + 1] = s[i * 3 + 1]; fpos[i * 3 + 2] = s[i * 3 + 2];
+    if (w < .01) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
+    p.set(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]).applyMatrix4(bind);
+    if (f) { q.copy(f(p)).multiplyScalar(w); p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; }
+    if (U.expr0 != null && F) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e], dd = c3dExprDelta(F, e, p).multiplyScalar(w).applyMatrix3(b3);
+      m[i * 3] = dd.x; m[i * 3 + 1] = dd.y; m[i * 3 + 2] = dd.z; }); }
+  U.fkey = key; U.fpos = fpos; return fpos; }
+/* ---- the live face (studio preview + game): blinks on its own and reacts to the clip playing ---- */
+const C3D_MOODS = [[/^(ko|knockdown)/, {Blink_L: 1, Blink_R: 1, Brow_Sad: .5}], [/^(hit_|stagger|impact)/, {Blink_L: .7, Blink_R: .7, Brow_Sad: .7, Mouth_Grit: .8}],
+  [/^(attack_.*ultimate|ultimate(?!_hold))/, {Mouth_Open: 1, Brow_Angry: 1}], [/^(attack|parry|chain_attack|ultimate_hold)/, {Brow_Angry: .8, Mouth_Grit: .6}],
+  [/^defend/, {Brow_Angry: .5, Mouth_Grit: .9}], [/^(dodge|switch_|transform)/, {Eyes_Wide: .4, Brow_Up: .3}]];
+function c3dMood(clip) { const n = String(clip || '').split('@')[0]; for (const [re, look] of C3D_MOODS) if (re.test(n)) return look; return {}; }
+/* the meshes with expression keys under root: [{o, i0}] (ink meshes share their body's influence list) */
+function c3dFaceMeshes(root) { const out = []; root.traverse(o => { const d = o.isSkinnedMesh && !/_ink$/.test(o.name) && o.morphTargetDictionary;
+  if (d && d.Blink_L != null) out.push({o, i0: d.Blink_L}); }); return out; }
+/* one frame: look = {key: amount} (eased in), plus a blink every few seconds when blink is on. st = any object kept
+   between frames. dt in seconds. */
+function c3dFaceTick(st, list, look, dt, blink) { if (!list.length) return; st.t = (st.t || 0) + dt; st.w = st.w || {};
+  if (st.nb == null) st.nb = st.t + 1 + Math.random() * 3;
+  let b = 0; if (blink !== false) { const k = (st.t - st.nb) / .16; if (k >= 1) st.nb = st.t + (Math.random() < .15 ? .25 : 2 + Math.random() * 4); else if (k > 0) b = Math.sin(Math.PI * k); }
+  const e = Math.min(1, dt * 12);
+  C3D_EXPR.forEach((n, i) => { const want = look[n] || 0; st.w[n] = (st.w[n] || 0) + (want - (st.w[n] || 0)) * e;
+    const v = /^Blink/.test(n) ? Math.max(st.w[n], b) : st.w[n]; list.forEach(m => { m.o.morphTargetInfluences[m.i0 + i] = v; }); }); }
 
 /* ---- measurements (m, at the character's height): what the Claude export reports ---- */
 function c3dMeasure(ch) {
@@ -423,7 +589,8 @@ function c3dRigCheck(ch) { let n = 0; ch.model.traverse(o => { if (o.isBone) n++
   const missing = C3D_SPEC_BODY.filter(k => !ch.bones[k]);
   return {bones: n, spec_found: C3D_SPEC_BODY.length - missing.length, spec_total: C3D_SPEC_BODY.length, missing,
     weapon_bones: ['Weapon_R', 'WeaponTip_R', 'Weapon_L', 'WeaponTip_L'].filter(k => ch.bones[k]), meshes: ch.meshes.length,
-    skinned_to_base: ch.meshes.every(m => m.mesh.skeleton.bones.every(b => ch.rest.has(b)))};}
+    skinned_to_base: ch.meshes.every(m => m.mesh.skeleton.bones.every(b => ch.rest.has(b))),
+    face_shape_keys: ch.meshes.some(m => m.mesh.userData.c3d.expr0 != null) ? C3D_EXPR.slice() : [], face_meshes: ch.meshes.filter(m => m.mesh.userData.c3d.expr0 != null).map(m => m.name)};}
 
 /* ================================================================== Claude export ============================= */
 /* One Markdown file Claude reads in one go: what the character is, in words and tables first, then the full design
@@ -447,6 +614,11 @@ function c3dClaudeMarkdown(ch, extra) {
     '| Group | Setting | Left / centre | Right |', '|---|---|---|---|');
   C3D_BODY.forEach(s => { const a = s.side ? d.body[s.k + '_L'] : d.body[s.k], b = s.side ? d.body[s.k + '_R'] : null;
     L.push('| ' + s.g + ' | ' + s.l + ' | ' + pct(a) + ' | ' + (b == null ? '' : pct(b)) + ' |'); });
+  const fz = C3D_FACE.filter(f => d.face[f.k]);
+  L.push('', '## Face', '', '0 = the base face as modelled, -1 .. 1 = the slider range (baked into the head mesh; no face bones).', '');
+  if (fz.length) { L.push('| Group | Setting | Value |', '|---|---|---|'); fz.forEach(f => L.push('| ' + f.g + ' | ' + f.l + ' | ' + (+d.face[f.k]).toFixed(2) + ' |')); }
+  else L.push('All face sliders at 0 (as modelled).');
+  L.push('', 'Expression shape keys (glTF morph targets, RIG_SPEC names) on ' + (rig.face_meshes.join(', ') || 'no mesh') + ': ' + (rig.face_shape_keys.join(', ') || 'none') + '. In the game the face is live: it blinks on its own and takes the mood of the clip playing (attacks angry, ultimate shout, hits wince, KO eyes shut).');
   L.push('', '## Measurements (rest pose, metres)', '', '| Measure | Value |', '|---|---|');
   ['height', 'hip_height', 'shoulder_width', 'torso', 'neck', 'upper_arm_L', 'forearm_L', 'upper_arm_R', 'forearm_R', 'thigh_L', 'shin_L', 'thigh_R', 'shin_R'].forEach(k => L.push('| ' + k + ' | ' + mz[k] + ' |'));
   L.push('', '## Parts', '', '| Slot | File | Tint | Fit | Offset (m) | Turn (deg) | Scale | Source |', '|---|---|---|---|---|---|---|---|');
@@ -458,6 +630,7 @@ function c3dClaudeMarkdown(ch, extra) {
     '- Bone names are matched to RIG_SPEC (Mixamo) names by `v3/js/retarget.js` `rtCanon` (e.g. `upperarm_l` = `LeftArm`). Clips move this body through `rtClips`, the same code the game uses.',
     '- Weapon bones: ' + (rig.weapon_bones.join(', ') || 'none') + '. Every part is skinned to the base skeleton: ' + (rig.skinned_to_base ? 'yes' : 'NO') + '.',
     '- Body sliders are baked into the meshes and the rest skeleton (bone lengths only, no bone scale), so animation drives the body exactly like the unedited base.',
+    '- Face sliders are baked into the rest mesh of every head-skinned mesh (no bone added or moved). RIG_SPEC face bones (Jaw, LeftEye, RightEye) are not added; the face uses shape keys only.',
     '- Bones carry their RIG_SPEC names in the built character (the base file\'s own names are kept in each bone\'s userData.srcName).',
     '- In the game: a fighter whose folder holds `<folder>.char3d.json` wears this body (built by v3/js/char3d.js at load, clips retargeted onto it).', '');
   L.push('## Credits', '', '- Base: ' + src(B.src));

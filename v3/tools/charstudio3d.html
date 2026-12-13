@@ -102,7 +102,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <input id="name" type="text" list="fighterList" aria-label="Character name (its folder in characters/)" title="Character name = its folder in characters/. A fighter's name puts this character on that fighter in the game" spellcheck="false"><datalist id="fighterList"></datalist>
     <button id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
     <button id="redoBtn" type="button" title="Redo (Ctrl+Y or Ctrl+Shift+Z)">Redo</button>
-    <select id="rndScope" aria-label="What Randomise changes" title="What Randomise changes"><option value="all">All</option><option value="body">Body</option><option value="parts">Parts</option><option value="colours">Colours</option></select>
+    <select id="rndScope" aria-label="What Randomise changes" title="What Randomise changes"><option value="all">All</option><option value="body">Body</option><option value="face">Face</option><option value="parts">Parts</option><option value="colours">Colours</option></select>
     <button id="rndBtn" type="button" title="Randomise (R): a new roll of the picked scope; Undo brings the last one back">Randomise</button>
     <button id="saveBtn" type="button" class="primary" title="Save (Ctrl+S): characters/&lt;name&gt;/&lt;name&gt;.char3d.json">Save</button>
     <button id="claudeBtn" type="button" title="Writes characters/&lt;name&gt;/&lt;name&gt;.claude.md + .claude.png: everything about the character, made for Claude to read">Export for Claude</button>
@@ -120,13 +120,14 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <button type="button" id="spinBtn" aria-pressed="false" title="Turntable">Spin</button>
       <button type="button" id="bonesBtn" aria-pressed="false" title="Show the skeleton (B)">Bones</button>
     </div>
-    <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>5</kbd> tabs</div>
+    <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>6</kbd> tabs · <kbd>F</kbd> face close-up</div>
     <div id="loading">Loading…</div>
   </div>
   <div class="side" id="side">
     <div class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="base">Base</button>
       <button type="button" role="tab" data-tab="body">Body</button>
+      <button type="button" role="tab" data-tab="face">Face</button>
       <button type="button" role="tab" data-tab="parts">Parts</button>
       <button type="button" role="tab" data-tab="weapons">Weapons</button>
       <button type="button" role="tab" data-tab="notes">Notes</button>
@@ -146,7 +147,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const S = {d: c3dDefault(), ch: null, dir: null, tab: 'body', link: true, hist: [], fut: [], saved: '', files: null, clipSrc: {}, pose: '', play: true, spin: false, busy: 0};
+const S = {d: c3dDefault(), ch: null, dir: null, tab: 'body', link: true, hist: [], fut: [], saved: '', files: null, clipSrc: {}, pose: '', play: true, spin: false, busy: 0, expr: 'Neutral', live: true, faceSt: {}};
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
 const dirty = () => JSON.stringify(S.d) !== S.saved;
 
@@ -188,6 +189,11 @@ function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return;
 new ResizeObserver(resize).observe(cvs); resize();
 function view(yawDeg) { const h = S.d.height || 1.8, a = yawDeg * Math.PI / 180, dist = h * 2.6;
   ctl.target.set(0, h * .52, 0); cam.position.set(Math.sin(a) * dist, h * .62, Math.cos(a) * dist); ctl.update(); }
+/* face close-up: the camera on the head, from the front */
+function faceView() { if (!S.ch || !S.ch.bones.Head) return; const ch = S.ch, F = ch.fm, hb = ch.bones.Head; ch.root.updateMatrixWorld(true);
+  const at = F ? hb.localToWorld(F.look.clone()) : hb.getWorldPosition(new THREE.Vector3()), d = .55 * new THREE.Vector3().setFromMatrixScale(ch.model.matrixWorld).y;
+  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(ch.root.getWorldQuaternion(new THREE.Quaternion()));   // the character faces +Z
+  ctl.target.copy(at); cam.position.copy(at).addScaledVector(fwd, d); cam.position.y += .02; ctl.update(); }
 $('vFront').onclick = () => view(0); $('vSide').onclick = () => view(90); $('vBack').onclick = () => view(180);
 $('spinBtn').onclick = () => { S.spin = !S.spin; $('spinBtn').setAttribute('aria-pressed', S.spin); };
 let skelHelp = null;
@@ -254,7 +260,8 @@ async function syncFiles(old) { const ch = S.ch; if (!ch) return; ch.design = S.
 function draft() { try { localStorage.setItem('pbChar3dDraft', JSON.stringify(S.d)); } catch (e) {} }
 
 /* ---------------------------------------------------------------- the panel */
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function setTab(t) { if (t === 'face' && S.tab !== 'face') faceView(); S.tab = t; draw(); }
 function slider(id, label, val, min, max, step, def, title) {
   const ch = Math.abs(val - def) > 1e-9 ? ' changed' : '';
   return '<div class="f' + ch + '" data-id="' + id + '"' + (title ? ' title="' + esc(title) + '"' : '') + '><label>' + esc(label) + '</label>' +
@@ -287,6 +294,17 @@ function draw() {
       else if (S.link) h += slider('b.' + s.k + '_L', s.l, d.body[s.k + '_L'], s.min, s.max, .01, 1, 'Both sides (Link is on)');
       else { h += slider('b.' + s.k + '_L', s.l + ' (left)', d.body[s.k + '_L'], s.min, s.max, .01, 1); h += slider('b.' + s.k + '_R', s.l + ' (right)', d.body[s.k + '_R'], s.min, s.max, .01, 1); } });
     h += '<p class="help">1 = as modelled. These change bone lengths and the flesh round each bone, baked into the mesh: the skeleton keeps its bones and directions, so every clip moves the body the way it moves the base.</p>';
+  }
+  if (S.tab === 'face') {
+    h += '<div class="row"><button type="button" id="faceCam" title="Camera on the face (F)">Close-up</button>' +
+      '<button type="button" id="liveBtn" aria-pressed="' + S.live + '" title="Blinks on its own and pulls the face that fits the clip playing (angry on attacks, shout on the ultimate, eyes shut on KO), as in the game">Live face</button>' +
+      '<button type="button" data-facereset="1">Reset face</button></div>';
+    h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_FACE_PRESETS).forEach(k => { h += '<button type="button" data-facepreset="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>';
+    h += '<h3>Expression (preview)</h3><div class="chips">'; Object.keys(C3D_EXPR_LOOKS).forEach(k => { h += '<button type="button" data-expr="' + esc(k) + '" aria-pressed="' + (S.expr === k) + '">' + esc(k === 'Neutral' ? (S.live ? 'Live' : 'Neutral') : k) + '</button>'; });
+    h += '</div><p class="help">Made from the RIG_SPEC shape keys (' + C3D_EXPR.join(', ') + '). Only a preview: in the game the face is live (blinks, reacts to each move).</p>';
+    if (S.ch && !S.ch.fm) h += '<p class="note">This base has no head the face tools can read (no skin on a Head bone): the sliders do nothing on it.</p>';
+    let g = ''; C3D_FACE.forEach(f => { if (f.g !== g) { g = f.g; h += '<h3>' + esc(g) + '</h3>'; } h += slider('f.' + f.k, f.l, d.face[f.k] || 0, -1, 1, .01, 0); });
+    h += '<p class="help">0 = as modelled. Baked into the head mesh like the body sliders (eyes, brows, hair and hood move with it); no bone moves, so clips play exactly as before.</p>';
   }
   if (S.tab === 'parts') {
     const ok = partsFor(); if (ok.all.length) { h += '<h3>Outfits</h3><div class="chips">';
@@ -336,7 +354,7 @@ function draw() {
       '<p class="note">Export for Claude writes <code>characters/' + esc(d.name) + '/' + esc(d.name) + '.claude.md</code>: a summary, every body value, every part with its source and licence, weapons, the rig check, measurements in metres, the exact design JSON, the character\'s FX Studio actions when it has a folder, plus a front / side picture (<code>.claude.png</code>). Attach both to a Claude chat.</p>';
   }
   P.innerHTML = h; undoUi(); }
-function hasFit(slot) { return !!(S.ch && S.ch.meshes.some(m => m.kind === 'part' && m.slot === slot && m.mesh.morphTargetInfluences && m.mesh.morphTargetInfluences.length)); }
+function hasFit(slot) { return !!(S.ch && S.ch.meshes.some(m => m.kind === 'part' && m.slot === slot && m.mesh.morphTargetInfluences && m.mesh.morphTargetInfluences.length && m.mesh.userData.c3d.expr0 !== 0)); }
 /* parts listed for this base: only those whose bones the base has */
 const partBones = {};
 function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], other = [], bySlot = {}, fam = S.ch ? S.ch.base.id : '';
@@ -347,6 +365,7 @@ function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], ot
 /* sliders: live re-bake while dragging, one history entry on release */
 function setVal(id, v) { const d = S.d, p = id.split('.');
   if (p[0] === 'height') d.height = v;
+  else if (p[0] === 'f') d.face[p[1]] = v;
   else if (p[0] === 'b') { const k = p[1]; d.body[k] = v; if (S.link && /_L$|_R$/.test(k)) d.body[k.replace(/_[LR]$/, k.endsWith('_L') ? '_R' : '_L')] = v; }
   else if (p[0] === 'p') { const c = d.parts[p[1]]; if (!c) return; if (p.length === 4) c[p[2]][+p[3]] = v; else c[p[2]] = v; }
   else if (p[0] === 'w') { const w = d.weapons[p[1]]; if (!w) return; if (p[2] === 'parts') { w.parts = w.parts || {}; w.parts[p[3]] = v; } else w[p[2]] = v; S.ch && (S.ch.wkey = ''); }
@@ -373,6 +392,11 @@ function bmOf(n) { return S.d.base_meshes[n] || (S.d.base_meshes[n] = {on: true,
 $('pane').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = S.d;
   if (b.dataset.reset != null) { const f = b.closest('.f'); setVal(f.dataset.id, +b.dataset.reset); apply(); draw(); commit('reset ' + labelOf(b)); return; }
   if (b.id === 'linkBtn') { S.link = !S.link; draw(); return; }
+  if (b.id === 'faceCam') { faceView(); return; }
+  if (b.id === 'liveBtn') { S.live = !S.live; draw(); return; }
+  if (b.dataset.expr) { S.expr = b.dataset.expr; draw(); return; }
+  if (b.dataset.facereset) { d.face = c3dFaceDefault(); apply(); draw(); commit('reset face'); return; }
+  if (b.dataset.facepreset != null) { d.face = Object.assign(c3dFaceDefault(), C3D_FACE_PRESETS[b.dataset.facepreset]); apply(); draw(); commit('face preset ' + b.dataset.facepreset); return; }
   if (b.dataset.mirror) { const [a, c] = b.dataset.mirror === 'LR' ? ['_L', '_R'] : ['_R', '_L']; C3D_BODY.forEach(s => { if (s.side) d.body[s.k + c] = d.body[s.k + a]; }); apply(); draw(); commit('mirror ' + b.textContent); return; }
   if (b.dataset.bodyreset) { c3dBodyKeys().forEach(k => { d.body[k] = 1; }); apply(); draw(); commit('reset body'); return; }
   if (b.dataset.preset != null) { const P = C3D_BODY_PRESETS[b.dataset.preset]; c3dBodyKeys().forEach(k => { const base = k.replace(/_[LR]$/, ''); d.body[k] = P[base] != null ? P[base] : 1; }); apply(); draw(); commit('body preset ' + b.dataset.preset); return; }
@@ -418,6 +442,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() 
 const PALETTE = ['#3b4a6b', '#6b2f3a', '#2f5d4a', '#7a5a2e', '#4a3b6b', '#2e5f7a', '#8a8f99', '#c9b48a', '#5a3524', '#1f2430', '#9a3b2e', '#d7d2c4'];
 const HAIR = ['#1a1412', '#3b2416', '#6a4223', '#a7743c', '#d8b56a', '#e8e2d6', '#8a1f1f', '#3a3f8a', '#ffffff'];
 async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON.parse(JSON.stringify(d));
+  if (sc === 'all' || sc === 'face') { const k = sc === 'face' ? .6 : .35; C3D_FACE.forEach(f => { d.face[f.k] = Math.random() < .6 ? +rnd(-k, k).toFixed(2) : 0; }); }
   if (sc === 'all' || sc === 'body') { C3D_BODY.forEach(s => { const span = (s.max - s.min) * .18, v = +Math.max(s.min, Math.min(s.max, 1 + rnd(-span, span))).toFixed(2);
     if (s.side) { d.body[s.k + '_L'] = v; d.body[s.k + '_R'] = v; } else d.body[s.k] = v; }); }
   if (sc === 'all' || sc === 'parts') { const ok = partsFor().bySlot, sex = (c3dBase(d.base) || {}).sex;
@@ -508,14 +533,18 @@ window.addEventListener('keydown', e => { const typing = /input|textarea|select/
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('busy')) return;
-  if (k === 'r') randomise(); else if (k === 'b') toggleBones(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
-  else if (/^[1-5]$/.test(k)) { S.tab = ['base', 'body', 'parts', 'weapons', 'notes'][+k - 1]; draw(); } });
+  if (k === 'r') randomise(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
+  else if (/^[1-6]$/.test(k)) setTab(['base', 'body', 'face', 'parts', 'weapons', 'notes'][+k - 1]); });
 window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------------------------------------------------------------- loop + start */
 function render() { renderer.render(scene, cam); }
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta());
-  if (mixer) mixer.update(dt); if (S.spin && S.ch) S.ch.root.rotation.y += dt * .6; ctl.update(); render(); }
+  if (mixer) mixer.update(dt); if (S.spin && S.ch) S.ch.root.rotation.y += dt * .6;
+  if (S.ch) { const fk = S.ch.meshes.map(m => m.mesh.id).join(); if (S.faceKey !== fk) { S.faceKey = fk; S.faceList = c3dFaceMeshes(S.ch.root); }   // re-listed when parts change
+    const look = S.expr !== 'Neutral' ? C3D_EXPR_LOOKS[S.expr] : S.live && S.pose ? c3dMood(S.pose.split('|')[1]) : {};
+    c3dFaceTick(S.faceSt, S.faceList, look, dt, S.live && S.expr === 'Neutral'); }
+  ctl.update(); render(); }
 (async function start() {
   try { const dft = JSON.parse(localStorage.getItem('pbChar3dDraft') || 'null'); if (dft) S.d = c3dMerge(dft); } catch (e) {}
   $('name').value = S.d.name; view(0); draw(); requestAnimationFrame(frame);
