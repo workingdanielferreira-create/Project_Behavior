@@ -5752,7 +5752,7 @@
   },
   "attack_normal": {
    "logic": "any",
-   "cooldown_ms": 0,
+   "cooldown_ms": 500,
    "conditions": [],
    "chain_next": "",
    "chain_reset_ms": 1000,
@@ -5896,7 +5896,79 @@
     "max_ms": 900,
     "hold_frame": 0,
     "afterimages": true
-   }
+   },
+   "move3d": {
+    "enabled": true,
+    "start_mode": "dash",
+    "start_dist_m": 2.5,
+    "start_angle_deg": 0,
+    "start_height_m": 0,
+    "start_ms": 120,
+    "path": "line",
+    "from_frame": 0,
+    "to_frame": -1,
+    "end_dist_m": 0.9,
+    "end_angle_deg": 0,
+    "end_height_m": 0,
+    "arc_m": 1.5,
+    "side": "left",
+    "zigs": 3,
+    "ease": "inout",
+    "face": "target",
+    "blade_pick": "newest",
+    "track_pct": 100,
+    "frame": "self",
+    "self_fwd_m": -50,
+    "self_side_m": 0,
+    "self_up_m": 0,
+    "steps": [],
+    "steps_fit": false,
+    "seed_mode": "random",
+    "bound": false,
+    "bound_start": false,
+    "bound_min_m": 0,
+    "bound_max_m": 0,
+    "bound_x": false,
+    "bound_x_min": -3,
+    "bound_x_max": 3,
+    "bound_y": false,
+    "bound_y_min": 0,
+    "bound_y_max": 4,
+    "bound_z": false,
+    "bound_z_min": 0.5,
+    "bound_z_max": 6
+   },
+   "impact3d": [
+    {
+     "kind": "shrapnel",
+     "on": true,
+     "at_ms": 1220,
+     "at": "target",
+     "ahead_m": 0,
+     "side_m": 0,
+     "set": {
+      "dir_mode": "away",
+      "angle_deg": 0,
+      "spread_deg": 140,
+      "shards": 28,
+      "speed_mps": 26,
+      "up_deg": 18,
+      "shard_m": 0.45,
+      "bounce_pct": 35,
+      "trails": true,
+      "sparks": true,
+      "pop": true,
+      "stay_s": 4,
+      "tint": "auto",
+      "size_pct": 100,
+      "amount_pct": 100,
+      "speed_pct": 100,
+      "life_pct": 100,
+      "chaos_pct": 60
+     }
+    }
+   ],
+   "uninterruptible_ms": 1904
   },
   "defend": {
    "logic": "any",
@@ -6373,10 +6445,10 @@
    "blend": "additive",
    "battle": {
     "deals_damage": true,
-    "damage": 150,
+    "damage": 300,
     "pierce": true,
     "rehit_ticks": 0,
-    "knockback": 16,
+    "knockback": 160,
     "blockable": true,
     "deflectable": true,
     "armed": 1
@@ -6516,7 +6588,7 @@
     "facing": 1
    },
    "enabled": true,
-   "start_frame": 0,
+   "start_frame": 11,
    "end_frame": -1,
    "life_ticks": 0,
    "continuous": false,
@@ -6556,6 +6628,19 @@
     "enabled": false,
     "ms": 6000,
     "solo_contact_pct": 50
+   },
+   "fx3d": {
+    "offset": [
+     0.5,
+     -0.85,
+     0.25
+    ],
+    "rot_off": [
+     0,
+     0,
+     0
+    ],
+    "tilt_deg": 169
    }
   },
   {
