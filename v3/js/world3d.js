@@ -67,14 +67,24 @@ const SECTIONS = [
     ['lod_readout', 'Show the layer readout', 'bool', false, 0, 0, 0, 'A small readout (top left): what is in each layer and the system\'s ms per frame.']]},
   {id: 'terrain', title: 'Mountains & valleys', help: 'Real ground height: mountains, valleys and small hills built from stacked layers (terraces). Fighters walk on it, fall off ledges, slide along cliffs (the AI jumps up them) and splat into them when thrown. Needs the planet on.', fields: [
     ['enabled', 'Mountains & valleys on', 'bool', true, 0, 0, 0, 'Off = the smooth round globe as before.'],
-    ['mountains', 'Mountains', 'num', 8, 0, 30, 1, 'Over the whole planet. Each is a main peak with a few shoulders round it.'],
+    ['mountain_form', 'Mountain form', 'pick', 'peaks', [['peaks', 'Peaks (classic)'], ['massif', 'Great mountains'], ['range', 'Mountain ranges']], 0, 0, 'How each mountain is put together. Peaks = a main peak with a few shoulders. Great mountains = a big wide massif (skirt, body and summit stacked) with ridges running down its sides that you can climb; kept wide enough (radius at least twice its height) to never look like a spike. Ranges = a chain of 4-6 peaks joined by a ridge.'],
+    ['mountains', 'Mountains', 'num', 8, 0, 30, 1, 'Over the whole planet (Ranges: each is a whole chain).'],
     ['mountain_height_m', 'Mountain height (m)', 'num', 16, 0, 80, 0.5, 'A fighter is 1.8 m tall. Each mountain is 65-125 % of this.'],
     ['mountain_size_m', 'Mountain radius (m)', 'num', 18, 3, 80, 1, ''],
-    ['valleys', 'Valleys', 'num', 6, 0, 30, 1, 'Long hollows sunk into the planet.'],
+    ['mountain_var_pct', 'Height spread (%)', 'num', 30, 0, 100, 1, 'Each mountain is this much taller or lower than Mountain height, at random. 0 = all the same height.'],
+    ['mountain_place', 'Mountain placement', 'pick', 'scatter', [['scatter', 'Scattered'], ['ring', 'Ring round the start (arena bowl)'], ['far', 'Far side (backdrop)']], 0, 0, 'Where the mountains stand. Ring = evenly round the start spot, walling the arena in. Far side = on the other half of the planet: they rise over the horizon and only come into play when the fight travels there.'],
+    ['mountain_near_m', 'Mountains no closer than (m)', 'num', 0, 0, 600, 1, 'Distance over the ground from the start spot. 0 = just outside the flat start. Ring: the ring sits here.'],
+    ['mountain_far_m', 'Mountains no further than (m)', 'num', 0, 0, 1200, 1, '0 = anywhere on the planet. (Half way round the planet is 3.14 x the planet radius.)'],
+    ['valley_form', 'Valley form', 'pick', 'hollows', [['hollows', 'Hollows (classic)'], ['gorges', 'Gorges through the mountains']], 0, 0, 'Hollows = wide sunk hollows (lakes can fill them). Gorges = a deep narrow channel cut from inside a mountain, through the next mountain and out, with one or more exits that ramp back up to the plain.'],
+    ['valleys', 'Valleys', 'num', 6, 0, 30, 1, 'Long hollows sunk into the planet (Gorges: each is a channel system).'],
     ['valley_depth_m', 'Valley depth (m)', 'num', 9, 0, 60, 0.5, ''],
-    ['valley_size_m', 'Valley radius (m)', 'num', 15, 3, 80, 1, ''],
-    ['hills', 'Small hills & dips', 'num', 24, 0, 80, 1, 'Low bumps and hollows for variety.'],
-    ['hill_height_m', 'Hill height (m)', 'num', 1.6, 0, 10, 0.1, ''],
+    ['valley_size_m', 'Valley radius (m)', 'num', 15, 3, 80, 1, 'Hollows only.'],
+    ['gorge_width_m', 'Gorge width (m)', 'num', 6, 2, 40, 0.5, 'Across the whole channel; the flat floor is about 40 % of it, the rest is steep wall.'],
+    ['gorge_exits', 'Gorge exits', 'num', 2, 1, 4, 1, 'Ways out of each gorge. The first one runs through the nearest other mountain (connecting the two), the rest leave in other directions.'],
+    ['hill_form', 'Hill form', 'pick', 'bumps', [['bumps', 'Bumps & dips (classic)'], ['domes', 'Rounded hills']], 0, 0, 'Bumps = low bumps and hollows. Rounded hills = 3 stacked layers each, so every hill is a smooth dome curving from its top down to its foot (with layers on, it reads as round terraces).'],
+    ['hills', 'Small hills & dips', 'num', 24, 0, 80, 1, 'Low bumps and hollows for variety (Rounded hills: how many hills).'],
+    ['hill_height_m', 'Hill height (m)', 'num', 1.6, 0, 30, 0.1, 'Rounded hills look best at 3-8 m.'],
+    ['hill_size_m', 'Hill radius (m)', 'num', 10, 2, 60, 0.5, 'Rounded hills only (bumps are 4-9 m).'],
     ['layer_m', 'Layer height (m)', 'num', 2.5, 0, 10, 0.1, 'Height of each ground layer (terrace). 0 = smooth slopes, no layers.'],
     ['cliff_pct', 'Cliff steepness (%)', 'num', 80, 0, 98, 1, 'How much of each layer is flat ledge; the rest is the cliff face up to the next layer. Higher = narrower, steeper cliffs.'],
     ['strata', 'Layer colours', 'bool', true, 0, 0, 0, 'Each layer gets its own colour band (deep valley floors, rocky heights, pale peaks); cliff faces show striped rock.'],
@@ -386,7 +396,7 @@ class World {
      Feature table: 6 floats each (centre x y z, radius m, height m, sharpness); tp = planet space, ts = turned by Q
      (scene frame, updated in _place) so the flat-plane lookup needs no quaternion per call. */
   _buildTerrain() {
-    const T = this.cfg.terrain, P = this.cfg.planet, Wt = this.cfg.water, R = this.R; this.terrOn = false; this.tn = 0; this.tValleys = []; this.tIsl = null;
+    const T = this.cfg.terrain, P = this.cfg.planet, Wt = this.cfg.water, R = this.R; this.terrOn = false; this.tn = 0; this.gn = 0; this.tValleys = []; this.tIsl = null;
     if (!P.enabled) return;
     // Water "Dry start island" (Daniel 2026-12-06): the sea over the start spot -> the start ground is lifted just above it
     const isl = Wt && Wt.enabled && Wt.sea && Wt.start_island && Wt.sea_level_m > -.3 ? Wt.sea_level_m + .45 : null;
@@ -398,25 +408,82 @@ class World {
     const away = (c, d) => { const t = new THREE.Vector3(r(-1, 1), r(-1, 1), r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) t.set(1, 0, 0).addScaledVector(c, -c.x);
       t.normalize(); return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
     const spot = rad => { for (let k = 0; k < 40; k++) { const c = randU(); if (Math.acos(Math.min(1, c.y)) * R >= flat + rad * .5) return c; } return null; };
-    const add = (c, rad, H, sh) => { if (f.length < 160 * 6 && rad > .2 && Math.abs(H) > 1e-3) { f.push(c.x, c.y, c.z, rad, H, sh); return true; } return false; };
+    const add = (c, rad, H, sh) => { if (f.length < 320 * 6 && rad > .2 && Math.abs(H) > 1e-3) { f.push(c.x, c.y, c.z, rad, H, sh); return true; } return false; };
     // each valley's blobs are kept (Water: lakes fill some of them)
     let vb = null; const addV = (c, rad, H) => { if (add(c, rad, H, 1)) vb.push({c: c.clone(), r: rad}); };
     if (tOn) {
-    for (let i = 0; i < Math.round(T.mountains); i++) { const rad = T.mountain_size_m * r(.7, 1.3), H = T.mountain_height_m * r(.65, 1.25), c = spot(rad); if (!c) continue;
-      add(c, rad, H, r(1.05, 1.35)); const n = 2 + (rnd() * 2 | 0);
-      for (let k = 0; k < n; k++) add(away(c, rad * r(.3, .8)), rad * r(.4, .65), H * r(.35, .75), r(1, 1.5)); }
+    // Landforms (Daniel 2026-12-13): mountain form / placement / height spread, gorges, rounded hills. The classic forms
+    // draw the random numbers in the same order as before, so old worlds come out the same.
+    const MF = T.mountain_form || 'peaks', PL = T.mountain_place || 'scatter', VAR = (T.mountain_var_pct == null ? 30 : T.mountain_var_pct) / 100;
+    const nM = Math.round(T.mountains), mC = [];
+    // the point d m from c along direction angle a (round c's own tangent frame), or along the great circle from b through c
+    const frame = c => { const t1 = new THREE.Vector3(Math.abs(c.y) < .9 ? 0 : 1, Math.abs(c.y) < .9 ? 1 : 0, 0).cross(c).normalize(); return [t1, new THREE.Vector3().crossVectors(c, t1)]; };
+    const along = (c, a, d) => { const [t1, t2] = frame(c), dir = t1.multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
+      return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, dir).normalize(), d / R).normalize(); };
+    const beyond = (b, c, d) => { const ax = new THREE.Vector3().crossVectors(b, c); if (ax.lengthSq() < 1e-10) return along(c, r(0, 6.28), d); return c.clone().applyAxisAngle(ax.normalize(), d / R).normalize(); };
+    let ringA = null, ringAt = null;
+    const spotM = (rad, i) => { const near = T.mountain_near_m || 0, far = T.mountain_far_m || 0;
+      if (PL === 'scatter' && !near && !far) return spot(rad);
+      const lo = Math.max(flat + rad * .5, near), hi = Math.max(lo, far > 0 ? Math.min(far, Math.PI * R) : Math.PI * R);
+      if (PL === 'ring') { if (ringA == null) ringA = r(0, 6.28); const d = Math.min(hi, Math.max(near, flat + rad * .85) + r(-.1, .1) * rad);
+        ringAt = {a: ringA + (i + r(-.2, .2)) / Math.max(1, nM) * Math.PI * 2, d}; return along(new THREE.Vector3(0, 1, 0), ringAt.a, d); }
+      const l2 = PL === 'far' ? Math.min(Math.PI * R * .97, Math.max(lo, Math.PI * R * .55)) : lo, h2 = Math.max(l2, hi);
+      const cz = Math.cos(l2 / R) - rnd() * (Math.cos(l2 / R) - Math.cos(h2 / R));   // even over the band's area
+      return along(new THREE.Vector3(0, 1, 0), r(0, 6.28), Math.acos(Math.max(-1, Math.min(1, cz))) * R); };
+    // ridge / carve strips: great-circle pieces (cut short so the straight chord hugs the ground)
+    const g = []; const strip = (a, b, w, hA, hB, mode) => { const n = Math.max(1, Math.ceil(a.angleTo(b) / .25));
+      for (let k = 0; k < n && g.length < 400 * 10; k++) { const p0 = a.clone().lerp(b, k / n).normalize(), p1 = a.clone().lerp(b, (k + 1) / n).normalize();
+        g.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, w, hA + (hB - hA) * k / n, hA + (hB - hA) * (k + 1) / n, mode); } };
+    for (let i = 0; i < nM; i++) { let rad = T.mountain_size_m * r(.7, 1.3), H = T.mountain_height_m * (.95 + (rnd() * 2 - 1) * VAR);
+      if (MF === 'massif') { rad = Math.min(Math.max(rad * 1.4, H * 2), R * 1.2); H = Math.min(H, rad * .5); }
+      const c = spotM(rad, i); if (!c) continue; mC.push({c, rad});
+      if (MF === 'massif') {   // skirt + body + summit stacked (sums to H at the top), ridges running down the sides
+        add(c, rad, H * .42, 1); add(c, rad * .62, H * .33, 1.1); add(c, rad * .3, H * .25, 1.25);
+        const n = 3 + (rnd() * 3 | 0), a0 = r(0, 6.28);
+        for (let k = 0; k < n; k++) { const e = along(c, a0 + (k + r(-.3, .3)) / n * Math.PI * 2, rad * r(.8, 1.05)); strip(c, e, rad * r(.14, .2), H * r(.16, .24), 0, 0); }
+      } else if (MF === 'range') {   // a chain of peaks, each joined to the last by a ridge
+        // (Ring placement: the chain follows the ring, so the ranges wall the arena in)
+        const n = 4 + (rnd() * 3 | 0), step = rad * r(.45, .6), ring = PL === 'ring' && ringAt, N0 = new THREE.Vector3(0, 1, 0); let prev = null, prevH = 0, p = c;
+        if (ring) p = along(N0, ringAt.a - (n - 1) / 2 * step / Math.max(1, R * Math.sin(ringAt.d / R)), ringAt.d);
+        for (let k = 0; k < n; k++) { const hk = H * r(.7, 1) * (k === 0 || k === n - 1 ? .65 : 1), rk = rad * r(.6, .8);
+          if (Math.acos(Math.min(1, p.y)) * R > flat + rk * .4) { add(p, rk, hk, r(1, 1.15)); if (prev) strip(prev, p, rk * .55, prevH * .6, hk * .6, 0); prev = p; prevH = hk; }
+          if (ring) p = away(along(N0, ringAt.a + (k + 1 - (n - 1) / 2) * step / Math.max(1, R * Math.sin(ringAt.d / R)), ringAt.d), step * r(0, .12));
+          else { const nx = prev && prev !== p ? beyond(prev, p, step) : along(p, r(0, 6.28), step); p = away(nx, step * r(0, .3)); }
+          if (k === n - 1) mC.push({c: prev || c, rad: rk}); }
+      } else {
+        add(c, rad, H, r(1.05, 1.35)); const n = 2 + (rnd() * 2 | 0);
+        for (let k = 0; k < n; k++) add(away(c, rad * r(.3, .8)), rad * r(.4, .65), H * r(.35, .75), r(1, 1.5)); } }
+    if (T.valley_form === 'gorges') {   // channels cut from inside a mountain, through the next one and out to the plain
+      for (let i = 0; i < Math.round(T.valleys); i++) { const D = Math.max(.5, T.valley_depth_m * r(.8, 1.2)), w = Math.max(1, T.gorge_width_m) * r(.85, 1.15);
+        const m = mC.length ? mC[i % mC.length] : null, hub = m ? m.c : spot(T.valley_size_m); if (!hub) continue; const hr = m ? m.rad : T.valley_size_m;
+        const ex = Math.max(1, Math.min(4, Math.round(T.gorge_exits || 1))), a0 = r(0, 6.28);
+        const others = mC.filter(o => o !== m && o.c.angleTo(hub) * R < Math.PI * R * .6).sort((p, q) => p.c.angleTo(hub) - q.c.angleTo(hub));
+        for (let k = 0; k < ex; k++) { const pts = [hub]; const o = k === 0 ? others[0] : null;
+          if (o) { pts.push(o.c); pts.push(beyond(hub, o.c, o.rad + w + 4)); } else pts.push(along(hub, a0 + k / ex * Math.PI * 2 + r(-.4, .4), hr + w + 4 + r(0, 8)));
+          // wiggle the legs, then carve: floor -D, ramping up to the plain over the last 35 % (the exit)
+          const path = [hub]; for (let j = 1; j < pts.length; j++) { const A = pts[j - 1], B = pts[j], L = A.angleTo(B) * R, n = Math.max(2, Math.ceil(L / 7)), ph = r(0, 6.28);
+            const side = new THREE.Vector3().crossVectors(A, B).normalize();
+            for (let q = 1; q <= n; q++) { const t = q / n, u = A.clone().lerp(B, t).normalize(); if (q < n && side.lengthSq() > .5) u.addScaledVector(side, Math.sin(t * Math.PI) * Math.sin(t * 7 + ph) * w * .9 / R).normalize(); path.push(u); } }
+          let tot = 0; const cum = [0]; for (let j = 1; j < path.length; j++) cum.push(tot += path[j - 1].angleTo(path[j]) * R);
+          const fl = d => { const t = tot > 0 ? d / tot : 1; return t < .65 ? -D : -D * (1 - (t - .65) / .35); };
+          for (let j = 1; j < path.length; j++) strip(path[j - 1], path[j], w * .5, fl(cum[j - 1]), fl(cum[j]), 1); } }
+    } else
     for (let i = 0; i < Math.round(T.valleys); i++) { const rad = T.valley_size_m * r(.7, 1.3), H = -T.valley_depth_m * r(.7, 1.2), c = spot(rad); if (!c) continue;
       vb = []; const n = 2 + (rnd() * 2 | 0); let prev = c, p = away(c, rad * r(.5, .8)); addV(c, rad * r(.6, .9), H * r(.7, 1));   // a line of sunk blobs
       for (let k = 1; k < n; k++) { addV(p, rad * r(.6, .9), H * r(.7, 1)); const nx = p.clone().multiplyScalar(2).sub(prev).normalize(); prev = p; p = away(nx, rad * r(0, .25)); }
       if (vb.length) this.tValleys.push(vb); }
-    for (let i = 0; i < Math.round(T.hills); i++) { const rad = r(4, 9), c = spot(rad * .5); if (!c) continue; add(c, rad, T.hill_height_m * r(.6, 1) * (rnd() < .55 ? 1 : -1), 1); }
+    if (T.hill_form === 'domes') for (let i = 0; i < Math.round(T.hills); i++) { const rad = Math.max(2, T.hill_size_m || 10) * r(.7, 1.3), H = T.hill_height_m * r(.7, 1.2), c = spot(rad * .6); if (!c) continue;
+      for (let k = 0; k < 3; k++) add(k ? away(c, rad * r(0, .07)) : c, rad * (1 - k * .3), H / 3, 1); }   // 3 stacked layers -> a smooth dome
+    else for (let i = 0; i < Math.round(T.hills); i++) { const rad = r(4, 9), c = spot(rad * .5); if (!c) continue; add(c, rad, T.hill_height_m * r(.6, 1) * (rnd() < .55 ? 1 : -1), 1); }
+    this.gn = g.length / 10; this.gp = new Float32Array(g); this.gs = new Float32Array(g);
     }
+    if (!tOn) { this.gn = 0; this.gp = this.gs = new Float32Array(0); }
     this.tn = f.length / 6; this.tp = new Float32Array(f); this.ts = new Float32Array(f);
     this.tStep = tOn ? Math.max(0, T.layer_m) : 0; this.tRamp = Math.max(.02, 1 - T.cliff_pct / 100); this.tFlat = flat; this.tBlend = Math.max(6, flat * .6);
     this.tS = new THREE.Vector3(0, 1, 0); this.tSs = new THREE.Vector3(0, 1, 0);   // the start spot: planet space / scene frame
     this.tMax = Math.max(1, T.mountain_height_m); this.tMin = Math.max(1, T.valley_depth_m);
     this.tIsl = isl; this.tIslR = Math.max(6, flat);
-    this.terrOn = this.tn > 0 || isl != null;
+    this.terrOn = this.tn > 0 || this.gn > 0 || isl != null;
   }
   // height (m) at unit vector n (nx, ny, nz) with table t (tp or ts) and start spot s
   _th(nx, ny, nz, t, s) {
@@ -424,6 +491,16 @@ class World {
     for (let j = 0, n = this.tn * 6; j < n; j += 6) { const dx = nx - t[j], dy = ny - t[j + 1], dz = nz - t[j + 2], rad = t[j + 3];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) * R; if (d >= rad) continue; const k = 1 - d / rad, e = k * k * (3 - 2 * k);
       h += t[j + 4] * (t[j + 5] === 1 ? e : Math.pow(e, t[j + 5])); }
+    // strips (Landforms): ridges add along a segment; gorge carves pull the ground down to their floor (flat middle
+    // 40 %, steep walls), applied after everything that adds so a gorge cuts straight through a mountain
+    if (this.gn) { const G = t === this.tp ? this.gp : this.gs;
+      for (let pass = 0; pass < 2; pass++) for (let j = 0, n = this.gn * 10; j < n; j += 10) { if (G[j + 9] !== pass) continue;
+        const ax = G[j], ay = G[j + 1], az = G[j + 2], bx = G[j + 3] - ax, by = G[j + 4] - ay, bz = G[j + 5] - az, px = nx - ax, py = ny - ay, pz = nz - az;
+        const ll = bx * bx + by * by + bz * bz, q = ll > 0 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / ll)) : 0;
+        const ex = px - bx * q, ey = py - by * q, ez = pz - bz * q, d = Math.sqrt(ex * ex + ey * ey + ez * ez) * R, w = G[j + 6]; if (d >= w) continue;
+        const v = G[j + 7] + (G[j + 8] - G[j + 7]) * q;
+        if (pass === 0) { const k = 1 - d / w; h += v * k * k * (3 - 2 * k); }
+        else { const k = Math.min(1, (1 - d / w) / .6), e = k * k * (3 - 2 * k); if (h > v) h += (v - h) * e; } } }
     if (this.tFlat > 0 || this.tBlend > 0) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, a = this.tFlat, b = a + this.tBlend;
       const q = Math.max(0, Math.min(1, (sd - a) / (b - a))); h *= q * q * (3 - 2 * q); }
     const st = this.tStep; if (st > 0) { const q = h / st, fl = Math.floor(q), x = Math.max(0, Math.min(1, (q - fl - (1 - this.tRamp)) / this.tRamp)); h = (fl + x * x * (3 - 2 * x)) * st; }
@@ -447,6 +524,7 @@ class World {
   steepU(u, r) { if (!this.terrOn) return false; const h = this.hU(u), lim = Math.max(.6, r * .35); return this._ring(u, Math.max(.6, r), 6).some(q => Math.abs(this.hU(q) - h) > lim); }
   _tScene() { if (!this.terrOn) return; const q = this.Q, v = new THREE.Vector3(), a = this.tp, b = this.ts;
     for (let j = 0, n = this.tn * 6; j < n; j += 6) { v.set(a[j], a[j + 1], a[j + 2]).applyQuaternion(q); b[j] = v.x; b[j + 1] = v.y; b[j + 2] = v.z; }
+    for (let j = 0, n = this.gn * 10, a = this.gp, b = this.gs; j < n; j += 10) for (const o of [0, 3]) { v.set(a[j + o], a[j + o + 1], a[j + o + 2]).applyQuaternion(q); b[j + o] = v.x; b[j + o + 1] = v.y; b[j + o + 2] = v.z; }
     this.tSs.copy(this.tS).applyQuaternion(q); }
   // ---------------------------------------------------------------- anchor + roll
   setAnchor(x, z, snap, dt) {
