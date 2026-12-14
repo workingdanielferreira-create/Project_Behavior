@@ -135,11 +135,18 @@ const C3D_BODY_PRESETS = {
   'Brawler': {bulk: 1.15, chest: 1.25, shoulders: 1.25, upper_arm_thick: 1.35, forearm_thick: 1.4, hand: 1.2, neck_thick: 1.4, head: .9}};
 
 /* ---- the design file ---- */
+/* shared colour palette (QoL 6, Daniel 2026-12-14): 4 named colours per character. A part / accessory / weapon
+   tint linked to one carries pal = the role, and the studio rewrites its tint when the palette changes. The game only
+   reads tint, so a palette never changes how anything is built or moves. */
+const C3D_PAL_ROLES = [['main', 'Main'], ['second', 'Second'], ['accent', 'Accent'], ['hair', 'Hair']];
+const C3D_PAL_DEF = {main: '#2a2f5a', second: '#f2ecf7', accent: '#ff4f9a', hair: '#1a1412'};
+const c3dPalRole = r => C3D_PAL_ROLES.some(x => x[0] === r) ? r : '';
+function c3dPalMerge(o) { const p = {}; C3D_PAL_ROLES.forEach(([k]) => { p[k] = c3dCol(o && o[k], C3D_PAL_DEF[k]); }); return p; }
 function c3dDefault() {
   const body = {}; c3dBodyKeys().forEach(k => { body[k] = 1; });
   return {format: C3D_FORMAT, version: C3D_VERSION, name: 'new_character', base: 'ubc_male', skin: 'light', skin_tint: '#ffffff',
     height: 1.8, body, face: c3dFaceDefault(), hide_skin: true, fit_on: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
-    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, acc: [], swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), notes: ''};}
+    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, acc: [], swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), palette: Object.assign({}, C3D_PAL_DEF), notes: ''};}
 /* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
 function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[c3dPartInfo(file).slot] || 0, stiff: .5}; }
 function c3dGripDef() { return {pos: [0, 0, 0], rot: [0, 0, 0]}; }
@@ -152,7 +159,7 @@ function c3dMerge(j) {
   const out = {format: C3D_FORMAT, version: C3D_VERSION, name: String(o.name || D.name).replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_') || D.name,
     base: typeof o.base === 'string' && o.base ? o.base : D.base, skin: typeof o.skin === 'string' ? o.skin : D.skin,
     skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, face: {}, hide_skin: o.hide_skin !== false, fit_on: o.fit_on !== false, base_meshes: {}, parts: {},
-    weapons: {R: false, L: false}, grip: {}, acc: c3dAccMerge(o.acc), swing_on: o.swing_on !== false, shade: c3dShadeMerge(o.shade), notes: typeof o.notes === 'string' ? o.notes : ''};
+    weapons: {R: false, L: false}, grip: {}, acc: c3dAccMerge(o.acc), swing_on: o.swing_on !== false, shade: c3dShadeMerge(o.shade), palette: c3dPalMerge(o.palette), notes: typeof o.notes === 'string' ? o.notes : ''};
   /* the files the base + skin come from, written into the file too, so a reader (build_kits.py packs them for the
      game) needs no copy of the catalogue */
   const B = c3dBase(out.base); out.base_file = B ? B.file : String(o.base_file || out.base);
@@ -168,7 +175,8 @@ function c3dMerge(j) {
   C3D_SLOTS.forEach(([slot]) => { const p = P[slot]; if (!p || typeof p.file !== 'string') return;
     out.parts[slot] = {file: p.file, tint: c3dCol(p.tint, '#ffffff'), fit: c3dNum(p.fit, 0, 0, 1),
       pos: c3dVec(p.pos, 0, -1, 1), rot: c3dVec(p.rot, 0, -180, 180), scale: c3dNum(p.scale, 1, .2, 3),
-      swing: c3dNum(p.swing, C3D_SW_SLOTS[slot] || 0, 0, 1), stiff: c3dNum(p.stiff, .5, 0, 1)}; });
+      swing: c3dNum(p.swing, C3D_SW_SLOTS[slot] || 0, 0, 1), stiff: c3dNum(p.stiff, .5, 0, 1)};
+    if (c3dPalRole(p.pal)) out.parts[slot].pal = p.pal; if (p.dye) out.parts[slot].dye = true; });
   ['R', 'L'].forEach(s => { const w = o.weapons && o.weapons[s]; out.weapons[s] = w && typeof w === 'object' ? JSON.parse(JSON.stringify(w)) : false;
     const g = o.grip && o.grip[s] || {}; out.grip[s] = {pos: c3dVec(g.pos, 0, -.3, .3), rot: c3dVec(g.rot, 0, -180, 180)}; });
   return out;}
@@ -508,10 +516,21 @@ function c3dMask(ch) { const body = c3dSkinMesh(ch); if (!body) return; const o 
   const cov = v => { for (const [, c] of masks) if (c[v >> 3] & (1 << (v & 7))) return true; return false; }, I = U.tri.idx;
   const keep = []; for (let t = 0; t < U.tri.reg.length; t++) if (!hide.has(U.tri.reg[t]) && !(masks.length && cov(I[t * 3]) && cov(I[t * 3 + 1]) && cov(I[t * 3 + 2]))) keep.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]);
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); }
-function c3dLooks(ch) { const d = ch.design; c3dMask(ch); c3dShade(ch);
+/* dye (QoL 6): the part's own colours are swapped for the tint, keeping each piece's lightness next to the part's
+   biggest piece (that one shows the tint exactly, darker trims stay darker). Plain colours only: a textured piece
+   still multiplies. Without dye the tint multiplies the modelled colour, as before. */
+const c3dLum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+function c3dDyeRef(ch, slot) { let best = null, n = -1;
+  ch.meshes.forEach(m => { if (m.kind !== 'part' || m.slot !== slot || m.mesh.material.map) return; const g = m.mesh.geometry, k = g.index ? g.index.count : g.attributes.position.count;
+    if (k > n) { n = k; best = m.mesh.material.userData.baseColor || null; } });
+  return best ? Math.max(.02, c3dLum(best)) : 1; }
+function c3dLooks(ch) { const d = ch.design, ref = {}; c3dMask(ch); c3dShade(ch);
   ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, base = mat.userData.baseColor || new THREE.Color(1, 1, 1);
     let tint = '#ffffff', on = true, fit = null;
-    if (m.kind === 'part') { const c = d.parts[m.slot]; if (c) { tint = c.tint; fit = c.fit; } }
+    if (m.kind === 'part') { const c = d.parts[m.slot]; if (c) { tint = c.tint; fit = c.fit;
+      if (c.dye && !mat.map) { if (ref[m.slot] == null) ref[m.slot] = c3dDyeRef(ch, m.slot); const k = Math.min(1.4, c3dLum(base) / ref[m.slot]);
+        mat.color.set(tint).multiplyScalar(k); o.visible = true; o.userData.c3d.ink.visible = true;
+        if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; return; } } }
     else { const bm = d.base_meshes[m.name]; if (bm) { on = bm.on !== false; tint = bm.tint; }
       if (m === c3dSkinMesh(ch)) tint = c3dMulHex(tint, d.skin_tint); }
     mat.color.copy(base).multiply(new THREE.Color(tint)); o.visible = on; o.userData.c3d.ink.visible = on;
@@ -996,7 +1015,7 @@ const C3D_ACC_SHAPES = {
 function c3dAccDef(kind, bone) { return {kind: kind || 'ball', bone: bone || 'Head', pos: [0, .12, 0], rot: [0, 0, 0], scale: 1, tint: '#ffffff'}; }
 function c3dAccMerge(list) { return (Array.isArray(list) ? list : []).slice(0, C3D_ACC_MAX).filter(a => a && typeof a.kind === 'string' && (C3D_ACC_SHAPES[a.kind] || /^w:\w+/.test(a.kind)))
   .map(a => ({kind: a.kind, bone: typeof a.bone === 'string' && a.bone ? a.bone : 'Head', pos: c3dVec(a.pos, 0, -1.5, 1.5), rot: c3dVec(a.rot, 0, -180, 180),
-    scale: c3dNum(a.scale, 1, .05, 8), tint: c3dCol(a.tint, '#ffffff')})); }
+    scale: c3dNum(a.scale, 1, .05, 8), tint: c3dCol(a.tint, '#ffffff'), ...(c3dPalRole(a.pal) ? {pal: a.pal} : {})})); }
 function c3dAccName(kind) { if (C3D_ACC_SHAPES[kind]) return C3D_ACC_SHAPES[kind][0]; const id = kind.slice(2);
   return (typeof pbwModel === 'function' ? pbwModel(id).name : id) + ' (weapon)'; }
 /* bones an accessory can sit on: the body's first (RIG_SPEC order), then the rest (no swing bones) */
@@ -1094,7 +1113,7 @@ function c3dClaudeMarkdown(ch, extra) {
   ['height', 'hip_height', 'shoulder_width', 'torso', 'neck', 'upper_arm_L', 'forearm_L', 'upper_arm_R', 'forearm_R', 'thigh_L', 'shin_L', 'thigh_R', 'shin_R'].forEach(k => L.push('| ' + k + ' | ' + mz[k] + ' |'));
   L.push('', '## Parts', '', '| Slot | File | Tint | Fit | Offset (m) | Turn (deg) | Scale | Source |', '|---|---|---|---|---|---|---|---|');
   Object.keys(d.parts).forEach(s => { const p = d.parts[s], i = c3dPartInfo(p.file);
-    L.push('| ' + s + ' | `' + p.file + '` | ' + p.tint + ' | ' + p.fit + ' | ' + p.pos.join(', ') + ' | ' + p.rot.join(', ') + ' | ' + p.scale + ' | ' + src(i.src) + ' |'); });
+    L.push('| ' + s + ' | `' + p.file + '` | ' + p.tint + (p.dye ? ' (dye)' : '') + ' | ' + p.fit + ' | ' + p.pos.join(', ') + ' | ' + p.rot.join(', ') + ' | ' + p.scale + ' | ' + src(i.src) + ' |'); });
   const bm = Object.keys(d.base_meshes); if (bm.length) { L.push('', 'Base meshes changed:', ''); bm.forEach(n => L.push('- `' + n + '`: ' + (d.base_meshes[n].on ? 'shown' : 'hidden') + ', tint ' + d.base_meshes[n].tint)); }
   L.push('', '## Rig', '',
     '- Skeleton of the base body, unchanged in names and bone directions: ' + rig.bones + ' bones; RIG_SPEC body bones found ' + rig.spec_found + ' / ' + rig.spec_total + (rig.missing.length ? ' (missing: ' + rig.missing.join(', ') + ')' : '') + '.',

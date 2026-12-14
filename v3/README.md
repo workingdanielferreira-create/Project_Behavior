@@ -2377,6 +2377,17 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   default): a part with its own mask (`c3d_cover`, the anime wardrobe) hides exactly the body triangles under it (all
   3 corners covered, `c3dCoverOf` / `c3dMask`); other parts hide the body triangles whose strongest bone their slot
   covers (`C3D_COVER`).
+- **Colour palette** (QoL 6, Daniel 2026-12-14): top of the Parts tab. 4 colours per character (`palette`: main /
+  second / accent / hair), 12 ready palettes (chips) and My palettes (kind `pal` in presets.json, shared by every
+  character, so one palette dresses a whole team). The 4 dots beside a part / accessory / weapon colour link it (`pal`
+  = the role): change the palette and everything linked follows; picking the item's own colour unlinks it. Paint all
+  from palette links hair / brows / beard to Hair, torso / over the top / headwear / shoulders to Main, legs / skirt /
+  arms / hands / knee pads to Second, the rest and the accessories to Accent. Randomise colours now picks one palette
+  and paints from it (about 1 in 5 pieces stays as modelled), so random characters' colours go together.
+  **Dye** (part tick box, set when a part is linked): the part's own colours are replaced by its colour, each piece
+  keeping its lightness next to the part's biggest piece (that one shows the colour exactly, darker trims stay darker;
+  `c3dLooks` / `c3dDyeRef`). Off = the old multiply (light colours barely show on dark cloth). Plain colours only: a
+  textured piece still multiplies. The game reads tint + dye the same way; nothing is rebuilt and no bone moves.
 - **A/B compare** (QoL 5, Daniel 2026-12-14): Pin A (P) keeps a copy of the whole character; change anything (that is
   B) and A ⇄ B (C) flips between them with the same camera, pose and clip, so only the character changes. Both stay
   editable (edits go to whichever is shown, the HUD says [A] / [B]); each flip is an undo step; Unpin A keeps what is on
@@ -2405,7 +2416,7 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   bones (the face is shape keys only). Swing chains collide by their joints only (a fast leg can still pass between two
   skirt chains), and arms are not colliders. Anime template order (Daniel 2026-12-14): body, swing bones, anime shading: all
   done. Anime shading reads only the first directional light (the game's sun); weapons keep the game toon look. QoL list being built in order (Daniel 2026-12-13): 1 face (done), 2 accessories
-  on any bone (done), 3 presets + favourites (done), 4 slot lock for Randomise, 5 A/B compare, 6 shared palette, 7 mirror part,
+  on any bone (done), 3 presets + favourites (done), 4 slot lock for Randomise (done), 5 A/B compare (done), 6 shared palette (done), 7 mirror part,
   8 more CC0 outfits / hair.
 
 ## Planet themes from the environment kits (Doodo 2026-12-13)

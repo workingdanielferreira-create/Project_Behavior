@@ -75,6 +75,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .f.changed label { color: var(--accent); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { min-height: 30px; padding: 3px 10px; font-size: 12.5px; }
+.pal { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .pal label { display: flex; flex-direction: column; align-items: center; font-size: 12px; gap: 2px; }
+.sws { display: inline-flex; gap: 3px; align-items: center; } .sws button.sw { width: 22px; min-width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); }
+.sws button.sw[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.palchip { display: inline-flex; gap: 0; } .palchip i { width: 9px; height: 14px; display: inline-block; } .palchip i:first-child { margin-left: 6px; }
 .slot { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .slot.flash { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .slot .top { display: flex; align-items: center; gap: 6px; }
@@ -341,6 +345,7 @@ function draw() {
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (the body never pokes through: Proxy wardrobe pieces hide just the skin right under them, other parts their body region)</label>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="When the body sliders change the body, clothes, hair and gear keep the gap they had to the skin: tight pieces shrink and grow with it, loose ones are pushed out where the body would come through. Only their shape moves: weights and bones are untouched. Saved with the character (the game does the same)"><input type="checkbox" data-fiton' + (d.fit_on ? ' checked' : '') + '> Keep clothes fitted to the body shape (no clipping)</label>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth get swing bones (added to the skeleton, the rig is untouched) and swing with every move. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth swing (studio + game)</label>'; }
+    h += palBlock(d);
     if (!ok.all.length) h += '<p class="note">This base has no parts made for its skeleton yet.</p>';
     const favs = S.my.fav.map(f => ok.all.find(p => p.file === f)).filter(Boolean);
     if (favs.length) { h += '<h3>★ Favourite parts</h3><div class="chips">'; favs.forEach(p => { h += '<button type="button" data-favwear="' + esc(p.file) + '" aria-pressed="' + !!(d.parts[p.slot] && d.parts[p.slot].file === p.file) + '" title="Wear it (' + esc(p.slot) + ')">' + esc(p.name) + '</button>'; }); h += '</div>'; }
@@ -353,7 +358,7 @@ function draw() {
         '<button type="button" data-lock="' + slot + '" aria-pressed="' + S.locks.has(slot) + '" aria-label="Lock ' + esc(label) + '" title="Lock: Randomise keeps this slot as it is (part, colour, or empty)">' + (S.locks.has(slot) ? '🔒' : '🔓') + '</button>' +
         (cur ? '<button type="button" data-fav="' + esc(cur.file) + '" aria-pressed="' + S.my.fav.includes(cur.file) + '" title="Favourite: listed first and on the ★ row">' + (S.my.fav.includes(cur.file) ? '★' : '☆') + '</button>' : '') + '</div>';
       if (cur) { const id = 'p.' + slot + '.';
-        h += '<div class="row"><label>Colour <input type="color" data-ptint="' + slot + '" value="' + cur.tint + '"></label>' + (hasFit(slot) ? '' : '') + '</div>';
+        h += '<div class="row"><label>Colour <input type="color" data-ptint="' + slot + '" value="' + cur.tint + '"></label>' + palBtns('p', slot, cur.pal) + '<label title="Dye: the part\'s own colours are replaced by this colour (shading and darker trims kept). Off: the colour multiplies the modelled colours (light colours barely show on dark cloth)"><input type="checkbox" data-dye="' + slot + '"' + (cur.dye ? ' checked' : '') + '> Dye</label></div>';
         if (hasFit(slot)) h += slider(id + 'fit', 'Fit (looser)', cur.fit, 0, 1, .01, 0, 'The part\'s own "Size" shape: loosens it to fit a bigger body');
         h += slider(id + 'swing', 'Swing', cur.swing, 0, 1, .01, C3D_SW_SLOTS[slot] || 0, 'How much the hanging bits swing (0 = rigid). Only what hangs below the head / hips swings: ' + swingNote(slot));
         if (cur.swing > 0) h += slider(id + 'stiff', 'Stiffness', cur.stiff, 0, 1, .01, .5, 'Low = soft and floaty, high = springs straight back');
@@ -371,7 +376,7 @@ function draw() {
         kinds.map(([k, n]) => '<option value="' + esc(k) + '"' + (a.kind === k ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' +
         '<button type="button" data-accdup="' + i + '" title="Copy it, mirrored to the other side (Left <-> Right bone, x flipped)">Mirror copy</button><button type="button" data-accdel="' + i + '" aria-label="Remove accessory ' + (i + 1) + '">✕</button></div>' +
         '<div class="row"><label>Bone <select data-accbone="' + i + '">' + bones.map(n => '<option' + (a.bone === n ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
-        '<label>Colour <input type="color" data-acctint="' + i + '" value="' + a.tint + '"></label></div>' +
+        '<label>Colour <input type="color" data-acctint="' + i + '" value="' + a.tint + '"></label>' + palBtns('a', i, a.pal) + '</div>' +
         slider(id + 'scale', 'Size', a.scale, .1, 5, .01, 1) +
         '<details' + (S.open && S.open['a' + i] ? ' open' : '') + ' data-adj="a' + i + '"><summary>Position / turn</summary>' +
         slider(id + 'pos.0', 'Left / right (m)', a.pos[0], -.6, .6, .002, 0) + slider(id + 'pos.1', 'Up / down (m)', a.pos[1], -.6, .6, .002, .12) +
@@ -393,7 +398,7 @@ function draw() {
           slider(id + 'roll', 'Roll (deg)', w.roll || 0, -180, 180, 1, m.roll || 0);
         h += slider(id + 'tilt', 'Tilt (deg)', +w.tilt || 0, -180, 180, 1, +m.tilt || 0) + slider(id + 'side', 'Side offset (m)', +w.side || 0, -.3, .3, .002, +m.side || 0) +
           slider(id + 'bulk', 'Bulk', w.bulk != null ? +w.bulk : 1, .3, 3, .01, m.bulk != null ? +m.bulk : 1) +
-          '<div class="row"><label>Tint <input type="color" data-wtint="' + s + '" value="' + (w.tint || '#ffffff') + '"></label></div>' + slider(id + 'tint_pct', 'Tint strength (%)', +w.tint_pct || 0, 0, 100, 1, 0);
+          '<div class="row"><label>Tint <input type="color" data-wtint="' + s + '" value="' + (w.tint || '#ffffff') + '"></label>' + palBtns('w', s, w.pal) + '</div>' + slider(id + 'tint_pct', 'Tint strength (%)', +w.tint_pct || 0, 0, 100, 1, 0);
         pbwParts(w.mesh).forEach(p => { h += slider(id + 'parts.' + p.k, p.l, (w.parts && w.parts[p.k]) || 1, .2, 3, .01, 1); });
         const g = d.grip[s]; h += '<details' + (S.open && S.open['w' + s] ? ' open' : '') + ' data-adj="w' + s + '"><summary>Hand grip (where the weapon bone sits)</summary>' +
           slider('g.' + s + '.pos.0', 'Edge side (m)', g.pos[0], -.1, .1, .001, 0) + slider('g.' + s + '.pos.1', 'Along (m)', g.pos[1], -.1, .1, .001, 0) + slider('g.' + s + '.pos.2', 'Across (m)', g.pos[2], -.1, .1, .001, 0) +
@@ -456,18 +461,22 @@ $('pane').addEventListener('input', e => { const t = e.target, f = t.closest('.f
     f.querySelectorAll('input').forEach(i => { if (i !== t) i.value = t.type === 'range' ? +v.toFixed(3) : v; }); f.classList.toggle('changed', Math.abs(v - +f.querySelector('.reset').dataset.reset) > 1e-9); apply(); return; }
   if (t.dataset.skintint != null) { S.d.skin_tint = t.value; apply(); }
   if (t.dataset.shcol) { S.d.shade[t.dataset.shcol] = t.value; apply(); }
-  if (t.dataset.acctint) { S.d.acc[+t.dataset.acctint].tint = t.value; apply(); }
-  if (t.dataset.ptint) { S.d.parts[t.dataset.ptint].tint = t.value; apply(); }
+  if (t.dataset.acctint) { palOwn(S.d.acc[+t.dataset.acctint], t.value); apply(); }
+  if (t.dataset.ptint) { palOwn(S.d.parts[t.dataset.ptint], t.value); apply(); }
+  if (t.dataset.palcol) { S.d.palette[t.dataset.palcol] = t.value; palPush(S.d); apply(); }
   if (t.dataset.bmtint) { bmOf(t.dataset.bmtint).tint = t.value; apply(); }
-  if (t.dataset.wtint) { S.d.weapons[t.dataset.wtint].tint = t.value; if (S.ch) S.ch.wkey = ''; apply(); }
+  if (t.dataset.wtint) { palOwn(S.d.weapons[t.dataset.wtint], t.value); if (S.ch) S.ch.wkey = ''; apply(); }
   if (t.id === 'notes') S.d.notes = t.value; });
 $('pane').addEventListener('change', e => { const t = e.target, f = t.closest('.f');
   if (f && (t.type === 'range' || t.type === 'number')) { if ((S.link && /^b\..*_L$/.test(f.dataset.id)) || /\.swing$/.test(f.dataset.id)) draw(); commit(labelOf(t)); return; }
   if (t.dataset.skintint != null) commit('skin tint'); if (t.dataset.shcol) commit(t.dataset.shcol.replace('_col', '') + ' colour'); if (t.dataset.ptint) commit(t.dataset.ptint + ' colour'); if (t.dataset.bmtint) commit(t.dataset.bmtint + ' tint'); if (t.dataset.wtint) commit('weapon tint');
+  if (t.dataset.palcol) commit('palette ' + t.dataset.palcol);
+  if (S.palDirty) { S.palDirty = false; draw(); }
   if (t.dataset.bmon) { bmOf(t.dataset.bmon).on = t.checked; apply(); commit(t.dataset.bmon + (t.checked ? ' shown' : ' hidden')); }
   if (t.dataset.part != null) pickPart(t.dataset.part, t.value);
+  if (t.dataset.dye) { const p = S.d.parts[t.dataset.dye]; if (t.checked) p.dye = true; else delete p.dye; apply(); commit(t.dataset.dye + (t.checked ? ' dyed' : ' tinted')); }
   if (t.dataset.swingon != null) { S.d.swing_on = t.checked; commit(t.checked ? 'swing on' : 'swing off'); }
-  if (t.dataset.acctint) commit('accessory colour');
+  if (t.dataset.acctint) { commit('accessory colour'); if (S.palDirty) { S.palDirty = false; draw(); } }
   if (t.dataset.acckind) { const a = S.d.acc[+t.dataset.acckind]; a.kind = t.value; accApply('accessory ' + c3dAccName(a.kind)); }
   if (t.dataset.accbone) { S.d.acc[+t.dataset.accbone].bone = t.value; apply(); commit('accessory on ' + t.value); }
   if (t.dataset.fiton != null) { S.d.fit_on = t.checked; apply(); commit(t.checked ? 'clothes fitted to the body' : 'clothes as modelled'); }
@@ -482,19 +491,20 @@ async function accApply(why) { const ws = S.d.acc.filter(a => /^w:/.test(a.kind)
    (templates = a whole design but its name); fav = favourite part files. ---- */
 S.my = myClean(null); try { S.my = myClean(JSON.parse(localStorage.getItem('pbChar3dMine') || 'null')); } catch (e) {}
 function myClean(j) { const o = j && typeof j === 'object' ? j : {}, out = {format: 'pb_char3d_presets', fav: Array.isArray(o.fav) ? o.fav.filter(f => typeof f === 'string') : []};
-  ['body', 'face', 'look', 'acc', 'whole'].forEach(k => { out[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; }); return out; }
+  ['body', 'face', 'look', 'acc', 'whole', 'pal'].forEach(k => { out[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; }); return out; }
 async function myLoad() { if (!S.dir) return; try { const j = myClean(JSON.parse(await (await dirFile('charstudio3d/presets.json')).text()));
-    ['body', 'face', 'look', 'acc', 'whole'].forEach(k => { S.my[k] = Object.assign({}, S.my[k], j[k]); }); S.my.fav = [...new Set(j.fav.concat(S.my.fav))];
+    ['body', 'face', 'look', 'acc', 'whole', 'pal'].forEach(k => { S.my[k] = Object.assign({}, S.my[k], j[k]); }); S.my.fav = [...new Set(j.fav.concat(S.my.fav))];
     try { localStorage.setItem('pbChar3dMine', JSON.stringify(S.my)); } catch (e) {} } catch (e) {} }
 async function mySave() { const txt = JSON.stringify(S.my, null, 2) + '\n'; try { localStorage.setItem('pbChar3dMine', txt); } catch (e) {}
   if (S.dir) { try { await writeFile('charstudio3d', 'presets.json', txt); } catch (e) { status('Could not save presets: ' + e.message, true); } } }
 function myGrab(kind) { const d = JSON.parse(JSON.stringify(S.d));
-  return kind === 'body' ? d.body : kind === 'face' ? d.face : kind === 'look' ? d.shade : kind === 'acc' ? d.acc : (delete d.name, d); }
+  return kind === 'body' ? d.body : kind === 'face' ? d.face : kind === 'look' ? d.shade : kind === 'acc' ? d.acc : kind === 'pal' ? d.palette : (delete d.name, d); }
 async function myApply(kind, v) { const d = S.d; if (!v) return;
   if (kind === 'body') { c3dBodyKeys().forEach(k => { d.body[k] = v[k] != null ? c3dNum(v[k], 1, .2, 3) : 1; }); apply(); }
   else if (kind === 'face') { d.face = c3dMerge({face: v}).face; apply(); }
   else if (kind === 'look') { d.shade = c3dShadeMerge(v); apply(); }
   else if (kind === 'acc') { d.acc = c3dAccMerge(v); await c3dAccLoad(d); apply(); }
+  else if (kind === 'pal') { d.palette = c3dPalMerge(v); palPush(d); apply(); }
   else { S.d = c3dMerge(Object.assign({}, v, {name: d.name})); await c3dAccLoad(S.d); await rebuild(); }
   draw(); }
 /* a row of my presets of one kind + "Save as" */
@@ -502,6 +512,42 @@ function myRow(kind, what, title, help) { const names = Object.keys(S.my[kind]).
   let h = '<h3>' + esc(title || 'My presets') + '</h3>' + (help ? '<p class="help">' + esc(help) + '</p>' : '') + '<div class="chips">';
   names.forEach(n => { const k = esc(JSON.stringify([kind, n])); h += '<span class="mypre"><button type="button" data-myuse="' + k + '">★ ' + esc(n) + '</button><button type="button" class="x" data-mydel="' + k + '" aria-label="Delete ' + esc(n) + '">✕</button></span>'; });
   return h + '<button type="button" data-mysave="' + kind + '" data-what="' + esc(what) + '">+ Save ' + esc(what) + ' as…</button></div>'; }
+/* ---- shared colour palette (QoL 6, Daniel 2026-12-14): 4 colours per character (design.palette); a part /
+   accessory / weapon colour linked to one (pal = role) follows it. Editing that item's own colour unlinks it.
+   Saved palettes go with My presets (kind pal), so one palette can dress many characters. ---- */
+const C3D_PALS = {
+  'Midnight idol': {main: '#2a2f5a', second: '#f2ecf7', accent: '#ff4f9a', hair: '#c9b7ff'},
+  'Kitsune': {main: '#f3ede2', second: '#b3262f', accent: '#e8a33d', hair: '#e8e2d6'},
+  'Cyber neon': {main: '#1c1f2b', second: '#3a3f55', accent: '#20e3c2', hair: '#ff3fa4'},
+  'Street': {main: '#3d5a80', second: '#e0e1dd', accent: '#ee6c4d', hair: '#2b2118'},
+  'Shadow': {main: '#16161d', second: '#33333f', accent: '#b0202f', hair: '#0e0e12'},
+  'Sakura': {main: '#fbe3ea', second: '#ffffff', accent: '#e36588', hair: '#f4a6c0'},
+  'Ocean ops': {main: '#1f3b4d', second: '#c7d6e0', accent: '#f2b134', hair: '#3b2416'},
+  'Royal': {main: '#3a1f5d', second: '#f0e6d2', accent: '#d4a72c', hair: '#e8e2d6'},
+  'Toxic': {main: '#2b2d22', second: '#6b705c', accent: '#a7f432', hair: '#2f3a1f'},
+  'Snow': {main: '#eef2f6', second: '#9fb3c8', accent: '#3a7bd5', hair: '#ffffff'},
+  'Ember': {main: '#2a1a14', second: '#7a2e1c', accent: '#ff7a1a', hair: '#ff4a2a'},
+  'Mono red': {main: '#141414', second: '#f5f5f5', accent: '#d01818', hair: '#141414'}};
+/* which colour each slot takes when the whole outfit is painted from the palette */
+const C3D_PAL_SLOT = {hair: 'hair', eyebrows: 'hair', beard: 'hair', torso: 'main', outer: 'main', head: 'main', shoulders: 'main',
+  legs: 'second', skirt: 'second', arms: 'second', hands: 'second', knees: 'second'};   // the rest: accent
+const palSlot = s => C3D_PAL_SLOT[s] || 'accent';
+function palItem(d, k, key) { return k === 'p' ? d.parts[key] : k === 'a' ? d.acc[+key] : d.weapons[key] || null; }
+/* every linked item takes its palette colour again */
+function palPush(d) { const its = Object.values(d.parts).concat(d.acc);
+  ['R', 'L'].forEach(s => { const w = d.weapons[s]; if (w && w.pal && w.tint !== d.palette[w.pal]) { w.tint = d.palette[w.pal]; if (S.ch) S.ch.wkey = ''; } });
+  its.forEach(it => { if (it && it.pal && d.palette[it.pal]) it.tint = d.palette[it.pal]; }); }
+/* link every part (that ok(slot) allows) to its slot's colour and every accessory to the accent */
+function palPaint(d, ok) { for (const s in d.parts) if (ok(s)) Object.assign(d.parts[s], {pal: palSlot(s), dye: true}); d.acc.forEach(a => { a.pal = 'accent'; }); }
+function palOwn(it, v) { it.tint = v; if (it.pal) { delete it.pal; S.palDirty = true; } }
+function palBtns(k, key, cur) { const P = S.d.palette;
+  return '<span class="sws" role="group" aria-label="Palette colour">' + C3D_PAL_ROLES.map(([r, n]) => '<button type="button" class="sw" data-pal="' + esc(JSON.stringify([k, key, r])) + '" aria-pressed="' + (cur === r) + '" style="background:' + P[r] + '" title="' + (cur === r ? 'Linked to the palette\'s ' + n + ' colour (click to unlink)' : 'Take the palette\'s ' + n + ' colour (and follow it)') + '"></button>').join('') + '</span>'; }
+function palBlock(d) { const P = d.palette, n = Object.values(d.parts).concat(d.acc).filter(it => it.pal).length;
+  let h = '<h3>Colour palette</h3><p class="help">4 colours for the whole character. A colour dot beside a part, accessory or weapon links it to that palette colour: change the palette and everything linked follows. Picking the part\'s own colour unlinks it. ' + n + ' linked now.</p><div class="pal">';
+  C3D_PAL_ROLES.forEach(([r, l]) => { h += '<label>' + esc(l) + '<input type="color" data-palcol="' + r + '" value="' + P[r] + '"></label>'; });
+  h += '<button type="button" data-palpaint="1" title="Links hair / brows / beard to Hair, torso / over the top / headwear / shoulders to Main, legs / skirt / arms / hands / knee pads to Second, everything else and the accessories to Accent">Paint all from palette</button></div><div class="chips">';
+  Object.keys(C3D_PALS).forEach(k => { const c = C3D_PALS[k]; h += '<button type="button" data-palset="' + esc(k) + '">' + esc(k) + '<span class="palchip">' + C3D_PAL_ROLES.map(([r]) => '<i style="background:' + c[r] + '"></i>').join('') + '</span></button>'; });
+  return h + '</div>' + myRow('pal', 'palette', 'My palettes', 'Saved palettes are shared by every character: use one to dress a whole team in the same colours.'); }
 function bmOf(n) { return S.d.base_meshes[n] || (S.d.base_meshes[n] = {on: true, tint: '#ffffff'}); }
 $('pane').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = S.d;
   if (b.dataset.reset != null) { const f = b.closest('.f'); setVal(f.dataset.id, +b.dataset.reset); apply(); draw(); commit('reset ' + labelOf(b)); return; }
@@ -513,6 +559,11 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
     S.my[kind][n] = myGrab(kind); await mySave(); draw(); status('Saved ' + b.dataset.what + ' “' + n + '”.'); return; }
   if (b.dataset.mydel) { const [kind, n] = JSON.parse(b.dataset.mydel); if (!confirm('Delete “' + n + '”?')) return; delete S.my[kind][n]; await mySave(); draw(); return; }
   if (b.dataset.myuse) { const [kind, n] = JSON.parse(b.dataset.myuse); await myApply(kind, S.my[kind][n]); commit(kind + ' preset ' + n); return; }
+  if (b.dataset.pal) { const [k, key, role] = JSON.parse(b.dataset.pal), it = palItem(d, k, key); if (!it) return;
+    if (it.pal === role) delete it.pal; else { it.pal = role; it.tint = d.palette[role]; if (k === 'p') it.dye = true; if (k === 'w') { if (!(+it.tint_pct > 0)) it.tint_pct = 60; if (S.ch) S.ch.wkey = ''; } }   // a weapon shows its tint only above 0 %
+    apply(); draw(); commit(it.pal ? 'colour from palette ' + role : 'colour unlinked'); return; }
+  if (b.dataset.palpaint != null) { palPaint(d, () => true); palPush(d); apply(); draw(); commit('paint from palette'); status('Every part and accessory now takes its colour from the palette.'); return; }
+  if (b.dataset.palset) { d.palette = c3dPalMerge(C3D_PALS[b.dataset.palset]); palPush(d); apply(); draw(); commit('palette ' + b.dataset.palset); return; }
   if (b.dataset.lock) { const k = b.dataset.lock; if (S.locks.has(k)) S.locks.delete(k); else S.locks.add(k);
     try { localStorage.setItem('pbChar3dLocks', JSON.stringify([...S.locks])); } catch (e) {} draw(); status(S.locks.size ? 'Randomise keeps: ' + [...S.locks].join(', ') : 'No slots locked'); return; }
   if (b.dataset.fav) { const f = b.dataset.fav, i = S.my.fav.indexOf(f); if (i < 0) S.my.fav.push(f); else S.my.fav.splice(i, 1); await mySave(); draw(); return; }
@@ -570,7 +621,6 @@ cvs.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - dow
 
 /* ---------------------------------------------------------------- randomise */
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
-const PALETTE = ['#3b4a6b', '#6b2f3a', '#2f5d4a', '#7a5a2e', '#4a3b6b', '#2e5f7a', '#8a8f99', '#c9b48a', '#5a3524', '#1f2430', '#9a3b2e', '#d7d2c4'];
 const HAIR = ['#1a1412', '#3b2416', '#6a4223', '#a7743c', '#d8b56a', '#e8e2d6', '#8a1f1f', '#3a3f8a', '#ffffff'];
 async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON.parse(JSON.stringify(d));
   if (sc === 'all' || sc === 'face') { const k = sc === 'face' ? .6 : .35; C3D_FACE.forEach(f => { d.face[f.k] = Math.random() < .6 ? +rnd(-k, k).toFixed(2) : 0; }); }
@@ -591,7 +641,9 @@ async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON
     if (!d.parts.head && d.parts.hair == null && ok.hair) d.parts.hair = c3dPartDef(pick(ok.hair).file); }
   const locked = s => S.locks.has(s);
   if (sc === 'all' || sc === 'colours') { const hp = ['hair', 'eyebrows', 'beard'].find(s => locked(s) && old.parts[s]), hair = hp ? old.parts[hp].tint : pick(HAIR);   // a locked hair keeps brows matching
-    for (const s in d.parts) if (!locked(s)) d.parts[s].tint = /hair|eyebrows|beard/.test(s) ? hair : (Math.random() < .5 ? '#ffffff' : pick(PALETTE));
+    d.palette = c3dPalMerge(Object.assign({}, pick(Object.values(C3D_PALS)), Math.random() < .5 || hp ? {hair} : {}));   // one palette = colours that go together
+    for (const s in d.parts) if (!locked(s)) { const p = d.parts[s]; delete p.pal; p.tint = '#ffffff'; if (palSlot(s) === 'hair' || Math.random() < .8) Object.assign(p, {pal: palSlot(s), dye: true}); else delete p.dye; }
+    d.acc.forEach(a => { a.pal = 'accent'; }); palPush(d);
     const B = c3dBase(d.base); if (B && B.skins.length) d.skin = pick(B.skins).id; }
   S.locks.forEach(s => { if (!C3D_SLOTS.some(x => x[0] === s)) return; if (old.parts[s]) d.parts[s] = old.parts[s]; else delete d.parts[s]; });   // locked slots exactly as they were
   await busy(syncFiles(old)); apply(); draw(); commit('randomise ' + sc); status('Randomised (' + sc + '). Undo brings the last one back.'); }
