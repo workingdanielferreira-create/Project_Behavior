@@ -315,8 +315,9 @@ def ss(e0, e1, x):
 
 
 class Mapper:
-    def __init__(self, base, arm, body, key=None):
-        self.jp, self.Pp, self.regp = joints_proxy(base, key)
+    def __init__(self, base, arm, body, key=None, src=None):
+        """src = another source body's (joints, points, regions) (rigged_import.py); default = the Proxy base"""
+        self.jp, self.Pp, self.regp = src or joints_proxy(base, key)
         self.Pu = world_verts(body)
         self.regu = ubc_regions(body, arm)
         self.ju = joints_ubc(arm, self.Pu)
@@ -570,4 +571,5 @@ def run():
             bpy.data.objects.remove(o, do_unlink=True)
 
 
-run()
+if __name__ == '__main__':
+    run()

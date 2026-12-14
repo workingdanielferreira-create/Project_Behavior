@@ -92,7 +92,11 @@ def ray(bvh, c, d, far=.4):
 
 
 class HeadMap:
-    def __init__(self, arm, body, varm, vhead_objs):
+    # source rig: head / neck bones, eye landmark (a bone, or a z height), head-skin test on a vertex's strongest group
+    VROID = {'head': 'J_Bip_C_Head', 'neck': 'J_Bip_C_Neck', 'eye': 'J_Adj_L_FaceEye', 'is_head': lambda g: g == 'J_Bip_C_Head'}
+
+    def __init__(self, arm, body, varm, vhead_objs, rig=None):
+        rig = rig or self.VROID
         reg = strongest(body)
         Pu = world(body)
         self.hu = np.array(tuple(arm.matrix_world @ arm.data.bones['Head'].head_local))
@@ -100,12 +104,12 @@ class HeadMap:
         mu = np.array([r == 'Head' for r in reg])
         self.bvh_u = bvh_of(body, mu)                       # UBC head skin
         self.bvh_body = bvh_of(body, ~mu)                   # the rest of the UBC body (push-out target)
-        self.hv = np.array(tuple(varm.matrix_world @ varm.data.bones['J_Bip_C_Head'].head_local))
-        self.nv = np.array(tuple(varm.matrix_world @ varm.data.bones['J_Bip_C_Neck'].head_local))
+        self.hv = np.array(tuple(varm.matrix_world @ varm.data.bones[rig['head']].head_local))
+        self.nv = np.array(tuple(varm.matrix_world @ varm.data.bones[rig['neck']].head_local))
         pts, objs = [], []
         for o in vhead_objs:
             r = strongest(o)
-            m = np.array([x == 'J_Bip_C_Head' for x in r])
+            m = np.array([rig['is_head'](x) for x in r])
             pts.append(world(o)[m])
             objs.append((o, m))
         Pv = np.concatenate(pts)
@@ -115,7 +119,7 @@ class HeadMap:
         self.k = np.array([su[0] / sv[0], su[1] / sv[1], (su[2] - self.hu[2]) / (sv[2] - self.hv[2])])
         self.kb = (self.hu[2] - 0) / (self.hv[2] - 0)       # body below the head: overall size ratio
         # heights by landmarks (head bone, eyes, crown): bangs end at the same place over the eyes
-        ev = np.array(tuple(varm.matrix_world @ varm.data.bones['J_Adj_L_FaceEye'].head_local))[2]
+        ev = rig['eye'] if isinstance(rig['eye'], float) else np.array(tuple(varm.matrix_world @ varm.data.bones[rig['eye']].head_local))[2]
         self.zv = np.array([self.hv[2], ev, sv[2]])
         self.zu = np.array([self.hu[2], body['eye_z'], su[2]])
         # the VRoid head skin, mapped (for the scalp distances)
@@ -252,7 +256,7 @@ def hair_object(name):
     return out
 
 
-def grey_texture(img):
+def grey_texture(img, force=False):
     """hair textures to light grey strands (some samples bake a dark colour in): the studio tint then gives any colour.
     Colourful textures (ribbons, clips, horns) keep their colours."""
     if img is None or img.get('c3d_grey') is not None:
@@ -264,7 +268,7 @@ def grey_texture(img):
     rgb = px[a, :3]
     sat = (rgb.max(1) - rgb.min(1)).mean()
     img['c3d_grey'] = float(sat)
-    if sat > .12:
+    if sat > .12 and not force:
         return
     lum = px[:, :3] @ np.array([.2126, .7152, .0722], dtype=np.float32)
     hi = np.percentile(lum[a], 98) or 1
@@ -345,6 +349,24 @@ def cover_mask(body, hair):
     return base64.b64encode(bytes(bits)).decode(), n
 
 
+def hair_skin(hair, arm, M):
+    hair.parent = arm
+    # Head over the skull; below it the hair rides the neck, then the upper spine (shoulders / back / chest),
+    # so a bowed head does not swing long hair off the back. The rig is untouched: only this part's weights.
+    zh, zn = M.hu[2], M.nu[2]
+    gs = {b: hair.vertex_groups.new(name=b) for b in ('Head', 'neck_01', 'spine_03')}
+    for v in hair.data.vertices:
+        z = v.co.z
+        a = float(ss(zh - .03, zh + .04, z))                 # Head share
+        c = float(ss(zn - .01, zn - .08, z))                 # spine share
+        w = {'Head': a, 'spine_03': c * (1 - a), 'neck_01': (1 - a) * (1 - c)}
+        for b, x in w.items():
+            if x > 1e-4:
+                gs[b].add([v.index], x, 'REPLACE')
+    mod = hair.modifiers.new('Armature', 'ARMATURE')
+    mod.object = arm
+
+
 def load_vrm(path, key):
     """import a VRM 0.x (glTF 2.0) file turned round to face the UBC bodies' way; returns the new objects"""
     before = set(bpy.data.objects)
@@ -402,21 +424,7 @@ def run():
                 p.use_smooth = True
             hair.data.update()
             cov, nc = cover_mask(body, hair)
-            hair.parent = arm
-            # Head over the skull; below it the hair rides the neck, then the upper spine (shoulders / back / chest),
-            # so a bowed head does not swing long hair off the back. The rig is untouched: only this part's weights.
-            zh, zn = M.hu[2], M.nu[2]
-            gs = {b: hair.vertex_groups.new(name=b) for b in ('Head', 'neck_01', 'spine_03')}
-            for v in hair.data.vertices:
-                z = v.co.z
-                a = float(ss(zh - .03, zh + .04, z))                 # Head share
-                c = float(ss(zn - .01, zn - .08, z))                 # spine share
-                w = {'Head': a, 'spine_03': c * (1 - a), 'neck_01': (1 - a) * (1 - c)}
-                for b, x in w.items():
-                    if x > 1e-4:
-                        gs[b].add([v.index], x, 'REPLACE')
-            mod = hair.modifiers.new('Armature', 'ARMATURE')
-            mod.object = arm
+            hair_skin(hair, arm, M)
             if cov:
                 hair['c3d_cover'] = cov
             hair['c3d_src'] = 'VRoid Project (pixiv), VRoid Studio alpha sample %s, OpenGameArt "VRoid Studio CC0 models"' % key
@@ -432,4 +440,5 @@ def run():
             say('%-34s %6d verts  pushed %4d  flipped %5d  covers %4d' % (fn, len(hair.data.vertices), moved, flipped, nc))
 
 
-run()
+if __name__ == '__main__':
+    run()

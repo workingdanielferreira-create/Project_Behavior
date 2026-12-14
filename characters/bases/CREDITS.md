@@ -81,3 +81,22 @@ turned to face +Z, fitted to each UBC head (per-axis head scale, heights by eyes
 distance to the scalp), pushed out of the shoulders / back, cards turned to face out, weighted Head -> neck_01 ->
 spine_03 down the hair, dark / grey strand textures made light grey (tinted in the studio), colourful clip / ribbon
 textures kept.
+
+## supplied_parts/ (added 2026-12-14, packs Daniel downloaded) - SOURCE / LICENCE UNKNOWN
+
+**Source and licence not recorded: supplied by Daniel. Check each one before any public release.** None of the files
+carried an author or licence, and none could be matched online. Daniel confirmed he wanted them loaded (2026-12-14).
+
+| Files (`<slot>/<Female\|Male>_<Name>.glb`) | From | Notes |
+|---|---|---|
+| hair/Freya_Long_Layered, torso/Freya_Halter_Top, skirt/Freya_Pleated_Mini_Skirt, socks/Freya_Thigh_High_Stockings | `Freya.blend` (in `Blend.rar`), a Rigify-rigged character | no author / licence inside the file |
+| hair/Strand_Hair_01 .. 105 | `nv+toufa.obj` + `.mtl` (a sheet of strand-mesh hairstyles, materials `samor_1125_*`) | no author / licence |
+
+Changes (by `v3/tools/blender/rigged_import.py`): Freya's clothes fitted to each UBC body (proxy_import.py's map with
+Freya's body as the source, pushed out, weights from the UBC skin), her hair by vroid_hair.py's head map; colour maps cut
+to 1024 px (normal / roughness maps dropped), hair made light grey. Each sheet hairstyle scaled onto the UBC head by
+its crown and band width, pushed out, half its triangles kept, light grey.
+
+Not loaded: `Mannequin_female.FBX` / `Mannequin_male.FBX` (bare unrigged bodies, the studio already has rigged bases),
+`Lucia_gta6.blend` + `Lucia-textures.zip` (a copy of a commercial game's character built from paid store assets: never
+use), `LICENSE-three.txt` (the three.js code licence, it does not cover any of these models).
