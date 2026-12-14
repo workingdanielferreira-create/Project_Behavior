@@ -1,0 +1,266 @@
+{
+  "format": "pb_char3d",
+  "version": 1,
+  "name": "new_character",
+  "base": "ubc_female",
+  "skin": "light",
+  "skin_tint": "#dfc99a",
+  "height": 1.72,
+  "body": {
+    "bulk": 0.98,
+    "head": 0.98,
+    "neck_len": 1.04,
+    "neck_thick": 0.84,
+    "torso_len": 0.92,
+    "chest": 0.86,
+    "waist": 0.97,
+    "hips": 0.78,
+    "bust": 1.39,
+    "glutes": 0.95,
+    "shoulders_L": 0.92,
+    "shoulders_R": 0.92,
+    "upper_arm_len_L": 1,
+    "upper_arm_len_R": 1,
+    "upper_arm_thick_L": 1.1,
+    "upper_arm_thick_R": 1.1,
+    "forearm_len_L": 1,
+    "forearm_len_R": 1,
+    "forearm_thick_L": 1,
+    "forearm_thick_R": 1,
+    "hand_L": 1,
+    "hand_R": 1,
+    "thigh_len_L": 1.07,
+    "thigh_len_R": 1.07,
+    "thigh_thick_L": 0.89,
+    "thigh_thick_R": 0.89,
+    "shin_len_L": 1.09,
+    "shin_len_R": 1.09,
+    "shin_thick_L": 0.84,
+    "shin_thick_R": 0.84,
+    "foot_L": 0.74,
+    "foot_R": 0.74
+  },
+  "face": {
+    "head_width": 0.01,
+    "head_height": 0.03,
+    "head_depth": -0.15,
+    "eye_size": 0.03,
+    "eye_spacing": 0,
+    "eye_height": -0.01,
+    "eye_tilt": 0,
+    "brow_height": 0.48,
+    "brow_tilt": -0.12,
+    "brow_depth": -0.15,
+    "nose_size": -0.54,
+    "nose_length": 0.12,
+    "nose_height": 0.37,
+    "nose_width": -1,
+    "mouth_width": -0.46,
+    "mouth_height": 0.01,
+    "lips": 0.34,
+    "jaw_width": -0.16,
+    "chin_length": -0.42,
+    "chin_forward": -1,
+    "chin_width": -0.4,
+    "cheeks": -0.24,
+    "ear_size": 0.24,
+    "ear_out": -0.63
+  },
+  "hide_skin": true,
+  "fit_on": true,
+  "base_meshes": {},
+  "parts": {
+    "hair": {
+      "file": "bases/proxy_parts/hair/Female_Feathered_Short_Cut.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 1,
+      "stiff": 0.5
+    },
+    "eyebrows": {
+      "file": "bases/quaternius_ubc/Eyebrows_Female.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 0,
+      "stiff": 0.5
+    },
+    "shoulders": {
+      "file": "bases/quaternius_outfits/parts/Female_Ranger_Acc_Pauldrons.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 0,
+      "stiff": 0.5
+    },
+    "bracers": {
+      "file": "bases/quaternius_outfits/parts/Male_Ranger_Arms_Bracer.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 0,
+      "stiff": 0.5
+    },
+    "torso": {
+      "file": "bases/proxy_parts/torso/Female_Halter_Crop_Top.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 0,
+      "stiff": 0.5
+    },
+    "skirt": {
+      "file": "bases/proxy_parts/skirt/Female_Asymmetric_Ruffle_Skirt.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 1,
+      "stiff": 0.5
+    },
+    "feet": {
+      "file": "bases/proxy_parts/feet/Female_Sandals.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 0,
+      "stiff": 0.5
+    }
+  },
+  "weapons": {
+    "R": {
+      "on": true,
+      "shape": "mesh",
+      "mesh": "ph_mace",
+      "len": 0,
+      "grip": 0,
+      "roll": 0,
+      "parts": {
+        "handle_len": 1,
+        "shaft_len": 1,
+        "head_size": 1,
+        "head_wid": 1
+      },
+      "size": 1,
+      "bulk": 1,
+      "side": 0,
+      "tilt": 0,
+      "tint": "#ffffff",
+      "tint_pct": 0
+    },
+    "L": false
+  },
+  "grip": {
+    "R": {
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    "L": {
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "acc": [],
+  "swing_on": true,
+  "shade": {
+    "style": "anime",
+    "shadow": "#a89cc4",
+    "split": 0.48,
+    "soft": 0.05,
+    "rim": 0.37,
+    "rim_col": "#ffffff",
+    "spec": 0.02,
+    "face": 0.65,
+    "ink_w": 0,
+    "ink_col": "#1d1626"
+  },
+  "notes": "",
+  "base_file": "bases/quaternius_ubc/Superhero_Female.glb",
+  "skin_file": "bases/quaternius_ubc/skins/T_Superhero_Female_Light.jpg"
+}
