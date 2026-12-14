@@ -65,6 +65,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
 .pane { padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .pane h3 { font-family: var(--display); font-size: 14px; margin: 6px 0 0; letter-spacing: .01em; }
+.mypre { display: inline-flex; } .mypre .x { padding-left: 5px; padding-right: 5px; margin-left: -4px; opacity: .7; }
 .help { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
 .f { display: grid; grid-template-columns: 1fr minmax(90px, 150px) 66px 26px; align-items: center; gap: 6px; }
 .f label { min-width: 0; font-size: 13px; }
@@ -284,6 +285,7 @@ function draw() {
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
   const P = $('pane'), d = S.d; let h = '';
   if (S.tab === 'base') {
+    h += myRow('whole', 'template', 'My templates', 'A whole character to start from (body, face, look, parts, accessories, weapons). Applying one keeps this character\'s name.');
     h += '<p class="help">The body everything else is fitted to. Parts are made for one skeleton: the base bodies share the outfit pack\'s, the game body (mannequin) is the one every fighter wears now.</p><div class="chips">';
     C3D_BASES.forEach(b => { h += '<button type="button" data-base="' + b.id + '" aria-pressed="' + (d.base === b.id) + '">' + esc(b.name) + '</button>'; });
     h += '</div>';
@@ -301,7 +303,7 @@ function draw() {
     h += '<div class="row"><button type="button" id="linkBtn" aria-pressed="' + S.link + '" title="Linked: a side slider moves both sides">Link left / right</button>' +
       '<button type="button" data-mirror="LR" title="Copy every left value to the right">Left → right</button><button type="button" data-mirror="RL" title="Copy every right value to the left">Right → left</button>' +
       '<button type="button" data-bodyreset="1">Reset body</button></div>';
-    h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_BODY_PRESETS).forEach(k => { h += '<button type="button" data-preset="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>';
+    h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_BODY_PRESETS).forEach(k => { h += '<button type="button" data-preset="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>' + myRow('body', 'body');
     let g = ''; C3D_BODY.forEach(s => { if (s.g !== g) { g = s.g; h += '<h3>' + esc(g) + '</h3>'; }
       if (!s.side) h += slider('b.' + s.k, s.l, d.body[s.k], s.min, s.max, .01, 1);
       else if (S.link) h += slider('b.' + s.k + '_L', s.l, d.body[s.k + '_L'], s.min, s.max, .01, 1, 'Both sides (Link is on)');
@@ -312,7 +314,7 @@ function draw() {
     h += '<div class="row"><button type="button" id="faceCam" title="Camera on the face (F)">Close-up</button>' +
       '<button type="button" id="liveBtn" aria-pressed="' + S.live + '" title="Blinks on its own and pulls the face that fits the clip playing (angry on attacks, shout on the ultimate, eyes shut on KO), as in the game">Live face</button>' +
       '<button type="button" data-facereset="1">Reset face</button></div>';
-    h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_FACE_PRESETS).forEach(k => { h += '<button type="button" data-facepreset="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>';
+    h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_FACE_PRESETS).forEach(k => { h += '<button type="button" data-facepreset="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>' + myRow('face', 'face');
     h += '<h3>Expression (preview)</h3><div class="chips">'; Object.keys(C3D_EXPR_LOOKS).forEach(k => { h += '<button type="button" data-expr="' + esc(k) + '" aria-pressed="' + (S.expr === k) + '">' + esc(k === 'Neutral' ? (S.live ? 'Live' : 'Neutral') : k) + '</button>'; });
     h += '</div><p class="help">Made from the RIG_SPEC shape keys (' + C3D_EXPR.join(', ') + '). Only a preview: in the game the face is live (blinks, reacts to each move).</p>';
     if (S.ch && !S.ch.fm) h += '<p class="note">This base has no head the face tools can read (no skin on a Head bone): the sliders do nothing on it.</p>';
@@ -326,11 +328,15 @@ function draw() {
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (torso, arms, legs, feet: the body never pokes through)</label>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth get swing bones (added to the skeleton, the rig is untouched) and swing with every move. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth swing (studio + game)</label>'; }
     if (!ok.all.length) h += '<p class="note">This base has no parts made for its skeleton yet.</p>';
-    C3D_SLOTS.forEach(([slot, label]) => { const list = ok.bySlot[slot] || [], cur = d.parts[slot]; if (!list.length && !cur) return;
+    const favs = S.my.fav.map(f => ok.all.find(p => p.file === f)).filter(Boolean);
+    if (favs.length) { h += '<h3>★ Favourite parts</h3><div class="chips">'; favs.forEach(p => { h += '<button type="button" data-favwear="' + esc(p.file) + '" aria-pressed="' + !!(d.parts[p.slot] && d.parts[p.slot].file === p.file) + '" title="Wear it (' + esc(p.slot) + ')">' + esc(p.name) + '</button>'; }); h += '</div>'; }
+    C3D_SLOTS.forEach(([slot, label]) => { const list0 = ok.bySlot[slot] || [], cur = d.parts[slot]; if (!list0.length && !cur) return;
+      const list = list0.filter(p => S.my.fav.includes(p.file)).concat(list0.filter(p => !S.my.fav.includes(p.file)));   // favourites first
       h += '<div class="slot" data-slot="' + slot + '"><div class="top"><b>' + esc(label) + '</b>' +
         '<button type="button" data-step="-1" aria-label="Previous ' + esc(label) + '">◀</button><select data-part="' + slot + '" aria-label="' + esc(label) + '"><option value="">None</option>';
-      list.forEach(p => { h += '<option value="' + esc(p.file) + '"' + (cur && cur.file === p.file ? ' selected' : '') + '>' + esc(p.name) + '</option>'; });
-      h += '</select><button type="button" data-step="1" aria-label="Next ' + esc(label) + '">▶</button></div>';
+      list.forEach(p => { h += '<option value="' + esc(p.file) + '"' + (cur && cur.file === p.file ? ' selected' : '') + '>' + (S.my.fav.includes(p.file) ? '★ ' : '') + esc(p.name) + '</option>'; });
+      h += '</select><button type="button" data-step="1" aria-label="Next ' + esc(label) + '">▶</button>' +
+        (cur ? '<button type="button" data-fav="' + esc(cur.file) + '" aria-pressed="' + S.my.fav.includes(cur.file) + '" title="Favourite: listed first and on the ★ row">' + (S.my.fav.includes(cur.file) ? '★' : '☆') + '</button>' : '') + '</div>';
       if (cur) { const id = 'p.' + slot + '.';
         h += '<div class="row"><label>Colour <input type="color" data-ptint="' + slot + '" value="' + cur.tint + '"></label>' + (hasFit(slot) ? '' : '') + '</div>';
         if (hasFit(slot)) h += slider(id + 'fit', 'Fit (looser)', cur.fit, 0, 1, .01, 0, 'The part\'s own "Size" shape: loosens it to fit a bigger body');
@@ -357,6 +363,7 @@ function draw() {
         slider(id + 'pos.2', 'Back / front (m)', a.pos[2], -.6, .6, .002, 0) + slider(id + 'rot.0', 'Tip (deg)', a.rot[0], -180, 180, 1, 0) +
         slider(id + 'rot.1', 'Turn (deg)', a.rot[1], -180, 180, 1, 0) + slider(id + 'rot.2', 'Lean (deg)', a.rot[2], -180, 180, 1, 0) + '</details></div>'; });
     if (d.acc.length < C3D_ACC_MAX) h += '<div class="row"><button type="button" data-accadd="1">+ Add accessory</button></div>';
+    h += myRow('acc', 'accessory set');
   }
   if (S.tab === 'weapons') {
     h += '<p class="help">The same weapon models and settings as Rig Forge 3D, held on the hand\'s weapon bone (RIG_SPEC <code>Weapon_R</code> / <code>Weapon_L</code>).</p>';
@@ -382,6 +389,7 @@ function draw() {
     h += '<p class="help">How light falls on the character. <b>Game toon</b> = the game\'s own 3-step shading. <b>Anime</b> = one clean light / shadow edge into a coloured shadow, a rim light round the outline, a highlight band on the hair and a bright face. Only the materials change (no mesh, bone or light): the game shows the same.</p>';
     h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_SHADE_PRESETS).forEach(k => { const P = C3D_SHADE_PRESETS[k];
       const on = P.style === sh.style && (P.style === 'game' || Object.keys(P).every(x => sh[x] === P[x])); h += '<button type="button" data-shpreset="' + esc(k) + '" aria-pressed="' + on + '">' + esc(k) + '</button>'; }); h += '</div>';
+    h += myRow('look', 'look');
     if (an) { h += '<h3>Light and shadow</h3><div class="row"><label>Shadow colour <input type="color" data-shcol="shadow" value="' + sh.shadow + '"></label></div>' +
         slider('s.split', 'Shadow edge (more shadow ..  more light)', sh.split, .2, .8, .005, C3D_SHADE_DEF.split, 'Where the light turns to shadow on the body') +
         slider('s.soft', 'Edge softness', sh.soft, 0, .2, .002, C3D_SHADE_DEF.soft, '0 = a hard anime edge, higher = a soft blend') +
@@ -445,6 +453,31 @@ $('pane').addEventListener('change', e => { const t = e.target, f = t.closest('.
 $('pane').addEventListener('toggle', e => { const t = e.target; if (t.dataset && t.dataset.adj) { S.open = S.open || {}; S.open[t.dataset.adj] = t.open; } }, true);
 /* weapon models load on first use, so the accessory is re-baked once its model is in */
 async function accApply(why) { const ws = S.d.acc.filter(a => /^w:/.test(a.kind)); if (ws.length) await c3dAccLoad(S.d); apply(); draw(); commit(why); }
+/* ---- my presets + favourites (QoL 3, Daniel 2026-12-14): kept in characters/charstudio3d/presets.json (shared by
+   every browser that opens the folder) and in this browser. kinds: body, face, look, acc (accessory sets), whole
+   (templates = a whole design but its name); fav = favourite part files. ---- */
+S.my = myClean(null); try { S.my = myClean(JSON.parse(localStorage.getItem('pbChar3dMine') || 'null')); } catch (e) {}
+function myClean(j) { const o = j && typeof j === 'object' ? j : {}, out = {format: 'pb_char3d_presets', fav: Array.isArray(o.fav) ? o.fav.filter(f => typeof f === 'string') : []};
+  ['body', 'face', 'look', 'acc', 'whole'].forEach(k => { out[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; }); return out; }
+async function myLoad() { if (!S.dir) return; try { const j = myClean(JSON.parse(await (await dirFile('charstudio3d/presets.json')).text()));
+    ['body', 'face', 'look', 'acc', 'whole'].forEach(k => { S.my[k] = Object.assign({}, S.my[k], j[k]); }); S.my.fav = [...new Set(j.fav.concat(S.my.fav))];
+    try { localStorage.setItem('pbChar3dMine', JSON.stringify(S.my)); } catch (e) {} } catch (e) {} }
+async function mySave() { const txt = JSON.stringify(S.my, null, 2) + '\n'; try { localStorage.setItem('pbChar3dMine', txt); } catch (e) {}
+  if (S.dir) { try { await writeFile('charstudio3d', 'presets.json', txt); } catch (e) { status('Could not save presets: ' + e.message, true); } } }
+function myGrab(kind) { const d = JSON.parse(JSON.stringify(S.d));
+  return kind === 'body' ? d.body : kind === 'face' ? d.face : kind === 'look' ? d.shade : kind === 'acc' ? d.acc : (delete d.name, d); }
+async function myApply(kind, v) { const d = S.d; if (!v) return;
+  if (kind === 'body') { c3dBodyKeys().forEach(k => { d.body[k] = v[k] != null ? c3dNum(v[k], 1, .2, 3) : 1; }); apply(); }
+  else if (kind === 'face') { d.face = c3dMerge({face: v}).face; apply(); }
+  else if (kind === 'look') { d.shade = c3dShadeMerge(v); apply(); }
+  else if (kind === 'acc') { d.acc = c3dAccMerge(v); await c3dAccLoad(d); apply(); }
+  else { S.d = c3dMerge(Object.assign({}, v, {name: d.name})); await c3dAccLoad(S.d); await rebuild(); }
+  draw(); }
+/* a row of my presets of one kind + "Save as" */
+function myRow(kind, what, title, help) { const names = Object.keys(S.my[kind]).sort((a, b) => a.localeCompare(b));
+  let h = '<h3>' + esc(title || 'My presets') + '</h3>' + (help ? '<p class="help">' + esc(help) + '</p>' : '') + '<div class="chips">';
+  names.forEach(n => { const k = esc(JSON.stringify([kind, n])); h += '<span class="mypre"><button type="button" data-myuse="' + k + '">★ ' + esc(n) + '</button><button type="button" class="x" data-mydel="' + k + '" aria-label="Delete ' + esc(n) + '">✕</button></span>'; });
+  return h + '<button type="button" data-mysave="' + kind + '" data-what="' + esc(what) + '">+ Save ' + esc(what) + ' as…</button></div>'; }
 function bmOf(n) { return S.d.base_meshes[n] || (S.d.base_meshes[n] = {on: true, tint: '#ffffff'}); }
 $('pane').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = S.d;
   if (b.dataset.reset != null) { const f = b.closest('.f'); setVal(f.dataset.id, +b.dataset.reset); apply(); draw(); commit('reset ' + labelOf(b)); return; }
@@ -452,6 +485,12 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
   if (b.id === 'faceCam') { faceView(); return; }
   if (b.id === 'liveBtn') { S.live = !S.live; draw(); return; }
   if (b.dataset.expr) { S.expr = b.dataset.expr; draw(); return; }
+  if (b.dataset.mysave) { const kind = b.dataset.mysave, n = (prompt('Name for this ' + b.dataset.what + ':', '') || '').trim().slice(0, 40); if (!n) return;
+    S.my[kind][n] = myGrab(kind); await mySave(); draw(); status('Saved ' + b.dataset.what + ' “' + n + '”.'); return; }
+  if (b.dataset.mydel) { const [kind, n] = JSON.parse(b.dataset.mydel); if (!confirm('Delete “' + n + '”?')) return; delete S.my[kind][n]; await mySave(); draw(); return; }
+  if (b.dataset.myuse) { const [kind, n] = JSON.parse(b.dataset.myuse); await myApply(kind, S.my[kind][n]); commit(kind + ' preset ' + n); return; }
+  if (b.dataset.fav) { const f = b.dataset.fav, i = S.my.fav.indexOf(f); if (i < 0) S.my.fav.push(f); else S.my.fav.splice(i, 1); await mySave(); draw(); return; }
+  if (b.dataset.favwear) { const i = c3dPartInfo(b.dataset.favwear); await pickPart(i.slot, b.dataset.favwear); return; }
   if (b.dataset.accadd) { d.acc.push(c3dAccDef('ball', 'Head')); S.open = S.open || {}; S.open['a' + (d.acc.length - 1)] = true; accApply('add accessory'); return; }
   if (b.dataset.accdel != null) { d.acc.splice(+b.dataset.accdel, 1); apply(); draw(); commit('remove accessory'); return; }
   if (b.dataset.accdup != null) { const a = JSON.parse(JSON.stringify(d.acc[+b.dataset.accdup])); if (d.acc.length >= C3D_ACC_MAX) return;
@@ -538,7 +577,7 @@ function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.o
   r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
   r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
-async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); fillOpen(); await rebuild(); draw(); fillPoses();
+async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); await myLoad(); fillOpen(); await rebuild(); draw(); fillPoses();
   status('Folder: ' + h.name + ' · ' + S.files.parts.length + ' parts · ' + S.files.clips.length + ' clip files · ' + S.files.saved.length + ' saved characters.'); }
 $('dirBtn').onclick = () => {
   if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
