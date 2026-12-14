@@ -15,7 +15,8 @@
 const EnvKits = (function () {
 const FILES = {nature: 'stylized_nature', props: 'fantasy_props', village: 'medieval_village', scifi: 'scifi', city: 'downtown_city', rocks: 'polyhaven_rocks',
   // baked with @threenative/procedural-environment (MIT generators, CC0 scans): textured leaf cards / flowers / towers, see CREDITS.md
-  garden: 'baked_garden', jungle: 'baked_jungle', dunes: 'baked_dunes', metro: 'baked_metropolis'};
+  garden: 'baked_garden', jungle: 'baked_jungle', dunes: 'baked_dunes', metro: 'baked_metropolis',
+  vehicles: 'vehicles'};   // Kenney Car Kit (CC0): cars, trucks, tractor, cones, crash debris (Regions: towns, farms)
 // the game page sits in v3/, the studios in v3/tools/: try the likely folder first (a miss only logs a 'not found')
 const BASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
 const K = {};          // kit -> {state: 0 loading / 1 ok / -1 failed, nodes: {name: Object3D}, parts: {name: part}, wait: []}
@@ -127,6 +128,10 @@ function load(themes, done) { const need = new Set(); (themes || THEME_IDS).forE
   const before = [...need].filter(k => K[k] && K[k].state === 1).length;
   return Promise.all([...need].map(loadKit)).then(() => { const now = [...need].filter(k => K[k].state === 1).length;
     if (now > before) LISTEN.forEach(f => { try { f(); } catch (e) { console.error(e); } }); if (done) done(now > before); }); }
+// load single kits (Regions need kits outside the planet's theme); done(anyNew); new art tells the hosts to rebuild
+function loadKits(kits, done) { const before = kits.filter(k => K[k] && K[k].state === 1).length;
+  return Promise.all(kits.map(loadKit)).then(() => { const now = kits.filter(k => K[k] && K[k].state === 1).length;
+    if (now > before) LISTEN.forEach(f => { try { f(); } catch (e) { console.error(e); } }); if (done) done(now > before); }); }
 function retry() { for (const k in K) if (K[k].state === -1) delete K[k]; }
 function ready(theme) { const T = THEMES[theme]; return !!T && T.kits.every(k => K[k] && K[k].state === 1); }
 function wanted(theme) { const T = THEMES[theme]; return !!T && T.kits.some(k => !K[k] || K[k].state === 0); }
@@ -220,7 +225,7 @@ function make(world, theme, key, sub, s) {
     const out = build(world, p, sc, {tint: (world.cfg.kits ? world.cfg.kits.tint_pct : 35) / 100}); out.name = p.name; out.p = p; out.sc = sc; return out; }
   return null; }
 
-return {FILES, THEMES, THEME_IDS, BUDGET, load, loadKit, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
+return {FILES, THEMES, THEME_IDS, BUDGET, load, loadKit, loadKits, addWind, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
   onLoad: f => { LISTEN.push(f); }, set source(f) { source = f; }, get source() { return source; }, state: k => K[k] ? K[k].state : null};
 })();
 if (typeof window !== 'undefined') window.EnvKits = EnvKits;

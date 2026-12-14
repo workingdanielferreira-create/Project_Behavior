@@ -42,3 +42,9 @@ Nothing was taken from the package's CC-BY parts (the Narva vehicle donors) or i
 | baked_jungle.glb | Kapok_1-2, Jacaranda_1-2, Araucaria_1-2, Coconut_1-3, Banana_1, Kapok_Grand_3/4, Baobab_Grand_1, Cover_* (8 x2), Shrub_elephantear / bromeliad / salal |
 | baked_dunes.glb | Acacia_1-2, Saguaro_1-3, Joshua_1-2, FanPalm_1-2, Baobab_Grand_2, Cover_* (4 x2), Shrub_agave / creosote / thornbush / rosemary |
 | baked_metropolis.glb | Tower_A-C, Office_A/B, Apartments_A/B, Store_A/B, Rowhouses_A, Warehouse_A, Garage_A, House_A, Lamp, Shelter, Hydrant, Mailbox, Dumpster, Antenna, Manhole, Barrier, Kerb, Cover_lushgrass / clover |
+
+## vehicles.glb (Regions: cars, tractor, cones)
+
+**Car Kit 3.1** by **Kenney** (https://kenney.nl/assets/car-kit), license **CC0 1.0** (see the kit's License.txt). The pieces are packed into one file with 512 px textures.
+- **Cars:** sedan, sedan-sports, hatchback-sports, suv, suv-luxury, taxi, police, van, delivery, truck, garbage-truck, ambulance and firetruck.
+- **Other pieces:** tractor, cone, cone-flat, box and debris pieces.

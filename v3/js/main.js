@@ -81,7 +81,7 @@ level=settings.level;pace=settings.pace/100;applyQuality();
 // files / no file access = the hand-made shapes; capped at 20 s so a stuck read never holds the game)
 function envKitsFirst(go){const KC=WORLD_CFG.kits;if(typeof EnvKits==='undefined'||!KC||!KC.enabled||!WORLD_CFG.planet.enabled){go();return;}
   const ids=['planet1','planet2','planet3'].map(k=>KC[k]),want=ids.includes('random')?null:ids;let done=false;const fin=()=>{if(!done){done=true;go();}};
-  setTimeout(fin,20000);EnvKits.load(want,fin);}
+  setTimeout(fin,20000);EnvKits.load(want,()=>{const rk=typeof Regions!=='undefined'&&EnvKits.loadKits?Regions.kitsFor(WORLD_CFG,KC.planet1):[];if(rk.length)EnvKits.loadKits(rk,fin);else fin();});}   // + the kits the regions need (cars, farm props...)
 envKitsFirst(()=>loadGlbBody(()=>{newGame();Menu.show('title',true);requestAnimationFrame(frame);}));   // the .glb body parses async   // the .glb body parses async
 // Debug hook (console): __pt.s for a live snapshot.
 const ish={};setInterval(()=>{if(!running||paused||ended)return;const [a,b]=onField();[a,b].forEach(f=>{const k=f.k.short+':'+f.tp.intent;ish[k]=(ish[k]||0)+1;});},50);
