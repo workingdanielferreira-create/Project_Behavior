@@ -26,6 +26,7 @@ const C3D_SRC = {
   outfits: {name: 'Quaternius, Modular Character Outfits - Fantasy [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/modular-character-outfits-fantasy'},
   ual: {name: 'Quaternius, Universal Animation Library 1 + 2 (Standard) + Mesh2Motion', lic: 'CC0 1.0', url: 'https://quaternius.itch.io'},
   proxy: {name: 'overscore_media, Proxy (OpenGameArt; fitted to the UBC bodies by v3/tools/blender/proxy_import.py)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/proxy'},
+  vroid: {name: 'VRoid Project (pixiv), VRoid Studio alpha sample avatars: hair only (OpenGameArt "VRoid Studio CC0 models"; fitted to the UBC heads by v3/tools/blender/vroid_hair.py)', lic: 'CC0 1.0 / VRoid Hub licence: free use, changes, redistribution, no credit needed (see CREDITS.md)', url: 'https://opengameart.org/content/vroid-studio-cc0-models'},
   anime: {name: 'Project Behavior anime parts (made for this project by v3/tools/blender/anime_parts.py; hair caps from Quaternius UBC)', lic: 'CC0 1.0', url: ''},
   girush: {name: 'Girush, Base Rigged Stylized Humanoid Character (YW) [OpenGameArt]', lic: 'CC0 1.0', url: 'https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw'},
   weapons: {name: 'see characters/weapons3d/CREDITS.md (KayKit, Poly Haven, Quaternius, OpenGameArt: CC0)', lic: 'CC0 1.0 (keyblades: CC-BY-4.0)', url: ''}};
@@ -58,11 +59,12 @@ const C3D_PART_FILES = ['quaternius_ubc/Hair_Long.glb', 'quaternius_ubc/Hair_Bun
    'Female_Peasant_Legs', 'Male_Ranger_Feet_KneePads', 'Female_Ranger_Feet_Kneepads', 'Male_Ranger_Feet_Boots',
    'Female_Ranger_Feet_Boots', 'Male_Peasant_Feet', 'Female_Peasant_Feet'].map(n => 'quaternius_outfits/parts/' + n + '.glb')).map(f => 'bases/' + f);
 function c3dPartInfo(file) {
-  const base = String(file).split('/').pop().replace(/\.glb$/i, ''), px = String(file).match(/proxy_parts\/(\w+)\//);   // proxy_parts/<slot>/<Sex>_<Item>.glb
+  const base = String(file).split('/').pop().replace(/\.glb$/i, ''), vr = /vroid_hair\//.test(file),
+    px = vr ? [0, 'hair'] : String(file).match(/proxy_parts\/(\w+)\//);   // proxy_parts/<slot>/<Sex>_<Item>.glb, vroid_hair/<Sex>_<Style>.glb
   const rule = px ? [0, px[1]] : C3D_SLOT_RULES.find(r => r[0].test(base));
   const name = px ? base.replace(/^(Male|Female)_/, '').replace(/_/g, ' ') : base.replace(/^(Male|Female)_/, (m, s) => s + ' ').replace(/^Hair_|^Eyebrows_/, '').replace(/_/g, ' ').replace(/\bAcc\b /, '');
   return {file, id: base, slot: rule ? rule[1] : 'torso', name, sex: /^female/i.test(base) ? 'female' : /^male/i.test(base) ? 'male' : '',
-    src: /quaternius_outfits/.test(file) ? 'outfits' : /quaternius_ubc/.test(file) ? 'ubc' : /anime_parts/.test(file) ? 'anime' : px ? 'proxy' : ''};}
+    src: /quaternius_outfits/.test(file) ? 'outfits' : /quaternius_ubc/.test(file) ? 'ubc' : /anime_parts/.test(file) ? 'anime' : vr ? 'vroid' : px ? 'proxy' : ''};}
 /* Anime looks (Daniel 2026-12-14: no medieval default, standout characters, female AND male): whole outfits made of
    the Proxy wardrobe (characters/bases/proxy_parts, fitted to both UBC bodies). slot: [item, tint]. */
 const C3D_LOOKS = {

@@ -53,3 +53,31 @@ torso, head and skirts, bone segments for arms and legs), pushed out of the body
 (hair / headwear / face items: Head bone), colours brought to sRGB (hair light grey so any tint works), and a
 per-part skin mask (glTF extras `c3d_cover`). Left out: novelty, workwear, medical and underwear items. Every file's
 glTF extras `c3d_src` names its Proxy item.
+
+## vroid_hair/ (added 2026-12-14, anime hairstyles)
+
+Hair only, taken from the sample avatars of the VRoid Studio alpha versions by the **VRoid Project (pixiv)**, as
+collected on OpenGameArt: "VRoid Studio CC0 models", https://opengameart.org/content/vroid-studio-cc0-models
+(page licence field: **CC0**; the uploader writes that these alpha samples "were explicitly released by VRoid under
+CC0" and points to VRoid's own help article
+https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use ,
+which could not be opened from here). Each file's own VRM licence block (`extensions.VRM.meta`) was read:
+
+| Style (file `<Female\|Male>_<Style>.glb`) | Source file | Licence in the file's VRM meta |
+|---|---|---|
+| Cat_Ear_Twin_Tails | HairSample_Female.vrm | `licenseName: CC0` |
+| Spiky_Short | HairSample_Male.vrm | `licenseName: CC0` |
+| Blunt_Bob_Hairclip | AvatarSample_D.vrm | `Other`: VRoid Hub licence URL with redistribution=allow, modification=allow, corporate + personal commercial use allowed, credit=unnecessary |
+| Mushroom_Bob_Ahoge | AvatarSample_E.vrm | same VRoid Hub licence as above |
+| Short_Fluffy_Horn_Clips | AvatarSample_F.vrm | same VRoid Hub licence as above |
+| Long_Side_Ponytail | AvatarSample_G.vrm | same VRoid Hub licence as above |
+| Long_Straight_Hime | Sendagaya Shino.vrm | same VRoid Hub licence as above |
+| (scalp layer of Cat_Ear_Twin_Tails / Spiky_Short) | Base_Female.vrm | `licenseName: CC0` |
+
+Not used: AvatarSample_D_Darkness (same hair as AvatarSample_D), Sakurada Fumiriya (its hair does not survive the fit).
+
+Changes (by `v3/tools/blender/vroid_hair.py`, from the .vrm files): the Hair001 mesh + the HairBack scalp layer only,
+turned to face +Z, fitted to each UBC head (per-axis head scale, heights by eyes / crown, each vertex keeps its
+distance to the scalp), pushed out of the shoulders / back, cards turned to face out, weighted Head -> neck_01 ->
+spine_03 down the hair, dark / grey strand textures made light grey (tinted in the studio), colourful clip / ribbon
+textures kept.

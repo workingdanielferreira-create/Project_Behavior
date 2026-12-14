@@ -2339,6 +2339,15 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   shut). Close-up button / F = camera on the face (follows the head while a clip plays). Randomise has a Face scope.
   The Claude export lists the face values and the shape keys. Mouth_Open on the UBC heads opens the lips onto the
   dark inside (no teeth / tongue in the pack).
+- **Anime hair (VRoid)** (Daniel 2026-12-14: "a lot more female hairstyles, more detail, mapped better"): 7 detailed
+  anime hairstyles from the VRoid Studio sample avatars (CC0 / VRoid Hub free licence, characters/bases/CREDITS.md
+  vroid_hair) in `characters/bases/vroid_hair/<Female|Male>_<Style>.glb`, listed under Hair for the matching body
+  (src `vroid`): Cat ear twin tails, Blunt bob hairclip, Mushroom bob ahoge, Short fluffy horn clips, Long side
+  ponytail, Long straight hime, Spiky short. Made by `v3/tools/blender/vroid_hair.py` (head-to-head fit that keeps
+  each strand's distance to the scalp, bangs placed by eye height, scalp layer, cards facing out, light grey strands
+  so the tint gives any colour). Weights: Head over the skull, then neck_01, then spine_03 down the back, so long
+  hair stays on the back when the head bows; the rig is untouched. Known limit: rigid long hair still lifts a little
+  off the lower back when the chest bows far forward (the swing chains hang from the head only).
 - **Anime wardrobe** (QoL 8, Daniel 2026-12-14: "as many free outfits and hair as possible", no medieval default
   look, standout anime characters, female AND male): the CC0 **Proxy** wardrobe (overscore_media, OpenGameArt; 199
   modern items) fitted to BOTH UBC bodies by `v3/tools/blender/proxy_import.py` into

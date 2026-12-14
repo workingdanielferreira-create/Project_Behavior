@@ -1935,6 +1935,10 @@ Not checked: Windows, how the slow-mo feels in hand.
 - Daniel 2026-12-14 evening: "proceed with the next" = back to the skipped QoL items in order. QoL 4 slot locks for
   Randomise done (README "Character Studio 3D", Slot locks). QoL 5 A/B compare done. QoL 6 shared colour palette done
   (README "Character Studio 3D", Colour palette; adds part Dye, read by the game too). Next: 7 mirror a part.
+- Daniel 2026-12-14 (before QoL 7): more / better female hair. Added 7 VRoid sample hairstyles (vroid_hair.py,
+  README "Anime hair (VRoid)", CREDITS vroid_hair). Free anime hair with a licence we can check is rare: CC0 searches
+  on Sketchfab / OpenGameArt found nothing else usable. Next idea: Daniel makes hair in VRoid Studio and the same
+  script fits it.
 
 ## World generation: assets, kits, presets, landforms, composer, regions (2026-12-13 / 14)
 
