@@ -343,6 +343,20 @@ function draw() {
           slider(id + 'scale', 'Size', cur.scale, .5, 2, .01, 1) + '</details>'; }
       h += '</div>'; });
     const bad = ok.other.length; if (bad) h += '<p class="help">' + bad + ' part(s) are hidden: made for another skeleton than this base.</p>';
+    h += '<h3>Accessories</h3><p class="help">Small pieces pinned to any bone (earrings, horns, a halo, a pouch, a sword on the back). They ride the bone and are never skinned, so the rig is untouched. Offsets are in the character\'s own frame: up is always up.</p>';
+    const bones = S.ch ? c3dAccBones(S.ch) : [], kinds = Object.keys(C3D_ACC_SHAPES).map(k => [k, C3D_ACC_SHAPES[k][0]]).concat(Object.keys(PBW_MODELS).map(k => ['w:' + k, PBW_MODELS[k].name + ' (weapon)']));
+    d.acc.forEach((a, i) => { const id = 'a.' + i + '.';
+      h += '<div class="slot" data-acc="' + i + '"><div class="top"><b>' + (i + 1) + '</b><select data-acckind="' + i + '" aria-label="Accessory ' + (i + 1) + '">' +
+        kinds.map(([k, n]) => '<option value="' + esc(k) + '"' + (a.kind === k ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' +
+        '<button type="button" data-accdup="' + i + '" title="Copy it, mirrored to the other side (Left <-> Right bone, x flipped)">Mirror copy</button><button type="button" data-accdel="' + i + '" aria-label="Remove accessory ' + (i + 1) + '">✕</button></div>' +
+        '<div class="row"><label>Bone <select data-accbone="' + i + '">' + bones.map(n => '<option' + (a.bone === n ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
+        '<label>Colour <input type="color" data-acctint="' + i + '" value="' + a.tint + '"></label></div>' +
+        slider(id + 'scale', 'Size', a.scale, .1, 5, .01, 1) +
+        '<details' + (S.open && S.open['a' + i] ? ' open' : '') + ' data-adj="a' + i + '"><summary>Position / turn</summary>' +
+        slider(id + 'pos.0', 'Left / right (m)', a.pos[0], -.6, .6, .002, 0) + slider(id + 'pos.1', 'Up / down (m)', a.pos[1], -.6, .6, .002, .12) +
+        slider(id + 'pos.2', 'Back / front (m)', a.pos[2], -.6, .6, .002, 0) + slider(id + 'rot.0', 'Tip (deg)', a.rot[0], -180, 180, 1, 0) +
+        slider(id + 'rot.1', 'Turn (deg)', a.rot[1], -180, 180, 1, 0) + slider(id + 'rot.2', 'Lean (deg)', a.rot[2], -180, 180, 1, 0) + '</details></div>'; });
+    if (d.acc.length < C3D_ACC_MAX) h += '<div class="row"><button type="button" data-accadd="1">+ Add accessory</button></div>';
   }
   if (S.tab === 'weapons') {
     h += '<p class="help">The same weapon models and settings as Rig Forge 3D, held on the hand\'s weapon bone (RIG_SPEC <code>Weapon_R</code> / <code>Weapon_L</code>).</p>';
@@ -401,6 +415,7 @@ function setVal(id, v) { const d = S.d, p = id.split('.');
   else if (p[0] === 'w') { const w = d.weapons[p[1]]; if (!w) return; if (p[2] === 'parts') { w.parts = w.parts || {}; w.parts[p[3]] = v; } else w[p[2]] = v; S.ch && (S.ch.wkey = ''); }
   else if (p[0] === 'g') d.grip[p[1]][p[2]][+p[3]] = v;
   else if (p[0] === 's') d.shade[p[1]] = v;
+  else if (p[0] === 'a') { const a = d.acc[+p[1]]; if (!a) return; if (p.length === 4) a[p[2]][+p[3]] = v; else a[p[2]] = v; }
   else if (p[0] === 'm') bmOf(p.slice(1, -1).join('.'))[p[p.length - 1]] = v; }
 function swingNote(slot) { const m = S.ch && S.ch.meshes.find(x => x.kind === 'part' && x.slot === slot), w = m && m.mesh.userData.c3d.swb;
   return w && w.live ? w.live + ' chain' + (w.live > 1 ? 's' : '') + ' of ' + C3D_SW_SEGS + ' swing bones on this part.' : 'nothing on this part hangs far enough.'; }
@@ -410,6 +425,7 @@ $('pane').addEventListener('input', e => { const t = e.target, f = t.closest('.f
     f.querySelectorAll('input').forEach(i => { if (i !== t) i.value = t.type === 'range' ? +v.toFixed(3) : v; }); f.classList.toggle('changed', Math.abs(v - +f.querySelector('.reset').dataset.reset) > 1e-9); apply(); return; }
   if (t.dataset.skintint != null) { S.d.skin_tint = t.value; apply(); }
   if (t.dataset.shcol) { S.d.shade[t.dataset.shcol] = t.value; apply(); }
+  if (t.dataset.acctint) { S.d.acc[+t.dataset.acctint].tint = t.value; apply(); }
   if (t.dataset.ptint) { S.d.parts[t.dataset.ptint].tint = t.value; apply(); }
   if (t.dataset.bmtint) { bmOf(t.dataset.bmtint).tint = t.value; apply(); }
   if (t.dataset.wtint) { S.d.weapons[t.dataset.wtint].tint = t.value; if (S.ch) S.ch.wkey = ''; apply(); }
@@ -420,10 +436,15 @@ $('pane').addEventListener('change', e => { const t = e.target, f = t.closest('.
   if (t.dataset.bmon) { bmOf(t.dataset.bmon).on = t.checked; apply(); commit(t.dataset.bmon + (t.checked ? ' shown' : ' hidden')); }
   if (t.dataset.part != null) pickPart(t.dataset.part, t.value);
   if (t.dataset.swingon != null) { S.d.swing_on = t.checked; commit(t.checked ? 'swing on' : 'swing off'); }
+  if (t.dataset.acctint) commit('accessory colour');
+  if (t.dataset.acckind) { const a = S.d.acc[+t.dataset.acckind]; a.kind = t.value; accApply('accessory ' + c3dAccName(a.kind)); }
+  if (t.dataset.accbone) { S.d.acc[+t.dataset.accbone].bone = t.value; apply(); commit('accessory on ' + t.value); }
   if (t.dataset.hideskin != null) { S.d.hide_skin = t.checked; apply(); commit(t.checked ? 'hide skin under clothes' : 'show skin under clothes'); }
   if (t.dataset.weapon) pickWeapon(t.dataset.weapon, t.value);
   if (t.id === 'notes') commit('notes'); });
 $('pane').addEventListener('toggle', e => { const t = e.target; if (t.dataset && t.dataset.adj) { S.open = S.open || {}; S.open[t.dataset.adj] = t.open; } }, true);
+/* weapon models load on first use, so the accessory is re-baked once its model is in */
+async function accApply(why) { const ws = S.d.acc.filter(a => /^w:/.test(a.kind)); if (ws.length) await c3dAccLoad(S.d); apply(); draw(); commit(why); }
 function bmOf(n) { return S.d.base_meshes[n] || (S.d.base_meshes[n] = {on: true, tint: '#ffffff'}); }
 $('pane').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = S.d;
   if (b.dataset.reset != null) { const f = b.closest('.f'); setVal(f.dataset.id, +b.dataset.reset); apply(); draw(); commit('reset ' + labelOf(b)); return; }
@@ -431,6 +452,11 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
   if (b.id === 'faceCam') { faceView(); return; }
   if (b.id === 'liveBtn') { S.live = !S.live; draw(); return; }
   if (b.dataset.expr) { S.expr = b.dataset.expr; draw(); return; }
+  if (b.dataset.accadd) { d.acc.push(c3dAccDef('ball', 'Head')); S.open = S.open || {}; S.open['a' + (d.acc.length - 1)] = true; accApply('add accessory'); return; }
+  if (b.dataset.accdel != null) { d.acc.splice(+b.dataset.accdel, 1); apply(); draw(); commit('remove accessory'); return; }
+  if (b.dataset.accdup != null) { const a = JSON.parse(JSON.stringify(d.acc[+b.dataset.accdup])); if (d.acc.length >= C3D_ACC_MAX) return;
+    const sw = a.bone.replace(/^Left|^Right/, m => m === 'Left' ? 'Right' : 'Left'); if (S.ch && S.ch.bones[sw]) a.bone = sw;
+    a.pos[0] = -a.pos[0]; a.rot[1] = -a.rot[1]; a.rot[2] = -a.rot[2]; d.acc.push(a); apply(); draw(); commit('mirror accessory'); return; }
   if (b.dataset.shpreset != null) { const P = C3D_SHADE_PRESETS[b.dataset.shpreset]; d.shade = P.style === 'game' ? Object.assign({}, d.shade, {style: 'game'}) : c3dShadeMerge(P); apply(); draw(); commit('look ' + b.dataset.shpreset); return; }
   if (b.dataset.facereset) { d.face = c3dFaceDefault(); apply(); draw(); commit('reset face'); return; }
   if (b.dataset.facepreset != null) { d.face = Object.assign(c3dFaceDefault(), C3D_FACE_PRESETS[b.dataset.facepreset]); apply(); draw(); commit('face preset ' + b.dataset.facepreset); return; }
@@ -580,7 +606,7 @@ function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.
   if (mixer) mixer.update(dt); if (S.spin && S.ch) S.ch.root.rotation.y += dt * .6;
   if (S.ch) { if (!S.sw || S.sw.key !== S.ch.swKey) { S.sw = c3dSwingSetup(S.ch.model); S.sw.key = S.ch.swKey; }   // chains change with each bake
     c3dSwingTick(S.sw, dt, S.d.swing_on); }
-  if (S.ch) { S.ch.meshes.forEach(m => { m.mesh.userData.c3d.ink.material.visible = S.ink; }); if (S.ch.wmats) S.ch.wmats.ink.visible = S.ink; }   // every frame: also covers parts / weapons put on later
+  if (S.ch) { S.ch.meshes.forEach(m => { m.mesh.userData.c3d.ink.material.visible = S.ink; }); if (S.ch.wmats) S.ch.wmats.ink.visible = S.ink; if (S.ch.accInk) S.ch.accInk.visible = S.ink; }   // every frame: also covers parts / weapons put on later
   if (S.ch) { const fk = S.ch.meshes.map(m => m.mesh.id).join(); if (S.faceKey !== fk) { S.faceKey = fk; S.faceList = c3dFaceMeshes(S.ch.root); }   // re-listed when parts change
     const look = S.expr !== 'Neutral' ? C3D_EXPR_LOOKS[S.expr] : S.live && S.pose ? c3dMood(S.pose.split('|')[1]) : {};
     c3dFaceTick(S.faceSt, S.faceList, look, dt, S.live && S.expr === 'Neutral'); }
