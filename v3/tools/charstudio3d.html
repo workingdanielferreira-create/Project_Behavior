@@ -122,7 +122,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <button type="button" id="inkBtn" aria-pressed="true" title="Show / hide the black line art round the body, parts and weapons (O). View only: the saved character and the game are unchanged">Outline</button>
       <button type="button" id="shakeBtn" title="Shake test (K): a sideways jolt, to see the hair and cloth swing">Shake</button>
     </div>
-    <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>6</kbd> tabs · <kbd>F</kbd> face close-up · <kbd>O</kbd> outline · <kbd>K</kbd> shake (swing test)</div>
+    <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>7</kbd> tabs · <kbd>F</kbd> face close-up · <kbd>O</kbd> outline · <kbd>K</kbd> shake (swing test)</div>
     <div id="loading">Loading…</div>
   </div>
   <div class="side" id="side">
@@ -132,6 +132,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <button type="button" role="tab" data-tab="face">Face</button>
       <button type="button" role="tab" data-tab="parts">Parts</button>
       <button type="button" role="tab" data-tab="weapons">Weapons</button>
+      <button type="button" role="tab" data-tab="look">Look</button>
       <button type="button" role="tab" data-tab="notes">Notes</button>
     </div>
     <div id="pane" class="pane"></div>
@@ -363,6 +364,20 @@ function draw() {
           slider('g.' + s + '.rot.0', 'Tip (deg)', g.rot[0], -180, 180, 1, 0) + slider('g.' + s + '.rot.1', 'Twist (deg)', g.rot[1], -180, 180, 1, 0) + slider('g.' + s + '.rot.2', 'Lean (deg)', g.rot[2], -180, 180, 1, 0) + '</details>'; }
       h += '</div>'; });
   }
+  if (S.tab === 'look') { const sh = d.shade, an = sh.style === 'anime';
+    h += '<p class="help">How light falls on the character. <b>Game toon</b> = the game\'s own 3-step shading. <b>Anime</b> = one clean light / shadow edge into a coloured shadow, a rim light round the outline, a highlight band on the hair and a bright face. Only the materials change (no mesh, bone or light): the game shows the same.</p>';
+    h += '<h3>Presets</h3><div class="chips">'; Object.keys(C3D_SHADE_PRESETS).forEach(k => { const P = C3D_SHADE_PRESETS[k];
+      const on = P.style === sh.style && (P.style === 'game' || Object.keys(P).every(x => sh[x] === P[x])); h += '<button type="button" data-shpreset="' + esc(k) + '" aria-pressed="' + on + '">' + esc(k) + '</button>'; }); h += '</div>';
+    if (an) { h += '<h3>Light and shadow</h3><div class="row"><label>Shadow colour <input type="color" data-shcol="shadow" value="' + sh.shadow + '"></label></div>' +
+        slider('s.split', 'Shadow edge (more shadow ..  more light)', sh.split, .2, .8, .005, C3D_SHADE_DEF.split, 'Where the light turns to shadow on the body') +
+        slider('s.soft', 'Edge softness', sh.soft, 0, .2, .002, C3D_SHADE_DEF.soft, '0 = a hard anime edge, higher = a soft blend') +
+        slider('s.face', 'Bright face', sh.face, 0, 1, .01, C3D_SHADE_DEF.face, 'How much the face skips the shadow (anime faces stay clean)') +
+        '<h3>Rim light</h3><div class="row"><label>Rim colour <input type="color" data-shcol="rim_col" value="' + sh.rim_col + '"></label></div>' +
+        slider('s.rim', 'Rim strength', sh.rim, 0, 1.5, .01, C3D_SHADE_DEF.rim) +
+        '<h3>Hair</h3>' + slider('s.spec', 'Hair shine', sh.spec, 0, 1.5, .01, C3D_SHADE_DEF.spec, 'A hard highlight band on the hair (parts in the hair slot, base meshes named hair)') +
+        '<h3>Outline</h3><div class="row"><label>Outline colour <input type="color" data-shcol="ink_col" value="' + sh.ink_col + '"></label></div>' +
+        slider('s.ink_w', 'Outline width', sh.ink_w, 0, 4, .05, C3D_SHADE_DEF.ink_w, '0 = no line (the Outline button hides it in the studio only)'); }
+  }
   if (S.tab === 'notes') {
     h += '<p class="help">Anything Claude should know about this character (personality, fighting style, look you are aiming for, what to change next). It goes into the Claude export word for word.</p>' +
       '<textarea id="notes" aria-label="Designer notes">' + esc(d.notes) + '</textarea>' +
@@ -385,6 +400,7 @@ function setVal(id, v) { const d = S.d, p = id.split('.');
   else if (p[0] === 'p') { const c = d.parts[p[1]]; if (!c) return; if (p.length === 4) c[p[2]][+p[3]] = v; else c[p[2]] = v; }
   else if (p[0] === 'w') { const w = d.weapons[p[1]]; if (!w) return; if (p[2] === 'parts') { w.parts = w.parts || {}; w.parts[p[3]] = v; } else w[p[2]] = v; S.ch && (S.ch.wkey = ''); }
   else if (p[0] === 'g') d.grip[p[1]][p[2]][+p[3]] = v;
+  else if (p[0] === 's') d.shade[p[1]] = v;
   else if (p[0] === 'm') bmOf(p.slice(1, -1).join('.'))[p[p.length - 1]] = v; }
 function swingNote(slot) { const m = S.ch && S.ch.meshes.find(x => x.kind === 'part' && x.slot === slot), w = m && m.mesh.userData.c3d.swb;
   return w && w.live ? w.live + ' chain' + (w.live > 1 ? 's' : '') + ' of ' + C3D_SW_SEGS + ' swing bones on this part.' : 'nothing on this part hangs far enough.'; }
@@ -393,13 +409,14 @@ $('pane').addEventListener('input', e => { const t = e.target, f = t.closest('.f
   if (f && (t.type === 'range' || t.type === 'number')) { const v = +t.value; if (!isFinite(v)) return; setVal(f.dataset.id, v);
     f.querySelectorAll('input').forEach(i => { if (i !== t) i.value = t.type === 'range' ? +v.toFixed(3) : v; }); f.classList.toggle('changed', Math.abs(v - +f.querySelector('.reset').dataset.reset) > 1e-9); apply(); return; }
   if (t.dataset.skintint != null) { S.d.skin_tint = t.value; apply(); }
+  if (t.dataset.shcol) { S.d.shade[t.dataset.shcol] = t.value; apply(); }
   if (t.dataset.ptint) { S.d.parts[t.dataset.ptint].tint = t.value; apply(); }
   if (t.dataset.bmtint) { bmOf(t.dataset.bmtint).tint = t.value; apply(); }
   if (t.dataset.wtint) { S.d.weapons[t.dataset.wtint].tint = t.value; if (S.ch) S.ch.wkey = ''; apply(); }
   if (t.id === 'notes') S.d.notes = t.value; });
 $('pane').addEventListener('change', e => { const t = e.target, f = t.closest('.f');
   if (f && (t.type === 'range' || t.type === 'number')) { if ((S.link && /^b\..*_L$/.test(f.dataset.id)) || /\.swing$/.test(f.dataset.id)) draw(); commit(labelOf(t)); return; }
-  if (t.dataset.skintint != null) commit('skin tint'); if (t.dataset.ptint) commit(t.dataset.ptint + ' colour'); if (t.dataset.bmtint) commit(t.dataset.bmtint + ' tint'); if (t.dataset.wtint) commit('weapon tint');
+  if (t.dataset.skintint != null) commit('skin tint'); if (t.dataset.shcol) commit(t.dataset.shcol.replace('_col', '') + ' colour'); if (t.dataset.ptint) commit(t.dataset.ptint + ' colour'); if (t.dataset.bmtint) commit(t.dataset.bmtint + ' tint'); if (t.dataset.wtint) commit('weapon tint');
   if (t.dataset.bmon) { bmOf(t.dataset.bmon).on = t.checked; apply(); commit(t.dataset.bmon + (t.checked ? ' shown' : ' hidden')); }
   if (t.dataset.part != null) pickPart(t.dataset.part, t.value);
   if (t.dataset.swingon != null) { S.d.swing_on = t.checked; commit(t.checked ? 'swing on' : 'swing off'); }
@@ -414,6 +431,7 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
   if (b.id === 'faceCam') { faceView(); return; }
   if (b.id === 'liveBtn') { S.live = !S.live; draw(); return; }
   if (b.dataset.expr) { S.expr = b.dataset.expr; draw(); return; }
+  if (b.dataset.shpreset != null) { const P = C3D_SHADE_PRESETS[b.dataset.shpreset]; d.shade = P.style === 'game' ? Object.assign({}, d.shade, {style: 'game'}) : c3dShadeMerge(P); apply(); draw(); commit('look ' + b.dataset.shpreset); return; }
   if (b.dataset.facereset) { d.face = c3dFaceDefault(); apply(); draw(); commit('reset face'); return; }
   if (b.dataset.facepreset != null) { d.face = Object.assign(c3dFaceDefault(), C3D_FACE_PRESETS[b.dataset.facepreset]); apply(); draw(); commit('face preset ' + b.dataset.facepreset); return; }
   if (b.dataset.mirror) { const [a, c] = b.dataset.mirror === 'LR' ? ['_L', '_R'] : ['_R', '_L']; C3D_BODY.forEach(s => { if (s.side) d.body[s.k + c] = d.body[s.k + a]; }); apply(); draw(); commit('mirror ' + b.textContent); return; }
@@ -553,7 +571,7 @@ window.addEventListener('keydown', e => { const typing = /input|textarea|select/
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('busy')) return;
   if (k === 'r') randomise(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === 'o') toggleInk(); else if (k === 'k') shake(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
-  else if (/^[1-6]$/.test(k)) setTab(['base', 'body', 'face', 'parts', 'weapons', 'notes'][+k - 1]); });
+  else if (/^[1-7]$/.test(k)) setTab(['base', 'body', 'face', 'parts', 'weapons', 'look', 'notes'][+k - 1]); });
 window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------------------------------------------------------------- loop + start */

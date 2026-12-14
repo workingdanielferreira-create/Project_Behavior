@@ -96,7 +96,7 @@ function glbBuildC3D(k,g,body){const model=glbClone(body.scene);model.scale.setS
   const pl=body.placement;if(pl){model.scale.multiplyScalar(+pl.scale||1);model.position.y=+pl.height||0;model.rotation.y=(+pl.yaw||0)*Math.PI/180;}
   const em=new THREE.Color(0),mats=[];
   model.traverse(o=>{if(!o.isSkinnedMesh)return;o.frustumCulled=false;if(/_ink$/.test(o.name))return;
-    const m=o.material.clone();m.emissive=em;mats.push(m);o.material=m;});
+    const m=o.material.clone();if(m.userData.c3dShade&&typeof c3dShadeHook==='function')c3dShadeHook(m);m.emissive=em;mats.push(m);o.material=m;});   // anime shading (Character Studio 3D) rides on the material's userData
   /* live face (Character Studio 3D shape keys): a clone gets its own influence list, so each ink shell is pointed back
      at its mesh's list again; glbAnim drives them (blinks, mood of the clip playing) */
   const byName={};model.traverse(o=>{if(o.isSkinnedMesh&&!/_ink$/.test(o.name))byName[o.name]=o;});
