@@ -2377,6 +2377,10 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   default): a part with its own mask (`c3d_cover`, the anime wardrobe) hides exactly the body triangles under it (all
   3 corners covered, `c3dCoverOf` / `c3dMask`); other parts hide the body triangles whose strongest bone their slot
   covers (`C3D_COVER`).
+- **Slot locks** (QoL 4, Daniel 2026-12-14): 🔓 / 🔒 on every part slot row. Randomise (any scope) leaves a locked
+  slot exactly as it was: its part, its colour, or empty (a locked empty slot stays empty). A locked hair / eyebrows /
+  beard also gives the randomised brows / beard its colour. Locks are a studio setting, kept in the browser
+  (`pbChar3dLocks`), not saved with the character.
 - **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
   body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
   draft kept in the browser between sessions, keys 1-7 = tabs, Space = play / pause, B = bones, F = face close-up, K / Shake = swing test, O / Outline button = show / hide the

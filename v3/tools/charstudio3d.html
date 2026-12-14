@@ -151,7 +151,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const S = {d: c3dDefault(), ch: null, dir: null, tab: 'body', link: true, hist: [], fut: [], saved: '', files: null, clipSrc: {}, pose: '', play: true, spin: false, busy: 0, expr: 'Neutral', live: true, faceSt: {}};
+const S = {d: c3dDefault(), ch: null, dir: null, tab: 'body', link: true, hist: [], fut: [], saved: '', files: null, clipSrc: {}, pose: '', play: true, spin: false, busy: 0, expr: 'Neutral', live: true, faceSt: {}, locks: new Set((() => { try { return JSON.parse(localStorage.getItem('pbChar3dLocks') || '[]'); } catch (e) { return []; } })())};
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
 const dirty = () => JSON.stringify(S.d) !== S.saved;
 
@@ -339,6 +339,7 @@ function draw() {
         '<button type="button" data-step="-1" aria-label="Previous ' + esc(label) + '">◀</button><select data-part="' + slot + '" aria-label="' + esc(label) + '"><option value="">None</option>';
       list.forEach(p => { h += '<option value="' + esc(p.file) + '"' + (cur && cur.file === p.file ? ' selected' : '') + '>' + (S.my.fav.includes(p.file) ? '★ ' : '') + esc(p.name) + '</option>'; });
       h += '</select><button type="button" data-step="1" aria-label="Next ' + esc(label) + '">▶</button>' +
+        '<button type="button" data-lock="' + slot + '" aria-pressed="' + S.locks.has(slot) + '" aria-label="Lock ' + esc(label) + '" title="Lock: Randomise keeps this slot as it is (part, colour, or empty)">' + (S.locks.has(slot) ? '🔒' : '🔓') + '</button>' +
         (cur ? '<button type="button" data-fav="' + esc(cur.file) + '" aria-pressed="' + S.my.fav.includes(cur.file) + '" title="Favourite: listed first and on the ★ row">' + (S.my.fav.includes(cur.file) ? '★' : '☆') + '</button>' : '') + '</div>';
       if (cur) { const id = 'p.' + slot + '.';
         h += '<div class="row"><label>Colour <input type="color" data-ptint="' + slot + '" value="' + cur.tint + '"></label>' + (hasFit(slot) ? '' : '') + '</div>';
@@ -501,6 +502,8 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
     S.my[kind][n] = myGrab(kind); await mySave(); draw(); status('Saved ' + b.dataset.what + ' “' + n + '”.'); return; }
   if (b.dataset.mydel) { const [kind, n] = JSON.parse(b.dataset.mydel); if (!confirm('Delete “' + n + '”?')) return; delete S.my[kind][n]; await mySave(); draw(); return; }
   if (b.dataset.myuse) { const [kind, n] = JSON.parse(b.dataset.myuse); await myApply(kind, S.my[kind][n]); commit(kind + ' preset ' + n); return; }
+  if (b.dataset.lock) { const k = b.dataset.lock; if (S.locks.has(k)) S.locks.delete(k); else S.locks.add(k);
+    try { localStorage.setItem('pbChar3dLocks', JSON.stringify([...S.locks])); } catch (e) {} draw(); status(S.locks.size ? 'Randomise keeps: ' + [...S.locks].join(', ') : 'No slots locked'); return; }
   if (b.dataset.fav) { const f = b.dataset.fav, i = S.my.fav.indexOf(f); if (i < 0) S.my.fav.push(f); else S.my.fav.splice(i, 1); await mySave(); draw(); return; }
   if (b.dataset.favwear) { const i = c3dPartInfo(b.dataset.favwear); await pickPart(i.slot, b.dataset.favwear); return; }
   if (b.dataset.accadd) { d.acc.push(c3dAccDef('ball', 'Head')); S.open = S.open || {}; S.open['a' + (d.acc.length - 1)] = true; accApply('add accessory'); return; }
@@ -575,9 +578,11 @@ async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON
     if (O) for (const s in O.parts) { if (Math.random() < .18 && !/torso|legs/.test(s)) continue; const f = (ok[s] || []).find(p => p.id === O.parts[s]); if (f) d.parts[s] = c3dPartDef(f.file); }
     ['hair', 'eyebrows', 'beard'].forEach(s => { if (d.parts[s]) return; const L = (ok[s] || []).filter(p => !sex || !p.sex || p.sex === sex || s === 'hair'); if (L.length && (s !== 'beard' || sex !== 'female') && Math.random() < (s === 'beard' ? .35 : .9)) d.parts[s] = c3dPartDef(pick(L).file); });
     if (!d.parts.head && d.parts.hair == null && ok.hair) d.parts.hair = c3dPartDef(pick(ok.hair).file); }
-  if (sc === 'all' || sc === 'colours') { const hair = pick(HAIR);
-    for (const s in d.parts) d.parts[s].tint = /hair|eyebrows|beard/.test(s) ? hair : (Math.random() < .5 ? '#ffffff' : pick(PALETTE));
+  const locked = s => S.locks.has(s);
+  if (sc === 'all' || sc === 'colours') { const hp = ['hair', 'eyebrows', 'beard'].find(s => locked(s) && old.parts[s]), hair = hp ? old.parts[hp].tint : pick(HAIR);   // a locked hair keeps brows matching
+    for (const s in d.parts) if (!locked(s)) d.parts[s].tint = /hair|eyebrows|beard/.test(s) ? hair : (Math.random() < .5 ? '#ffffff' : pick(PALETTE));
     const B = c3dBase(d.base); if (B && B.skins.length) d.skin = pick(B.skins).id; }
+  S.locks.forEach(s => { if (!C3D_SLOTS.some(x => x[0] === s)) return; if (old.parts[s]) d.parts[s] = old.parts[s]; else delete d.parts[s]; });   // locked slots exactly as they were
   await busy(syncFiles(old)); apply(); draw(); commit('randomise ' + sc); status('Randomised (' + sc + '). Undo brings the last one back.'); }
 $('rndBtn').onclick = randomise;
 

@@ -1932,6 +1932,8 @@ Not checked: Windows, how the slow-mo feels in hand.
   #9 refit done (README "Character Studio 3D", Refit to the body shape): parts pushed back out to their modelled
   gap after each bake, accessories follow bone thickness / length and bust / glutes. Checked headless on heavy / slim
   bodies (Quaternius, anime and Proxy parts; 0 moves at neutral) and in the game; not on Windows.
+- Daniel 2026-12-14 evening: "proceed with the next" = back to the skipped QoL items in order. QoL 4 slot locks for
+  Randomise done (README "Character Studio 3D", Slot locks). Next: QoL 5 A/B compare, then 6 shared palette, 7 mirror.
 
 ## World generation: assets, kits, presets, landforms, composer, regions (2026-12-13 / 14)
 
