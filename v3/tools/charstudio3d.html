@@ -437,7 +437,7 @@ function wearLook(d, k) { const L = C3D_LOOKS[k], sex = (c3dBase(d.base) || {}).
   for (const s in L) d.parts[s] = Object.assign(c3dPartDef(c3dLookFile(s, L[s][0], sex)), {tint: L[s][1]}); }
 function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], other = [], bySlot = {}, fam = S.ch ? S.ch.base.id : '';
   const sex = S.ch ? S.ch.base.sex : '';
-  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_|anime_parts/.test(f) || (/^(proxy|vroid)$/.test(i.src) && (!sex || i.sex === sex))   // proxy / VRoid parts: the copy fitted to this body
+  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_|anime_parts/.test(f) || (/^(proxy|vroid|supplied)$/.test(i.src) && (!sex || i.sex === sex))   // proxy / VRoid / supplied parts: the copy fitted to this body
       : fam === 'ual' ? false : !!S.ch && f.indexOf(S.ch.base.file.replace(/[^/]*$/, '')) === 0;   // other bases: only parts from their own folder
     (ok ? all : other).push(i); if (ok) (bySlot[i.slot] = bySlot[i.slot] || []).push(i); });
   return {all, other, bySlot}; }
@@ -629,7 +629,7 @@ async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON
   if (sc === 'all' || sc === 'parts') { const ok = partsFor().bySlot, sex = (c3dBase(d.base) || {}).sex;
     const outs = Object.keys(C3D_OUTFITS).filter(k => !sex || C3D_OUTFITS[k].sex === sex);
     C3D_SLOTS.forEach(([s]) => { delete d.parts[s]; });
-    const px = s => (ok[s] || []).filter(p => p.src === 'proxy' || p.src === 'vroid'), looks = lookList(partsFor());
+    const px = s => (ok[s] || []).filter(p => /^(proxy|vroid|supplied)$/.test(p.src)), looks = lookList(partsFor());
     if (px('torso').length && Math.random() < .8) {   // mostly the anime / modern wardrobe (Daniel: no medieval default look)
       if (looks.length && Math.random() < .35) wearLook(d, pick(looks));
       else { const put = (s, p) => { const L = px(s); if (L.length && Math.random() < p) d.parts[s] = c3dPartDef(pick(L).file); };

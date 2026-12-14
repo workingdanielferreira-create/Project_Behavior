@@ -2348,6 +2348,14 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   so the tint gives any colour). Weights: Head over the skull, then neck_01, then spine_03 down the back, so long
   hair stays on the back when the head bows; the rig is untouched. Known limit: rigid long hair still lifts a little
   off the lower back when the chest bows far forward (the swing chains hang from the head only).
+- **Supplied packs** (Daniel 2026-12-14, the packs he downloaded; SOURCE / LICENCE UNKNOWN, see characters/bases/
+  CREDITS.md supplied_parts): `characters/bases/supplied_parts/<slot>/<Female|Male>_<Name>.glb` (src `supplied`, listed
+  for the matching body like the Proxy parts): Freya's long layered hair, halter top, pleated mini skirt and thigh-high
+  stockings, plus 105 strand-mesh hairstyles (Strand hair 01..105) from `nv+toufa.obj`. Made by
+  `v3/tools/blender/rigged_import.py <file.blend|file.obj> characters`: a rigged character's clothes go through
+  proxy_import.py's body map (its own body + Rigify DEF bones as the source), its hair through vroid_hair.py's head map;
+  a hair sheet .obj is cut into styles by group, each placed by its crown and band width. Weights always come from the
+  UBC skin (hair: Head -> neck_01 -> spine_03), so the rig moves them exactly like every other part.
 - **Anime wardrobe** (QoL 8, Daniel 2026-12-14: "as many free outfits and hair as possible", no medieval default
   look, standout anime characters, female AND male): the CC0 **Proxy** wardrobe (overscore_media, OpenGameArt; 199
   modern items) fitted to BOTH UBC bodies by `v3/tools/blender/proxy_import.py` into

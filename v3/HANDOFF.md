@@ -1939,6 +1939,9 @@ Not checked: Windows, how the slow-mo feels in hand.
   README "Anime hair (VRoid)", CREDITS vroid_hair). Free anime hair with a licence we can check is rare: CC0 searches
   on Sketchfab / OpenGameArt found nothing else usable. Next idea: Daniel makes hair in VRoid Studio and the same
   script fits it.
+- Daniel 2026-12-14: loaded the packs he downloaded (8 Google Drive files) with rigged_import.py: Freya hair + 3
+  clothes, 105 strand hairstyles (README "Supplied packs"). Their source / licence is unknown (CREDITS supplied_parts):
+  ask Daniel for sources before any release. Lucia_gta6 is deliberately left out (commercial game character).
 
 ## World generation: assets, kits, presets, landforms, composer, regions (2026-12-13 / 14)
 
