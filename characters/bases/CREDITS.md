@@ -40,3 +40,16 @@ names (incl. LeftEye / RightEye, and its sword mount as Weapon_R / WeaponTip_R),
 | Anime_Skirt_Pleated.glb, Anime_Skirt_CoatTails.glb | generated for Project Behavior by `v3/tools/blender/anime_parts.py` (fitted to the UBC female body, skinned to `pelvis`) | **CC0 1.0** (own work) |
 
 Built on the UBC skeleton, so every UBC base wears them. They carry no swing bones: Character Studio 3D makes those.
+
+## proxy_parts/ (added 2026-12-14, Character Studio 3D QoL #8: more free outfits and hair)
+
+| Files | Source | Licence |
+|---|---|---|
+| `proxy_parts/<slot>/Female_*.glb`, `Male_*.glb` (199 items x 2 bodies: hair, headwear, face, neck, tops / dresses, over-the-top layers, skirts, legs, hands, socks, feet) | **Proxy** by overscore_media, OpenGameArt, https://opengameart.org/content/proxy (`proxy_1.5.blend`) | **CC0 1.0** (page: "License(s): CC0") |
+
+Changes (by `v3/tools/blender/proxy_import.py`, from the pack's .blend): each item's modifiers applied (+ one smoothing
+level on light meshes), mapped from the Proxy body onto the Quaternius UBC female / male body (height slices for the
+torso, head and skirts, bone segments for arms and legs), pushed out of the body, given the UBC body's skin weights
+(hair / headwear / face items: Head bone), colours brought to sRGB (hair light grey so any tint works), and a
+per-part skin mask (glTF extras `c3d_cover`). Left out: novelty, workwear, medical and underwear items. Every file's
+glTF extras `c3d_src` names its Proxy item.

@@ -2316,11 +2316,32 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   shut). Close-up button / F = camera on the face (follows the head while a clip plays). Randomise has a Face scope.
   The Claude export lists the face values and the shape keys. Mouth_Open on the UBC heads opens the lips onto the
   dark inside (no teeth / tongue in the pack).
-- **Parts.** One per slot (hair, eyebrows, beard, headwear, shoulders, torso, belt, arms, bracers, legs, knee pads,
-  feet): dropdown + ◀ ▶ to flick through, colour, Fit (the part's own "Size" shape key), position / turn / size
+- **Anime wardrobe** (QoL 8, Daniel 2026-12-14: "as many free outfits and hair as possible", no medieval default
+  look, standout anime characters, female AND male): the CC0 **Proxy** wardrobe (overscore_media, OpenGameArt; 199
+  modern items) fitted to BOTH UBC bodies by `v3/tools/blender/proxy_import.py` into
+  `characters/bases/proxy_parts/<slot>/<Female|Male>_<Item>.glb`: 29 hairstyles, 20 hats / hoods / headsets / cat ears,
+  32 glasses / masks (kitsune, masquerade, scouter, visor ...), 9 neck pieces, 52 tops / dresses / bodysuits, 4
+  over-the-top layers (blazer, cardigan, sash, shoulder wrap), 12 skirts, 10 trousers / shorts, 12 gloves / cuffs /
+  bracelets, 7 socks, 12 shoes / boots / skates. The fitter maps the Proxy body onto the UBC body (torso, head and
+  skirts by height slices, each slice's width / depth scaled to the UBC body's; arms and legs by bone segments, so the
+  A-pose sleeves rise into the T-pose; heeled shoes from the Proxy body's High Heels pose), pushes every vertex out of
+  the UBC skin (6 mm), copies the UBC body's skin weights (hair / headwear / face items ride Head; skirts ride the
+  pelvis, dresses blend to it below the hips, so a raised knee doesn't tear the hem; swing bones move it) and stores
+  which body vertices lie under the part (`c3d_cover`). The rig is never touched. Studio: the folder of the part names
+  its slot (`c3dPartInfo`); only the copy fitted to the current body is listed and switching male <-> female swaps to
+  the other copy. New slots **Face**, **Neck**, **Over the top**, **Hands**, **Socks**. **Anime looks** (Parts tab,
+  `C3D_LOOKS`, 12 whole outfits: Street runner, Kitsune ronin, Idol, Agent, Shadow assassin, Cyber scout, Skater,
+  Witch, Duelist, Brawler, Masquerade, Snow ops) wear on either body; the Quaternius ones are now "Fantasy outfits".
+  Randomise (parts) builds from the anime wardrobe 80% of the time. Re-run: `python -I
+  v3/tools/blender/proxy_import.py proxy_1.5.blend characters` (optional 3rd arg = item name regex; env `PX_BASE=1`
+  also writes the mapped Proxy body as a torso part to check the map).
+- **Parts.** One per slot (hair, eyebrows, beard, headwear, face, neck, shoulders, over the top, torso, belt, skirt,
+  arms, bracers, hands, legs, knee pads, socks, feet): dropdown + ◀ ▶ to flick through, colour, Fit (the part's own "Size" shape key), position / turn / size
   (moves the part on the body before the bake, so it still follows the bones). Parts made for another skeleton are not
   listed. Switching male <-> female swaps worn outfit pieces to the matching ones. **Hide skin under clothes** (on by
-  default): base body triangles whose strongest bone a worn part covers are not drawn (`C3D_COVER`).
+  default): a part with its own mask (`c3d_cover`, the anime wardrobe) hides exactly the body triangles under it (all
+  3 corners covered, `c3dCoverOf` / `c3dMask`); other parts hide the body triangles whose strongest bone their slot
+  covers (`C3D_COVER`).
 - **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
   body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
   draft kept in the browser between sessions, keys 1-7 = tabs, Space = play / pause, B = bones, F = face close-up, K / Shake = swing test, O / Outline button = show / hide the

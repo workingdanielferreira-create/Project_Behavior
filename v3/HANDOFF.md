@@ -1925,3 +1925,8 @@ Not checked: Windows, how the slow-mo feels in hand.
   (README "Character Studio 3D", Swing bones; new parts in characters/bases/anime_parts/). Female anime base search
   dropped by Daniel. Anime shading done (README "Character Studio 3D", Look). QoL 2 accessories on any bone done.
   QoL 3 presets + favourites done (characters/charstudio3d/presets.json). Next: QoL 4 slot lock for Randomise.
+- Daniel 2026-12-14: skip QoL 4-7. QoL 8 "as many free outfits / hair as possible" done with the CC0 Proxy wardrobe
+  (199 items fitted to both UBC bodies, README "Character Studio 3D", Anime wardrobe; style steer: anime / modern, no
+  medieval default look). Also seen, not added (paid, Daniel would need to buy and download them): Quaternius UBC
+  Source tier (20 hairstyles) and Modular Character Outfits Fantasy Source (12 outfits / 82 parts), both CC0.
+  Next: #9 = gear, accessories and hair refit when the body shape sliders change (no clipping).

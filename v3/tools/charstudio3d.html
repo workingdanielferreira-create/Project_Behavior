@@ -322,10 +322,12 @@ function draw() {
     h += '<p class="help">0 = as modelled. Baked into the head mesh like the body sliders (eyes, brows, hair and hood move with it); no bone moves, so clips play exactly as before.</p>';
   }
   if (S.tab === 'parts') {
-    const ok = partsFor(); if (ok.all.length) { h += '<h3>Outfits</h3><div class="chips">';
+    const ok = partsFor(); if (ok.all.length) { const looks = lookList(ok);
+    if (looks.length) { h += '<h3>Anime looks</h3><div class="chips">'; looks.forEach(k => { h += '<button type="button" data-look="' + esc(k) + '" title="Whole outfit from the Proxy wardrobe (every piece can be changed after)">' + esc(k) + '</button>'; }); h += '</div>'; }
+    h += '<h3>Fantasy outfits</h3><div class="chips">';
     Object.keys(C3D_OUTFITS).forEach(k => { h += '<button type="button" data-outfit="' + esc(k) + '">' + esc(k) + '</button>'; });
     h += '<button type="button" data-outfit="">Clear all</button></div>' +
-      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (torso, arms, legs, feet: the body never pokes through)</label>' +
+      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (the body never pokes through: Proxy wardrobe pieces hide just the skin right under them, other parts their body region)</label>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth get swing bones (added to the skeleton, the rig is untouched) and swing with every move. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth swing (studio + game)</label>'; }
     if (!ok.all.length) h += '<p class="note">This base has no parts made for its skeleton yet.</p>';
     const favs = S.my.fav.map(f => ok.all.find(p => p.file === f)).filter(Boolean);
@@ -409,8 +411,16 @@ function draw() {
 function hasFit(slot) { return !!(S.ch && S.ch.meshes.some(m => m.kind === 'part' && m.slot === slot && m.mesh.morphTargetInfluences && m.mesh.morphTargetInfluences.length && m.mesh.userData.c3d.expr0 !== 0)); }
 /* parts listed for this base: only those whose bones the base has */
 const partBones = {};
+/* the anime looks this body can wear (every piece found in the folder) */
+function lookList(ok) { const sex = S.ch && S.ch.base.sex, files = new Set(ok.all.map(p => p.file)); if (!sex) return [];
+  return Object.keys(C3D_LOOKS).filter(k => Object.entries(C3D_LOOKS[k]).every(([s, [id]]) => files.has(c3dLookFile(s, id, sex)))); }
+function wearLook(d, k) { const L = C3D_LOOKS[k], sex = (c3dBase(d.base) || {}).sex;
+  C3D_SLOTS.forEach(([s]) => { if (s !== 'eyebrows' && s !== 'beard') delete d.parts[s]; });
+  for (const s in L) d.parts[s] = Object.assign(c3dPartDef(c3dLookFile(s, L[s][0], sex)), {tint: L[s][1]}); }
 function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], other = [], bySlot = {}, fam = S.ch ? S.ch.base.id : '';
-  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_|anime_parts/.test(f) : fam === 'ual' ? false : !!S.ch && f.indexOf(S.ch.base.file.replace(/[^/]*$/, '')) === 0;   // other bases: only parts from their own folder
+  const sex = S.ch ? S.ch.base.sex : '';
+  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_|anime_parts/.test(f) || (i.src === 'proxy' && (!sex || i.sex === sex))   // proxy parts: the copy fitted to this body
+      : fam === 'ual' ? false : !!S.ch && f.indexOf(S.ch.base.file.replace(/[^/]*$/, '')) === 0;   // other bases: only parts from their own folder
     (ok ? all : other).push(i); if (ok) (bySlot[i.slot] = bySlot[i.slot] || []).push(i); });
   return {all, other, bySlot}; }
 
@@ -507,13 +517,16 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
     const ok = /^ubc_/.test(B.id), files = S.files ? S.files.parts : C3D_PART_FILES;
     Object.keys(d.parts).forEach(s => { if (!ok) { delete d.parts[s]; return; } const i = c3dPartInfo(d.parts[s].file);
       if (!i.sex || !B.sex || i.sex === B.sex) return;
+      const swap = files.find(f => f === d.parts[s].file.replace(/\/(Male|Female)_([^/]*)$/, '/' + (B.sex === 'male' ? 'Male' : 'Female') + '_$2'));
+      if (swap) { d.parts[s] = Object.assign({}, d.parts[s], {file: swap}); return; }   // proxy parts: the same item fitted to the other body
       const fam = (i.id.match(/_(Ranger|Peasant)_/) || [])[1], twin = files.map(c3dPartInfo).find(x => x.slot === s && x.sex === B.sex && (!fam || x.id.indexOf(fam) >= 0));
       if (twin) d.parts[s] = Object.assign({}, d.parts[s], {file: twin.file}); else delete d.parts[s]; });
     d.base_meshes = {};
     await rebuild(); draw(); view(0); commit('base ' + B.name); return; }
   if (b.dataset.skin) { d.skin = b.dataset.skin; await c3dSetSkin(S.ch, d.skin); draw(); commit('skin ' + d.skin); return; }
+  if (b.dataset.look) { const old = JSON.parse(JSON.stringify(d)); wearLook(d, b.dataset.look); await busy(syncFiles(old)); apply(); draw(); commit('look ' + b.dataset.look); return; }
   if (b.dataset.outfit != null) { const O = C3D_OUTFITS[b.dataset.outfit], old = JSON.parse(JSON.stringify(d));
-    ['head', 'shoulders', 'torso', 'belt', 'skirt', 'arms', 'bracers', 'legs', 'knees', 'feet'].forEach(s => { delete d.parts[s]; });
+    ['head', 'face', 'neck', 'shoulders', 'outer', 'torso', 'belt', 'skirt', 'arms', 'bracers', 'hands', 'legs', 'knees', 'socks', 'feet'].forEach(s => { delete d.parts[s]; });
     if (O) for (const s in O.parts) { const f = (S.files ? S.files.parts : C3D_PART_FILES).find(p => p.endsWith('/' + O.parts[s] + '.glb')); if (f) d.parts[s] = c3dPartDef(f); }
     await busy(syncFiles(old)); apply(); draw(); commit(O ? 'outfit ' + b.dataset.outfit : 'clear outfit'); return; }
   if (b.dataset.step) { const sel = b.closest('.slot').querySelector('select'), n = sel.options.length; sel.selectedIndex = (sel.selectedIndex + +b.dataset.step + n) % n;
@@ -550,9 +563,15 @@ async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON
   if (sc === 'all' || sc === 'parts') { const ok = partsFor().bySlot, sex = (c3dBase(d.base) || {}).sex;
     const outs = Object.keys(C3D_OUTFITS).filter(k => !sex || C3D_OUTFITS[k].sex === sex);
     C3D_SLOTS.forEach(([s]) => { delete d.parts[s]; });
-    const O = outs.length && Math.random() < .85 ? C3D_OUTFITS[pick(outs)] : null;
+    const px = s => (ok[s] || []).filter(p => p.src === 'proxy'), looks = lookList(partsFor());
+    if (px('torso').length && Math.random() < .8) {   // mostly the anime / modern wardrobe (Daniel: no medieval default look)
+      if (looks.length && Math.random() < .35) wearLook(d, pick(looks));
+      else { const put = (s, p) => { const L = px(s); if (L.length && Math.random() < p) d.parts[s] = c3dPartDef(pick(L).file); };
+        put('torso', 1); if (!/Dress|Gown|Bodysuit|Jumpsuit|Overalls|Wetsuit|Leotard/.test(d.parts.torso ? d.parts.torso.file : '')) put(Math.random() < .45 ? 'skirt' : 'legs', 1);
+        put('feet', .9); put('socks', .3); put('outer', .25); put('hands', .35); put('face', .3); put('neck', .35); put('head', .3); put('hair', .95); } }
+    const O = !Object.keys(d.parts).length && outs.length && Math.random() < .85 ? C3D_OUTFITS[pick(outs)] : null;
     if (O) for (const s in O.parts) { if (Math.random() < .18 && !/torso|legs/.test(s)) continue; const f = (ok[s] || []).find(p => p.id === O.parts[s]); if (f) d.parts[s] = c3dPartDef(f.file); }
-    ['hair', 'eyebrows', 'beard'].forEach(s => { const L = (ok[s] || []).filter(p => !sex || !p.sex || p.sex === sex || s === 'hair'); if (L.length && (s !== 'beard' || sex !== 'female') && Math.random() < (s === 'beard' ? .35 : .9)) d.parts[s] = c3dPartDef(pick(L).file); });
+    ['hair', 'eyebrows', 'beard'].forEach(s => { if (d.parts[s]) return; const L = (ok[s] || []).filter(p => !sex || !p.sex || p.sex === sex || s === 'hair'); if (L.length && (s !== 'beard' || sex !== 'female') && Math.random() < (s === 'beard' ? .35 : .9)) d.parts[s] = c3dPartDef(pick(L).file); });
     if (!d.parts.head && d.parts.hair == null && ok.hair) d.parts.hair = c3dPartDef(pick(ok.hair).file); }
   if (sc === 'all' || sc === 'colours') { const hair = pick(HAIR);
     for (const s in d.parts) d.parts[s].tint = /hair|eyebrows|beard/.test(s) ? hair : (Math.random() < .5 ? '#ffffff' : pick(PALETTE));
