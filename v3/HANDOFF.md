@@ -1924,4 +1924,4 @@ Not checked: Windows, how the slow-mo feels in hand.
 - Anime templates (Daniel 2026-12-14, before QoL 2): body + proportions done; swing bones for hair / cloth done
   (README "Character Studio 3D", Swing bones; new parts in characters/bases/anime_parts/). Female anime base search
   dropped by Daniel. Anime shading done (README "Character Studio 3D", Look). QoL 2 accessories on any bone done.
-  Next: QoL 3 presets + favourites.
+  QoL 3 presets + favourites done (characters/charstudio3d/presets.json). Next: QoL 4 slot lock for Randomise.
