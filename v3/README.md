@@ -2183,6 +2183,43 @@ exactly the same worlds as before.
 - The planet presets use these forms: Desert Colossus (great mountains with gorges), Lava Forge (a ring of ranges with
   gorges out), Frozen Peaks (great mountains), Jungle Archipelago (ranges), Sakura Shrine and Duel Garden (rounded hills).
 
+## Landscape composer: cohesive environments (2026-12-14)
+
+`v3/js/landscape.js` (loaded before world3d.js in the game and World Studio 3D). World Studio 3D, section "Mountains &
+valleys", tick **Cohesive landscape**. It is off by default, so older worlds are unchanged.
+
+- **Links.** After the mountains, valleys and hills are placed, each one can grow features that tie it to its
+  neighbours. There are 12 links per kind, all built from the terrain's three pieces: round blobs, ridge strips and
+  carve strips. Carves are applied last, so they cut through anything.
+  - **Mountains:** foothills, twin peak (saddle ridge), satellite peaks, spur range, crater (volcano, crater lake),
+    cleft pass, shoulder lake, moat valley, flat top (mesa), hill stairs, ridge bridge to the nearest mountain,
+    horseshoe (a ridge of peaks round a sunk basin).
+  - **Valleys:** mountain pass (cut through the saddle between the two nearest mountains), river run (from a mountain
+    foot over the plain), fork, lake basin, hill banks, canyon rims, ring valley (round the nearest mountain),
+    switchbacks, confluence (joins the nearest valley), waterfall steps into a pool, sinkhole, delta with islets.
+  - **Hill groups:** cluster, rolling chain, mountain skirt, valley bank, stairway towards a mountain, amphitheatre
+    (a ring of hills round a sunk floor), twin domes, flat-top hill, crater hill, islets in a pond, drumlins,
+    arena rim round the start clearing.
+  - Basins, craters, moats and pools join the lake list, so Water's lake chance fills them.
+  - Links are sized from their mountain but capped to a share of the planet, so a great mountain stays the
+    centrepiece.
+- **Landscape style:** ready-made sets of links. *Balanced* (all of them), *Alpine*, *Canyonlands*, *Volcanic*,
+  *Rolling country*, *Lakeland*, *Fortress arena*, or *Custom* (the three tick lists; hover a chip for what it does).
+  **Linked features (%)**, **Links each** (1-3) and **Hill groups** set how much is added.
+- **Scenery follows the land** (zones). The ground is read back as peak / high / mountain foot / plain / valley floor /
+  shore, and placement follows it:
+  - trees grow at mountain feet, in valleys and along shores, rarely on peaks;
+  - rocks gather at cliff feet and on peaks;
+  - crystals sit on peaks and in gorges;
+  - buildings go on the plains;
+  - landmarks stand on the heights;
+  - grass covers the low ground.
+  The weights are the `WANT` table in landscape.js.
+- **Cost:** about double the world build time (a one-off when the world loads), nothing per frame beyond a few more
+  terrain pieces.
+- The planet presets now each use a style: Sakura Shrine = Lakeland, Jungle Archipelago = Rolling, Desert Colossus =
+  Canyonlands, Crystal Moon and Lava Forge = Volcanic, Frozen Peaks = Alpine, Duel Garden = Fortress arena.
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit
