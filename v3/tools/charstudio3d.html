@@ -105,6 +105,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <button id="redoBtn" type="button" title="Redo (Ctrl+Y or Ctrl+Shift+Z)">Redo</button>
     <select id="rndScope" aria-label="What Randomise changes" title="What Randomise changes"><option value="all">All</option><option value="body">Body</option><option value="face">Face</option><option value="parts">Parts</option><option value="colours">Colours</option></select>
     <button id="rndBtn" type="button" title="Randomise (R): a new roll of the picked scope; Undo brings the last one back">Randomise</button>
+    <button id="abPin" type="button" title="Pin A (P): keep the character as it is now as A, then change it freely (that is B) and flip between the two with A ⇄ B">Pin A</button>
+    <button id="abSwap" type="button" disabled title="A ⇄ B (C): flip between the pinned A and your current B, same camera and pose">A ⇄ B</button>
     <button id="saveBtn" type="button" class="primary" title="Save (Ctrl+S): characters/&lt;name&gt;/&lt;name&gt;.char3d.json">Save</button>
     <button id="claudeBtn" type="button" title="Writes characters/&lt;name&gt;/&lt;name&gt;.claude.md + .claude.png: everything about the character, made for Claude to read">Export for Claude</button>
     <span id="status">Pick the characters folder to start.</span>
@@ -262,6 +264,15 @@ async function restore(s) { const old = S.d; S.d = c3dMerge(JSON.parse(s));
 async function undo() { if (S.hist.length < 2) return; S.fut.push(S.hist.pop()); await restore(S.hist[S.hist.length - 1].s); undoUi(); status('Undone: ' + S.fut[S.fut.length - 1].why); }
 async function redo() { if (!S.fut.length) return; const e = S.fut.pop(); S.hist.push(e); await restore(e.s); undoUi(); status('Redone: ' + e.why); }
 $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
+/* A/B compare (QoL 5, Daniel 2026-12-14): Pin A keeps a copy of the whole character; A ⇄ B swaps it with the one on
+   screen (both stay editable: edits go to whichever is shown). Works across characters too (pin one, open another).
+   The camera, pose and clip stay as they are, so only the character changes. Not saved. */
+function abUi() { const on = !!S.ab; $('abPin').textContent = on ? 'Unpin A' : 'Pin A'; $('abSwap').disabled = !on;
+  $('abSwap').textContent = on ? (S.ab.showing === 'A' ? 'Showing A ⇄ B' : 'A ⇄ Showing B') : 'A ⇄ B'; $('abSwap').setAttribute('aria-pressed', on && S.ab.showing === 'A'); drawHud(); }
+function abPin() { if (S.ab) { S.ab = null; status('A unpinned: you keep what is on screen.'); } else { S.ab = {other: JSON.stringify(S.d), showing: 'B'}; status('Pinned A. Change anything, then A ⇄ B (C) to compare.'); } abUi(); }
+async function abSwap() { if (!S.ab || document.body.classList.contains('busy')) return; const cur = JSON.stringify(S.d), to = S.ab.showing === 'A' ? 'B' : 'A';
+  await restore(S.ab.other); S.ab.other = cur; S.ab.showing = to; commit('show ' + to); draw(); abUi(); status('Showing ' + to + (to === 'A' ? ' (pinned)' : ' (current)') + '. C flips back.'); }
+$('abPin').onclick = abPin; $('abSwap').onclick = abSwap;
 /* bring worn parts + skin in line with S.d (after undo / randomise / outfit) */
 async function syncFiles(old) { const ch = S.ch; if (!ch) return; ch.design = S.d;
   const want = S.d.parts, have = {}; ch.meshes.forEach(m => { if (m.kind === 'part') have[m.slot] = m.file || true; });
@@ -591,7 +602,7 @@ $('rndBtn').onclick = randomise;
    this character on it in the game (Daniel 2026-12-13, "per fighter") */
 function fighterOf(name) { return !!(S.files && (S.files.clips.some(p => p === name + '/' + name + '.glb') || (S.files.kits || []).indexOf(name) >= 0)); }
 function drawHud() { if (!S.ch) { $('hud').innerHTML = ''; return; } const r = c3dRigCheck(S.ch), d = S.d;
-  $('hud').innerHTML = '<b>' + esc(d.name) + '</b> · ' + esc(S.ch.base.name) + ' · ' + d.height.toFixed(2) + ' m<br>' +
+  $('hud').innerHTML = (S.ab ? '<b class="' + (S.ab.showing === 'A' ? 'bad' : 'good') + '">[' + S.ab.showing + ']</b> ' : '') + '<b>' + esc(d.name) + '</b> · ' + esc(S.ch.base.name) + ' · ' + d.height.toFixed(2) + ' m<br>' +
     'rig: ' + r.bones + ' bones · RIG_SPEC body ' + '<span class="' + (r.missing.length ? 'bad' : 'good') + '">' + r.spec_found + '/' + r.spec_total + '</span>' +
     ' · weapon bones ' + (r.weapon_bones.length ? r.weapon_bones.length + '/4' : '<span class="bad">none</span>') +
     ' · ' + r.meshes + ' meshes ' + (r.skinned_to_base ? '<span class="good">all on one skeleton</span>' : '<span class="bad">NOT all on one skeleton</span>') + '<br>' +
@@ -661,7 +672,7 @@ window.addEventListener('keydown', e => { const typing = /input|textarea|select/
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('busy')) return;
-  if (k === 'r') randomise(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === 'o') toggleInk(); else if (k === 'k') shake(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
+  if (k === 'r') randomise(); else if (k === 'p') abPin(); else if (k === 'c') abSwap(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === 'o') toggleInk(); else if (k === 'k') shake(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
   else if (/^[1-7]$/.test(k)) setTab(['base', 'body', 'face', 'parts', 'weapons', 'look', 'notes'][+k - 1]); });
 window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.preventDefault(); e.returnValue = ''; } });
 

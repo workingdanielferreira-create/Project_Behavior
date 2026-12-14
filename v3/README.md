@@ -2377,6 +2377,10 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   default): a part with its own mask (`c3d_cover`, the anime wardrobe) hides exactly the body triangles under it (all
   3 corners covered, `c3dCoverOf` / `c3dMask`); other parts hide the body triangles whose strongest bone their slot
   covers (`C3D_COVER`).
+- **A/B compare** (QoL 5, Daniel 2026-12-14): Pin A (P) keeps a copy of the whole character; change anything (that is
+  B) and A ⇄ B (C) flips between them with the same camera, pose and clip, so only the character changes. Both stay
+  editable (edits go to whichever is shown, the HUD says [A] / [B]); each flip is an undo step; Unpin A keeps what is on
+  screen. Pin one saved character and open another to compare two characters. Not saved.
 - **Slot locks** (QoL 4, Daniel 2026-12-14): 🔓 / 🔒 on every part slot row. Randomise (any scope) leaves a locked
   slot exactly as it was: its part, its colour, or empty (a locked empty slot stays empty). A locked hair / eyebrows /
   beard also gives the randomised brows / beard its colour. Locks are a studio setting, kept in the browser
