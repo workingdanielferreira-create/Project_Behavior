@@ -1932,3 +1932,64 @@ Not checked: Windows, how the slow-mo feels in hand.
   #9 refit done (README "Character Studio 3D", Refit to the body shape): parts pushed back out to their modelled
   gap after each bake, accessories follow bone thickness / length and bust / glutes. Checked headless on heavy / slim
   bodies (Quaternius, anime and Proxy parts; 0 moves at neutral) and in the game; not on Windows.
+
+## World generation: assets, kits, presets, landforms, composer, regions (2026-12-13 / 14)
+
+Read the README sections "Collected art assets", "Baked kits + planet presets", "Landforms", "Landscape composer" and
+"Regions" for the full feature notes. Everything below is merged to `main`.
+
+**Done:**
+- **Free art collected** (PR #528): CC0 / MIT environment kits, FX textures and base characters. Credits are in
+  `v3/assets/env/CREDITS.md`. Daniel asked for paid / licensed packs "without paying"; that was declined (no piracy,
+  public repo). Only CC0 / MIT art goes in, and per `v3/STYLE.md` no models taken from other games.
+  - Downloads work from `kenney.nl` (needs a browser User-Agent), `polyhaven`, `quaternius`, `opengameart` and
+    `itch.io`; these are on the environment's allow list.
+- **Planet kit themes** (`v3/js/envkits.js`): each planet is dressed with one kit theme (nature / village / city /
+  sci-fi, plus the baked garden / jungle / dunes / metropolis).
+- **Baked kits, wind sway and 8 presets** (PR #533): kits baked with `@threenative/procedural-environment` (MIT).
+  `EnvKits.addWind` sways leaves and grass. `v3/js/planetpresets.js` drives the "Planet preset…" menu in World Studio 3D.
+- **Landforms** (PR #534):
+  - Mountain forms peaks / massif / range, with scatter / ring placement.
+  - Valley forms hollows / gorges (cut through the mountains).
+  - Hill forms bumps / domes.
+- **Landscape composer** (PR #536, `v3/js/landscape.js`): 36 kinds of link between mountains, valleys and hills, 7
+  compose styles, and scenery zones that follow the land.
+- **Regions** (PR #544, `v3/js/regions.js`, new `regions` section in World Studio 3D): urban (city or village),
+  rural farms, swamps, deserts and caves, each laid out as one place.
+  - **Synergy:** `Regions.allow` filters the loose scenery per region and `Regions.tint` paints the ground under it.
+    Regions are spaced apart and stay off mountains where possible.
+  - **Terrain additions** (`world3d.js`): strip passes 2 = flatten and 3 = cave carve, run in the order `PASSES =
+    [0,2,1,3]`. Smooth zones (`tSm`) remove terrace steps locally. `hNoCave(u)` gives the height with caves left out
+    (the cave roof). Lakes may carry `always` / `level` / `color` / `region`.
+  - **Cars:** new `v3/assets/env/vehicles.glb`, Kenney Car Kit (CC0).
+  - **Presets:** new Heartland preset with all five region types. Regions are also on Neon Metropolis, Sakura
+    Shrine, Desert Colossus and Frozen Peaks. `applyPlanetPreset` turns regions off unless the preset sets them.
+  - **Kit loading:** the game preloads the region kits (`main.js` `envKitsFirst` with `Regions.kitsFor`). A world
+    asks for missing kits itself (`EnvKits.loadKits`) and rebuilds when they arrive (`kitWait` / LISTEN).
+
+**How it was checked (all headless, Chromium with SwiftShader):**
+- World Studio 3D renders framed on each region.
+- 30 seeded builds across the 5 region presets: 0 errors, 0.3 to 1.7 s per world.
+- The game page loads with 0 errors.
+- **Not checked:** Windows / Edge, frame rate in a real fight, fighting inside a cave (roof fade, camera), or
+  driving / smashing cars in the game.
+
+**Test scripts (in the session scratchpad, not committed; recreate them if needed):**
+- Serve the repo over http and open `v3/tools/worldstudio3d.html` with Playwright.
+- `selectOption('#presetSel', id)`, wait about 15 s, then read `world.regions`.
+- To frame a region: set `world.Q.setFromUnitVectors(region.c, UP)`, call `world._place()`, then move `cam` / `ctl`.
+
+**Known gaps and ideas (next steps, none started):**
+1. **Swamp needs Water on.** `_planWater` returns early without water, so the basin stays dry. A swamp could force
+   its own water body.
+2. **Desert Colossus** (55 m planet, 3 great mountains) sometimes fits fewer than 2 deserts. Its deserts were
+   shrunk to 30 m, but the seed loop was not re-run after that change.
+3. **Cave mouth.** It is aimed towards the start, so with `start_in` it can face a town. Regions planned after the
+   cave avoid its mouth, but the mouth itself does not pick an open side.
+4. **Village roads have stall carts in place of cars** (`cars_pct` × 0.25). The village farmhouse uses
+   `_kitBuild('house')` and falls back to a hand-made house when the village kit is missing.
+5. **Possible next requests:** traffic that drives (cars on lane paths), rivers through the farmland, an oasis
+   inside a desert, roads joining towns to farms, more cars at night with lit windows.
+6. **Old request: FX Studio 3D movement that doesn't home in on the target.** It was already built 2026-12-01 (see
+   "FX Studio 3D free movement" above). It is not checked in the game on Windows yet. The 2026-12-14 session wrongly
+   reported it as still open.
