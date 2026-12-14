@@ -25,6 +25,7 @@ const C3D_SRC = {
   ubc: {name: 'Quaternius, Universal Base Characters [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/universal-base-characters'},
   outfits: {name: 'Quaternius, Modular Character Outfits - Fantasy [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/modular-character-outfits-fantasy'},
   ual: {name: 'Quaternius, Universal Animation Library 1 + 2 (Standard) + Mesh2Motion', lic: 'CC0 1.0', url: 'https://quaternius.itch.io'},
+  proxy: {name: 'overscore_media, Proxy (OpenGameArt; fitted to the UBC bodies by v3/tools/blender/proxy_import.py)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/proxy'},
   anime: {name: 'Project Behavior anime parts (made for this project by v3/tools/blender/anime_parts.py; hair caps from Quaternius UBC)', lic: 'CC0 1.0', url: ''},
   girush: {name: 'Girush, Base Rigged Stylized Humanoid Character (YW) [OpenGameArt]', lic: 'CC0 1.0', url: 'https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw'},
   weapons: {name: 'see characters/weapons3d/CREDITS.md (KayKit, Poly Haven, Quaternius, OpenGameArt: CC0)', lic: 'CC0 1.0 (keyblades: CC-BY-4.0)', url: ''}};
@@ -39,8 +40,9 @@ const C3D_BASES = [
   {id: 'ual', name: 'Game body (mannequin)', file: 'ual_swordsman/ual_swordsman.glb', src: 'ual', sex: '', skins: []}];
 /* part slots, in the order they are listed. One part per slot. */
 const C3D_SLOTS = [
-  ['hair', 'Hair'], ['eyebrows', 'Eyebrows'], ['beard', 'Beard'], ['head', 'Headwear'], ['shoulders', 'Shoulders'],
-  ['torso', 'Torso'], ['belt', 'Belt'], ['skirt', 'Skirt / tails'], ['arms', 'Arms'], ['bracers', 'Bracers'], ['legs', 'Legs'], ['knees', 'Knee pads'], ['feet', 'Feet']];
+  ['hair', 'Hair'], ['eyebrows', 'Eyebrows'], ['beard', 'Beard'], ['head', 'Headwear'], ['face', 'Face (glasses, masks)'], ['neck', 'Neck'],
+  ['shoulders', 'Shoulders'], ['outer', 'Over the top'], ['torso', 'Torso'], ['belt', 'Belt'], ['skirt', 'Skirt / tails'], ['arms', 'Arms'], ['bracers', 'Bracers'],
+  ['hands', 'Hands'], ['legs', 'Legs'], ['knees', 'Knee pads'], ['socks', 'Socks'], ['feet', 'Feet']];
 /* file name -> slot (first match wins) */
 const C3D_SLOT_RULES = [[/hair_beard/i, 'beard'], [/skirt|coattails/i, 'skirt'], [/^hair_/i, 'hair'], [/^eyebrows_/i, 'eyebrows'], [/_head_/i, 'head'],
   [/_acc_pauldron/i, 'shoulders'], [/_body_belt/i, 'belt'], [/_body/i, 'torso'], [/_arms_bracer/i, 'bracers'], [/_arms/i, 'arms'],
@@ -56,10 +58,28 @@ const C3D_PART_FILES = ['quaternius_ubc/Hair_Long.glb', 'quaternius_ubc/Hair_Bun
    'Female_Peasant_Legs', 'Male_Ranger_Feet_KneePads', 'Female_Ranger_Feet_Kneepads', 'Male_Ranger_Feet_Boots',
    'Female_Ranger_Feet_Boots', 'Male_Peasant_Feet', 'Female_Peasant_Feet'].map(n => 'quaternius_outfits/parts/' + n + '.glb')).map(f => 'bases/' + f);
 function c3dPartInfo(file) {
-  const base = String(file).split('/').pop().replace(/\.glb$/i, ''), rule = C3D_SLOT_RULES.find(r => r[0].test(base));
-  const name = base.replace(/^(Male|Female)_/, (m, s) => s + ' ').replace(/^Hair_|^Eyebrows_/, '').replace(/_/g, ' ').replace(/\bAcc\b /, '');
+  const base = String(file).split('/').pop().replace(/\.glb$/i, ''), px = String(file).match(/proxy_parts\/(\w+)\//);   // proxy_parts/<slot>/<Sex>_<Item>.glb
+  const rule = px ? [0, px[1]] : C3D_SLOT_RULES.find(r => r[0].test(base));
+  const name = px ? base.replace(/^(Male|Female)_/, '').replace(/_/g, ' ') : base.replace(/^(Male|Female)_/, (m, s) => s + ' ').replace(/^Hair_|^Eyebrows_/, '').replace(/_/g, ' ').replace(/\bAcc\b /, '');
   return {file, id: base, slot: rule ? rule[1] : 'torso', name, sex: /^female/i.test(base) ? 'female' : /^male/i.test(base) ? 'male' : '',
-    src: /quaternius_outfits/.test(file) ? 'outfits' : /quaternius_ubc/.test(file) ? 'ubc' : /anime_parts/.test(file) ? 'anime' : ''};}
+    src: /quaternius_outfits/.test(file) ? 'outfits' : /quaternius_ubc/.test(file) ? 'ubc' : /anime_parts/.test(file) ? 'anime' : px ? 'proxy' : ''};}
+/* Anime looks (Daniel 2026-12-14: no medieval default, standout characters, female AND male): whole outfits made of
+   the Proxy wardrobe (characters/bases/proxy_parts, fitted to both UBC bodies). slot: [item, tint]. */
+const C3D_LOOKS = {
+  'Street runner': {hair: ['Feathered_Short_Cut', '#e8e2d6'], torso: ['Hoodie_with_Hood_Down', '#ffffff'], legs: ['Baggy_Cargo_Pants', '#ffffff'], hands: ['Fingerless_Gloves', '#3a3f4a'], feet: ['Running_Shoes', '#ff6a3d'], face: ['Elevation_Mask', '#ffffff']},
+  'Kitsune ronin': {hair: ['Half_Top_Knot', '#1a1412'], face: ['Kitsune_Mask', '#ffffff'], torso: ['Sleeveless_Turtleneck', '#2a2f45'], outer: ['Open_Front_Cardigan', '#9a3b2e'], legs: ['Palazzo_Pants', '#ffffff'], hands: ['Wrist_Cuffs', '#d8b56a'], feet: ['Sandals', '#ffffff']},
+  'Idol': {hair: ['Pigtails', '#ff9ac8'], head: ['Cat_Ears', '#ffffff'], neck: ['Choker_Necklace', '#ffffff'], torso: ['Off_The_Shoulder_Top', '#ffffff'], skirt: ['Tiered_Skirt', '#ffc0e0'], socks: ['Thigh_Socks', '#ffffff'], feet: ['Platform_Ankle_Boots', '#ffffff']},
+  'Agent': {hair: ['Sleek_Bun', '#1a1412'], face: ['Sunglasses', '#ffffff'], torso: ['Collared_Shirt', '#ffffff'], outer: ['Blazer', '#ffffff'], neck: ['Neck_Tie', '#8a1f1f'], legs: ['Dress_Pants', '#ffffff'], hands: ['Black_Gloves', '#ffffff'], feet: ['Work_Boots', '#3a3030']},
+  'Shadow assassin': {head: ['Assassin_Hood', '#ffffff'], face: ['Face_Scarf', '#2a2a35'], torso: ['Long_Sleeve_Athletic_Top', '#30304a'], legs: ['Leggings', '#ffffff'], hands: ['Fingerless_Gloves', '#ffffff'], feet: ['Work_Boots', '#2a2a2a']},
+  'Cyber scout': {hair: ['Peek_a_Boo_Bangs', '#3a3f8a'], face: ['Scouter', '#ffffff'], head: ['ATC_Headset', '#ffffff'], torso: ['Full_Bodysuit', '#4a5070'], hands: ['Shoulder_Gloves', '#20232c'], feet: ['Knee_High_Chunky_Heel_Boots', '#ffffff']},
+  'Skater': {hair: ['Double_Buns', '#d8b56a'], head: ['Headband', '#ffffff'], torso: ['Cropped_Sweatshirt', '#ffffff'], legs: ['Short_Shorts', '#ffffff'], socks: ['Knee_Socks', '#ffffff'], feet: ['Roller_Skates', '#ffffff']},
+  'Witch': {head: ['Witch_Hat', '#ffffff'], hair: ['Long_Wavy_Hair', '#8a1f1f'], torso: ['Corset_Top', '#2a2030'], skirt: ['Asymmetric_Ruffle_Skirt', '#5a3a7a'], hands: ['Arm_Warmers', '#ffffff'], socks: ['Thigh_Socks', '#2a2030'], feet: ['Knee_High_Block_Heel_Boots', '#2a2030']},
+  'Duelist': {hair: ['Long_Mid_Ponytail', '#e8e2d6'], face: ['Monocle', '#ffffff'], torso: ['Formal_Waistcoat', '#ffffff'], outer: ['Sash', '#c03040'], legs: ['Dress_Pants', '#ffffff'], hands: ['White_Gloves', '#ffffff'], feet: ['Knee_High_Block_Heel_Boots', '#3a2a20']},
+  'Brawler': {hair: ['Mullet', '#a7743c'], neck: ['Gold_Necklace', '#ffffff'], torso: ['Tank_Top', '#f0f0f0'], legs: ['Sweatpants', '#3a3f4a'], hands: ['Washbands', '#c03040'], feet: ['Running_Shoes', '#ffffff']},
+  'Masquerade': {hair: ['Long_Curly_Hair', '#1a1412'], face: ['Colombina_Mask', '#ffd040'], neck: ['Pearl_Necklace', '#ffffff'], torso: ['Evening_Gown', '#8a1f3a'], hands: ['Shoulder_Gloves', '#1a1a1a'], feet: ['Ankle_Strap_Stilettos', '#1a1a1a']},
+  'Snow ops': {head: ['Ski_Helmet', '#ffffff'], face: ['Ski_Goggles', '#ffffff'], torso: ['Winter_Jacket_with_Hood', '#ffffff'], legs: ['Baggy_Cargo_Pants', '#e8e8e8'], hands: ['Black_Gloves', '#ffffff'], feet: ['Knee_High_Chunky_Heel_Boots', '#ffffff']}};
+/* a look's part file for a body (sex 'female' / 'male') */
+function c3dLookFile(slot, id, sex) { return 'bases/proxy_parts/' + slot + '/' + (sex === 'male' ? 'Male_' : 'Female_') + id + '.glb'; }
 /* whole outfits = a part per slot (the pack's full outfit files are these same parts) */
 const C3D_OUTFITS = {
   'Male ranger': {sex: 'male', parts: {head: 'Male_Ranger_Head_Hood', shoulders: 'Male_Ranger_Acc_Pauldron', torso: 'Male_Ranger_Body', belt: 'Male_Ranger_Body_Belts', arms: 'Male_Ranger_Arms', bracers: 'Male_Ranger_Arms_Bracer', legs: 'Male_Ranger_Legs', knees: 'Male_Ranger_Feet_KneePads', feet: 'Male_Ranger_Feet_Boots'}},
@@ -263,7 +283,7 @@ async function c3dSetPart(ch, slot, cfg) {
   const gl = await c3dGltf(ch.load, cfg.file), found = [];
   gl.scene.updateMatrixWorld(true); gl.scene.traverse(o => { if (o.isSkinnedMesh) found.push(o); });
   const host = c3dSkinMesh(ch); const parent = host ? host.mesh.parent : ch.model;
-  let n = 0; found.forEach(o => { const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name});
+  let n = 0; found.forEach(o => { const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, cover: c3dCoverOf(o)});
     if (!w) return; parent.add(w); ch.meshes.push({mesh: w, kind: 'part', slot, name: o.name}); n++; });
   if (!n) throw new Error(String(cfg.file).split('/').pop() + ' is made for another skeleton (bones do not match this base)');
   ch.design.parts[slot] = cfg; return true;}
@@ -401,15 +421,24 @@ function c3dBakeMesh(ch, m, W, sc) {
    triangles whose strongest bone is one a worn part covers are left out of the drawn mesh (bones, weights and the
    triangles themselves are kept, so taking the part off brings them back). Bones by RIG_SPEC name without Left / Right. */
 const C3D_COVER = {torso: ['Spine', 'Spine1', 'Spine2'], legs: ['Hips', 'UpLeg', 'Leg'], feet: ['Foot', 'ToeBase', 'Toe_End'], arms: ['Arm', 'ForeArm']};
+/* A part can carry its own skin mask (glTF extras "c3d_cover", made by proxy_import.py: one bit per base body vertex,
+   set where the part lies right over the skin). Then exactly the skin under it is hidden instead of whole bone regions. */
+function c3dCoverOf(o) { for (let x = o; x; x = x.parent) { const c = x.userData && x.userData.c3d_cover; if (typeof c === 'string') {
+    if (!C3D_COVERS[c]) { const b = atob(c), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); C3D_COVERS[c] = a; }
+    return C3D_COVERS[c]; } } return null; }
+const C3D_COVERS = {};
 function c3dMask(ch) { const body = c3dSkinMesh(ch); if (!body) return; const o = body.mesh, g = o.geometry, U = o.userData.c3d;
   if (!U.tri) { const idx = g.index ? Array.from(g.index.array) : Array.from({length: g.attributes.position.count}, (_, i) => i);
     const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(b.name).replace(/^(Left|Right)/, ''));
     const top = v => { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > w) { w = sw[v * 4 + k]; b = si[v * 4 + k]; } return names[b]; };
     const reg = []; for (let t = 0; t < idx.length; t += 3) { const a = top(idx[t]), b = top(idx[t + 1]), c = top(idx[t + 2]); reg.push(a === b || a === c ? a : b === c ? b : a); }
     U.tri = {idx, reg}; U.maskKey = null; }
-  const hide = new Set(); if (ch.design.hide_skin !== false) for (const s in ch.design.parts) (C3D_COVER[s] || []).forEach(n => hide.add(n));
-  const key = [...hide].sort().join(','); if (key === U.maskKey) return; U.maskKey = key;
-  const keep = []; for (let t = 0; t < U.tri.reg.length; t++) if (!hide.has(U.tri.reg[t])) keep.push(U.tri.idx[t * 3], U.tri.idx[t * 3 + 1], U.tri.idx[t * 3 + 2]);
+  const hide = new Set(), masks = [], nv = g.attributes.position.count, on = ch.design.hide_skin !== false;
+  if (on) ch.meshes.forEach(m => { const c = m.kind === 'part' && m.mesh.userData.c3d.cover; if (c && c.length === (nv + 7) >> 3) masks.push([m.slot, c]); });
+  if (on) for (const s in ch.design.parts) if (!masks.some(x => x[0] === s)) (C3D_COVER[s] || []).forEach(n => hide.add(n));   // parts without their own mask: by bone region
+  const key = [...hide].sort().join(',') + '|' + masks.map(x => x[0] + ch.design.parts[x[0]].file).sort().join(','); if (key === U.maskKey) return; U.maskKey = key;
+  const cov = v => { for (const [, c] of masks) if (c[v >> 3] & (1 << (v & 7))) return true; return false; }, I = U.tri.idx;
+  const keep = []; for (let t = 0; t < U.tri.reg.length; t++) if (!hide.has(U.tri.reg[t]) && !(masks.length && cov(I[t * 3]) && cov(I[t * 3 + 1]) && cov(I[t * 3 + 2]))) keep.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]);
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); }
 function c3dLooks(ch) { const d = ch.design; c3dMask(ch); c3dShade(ch);
   ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, base = mat.userData.baseColor || new THREE.Color(1, 1, 1);
