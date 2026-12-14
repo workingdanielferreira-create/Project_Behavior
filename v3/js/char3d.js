@@ -25,6 +25,7 @@ const C3D_SRC = {
   ubc: {name: 'Quaternius, Universal Base Characters [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/universal-base-characters'},
   outfits: {name: 'Quaternius, Modular Character Outfits - Fantasy [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/modular-character-outfits-fantasy'},
   ual: {name: 'Quaternius, Universal Animation Library 1 + 2 (Standard) + Mesh2Motion', lic: 'CC0 1.0', url: 'https://quaternius.itch.io'},
+  anime: {name: 'Project Behavior anime parts (made for this project by v3/tools/blender/anime_parts.py; hair caps from Quaternius UBC)', lic: 'CC0 1.0', url: ''},
   girush: {name: 'Girush, Base Rigged Stylized Humanoid Character (YW) [OpenGameArt]', lic: 'CC0 1.0', url: 'https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw'},
   weapons: {name: 'see characters/weapons3d/CREDITS.md (KayKit, Poly Haven, Quaternius, OpenGameArt: CC0)', lic: 'CC0 1.0 (keyblades: CC-BY-4.0)', url: ''}};
 const C3D_BASES = [
@@ -39,14 +40,15 @@ const C3D_BASES = [
 /* part slots, in the order they are listed. One part per slot. */
 const C3D_SLOTS = [
   ['hair', 'Hair'], ['eyebrows', 'Eyebrows'], ['beard', 'Beard'], ['head', 'Headwear'], ['shoulders', 'Shoulders'],
-  ['torso', 'Torso'], ['belt', 'Belt'], ['arms', 'Arms'], ['bracers', 'Bracers'], ['legs', 'Legs'], ['knees', 'Knee pads'], ['feet', 'Feet']];
+  ['torso', 'Torso'], ['belt', 'Belt'], ['skirt', 'Skirt / tails'], ['arms', 'Arms'], ['bracers', 'Bracers'], ['legs', 'Legs'], ['knees', 'Knee pads'], ['feet', 'Feet']];
 /* file name -> slot (first match wins) */
-const C3D_SLOT_RULES = [[/hair_beard/i, 'beard'], [/^hair_/i, 'hair'], [/^eyebrows_/i, 'eyebrows'], [/_head_/i, 'head'],
+const C3D_SLOT_RULES = [[/hair_beard/i, 'beard'], [/skirt|coattails/i, 'skirt'], [/^hair_/i, 'hair'], [/^eyebrows_/i, 'eyebrows'], [/_head_/i, 'head'],
   [/_acc_pauldron/i, 'shoulders'], [/_body_belt/i, 'belt'], [/_body/i, 'torso'], [/_arms_bracer/i, 'bracers'], [/_arms/i, 'arms'],
   [/_feet_kneepad/i, 'knees'], [/_feet/i, 'feet'], [/_legs/i, 'legs']];
 const C3D_PART_FILES = ['quaternius_ubc/Hair_Long.glb', 'quaternius_ubc/Hair_Buns.glb', 'quaternius_ubc/Hair_SimpleParted.glb',
   'quaternius_ubc/Hair_Buzzed.glb', 'quaternius_ubc/Hair_BuzzedFemale.glb', 'quaternius_ubc/Hair_Beard.glb',
-  'quaternius_ubc/Eyebrows_Regular.glb', 'quaternius_ubc/Eyebrows_Female.glb'].concat(
+  'quaternius_ubc/Eyebrows_Regular.glb', 'quaternius_ubc/Eyebrows_Female.glb',
+  'anime_parts/Hair_Ponytail.glb', 'anime_parts/Hair_TwinTails.glb', 'anime_parts/Anime_Skirt_Pleated.glb', 'anime_parts/Anime_Skirt_CoatTails.glb'].concat(
   ['Male_Ranger_Head_Hood', 'Female_Ranger_Head_Hood', 'Male_Ranger_Acc_Pauldron', 'Female_Ranger_Acc_Pauldrons',
    'Male_Ranger_Body', 'Female_Ranger_Body', 'Male_Peasant_Body', 'Female_Peasant_Body', 'Male_Ranger_Body_Belts',
    'Female_Ranger_Body_Belts', 'Male_Ranger_Arms', 'Female_Ranger_Arms', 'Male_Peasant_Arms', 'Female_Peasant_Arms',
@@ -57,7 +59,7 @@ function c3dPartInfo(file) {
   const base = String(file).split('/').pop().replace(/\.glb$/i, ''), rule = C3D_SLOT_RULES.find(r => r[0].test(base));
   const name = base.replace(/^(Male|Female)_/, (m, s) => s + ' ').replace(/^Hair_|^Eyebrows_/, '').replace(/_/g, ' ').replace(/\bAcc\b /, '');
   return {file, id: base, slot: rule ? rule[1] : 'torso', name, sex: /^female/i.test(base) ? 'female' : /^male/i.test(base) ? 'male' : '',
-    src: /quaternius_outfits/.test(file) ? 'outfits' : /quaternius_ubc/.test(file) ? 'ubc' : ''};}
+    src: /quaternius_outfits/.test(file) ? 'outfits' : /quaternius_ubc/.test(file) ? 'ubc' : /anime_parts/.test(file) ? 'anime' : ''};}
 /* whole outfits = a part per slot (the pack's full outfit files are these same parts) */
 const C3D_OUTFITS = {
   'Male ranger': {sex: 'male', parts: {head: 'Male_Ranger_Head_Hood', shoulders: 'Male_Ranger_Acc_Pauldron', torso: 'Male_Ranger_Body', belt: 'Male_Ranger_Body_Belts', arms: 'Male_Ranger_Arms', bracers: 'Male_Ranger_Arms_Bracer', legs: 'Male_Ranger_Legs', knees: 'Male_Ranger_Feet_KneePads', feet: 'Male_Ranger_Feet_Boots'}},
@@ -117,8 +119,9 @@ function c3dDefault() {
   const body = {}; c3dBodyKeys().forEach(k => { body[k] = 1; });
   return {format: C3D_FORMAT, version: C3D_VERSION, name: 'new_character', base: 'ubc_male', skin: 'light', skin_tint: '#ffffff',
     height: 1.8, body, face: c3dFaceDefault(), hide_skin: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
-    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, notes: ''};}
-function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1}; }
+    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, swing_on: true, notes: ''};}
+/* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
+function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[c3dPartInfo(file).slot] || 0, stiff: .5}; }
 function c3dGripDef() { return {pos: [0, 0, 0], rot: [0, 0, 0]}; }
 const c3dNum = (v, d, lo, hi) => { v = +v; if (!isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const c3dCol = (v, d) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d;
@@ -129,7 +132,7 @@ function c3dMerge(j) {
   const out = {format: C3D_FORMAT, version: C3D_VERSION, name: String(o.name || D.name).replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_') || D.name,
     base: typeof o.base === 'string' && o.base ? o.base : D.base, skin: typeof o.skin === 'string' ? o.skin : D.skin,
     skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, face: {}, hide_skin: o.hide_skin !== false, base_meshes: {}, parts: {},
-    weapons: {R: false, L: false}, grip: {}, notes: typeof o.notes === 'string' ? o.notes : ''};
+    weapons: {R: false, L: false}, grip: {}, swing_on: o.swing_on !== false, notes: typeof o.notes === 'string' ? o.notes : ''};
   /* the files the base + skin come from, written into the file too, so a reader (build_kits.py packs them for the
      game) needs no copy of the catalogue */
   const B = c3dBase(out.base); out.base_file = B ? B.file : String(o.base_file || out.base);
@@ -139,11 +142,13 @@ function c3dMerge(j) {
     keys.forEach(k => { out.body[k] = c3dNum(b[k] != null ? b[k] : b[s.k], 1, .2, 3); }); });
   const fc = o.face || {}; C3D_FACE.forEach(s => { out.face[s.k] = c3dNum(fc[s.k], 0, -2, 2); });
   const bm = o.base_meshes || {};
-  for (const n in bm) { const m = bm[n] || {}; out.base_meshes[n] = {on: m.on !== false, tint: c3dCol(m.tint, '#ffffff')}; }
+  for (const n in bm) { const m = bm[n] || {}; out.base_meshes[n] = {on: m.on !== false, tint: c3dCol(m.tint, '#ffffff')};
+    if (m.swing != null) out.base_meshes[n].swing = c3dNum(m.swing, 0, 0, 1); if (m.stiff != null) out.base_meshes[n].stiff = c3dNum(m.stiff, .5, 0, 1); }
   const P = o.parts && typeof o.parts === 'object' ? o.parts : D.parts;
   C3D_SLOTS.forEach(([slot]) => { const p = P[slot]; if (!p || typeof p.file !== 'string') return;
     out.parts[slot] = {file: p.file, tint: c3dCol(p.tint, '#ffffff'), fit: c3dNum(p.fit, 0, 0, 1),
-      pos: c3dVec(p.pos, 0, -1, 1), rot: c3dVec(p.rot, 0, -180, 180), scale: c3dNum(p.scale, 1, .2, 3)}; });
+      pos: c3dVec(p.pos, 0, -1, 1), rot: c3dVec(p.rot, 0, -180, 180), scale: c3dNum(p.scale, 1, .2, 3),
+      swing: c3dNum(p.swing, C3D_SW_SLOTS[slot] || 0, 0, 1), stiff: c3dNum(p.stiff, .5, 0, 1)}; });
   ['R', 'L'].forEach(s => { const w = o.weapons && o.weapons[s]; out.weapons[s] = w && typeof w === 'object' ? JSON.parse(JSON.stringify(w)) : false;
     const g = o.grip && o.grip[s] || {}; out.grip[s] = {pos: c3dVec(g.pos, 0, -.3, .3), rot: c3dVec(g.rot, 0, -180, 180)}; });
   return out;}
@@ -198,7 +203,8 @@ function c3dWrap(mesh, bones, grad, info) {
   for (const n in g.morphAttributes) g.morphAttributes[n] = g.morphAttributes[n].map(a => c3dPlain(a, true));
   const pa = g.attributes.position, na = g.attributes.normal;
   const src = {pos: Float32Array.from(pa.array), nor: na ? Float32Array.from(na.array) : null,
-    morph: (g.morphAttributes.position || []).map(a => Float32Array.from(a.array)), morphN: (g.morphAttributes.normal || []).map(a => Float32Array.from(a.array))};
+    morph: (g.morphAttributes.position || []).map(a => Float32Array.from(a.array)), morphN: (g.morphAttributes.normal || []).map(a => Float32Array.from(a.array)),
+    si: Uint16Array.from(g.attributes.skinIndex.array), sw: Float32Array.from(g.attributes.skinWeight.array)};   // the mesh's own weights (swing bones mix into a copy)
   const sk = mesh.skeleton, map = sk.bones.map(b => bones[b.name] || bones[rtCanon(b.name)] || null);
   if (map.some(b => !b)) return null;   // made for another skeleton
   const inv0 = sk.boneInverses.map(m => m.clone());
@@ -208,7 +214,7 @@ function c3dWrap(mesh, bones, grad, info) {
   if (mesh.morphTargetInfluences) { out.morphTargetDictionary = mesh.morphTargetDictionary; out.morphTargetInfluences = mesh.morphTargetInfluences.slice(); }
   const ink = new THREE.SkinnedMesh(g, M.ink); ink.name = mesh.name + '_ink'; ink.frustumCulled = false; ink.bind(out.skeleton, out.bindMatrix);
   if (out.morphTargetInfluences) { ink.morphTargetDictionary = out.morphTargetDictionary; ink.morphTargetInfluences = out.morphTargetInfluences; }
-  out.userData.c3d = Object.assign({src, inv0, ink}, info || {});
+  out.userData.c3d = Object.assign({src, inv0, ink, n0: map.length}, info || {});
   const U = out.userData.c3d; U.hw = c3dHeadWeights(out); if (U.hw) c3dAddExprMorphs(out, U);   // on the head: face edits + expressions
   return out;}
 
@@ -249,7 +255,7 @@ async function c3dSetSkin(ch, id) { const s = (ch.base.skins || []).find(x => x.
 /* put a part on (cfg = {file, tint, fit, pos, rot, scale}) or take it off (cfg null) */
 async function c3dSetPart(ch, slot, cfg) {
   const old = ch.meshes.filter(m => m.kind === 'part' && m.slot === slot);
-  old.forEach(m => { const o = m.mesh; o.parent && o.parent.remove(o); const ink = o.userData.c3d.ink; ink.parent && ink.parent.remove(ink); });
+  old.forEach(m => { const o = m.mesh; c3dSwingDrop(o); o.parent && o.parent.remove(o); const ink = o.userData.c3d.ink; ink.parent && ink.parent.remove(ink); });
   ch.meshes = ch.meshes.filter(m => old.indexOf(m) < 0);
   if (!cfg) { delete ch.design.parts[slot]; return true; }
   const gl = await c3dGltf(ch.load, cfg.file), found = [];
@@ -332,6 +338,9 @@ function c3dApply(ch) {
   const W = new Map(); ch.rest.forEach((r, b) => { W.set(b, ri.clone().multiply(b.matrixWorld)); });
   // 3. reshape + re-bind every mesh
   ch.meshes.forEach(m => c3dBakeMesh(ch, m, W, sc));
+  // 3b. swing bones (hair / cloth), added on top of the skeleton
+  c3dSwingCols(ch, W); ch.meshes.forEach(m => c3dSwingBake(ch, m, W));
+  ch.swKey = ++c3dSwingSetup.n;   // runtime swing state (c3dSwingSetup) is made again after each bake
   // 4. looks
   c3dLooks(ch);
   if (typeof pbwAttach === 'function') c3dWeapons(ch);
@@ -344,7 +353,7 @@ function c3dFeetY(ch) { const model = ch.model; model.updateMatrixWorld(true); c
     const b = ch.bones[n]; if (b) y = Math.min(y, b.getWorldPosition(new THREE.Vector3()).applyMatrix4(ri).y); });
   return y;}
 function c3dBakeMesh(ch, m, W, sc) {
-  const o = m.mesh, U = o.userData.c3d, g = o.geometry, sk = o.skeleton, n = sk.bones.length;
+  const o = m.mesh, U = o.userData.c3d, g = o.geometry, sk = o.skeleton, n = U.n0;   // the mesh's own bones (swing bones are placed by c3dSwingBake)
   const cfg = m.kind === 'part' ? ch.design.parts[m.slot] : null;
   // part offsets (model space, about the part's own middle): pos (m), rot (deg), scale
   let P = null;
@@ -360,7 +369,7 @@ function c3dBakeMesh(ch, m, W, sc) {
     const M = bindI.clone().multiply(Wn).multiply(c3dScaleMat(c3dAxis(ch, b), s.L, s.T)).multiply(U.inv0[j]);
     if (P) M.multiply(P); M.multiply(bind); M.toArray(J, j * 16);
     sk.boneInverses[j].copy(Wn).invert(); }
-  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa = g.attributes.position, na = g.attributes.normal;
+  const si = {array: U.src.si}, sw = {array: U.src.sw}, pa = g.attributes.position, na = g.attributes.normal;   // baked by the mesh's own weights
   const A = new Float32Array(16), mp = g.morphAttributes.position || [], mn = g.morphAttributes.normal || [];
   const pos = pa.array, nor = na ? na.array : null, src = U.src, fp = c3dFaceBake(ch, o);   // fp = rest positions with the face edit
   for (let i = 0, cnt = pa.count; i < cnt; i++) {
@@ -419,7 +428,7 @@ function c3dRestHeight(ch) { const b = new THREE.Box3(); ch.root.updateMatrixWor
     b.union(g.boundingBox.clone().applyMatrix4(m.mesh.bindMatrix)); });   // rest pose = bind space (model space)
   return b.isEmpty() ? 0 : b.max.y - Math.min(0, b.min.y);}
 /* put the skeleton back in the (new) rest pose: the studio's "Rest pose" view */
-function c3dRestPose(ch) { ch.rest.forEach((r, b) => { b.quaternion.copy(r.q); }); if (ch.bones.Hips && ch.hipRest) ch.bones.Hips.position.copy(ch.hipRest); }
+function c3dRestPose(ch) { ch.rest.forEach((r, b) => { b.quaternion.copy(r.q); }); if (ch.bones.Hips && ch.hipRest) ch.bones.Hips.position.copy(ch.hipRest); c3dSwingRest(ch.model); }
 
 /* ================================================================== face ======================================= */
 /* The UBC heads have no face bones and no shape keys, so the face is shaped the same way the body is: BAKED into the
@@ -611,6 +620,182 @@ function c3dFaceTick(st, list, look, dt, blink) { if (!list.length) return; st.t
   C3D_EXPR.forEach((n, i) => { const want = look[n] || 0; st.w[n] = (st.w[n] || 0) + (want - (st.w[n] || 0)) * e;
     const v = /^Blink/.test(n) ? Math.max(st.w[n], b) : st.w[n]; list.forEach(m => { m.o.morphTargetInfluences[m.i0 + i] = v; }); }); }
 
+/* ================================================================== swing (hair + cloth) ======================== */
+/* Swing bones (Daniel 2026-12-14, anime templates step 2): hair and cloth that hang (ponytails, long hair, skirts,
+   coat tails) get chains of extra bones, made by the studio from the mesh itself. They are ADDED to the skeleton,
+   never in place of a bone: the RIG_SPEC bones, their rest pose and every clip stay exactly as they were. How it works:
+   - after each bake, the part's hanging vertices (those that follow a trunk bone: Head, Neck, Spine*, Hips, and hang
+     below it) are cut into C3D_SW_SECTORS slices round that bone; each slice with enough vertices gets a chain of
+     C3D_SW_SEGS bones from the hang line down to its lowest point, placed through the middle of the slice.
+   - those vertices are re-weighted: (1 - s) x their own weights + s x the chain's, s = the part's Swing amount
+     ramping in from the hang line. At rest the chain sits where the mesh was baked, so the rest shape is unchanged.
+   - every frame (c3dSwingTick, studio + game) a spring per bone (verlet, like VRM spring bones) lets the chain lag,
+     bounce and settle, pushed out of capsules round the head, neck, chest, hips and legs.
+   The physics settings live on each chain's first bone (userData.c3dSwing), so a clone of the body (the game's
+   glbClone) carries them. Bones are named Swing_<part>_<chain>_<n>. */
+const C3D_SW_SECTORS = 8, C3D_SW_SEGS = 3;
+const C3D_SW_TRUNK = ['Head', 'Neck', 'Spine2', 'Spine1', 'Spine', 'Hips'];
+const C3D_SW_SLOTS = {hair: 1, skirt: 1};   // parts that swing unless told not to (the rest default to 0)
+const C3D_SW_COLS = [['Head', ''], ['Neck', 'Head'], ['Spine2', 'Neck'], ['Spine1', 'Spine2'], ['Spine', 'Spine1'], ['Hips', ''],
+  ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']];   // [bone, capsule end bone ('' = a ball round its flesh)]
+/* swing amount + stiffness of a built mesh, from the design */
+function c3dSwingOf(ch, m) { const d = ch.design;
+  if (m.kind === 'part') { const c = d.parts[m.slot]; return c ? {amt: c.swing, stiff: c.stiff} : {amt: 0, stiff: .5}; }
+  const bm = d.base_meshes[m.name] || {}, body = c3dSkinMesh(ch);
+  return {amt: bm.swing != null ? bm.swing : m !== body && /hair|skirt|cape|tail/i.test(m.name) ? 1 : 0, stiff: bm.stiff != null ? bm.stiff : .5}; }
+/* the dominant bone of each vertex, by the mesh's OWN weights (index into its skeleton) */
+function c3dTopBone(U, i) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (U.src.sw[i * 4 + k] > w) { w = U.src.sw[i * 4 + k]; b = U.src.si[i * 4 + k]; } return b; }
+const c3dMatScale = M => new THREE.Vector3().setFromMatrixColumn(M, 0).length() || 1;
+/* capsules round the body (from the base body's baked flesh), in each bone's own frame: ch.swCols = [{b, a, c, r}] */
+function c3dSwingCols(ch, W) { ch.swCols = []; ch.swHeadTop = null;
+  const flesh = {};   // RIG_SPEC bone -> model-space points of the base's own still meshes (body, head, eyes) that follow it
+  ch.meshes.forEach(m => { if (m.kind !== 'base' || c3dSwingOf(ch, m).amt > 0) return; const o = m.mesh, U = o.userData.c3d, P = o.geometry.attributes.position;
+    const nm = o.skeleton.bones.map(b => rtCanon(b.name));
+    for (let i = 0; i < P.count; i++) { const k = nm[c3dTopBone(U, i)]; (flesh[k] = flesh[k] || []).push(new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix)); } });
+  if (flesh.Head) ch.swHeadTop = Math.max(...flesh.Head.map(p => p.y));
+  C3D_SW_COLS.forEach(([n, e]) => { const b = ch.bones[n], pts = flesh[n]; if (!b || !W.get(b) || !pts || pts.length < 8) return;
+    let a = new THREE.Vector3().setFromMatrixPosition(W.get(b)), c = e && ch.bones[e] && W.get(ch.bones[e]) ? new THREE.Vector3().setFromMatrixPosition(W.get(ch.bones[e])) : null;
+    if (!c) { a = pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length); c = a.clone(); }
+    const ds = pts.map(p => c3dSegDist(p, a, c)).sort((x, y) => x - y), r = ds[ds.length >> 1] * .9;
+    const inv = W.get(b).clone().invert(), sc = c3dMatScale(W.get(b));
+    ch.swCols.push({b, n, a, c, r, al: a.clone().applyMatrix4(inv), cl: c.clone().applyMatrix4(inv), rl: r / sc}); }); }
+function c3dSegDist(p, a, c, out) { const ab = c.clone().sub(a), l2 = ab.lengthSq(); let t = l2 > 1e-12 ? p.clone().sub(a).dot(ab) / l2 : 0; t = Math.max(0, Math.min(1, t));
+  const q = a.clone().addScaledVector(ab, t); if (out) out.copy(q); return p.distanceTo(q); }
+/* chains for one mesh (after its bake): place / make the bones, re-weight, set their bind */
+function c3dSwingBake(ch, m, W) {
+  const o = m.mesh, U = o.userData.c3d, g = o.geometry, P = g.attributes.position, n = P.count, S = c3dSwingOf(ch, m);
+  if (!(S.amt > 0) && !U.swb) return;
+  const sk = o.skeleton, sw = g.attributes.skinWeight;
+  const orig = () => { const a = g.attributes.skinIndex, b = g.attributes.skinWeight; a.array.set(U.src.si); b.array.set(U.src.sw); a.needsUpdate = b.needsUpdate = true; };
+  // the anchor: the trunk bone most of the mesh follows
+  const names = sk.bones.map((b, j) => j < U.n0 ? rtCanon(b.name) : ''), cnt = {}, top = new Int32Array(n);
+  for (let i = 0; i < n; i++) { top[i] = c3dTopBone(U, i); const nm = names[top[i]]; if (C3D_SW_TRUNK.indexOf(nm) >= 0) cnt[top[i]] = (cnt[top[i]] || 0) + 1; }
+  let aj = -1; for (const j in cnt) if (aj < 0 || cnt[j] > cnt[aj]) aj = +j;
+  const A = aj >= 0 ? sk.bones[aj] : null, WA = A && W.get(A);
+  const off = () => { if (U.swb) { orig(); U.swb.chains.forEach(c => { c.bones[0].userData.c3dSwing = null; }); U.swb.live = 0; } };
+  if (!(S.amt > 0) || !WA) { off(); return; }
+  // the hang line: the bone's pivot (trunk), half way up the head (Head)
+  const pv = new THREE.Vector3().setFromMatrixPosition(WA), MP = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix); MP[i * 3] = v.x; MP[i * 3 + 1] = v.y; MP[i * 3 + 2] = v.z; }
+  let y0 = pv.y; if (names[aj] === 'Head') { const ht = ch.swHeadTop != null ? ch.swHeadTop : pv.y + .25; y0 = pv.y + .5 * Math.max(.05, ht - pv.y); }
+  const cand = []; let ymin = Infinity; for (let i = 0; i < n; i++) if (top[i] === aj && MP[i * 3 + 1] < y0) { cand.push(i); ymin = Math.min(ymin, MP[i * 3 + 1]); }
+  if (cand.length < 6 || y0 - ymin < .03) { off(); return; }
+  const C = C3D_SW_SECTORS, N = C3D_SW_SEGS, step = Math.PI * 2 / C, ang = i => Math.atan2(MP[i * 3] - pv.x, MP[i * 3 + 2] - pv.z);
+  const dA = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); };
+  const owned = c => cand.filter(i => dA(ang(i), c * step) < step / 2);
+  const live = c => { const own = owned(c); return own.length >= 4 && y0 - Math.min(...own.map(i => MP[i * 3 + 1])) >= .02; };
+  if (!U.swb) { let any = false; for (let c = 0; c < C && !any; c++) any = live(c); if (!any) { off(); return; } }   // nothing hangs: no bones made
+  // the bones (made once per mesh, placed again each bake)
+  if (!U.swb) { const tag = String(m.kind === 'part' ? m.slot : m.name).replace(/\W+/g, ''), chains = [];
+    for (let c = 0; c < C; c++) { const bones = []; let par = A;
+      for (let k = 0; k < N; k++) { const b = new THREE.Bone(); b.name = 'Swing_' + tag + '_' + c + '_' + k; par.add(b); bones.push(b); par = b; }
+      chains.push({bones, tail: new THREE.Vector3()}); }
+    const all = sk.bones.slice(0, U.n0).concat(...chains.map(c => c.bones)), inv = sk.boneInverses.slice(0, U.n0).concat(...chains.map(c => c.bones.map(() => new THREE.Matrix4())));
+    const nsk = new THREE.Skeleton(all, inv); o.bind(nsk, o.bindMatrix); U.ink.bind(nsk, o.bindMatrix); if (sk.dispose) sk.dispose();
+    if (!(g.attributes.skinIndex.array instanceof Uint16Array)) g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(g.attributes.skinIndex.array), 4));
+    U.swb = {A, chains}; }
+  const swb = U.swb, base = U.n0, WAi = WA.clone().invert(), sc = c3dMatScale(WA), ramp = Math.max(.02, .35 * (y0 - ymin));
+  // each slice: its own lowest point, joints through its middle
+  swb.live = 0;
+  swb.chains.forEach((ch2, c) => { const ca = c * step, own = owned(c);
+    ch2.on = live(c); ch2.ymin = ch2.on ? Math.min(...own.map(i => MP[i * 3 + 1])) : y0;
+    const J = []; let last = null;
+    for (let k = 0; k <= N; k++) { const yk = y0 - k / N * (y0 - ch2.ymin), band = Math.max(.01, (y0 - ch2.ymin) / N * .6); let sx = 0, sz = 0, w = 0;
+      own.forEach(i => { const dy = Math.abs(MP[i * 3 + 1] - yk); if (dy < band) { const q = 1 - dy / band; sx += MP[i * 3] * q; sz += MP[i * 3 + 2] * q; w += q; } });
+      const p = w > 0 ? new THREE.Vector3(sx / w, yk, sz / w) : last ? new THREE.Vector3(last.x, yk, last.z) : new THREE.Vector3(pv.x + Math.sin(ca) * .05, yk, pv.z + Math.cos(ca) * .05);
+      J.push(p); last = p; }
+    ch2.J = J;
+    // bones in the anchor's frame (no turn of their own at rest): first at joint 0, each next at the next joint
+    const L = J.map(p => p.clone().applyMatrix4(WAi));
+    ch2.bones.forEach((b, k) => { b.quaternion.set(0, 0, 0, 1); b.scale.set(1, 1, 1); b.position.copy(k ? L[k].clone().sub(L[k - 1]) : L[0]);
+      const Wb = WA.clone().multiply(new THREE.Matrix4().makeTranslation(L[k].x, L[k].y, L[k].z)); o.skeleton.boneInverses[base + c * N + k].copy(Wb).invert(); });
+    ch2.tail.copy(L[N]).sub(L[N - 1]);
+    // physics settings on the first bone (cloned with the body)
+    if (!ch2.on) { ch2.bones[0].userData.c3dSwing = null; return; }
+    swb.live++;
+    const cols = (ch.swCols || []).map(cl => { let dmin = Infinity; for (let k = 1; k <= N; k++) dmin = Math.min(dmin, c3dSegDist(J[k], cl.a, cl.c));
+      const r = Math.min(cl.r, dmin * .95); return r > cl.r * .3 ? [cl.n, cl.al.x, cl.al.y, cl.al.z, cl.cl.x, cl.cl.y, cl.cl.z, r / c3dMatScale(W.get(cl.b))] : null; }).filter(Boolean);
+    const st = S.stiff;
+    ch2.bones[0].userData.c3dSwing = {names: ch2.bones.map(b => b.name), tail: ch2.tail.toArray(), k: .015 + .3 * st * st, drag: .08 + .14 * st, mpu: 1 / sc, cols}; });
+  // weights: the slice's chain (two nearest slices blended), along the chain by height, mixed in by s
+  const SI = g.attributes.skinIndex.array, SW = sw.array; orig();
+  const tmp = [];
+  cand.forEach(i => { const y = MP[i * 3 + 1], s = S.amt * c3dSmooth(0, ramp, y0 - y); if (s <= 0) return;
+    const a = ang(i), ws = new Map();
+    for (let c = 0; c < C; c++) { const ch2 = swb.chains[c]; if (!ch2.on) continue; const wa = 1 - dA(a, c * step) / step; if (wa <= 0) continue;
+      const u = Math.max(0, Math.min(1, (y0 - y) / (y0 - ch2.ymin))) * N;
+      for (let k = 0; k < N; k++) { const wk = Math.max(0, 1 - Math.abs(Math.max(.5, Math.min(N - .5, u)) - (k + .5))); if (wk > 0) ws.set(base + c * N + k, (ws.get(base + c * N + k) || 0) + wa * wk); } }
+    let tot = 0; ws.forEach(x => { tot += x; }); if (tot <= 0) return;
+    tmp.length = 0; for (let k = 0; k < 4; k++) if (SW[i * 4 + k] > 0) tmp.push([SI[i * 4 + k], SW[i * 4 + k] * (1 - s)]);
+    ws.forEach((x, j) => tmp.push([j, x / tot * s]));
+    tmp.sort((p, q) => q[1] - p[1]); let sum = 0; for (let k = 0; k < 4 && k < tmp.length; k++) sum += tmp[k][1];
+    for (let k = 0; k < 4; k++) { const t = tmp[k]; SI[i * 4 + k] = t ? t[0] : 0; SW[i * 4 + k] = t ? t[1] / sum : 0; } });
+  g.attributes.skinIndex.needsUpdate = true; sw.needsUpdate = true; }
+const c3dSmooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/* take a mesh's chains off the skeleton (part taken off) */
+function c3dSwingDrop(o) { const U = o.userData.c3d; if (!U || !U.swb) return; U.swb.chains.forEach(c => { const b = c.bones[0]; b.parent && b.parent.remove(b); }); U.swb = null; }
+function c3dSwingRest(root) { root.traverse(o => { if (o.isBone && /^Swing_/.test(o.name)) o.quaternion.set(0, 0, 0, 1); }); }
+
+/* ---- runtime (studio + game): st = c3dSwingSetup(model) after each build / bake; c3dSwingTick(st, dt) every frame
+   after the clip has posed the body. on = false puts every chain back at rest. ---- */
+function c3dSwingSetup(root) { const by = {}, out = {chains: [], acc: 0, root}; root.traverse(o => { if (o.name) by[o.name] = o; });
+  root.traverse(o => { const d = o.isBone && o.userData.c3dSwing; if (!d) return; const bones = d.names.map(n => by[n]);
+    if (bones.some(b => !b)) return;
+    out.chains.push({bones, d, tail: new THREE.Vector3().fromArray(d.tail), cols: d.cols.map(c => ({b: by[c[0]], a: new THREE.Vector3(c[1], c[2], c[3]), c: new THREE.Vector3(c[4], c[5], c[6]), r: c[7]})).filter(c => c.b),
+      pc: [], pp: [], head: null}); });
+  out.key = out.chains.map(c => c.bones[0].uuid + c.d.k).join(); return out; }
+c3dSwingSetup.n = 0;
+const C3D_SW_DT = 1 / 60, C3D_SW_MAX_DEG = 75;
+function c3dSwingTick(st, dt, on) { if (!st || !st.chains.length) return;
+  if (on === false) { st.chains.forEach(c => { c.bones.forEach(b => b.quaternion.set(0, 0, 0, 1)); c.pc = []; c.pp = []; }); return; }
+  if (st.chains.some(c => !c.bones[0].parent)) st.chains = st.chains.filter(c => c.bones[0].parent);   // a part taken off since setup
+  st.acc = Math.min(st.acc + Math.max(0, dt), C3D_SW_DT * 4); let steps = 0;
+  st.root.updateMatrixWorld(true);
+  while (st.acc >= C3D_SW_DT) { st.acc -= C3D_SW_DT; steps++; st.chains.forEach(c => c3dSwingStep(c, C3D_SW_DT, st.kick)); st.kick = null; }
+  if (!steps) st.chains.forEach(c => c3dSwingPose(c)); }
+const C3D_SWT = {h: new THREE.Vector3(), r: new THREE.Vector3(), n: new THREE.Vector3(), q: new THREE.Vector3(), t: new THREE.Vector3(), a: new THREE.Vector3(), c: new THREE.Vector3(),
+  m: new THREE.Matrix4(), m2: new THREE.Matrix4(), pq: new THREE.Quaternion(), qw: new THREE.Quaternion(), f: new THREE.Vector3(), to: new THREE.Vector3(), s: new THREE.Vector3()};
+function c3dSwingStep(c, dt, kick) { const T = C3D_SWT, N = c.bones.length, d = c.d;
+  const par0 = c.bones[0].parent, wpu = c3dMatScale(par0.matrixWorld) / (d.mpu || 1);   // world units per metre
+  T.h.copy(c.bones[0].position).applyMatrix4(par0.matrixWorld);
+  if (c.head && c.head.distanceTo(T.h) > wpu * .8) { c.pc = []; c.pp = []; }   // teleport / blink: start again at rest
+  c.head = (c.head || new THREE.Vector3()).copy(T.h);
+  for (let k = 0; k < N; k++) { const b = c.bones[k], par = b.parent;
+    b.quaternion.set(0, 0, 0, 1); b.updateMatrix(); b.matrixWorld.multiplyMatrices(par.matrixWorld, b.matrix);
+    const tl = k < N - 1 ? c.bones[k + 1].position : c.tail;
+    T.h.setFromMatrixPosition(b.matrixWorld); T.r.copy(tl).applyMatrix4(b.matrixWorld);   // head + rest tail (world)
+    const len = T.r.distanceTo(T.h); if (len < 1e-6) continue;
+    if (!c.pc[k]) { c.pc[k] = T.r.clone(); c.pp[k] = T.r.clone(); }
+    const pc = c.pc[k], pp = c.pp[k];
+    T.n.copy(pc).sub(pp); const vmax = len * .5; if (T.n.length() > vmax) T.n.setLength(vmax);
+    T.n.multiplyScalar(1 - d.drag).add(pc).addScaledVector(T.q.copy(T.r).sub(pc), d.k);
+    T.n.y -= 9.8 * wpu * dt * dt * .5;
+    if (kick) T.n.addScaledVector(kick, wpu * dt);
+    T.n.sub(T.h).setLength(len).add(T.h);
+    // never more than C3D_SW_MAX_DEG off its rest line (a fighter turning round in one frame would flip it)
+    T.f.copy(T.r).sub(T.h).normalize(); T.to.copy(T.n).sub(T.h).normalize(); T.qw.setFromUnitVectors(T.f, T.to);
+    const ang = 2 * Math.acos(Math.min(1, Math.abs(T.qw.w))), lim = C3D_SW_MAX_DEG * Math.PI / 180;
+    if (ang > lim) { T.qw.slerp(T.pq.identity(), 1 - lim / ang); T.n.copy(T.f).applyQuaternion(T.qw).multiplyScalar(len).add(T.h); }
+    c.cols.forEach(cl => { T.a.copy(cl.a).applyMatrix4(cl.b.matrixWorld); T.c.copy(cl.c).applyMatrix4(cl.b.matrixWorld);
+      const r = cl.r * c3dMatScale(cl.b.matrixWorld), dd = c3dSegDist(T.n, T.a, T.c, T.f);
+      if (dd < r) { if (dd > 1e-9) T.n.sub(T.f).setLength(r).add(T.f); T.n.sub(T.h).setLength(len).add(T.h); } });
+    pp.copy(pc); pc.copy(T.n);
+    c3dSwingAim(b, T.r, T.n); } }
+/* turn a swing bone (at rest: no turn of its own) so its rest tail points at p */
+function c3dSwingAim(b, rest, p) { const T = C3D_SWT; T.h.setFromMatrixPosition(b.matrixWorld);
+  T.f.copy(rest).sub(T.h).normalize(); T.to.copy(p).sub(T.h).normalize(); if (T.f.lengthSq() < .5 || T.to.lengthSq() < .5) return;
+  T.qw.setFromUnitVectors(T.f, T.to); const ang = 2 * Math.acos(Math.min(1, Math.abs(T.qw.w))), lim = C3D_SW_MAX_DEG * Math.PI / 180;
+  if (ang > lim) T.qw.slerp(T.pq.identity(), 1 - lim / ang);   // never past the limit, whatever pushed it
+  b.parent.matrixWorld.decompose(T.a, T.pq, T.s);
+  b.quaternion.copy(T.pq).invert().multiply(T.qw).multiply(T.pq); b.updateMatrix(); b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix); }
+/* between physics steps: hold the last result on the freshly posed body */
+function c3dSwingPose(c) { const T = C3D_SWT, N = c.bones.length;
+  for (let k = 0; k < N; k++) { const b = c.bones[k]; if (!c.pc[k]) return; b.quaternion.set(0, 0, 0, 1); b.updateMatrix(); b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix);
+    const tl = k < N - 1 ? c.bones[k + 1].position : c.tail; T.r.copy(tl).applyMatrix4(b.matrixWorld);
+    T.h.setFromMatrixPosition(b.matrixWorld); T.n.copy(c.pc[k]).sub(T.h).setLength(T.r.distanceTo(T.h)).add(T.h); c3dSwingAim(b, T.r, T.n); } }
+/* a push (world units per second) for the studio's Shake test */
+function c3dSwingKick(st, v) { if (st) st.kick = v.clone(); }
+
 /* ---- measurements (m, at the character's height): what the Claude export reports ---- */
 function c3dMeasure(ch) {
   c3dRestPose(ch); ch.root.updateMatrixWorld(true);
@@ -629,7 +814,9 @@ function c3dRigCheck(ch) { let n = 0; ch.model.traverse(o => { if (o.isBone) n++
   const missing = C3D_SPEC_BODY.filter(k => !ch.bones[k]);
   return {bones: n, spec_found: C3D_SPEC_BODY.length - missing.length, spec_total: C3D_SPEC_BODY.length, missing,
     weapon_bones: ['Weapon_R', 'WeaponTip_R', 'Weapon_L', 'WeaponTip_L'].filter(k => ch.bones[k]), meshes: ch.meshes.length,
-    skinned_to_base: ch.meshes.every(m => m.mesh.skeleton.bones.every(b => ch.rest.has(b))),
+    skinned_to_base: ch.meshes.every(m => m.mesh.skeleton.bones.every(b => ch.rest.has(b) || /^Swing_/.test(b.name))),
+    swing: ch.meshes.filter(m => m.mesh.userData.c3d.swb && m.mesh.userData.c3d.swb.live).map(m => ({mesh: m.name, anchor: rtCanon(m.mesh.userData.c3d.swb.A.name), chains: m.mesh.userData.c3d.swb.live, bones_per_chain: C3D_SW_SEGS})),
+    swing_bones: (() => { let k = 0; ch.model.traverse(o => { if (o.isBone && /^Swing_/.test(o.name)) k++; }); return k; })(),
     face_shape_keys: ch.meshes.some(m => m.mesh.userData.c3d.expr0 != null) ? C3D_EXPR.slice() : [], face_meshes: ch.meshes.filter(m => m.mesh.userData.c3d.expr0 != null).map(m => m.name)};}
 
 /* ================================================================== Claude export ============================= */
@@ -659,6 +846,9 @@ function c3dClaudeMarkdown(ch, extra) {
   if (fz.length) { L.push('| Group | Setting | Value |', '|---|---|---|'); fz.forEach(f => L.push('| ' + f.g + ' | ' + f.l + ' | ' + (+d.face[f.k]).toFixed(2) + ' |')); }
   else L.push('All face sliders at 0 (as modelled).');
   L.push('', 'Expression shape keys (glTF morph targets, RIG_SPEC names) on ' + (rig.face_meshes.join(', ') || 'no mesh') + ': ' + (rig.face_shape_keys.join(', ') || 'none') + '. In the game the face is live: it blinks on its own and takes the mood of the clip playing (attacks angry, ultimate shout, hits wince, KO eyes shut).');
+  L.push('', '## Swing (hair and cloth)', '', 'Swing bones are ADDED to the skeleton (named `Swing_<part>_<chain>_<n>`, children of the trunk bone the part follows); the RIG_SPEC bones and clips are untouched. A spring per bone makes the hanging bits lag, bounce and settle, kept out of the head, chest, hips and legs. ' + (d.swing_on ? 'Swing is on.' : 'Swing is OFF for this character (the chains stay at rest).'), '');
+  if (rig.swing.length) { L.push('| Mesh | Follows | Chains | Bones per chain |', '|---|---|---|---|'); rig.swing.forEach(w => L.push('| ' + w.mesh + ' | ' + w.anchor + ' | ' + w.chains + ' | ' + w.bones_per_chain + ' |')); }
+  else L.push('Nothing on this character hangs far enough to swing.');
   L.push('', '## Measurements (rest pose, metres)', '', '| Measure | Value |', '|---|---|');
   ['height', 'hip_height', 'shoulder_width', 'torso', 'neck', 'upper_arm_L', 'forearm_L', 'upper_arm_R', 'forearm_R', 'thigh_L', 'shin_L', 'thigh_R', 'shin_R'].forEach(k => L.push('| ' + k + ' | ' + mz[k] + ' |'));
   L.push('', '## Parts', '', '| Slot | File | Tint | Fit | Offset (m) | Turn (deg) | Scale | Source |', '|---|---|---|---|---|---|---|---|');
@@ -671,6 +861,7 @@ function c3dClaudeMarkdown(ch, extra) {
     '- Weapon bones: ' + (rig.weapon_bones.join(', ') || 'none') + '. Every part is skinned to the base skeleton: ' + (rig.skinned_to_base ? 'yes' : 'NO') + '.',
     '- Body sliders are baked into the meshes and the rest skeleton (bone lengths only, no bone scale), so animation drives the body exactly like the unedited base.',
     '- Face sliders are baked into the rest mesh of every head-skinned mesh (no bone added or moved). RIG_SPEC face bones (Jaw, LeftEye, RightEye) are not added; the face uses shape keys only.',
+    '- Swing bones: ' + rig.swing_bones + ' (added after the bake, see Swing). Every RIG_SPEC bone keeps its rest pose; the swing bones are never keyed by a clip.',
     '- Bones carry their RIG_SPEC names in the built character (the base file\'s own names are kept in each bone\'s userData.srcName).',
     '- In the game: a fighter whose folder holds `<folder>.char3d.json` wears this body (built by v3/js/char3d.js at load, clips retargeted onto it).', '');
   L.push('## Credits', '', '- Base: ' + src(B.src));

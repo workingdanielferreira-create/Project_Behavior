@@ -31,3 +31,12 @@ _r / Right) and retarget the rest pose the way `v3/tools/blender/paragon_moves.p
 Changes (by `v3/tools/blender/yw_import.py`, from the pack's .blend): metres, modifiers applied, materials rebuilt
 from the pack's own textures, twist / helper bones merged into their parents, bones renamed to RIG_SPEC (Mixamo)
 names (incl. LeftEye / RightEye, and its sword mount as Weapon_R / WeaponTip_R), the pack's 3 demo clips left out.
+
+## anime_parts/ (added 2026-12-14, swing-bone test parts)
+
+| File | Source | Licence |
+|---|---|---|
+| Hair_Ponytail.glb, Hair_TwinTails.glb | tails generated for Project Behavior by `v3/tools/blender/anime_parts.py`; the hair cap and its texture are Quaternius UBC `Hair_SimpleParted.glb` (see quaternius_ubc above) | **CC0 1.0** (own work + CC0 cap) |
+| Anime_Skirt_Pleated.glb, Anime_Skirt_CoatTails.glb | generated for Project Behavior by `v3/tools/blender/anime_parts.py` (fitted to the UBC female body, skinned to `pelvis`) | **CC0 1.0** (own work) |
+
+Built on the UBC skeleton, so every UBC base wears them. They carry no swing bones: Character Studio 3D makes those.

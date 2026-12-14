@@ -1921,3 +1921,6 @@ Not checked: Windows, how the slow-mo feels in hand.
   locks for Randomise, A/B compare, shared palette, mirror a part, more CC0 packs).
 - QoL 1 of 8 (Daniel: "do each of them, one at a time"): face sliders + RIG_SPEC expression shape keys + live face
   (blinks, clip mood) in the studio and the game (README "Character Studio 3D", Face). Next: 2 accessories on any bone.
+- Anime templates (Daniel 2026-12-14, before QoL 2): body + proportions done; swing bones for hair / cloth done
+  (README "Character Studio 3D", Swing bones; new parts in characters/bases/anime_parts/). Female anime base search
+  dropped by Daniel. Next: anime shading, then QoL 2 accessories on any bone.

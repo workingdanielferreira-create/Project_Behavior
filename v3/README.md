@@ -2257,6 +2257,25 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   narrow waist). New base **Anime male (YW)** = Girush's CC0 anime-proportioned body (`characters/bases/girush_yw/`,
   made by `v3/tools/blender/yw_import.py`: helper bones merged, RIG_SPEC names, LeftEye / RightEye, Weapon_R from its
   sword mount); it wears only parts from its own folder (the Quaternius outfits are made for the UBC skeleton).
+- **Swing bones: hair + cloth** (Daniel 2026-12-14, anime templates step 2; `char3d.js` "swing"). Hanging hair and
+  cloth swing in the studio and the game. Chains of bones are ADDED to the skeleton after each bake (`c3dSwingBake`,
+  named `Swing_<part>_<chain>_<n>`, children of the trunk bone the part follows: Head, Neck, Spine*, Hips); no RIG_SPEC
+  bone is moved, renamed or re-posed, and no clip keys them, so every clip drives the body exactly as before (rest
+  shape checked identical to 1e-7 m). The mesh's hanging vertices (below the hang line: half way up the head, or the
+  trunk bone's pivot) are cut into 8 slices round that bone; each slice that hangs gets a chain of 3 bones through its
+  middle, and those vertices mix the chain's weights in by the part's **Swing** amount (ramping in from the hang line;
+  the mesh's own weights are kept in `userData.c3d.src.si / sw` and still drive the bake). Runtime (`c3dSwingSetup` /
+  `c3dSwingTick`, studio frame loop + `glbody.js` `glbAnim` after the mixer; frozen in hit-stop): a verlet spring per
+  bone (60 Hz steps) with gravity, kept out of capsules round the head, neck, chest, hips and legs (`c3dSwingCols`,
+  from the base's own flesh; each chain's radii shrink to its rest clearance so nothing pops at rest), never more than
+  75 degrees off its rest line, reset after a teleport. Settings ride on each chain's first bone (`userData.c3dSwing`),
+  so the game's clone carries them. Design: part `swing` (0..1, hair and skirt default 1, others 0) + `stiff` (0..1),
+  base mesh `swing` / `stiff` (meshes named hair / skirt / cape / tail default 1), `swing_on` (Parts tab "Hair and
+  cloth swing", studio + game). Shake button / K = a sideways jolt to test it. Rig check + Claude export list the
+  chains. New slot **Skirt / tails** and four original CC0 parts in `characters/bases/anime_parts/` (made by
+  `v3/tools/blender/anime_parts.py` on the UBC skeleton): Hair_Ponytail, Hair_TwinTails (UBC SimpleParted cap +
+  generated tails), Anime_Skirt_Pleated, Anime_Skirt_CoatTails. Short hair grows chains only where it hangs below the
+  hang line (the caps' back edges); a part that hangs nowhere gets no bones.
 - **Face** (QoL 1, Daniel 2026-12-13; tab Face, key 3; `C3D_FACE`, design `face` {key: -1..1, 0 = as modelled}): 24
   sliders in 7 groups (head shape, eyes, brows, nose, mouth, jaw & chin, cheeks & ears) + face presets
   (`C3D_FACE_PRESETS`). The UBC heads have no face bones or shape keys, so the face is BAKED like the body: each slider is
@@ -2280,7 +2299,7 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   default): base body triangles whose strongest bone a worn part covers are not drawn (`C3D_COVER`).
 - **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
   body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
-  draft kept in the browser between sessions, keys 1-6 = tabs, Space = play / pause, B = bones, F = face close-up, O / Outline button = show / hide the
+  draft kept in the browser between sessions, keys 1-6 = tabs, Space = play / pause, B = bones, F = face close-up, K / Shake = swing test, O / Outline button = show / hide the
   line art (ink shells round body, parts, weapons; view only, remembered in the browser, the game is unchanged).
 - **In the game (Daniel 2026-12-13: "per fighter").** A fighter whose folder holds `<folder>.char3d.json` (save the
   studio character under the fighter's name: the name box lists the fighters, the HUD says when the name is one)
@@ -2295,7 +2314,9 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   use the same lights and linear colours, so the studio shows the game's look.
 - **Not done yet:** Rig Forge 3D and FX Studio 3D still preview fighters on the placeholder body; a mirror match's
   enemy copy keeps the same colours (the kit's alternate colour does not tint a studio body); no Jaw / LeftEye / RightEye
-  bones (the face is shape keys only). QoL list being built in order (Daniel 2026-12-13): 1 face (done), 2 accessories
+  bones (the face is shape keys only). Swing chains collide by their joints only (a fast leg can still pass between two
+  skirt chains), and arms are not colliders. Anime template order (Daniel 2026-12-14): body (done), swing bones (done),
+  anime shading next. QoL list being built in order (Daniel 2026-12-13): 1 face (done), 2 accessories
   on any bone, 3 presets + favourites, 4 slot lock for Randomise, 5 A/B compare, 6 shared palette, 7 mirror part,
   8 more CC0 outfits / hair.
 
