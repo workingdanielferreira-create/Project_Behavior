@@ -2276,6 +2276,14 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   `v3/tools/blender/anime_parts.py` on the UBC skeleton): Hair_Ponytail, Hair_TwinTails (UBC SimpleParted cap +
   generated tails), Anime_Skirt_Pleated, Anime_Skirt_CoatTails. Short hair grows chains only where it hangs below the
   hang line (the caps' back edges); a part that hangs nowhere gets no bones.
+- **Accessories on any bone** (QoL 2, Daniel 2026-12-14; Parts tab, bottom; design `acc`, up to 16): small rigid
+  pieces pinned to a bone: shapes (`C3D_ACC_SHAPES`: ball, box, ring, halo, curved horn, spike, cylinder, plate,
+  pointed ear tip, wing) or any Rig Forge 3D weapon model (`w:<id>`, e.g. a katana on the back). Each is a plain mesh
+  group under the bone (`c3dAccs`, rebuilt each bake from the rest pose), never skinned, so the rig and clips are
+  untouched; the game's body clone carries them (weapon models are loaded before the first bake, `c3dAccLoad`).
+  Offset / turn are in the CHARACTER's rest frame from the bone's joint (up is always up, whatever way the bone
+  points), size, colour, bone dropdown (RIG_SPEC body bones first), ✕, Mirror copy (other side's bone, x flipped).
+  Anime shading and the outline apply to them. The Claude export lists them.
 - **Look: anime shading** (Daniel 2026-12-14, anime templates step 3; tab Look, key 6; design `shade`,
   `C3D_SHADE_PRESETS` Game toon / Anime soft / sharp / warm / night). `style: 'game'` = the game's 3-step toon (files
   saved before this keep it); new characters start on Anime sharp. Anime = materials only (no mesh, bone or light
@@ -2327,7 +2335,7 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   bones (the face is shape keys only). Swing chains collide by their joints only (a fast leg can still pass between two
   skirt chains), and arms are not colliders. Anime template order (Daniel 2026-12-14): body, swing bones, anime shading: all
   done. Anime shading reads only the first directional light (the game's sun); weapons keep the game toon look. QoL list being built in order (Daniel 2026-12-13): 1 face (done), 2 accessories
-  on any bone, 3 presets + favourites, 4 slot lock for Randomise, 5 A/B compare, 6 shared palette, 7 mirror part,
+  on any bone (done), 3 presets + favourites, 4 slot lock for Randomise, 5 A/B compare, 6 shared palette, 7 mirror part,
   8 more CC0 outfits / hair.
 
 ## Planet themes from the environment kits (Doodo 2026-12-13)

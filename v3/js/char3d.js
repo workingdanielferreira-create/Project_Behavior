@@ -119,7 +119,7 @@ function c3dDefault() {
   const body = {}; c3dBodyKeys().forEach(k => { body[k] = 1; });
   return {format: C3D_FORMAT, version: C3D_VERSION, name: 'new_character', base: 'ubc_male', skin: 'light', skin_tint: '#ffffff',
     height: 1.8, body, face: c3dFaceDefault(), hide_skin: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
-    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), notes: ''};}
+    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, acc: [], swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), notes: ''};}
 /* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
 function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[c3dPartInfo(file).slot] || 0, stiff: .5}; }
 function c3dGripDef() { return {pos: [0, 0, 0], rot: [0, 0, 0]}; }
@@ -132,7 +132,7 @@ function c3dMerge(j) {
   const out = {format: C3D_FORMAT, version: C3D_VERSION, name: String(o.name || D.name).replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_') || D.name,
     base: typeof o.base === 'string' && o.base ? o.base : D.base, skin: typeof o.skin === 'string' ? o.skin : D.skin,
     skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, face: {}, hide_skin: o.hide_skin !== false, base_meshes: {}, parts: {},
-    weapons: {R: false, L: false}, grip: {}, swing_on: o.swing_on !== false, shade: c3dShadeMerge(o.shade), notes: typeof o.notes === 'string' ? o.notes : ''};
+    weapons: {R: false, L: false}, grip: {}, acc: c3dAccMerge(o.acc), swing_on: o.swing_on !== false, shade: c3dShadeMerge(o.shade), notes: typeof o.notes === 'string' ? o.notes : ''};
   /* the files the base + skin come from, written into the file too, so a reader (build_kits.py packs them for the
      game) needs no copy of the catalogue */
   const B = c3dBase(out.base); out.base_file = B ? B.file : String(o.base_file || out.base);
@@ -244,6 +244,7 @@ async function c3dBuild(design, load, grad) {
   c3dWeaponBones(ch);
   await c3dSetSkin(ch, d.skin);
   for (const slot in d.parts) { try { await c3dSetPart(ch, slot, d.parts[slot]); } catch (e) { problems.push(slot + ': ' + e.message); } }
+  await c3dAccLoad(d);
   c3dApply(ch);
   return ch;}
 /* the base's body mesh = the one with the most vertices */
@@ -335,6 +336,7 @@ function c3dApply(ch) {
       hips.position.add(new THREE.Vector3(0, dy, 0).applyMatrix3(m)); } }
   if (hips) ch.hipRest = hips.position.clone();
   c3dPlaceWeaponBones(ch); const ri = rootInv();
+  c3dAccs(ch);   // accessories ride their bones (placed from the rest pose)
   // new rest world (model space) per bone
   const W = new Map(); ch.rest.forEach((r, b) => { W.set(b, ri.clone().multiply(b.matrixWorld)); });
   // 3. reshape + re-bind every mesh
@@ -870,7 +872,64 @@ function c3dShade(ch) { const sh = ch.design.shade, anime = sh.style === 'anime'
     const hair = (m.kind === 'part' && m.slot === 'hair') || (m.kind === 'base' && /hair/i.test(m.name));
     mat.userData.c3dShade = {rim: sh.rim, rim_col: sh.rim_col, spec: hair ? sh.spec : 0, face: sh.face};
     mat.gradientMap = ramp; c3dShadeHook(mat); });
-  if (ch.wmats) ch.wmats.ink.color.copy(ink); }
+  if (ch.wmats) ch.wmats.ink.color.copy(ink);
+  if (ch.accInk) { ch.accInk.color.copy(ink); ch.accInk.userData.iw.value = iw; } }
+
+/* ================================================================== accessories ================================ */
+/* Accessories on any bone (QoL 2, Daniel 2026-12-14): small rigid pieces pinned to a bone (earrings, horns, a halo, a
+   pouch on the hip, a sword on the back ...). Each is a plain mesh under the bone, never skinned, so the rig and
+   every clip are untouched: the piece simply rides the bone. Design `acc` = [{kind, bone, pos [m], rot [deg], scale,
+   tint}]; pos / rot are in the CHARACTER's frame at rest (x = its left, y = up, z = front; rot 0 = upright), measured
+   from the bone's joint, so "up" always means up whatever way the bone points. kind = a shape below or 'w:<weapon id>'
+   (any Rig Forge 3D weapon model). */
+const C3D_ACC_MAX = 16;
+const C3D_ACC_SHAPES = {
+  ball: ['Ball', () => new THREE.SphereGeometry(.04, 16, 12)],
+  box: ['Box', () => new THREE.BoxGeometry(.07, .07, .07)],
+  ring: ['Ring (earring, bangle)', () => new THREE.TorusGeometry(.035, .007, 8, 28)],
+  halo: ['Halo', () => new THREE.TorusGeometry(.13, .008, 8, 48).rotateX(Math.PI / 2)],
+  horn: ['Horn (curved)', () => { const g = new THREE.ConeGeometry(.025, .14, 12, 8); g.translate(0, .07, 0); const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) - 2.2 * y * y); } g.computeVertexNormals(); return g; }],
+  spike: ['Spike', () => new THREE.ConeGeometry(.015, .12, 8).translate(0, .06, 0)],
+  cylinder: ['Cylinder (pouch, scroll)', () => new THREE.CylinderGeometry(.03, .03, .09, 14)],
+  plate: ['Plate (badge, armour plate)', () => new THREE.BoxGeometry(.1, .1, .012)],
+  ear: ['Pointed ear tip', () => { const g = new THREE.ConeGeometry(.02, .08, 8); g.scale(1, 1, .4); g.rotateZ(-1.1); return g; }],
+  wing: ['Wing (flat blade)', () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(.12, .05, .25, .18); s.quadraticCurveTo(.15, .02, .22, -.04);
+    s.quadraticCurveTo(.1, -.02, 0, 0); return new THREE.ExtrudeGeometry(s, {depth: .01, bevelEnabled: false}); }]};
+function c3dAccDef(kind, bone) { return {kind: kind || 'ball', bone: bone || 'Head', pos: [0, .12, 0], rot: [0, 0, 0], scale: 1, tint: '#ffffff'}; }
+function c3dAccMerge(list) { return (Array.isArray(list) ? list : []).slice(0, C3D_ACC_MAX).filter(a => a && typeof a.kind === 'string' && (C3D_ACC_SHAPES[a.kind] || /^w:\w+/.test(a.kind)))
+  .map(a => ({kind: a.kind, bone: typeof a.bone === 'string' && a.bone ? a.bone : 'Head', pos: c3dVec(a.pos, 0, -1.5, 1.5), rot: c3dVec(a.rot, 0, -180, 180),
+    scale: c3dNum(a.scale, 1, .05, 8), tint: c3dCol(a.tint, '#ffffff')})); }
+function c3dAccName(kind) { if (C3D_ACC_SHAPES[kind]) return C3D_ACC_SHAPES[kind][0]; const id = kind.slice(2);
+  return (typeof pbwModel === 'function' ? pbwModel(id).name : id) + ' (weapon)'; }
+/* bones an accessory can sit on: the body's first (RIG_SPEC order), then the rest (no swing bones) */
+function c3dAccBones(ch) { const out = [], seen = new Set(); const put = b => { if (b && !seen.has(b.name) && !/^Swing_/.test(b.name)) { seen.add(b.name); out.push(b.name); } };
+  C3D_SPEC_BODY.concat(['Weapon_R', 'Weapon_L']).forEach(n => put(ch.bones[n])); ch.model.traverse(o => { if (o.isBone) put(o); }); return out; }
+/* (re)build the accessories on their bones; bones must be in their rest pose (c3dApply calls it) */
+function c3dAccs(ch) { const d = ch.design, model = ch.model;
+  model.traverse(o => { if (o.userData.c3dAcc) o.userData.c3dAccOld = true; });
+  const old = []; model.traverse(o => { if (o.userData.c3dAccOld) old.push(o); }); old.forEach(o => o.parent && o.parent.remove(o));
+  if (!d.acc.length) return;
+  if (!ch.accInk) { ch.accInk = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide}); const iw = {value: .006};
+    Object.defineProperty(ch.accInk.userData, 'iw', {value: iw, enumerable: false});
+    ch.accInk.onBeforeCompile = sh => { sh.uniforms.c3dInkW = iw; sh.vertexShader = 'uniform float c3dInkW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'transformed += normalize(objectNormal) * c3dInkW;\n#include <project_vertex>'); }; }
+  ch.accGeo = ch.accGeo || {};
+  model.updateMatrixWorld(true); const mi = model.matrixWorld.clone().invert(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), K = new THREE.Vector3();
+  const sh = d.shade, anime = sh.style === 'anime';
+  d.acc.forEach((a, i) => { const bone = ch.bones[a.bone] || model.getObjectByName(a.bone); if (!bone) return;   // a bone this base lacks: left off
+    mi.clone().multiply(bone.matrixWorld).decompose(P, Q, K); const k = K.x || 1, qi = Q.clone().invert();
+    const g = new THREE.Group(); g.name = 'acc_' + i + '_' + a.kind; g.userData.c3dAcc = true; g.userData.accIndex = i;
+    g.position.fromArray(a.pos).applyQuaternion(qi).divideScalar(k);
+    g.quaternion.copy(qi).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(a.rot[0] * Math.PI / 180, a.rot[1] * Math.PI / 180, a.rot[2] * Math.PI / 180)));
+    g.scale.setScalar(a.scale / k);
+    const mat = new THREE.MeshToonMaterial({color: new THREE.Color(a.tint), gradientMap: anime ? c3dRamp(sh) : ch.grad});
+    if (anime) { mat.userData.c3dShade = {rim: sh.rim, rim_col: sh.rim_col, spec: 0, face: 0}; c3dShadeHook(mat); }
+    if (C3D_ACC_SHAPES[a.kind]) { const geo = ch.accGeo[a.kind] || (ch.accGeo[a.kind] = C3D_ACC_SHAPES[a.kind][1]());
+      const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; const ink = new THREE.Mesh(geo, ch.accInk); ink.renderOrder = -1; ink.userData.c3dAccInk = true; g.add(m, ink); }
+    else if (typeof pbwMeshInto === 'function') pbwMeshInto(g, {mesh: a.kind.slice(2), size: 1, bulk: 1, tint: a.tint, tint_pct: a.tint === '#ffffff' ? 0 : 70}, {blade: {gradientMap: mat.gradientMap}, ink: ch.accInk});
+    bone.add(g); }); }
+/* weapon models used as accessories, loaded before the first bake (so the game's copy of the body has them) */
+async function c3dAccLoad(d) { if (typeof pbwMesh !== 'function') return; for (const a of d.acc || []) if (/^w:/.test(a.kind)) await new Promise(r => pbwMesh(a.kind.slice(2), r)); }
 
 /* ---- measurements (m, at the character's height): what the Claude export reports ---- */
 function c3dMeasure(ch) {
@@ -926,6 +985,9 @@ function c3dClaudeMarkdown(ch, extra) {
   if (rig.swing.length) { L.push('| Mesh | Follows | Chains | Bones per chain |', '|---|---|---|---|'); rig.swing.forEach(w => L.push('| ' + w.mesh + ' | ' + w.anchor + ' | ' + w.chains + ' | ' + w.bones_per_chain + ' |')); }
   else L.push('Nothing on this character hangs far enough to swing.');
   const sh = d.shade; L.push('', '## Look (shading)', '', sh.style === 'anime' ? 'Anime cel shading: shadow colour ' + sh.shadow + ', edge at ' + sh.split + ' (softness ' + sh.soft + '), rim light ' + sh.rim + ' ' + sh.rim_col + ', hair shine ' + sh.spec + ', bright face ' + sh.face + ', outline ' + sh.ink_w + 'x ' + sh.ink_col + '. Materials only: meshes, bones and lights are unchanged.' : 'The game\'s own 3-step toon shading.');
+  L.push('', '## Accessories', '', d.acc.length ? 'Rigid pieces pinned to a bone (plain meshes under the bone, never skinned: they ride the bone, the rig is unchanged). Offset / turn are in the character\'s rest frame (x left, y up, z front) from the bone\'s joint.' : 'None.');
+  if (d.acc.length) { L.push('', '| # | Piece | Bone | Offset (m) | Turn (deg) | Size | Colour |', '|---|---|---|---|---|---|---|');
+    d.acc.forEach((a, i) => L.push('| ' + (i + 1) + ' | ' + c3dAccName(a.kind) + ' | ' + a.bone + ' | ' + a.pos.join(', ') + ' | ' + a.rot.join(', ') + ' | ' + a.scale + ' | ' + a.tint + ' |')); }
   L.push('', '## Measurements (rest pose, metres)', '', '| Measure | Value |', '|---|---|');
   ['height', 'hip_height', 'shoulder_width', 'torso', 'neck', 'upper_arm_L', 'forearm_L', 'upper_arm_R', 'forearm_R', 'thigh_L', 'shin_L', 'thigh_R', 'shin_R'].forEach(k => L.push('| ' + k + ' | ' + mz[k] + ' |'));
   L.push('', '## Parts', '', '| Slot | File | Tint | Fit | Offset (m) | Turn (deg) | Scale | Source |', '|---|---|---|---|---|---|---|---|');
