@@ -105,6 +105,24 @@ const SECTIONS = [
     ['step_up_m', 'Step-up height (m)', 'num', 0.4, 0, 3, 0.05, 'A ledge this low is stepped onto without a jump.'],
     ['cliff_splat', 'Cliff splat', 'bool', true, 0, 0, 0, 'A fighter thrown hard into a cliff gets a CLIFF SPLAT.'],
     ['block_shots', 'Terrain blocks shots', 'bool', true, 0, 0, 0, 'Shots flying into a mountain side or a cliff hit it.']]},
+  // Regions (js/regions.js, Daniel 2026-12-14): whole areas laid out as one place - towns, farms, swamps, deserts, caves
+  {id: 'regions', title: 'Regions: towns, farms, swamps, deserts, caves', help: 'Whole areas of the planet laid out as one place, each shaping its ground and placing its own things in order, and keeping the loose scenery out of the way (no stray rocks on the roads, no trees in the desert). Needs the planet on; deserts, swamps and caves need Mountains & valleys.', fields: [
+    ['enabled', 'Regions on', 'bool', false, 0, 0, 0, 'Off = no regions (as before).'],
+    ['urban', 'Towns / cities', 'num', 1, 0, 4, 1, 'Flattened ground with a street grid: buildings on the blocks facing the streets, sidewalks, street lamps, parked and stopped cars, and an open plaza with a statue in the middle (room to fight).'],
+    ['urban_size_m', 'Town radius (m)', 'num', 34, 14, 90, 1, ''],
+    ['urban_style', 'Town style', 'pick', 'auto', [['auto', 'Auto (city on city / metropolis / sci-fi planets, else village)'], ['city', 'City: asphalt, sidewalks, cars'], ['village', 'Village: dirt lanes, houses, carts']], 0, 0, ''],
+    ['cars_pct', 'Cars (%)', 'num', 55, 0, 100, 1, 'Share of the kerb spots with a parked car (and a few stopped in the lanes). Cars are solid and can be smashed.'],
+    ['rural', 'Farms', 'num', 1, 0, 4, 1, 'Flattened farmland: a patchwork of fenced fields (wheat, crop rows, ploughed soil) between dirt tracks, a barn, a silo, a farmhouse, hay bales and a tractor, hedgerow trees round the edge.'],
+    ['rural_size_m', 'Farm radius (m)', 'num', 36, 14, 90, 1, ''],
+    ['wheat_pct', 'Wheat fields (%)', 'num', 60, 0, 100, 1, 'Share of the fields that are tall wheat (it sways in the wind); the rest are crop rows or ploughed soil.'],
+    ['swamp', 'Swamps', 'num', 1, 0, 4, 1, 'A wide shallow basin of murky water dotted with islets, trees standing in the water, reeds along the edges, lily pads and fallen logs.'],
+    ['swamp_size_m', 'Swamp radius (m)', 'num', 32, 12, 90, 1, ''],
+    ['desert', 'Deserts', 'num', 1, 0, 4, 1, 'Open sand with rows of soft dunes (no layers), cacti, joshua trees and agave, scattered boulders. No grass or trees grow there.'],
+    ['desert_size_m', 'Desert radius (m)', 'num', 46, 14, 120, 1, ''],
+    ['dune_height_m', 'Dune height (m)', 'num', 2.2, 0, 8, 0.1, ''],
+    ['caves', 'Caves', 'num', 1, 0, 4, 1, 'A tunnel opening in the side of a mountain, sloping down into a cavern under it: rock roof (it turns see-through while the fight is inside), stalagmites, stalactites and glowing crystals. Needs mountains at least 8 m tall.'],
+    ['cave_depth_m', 'Cavern depth (m)', 'num', 7, 2, 20, 0.5, 'How far the cavern floor lies under the plain.'],
+    ['start_in', 'The fight starts in', 'pick', 'none', [['none', 'Open ground'], ['urban', 'The first town (its plaza)'], ['rural', 'The first farm (its yard)'], ['desert', 'The first desert']], 0, 0, '']]},
   {id: 'water', title: 'Water', help: 'Lakes in some of the valleys, or a whole sea. A slow entry only ripples out; a fast one splashes away from where it hits. Each lake holds a hidden amount of water: every splash throws some of it out (a hit faster than what is left empties it) and the spray rains back where it lands. Needs the planet on; lakes need Mountains & valleys.', fields: [
     ['enabled', 'Water on', 'bool', true, 0, 0, 0, 'Off = dry valleys, no sea.'],
     ['lake_chance', 'Valleys with a lake (%)', 'num', 50, 0, 100, 1, 'Each valley is picked at random (from the world seed).'],
@@ -317,6 +335,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 function gradMap() { const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]);
   const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
 const NB = {PB_NOBEND: ''};
+const PASSES = [0, 2, 1, 3];   // terrain strip modes in order: add (ridges), flatten, carve (gorges), cave carve
+const RG = typeof Regions !== 'undefined' ? Regions : null;   // js/regions.js (load it before this file)
 // water (see _planWater): ring waves per body, spray drops at once, metres per game px (a fighter = 1.8 m = 88 px)
 const WRIP = 24, DROPS = 420, PXM = 1.8 / 88;
 // water surface: unit-sphere vertex pushed out / in by the ring waves (+ a slow swell); vW = the height, for the cel bands
@@ -356,7 +376,7 @@ class World {
     this.sky = new THREE.Group(); this.sky.name = 'pb_sky'; scene.add(this.sky);          // follows the camera
     this.area = 4 * Math.PI * this.R * this.R;
     this._pickTheme(opts);
-    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
+    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildRegions(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
     this._buildKitBuilds(); this._buildPillars(); this._buildScenery(); this._buildWater(); this._place();
   }
   /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
@@ -373,6 +393,17 @@ class World {
   // a kit piece of this world's theme (null = use the hand-made shape): key / sub in EnvKits.THEMES, s = size factor
   kit(key, sub, s) { if (!this.kitsOn) return null; return EnvKits.make(this, this.theme, key, sub, s); }
   kitTheme() { return this.kitsOn ? EnvKits.THEMES[this.theme] : null; }
+  // Regions (js/regions.js): lay out the towns, farms, swamps, deserts and caves (their art kits load first if missing:
+  // kitWait makes the host rebuild once they are in)
+  _buildRegions() { if (!this.regions || !this.regions.length) return;
+    if (typeof EnvKits !== 'undefined') { const miss = RG.kitsFor(this.cfg, this.theme).filter(k => EnvKits.state(k) == null || EnvKits.state(k) === 0);
+      if (miss.length) { this.kitWait = true; EnvKits.loadKits(miss); } }
+    RG.build(this); }
+  // may a loose thing of this kind stand at u? (Regions keep their own ground: no stray rocks on roads, no trees in sand)
+  regionOk(kind, u) { return !this.regions || !this.regions.length || this.rnd() < RG.allow(this, kind, u); }
+  nbMat(m) { return nb(m); }
+  // the ground height with the caves left out (the mountain over a cavern = its rock roof)
+  hNoCave(u) { this._noCave = true; const h = this.hU(u); this._noCave = false; return h; }
   // ---------------------------------------------------------------- materials
   toon(c, extra) { const k = 't' + c + (extra ? JSON.stringify(extra) : ''); if (!this.mats[k]) this.mats[k] = nb(new THREE.MeshToonMaterial(Object.assign({color: c, gradientMap: this.grad}, extra || {}))); return this.mats[k]; }
   basic(c, extra) { const k = 'b' + c + (extra ? JSON.stringify(extra) : ''); if (!this.mats[k]) this.mats[k] = nb(new THREE.MeshBasicMaterial(Object.assign({color: c}, extra || {}))); return this.mats[k]; }
@@ -385,7 +416,7 @@ class World {
   freeU(rad, tries, kind) { const clear = this.cfg.planet.start_clear_m / this.R, z = kind && this.zonesOn;
     for (let i = 0; i < (tries || 30) * (z ? 3 : 1); i++) { const u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear + rad / this.R) continue;
       if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; if (this.steepU(u, rad)) continue; if (this.wetU(u)) continue;
-      if (z && !this.wants(kind, u)) continue; return u; }
+      if (z && !this.wants(kind, u)) continue; if (!this.regionOk(kind || 'thing', u)) continue; return u; }
     return null; }
   // Landscape zones (js/landscape.js): does a thing of this kind want to stand at u? (always yes with zones off)
   wants(kind, u) { return !this.zonesOn || this.rnd() < LS.want(kind, LS.zone(this, u)); }
@@ -417,6 +448,13 @@ class World {
     const tOn = !!(T && T.enabled);
     if (!tOn && isl == null) return;
     const f = [], rnd = rngOf(this.seed * 7 + 13), r = (a, b) => a + rnd() * (b - a);
+    // Regions (js/regions.js): planned last, with their own random numbers; ops = null without terrain (no ground shaping)
+    const sm = [], RC = this.cfg.regions; this.regions = null;
+    const planRegions = ops => { if (!RG || !RC || !RC.enabled) return; const nop = () => false;
+      this.regions = RG.plan({R, G: RC, theme: this.theme, flat: Math.max(0, T.flat_start_m), rng: rngOf(this.seed * 23 + 7), terrain: !!ops,
+        add: ops ? ops.add : nop, strip: ops ? ops.strip : nop, along: ops ? ops.along : null, mC: ops ? ops.mC : [],
+        smooth: (c, rad) => { if (ops) sm.push(c.x, c.y, c.z, rad); },
+        lake: (c, rad, o) => { const v = [{c: c.clone(), r: rad}]; Object.assign(v, o || {}); this.tValleys.push(v); }}); };
     const randU = () => { const z = r(-1, 1), a = r(0, Math.PI * 2), q = Math.sqrt(1 - z * z); return new THREE.Vector3(Math.cos(a) * q, z, Math.sin(a) * q); };
     const flat = Math.max(0, T.flat_start_m);
     const away = (c, d) => { const t = new THREE.Vector3(r(-1, 1), r(-1, 1), r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) t.set(1, 0, 0).addScaledVector(c, -c.x);
@@ -446,7 +484,7 @@ class World {
       return along(new THREE.Vector3(0, 1, 0), r(0, 6.28), Math.acos(Math.max(-1, Math.min(1, cz))) * R); };
     // ridge / carve strips: great-circle pieces (cut short so the straight chord hugs the ground)
     const g = []; const strip = (a, b, w, hA, hB, mode) => { const n = Math.max(1, Math.ceil(a.angleTo(b) / .25));
-      for (let k = 0; k < n && g.length < 700 * 10; k++) { const p0 = a.clone().lerp(b, k / n).normalize(), p1 = a.clone().lerp(b, (k + 1) / n).normalize();
+      for (let k = 0; k < n && g.length < 1100 * 10; k++) { const p0 = a.clone().lerp(b, k / n).normalize(), p1 = a.clone().lerp(b, (k + 1) / n).normalize();
         g.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, w, hA + (hB - hA) * k / n, hA + (hB - hA) * (k + 1) / n, mode); } };
     for (let i = 0; i < nM; i++) { let rad = T.mountain_size_m * r(.7, 1.3), H = T.mountain_height_m * (.95 + (rnd() * 2 - 1) * VAR);
       if (MF === 'massif') { rad = Math.min(Math.max(rad * 1.4, H * 2), R * 1.2); H = Math.min(H, rad * .5); }
@@ -495,15 +533,17 @@ class World {
     this.tLinks = null;
     if (T.compose && LS) this.tLinks = LS.compose({R, T, flat, rnd, r, add, strip, along, beyond, away, spot, mC, vC,
       lake: (c, rad) => this.tValleys.push([{c: c.clone(), r: rad}])});
+    planRegions({add, strip, along, mC});
     this.gn = g.length / 10; this.gp = new Float32Array(g); this.gs = new Float32Array(g);
     }
-    if (!tOn) { this.gn = 0; this.gp = this.gs = new Float32Array(0); }
+    if (!tOn) { this.gn = 0; this.gp = this.gs = new Float32Array(0); planRegions(null); }
+    this.tSm = sm.length ? new Float32Array(sm) : null; this.tSmS = this.tSm ? this.tSm.slice() : null;
     this.tn = f.length / 6; this.tp = new Float32Array(f); this.ts = new Float32Array(f);
     this.tStep = tOn ? Math.max(0, T.layer_m) : 0; this.tRamp = Math.max(.02, 1 - T.cliff_pct / 100); this.tFlat = flat; this.tBlend = Math.max(6, flat * .6);
     this.tS = new THREE.Vector3(0, 1, 0); this.tSs = new THREE.Vector3(0, 1, 0);   // the start spot: planet space / scene frame
     this.tMax = Math.max(1, T.mountain_height_m); this.tMin = Math.max(1, T.valley_depth_m);
     this.tIsl = isl; this.tIslR = Math.max(6, flat);
-    this.terrOn = this.tn > 0 || this.gn > 0 || isl != null;
+    this.terrOn = this.tn > 0 || this.gn > 0 || isl != null || !!this.tSm;
     this.zonesOn = !!(this.terrOn && tOn && T.compose && T.zones && LS);
   }
   // height (m) at unit vector n (nx, ny, nz) with table t (tp or ts) and start spot s
@@ -515,16 +555,22 @@ class World {
     // strips (Landforms): ridges add along a segment; gorge carves pull the ground down to their floor (flat middle
     // 40 %, steep walls), applied after everything that adds so a gorge cuts straight through a mountain
     if (this.gn) { const G = t === this.tp ? this.gp : this.gs;
-      for (let pass = 0; pass < 2; pass++) for (let j = 0, n = this.gn * 10; j < n; j += 10) { if (G[j + 9] !== pass) continue;
+      for (const pass of PASSES) { if (pass === 3 && this._noCave) continue; for (let j = 0, n = this.gn * 10; j < n; j += 10) { if (G[j + 9] !== pass) continue;
         const ax = G[j], ay = G[j + 1], az = G[j + 2], bx = G[j + 3] - ax, by = G[j + 4] - ay, bz = G[j + 5] - az, px = nx - ax, py = ny - ay, pz = nz - az;
         const ll = bx * bx + by * by + bz * bz, q = ll > 0 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / ll)) : 0;
         const ex = px - bx * q, ey = py - by * q, ez = pz - bz * q, d = Math.sqrt(ex * ex + ey * ey + ez * ez) * R, w = G[j + 6]; if (d >= w) continue;
         const v = G[j + 7] + (G[j + 8] - G[j + 7]) * q;
         if (pass === 0) { const k = 1 - d / w; h += v * k * k * (3 - 2 * k); }
-        else { const k = Math.min(1, (1 - d / w) / .6), e = k * k * (3 - 2 * k); if (h > v) h += (v - h) * e; } } }
+        else if (pass === 2) { const k = Math.min(1, (1 - d / w) / .25), e = k * k * (3 - 2 * k); h += (v - h) * e; }   // flatten (Regions: towns, farms)
+        else { const k = Math.min(1, (1 - d / w) / .6), e = k * k * (3 - 2 * k); if (h > v) h += (v - h) * e; } } } }
     if (this.tFlat > 0 || this.tBlend > 0) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, a = this.tFlat, b = a + this.tBlend;
       const q = Math.max(0, Math.min(1, (sd - a) / (b - a))); h *= q * q * (3 - 2 * q); }
-    const st = this.tStep; if (st > 0) { const q = h / st, fl = Math.floor(q), x = Math.max(0, Math.min(1, (q - fl - (1 - this.tRamp)) / this.tRamp)); h = (fl + x * x * (3 - 2 * x)) * st; }
+    const st = this.tStep; if (st > 0) { const raw = h, q = h / st, fl = Math.floor(q), x = Math.max(0, Math.min(1, (q - fl - (1 - this.tRamp)) / this.tRamp)); h = (fl + x * x * (3 - 2 * x)) * st;
+      // smooth zones (Regions: dunes, swamps, caves): no layers there, blended back in at the edge
+      if (this.tSm) { const S = t === this.tp ? this.tSm : this.tSmS; let m = 0;
+        for (let j = 0; j < S.length; j += 4) { const d = Math.sqrt((nx - S[j]) ** 2 + (ny - S[j + 1]) ** 2 + (nz - S[j + 2]) ** 2) * R; if (d >= S[j + 3]) continue;
+          const k = Math.min(1, (1 - d / S[j + 3]) / .35); m = Math.max(m, k * k * (3 - 2 * k)); }
+        if (m > 0) h += (raw - h) * m; } }
     // dry start island (Water): flat top just over the sea, a beach sloping down over tBlend (after the layers, so the
     // layers never sink it under the sea)
     if (this.tIsl != null) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, q = Math.max(0, Math.min(1, (sd - this.tIslR) / this.tBlend));
@@ -546,6 +592,7 @@ class World {
   _tScene() { if (!this.terrOn) return; const q = this.Q, v = new THREE.Vector3(), a = this.tp, b = this.ts;
     for (let j = 0, n = this.tn * 6; j < n; j += 6) { v.set(a[j], a[j + 1], a[j + 2]).applyQuaternion(q); b[j] = v.x; b[j + 1] = v.y; b[j + 2] = v.z; }
     for (let j = 0, n = this.gn * 10, a = this.gp, b = this.gs; j < n; j += 10) for (const o of [0, 3]) { v.set(a[j + o], a[j + o + 1], a[j + o + 2]).applyQuaternion(q); b[j + o] = v.x; b[j + o + 1] = v.y; b[j + o + 2] = v.z; }
+    if (this.tSm) for (let j = 0, a = this.tSm, b = this.tSmS; j < a.length; j += 4) { v.set(a[j], a[j + 1], a[j + 2]).applyQuaternion(q); b[j] = v.x; b[j + 1] = v.y; b[j + 2] = v.z; }
     this.tSs.copy(this.tS).applyQuaternion(q); }
   // ---------------------------------------------------------------- anchor + roll
   setAnchor(x, z, snap, dt) {
@@ -592,6 +639,7 @@ class World {
           if (t > 0) { tmp.lerp(rk0, Math.min(.7, t * .85)); if (t > .7) tmp.lerp(peak, Math.min(1, (t - .7) / .3)); }
           else if (t < 0) tmp.lerp(deep, Math.min(.85, -t * 1.05));
           if (b) tmp.offsetHSL(0, 0, (b % 2 ? -.035 : .03)); } }
+      if (this.regions) RG.tint(this, v, tmp, (hv[i] + hv[i + 1] + hv[i + 2]) / 3);   // sand, mud, paving, cave rock
       tmp.offsetHSL(0, 0, (j - 0.5) * 0.03);
       for (let q = 0; q < 3; q++) col.push(tmp.r, tmp.g, tmp.b);
     }
@@ -674,6 +722,7 @@ class World {
         if (this.terrOn && this.steepU(u, .4)) continue;   // nothing sticks out of a cliff face
         if (this.wetU(u)) continue;   // nor out of a lake / the sea
         if (this.zonesOn && !this.wants(k === 'crystals' ? 'crystal' : k, u)) continue;   // Landscape zones
+        if (!this.regionOk(k === 'crystals' ? 'crystal' : k, u)) continue;
         const blades = k === 'grass' ? 3 : 1;
         for (let b = 0; b < blades; b++) { us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; this.orient(o, u, lift, null); if (k === 'grass') { o.translateX((b - 1) * .1 * s); o.rotateZ((b - 1) * .3); o.scale.setScalar(this.r(.7, 1.3)); }
           else if (k === 'stones') { o.scale.set(this.r(.6, 1.6), this.r(.4, .9), this.r(.6, 1.6)); }
@@ -695,7 +744,7 @@ class World {
       const T = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
       const ims = p.meshes.map(mm => new THREE.InstancedMesh(mm.geo, EnvKits.matFor(this, mm.mat, tint), m)); const us = new Float32Array(m * 3); let j = 0;
       for (let i = 0; i < m; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
-        if (this.terrOn && this.steepU(u, .4)) continue; if (this.wetU(u)) continue; if (this.zonesOn && !this.wants(zk, u)) continue;
+        if (this.terrOn && this.steepU(u, .4)) continue; if (this.wetU(u)) continue; if (this.zonesOn && !this.wants(zk, u)) continue; if (!this.regionOk(zk, u)) continue;
         this.orient(o, u, -.02, null); o.updateMatrix(); const k = sc * this.r(.75, 1.3); S.makeScale(k, k * this.r(.85, 1.15), k);
         M.copy(o.matrix).multiply(S).multiply(T); col.setScalar(this.r(.86, 1));
         ims.forEach(im => { im.setMatrixAt(j, M); im.setColorAt(j, col); }); us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; j++; }
@@ -844,7 +893,7 @@ class World {
   _buildGroves(S, make) {
     const R = this.R, rad = Math.max(1, S.grove_radius_m), clear = this.cfg.planet.start_clear_m / R, placed = [];
     const want = Math.min(700, Math.round(Math.max(1, S.groves) * Math.PI * rad * rad / 100 * S.grove_density)); const per = Math.max(1, Math.ceil(want / Math.max(1, S.groves)));
-    const centres = []; for (let i = 0; i < Math.max(1, Math.round(S.groves)); i++) { for (let k = 0; k < (this.zonesOn ? 60 : 20); k++) { const c = this.randU(); if (Math.acos(Math.min(1, c.y)) < clear + rad * .6 / R) continue; if (this.zonesOn && (this.wetU(c) || !this.wants('tree', c))) continue; centres.push(c); break; } }
+    const centres = []; for (let i = 0; i < Math.max(1, Math.round(S.groves)); i++) { for (let k = 0; k < (this.zonesOn ? 60 : 20); k++) { const c = this.randU(); if (Math.acos(Math.min(1, c.y)) < clear + rad * .6 / R) continue; if (this.zonesOn && (this.wetU(c) || !this.wants('tree', c))) continue; if (!this.regionOk('grove', c)) continue; centres.push(c); break; } }
     const near = (c, d) => { const t = new THREE.Vector3(this.r(-1, 1), this.r(-1, 1), this.r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) return null; t.normalize();
       return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
     let made = 0;
@@ -852,7 +901,7 @@ class World {
       let u = null; for (let k = 0; k < 14 && !u; k++) { const d = rad * Math.sqrt(this.rnd()) * (this.rnd() < .7 ? 1 : this.r(.3, .7)); const q = near(c, d); if (!q) continue;
         if (Math.acos(Math.min(1, q.y)) < clear + (m.r + .5) / R) continue;
         if (placed.some(p => p.u.angleTo(q) * R < p.r + m.r + S.grove_gap_m)) continue;
-        if (this.solids.some(s => s.item.kind !== 'tree' && s.u.angleTo(q) * R < s.r + m.r + .6)) continue; if (this.steepU(q, m.r + .3)) continue; if (this.wetU(q)) continue; u = q; }
+        if (this.solids.some(s => s.item.kind !== 'tree' && s.u.angleTo(q) * R < s.r + m.r + .6)) continue; if (this.steepU(q, m.r + .3)) continue; if (this.wetU(q)) continue; if (!this.regionOk('tree', q)) continue; u = q; }
       if (!u) continue; placed.push({u, r: m.r}); made++; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem('tree', 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h, grove: true}); } }
   }
@@ -1113,15 +1162,15 @@ class World {
     const Wt = this.cfg.water, P = this.cfg.planet, R = this.R; this.waters = []; this.waterOn = false; this.drops = []; this.wTime = {value: 0};
     if (!Wt || !Wt.enabled || !P.enabled) return;
     const rnd = rngOf(this.seed * 11 + 5), seaFull = Wt.sea ? Wt.sea_level_m : -Infinity;
-    for (const v of this.tValleys || []) { if (rnd() * 100 >= Wt.lake_chance) continue;
+    for (const v of this.tValleys || []) { if (!v.always && rnd() * 100 >= Wt.lake_chance) continue;
       const c = v.reduce((a, b) => a.add(b.c), new THREE.Vector3()).normalize(); let capM = 0;
       for (const b of v) capM = Math.max(capM, c.angleTo(b.c) * R + b.r); capM += 1.5;
       const S = this._disk(c, capM, 14); let floor = Infinity; for (const s of S) floor = Math.min(floor, s.h);
       let rim = Infinity; for (const q of this._ring(c, capM, 40)) rim = Math.min(rim, this.hU(q));   // never spills past its area
-      const full = floor + (rim - .15 - floor) * Math.max(0, Math.min(100, Wt.fill_pct)) / 100;
+      const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, Wt.fill_pct)) / 100;
       if (full - floor < .35 || full <= seaFull + .05) continue;
       let vol = 0; const cell = Math.PI * capM * capM / S.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
-      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol,
+      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region,
         sizeK: Math.max(.35, Math.min(4, Math.sqrt(vol / 900)))}); }
     if (Wt.sea) this.waters.push({kind: 'sea', c: new THREE.Vector3(0, 1, 0), capM: Math.PI * R, cosCap: -2, full: Wt.sea_level_m,
       floor: Math.min(Wt.sea_level_m - 1, -(this.cfg.terrain.valley_depth_m || 9) * 1.4 - 1), amount: 1, shown: 1, vol: Infinity, sizeK: 1});
@@ -1170,7 +1219,7 @@ class World {
       b.ripA = []; b.ripB = []; for (let i = 0; i < WRIP; i++) { b.ripA.push(new THREE.Vector4(0, 1, 0, -1e6)); b.ripB.push(new THREE.Vector4(0, 0, 0, 1)); }
       b.uR = {value: R + this.levelOf(b)};
       const U = {wRip: {value: b.ripA}, wRipB: {value: b.ripB}, wT: this.wTime, wR: b.uR, wFoam: {value: foam}};
-      const m = nb(new THREE.MeshToonMaterial({color: pal.water || 0x2f8fd0, gradientMap: this.grad, transparent: op < .999, opacity: op}));
+      const m = nb(new THREE.MeshToonMaterial({color: b.color || pal.water || 0x2f8fd0, gradientMap: this.grad, transparent: op < .999, opacity: op}));
       m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
         sh.vertexShader = 'uniform vec4 wRip[' + WRIP + '];\nuniform vec4 wRipB[' + WRIP + '];\nuniform float wT;\nuniform float wR;\nvarying float vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', WATER_VS);
         sh.fragmentShader = 'uniform vec3 wFoam;\nvarying float vW;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_FS); };
@@ -1371,6 +1420,7 @@ class World {
         if (d.t > d.life - .4) d.m.scale.setScalar(Math.max(.01, (d.life - d.t) / .4)); }
       if (d.t >= d.life) { this.root.remove(d.m); if (d.puff) d.m.material.dispose(); this.debris.splice(i, 1); } }
     this._waterStep(dt, g);
+    if (this.regions && this.regions.length) RG.step(this, dt);   // cave roofs see-through while the fight is inside
     for (const it of this.items) {
       if (it.wob > 0) { it.wob = Math.max(0, it.wob - dt * 4); const w = Math.sin(this.time * 60) * .06 * it.wob; it.mesh.children.forEach(c => { c.rotation.z = (c.userData.rz == null ? (c.userData.rz = c.rotation.z) : c.userData.rz) + w; }); }
       if (it.dead && it.regrowAt > 0 && this.time >= it.regrowAt && (!canRegrow || canRegrow(it))) { it.dead = false; it.hp = it.maxHp; it.mesh.visible = true; it.grow = 0; this._dropStump(it); }

@@ -2220,6 +2220,29 @@ valleys", tick **Cohesive landscape**. It is off by default, so older worlds are
 - The planet presets now each use a style: Sakura Shrine = Lakeland, Jungle Archipelago = Rolling, Desert Colossus =
   Canyonlands, Crystal Moon and Lava Forge = Volcanic, Frozen Peaks = Alpine, Duel Garden = Fortress arena.
 
+## Regions: towns, farms, swamps, deserts, caves (2026-12-14)
+
+`v3/js/regions.js` (loaded before `world3d.js` in the game and World Studio 3D). Turn on with **Regions** in World Studio 3D, or pick the **Heartland** preset, which has one of each. Regions are whole places, each laid out to its own plan. The terrain planner shapes the ground under them first, then they are built after the ground.
+
+- **Urban** (`urban`, `urban_size_m`, `urban_style` auto/city/village, `cars_pct`): the ground is levelled, then a street grid is laid.
+  - **City:** asphalt with lane marks, sidewalks that break at the crossings, and a statue plaza in the middle block. Towers stand near the centre, with offices, apartments and then shops and low buildings towards the edge, every building facing its street. Lamps, hydrants, bins, shelters and street trees line the kerbs. Cars (Kenney Car Kit) park along the kerbs and a few stop in the lanes; they are solid and can be smashed. One crossing has road works with cones.
+  - **Village:** dirt lanes, village-kit houses with yards, village greens and a well.
+- **Rural** (`rural`, `rural_size_m`, `wheat_pct`): the ground is levelled into a patchwork of fields between dirt tracks.
+  - Fields hold wheat that sways in the wind, crop rows or ploughed soil.
+  - Every field has a post-and-rail fence, with a gate on the side facing the farmyard.
+  - The yard holds a barn, silo, farmhouse, tractor, hay bales and crates, with hedgerow trees round the edge.
+- **Swamp** (`swamp`, `swamp_size_m`): a wide basin under murky water that is always filled, dotted with islets. Trees stand in the shallows; reeds, lily pads, fallen logs and mushrooms fill it out. It needs Water turned on.
+- **Desert** (`desert`, `desert_size_m`, `dune_height_m`): open sand with rows of soft dunes across the wind and no terrace steps. Cacti, joshua trees, agave, dry grass and boulders are scattered over it.
+- **Caves** (`caves`, `cave_depth_m`): a tunnel cut into one of the biggest mountains (at least 8 m tall) slopes down into a cavern under it. The mountain above becomes a rock roof that dithers see-through while the fight is inside. Inside are stalagmites, stalactites and glowing crystals, with boulders flanking the mouth.
+
+**How regions fit with everything else:**
+- Each region keeps the planet's loose scenery to what suits it (`Regions.allow`): no stray rocks or trees on roads or fields, no trees in the desert, reeds rather than stones in the swamp.
+- Each region paints the ground under it (`Regions.tint`): paving, packed dirt, farmland, sand, mud, dark cave rock.
+- Regions are spaced apart and stay off mountains where possible. A cave keeps its mountain, and the open ground in front of its mouth, free.
+- `start_in` puts the fight's start inside the first town, farm or desert.
+- Art comes from the env kits. Hand-made stand-ins are used while a kit loads, and the world rebuilds once the kit arrives. The game preloads the kits that its regions need.
+- Presets with regions: Heartland (all five), Neon Metropolis (city), Sakura Shrine (village plus farm), Desert Colossus (deserts plus caves) and Frozen Peaks (cave). Applying any other preset turns regions off.
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit
