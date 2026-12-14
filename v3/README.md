@@ -2335,6 +2335,18 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   Randomise (parts) builds from the anime wardrobe 80% of the time. Re-run: `python -I
   v3/tools/blender/proxy_import.py proxy_1.5.blend characters` (optional 3rd arg = item name regex; env `PX_BASE=1`
   also writes the mapped Proxy body as a torso part to check the map).
+- **Refit to the body shape** (#9, Daniel 2026-12-14: gear, accessories and hair must follow body-shape changes
+  without clipping; Parts tab "Keep clothes fitted to the body shape", design `fit_on`, default on, studio + game).
+  The bake already grows / shrinks every part with its bones like the body; after it, `c3dFit` (from `c3dApply`,
+  before the swing bones) pushes each part vertex back out wherever the skin came closer than it was modelled: every
+  part vertex within `C3D_FIT_REACH` (8 cm) of the skin is tied (once, `U.fit`) to the unedited body vertices within
+  3.5 cm (`c3dFitNear`, up to 32, grid search) with its gap to each; the skin that came closest decides the push
+  (weighted 1 near .. 0 at 3.5 cm), along their averaged normal, fading out with distance. Never pulled in, never
+  touches weights or bones (the rig moves the part exactly as before). "Unedited" = the mesh as the base's own rest
+  skeleton wears it (`c3dNeutral`, `ch.W0`), so parts made in another bind pose sit at 0 push at slider 1. The part's
+  own offsets are included (re-tied when they change). Base meshes named hair / beard / brow refit too.
+  **Accessories**: their offset from the bone now grows with it (along the bone by its length, across by its
+  thickness, size by its whole-limb size) and the bust / glutes sliders move what sits on them (`c3dAccs`).
 - **Parts.** One per slot (hair, eyebrows, beard, headwear, face, neck, shoulders, over the top, torso, belt, skirt,
   arms, bracers, hands, legs, knee pads, socks, feet): dropdown + ◀ ▶ to flick through, colour, Fit (the part's own "Size" shape key), position / turn / size
   (moves the part on the body before the bake, so it still follows the bones). Parts made for another skeleton are not

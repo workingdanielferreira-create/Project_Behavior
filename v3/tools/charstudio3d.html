@@ -328,6 +328,7 @@ function draw() {
     Object.keys(C3D_OUTFITS).forEach(k => { h += '<button type="button" data-outfit="' + esc(k) + '">' + esc(k) + '</button>'; });
     h += '<button type="button" data-outfit="">Clear all</button></div>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (the body never pokes through: Proxy wardrobe pieces hide just the skin right under them, other parts their body region)</label>' +
+      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="When the body sliders change the body, clothes, hair and gear keep the gap they had to the skin: tight pieces shrink and grow with it, loose ones are pushed out where the body would come through. Only their shape moves: weights and bones are untouched. Saved with the character (the game does the same)"><input type="checkbox" data-fiton' + (d.fit_on ? ' checked' : '') + '> Keep clothes fitted to the body shape (no clipping)</label>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth get swing bones (added to the skeleton, the rig is untouched) and swing with every move. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth swing (studio + game)</label>'; }
     if (!ok.all.length) h += '<p class="note">This base has no parts made for its skeleton yet.</p>';
     const favs = S.my.fav.map(f => ok.all.find(p => p.file === f)).filter(Boolean);
@@ -457,6 +458,7 @@ $('pane').addEventListener('change', e => { const t = e.target, f = t.closest('.
   if (t.dataset.acctint) commit('accessory colour');
   if (t.dataset.acckind) { const a = S.d.acc[+t.dataset.acckind]; a.kind = t.value; accApply('accessory ' + c3dAccName(a.kind)); }
   if (t.dataset.accbone) { S.d.acc[+t.dataset.accbone].bone = t.value; apply(); commit('accessory on ' + t.value); }
+  if (t.dataset.fiton != null) { S.d.fit_on = t.checked; apply(); commit(t.checked ? 'clothes fitted to the body' : 'clothes as modelled'); }
   if (t.dataset.hideskin != null) { S.d.hide_skin = t.checked; apply(); commit(t.checked ? 'hide skin under clothes' : 'show skin under clothes'); }
   if (t.dataset.weapon) pickWeapon(t.dataset.weapon, t.value);
   if (t.id === 'notes') commit('notes'); });

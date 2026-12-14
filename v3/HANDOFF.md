@@ -1929,4 +1929,6 @@ Not checked: Windows, how the slow-mo feels in hand.
   (199 items fitted to both UBC bodies, README "Character Studio 3D", Anime wardrobe; style steer: anime / modern, no
   medieval default look). Also seen, not added (paid, Daniel would need to buy and download them): Quaternius UBC
   Source tier (20 hairstyles) and Modular Character Outfits Fantasy Source (12 outfits / 82 parts), both CC0.
-  Next: #9 = gear, accessories and hair refit when the body shape sliders change (no clipping).
+  #9 refit done (README "Character Studio 3D", Refit to the body shape): parts pushed back out to their modelled
+  gap after each bake, accessories follow bone thickness / length and bust / glutes. Checked headless on heavy / slim
+  bodies (Quaternius, anime and Proxy parts; 0 moves at neutral) and in the game; not on Windows.
