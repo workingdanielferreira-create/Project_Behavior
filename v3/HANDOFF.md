@@ -1923,4 +1923,4 @@ Not checked: Windows, how the slow-mo feels in hand.
   (blinks, clip mood) in the studio and the game (README "Character Studio 3D", Face). Next: 2 accessories on any bone.
 - Anime templates (Daniel 2026-12-14, before QoL 2): body + proportions done; swing bones for hair / cloth done
   (README "Character Studio 3D", Swing bones; new parts in characters/bases/anime_parts/). Female anime base search
-  dropped by Daniel. Next: anime shading, then QoL 2 accessories on any bone.
+  dropped by Daniel. Anime shading done (README "Character Studio 3D", Look). Next: QoL 2 accessories on any bone.

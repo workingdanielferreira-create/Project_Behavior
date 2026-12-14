@@ -2276,6 +2276,16 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   `v3/tools/blender/anime_parts.py` on the UBC skeleton): Hair_Ponytail, Hair_TwinTails (UBC SimpleParted cap +
   generated tails), Anime_Skirt_Pleated, Anime_Skirt_CoatTails. Short hair grows chains only where it hangs below the
   hang line (the caps' back edges); a part that hangs nowhere gets no bones.
+- **Look: anime shading** (Daniel 2026-12-14, anime templates step 3; tab Look, key 6; design `shade`,
+  `C3D_SHADE_PRESETS` Game toon / Anime soft / sharp / warm / night). `style: 'game'` = the game's 3-step toon (files
+  saved before this keep it); new characters start on Anime sharp. Anime = materials only (no mesh, bone or light
+  change), built on the same MeshToonMaterial (`c3dShade` from `c3dLooks`, shader edits in `c3dShadeHook`): the key
+  light (first directional light) picks light / shadow through a per-character RGB ramp (`c3dRamp`: `shadow` colour,
+  edge `split`, `soft`), and the whole light (key + hemisphere / ambient) is tinted by it, so shadows keep their hue;
+  rim light (`rim`, `rim_col`), hard highlight band on hair (`spec`; hair-slot parts + base meshes named hair), bright
+  face (`face`: head skin of the base meshes skips the shadow, per-vertex `c3dHw` attribute), outline width / colour
+  (`ink_w`, `ink_col`; ink width is now a uniform). Settings ride on `material.userData.c3dShade`, so `glbBuildC3D`
+  re-hooks its material copies and the game matches the studio. The Claude export has a Look section.
 - **Face** (QoL 1, Daniel 2026-12-13; tab Face, key 3; `C3D_FACE`, design `face` {key: -1..1, 0 = as modelled}): 24
   sliders in 7 groups (head shape, eyes, brows, nose, mouth, jaw & chin, cheeks & ears) + face presets
   (`C3D_FACE_PRESETS`). The UBC heads have no face bones or shape keys, so the face is BAKED like the body: each slider is
@@ -2299,7 +2309,7 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   default): base body triangles whose strongest bone a worn part covers are not drawn (`C3D_COVER`).
 - **Fast to use.** Undo / redo every change (Ctrl+Z / Ctrl+Y, 300 steps, named in the tooltip), Randomise (R; all /
   body / parts / colours), click a part on the model to jump to it, live re-bake while dragging (~10 ms for 13 meshes),
-  draft kept in the browser between sessions, keys 1-6 = tabs, Space = play / pause, B = bones, F = face close-up, K / Shake = swing test, O / Outline button = show / hide the
+  draft kept in the browser between sessions, keys 1-7 = tabs, Space = play / pause, B = bones, F = face close-up, K / Shake = swing test, O / Outline button = show / hide the
   line art (ink shells round body, parts, weapons; view only, remembered in the browser, the game is unchanged).
 - **In the game (Daniel 2026-12-13: "per fighter").** A fighter whose folder holds `<folder>.char3d.json` (save the
   studio character under the fighter's name: the name box lists the fighters, the HUD says when the name is one)
@@ -2315,8 +2325,8 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
 - **Not done yet:** Rig Forge 3D and FX Studio 3D still preview fighters on the placeholder body; a mirror match's
   enemy copy keeps the same colours (the kit's alternate colour does not tint a studio body); no Jaw / LeftEye / RightEye
   bones (the face is shape keys only). Swing chains collide by their joints only (a fast leg can still pass between two
-  skirt chains), and arms are not colliders. Anime template order (Daniel 2026-12-14): body (done), swing bones (done),
-  anime shading next. QoL list being built in order (Daniel 2026-12-13): 1 face (done), 2 accessories
+  skirt chains), and arms are not colliders. Anime template order (Daniel 2026-12-14): body, swing bones, anime shading: all
+  done. Anime shading reads only the first directional light (the game's sun); weapons keep the game toon look. QoL list being built in order (Daniel 2026-12-13): 1 face (done), 2 accessories
   on any bone, 3 presets + favourites, 4 slot lock for Randomise, 5 A/B compare, 6 shared palette, 7 mirror part,
   8 more CC0 outfits / hair.
 

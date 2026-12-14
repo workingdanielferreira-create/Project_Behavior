@@ -119,7 +119,7 @@ function c3dDefault() {
   const body = {}; c3dBodyKeys().forEach(k => { body[k] = 1; });
   return {format: C3D_FORMAT, version: C3D_VERSION, name: 'new_character', base: 'ubc_male', skin: 'light', skin_tint: '#ffffff',
     height: 1.8, body, face: c3dFaceDefault(), hide_skin: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
-    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, swing_on: true, notes: ''};}
+    weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), notes: ''};}
 /* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
 function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[c3dPartInfo(file).slot] || 0, stiff: .5}; }
 function c3dGripDef() { return {pos: [0, 0, 0], rot: [0, 0, 0]}; }
@@ -132,7 +132,7 @@ function c3dMerge(j) {
   const out = {format: C3D_FORMAT, version: C3D_VERSION, name: String(o.name || D.name).replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_') || D.name,
     base: typeof o.base === 'string' && o.base ? o.base : D.base, skin: typeof o.skin === 'string' ? o.skin : D.skin,
     skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, face: {}, hide_skin: o.hide_skin !== false, base_meshes: {}, parts: {},
-    weapons: {R: false, L: false}, grip: {}, swing_on: o.swing_on !== false, notes: typeof o.notes === 'string' ? o.notes : ''};
+    weapons: {R: false, L: false}, grip: {}, swing_on: o.swing_on !== false, shade: c3dShadeMerge(o.shade), notes: typeof o.notes === 'string' ? o.notes : ''};
   /* the files the base + skin come from, written into the file too, so a reader (build_kits.py packs them for the
      game) needs no copy of the catalogue */
   const B = c3dBase(out.base); out.base_file = B ? B.file : String(o.base_file || out.base);
@@ -186,7 +186,8 @@ function c3dMaterials(mesh, grad) {
   mat.userData.baseColor = (src.color || new THREE.Color(1, 1, 1)).clone();   // the model's own colour (tint multiplies it)
   mat.name = src.name || '';
   const ink = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide, skinning: true, morphTargets: morph});
-  ink.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'transformed += normalize(objectNormal) * 0.006;\n#include <project_vertex>'); };
+  const iw = {value: .006}; Object.defineProperty(ink.userData, 'iw', {value: iw, enumerable: false});   // outline width (shading ink_w)
+  ink.onBeforeCompile = sh => { sh.uniforms.c3dInkW = iw; sh.vertexShader = 'uniform float c3dInkW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'transformed += normalize(objectNormal) * c3dInkW;\n#include <project_vertex>'); };
   return {mat, ink};}
 
 /* a part (or the base's own mesh) = one SkinnedMesh with its untouched rest data kept for re-baking */
@@ -408,7 +409,7 @@ function c3dMask(ch) { const body = c3dSkinMesh(ch); if (!body) return; const o 
   const key = [...hide].sort().join(','); if (key === U.maskKey) return; U.maskKey = key;
   const keep = []; for (let t = 0; t < U.tri.reg.length; t++) if (!hide.has(U.tri.reg[t])) keep.push(U.tri.idx[t * 3], U.tri.idx[t * 3 + 1], U.tri.idx[t * 3 + 2]);
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); }
-function c3dLooks(ch) { const d = ch.design; c3dMask(ch);
+function c3dLooks(ch) { const d = ch.design; c3dMask(ch); c3dShade(ch);
   ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, base = mat.userData.baseColor || new THREE.Color(1, 1, 1);
     let tint = '#ffffff', on = true, fit = null;
     if (m.kind === 'part') { const c = d.parts[m.slot]; if (c) { tint = c.tint; fit = c.fit; } }
@@ -796,6 +797,81 @@ function c3dSwingPose(c) { const T = C3D_SWT, N = c.bones.length;
 /* a push (world units per second) for the studio's Shake test */
 function c3dSwingKick(st, v) { if (st) st.kick = v.clone(); }
 
+/* ================================================================== shading (anime look) ======================== */
+/* Anime shading (Daniel 2026-12-14, anime templates step 3; the body / rig came first, this is the look). Design
+   `shade`: style 'game' = the game's own 3-step toon (as before), 'anime' = cel shading built on the same toon
+   material: one clean light / shadow split (split, soft) into a COLOURED shadow (shadow: shadows take a hue instead
+   of going grey), a rim light round the silhouette (rim, rim_col), a hard highlight band on hair (spec), faces kept
+   bright (face: the head's skin lets less shadow in, like anime faces), and the outline's width / colour (ink_w,
+   ink_col). Lights and meshes are untouched: only the materials change, so the game shows the same thing. The
+   settings ride on each material's userData.c3dShade, so the game's material copies get them back (c3dShadeHook). */
+const C3D_SHADE_PRESETS = {
+  'Game toon': {style: 'game'},
+  'Anime soft': {style: 'anime', shadow: '#a89cc4', split: .48, soft: .05, rim: .3, rim_col: '#ffffff', spec: .45, face: .65, ink_w: 1, ink_col: '#1d1626'},
+  'Anime sharp': {style: 'anime', shadow: '#8a7aaa', split: .5, soft: .006, rim: .45, rim_col: '#ffffff', spec: .6, face: .55, ink_w: 1.2, ink_col: '#120d18'},
+  'Anime warm': {style: 'anime', shadow: '#c79a90', split: .5, soft: .02, rim: .4, rim_col: '#ffe1c2', spec: .5, face: .7, ink_w: 1, ink_col: '#2a1612'},
+  'Anime night': {style: 'anime', shadow: '#5d5c92', split: .54, soft: .015, rim: .6, rim_col: '#8fd3ff', spec: .55, face: .45, ink_w: 1.1, ink_col: '#0a0c1c'}};
+const C3D_SHADE_DEF = Object.assign({}, C3D_SHADE_PRESETS['Anime sharp']);
+function c3dShadeMerge(o) { const D = C3D_SHADE_DEF, s = o && typeof o === 'object' ? o : {style: 'game'};
+  return {style: s.style === 'anime' ? 'anime' : 'game', shadow: c3dCol(s.shadow, D.shadow), split: c3dNum(s.split, D.split, .2, .8), soft: c3dNum(s.soft, D.soft, 0, .2),
+    rim: c3dNum(s.rim, D.rim, 0, 1.5), rim_col: c3dCol(s.rim_col, D.rim_col), spec: c3dNum(s.spec, D.spec, 0, 1.5), face: c3dNum(s.face, D.face, 0, 1),
+    ink_w: c3dNum(s.ink_w, D.ink_w, 0, 4), ink_col: c3dCol(s.ink_col, D.ink_col)}; }
+/* the light -> shadow ramp as an RGB gradient (the toon shader reads it by N.L): shadow colour, one soft step, white */
+const C3D_RAMPS = {};
+function c3dRamp(sh) { const k = sh.shadow + sh.split + sh.soft; if (C3D_RAMPS[k]) return C3D_RAMPS[k];
+  const n = 256, d = new Uint8Array(n * 4), c = new THREE.Color(sh.shadow), e = Math.max(.002, sh.soft);
+  for (let i = 0; i < n; i++) { const t = i / (n - 1), v = c3dSmooth(sh.split - e, sh.split + e, t);
+    d[i * 4] = 255 * (c.r + (1 - c.r) * v); d[i * 4 + 1] = 255 * (c.g + (1 - c.g) * v); d[i * 4 + 2] = 255 * (c.b + (1 - c.b) * v); d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return C3D_RAMPS[k] = t; }
+/* (re)attach the anime shader edits to a toon material from its userData.c3dShade {rim, rim_col, spec, face} */
+function c3dShadeHook(mat) { const s = mat.userData.c3dShade; if (!s) { mat.onBeforeCompile = function () {}; mat.customProgramCacheKey = () => ''; return; }
+  const u = mat.userData.c3dU || (mat.userData.c3dU = {});
+  Object.defineProperty(mat.userData, 'c3dU', {value: u, enumerable: false, configurable: true, writable: true});   // live uniforms: kept out of JSON copies
+  u.c3dRim = u.c3dRim || {value: 0}; u.c3dRimCol = u.c3dRimCol || {value: new THREE.Color()}; u.c3dSpec = u.c3dSpec || {value: 0}; u.c3dFace = u.c3dFace || {value: 0};
+  u.c3dRim.value = s.rim; u.c3dRimCol.value.set(s.rim_col); u.c3dSpec.value = s.spec; u.c3dFace.value = s.face;
+  mat.customProgramCacheKey = () => 'c3dAnime';
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float c3dHw;\nvarying float vC3dHw;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvC3dHw = c3dHw;');
+    /* cel model: the key light (first directional light) decides light / shadow through the ramp, and the WHOLE
+       light (key + ambient) is tinted by it, so the shadow keeps its colour instead of being washed grey by ambient */
+    sh.fragmentShader = sh.fragmentShader.replace('#include <gradientmap_pars_fragment>',
+      '#include <gradientmap_pars_fragment>\nuniform float c3dRim; uniform vec3 c3dRimCol; uniform float c3dSpec; uniform float c3dFace; varying float vC3dHw;')
+      .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', [
+      'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
+      '#if NUM_DIR_LIGHTS > 0 && defined( USE_GRADIENTMAP )',
+      '{ float dd = dot( normalize( normal ), directionalLights[ 0 ].direction );',
+      '  vec3 rc = texture2D( gradientMap, vec2( dd * 0.5 + 0.5, 0.0 ) ).rgb; rc = mix( rc, vec3( 1.0 ), c3dFace * clamp( vC3dHw, 0.0, 1.0 ) );',
+      '  outgoingLight = ( diffuseColor.rgb * directionalLights[ 0 ].color + reflectedLight.indirectDiffuse ) * rc + totalEmissiveRadiance; }',
+      '#endif'].join('\n'))
+      .replace('#include <tonemapping_fragment>', [
+      '{ vec3 vv = normalize( vViewPosition ); vec3 nn = normalize( normal );',
+      '  float edge = smoothstep( 0.58, 0.72, 1.0 - max( dot( nn, vv ), 0.0 ) );',
+      '  gl_FragColor.rgb += c3dRimCol * c3dRim * edge * ( 0.35 + 0.65 * diffuseColor.rgb );',
+      '  #if NUM_DIR_LIGHTS > 0',
+      '  if ( c3dSpec > 0.0 ) { vec3 hh = normalize( directionalLights[ 0 ].direction + vv ); float sp = pow( max( dot( nn, hh ), 0.0 ), 24.0 );',
+      '    gl_FragColor.rgb += c3dSpec * smoothstep( 0.42, 0.5, sp ) * mix( vec3( 1.0 ), diffuseColor.rgb + 0.4, 0.4 ); }',
+      '  #endif',
+      '}', '#include <tonemapping_fragment>'].join('\n')); };
+  mat.needsUpdate = true; }
+/* per-vertex face weight (head skin of the base's own meshes, not hair) for the "faces stay bright" setting */
+function c3dFaceAttr(ch, m) { const o = m.mesh, g = o.geometry, n = g.attributes.position.count; if (g.attributes.c3dHw) return;
+  const U = o.userData.c3d, own = m.kind === 'base' && !/hair/i.test(m.name) && U.hw, a = new Float32Array(n); if (own) a.set(U.hw);
+  g.setAttribute('c3dHw', new THREE.BufferAttribute(a, 1)); }
+/* apply the design's shading to every mesh (c3dLooks calls it) */
+function c3dShade(ch) { const sh = ch.design.shade, anime = sh.style === 'anime', ramp = anime ? c3dRamp(sh) : null;
+  const key = JSON.stringify(sh); const ink = new THREE.Color(anime ? sh.ink_col : 0x05070d), iw = .006 * (anime ? sh.ink_w : 1);
+  ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, U = o.userData.c3d; c3dFaceAttr(ch, m);
+    U.ink.material.color.copy(ink); U.ink.material.userData.iw.value = iw;
+    if (mat.userData.c3dShadeKey === key) return; mat.userData.c3dShadeKey = key;
+    if (!mat.userData.grad0) Object.defineProperty(mat.userData, 'grad0', {value: mat.gradientMap || 'none', enumerable: false, configurable: true, writable: true});
+    if (!anime) { delete mat.userData.c3dShade; mat.gradientMap = mat.userData.grad0 === 'none' ? null : mat.userData.grad0; c3dShadeHook(mat); return; }
+    const hair = (m.kind === 'part' && m.slot === 'hair') || (m.kind === 'base' && /hair/i.test(m.name));
+    mat.userData.c3dShade = {rim: sh.rim, rim_col: sh.rim_col, spec: hair ? sh.spec : 0, face: sh.face};
+    mat.gradientMap = ramp; c3dShadeHook(mat); });
+  if (ch.wmats) ch.wmats.ink.color.copy(ink); }
+
 /* ---- measurements (m, at the character's height): what the Claude export reports ---- */
 function c3dMeasure(ch) {
   c3dRestPose(ch); ch.root.updateMatrixWorld(true);
@@ -849,6 +925,7 @@ function c3dClaudeMarkdown(ch, extra) {
   L.push('', '## Swing (hair and cloth)', '', 'Swing bones are ADDED to the skeleton (named `Swing_<part>_<chain>_<n>`, children of the trunk bone the part follows); the RIG_SPEC bones and clips are untouched. A spring per bone makes the hanging bits lag, bounce and settle, kept out of the head, chest, hips and legs. ' + (d.swing_on ? 'Swing is on.' : 'Swing is OFF for this character (the chains stay at rest).'), '');
   if (rig.swing.length) { L.push('| Mesh | Follows | Chains | Bones per chain |', '|---|---|---|---|'); rig.swing.forEach(w => L.push('| ' + w.mesh + ' | ' + w.anchor + ' | ' + w.chains + ' | ' + w.bones_per_chain + ' |')); }
   else L.push('Nothing on this character hangs far enough to swing.');
+  const sh = d.shade; L.push('', '## Look (shading)', '', sh.style === 'anime' ? 'Anime cel shading: shadow colour ' + sh.shadow + ', edge at ' + sh.split + ' (softness ' + sh.soft + '), rim light ' + sh.rim + ' ' + sh.rim_col + ', hair shine ' + sh.spec + ', bright face ' + sh.face + ', outline ' + sh.ink_w + 'x ' + sh.ink_col + '. Materials only: meshes, bones and lights are unchanged.' : 'The game\'s own 3-step toon shading.');
   L.push('', '## Measurements (rest pose, metres)', '', '| Measure | Value |', '|---|---|');
   ['height', 'hip_height', 'shoulder_width', 'torso', 'neck', 'upper_arm_L', 'forearm_L', 'upper_arm_R', 'forearm_R', 'thigh_L', 'shin_L', 'thigh_R', 'shin_R'].forEach(k => L.push('| ' + k + ' | ' + mz[k] + ' |'));
   L.push('', '## Parts', '', '| Slot | File | Tint | Fit | Offset (m) | Turn (deg) | Scale | Source |', '|---|---|---|---|---|---|---|---|');
