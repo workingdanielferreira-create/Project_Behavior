@@ -116,6 +116,7 @@ details[open] summary .chev { transform: rotate(90deg); }
 </div>
 <script src="../lib/three.min.js"></script>
 <script src="../lib/OrbitControls.js"></script>
+<script src="../js/landscape.js"></script>   <!-- landscape composer (before world3d.js) -->
 <script src="../js/world3d.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
 <script src="../js/envkits.js"></script>
@@ -296,7 +297,9 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
 const DEF = World3D.defaults();
 const LABEL = {meadow: 'Meadow', dusk: 'Dusk (V3 night)', moon: 'Rocky moon', crystal: 'Crystal', lava: 'Lava', ice: 'Ice', desert: 'Desert',
   ...Object.fromEntries(Impact3D.KINDS.map(k => [k.id, k.title.replace(/^Explosion: /, '')])),
-  arch: 'Arch', ruin_wall: 'Ruined wall', giant_crystal: 'Giant crystal', monolith: 'Monolith', rock_spire: 'Rock spire', pine: 'Pine', round: 'Round', dead: 'Dead'};
+  arch: 'Arch', ruin_wall: 'Ruined wall', giant_crystal: 'Giant crystal', monolith: 'Monolith', rock_spire: 'Rock spire', pine: 'Pine', round: 'Round', dead: 'Dead',
+  ...(window.Landscape ? Object.fromEntries([...Landscape.MOUNTAIN, ...Landscape.VALLEY, ...Landscape.HILL].map(x => [x[0], x[1]])) : {})};
+const TIP = window.Landscape ? Object.fromEntries([...Landscape.MOUNTAIN, ...Landscape.VALLEY, ...Landscape.HILL].map(x => [x[0], x[2]])) : {};   // chip tooltips
 function buildPanel() {
   const open = new Set(Array.from(document.querySelectorAll('#side details[open]')).map(d => d.dataset.id)); if (!document.querySelector('#side details')) open.add('planet');
   let h = '';
@@ -307,7 +310,7 @@ function buildPanel() {
       if (type === 'bool') h += '<div class="row"><input type="checkbox" id="' + id + '" data-s="' + s.id + '" data-k="' + k + '"' + (val ? ' checked' : '') + '><label for="' + id + '">' + esc(label) + '</label></div>';
       else if (type === 'num') h += '<div class="row"><label for="' + id + '">' + esc(label) + '</label>' + (isDef ? '' : '<button type="button" class="reset" data-reset="' + s.id + '.' + k + '" title="Back to ' + def + '">reset</button>') + '</div><div class="row"><input type="range" aria-label="' + esc(label) + '" data-s="' + s.id + '" data-k="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + val + '"><input type="number" id="' + id + '" data-s="' + s.id + '" data-k="' + k + '" step="' + st + '" value="' + val + '"></div>';
       else if (type === 'pick') h += '<div class="row"><label for="' + id + '">' + esc(label) + '</label><select id="' + id + '" data-s="' + s.id + '" data-k="' + k + '">' + mn.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></div>';
-      else h += '<div class="row"><span>' + esc(label) + '</span></div><div class="chips" role="group" aria-label="' + esc(label) + '">' + mn.map(o => '<button type="button" data-s="' + s.id + '" data-k="' + k + '" data-o="' + o + '" aria-pressed="' + val.includes(o) + '">' + esc(LABEL[o] || o) + '</button>').join('') + '</div>';
+      else h += '<div class="row"><span>' + esc(label) + '</span></div><div class="chips" role="group" aria-label="' + esc(label) + '">' + mn.map(o => '<button type="button" data-s="' + s.id + '" data-k="' + k + '" data-o="' + o + '" aria-pressed="' + val.includes(o) + '"' + (TIP[o] ? ' title="' + esc(TIP[o]) + '"' : '') + '>' + esc(LABEL[o] || o) + '</button>').join('') + '</div>';
       if (help) h += '<div class="help">' + esc(help) + '</div>';
       h += '</div>'; }
     h += '</div></details>'; }

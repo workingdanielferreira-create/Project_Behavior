@@ -24,6 +24,7 @@ const LOOKS = ['meadow', 'dusk', 'moon', 'crystal', 'lava', 'ice', 'desert'];
 // Environment kit themes (v3/js/envkits.js): one per planet ('random' = one the other planets don't use)
 const KIT_THEMES = [['random', 'Random'], ['nature', 'Nature'], ['village', 'Medieval village'], ['city', 'City'], ['scifi', 'Sci-fi'],
   ['garden', 'Sakura garden (baked)'], ['jungle', 'Jungle (baked)'], ['dunes', 'Desert dunes (baked)'], ['metropolis', 'Metropolis (baked)']];
+const LS = typeof Landscape !== 'undefined' ? Landscape : null;   // js/landscape.js (load it before this file)
 const SECTIONS = [
   {id: 'planet', title: 'Planet', help: 'The globe itself. Off = the flat walled arena exactly as before.', fields: [
     ['enabled', 'Planet on', 'bool', true, 0, 0, 0, 'Off = the old flat arena with walls (everything else on this page except Gravity is ignored).'],
@@ -85,6 +86,16 @@ const SECTIONS = [
     ['hills', 'Small hills & dips', 'num', 24, 0, 80, 1, 'Low bumps and hollows for variety (Rounded hills: how many hills).'],
     ['hill_height_m', 'Hill height (m)', 'num', 1.6, 0, 30, 0.1, 'Rounded hills look best at 3-8 m.'],
     ['hill_size_m', 'Hill radius (m)', 'num', 10, 2, 60, 0.5, 'Rounded hills only (bumps are 4-9 m).'],
+    // Landscape composer (js/landscape.js): links that tie mountains, valleys and hills together, and zones the rest follows
+    ['compose', 'Cohesive landscape', 'bool', false, 0, 0, 0, 'Mountains, valleys and hills grow links to each other (foothills, passes, crater lakes, river runs, hill stairways ...) and trees, rocks, crystals, buildings and landmarks follow the land. Off = everything placed on its own, as before.'],
+    ['compose_style', 'Landscape style', 'pick', 'balanced', LS ? Object.entries(LS.STYLES).map(([k, v]) => [k, v[0]]) : [['balanced', 'Balanced']], 0, 0, 'A ready-made set of links. Custom = use the three lists below.'],
+    ['link_pct', 'Linked features (%)', 'num', 70, 0, 100, 1, 'Chance for each mountain and valley to grow links.'],
+    ['links_each', 'Links each', 'num', 1, 1, 3, 1, 'How many links each linked mountain / valley grows.'],
+    ['hill_groups', 'Hill groups', 'num', 4, 0, 30, 1, 'Extra groups of hills laid out by the hill links (clusters, stairways, amphitheatres ...).'],
+    ['mountain_links', 'Mountain links (Custom style)', 'list', LS ? LS.MOUNTAIN.map(x => x[0]) : [], LS ? LS.MOUNTAIN.map(x => x[0]) : [], 0, 0, LS ? LS.MOUNTAIN.map(x => x[1] + ': ' + x[2]).join(' ') : ''],
+    ['valley_links', 'Valley links (Custom style)', 'list', LS ? LS.VALLEY.map(x => x[0]) : [], LS ? LS.VALLEY.map(x => x[0]) : [], 0, 0, LS ? LS.VALLEY.map(x => x[1] + ': ' + x[2]).join(' ') : ''],
+    ['hill_links', 'Hill links (Custom style)', 'list', LS ? LS.HILL.map(x => x[0]) : [], LS ? LS.HILL.map(x => x[0]) : [], 0, 0, LS ? LS.HILL.map(x => x[1] + ': ' + x[2]).join(' ') : ''],
+    ['zones', 'Scenery follows the land', 'bool', true, 0, 0, 0, 'With Cohesive landscape on: trees grow at mountain feet, along valleys and shores (few on peaks), rocks gather at cliff feet, crystals on peaks and in gorges, buildings on the plains, landmarks on the heights.'],
     ['layer_m', 'Layer height (m)', 'num', 2.5, 0, 10, 0.1, 'Height of each ground layer (terrace). 0 = smooth slopes, no layers.'],
     ['cliff_pct', 'Cliff steepness (%)', 'num', 80, 0, 98, 1, 'How much of each layer is flat ledge; the rest is the cliff face up to the next layer. Higher = narrower, steeper cliffs.'],
     ['strata', 'Layer colours', 'bool', true, 0, 0, 0, 'Each layer gets its own colour band (deep valley floors, rocky heights, pale peaks); cliff faces show striped rock.'],
@@ -371,10 +382,13 @@ class World {
   // ---------------------------------------------------------------- planet space helpers
   randU() { const z = this.r(-1, 1), a = this.r(0, Math.PI * 2), s = Math.sqrt(1 - z * z); return new THREE.Vector3(Math.cos(a) * s, z, Math.sin(a) * s); }
   // u far enough from the start spot (top, u = +Y at fight start) and from other solids
-  freeU(rad, tries) { const clear = this.cfg.planet.start_clear_m / this.R;
-    for (let i = 0; i < (tries || 30); i++) { const u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear + rad / this.R) continue;
-      if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; if (this.steepU(u, rad)) continue; if (this.wetU(u)) continue; return u; }
+  freeU(rad, tries, kind) { const clear = this.cfg.planet.start_clear_m / this.R, z = kind && this.zonesOn;
+    for (let i = 0; i < (tries || 30) * (z ? 3 : 1); i++) { const u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear + rad / this.R) continue;
+      if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; if (this.steepU(u, rad)) continue; if (this.wetU(u)) continue;
+      if (z && !this.wants(kind, u)) continue; return u; }
     return null; }
+  // Landscape zones (js/landscape.js): does a thing of this kind want to stand at u? (always yes with zones off)
+  wants(kind, u) { return !this.zonesOn || this.rnd() < LS.want(kind, LS.zone(this, u)); }
   // orient obj so its +Y is u, random spin, base lifted
   orient(obj, u, lift, spin, foot) { obj.position.copy(u).multiplyScalar(this.R + (foot ? this.hBase(u, foot) : this.hU(u)) + (lift || 0)); obj.quaternion.setFromUnitVectors(UP, u);
     if (spin !== 0) obj.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin == null ? this.r(0, Math.PI * 2) : spin)); }
@@ -408,14 +422,14 @@ class World {
     const away = (c, d) => { const t = new THREE.Vector3(r(-1, 1), r(-1, 1), r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) t.set(1, 0, 0).addScaledVector(c, -c.x);
       t.normalize(); return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
     const spot = rad => { for (let k = 0; k < 40; k++) { const c = randU(); if (Math.acos(Math.min(1, c.y)) * R >= flat + rad * .5) return c; } return null; };
-    const add = (c, rad, H, sh) => { if (f.length < 320 * 6 && rad > .2 && Math.abs(H) > 1e-3) { f.push(c.x, c.y, c.z, rad, H, sh); return true; } return false; };
+    const add = (c, rad, H, sh) => { if (f.length < 520 * 6 && rad > .2 && Math.abs(H) > 1e-3) { f.push(c.x, c.y, c.z, rad, H, sh); return true; } return false; };
     // each valley's blobs are kept (Water: lakes fill some of them)
     let vb = null; const addV = (c, rad, H) => { if (add(c, rad, H, 1)) vb.push({c: c.clone(), r: rad}); };
     if (tOn) {
     // Landforms (Daniel 2026-12-13): mountain form / placement / height spread, gorges, rounded hills. The classic forms
     // draw the random numbers in the same order as before, so old worlds come out the same.
     const MF = T.mountain_form || 'peaks', PL = T.mountain_place || 'scatter', VAR = (T.mountain_var_pct == null ? 30 : T.mountain_var_pct) / 100;
-    const nM = Math.round(T.mountains), mC = [];
+    const nM = Math.round(T.mountains), mC = [], vC = [];   // mountains / valleys, for the gorges and the landscape composer
     // the point d m from c along direction angle a (round c's own tangent frame), or along the great circle from b through c
     const frame = c => { const t1 = new THREE.Vector3(Math.abs(c.y) < .9 ? 0 : 1, Math.abs(c.y) < .9 ? 1 : 0, 0).cross(c).normalize(); return [t1, new THREE.Vector3().crossVectors(c, t1)]; };
     const along = (c, a, d) => { const [t1, t2] = frame(c), dir = t1.multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
@@ -432,11 +446,11 @@ class World {
       return along(new THREE.Vector3(0, 1, 0), r(0, 6.28), Math.acos(Math.max(-1, Math.min(1, cz))) * R); };
     // ridge / carve strips: great-circle pieces (cut short so the straight chord hugs the ground)
     const g = []; const strip = (a, b, w, hA, hB, mode) => { const n = Math.max(1, Math.ceil(a.angleTo(b) / .25));
-      for (let k = 0; k < n && g.length < 400 * 10; k++) { const p0 = a.clone().lerp(b, k / n).normalize(), p1 = a.clone().lerp(b, (k + 1) / n).normalize();
+      for (let k = 0; k < n && g.length < 700 * 10; k++) { const p0 = a.clone().lerp(b, k / n).normalize(), p1 = a.clone().lerp(b, (k + 1) / n).normalize();
         g.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, w, hA + (hB - hA) * k / n, hA + (hB - hA) * (k + 1) / n, mode); } };
     for (let i = 0; i < nM; i++) { let rad = T.mountain_size_m * r(.7, 1.3), H = T.mountain_height_m * (.95 + (rnd() * 2 - 1) * VAR);
       if (MF === 'massif') { rad = Math.min(Math.max(rad * 1.4, H * 2), R * 1.2); H = Math.min(H, rad * .5); }
-      const c = spotM(rad, i); if (!c) continue; mC.push({c, rad});
+      const c = spotM(rad, i); if (!c) continue; mC.push({c, rad, H});
       if (MF === 'massif') {   // skirt + body + summit stacked (sums to H at the top), ridges running down the sides
         add(c, rad, H * .42, 1); add(c, rad * .62, H * .33, 1.1); add(c, rad * .3, H * .25, 1.25);
         const n = 3 + (rnd() * 3 | 0), a0 = r(0, 6.28);
@@ -449,7 +463,7 @@ class World {
           if (Math.acos(Math.min(1, p.y)) * R > flat + rk * .4) { add(p, rk, hk, r(1, 1.15)); if (prev) strip(prev, p, rk * .55, prevH * .6, hk * .6, 0); prev = p; prevH = hk; }
           if (ring) p = away(along(N0, ringAt.a + (k + 1 - (n - 1) / 2) * step / Math.max(1, R * Math.sin(ringAt.d / R)), ringAt.d), step * r(0, .12));
           else { const nx = prev && prev !== p ? beyond(prev, p, step) : along(p, r(0, 6.28), step); p = away(nx, step * r(0, .3)); }
-          if (k === n - 1) mC.push({c: prev || c, rad: rk}); }
+          if (k === n - 1) mC.push({c: prev || c, rad: rk, H: prevH || hk}); }
       } else {
         add(c, rad, H, r(1.05, 1.35)); const n = 2 + (rnd() * 2 | 0);
         for (let k = 0; k < n; k++) add(away(c, rad * r(.3, .8)), rad * r(.4, .65), H * r(.35, .75), r(1, 1.5)); } }
@@ -466,15 +480,21 @@ class World {
             for (let q = 1; q <= n; q++) { const t = q / n, u = A.clone().lerp(B, t).normalize(); if (q < n && side.lengthSq() > .5) u.addScaledVector(side, Math.sin(t * Math.PI) * Math.sin(t * 7 + ph) * w * .9 / R).normalize(); path.push(u); } }
           let tot = 0; const cum = [0]; for (let j = 1; j < path.length; j++) cum.push(tot += path[j - 1].angleTo(path[j]) * R);
           const fl = d => { const t = tot > 0 ? d / tot : 1; return t < .65 ? -D : -D * (1 - (t - .65) / .35); };
-          for (let j = 1; j < path.length; j++) strip(path[j - 1], path[j], w * .5, fl(cum[j - 1]), fl(cum[j]), 1); } }
+          for (let j = 1; j < path.length; j++) strip(path[j - 1], path[j], w * .5, fl(cum[j - 1]), fl(cum[j]), 1);
+          vC.push({c: hub, e: path[Math.max(0, Math.round(path.length * .6) - 1)], rad: w, D}); } }
     } else
     for (let i = 0; i < Math.round(T.valleys); i++) { const rad = T.valley_size_m * r(.7, 1.3), H = -T.valley_depth_m * r(.7, 1.2), c = spot(rad); if (!c) continue;
       vb = []; const n = 2 + (rnd() * 2 | 0); let prev = c, p = away(c, rad * r(.5, .8)); addV(c, rad * r(.6, .9), H * r(.7, 1));   // a line of sunk blobs
       for (let k = 1; k < n; k++) { addV(p, rad * r(.6, .9), H * r(.7, 1)); const nx = p.clone().multiplyScalar(2).sub(prev).normalize(); prev = p; p = away(nx, rad * r(0, .25)); }
-      if (vb.length) this.tValleys.push(vb); }
+      if (vb.length) { this.tValleys.push(vb); vC.push({c: vb[0].c, e: vb[vb.length - 1].c, rad, D: -H}); } }
     if (T.hill_form === 'domes') for (let i = 0; i < Math.round(T.hills); i++) { const rad = Math.max(2, T.hill_size_m || 10) * r(.7, 1.3), H = T.hill_height_m * r(.7, 1.2), c = spot(rad * .6); if (!c) continue;
       for (let k = 0; k < 3; k++) add(k ? away(c, rad * r(0, .07)) : c, rad * (1 - k * .3), H / 3, 1); }   // 3 stacked layers -> a smooth dome
     else for (let i = 0; i < Math.round(T.hills); i++) { const rad = r(4, 9), c = spot(rad * .5); if (!c) continue; add(c, rad, T.hill_height_m * r(.6, 1) * (rnd() < .55 ? 1 : -1), 1); }
+    // Landscape composer: links between the mountains, valleys and hills (js/landscape.js); draws its random numbers
+    // after everything above, so the classic parts stay where they were
+    this.tLinks = null;
+    if (T.compose && LS) this.tLinks = LS.compose({R, T, flat, rnd, r, add, strip, along, beyond, away, spot, mC, vC,
+      lake: (c, rad) => this.tValleys.push([{c: c.clone(), r: rad}])});
     this.gn = g.length / 10; this.gp = new Float32Array(g); this.gs = new Float32Array(g);
     }
     if (!tOn) { this.gn = 0; this.gp = this.gs = new Float32Array(0); }
@@ -484,6 +504,7 @@ class World {
     this.tMax = Math.max(1, T.mountain_height_m); this.tMin = Math.max(1, T.valley_depth_m);
     this.tIsl = isl; this.tIslR = Math.max(6, flat);
     this.terrOn = this.tn > 0 || this.gn > 0 || isl != null;
+    this.zonesOn = !!(this.terrOn && tOn && T.compose && T.zones && LS);
   }
   // height (m) at unit vector n (nx, ny, nz) with table t (tp or ts) and start spot s
   _th(nx, ny, nz, t, s) {
@@ -652,11 +673,13 @@ class World {
       for (let i = 0; i < n; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
         if (this.terrOn && this.steepU(u, .4)) continue;   // nothing sticks out of a cliff face
         if (this.wetU(u)) continue;   // nor out of a lake / the sea
+        if (this.zonesOn && !this.wants(k === 'crystals' ? 'crystal' : k, u)) continue;   // Landscape zones
         const blades = k === 'grass' ? 3 : 1;
         for (let b = 0; b < blades; b++) { us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; this.orient(o, u, lift, null); if (k === 'grass') { o.translateX((b - 1) * .1 * s); o.rotateZ((b - 1) * .3); o.scale.setScalar(this.r(.7, 1.3)); }
           else if (k === 'stones') { o.scale.set(this.r(.6, 1.6), this.r(.4, .9), this.r(.6, 1.6)); }
           else { o.scale.set(1, this.r(1.6, 3), 1); o.rotateX(this.r(-.4, .4)); }
           o.updateMatrix(); im.setMatrixAt(j, o.matrix); col.set(this.pick(cols)).offsetHSL(0, 0, this.r(-.05, .05)); im.setColorAt(j, col); j++; } }
+      if (!j) continue;   // nothing placed: an empty instanced mesh with no colours breaks the renderer
       im.count = j; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; this.root.add(im);
       this.cover.push({im, us, keep: im.instanceMatrix.array.slice(), hid: new Uint16Array(j)}); }
   }
@@ -665,16 +688,18 @@ class World {
   _kitCover(L, n, clear, s) {
     const all = L.list.slice().sort(() => this.rnd() - .5).map(e => EnvKits.partOf(this.theme, e)).filter(Boolean), cap = EnvKits.BUDGET[L === this.kitTheme().grass ? 'grass' : 'stones'];
     const light = all.filter(p => p.tris <= cap), vars = (light.length ? light : all).slice(0, 5); if (!vars.length) return;
+    const zk = L === this.kitTheme().grass ? 'grass' : 'stones';
     const tint = this.cfg.kits.tint_pct / 100, o = new THREE.Object3D(), M = new THREE.Matrix4(), S = new THREE.Matrix4(), col = new THREE.Color();
     vars.forEach((p, vi) => { const b = p.box, ph = Math.max(.02, b.max.y - b.min.y), wd = Math.max(.02, b.max.x - b.min.x, b.max.z - b.min.z);
       const mid = L.h ? (L.h[0] + L.h[1]) / 2 * s : s, sc = L.h ? mid / (L.wide ? wd : ph) : s; const m = Math.ceil(n / vars.length);
       const T = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
       const ims = p.meshes.map(mm => new THREE.InstancedMesh(mm.geo, EnvKits.matFor(this, mm.mat, tint), m)); const us = new Float32Array(m * 3); let j = 0;
       for (let i = 0; i < m; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
-        if (this.terrOn && this.steepU(u, .4)) continue; if (this.wetU(u)) continue;
+        if (this.terrOn && this.steepU(u, .4)) continue; if (this.wetU(u)) continue; if (this.zonesOn && !this.wants(zk, u)) continue;
         this.orient(o, u, -.02, null); o.updateMatrix(); const k = sc * this.r(.75, 1.3); S.makeScale(k, k * this.r(.85, 1.15), k);
         M.copy(o.matrix).multiply(S).multiply(T); col.setScalar(this.r(.86, 1));
         ims.forEach(im => { im.setMatrixAt(j, M); im.setColorAt(j, col); }); us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; j++; }
+      if (!j) return;   // nothing placed (all wet / steep / unwanted): an empty instanced mesh with no colours breaks the renderer
       ims.forEach(im => { im.count = j; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; this.root.add(im);
         this.cover.push({im, us: us.subarray(0, j * 3), keep: im.instanceMatrix.array.slice(), hid: new Uint16Array(j)}); }); }); }
   // Ground cover inside a new hole (bowl group g: local x along it, half length hl, half width w) is hidden while the
@@ -732,7 +757,7 @@ class World {
     it.fadeU.value = k; }
   _buildLandmarks() {
     const L = this.cfg.landmarks; if (!L.enabled || !L.count || !L.kinds.length) return; const s = L.size_pct / 100, pal = this.pal;
-    for (let i = 0; i < L.count; i++) { const kind = this.pick(L.kinds); const u = this.freeU(6 * s, 60); if (!u) continue;
+    for (let i = 0; i < L.count; i++) { const kind = this.pick(L.kinds); const u = this.freeU(6 * s, 60, 'landmark'); if (!u) continue;
       const g = new THREE.Group(); const rock = this.toon(pal.rock[0]), rock2 = this.toon(pal.rock[1]); let cols = [];
       const spin = this.r(0, Math.PI * 2); this.orient(g, u, 0, spin, 3 * s);
       const colAt = (lx, lz, r, h) => { const p = new THREE.Vector3(lx, 0, lz).applyQuaternion(g.quaternion).add(g.position).normalize(); return {u: p, r, h}; };
@@ -780,7 +805,7 @@ class World {
     return {g, h: y + r * .3, r: r * 1.05, parts}; }
   _buildPillars() {
     const P = this.cfg.pillars; if (!P.enabled) return; const s = P.size_pct / 100; const n = Math.min(400, Math.round(P.density * this.area / 1000));
-    for (let i = 0; i < n; i++) { const stack = this.rnd() * 100 < P.multi_chance; const pm = this._pillarMesh(s, stack); const u = this.freeU(pm.r); if (!u) continue;
+    for (let i = 0; i < n; i++) { const stack = this.rnd() * 100 < P.multi_chance; const pm = this._pillarMesh(s, stack); const u = this.freeU(pm.r, 30, 'pillar'); if (!u) continue;
       this.orient(pm.g, u, -.1, undefined, pm.r); this._addItem('pillar', 'pillars', u, pm.g, [{r: pm.r, h: pm.h}], {hp: P.hp, maxHp: P.hp, color: this.pal.rock[0], height: pm.h, parts: pm.parts}); }
   }
   _treeMesh(kind, s) { const kt = this.kit('trees', kind, s);
@@ -795,7 +820,7 @@ class World {
     return {g, h, r: .45 * s}; }
   _buildScenery() {
     const S = this.cfg.scenery; if (!S.enabled) return; const s = S.size_pct / 100, per = this.area / 1000, pal = this.pal;
-    const add = (kind, n, make) => { for (let i = 0; i < Math.min(500, Math.round(n * per)); i++) { const m = make(); const u = this.freeU(m.r + .5); if (!u) continue; this.orient(m.g, u, -.05, undefined, m.r);
+    const add = (kind, n, make) => { for (let i = 0; i < Math.min(500, Math.round(n * per)); i++) { const m = make(); const u = this.freeU(m.r + .5, 30, kind); if (!u) continue; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem(kind, 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h}); } };
     const tree = () => { const k = this.pick(S.tree_kinds); const m = this._treeMesh(k, s); m.col = pal.leaf[0]; return m; };
     const KT = this.kitTheme(), trees = S.tree_kinds.length && !(KT && KT.noTrees);   // the sci-fi theme has no trees
@@ -819,7 +844,7 @@ class World {
   _buildGroves(S, make) {
     const R = this.R, rad = Math.max(1, S.grove_radius_m), clear = this.cfg.planet.start_clear_m / R, placed = [];
     const want = Math.min(700, Math.round(Math.max(1, S.groves) * Math.PI * rad * rad / 100 * S.grove_density)); const per = Math.max(1, Math.ceil(want / Math.max(1, S.groves)));
-    const centres = []; for (let i = 0; i < Math.max(1, Math.round(S.groves)); i++) { for (let k = 0; k < 20; k++) { const c = this.randU(); if (Math.acos(Math.min(1, c.y)) < clear + rad * .6 / R) continue; centres.push(c); break; } }
+    const centres = []; for (let i = 0; i < Math.max(1, Math.round(S.groves)); i++) { for (let k = 0; k < (this.zonesOn ? 60 : 20); k++) { const c = this.randU(); if (Math.acos(Math.min(1, c.y)) < clear + rad * .6 / R) continue; if (this.zonesOn && (this.wetU(c) || !this.wants('tree', c))) continue; centres.push(c); break; } }
     const near = (c, d) => { const t = new THREE.Vector3(this.r(-1, 1), this.r(-1, 1), this.r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) return null; t.normalize();
       return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
     let made = 0;
@@ -835,7 +860,7 @@ class World {
   _buildKitBuilds() {
     const KT = this.kitTheme(), KC = this.cfg.kits; if (!KT || !KT.builds || !(KC.buildings > 0)) return; const s = KC.building_size_pct / 100;
     for (let i = 0; i < Math.min(40, KC.buildings); i++) { const b = this._kitBuild(this.pick(KT.builds), s); if (!b) continue;
-      const u = this.freeU(b.rad, 60); if (!u) continue;
+      const u = this.freeU(b.rad, 60, 'building'); if (!u) continue;
       this.orient(b.g, u, -.15, this.r(0, Math.PI * 2), Math.min(b.rad * .6, 6));
       const cols = b.cols.map(c => ({u: new THREE.Vector3(c[0], 0, c[1]).applyQuaternion(b.g.quaternion).add(b.g.position).normalize(), r: c[2], h: c[3]}));
       this._addItem('building', 'landmarks', u, b.g, cols, {breakable: false, solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme}); } }
