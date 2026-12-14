@@ -21,3 +21,13 @@ an outfit is worn by binding it to the base body's bones by name. The V3 rig (`v
 Spine/Spine1/Spine2, neck_01 -> Neck, clavicle_l -> LeftShoulder, upperarm_l -> LeftArm, lowerarm_l -> LeftForeArm,
 hand_l -> LeftHand, thigh_l -> LeftUpLeg, calf_l -> LeftLeg, foot_l -> LeftFoot, ball_l -> LeftToeBase, same for
 _r / Right) and retarget the rest pose the way `v3/tools/blender/paragon_moves.py` does for Unreal-skeleton packs.
+
+## girush_yw/ (added 2026-12-14, anime-proportioned base)
+
+| Folder | Source | Licence | Page |
+|---|---|---|---|
+| girush_yw/ | "Base Rigged Stylized Humanoid Character (YW)" (Young Warrior) by Girush: `YW_Male.glb` = slim anime-proportioned male body, head, eyes, hair, its body / face / eye textures | **CC0 1.0** (OpenGameArt licence field and the pack's readme: "released under CC0 / Public Domain") | https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw |
+
+Changes (by `v3/tools/blender/yw_import.py`, from the pack's .blend): metres, modifiers applied, materials rebuilt
+from the pack's own textures, twist / helper bones merged into their parents, bones renamed to RIG_SPEC (Mixamo)
+names (incl. LeftEye / RightEye, and its sword mount as Weapon_R / WeaponTip_R), the pack's 3 demo clips left out.

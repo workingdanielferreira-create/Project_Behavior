@@ -25,6 +25,7 @@ const C3D_SRC = {
   ubc: {name: 'Quaternius, Universal Base Characters [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/universal-base-characters'},
   outfits: {name: 'Quaternius, Modular Character Outfits - Fantasy [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/modular-character-outfits-fantasy'},
   ual: {name: 'Quaternius, Universal Animation Library 1 + 2 (Standard) + Mesh2Motion', lic: 'CC0 1.0', url: 'https://quaternius.itch.io'},
+  girush: {name: 'Girush, Base Rigged Stylized Humanoid Character (YW) [OpenGameArt]', lic: 'CC0 1.0', url: 'https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw'},
   weapons: {name: 'see characters/weapons3d/CREDITS.md (KayKit, Poly Haven, Quaternius, OpenGameArt: CC0)', lic: 'CC0 1.0 (keyblades: CC-BY-4.0)', url: ''}};
 const C3D_BASES = [
   {id: 'ubc_male', name: 'Base male', file: 'bases/quaternius_ubc/Superhero_Male.glb', src: 'ubc', sex: 'male',
@@ -33,6 +34,7 @@ const C3D_BASES = [
   {id: 'ubc_female', name: 'Base female', file: 'bases/quaternius_ubc/Superhero_Female.glb', src: 'ubc', sex: 'female',
    skins: [{id: 'light', name: 'Light', file: 'bases/quaternius_ubc/skins/T_Superhero_Female_Light.jpg'},
            {id: 'dark', name: 'Dark', file: 'bases/quaternius_ubc/skins/T_Superhero_Female_Dark.jpg'}]},
+  {id: 'yw_male', name: 'Anime male (YW)', file: 'bases/girush_yw/YW_Male.glb', src: 'girush', sex: 'male', skins: []},
   {id: 'ual', name: 'Game body (mannequin)', file: 'ual_swordsman/ual_swordsman.glb', src: 'ual', sex: '', skins: []}];
 /* part slots, in the order they are listed. One part per slot. */
 const C3D_SLOTS = [
@@ -75,6 +77,8 @@ const C3D_BODY = [
   {k: 'chest', g: 'Torso', l: 'Chest', how: 'T', bones: ['Spine2'], min: .7, max: 1.6},
   {k: 'waist', g: 'Torso', l: 'Waist', how: 'T', bones: ['Spine', 'Spine1'], min: .6, max: 1.7},
   {k: 'hips', g: 'Torso', l: 'Hips', how: 'T', bones: ['Hips'], min: .7, max: 1.6},
+  {k: 'bust', g: 'Torso', l: 'Bust', how: 'R', bones: [], min: .5, max: 2.2},
+  {k: 'glutes', g: 'Torso', l: 'Glutes', how: 'R', bones: [], min: .6, max: 1.8},
   {k: 'shoulders', g: 'Torso', l: 'Shoulder width', how: 'L', bones: ['SShoulder'], min: .5, max: 1.8, side: 1},
   {k: 'upper_arm_len', g: 'Arms', l: 'Upper arm length', how: 'L', bones: ['SArm'], min: .6, max: 1.6, side: 1},
   {k: 'upper_arm_thick', g: 'Arms', l: 'Upper arm thickness', how: 'T', bones: ['SArm'], min: .6, max: 1.9, side: 1},
@@ -86,6 +90,7 @@ const C3D_BODY = [
   {k: 'shin_len', g: 'Legs', l: 'Shin length', how: 'L', bones: ['SLeg'], min: .6, max: 1.6, side: 1},
   {k: 'shin_thick', g: 'Legs', l: 'Shin thickness', how: 'T', bones: ['SLeg'], min: .6, max: 1.8, side: 1},
   {k: 'foot', g: 'Legs', l: 'Foot size', how: 'G', bones: ['SFoot'], min: .6, max: 1.6, side: 1}];
+/* how R = a soft region of flesh (no bone: bust, glutes), shaped before the bone bake like the face; 1 = as modelled */
 /* body keys as stored: side sliders get _L / _R */
 function c3dBodyKeys() { const out = []; C3D_BODY.forEach(s => { if (s.side) out.push(s.k + '_L', s.k + '_R'); else out.push(s.k); }); return out; }
 const C3D_BODY_PRESETS = {
@@ -96,6 +101,15 @@ const C3D_BODY_PRESETS = {
   'Hero': {chest: 1.2, waist: .9, shoulders: 1.2, upper_arm_thick: 1.2, forearm_thick: 1.15, neck_thick: 1.15, head: .92, thigh_len: 1.06, shin_len: 1.06},
   'Lanky': {bulk: .85, torso_len: 1.1, upper_arm_len: 1.15, forearm_len: 1.15, thigh_len: 1.15, shin_len: 1.15, neck_len: 1.2},
   'Chibi': {head: 1.6, torso_len: .75, upper_arm_len: .7, forearm_len: .7, thigh_len: .65, shin_len: .65, hand: 1.2, foot: 1.2, neck_len: .5},
+  /* anime-style proportions (long legs, small head, slim limbs; original presets, made to read like stylised action-game
+     casts) */
+  'Anime heroine': {head: .9, neck_len: 1.15, neck_thick: .82, shoulders: .9, upper_arm_thick: .82, forearm_thick: .8, hand: .88, chest: .95, waist: .8, hips: 1.12,
+    bust: 1.35, glutes: 1.15, torso_len: .96, thigh_len: 1.16, shin_len: 1.18, thigh_thick: 1.06, shin_thick: .86, foot: .86},
+  'Anime hero': {head: .9, neck_len: 1.1, shoulders: 1.08, chest: 1.05, waist: .86, hips: .95, upper_arm_thick: .95, forearm_thick: .92, thigh_len: 1.13, shin_len: 1.15,
+    thigh_thick: .95, shin_thick: .9, hand: .94, foot: .92},
+  'Anime petite': {head: 1.06, bulk: .88, neck_thick: .82, shoulders: .86, waist: .84, hips: 1.04, bust: 1.1, upper_arm_thick: .8, forearm_thick: .78, hand: .86,
+    thigh_len: 1.08, shin_len: 1.1, shin_thick: .85, foot: .84},
+  'Anime tall': {head: .86, neck_len: 1.2, bulk: .92, torso_len: 1.04, upper_arm_len: 1.08, forearm_len: 1.08, waist: .85, thigh_len: 1.2, shin_len: 1.22, shin_thick: .88, foot: .9},
   'Brawler': {bulk: 1.15, chest: 1.25, shoulders: 1.25, upper_arm_thick: 1.35, forearm_thick: 1.4, hand: 1.2, neck_thick: 1.4, head: .9}};
 
 /* ---- the design file ---- */
@@ -219,7 +233,7 @@ async function c3dBuild(design, load, grad) {
   const own = []; model.traverse(o => { if (o.isSkinnedMesh) own.push(o); });
   own.forEach(o => { const w = c3dWrap(o, ch.bones, grad, {kind: 'base', name: o.name}), par = o.parent; par.remove(o);
     if (w) { par.add(w); ch.meshes.push({mesh: w, kind: 'base', name: o.name}); } else problems.push('base mesh ' + o.name + ' has bones outside its skeleton'); });
-  ch.feet0 = c3dFeetY(ch); ch.fm = c3dFaceMarks(ch);
+  ch.feet0 = c3dFeetY(ch); ch.fm = c3dFaceMarks(ch); ch.bm = c3dBodyMarks(ch);
   c3dWeaponBones(ch);
   await c3dSetSkin(ch, d.skin);
   for (const slot in d.parts) { try { await c3dSetPart(ch, slot, d.parts[slot]); } catch (e) { problems.push(slot + ': ' + e.message); } }
@@ -278,7 +292,7 @@ function c3dPlaceWeaponBones(ch) {
 function c3dBoneScales(ch) {
   const d = ch.design, out = new Map(), want = {};
   const put = (name, how, v) => { const b = ch.bones[name]; if (!b) return; const o = want[b.uuid] || (want[b.uuid] = {b, L: 1, T: 1, G: 1}); o[how] *= v; };
-  C3D_BODY.forEach(s => { const sides = s.side ? ['Left', 'Right'] : ['']; sides.forEach(side => {
+  C3D_BODY.forEach(s => { if (s.how === 'R') return; const sides = s.side ? ['Left', 'Right'] : ['']; sides.forEach(side => {
     const v = d.body[s.side ? s.k + (side === 'Left' ? '_L' : '_R') : s.k]; if (v == null || v === 1) return;
     s.bones.forEach(n => { if (n[0] === 'S' && /^S[A-Z]/.test(n)) { if (s.side) put(side + n.slice(1), s.how, v); else { put('Left' + n.slice(1), s.how, v); put('Right' + n.slice(1), s.how, v); } }
       else put(n, s.how, v); }); }); });
@@ -540,16 +554,42 @@ function c3dExprDelta(F, e, p) { const u = F.u, d = new THREE.Vector3(), G = (c,
   return d;}
 /* the face part of a bake: positions (mesh space) with the face edit, and the expression shape keys; cached per
    face values */
-function c3dFaceBake(ch, o) { const U = o.userData.c3d; if (!U.hw) return U.src.pos;
-  const key = JSON.stringify(ch.design.face); if (U.fkey === key && U.fpos) return U.fpos;
-  const F0 = ch.fm, f = c3dFaceField(F0, ch.design.face || {}), s = U.src.pos, n = s.length / 3;
+/* body regions (how R): landmarks on the base body, found once per build. bust = the front-most chest point each side,
+   glutes = the back-most hip point each side (model space, rest); r = a size from the body's own width there */
+function c3dBodyMarks(ch) { const body = c3dSkinMesh(ch); if (!body) return null; const o = body.mesh, U = o.userData.c3d, s = U.src.pos, g = o.geometry;
+  const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(b.name).replace(/^(Left|Right)/, ''));
+  const top = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[i * 4 + k] > w) { w = sw[i * 4 + k]; b = si[i * 4 + k]; } return names[b]; };
+  const v = new THREE.Vector3(), out = {};
+  const pick = (bones, side, cmp) => { let best = null, w = 0; for (let i = 0; i < s.length / 3; i++) { if (bones.indexOf(top(i)) < 0) continue;
+      v.set(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]).applyMatrix4(o.bindMatrix); if (v.x * side < .02) continue; w = Math.max(w, Math.abs(v.x));
+      if (!best || cmp(v, best)) best = v.clone(); } return best && {p: best, w}; };
+  [[1, 'L'], [-1, 'R']].forEach(([sd, n]) => {
+    const b = pick(['Spine1', 'Spine2'], sd, (a, c) => a.z > c.z); if (b) { const r = Math.max(.04, b.w * .42); out['bust' + n] = {c: b.p.clone().setZ(b.p.z - r * .9), r, tip: b.p}; }
+    const q = pick(['Hips', 'UpLeg'], sd, (a, c) => a.z < c.z); if (q) { const r = Math.max(.05, q.w * .5); out['glutes' + n] = {c: q.p.clone().setZ(q.p.z + r * .9), r, tip: q.p}; } });
+  return out; }
+/* the body region field for the design (null = nothing to do): displacement (model space) at p */
+function c3dBodyField(ch) { const B = ch.bm, d = ch.design.body; if (!B) return null;
+  const use = [['bust', 'bust'], ['glutes', 'glutes']].filter(([k]) => d[k] != null && d[k] !== 1); if (!use.length) return null;
+  return p => { const out = new THREE.Vector3();
+    use.forEach(([k]) => { const v = d[k] - 1; ['L', 'R'].forEach(n => { const m = B[k + n]; if (!m) return;
+      const dx = (p.x - m.c.x) / m.r, dy = (p.y - m.c.y) / (m.r * 1.1), dz = (p.z - m.c.z) / (m.r * 1.6), q = dx * dx + dy * dy + dz * dz; if (q > 9) return;
+      const g = Math.exp(-q * 1.2), ahead = k === 'bust' ? (p.z > m.c.z ? 1 : .3) : (p.z < m.c.z ? 1 : .3);   // swell outward, not into the body
+      out.x += (p.x - m.c.x) * v * .55 * g * ahead; out.y += (p.y - m.c.y) * v * .5 * g * ahead - (k === 'bust' && v > 0 ? m.r * .18 * v * g * ahead : 0); out.z += (p.z - m.c.z) * v * g * ahead; }); });
+    return out; }; }
+/* the pre-bake (rest pose, model space, before the bones): face edit + body regions + the expression shape keys.
+   Returns the rest positions (mesh space) the bone bake starts from; cached per values */
+function c3dFaceBake(ch, o) { const U = o.userData.c3d, bf = c3dBodyField(ch); if (!U.hw && !bf) return U.src.pos;
+  const key = JSON.stringify([ch.design.face, bf ? [ch.design.body.bust, ch.design.body.glutes] : 0]); if (U.fkey === key && U.fpos) return U.fpos;
+  const F0 = ch.fm, f = U.hw ? c3dFaceField(F0, ch.design.face || {}) : null, s = U.src.pos, n = s.length / 3;
   const fpos = U.fpos && U.fpos.length === s.length ? U.fpos : new Float32Array(s.length);
   const bind = o.bindMatrix, bindI = bind.clone().invert(), b3 = new THREE.Matrix3().setFromMatrix4(bindI), p = new THREE.Vector3(), q = new THREE.Vector3();
   // landmarks moved with the edit, so the expressions fit the edited face
   let F = F0; if (f && F0) { F = Object.assign({}, F0); ['EL', 'ER', 'BL', 'BR', 'N', 'M', 'CH', 'KL', 'KR'].forEach(n2 => { F[n2] = F0[n2].clone().add(f(F0[n2])); }); }
-  for (let i = 0; i < n; i++) { const w = U.hw[i]; fpos[i * 3] = s[i * 3]; fpos[i * 3 + 1] = s[i * 3 + 1]; fpos[i * 3 + 2] = s[i * 3 + 2];
-    if (w < .01) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
+  for (let i = 0; i < n; i++) { const w = U.hw ? U.hw[i] : 0; fpos[i * 3] = s[i * 3]; fpos[i * 3 + 1] = s[i * 3 + 1]; fpos[i * 3 + 2] = s[i * 3 + 2];
+    if (w < .01 && !bf) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
     p.set(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]).applyMatrix4(bind);
+    if (bf) { q.copy(bf(p)); if (q.x || q.y || q.z) { p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; } }
+    if (w < .01) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
     if (f) { q.copy(f(p)).multiplyScalar(w); p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; }
     if (U.expr0 != null && F) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e], dd = c3dExprDelta(F, e, p).multiplyScalar(w).applyMatrix3(b3);
       m[i * 3] = dd.x; m[i * 3 + 1] = dd.y; m[i * 3 + 2] = dd.z; }); }

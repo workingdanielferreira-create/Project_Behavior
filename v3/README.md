@@ -2250,6 +2250,13 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   and per side (Link left / right, mirror buttons) shoulder width, upper arm / forearm length + thickness, hand,
   thigh / shin length + thickness, foot. Body presets (`C3D_BODY_PRESETS`). Height in m (the game still draws every
   fighter 1.8 m until the studio is wired in).
+- **Anime-style bodies** (Daniel 2026-12-14: template bodies for stylised action-game characters; original, no
+  ripped game models). Body sliders gained two soft-region sliders, Bust and Glutes (`how: 'R'` in `C3D_BODY`:
+  no bone, shaped in the rest pose before the bone bake like the face, landmarks from `c3dBodyMarks`; worn outfit
+  parts follow). Presets Anime heroine / Anime hero / Anime petite / Anime tall (long legs, small head, slim limbs,
+  narrow waist). New base **Anime male (YW)** = Girush's CC0 anime-proportioned body (`characters/bases/girush_yw/`,
+  made by `v3/tools/blender/yw_import.py`: helper bones merged, RIG_SPEC names, LeftEye / RightEye, Weapon_R from its
+  sword mount); it wears only parts from its own folder (the Quaternius outfits are made for the UBC skeleton).
 - **Face** (QoL 1, Daniel 2026-12-13; tab Face, key 3; `C3D_FACE`, design `face` {key: -1..1, 0 = as modelled}): 24
   sliders in 7 groups (head shape, eyes, brows, nose, mouth, jaw & chin, cheeks & ears) + face presets
   (`C3D_FACE_PRESETS`). The UBC heads have no face bones or shape keys, so the face is BAKED like the body: each slider is

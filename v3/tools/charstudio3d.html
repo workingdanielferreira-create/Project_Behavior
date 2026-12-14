@@ -363,7 +363,7 @@ function hasFit(slot) { return !!(S.ch && S.ch.meshes.some(m => m.kind === 'part
 /* parts listed for this base: only those whose bones the base has */
 const partBones = {};
 function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], other = [], bySlot = {}, fam = S.ch ? S.ch.base.id : '';
-  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_/.test(f) : fam === 'ual' ? false : true;
+  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_/.test(f) : fam === 'ual' ? false : !!S.ch && f.indexOf(S.ch.base.file.replace(/[^/]*$/, '')) === 0;   // other bases: only parts from their own folder
     (ok ? all : other).push(i); if (ok) (bySlot[i.slot] = bySlot[i.slot] || []).push(i); });
   return {all, other, bySlot}; }
 
