@@ -324,3 +324,26 @@ Clips can be authored as key poses in `characters/<name>/<name>.anim3d.json` and
 (details in `v3/README.md`, "Authored key-pose clips"). They follow section 4 (names, in place, fallbacks) except the
 rate: **60 fps**, so a strike can snap in one frame. Every clip, authored or not, should pass
 `v3/tools/anim_audit.py` with no hard fault.
+
+## 13. Joint placement + Rig Studio 3D (Daniel 2026-12-15)
+
+Template `pb_humanoid_2` (`v3/js/rigfit.js` `RF_BONES`) = every bone in section 2 on every base body: trunk
+(Hips, Spine, Spine1, Spine2, Neck, Head, HeadTop_End), face (Jaw, LeftEye, RightEye), clavicles, arms, 5 fingers x 4,
+legs, ToeBase / Toe_End. Forearm twist bones are added at load by `rigpost.js` (`ForeArmTwist1..3`). Names stay Mixamo's,
+so every clip and retarget keeps working (retarget.js carries each named bone's world rotation; extra bones follow
+their parent).
+
+Where joints go (as in Mixamo / VRM / VRChat humanoids and the reference viewers): every joint INSIDE the body, in
+the middle of the limb front-to-back and side-to-side. Hips just below the navel, nearer the back than the belly;
+thigh joints inside the top of each thigh at groin height (never outside the hips); knees and ankles in the middle of
+the leg; neck at the base of the neck, Head at the top of the neck (chin level); clavicles beside the neck, LEVEL with
+the shoulder joint (a sloped clavicle makes every clip shrug); arm joint in the shoulder ball; elbows / wrists in the
+middle of the arm.
+
+`Rig Studio 3D.bat` -> `v3/tools/rigstudio3d.html`: drag the anchors (depth centres itself in the body), Shift+click
+the body to drop the picked joint in the middle there, mirror L/R, Auto place (from the body's shape), Centre all,
+weight paint, Test with the game's clips. Save writes `<Base>.rig.json` (`pb_rig`) beside the base's .glb: joint
+positions (model space), `weights` keep (model's own; only pivots move, inverse binds corrected) or auto
+(`rfAutoWeights`: nearest bone it sits behind, one connected piece per limb, joint fades over the bend plane, smoothing;
+stored in the file so a later algorithm change never alters a saved rig). `char3d.js c3dBaseGltf` applies it for
+Character Studio 3D and the game (`build_kits.py` packs it). Deleting the file = the body exactly as modelled.

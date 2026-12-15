@@ -205,6 +205,15 @@ function c3dParse(buf) { return new Promise((res, rej) => new THREE.GLTFLoader()
 const C3D_TPL = {};   // path -> Promise<gltf> (each file parsed once; built characters clone what they need)
 function c3dGltf(load, path) { if (!C3D_TPL[path]) C3D_TPL[path] = load(path).then(b => { if (!b) throw new Error('missing ' + path); return c3dParse(b); });
   C3D_TPL[path].catch(() => { delete C3D_TPL[path]; }); return C3D_TPL[path]; }
+/* a base body with its rig fix (Rig Studio 3D, Daniel 2026-12-15): <Base>.rig.json beside the .glb moves the joints /
+   adds the template's missing bones / sets new skin weights (rigfit.js rfApply), once per loaded file. No sidecar =
+   the body exactly as modelled. C3D_RIGS[path] = a rig being edited in Rig Studio 3D (used instead of the file). */
+const C3D_RIGS = {};
+async function c3dBaseGltf(load, path) { const gl = await c3dGltf(load, path);
+  if (!gl.c3dRig) gl.c3dRig = (async () => { if (typeof rfApply !== 'function') return null; let rig = C3D_RIGS[path];
+    if (rig === undefined) { try { const b = await load(String(path).replace(/\.glb$/i, '.rig.json')); if (b) rig = JSON.parse(new TextDecoder().decode(b)); } catch (e) { rig = null; } }
+    return rig ? rfApply(gl.scene, rig) : null; })();
+  await gl.c3dRig; return gl; }
 const C3D_TEX = {};
 function c3dTexture(load, path) { if (!C3D_TEX[path]) C3D_TEX[path] = load(path).then(b => new Promise((res, rej) => {
     if (!b) { rej(new Error('missing ' + path)); return; }
@@ -254,6 +263,9 @@ function c3dWrap(mesh, bones, grad, info) {
   const sk = mesh.skeleton, map = sk.bones.map(b => bones[b.name] || bones[rtCanon(b.name)] || null);
   if (map.some(b => !b)) return null;   // made for another skeleton
   const inv0 = sk.boneInverses.map(m => m.clone());
+  /* a part made for the base's original rest pose, on a base whose joints Rig Studio moved: its binds follow the move
+     (rigfit.js rfFix), so it stays where it was modelled */
+  if (info && info.kind === 'part' && info.fix) sk.bones.forEach((b, j) => { const F = info.fix[rtCanon(b.name)]; if (F) inv0[j].premultiply(F); });
   const out = new THREE.SkinnedMesh(g, null); out.name = mesh.name;
   const M = c3dMaterials(mesh, grad); out.material = M.mat; out.frustumCulled = false;
   out.bind(new THREE.Skeleton(map, inv0.map(m => m.clone())), mesh.bindMatrix.clone());
@@ -269,14 +281,14 @@ function c3dWrap(mesh, bones, grad, info) {
    name}], design, problems: [text]}. Nothing is baked yet: call c3dApply(ch) (the studio calls it after each change). */
 async function c3dBuild(design, load, grad) {
   const d = c3dMerge(design), B = c3dBase(d.base) || {id: d.base, file: d.base_file, name: d.base, skins: []}, problems = [];
-  const gl = await c3dGltf(load, B.file);
+  const gl = await c3dBaseGltf(load, B.file);
   const model = c3dClone(gl.scene); model.name = 'c3d_body';
   /* bones take their RIG_SPEC (Mixamo) names (upperarm_l -> LeftArm ...), so every V3 system that looks a bone up by
      name (anchors, weapons, root motion, ground check) finds it. Only the NAME changes: the bones, their rest pose and
      every skin weight stay exactly as modelled. */
   model.traverse(o => { if (!o.isBone) return; const c = rtCanon(o.name); if (c !== o.name && !model.getObjectByName(c)) { o.userData.srcName = o.name; o.name = c; } });
   const root = new THREE.Group(); root.name = 'c3d_' + d.name; root.add(model);
-  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load};
+  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null};
   model.updateMatrixWorld(true);
   model.traverse(o => { if (o.isBone) { ch.bones[o.name] = o; const c = rtCanon(o.name); if (!ch.bones[c]) ch.bones[c] = o;
     if (o.userData.srcName && !ch.bones[o.userData.srcName]) ch.bones[o.userData.srcName] = o;
@@ -309,7 +321,7 @@ async function c3dSetPart(ch, slot, cfg) {
   const gl = await c3dGltf(ch.load, cfg.file), found = [];
   gl.scene.updateMatrixWorld(true); gl.scene.traverse(o => { if (o.isSkinnedMesh) found.push(o); });
   const host = c3dSkinMesh(ch); const parent = host ? host.mesh.parent : ch.model;
-  let n = 0; found.forEach(o => { const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, cover: c3dCoverOf(o)});
+  let n = 0; found.forEach(o => { const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, cover: c3dCoverOf(o), fix: ch.rigFix});
     if (!w) return; parent.add(w); ch.meshes.push({mesh: w, kind: 'part', slot, name: o.name}); n++; });
   if (!n) throw new Error(String(cfg.file).split('/').pop() + ' is made for another skeleton (bones do not match this base)');
   ch.design.parts[slot] = cfg; return true;}

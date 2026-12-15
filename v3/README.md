@@ -2302,6 +2302,13 @@ valleys", tick **Cohesive landscape**. It is off by default, so older worlds are
 - Art comes from the env kits. Hand-made stand-ins are used while a kit loads, and the world rebuilds once the kit arrives. The game preloads the kits that its regions need.
 - Presets with regions: Heartland (all five), Neon Metropolis (city), Sakura Shrine (village plus farm), Desert Colossus (deserts plus caves) and Frozen Peaks (cave). Applying any other preset turns regions off.
 
+## Rig Studio 3D (Daniel 2026-12-15)
+
+`Rig Studio 3D.bat` -> `v3/tools/rigstudio3d.html`: place a base body's skeleton joints by hand and fix its skin
+weights; saves `<Base>.rig.json` beside the body's .glb, which Character Studio 3D and the game apply at load
+(`v3/js/rigfit.js`, `char3d.js c3dBaseGltf`). Placement rules, the template skeleton and the file format: RIG_SPEC.md
+section 13. The two mannequins ship with rigs made by Auto place + auto weights.
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit
