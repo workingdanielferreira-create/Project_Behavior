@@ -89,6 +89,7 @@ Settings and teams are saved between sessions.
 | `impactlive.js` | Impact FX in the fight: world events (splat, landing, heavy hit, K.O., FX impact, scenery break, knockback slide) + FX Studio 3D per-action ground impacts |
 | `fx.js` | **FX design**: primitives (slash, ring, dome, sparks, dust, star, crack, streak, moons, blades) |
 | `state.js` | world state, timers (`later`, `ms2t`) |
+| `rigpost.js` | **rig layers after the clip** (Settings > Rig layers): inertialization, feet on the ground, look at the target |
 | `glbody.js` | **.glb body**: parses `data/body.gen.js` once at boot, gives each fighter a skinned copy (toon + ink, kit colour), picks its clip from the fight state |
 | `models.js` | **fighter rigs and models** (`buildBody`) |
 | `movestyle.js` | **movement styles** (FX Studio `movement_style` phases) + intent speed table |
@@ -226,6 +227,34 @@ clips are now authored as key poses, one by one, and replace the 2D-guessed ones
   put), plus "very fast" turns (info). Ranges come from the body's motion-capture clips. Exit 1 on a hard fault.
 - Done: Hooded Blades `attack_normal`. The project skill `.claude/skills/v3-animation` has the workflow and what
   Daniel confirmed about each move.
+
+## Rig layers after the clip (Daniel 2026-12-15)
+
+`v3/js/rigpost.js`, called by `glbody.js` `glbAnim` right after the mixer, every frame, Solo + Battle (game only; Rig
+Forge 3D / FX Studio 3D previews show the clips without them). They never change the skeleton, the skin, a clip or a
+RIG_SPEC bone's setup: they nudge this frame's pose, and every bone they nudge is put back before the next mixer update
+(`rigRestore`), so nothing builds up. **Settings > Rig layers**, each on by default; all three off = the old code path
+(checked: bone matrices identical to `main` frame by frame over a scripted clip sequence).
+
+- **Sharp move switches** (`rigInert`, `rigInertMs` 160): inertialization (Bollo, GDC 2018). A clip switch stops the
+  old action and plays the new one at full weight from its first frame; the pose difference at the switch (per bone,
+  rotation axis + angle and hips offset) decays to zero with a quintic that starts at the old pose's own speed (toward
+  zero only, so no overshoot). Attacks / timed actions use `RIG_INERT_ACT_MS` 80 ms, state changes `rigInertMs`. K.O.
+  and the first clip switch instantly, as before.
+- **Feet on the ground** (`rigFeet`): grounded (`onGround`, not flying, not flipped / tilted by FX Studio 3D movement,
+  not an airborne clip by `GroundCheck.airName`). Per foot: ground under it (`gH` minus craters / trenches) vs the ground
+  the body stands on. A planted foot (sole within 12 cm of the floor in the clip, or sunk into it; sole = lowest of the
+  Foot / ToeBase / Toe_End joints minus their bind-pose heights) lands exactly on that ground and tilts to its slope; a
+  lifted foot keeps the clip's height over the ground under it. Steps capped at 0.35 m (body scale); the hips drop by the
+  lower foot's step; two-bone IK per leg (knee keeps its own bend plane). Eases in / out at 8/s.
+  Measured on 150 sloped spots (slope 0.15..0.8): idle sole-to-ground gap median 20.8 cm -> 0.5 cm, 90th percentile
+  45 cm -> 4 cm; defend 5.8 -> 0.9 cm; attack_normal 3.2 -> 0.6 cm. Flat ground also fixes clips that sink their feet
+  (Hooded Blades idle: 8 cm into the floor -> 1.5 cm).
+- **Look at the opponent** (`rigLook`, `rigLookPct`): neck (40 %) + head (60 %) turn toward the opponent's Head bone
+  (or 1.5 m above it), clamped 70 deg yaw / 35 deg pitch, eased (6/s), 55 % during an attack, off in K.O. / knockdown /
+  getup / flips and when the target is more than 125 deg round (never wrings the neck). The head's forward comes from
+  its bind pose (inverse bind matrix), never the scene's current pose.
+- Cost: about 0.07 ms per fighter per frame (headless).
 
 ## Rig Forge 3D
 

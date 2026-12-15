@@ -2006,3 +2006,15 @@ Read the README sections "Collected art assets", "Baked kits + planet presets", 
 6. **Old request: FX Studio 3D movement that doesn't home in on the target.** It was already built 2026-12-01 (see
    "FX Studio 3D free movement" above). It is not checked in the game on Windows yet. The 2026-12-14 session wrongly
    reported it as still open.
+
+## Rig layers after the clip (2026-12-15)
+
+Daniel asked for research on professional rigging, then "plan it out and follow the plan". The report (Claude Doc
+"Advanced rigging for V3") ranked 7 additions; all are optional layers that leave every clip as it is when off.
+Built: `v3/js/rigpost.js` (README "Rig layers after the clip"): 1 inertialization, 2 feet on the ground, 3 look at
+the opponent. Next in the plan: 4 arm twist bones (Character Studio bodies, added like swing bones), 5 VRM-style
+springs (center space, per-joint settings, chest / back chains), 6 stride matching for runs, 7 face override rules.
+- **Checked headless:** layers off = bone matrices identical to `main`; IK reaches every reachable target (0 mm);
+  look-at within 1.2 deg; 40 s Watch fight with layers on, no errors. **Not checked on Windows / Edge.**
+- Test scripts were in the session scratchpad (Playwright, `file://` works for the game page; to frame a fighter on
+  the planet, place the camera with `bendP(...)` because the world bends in the vertex shader).

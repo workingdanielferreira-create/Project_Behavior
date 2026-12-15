@@ -212,12 +212,17 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
   if(G.wasRun&&!moving&&p[1]==='still'&&B.clips.run_stop&&f.z<=0){G.stopT=tick+ms2t(GLB_STOP_MS);G.wasRun=false;return glbAnim(f,rdt);}
   G.wasRun=moving&&p[0]!=='run_stop';
   if(name!==G.cur||p[1]!==G.curId){const clip=B.clips[name];const act=G.mixer.clipAction(clip);
+    const inert=!!settings.rigInert;if(inert)G.mixer.stopAllAction();   // rigpost.js inertialization: the new clip alone, from its first frame
     const loop=!!GLB_LOOPS[name.split('@')[0]];act.reset();act.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,Infinity);act.clampWhenFinished=!loop;
     act.timeScale=p[2]>0&&!loop?clip.duration/p[2]:1;
-    const fade=name==='ko'||!G.act?0:p[2]>0?.06:.14;act.play();if(G.act&&G.act!==act)G.act.crossFadeTo(act,fade,false);else act.fadeIn(fade);
+    const fade=name==='ko'||!G.act?0:p[2]>0?.06:.14;
+    if(inert){act.setEffectiveWeight(1);act.play();if(fade>0)rigInertArm(G,p[2]>0?RIG_INERT_ACT_MS:settings.rigInertMs);}
+    else{act.play();if(G.act&&G.act!==act)G.act.crossFadeTo(act,fade,false);else act.fadeIn(fade);}
     G.act=act;G.cur=name;G.curId=p[1];
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
+  if(G.rig)rigRestore(G);   // rigpost.js: last frame's layer nudges off before the clip writes
   G.mixer.update(hitstopMs>0?0:rdt);
+  if(rigOn()||(G.rig&&(G.rig.feetW||G.rig.lookW||G.rig.kept)))rigPost(f,G,hitstopMs>0?0:rdt);   // rigpost.js: inertialization, feet on the ground, look at the target
   if(G.face&&G.face.length)c3dFaceTick(G.faceSt,G.face,c3dMood(G.cur),hitstopMs>0?0:rdt);   // studio characters: blink + the clip's mood
   if(G.swing)c3dSwingTick(G.swing,hitstopMs>0?0:rdt);   // studio characters: hair / cloth swing (holds still in hit-stop)
   glbSwap(G,hitstopMs>0?0:rdt);
