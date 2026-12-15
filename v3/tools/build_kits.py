@@ -28,6 +28,7 @@ import base64
 import glob
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -155,6 +156,10 @@ def write_c3d(f, kits):
             continue
         designs[folder] = d
         need = [d.get("base_file"), d.get("skin_file")] + [(p or {}).get("file") for p in (d.get("parts") or {}).values()]
+        base = d.get("base_file") or ""
+        rig = re.sub(r"\.glb$", ".rig.json", base, flags=re.I) if base else ""
+        if rig and rig != base and os.path.isfile(os.path.join(CHARS, rig)):
+            need.append(rig)    # Rig Studio 3D's joint / weight fix for the base (char3d.js c3dBaseGltf)
         for rel in need:
             if not rel or rel in files:
                 continue

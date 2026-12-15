@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rig Studio 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Rig Studio 3D (V3, Daniel 2026-12-15): place the skeleton's joints INSIDE a base body by hand (drag the anchors, the
+   depth centres itself in the limb), mirror left / right, add the template's missing bones, then auto skin weights,
+   test with the game's own clips and Save: <Base>.rig.json beside the base's .glb. Character Studio 3D and the game
+   read that file (v3/js/rigfit.js rfApply via char3d.js), the .glb itself is never changed. */
+:root {
+  --bg: #0d1120; --panel: #151b2e; --line: #29314a; --fg: #e6e9f2; --muted: #98a1b8;
+  --accent: #8aa6ff; --accent-soft: #1e2847; --stage: #0a0e1a; --ok: #5fd39a; --warn: #ff9a6b;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; color-scheme: dark; }
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
+.app { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); height: auto; } }
+.bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar h1 { font-family: var(--display); font-size: 20px; margin: 0 8px 0 0; letter-spacing: -.01em; }
+#status { font-family: var(--mono); font-size: 12px; color: var(--ok); margin-left: auto; min-width: 0; overflow-wrap: anywhere; }
+#status.warn { color: var(--warn); }
+button, select, input[type=number] { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 11px; min-height: 32px; box-sizing: border-box; }
+button, select { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 420px; }
+@media (max-width: 980px) { .stage { height: 70vh; } }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 80%; }
+.hud { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: #c4cbe0; line-height: 1.55; pointer-events: none; text-shadow: 0 1px 2px #000; max-width: 45%; }
+.hud b { color: #fff; font-weight: 500; }
+.tip { position: absolute; left: 12px; bottom: 10px; right: 12px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); color: #c4cbe0; pointer-events: none; text-align: center; padding: 24px; }
+.side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.sec { display: flex; flex-direction: column; gap: 8px; }
+.sec h2 { font-family: var(--display); font-size: 14px; margin: 0; color: var(--muted); font-weight: 500; letter-spacing: .02em; text-transform: uppercase; }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.row label { font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.xyz input { width: 82px; font-family: var(--mono); }
+.jl { display: flex; flex-direction: column; gap: 6px; }
+.jl details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.jl .js { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.jl button { min-height: 26px; padding: 2px 7px; font-size: 12px; font-family: var(--mono); }
+.jl button.sel { background: var(--accent); color: #0b1020; border-color: var(--accent); }
+.jl button.moved::after { content: " •"; color: var(--ok); }
+.jl button.sel.moved::after { color: #0b1020; }
+.note { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 7px; padding: 8px 10px; line-height: 1.45; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+input[type=range] { width: 150px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <h1>Rig Studio 3D</h1>
+    <button id="dirBtn" type="button" title="Pick the game's characters folder once (remembered)">Characters folder…</button>
+    <button id="reconnect" type="button" hidden>Reconnect</button>
+    <select id="baseSel" aria-label="Base body" title="The base body to rig"></select>
+    <button id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redoBtn" type="button" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="saveBtn" type="button" class="primary" title="Save (Ctrl+S): writes &lt;Base&gt;.rig.json beside the base's .glb. Character Studio 3D and the game use it from then on">Save rig</button>
+    <span id="status">Pick the characters folder to start.</span>
+  </div>
+  <div class="stage">
+    <canvas id="view" aria-label="Body and skeleton"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="vbar">
+      <button type="button" id="vFront" title="Front view (1)">Front</button>
+      <button type="button" id="vSide" title="Side view, from its left (2)">Side</button>
+      <button type="button" id="vBack" title="Back view (3)">Back</button>
+      <button type="button" id="vTop" title="Top view (4)">Top</button>
+      <button type="button" id="xrayBtn" aria-pressed="true" title="See-through body (X): the joints show inside">X-ray</button>
+      <button type="button" id="wBtn" aria-pressed="false" title="Paint the picked joint's skin weight on the body (W): red = all, blue = none">Weights</button>
+      <button type="button" id="testBtn" aria-pressed="false" title="Test (T): the body on this rig playing the game's clips">Test</button>
+      <select id="clipSel" aria-label="Clip to test" hidden></select>
+    </div>
+    <div class="tip">Drag an anchor = move the joint (its depth centres itself in the body) · <kbd>Shift</kbd>+click the body = put the picked joint in the middle of the body there · arrows = nudge · drag the empty space = turn · right drag = pan · wheel = zoom · <kbd>1</kbd>-<kbd>4</kbd> views · <kbd>M</kbd> mirror · <kbd>C</kbd> centre the picked joint</div>
+    <div id="loading">Loading…</div>
+  </div>
+  <div class="side">
+    <div class="sec">
+      <h2>Picked joint</h2>
+      <div class="row"><b id="selName">none</b></div>
+      <div class="row xyz"><label>x <input id="jx" type="number" step="0.1"></label><label>y <input id="jy" type="number" step="0.1"></label><label>z <input id="jz" type="number" step="0.1"></label><span class="note" style="padding:2px 6px">cm</span></div>
+      <div class="row">
+        <button id="centreBtn" type="button" title="Centre the picked joint in the body along the view direction (C)">Centre (view)</button>
+        <button id="centreLimbBtn" type="button" title="Centre the picked joint in its limb: front-to-back and side-to-side">Centre in limb</button>
+        <button id="resetJBtn" type="button" title="Put the picked joint back where the model's own rig had it">Reset joint</button>
+      </div>
+      <div class="row">
+        <label title="Moving a left joint moves its right twin the same way (M)"><input id="mirror" type="checkbox" checked> Mirror L / R</label>
+        <label title="Joints below the moved one move with it"><input id="follow" type="checkbox"> Children follow</label>
+        <label title="While dragging, the joint stays in the middle of the body front-to-back (as seen from the camera)"><input id="autoDepth" type="checkbox" checked> Keep inside body</label>
+      </div>
+    </div>
+    <div class="sec">
+      <h2>Joints</h2>
+      <div class="jl" id="jl"></div>
+      <div class="row">
+        <button id="autoBtn" type="button" title="Place every joint from the body's shape (standing, arms down or A-pose): for bodies whose own rig is wrong or missing">Auto place</button>
+        <button id="centreAllBtn" type="button" title="Centre every joint in the body, front-to-back, and the limb joints side-to-side">Centre all</button>
+        <button id="guessBtn" type="button" title="Re-guess the bones this body did not have (fingers, toes, head top, jaw, eyes) from the main joints">Re-guess extras</button>
+        <button id="resetAllBtn" type="button" title="Every joint back to the model's own rig">Reset all</button>
+      </div>
+    </div>
+    <div class="sec">
+      <h2>Skin weights</h2>
+      <div class="row">
+        <label title="The model's own skin weights; only the pivots move. Best for bodies weighted by an artist (VRoid, Freya, Quaternius)"><input type="radio" name="wmode" value="keep"> Keep model's</label>
+        <label title="New weights from these joints (rigfit.js rfAutoWeights). Use it for bodies whose weights were made for a wrong skeleton (the mannequins)"><input type="radio" name="wmode" value="auto"> Auto from joints</label>
+      </div>
+      <div class="row"><label title="How far each joint's bend fades into the limb (x the limb's thickness)">Joint softness <input id="soft" type="range" min="0.2" max="2" step="0.05"></label><span id="softV" class="note" style="padding:2px 6px"></span></div>
+      <div class="row"><label title="Smoothing passes over the mesh after the joint fades">Smoothing <input id="smooth" type="range" min="0" max="20" step="1"></label><span id="smoothV" class="note" style="padding:2px 6px"></span></div>
+    </div>
+    <div class="sec">
+      <h2>File</h2>
+      <div class="note" id="fileNote"></div>
+      <div class="row">
+        <button id="dlBtn" type="button" title="Download the rig file (to send to Claude)">Download rig</button>
+        <button id="removeBtn" type="button" title="Delete the saved rig file: the body goes back to exactly how it was modelled">Remove saved rig</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../lib/three.min.js"></script>
+<script src="../lib/GLTFLoader.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script src="../js/retarget.js"></script>
+<script src="../js/keytween.js"></script>
+<script src="../js/fxsafe.js"></script>
+<script src="../js/weapons3d.js"></script>
+<script src="../js/rigfit.js"></script>
+<script src="../js/char3d.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const R = {dir: null, bases: [], path: '', buf: null, scene: null, meshes: [], J: {}, J0: {}, H: 1.7, mx: 0, rig0: null, sel: '', hist: [], fut: [],
+  weights: 'keep', soft: .8, smooth: 6, xray: true, showW: false, test: false, saved: '', auto: null, autoKey: ''};
+function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
+
+/* ---------------------------------------------------------------- files */
+async function dirFile(path) { let h = R.dir; const p = path.split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i]); return (await h.getFileHandle(p[p.length - 1])).getFile(); }
+async function load(path) { if (R.dir) { try { return await (await dirFile(path)).arrayBuffer(); } catch (e) {} }
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path); if (r.ok) return await r.arrayBuffer(); } catch (e) {} } return null; }
+async function writeFile(path, text) { let h = R.dir; const p = path.split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i], {create: true});
+  try { await PBSafe.backupFile(h, p[p.length - 1]); } catch (e) {}
+  const w = await (await h.getFileHandle(p[p.length - 1], {create: true})).createWritable(); await w.write(text); await w.close(); }
+const rigPath = p => p.replace(/\.glb$/i, '.rig.json');
+function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_rigstudio3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
+/* bases: Character Studio's list, plus any other .glb in characters/bases/<folder>/ (not parts) */
+async function scanBases() { const L = C3D_BASES.map(b => ({file: b.file, name: b.name}));
+  if (R.dir) { try { const bh = await R.dir.getDirectoryHandle('bases');
+      for await (const [n, e] of bh.entries()) { if (e.kind !== 'directory' || !/bases$/i.test(n)) continue;
+        for await (const [f, g] of e.entries()) if (g.kind === 'file' && /\.glb$/i.test(f)) { const p = 'bases/' + n + '/' + f; if (!L.some(b => b.file === p)) L.push({file: p, name: f.replace(/\.glb$/i, '')}); } } } catch (e) {} }
+  R.bases = L; const sel = $('baseSel'), keep = sel.value || localStorage.getItem('pbRigBase') || 'bases/supplied_bases/Mannequin_Female.glb'; sel.innerHTML = '';
+  L.forEach(b => { const o = document.createElement('option'); o.value = b.file; o.textContent = b.name; sel.appendChild(o); }); sel.value = L.some(b => b.file === keep) ? keep : L[0].file; }
+
+/* ---------------------------------------------------------------- 3D */
+const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0f1c);
+scene.add(new THREE.HemisphereLight(0xc8d2ff, 0x2a1a24, .85)); const sun = new THREE.DirectionalLight(0xffffff, .75); sun.position.set(-3, 6, 5); scene.add(sun);
+const grid = new THREE.GridHelper(3, 15, 0x2b3557, 0x1e2540); scene.add(grid);
+const cam = new THREE.PerspectiveCamera(24, 1, .02, 100), ctl = new THREE.OrbitControls(cam, cvs); ctl.enableDamping = true;
+function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(cvs); resize();
+function view(k) { const H = R.H, d = H * 3.3, t = new THREE.Vector3(R.mx, H * .55, 0);
+  const at = {front: [0, 0, d], side: [d, 0, 0], back: [0, 0, -d], top: [0, d, .001]}[k]; ctl.target.copy(t); cam.position.set(t.x + at[0], t.y + at[1], t.z + at[2]); ctl.update(); }
+['Front', 'Side', 'Back', 'Top'].forEach(k => { $('v' + k).onclick = () => view(k.toLowerCase()); });
+const restGroup = new THREE.Group(); scene.add(restGroup);   // the body at rest (plain meshes: picking + x-ray + weight paint)
+const testGroup = new THREE.Group(); scene.add(testGroup);   // the body on the new rig, playing a clip
+const rigGroup = new THREE.Group(); scene.add(rigGroup);      // anchors + bone lines
+const bodyMat = new THREE.MeshLambertMaterial({color: 0xd9dcea, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide, vertexColors: false});
+/* anchors: a white disc with a dark ring, always on top, the same size on screen (like the reference rig viewers) */
+function discTex(fill, ring) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fillStyle = ring; x.fill(); x.beginPath(); x.arc(32, 32, 20, 0, 7); x.fillStyle = fill; x.fill();
+  const t = new THREE.CanvasTexture(c); return t; }
+const TEX = {n: discTex('#ffffff', '#232838'), s: discTex('#7fc4ff', '#0b1020'), x: discTex('#b9c0d6', '#232838'), m: discTex('#ffd27a', '#232838')};
+const anchors = {}; let lines = null;
+function anchorSize(n) { return /Hand(Thumb|Index|Middle|Ring|Pinky)|Toe_End|Eye|Jaw|HeadTop/.test(n) ? .009 : .017; }
+function buildRigView() { rigGroup.clear(); for (const k in anchors) delete anchors[k];
+  RF_BONES.forEach(([n]) => { if (!R.J[n]) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: TEX.n, depthTest: false, depthWrite: false, sizeAttenuation: false}));
+    sp.renderOrder = 20; sp.name = n; anchors[n] = sp; rigGroup.add(sp); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(RF_BONES.length * 6), 3));
+  lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x5fd39a, depthTest: false, transparent: true, opacity: .9})); lines.renderOrder = 19; rigGroup.add(lines);
+  syncRig(); }
+function syncRig() { if (!lines) return; const a = lines.geometry.attributes.position.array; let i = 0;
+  RF_BONES.forEach(([n, p]) => { const sp = anchors[n]; if (!sp) return; sp.position.copy(R.J[n]); const s = anchorSize(n) * (n === R.sel ? 1.35 : 1); sp.scale.set(s, s, 1);
+    const moved = R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4;
+    sp.material.map = n === R.sel ? TEX.s : !R.J0src[n] ? TEX.x : moved ? TEX.m : TEX.n;
+    if (p && R.J[p]) { R.J[p].toArray(a, i); R.J[n].toArray(a, i + 3); i += 6; } });
+  for (; i < a.length; i++) a[i] = 0; lines.geometry.attributes.position.needsUpdate = true; lines.geometry.computeBoundingSphere(); }
+R.J0src = {};
+
+/* ---------------------------------------------------------------- loading a base */
+async function openBase(path) {
+  if (!path) return; status('Loading ' + path + '…'); $('loading').hidden = false; setTest(false);
+  const buf = await load(path); if (!buf) { status('Could not read ' + path + ': pick the characters folder.', true); $('loading').textContent = 'Pick the characters folder (top left).'; return; }
+  R.path = path; R.buf = buf; localStorage.setItem('pbRigBase', path);
+  const gl = await c3dParse(buf); R.scene = gl.scene; R.scene.updateMatrixWorld(true);
+  restGroup.clear(); R.meshes = [];
+  rfMeshes(R.scene).forEach(m => { const g = m.geometry; const pm = new THREE.Mesh(g, bodyMat.clone()); pm.matrixAutoUpdate = false; pm.matrix.copy(m.matrixWorld); pm.matrixWorldNeedsUpdate = true; pm.name = m.name; pm.userData.src = m;
+    restGroup.add(pm); R.meshes.push(pm); });
+  restGroup.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(restGroup); R.H = Math.max(.3, box.max.y - box.min.y); R.mx = (box.min.x + box.max.x) / 2;
+  // the model's own joints (+ guesses for the template bones it lacks) = the reset point
+  const own = rfJointsOf(R.scene); R.J0src = {}; for (const n in own) R.J0src[n] = true;
+  const J0 = {}; for (const n in own) J0[n] = new THREE.Vector3().fromArray(own[n]); rfGuessMissing(J0, R.H);
+  for (const n in J0) if (!R.J0src[n]) centreLimb(J0[n], n, J0);
+  R.J0 = J0;
+  // a saved rig, if any
+  R.rig0 = null; try { const b = await load(rigPath(path)); if (b) R.rig0 = JSON.parse(new TextDecoder().decode(b)); } catch (e) { R.rig0 = null; }
+  R.J = {}; for (const n in J0) R.J[n] = J0[n].clone();
+  if (R.rig0 && R.rig0.joints) for (const n in R.rig0.joints) R.J[n] = new THREE.Vector3().fromArray(R.rig0.joints[n]);
+  R.weights = R.rig0 ? R.rig0.weights || 'keep' : (/Mannequin/i.test(path) ? 'auto' : 'keep');
+  R.soft = R.rig0 && R.rig0.soft || .8; R.smooth = R.rig0 && R.rig0.smooth != null ? R.rig0.smooth : 6;
+  R.hist = []; R.fut = []; R.sel = ''; R.auto = null; R.autoKey = ''; R.saved = JSON.stringify(rigData(false));
+  syncSettings(); buildRigView(); fillJointList(); pick(''); view('front'); commit();
+  $('loading').hidden = true; drawFile();
+  status('Loaded ' + path + (R.rig0 ? ' with its saved rig.' : ' (no saved rig yet: the model\'s own joints).')); }
+$('baseSel').onchange = () => { if (dirty() && !confirm('Open another body? Unsaved joint changes here are lost.')) { $('baseSel').value = R.path; return; } openBase($('baseSel').value); };
+
+/* ---------------------------------------------------------------- joints: list, pick, move */
+const GROUPS = [['Trunk + head', n => !/^(Left|Right)/.test(n)], ['Left arm', n => /^Left(Shoulder|Arm|ForeArm|Hand)$/.test(n)], ['Right arm', n => /^Right(Shoulder|Arm|ForeArm|Hand)$/.test(n)],
+  ['Left hand', n => /^LeftHand\D+\d$/.test(n)], ['Right hand', n => /^RightHand\D+\d$/.test(n)], ['Left leg', n => /^Left(UpLeg|Leg|Foot|ToeBase|Toe_End|Eye)$/.test(n) && n !== 'LeftEye'],
+  ['Right leg', n => /^Right(UpLeg|Leg|Foot|ToeBase|Toe_End)$/.test(n)]];
+const short = n => n.replace(/^(Left|Right)Hand(?=\D)/, '').replace(/^Left/, 'L ').replace(/^Right/, 'R ');
+function fillJointList() { const el = $('jl'); el.innerHTML = '';
+  GROUPS.forEach(([title, test], gi) => { const names = RF_BONES.map(b => b[0]).filter(n => R.J[n] && test(n)); if (!names.length) return;
+    const d = document.createElement('details'); d.open = gi < 3 || gi > 4; d.innerHTML = '<summary>' + title + ' (' + names.length + ')</summary>'; const box = document.createElement('div'); box.className = 'js';
+    names.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = gi === 3 || gi === 4 ? short(n) : n; b.dataset.j = n; b.title = n + (R.J0src[n] ? '' : ' (new: this body had no such bone)'); b.onclick = () => pick(n); box.appendChild(b); });
+    d.appendChild(box); el.appendChild(d); });
+  markList(); }
+function markList() { document.querySelectorAll('#jl button').forEach(b => { const n = b.dataset.j; b.classList.toggle('sel', n === R.sel); b.classList.toggle('moved', !!(R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4)); }); }
+function pick(n) { R.sel = n; $('selName').textContent = n || 'none (click an anchor)'; ['jx', 'jy', 'jz'].forEach(k => { $(k).disabled = !n; }); fillXYZ(); syncRig(); markList(); paintWeights(); drawHud(); }
+function fillXYZ() { const p = R.J[R.sel]; ['x', 'y', 'z'].forEach(k => { $('j' + k).value = p ? (p[k] * 100).toFixed(1) : ''; }); }
+['x', 'y', 'z'].forEach(k => { $('j' + k).onchange = () => { const p = R.J[R.sel]; if (!p) return; const v = parseFloat($('j' + k).value); if (!isFinite(v)) return; const q = p.clone(); q[k] = v / 100; setJoint(R.sel, q); commit(); }; });
+const children = n => RF_BONES.filter(b => b[1] === n).map(b => b[0]);
+function descendants(n, out = []) { children(n).forEach(c => { if (R.J[c]) { out.push(c); descendants(c, out); } }); return out; }
+const isSide = n => /^(Left|Right)/.test(n), MID = /^(Hips|Spine\d?|Neck|Head|HeadTop_End|Jaw)$/;
+/* move one joint (and its twin / children by the options) */
+function setJoint(n, p) { const d = p.clone().sub(R.J[n]); const moveOne = (m, to) => { const dd = to.clone().sub(R.J[m]); R.J[m].copy(to); if ($('follow').checked) descendants(m).forEach(c => R.J[c].add(dd)); };
+  if ($('mirror').checked && MID.test(n)) p.x = R.mx;
+  moveOne(n, p);
+  if ($('mirror').checked && isSide(n)) { const t = rfMirrorName(n); if (R.J[t]) moveOne(t, new THREE.Vector3(2 * R.mx - p.x, p.y, p.z)); }
+  R.auto = null; syncRig(); fillXYZ(); markList(); drawHud(); return d; }
+/* centre a joint in the body: along the view (depth), or in its limb */
+function centreView(n) { const p = R.J[n].clone(), dir = R.J[n].clone().sub(cam.position).normalize(); if (rfCentreAlong(p, dir, R.meshes, R.H * .25)) setJoint(n, p); }
+function centreLimb(p, n, J) { // front-to-back for every joint; side-to-side for limb joints whose sideways span is a limb, not the trunk
+  if (/Toe_End|HeadTop_End|Eye/.test(n)) return p;
+  rfCentreAlong(p, new THREE.Vector3(0, 0, -1), R.meshes, R.H * .08, R.H * .3);
+  if (/(Arm|ForeArm|Hand|Leg|Foot|ToeBase)$|Hand\D+\d$/.test(n) && !/UpLeg$/.test(n)) rfCentreAlong(p, new THREE.Vector3(-1, 0, 0), R.meshes, R.H * .04, R.H * .14);
+  return p; }
+$('centreBtn').onclick = () => { if (R.sel) { centreView(R.sel); commit(); } };
+$('centreLimbBtn').onclick = () => { if (!R.sel) return; setJoint(R.sel, centreLimb(R.J[R.sel].clone(), R.sel, R.J)); commit(); };
+$('resetJBtn').onclick = () => { if (!R.sel || !R.J0[R.sel]) return; setJoint(R.sel, R.J0[R.sel].clone()); commit(); };
+$('centreAllBtn').onclick = () => { const keep = $('follow').checked; $('follow').checked = false;
+  RF_BONES.forEach(([n]) => { if (R.J[n] && !/^Right/.test(n)) setJoint(n, centreLimb(R.J[n].clone(), n, R.J)); }); $('follow').checked = keep; commit(); status('Every joint centred in the body (front-to-back; limbs side-to-side too).'); };
+$('guessBtn').onclick = () => { const J = {}; for (const n in R.J) if (R.J0src[n] || !/Hand\D+\d|Toe|Eye|Jaw|HeadTop/.test(n)) J[n] = R.J[n].clone();
+  if (!R.J0src.LeftHandMiddle1) { delete J.LeftHandMiddle1; delete J.RightHandMiddle1; }
+  rfGuessMissing(J, R.H); for (const n in J) if (!R.J[n] || !(n in R.J0src) || /Hand\D+\d|Toe|Eye|Jaw|HeadTop/.test(n) && !R.J0src[n]) { if (!R.J0src[n]) centreLimb(J[n], n, J); R.J[n] = J[n]; }
+  R.auto = null; syncRig(); markList(); commit(); status('Fingers, toes, head top, jaw and eyes guessed again from the main joints.'); };
+$('autoBtn').onclick = () => { const A = rfAutoPlace(R.meshes), J = {};
+  for (const n in A.J) J[n] = A.J[n]; rfGuessMissing(J, R.H); for (const n in J) if (!A.J[n]) centreLimb(J[n], n, J);
+  for (const n in J) if (R.J[n] || RF_PARENT[n] !== undefined) R.J[n] = J[n];
+  R.auto = null; syncRig(); fillXYZ(); markList(); commit(); paintWeights();
+  status('Auto placed from the body: crotch ' + ((A.crotch) * 100).toFixed(0) + ' cm, armpits ' + (A.armpit * 100).toFixed(0) + ' cm, neck ' + (A.neck * 100).toFixed(0) + ' cm. Check and drag what needs it.'); };
+$('resetAllBtn').onclick = () => { for (const n in R.J0) R.J[n] = R.J0[n].clone(); R.auto = null; syncRig(); fillXYZ(); markList(); commit(); status('Every joint is back where the model\'s own rig had it.'); };
+$('mirror').onchange = () => drawHud();
+
+/* ---------------------------------------------------------------- mouse: pick + drag anchors, shift+click the body */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let drag = null;
+function setMouse(e) { const r = cvs.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam); }
+function anchorAt(e) { const r = cvs.getBoundingClientRect(); let best = null, bd = 14;
+  for (const n in anchors) { if (!rigGroup.visible) break; const p = R.J[n].clone().project(cam); if (p.z > 1) continue;
+    const x = (p.x + 1) / 2 * r.width, y = (1 - p.y) / 2 * r.height, d = Math.hypot(x - (e.clientX - r.left), y - (e.clientY - r.top));
+    const lim = anchorSize(n) * r.height * .5 + 4; if (d < Math.min(bd, lim) || (d < lim && n === R.sel && d < bd + 3)) { bd = d; best = n; } }
+  return best; }
+cvs.addEventListener('pointerdown', e => { if (e.button !== 0 || R.test) return; setMouse(e);
+  if (e.shiftKey && R.sel) { const sp = rfSpans(ray.ray, R.meshes); if (sp.length) { const p = ray.ray.at((sp[0][0] + sp[0][1]) / 2, new THREE.Vector3()); setJoint(R.sel, p); commit(); } e.preventDefault(); return; }
+  const n = anchorAt(e); if (!n) return; pick(n); ctl.enabled = false; cvs.setPointerCapture(e.pointerId);
+  const nrm = cam.getWorldDirection(new THREE.Vector3()); drag = {n, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(nrm, R.J[n]), moved: false}; e.preventDefault(); });
+cvs.addEventListener('pointermove', e => { if (!drag) { cvs.style.cursor = !R.test && anchorAt(e) ? 'grab' : ''; return; } setMouse(e);
+  const p = ray.ray.intersectPlane(drag.plane, new THREE.Vector3()); if (!p) return;
+  if ($('autoDepth').checked) rfCentreAlong(p, ray.ray.direction.clone(), R.meshes, R.H * .25);
+  setJoint(drag.n, p); drag.moved = true; });
+const endDrag = () => { if (!drag) return; ctl.enabled = true; if (drag.moved) commit(); drag = null; };
+cvs.addEventListener('pointerup', endDrag); cvs.addEventListener('pointercancel', endDrag);
+
+/* ---------------------------------------------------------------- undo / redo */
+const snap = () => JSON.stringify(rigData(false).joints);
+function commit() { const s = snap(); if (R.hist[R.hist.length - 1] === s) return; R.hist.push(s); if (R.hist.length > 200) R.hist.shift(); R.fut = []; drawHud(); }
+function restore(s) { const j = JSON.parse(s); for (const n in j) R.J[n] = new THREE.Vector3().fromArray(j[n]); R.auto = null; syncRig(); fillXYZ(); markList(); drawHud(); paintWeights(); }
+function undo() { if (R.hist.length < 2) return; R.fut.push(R.hist.pop()); restore(R.hist[R.hist.length - 1]); }
+function redo() { if (!R.fut.length) return; const s = R.fut.pop(); R.hist.push(s); restore(s); }
+$('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
+
+/* ---------------------------------------------------------------- weights */
+function syncSettings() { document.querySelectorAll('input[name=wmode]').forEach(r => { r.checked = r.value === R.weights; });
+  $('soft').value = R.soft; $('softV').textContent = (+R.soft).toFixed(2); $('smooth').value = R.smooth; $('smoothV').textContent = R.smooth; }
+document.querySelectorAll('input[name=wmode]').forEach(r => { r.onchange = () => { R.weights = r.value; paintWeights(); drawHud(); if (R.test) setTest(true); }; });
+$('soft').oninput = () => { R.soft = +$('soft').value; $('softV').textContent = R.soft.toFixed(2); R.auto = null; };
+$('soft').onchange = () => { paintWeights(); if (R.test) setTest(true); };
+$('smooth').oninput = () => { R.smooth = +$('smooth').value; $('smoothV').textContent = R.smooth; R.auto = null; };
+$('smooth').onchange = () => { paintWeights(); if (R.test) setTest(true); };
+/* auto weights of every body mesh for the current joints (cached until a joint or setting changes) */
+function autoWeights() { const key = snap() + R.soft + '/' + R.smooth; if (R.auto && R.autoKey === key) return R.auto;
+  const Jv = {}; for (const n in R.J) Jv[n] = R.J[n];
+  R.auto = R.meshes.map(pm => { const g = pm.geometry, P = g.attributes.position, pos = new Float32Array(P.count * 3), v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(pm.matrix); v.toArray(pos, i * 3); }
+    let nor = null; const NA = g.attributes.normal; if (NA) { nor = new Float32Array(P.count * 3); const nm = new THREE.Matrix3().getNormalMatrix(pm.matrix);
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(NA, i).applyMatrix3(nm).normalize(); v.toArray(nor, i * 3); } }
+    return rfAutoWeights(Jv, pos, g.index ? g.index.array : null, {soft: R.soft, smooth: R.smooth, normals: nor}); });
+  R.autoKey = key; return R.auto; }
+function heat(t) { const c = new THREE.Color(); c.setHSL((1 - t) * .66, .9, .5); return c; }
+function paintWeights() { R.meshes.forEach((pm, mi) => { const g = pm.geometry, n = g.attributes.position.count;
+    if (!R.showW || !R.sel || R.test) { pm.material.vertexColors = false; pm.material.color.set(0xd9dcea); pm.material.opacity = R.xray ? .38 : 1; pm.material.transparent = R.xray; pm.material.depthWrite = !R.xray; pm.material.needsUpdate = true; return; }
+    const col = new Float32Array(n * 3); let si, sw, idx = -1;
+    if (R.weights === 'auto') { const W = autoWeights()[mi]; si = W.si; sw = W.sw; idx = W.bones.indexOf(R.sel); }
+    else { const src = pm.userData.src; if (src.isSkinnedMesh) { si = g.attributes.skinIndex; sw = g.attributes.skinWeight; idx = src.skeleton.bones.findIndex(b => rtCanon(b.name) === R.sel); } }
+    const get = (a, i, k) => a.isBufferAttribute ? [a.getX, a.getY, a.getZ, a.getW][k].call(a, i) : a[i * 4 + k];
+    for (let i = 0; i < n; i++) { let w = 0; if (idx >= 0 && si) for (let k = 0; k < 4; k++) if (get(si, i, k) === idx) w += get(sw, i, k);
+      heat(Math.min(1, w)).toArray(col, i * 3); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); pm.material.vertexColors = true; pm.material.color.set(0xffffff); pm.material.opacity = .92; pm.material.transparent = true; pm.material.depthWrite = true; pm.material.needsUpdate = true; }); }
+$('wBtn').onclick = () => { R.showW = !R.showW; $('wBtn').setAttribute('aria-pressed', R.showW); if (R.showW && !R.sel) status('Pick a joint to see its skin weight.'); paintWeights(); };
+$('xrayBtn').onclick = () => { R.xray = !R.xray; $('xrayBtn').setAttribute('aria-pressed', R.xray); paintWeights(); };
+
+/* ---------------------------------------------------------------- the rig file */
+function rigData(withSkin) { const joints = {}; RF_BONES.forEach(([n]) => { if (R.J[n]) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5); });
+  const out = {format: RF_FORMAT, version: RF_VERSION, template: RF_TEMPLATE, base: R.path, made: 'Rig Studio 3D', weights: R.weights, soft: R.soft, smooth: R.smooth, mirror_x: Math.round(R.mx * 1e5) / 1e5, joints};
+  if (withSkin && R.weights === 'auto') { const A = autoWeights(); out.skin = {}; R.meshes.forEach((pm, mi) => { const key = R.meshes.filter(o => o.name === pm.name).length > 1 || !pm.name ? '#' + mi : pm.name; out.skin[key] = rfPackSkin(A[mi], pm.geometry.attributes.position.count); }); }
+  return out; }
+const dirty = () => !!R.path && JSON.stringify(rigData(false)) !== R.saved;
+async function save() { if (!R.path) return; const data = rigData(true), txt = JSON.stringify(data) + '\n', p = rigPath(R.path);
+  try { if (R.dir) { await writeFile(p, txt); R.rig0 = data; R.saved = JSON.stringify(rigData(false)); status('Saved characters/' + p + '. Character Studio 3D and the game (after run_v3.bat) use it now.'); }
+    else { download(p.split('/').pop(), txt); R.saved = JSON.stringify(rigData(false)); status('Downloaded ' + p.split('/').pop() + ' (pick the characters folder to save in place).'); } }
+  catch (e) { status('Could not save: ' + e.message, true); } drawFile(); drawHud(); }
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; a.click(); }
+$('saveBtn').onclick = save;
+$('dlBtn').onclick = () => { if (R.path) download(rigPath(R.path).split('/').pop(), JSON.stringify(rigData(true)) + '\n'); };
+$('removeBtn').onclick = async () => { if (!R.dir || !R.rig0) { status('No saved rig for this body.'); return; }
+  if (!confirm('Delete ' + rigPath(R.path) + '? The body goes back to exactly how it was modelled (a backup stays in _backups).')) return;
+  try { let h = R.dir; const p = rigPath(R.path).split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i]);
+    try { await PBSafe.backupFile(h, p[p.length - 1]); } catch (e) {} await h.removeEntry(p[p.length - 1]); R.rig0 = null; status('Removed: the body is back to its own rig.'); await openBase(R.path); }
+  catch (e) { status('Could not remove: ' + e.message, true); } };
+function drawFile() { $('fileNote').innerHTML = R.path ? 'Body: <b>' + R.path + '</b><br>Rig file: <b>' + rigPath(R.path) + '</b> ' + (R.rig0 ? '(saved)' : '(none yet)') + '<br>Joints moved from the model\'s rig: ' +
+  Object.keys(R.J).filter(n => R.J0src[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4).length + ' · bones added: ' + Object.keys(R.J).filter(n => !R.J0src[n]).length : ''; }
+
+/* ---------------------------------------------------------------- test: the body on this rig, playing the game's clips */
+let mixer = null, clipSrc = null; const clock = new THREE.Clock();
+async function clips() { if (clipSrc) return clipSrc; const b = await load('ual_swordsman/ual_swordsman.glb'); if (!b) return null; const gl = await c3dParse(b); clipSrc = {scene: gl.scene, list: gl.animations}; return clipSrc; }
+async function setTest(on) { R.test = on; $('testBtn').setAttribute('aria-pressed', on); $('clipSel').hidden = !on; testGroup.clear(); mixer = null; restGroup.visible = rigGroup.visible = !on;
+  paintWeights(); drawHud(); if (!on || !R.buf) return;
+  status('Building the test body…'); const gl = await c3dParse(R.buf.slice(0)); const rig = rigData(true), info = rfApply(gl.scene, rig);
+  gl.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const m = o.material; if (m && m.map) m.map.encoding = THREE.LinearEncoding; } });
+  testGroup.add(gl.scene); const src = await clips();
+  if (!src) { status('Test needs characters/ual_swordsman/ual_swordsman.glb (the game clips).', true); return; }
+  const sel = $('clipSel'); if (!sel.options.length) { src.list.map(c => c.name).sort().forEach(n => { const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
+    const pref = src.list.find(c => /^attack_normal|punch|sword_attack/i.test(c.name)) || src.list[0]; sel.value = localStorage.getItem('pbRigClip') || pref.name; }
+  const out = rtClips(src.list.filter(c => c.name === sel.value), src.scene, gl.scene); mixer = new THREE.AnimationMixer(gl.scene);
+  const c = out[sel.value]; if (c) mixer.clipAction(c).play();
+  status('Test: ' + sel.value + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? 'auto weights' : 'model\'s weights') : '') + '. T = back to editing.'); }
+$('testBtn').onclick = () => setTest(!R.test);
+$('clipSel').onchange = () => { localStorage.setItem('pbRigClip', $('clipSel').value); setTest(true); };
+
+/* ---------------------------------------------------------------- hud, keys, loop */
+function drawHud() { $('hud').innerHTML = R.path ? '<b>' + (R.bases.find(b => b.file === R.path) || {name: R.path}).name + '</b> · ' + (R.H * 100).toFixed(0) + ' cm<br>' +
+  (R.sel ? 'picked: <b>' + R.sel + '</b>' + ($('mirror').checked && isSide(R.sel) ? ' (+ ' + rfMirrorName(R.sel) + ')' : '') + '<br>' : '') +
+  'weights: ' + (R.weights === 'auto' ? 'auto from joints' : 'model\'s own') + (dirty() ? ' · <b>unsaved</b>' : '') + '<br><span style="color:#ffd27a">●</span> moved · <span style="color:#b9c0d6">●</span> added bone' : ''; }
+window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.target.tagName) && !/range|checkbox|radio/.test(e.target.type), k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[1-4]$/.test(k)) view(['front', 'side', 'back', 'top'][+k - 1]);
+  else if (k === 'x') $('xrayBtn').click(); else if (k === 'w') $('wBtn').click(); else if (k === 't') $('testBtn').click(); else if (k === 'c') $('centreBtn').click();
+  else if (k === 'm') { $('mirror').checked = !$('mirror').checked; drawHud(); }
+  else if (/^arrow/.test(k) && R.sel && !R.test) { e.preventDefault(); const st = (e.shiftKey ? .01 : .002) * R.H, rt = new THREE.Vector3(), up = new THREE.Vector3();
+    cam.matrixWorld.extractBasis(rt, up, new THREE.Vector3()); const p = R.J[R.sel].clone().addScaledVector(k === 'arrowleft' || k === 'arrowright' ? rt : up, (k === 'arrowleft' || k === 'arrowdown' ? -1 : 1) * st); setJoint(R.sel, p); clearTimeout(R.nt); R.nt = setTimeout(commit, 400); } });
+window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (mixer) mixer.update(dt); ctl.update(); renderer.render(scene, cam); }
+const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+async function useDir(h) { R.dir = h; $('reconnect').hidden = true; await scanBases(); await openBase($('baseSel').value); }
+$('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
+    .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
+  else status('This browser cannot open a folder: use Edge or Chrome.', true); };
+(async function start() { requestAnimationFrame(frame);
+  let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
+  if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); return; }
+  if (h) { const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h); }); }
+  await scanBases(); await openBase($('baseSel').value); })();
+window.RS = R;   // for checks from the console
+</script>
+</body>
+</html>
