@@ -7,6 +7,7 @@
    The sidecar holds:
    - joints: model-space position of every template joint (RF_BONES). A bone that moves keeps its world rotation; the
      meshes' inverse binds are corrected so the body stays where it is at rest and only the pivots move;
+   - rot (optional): {name: [x, y, z, w]} model-space turn of a joint's rest orientation (the Rotate rings);
    - weights: 'keep' (the model's own skin weights; safe for artist-weighted bodies) or 'auto' (rfAutoWeights, stored
      in skin{} so a later change of the algorithm never changes a saved rig);
    - the template's missing bones are added (fingers, toes, head top, jaw, eyes ...), so every base carries the whole
@@ -62,7 +63,9 @@ function rfApply(scene, rig) {
   const want = new Map(), tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();
   const visit = o => { if (o.isBone) { const par = o.parent, PW = want.get(par) || par.matrixWorld, c = rtCanon(o.name), j = rig.joints && rig.joints[c];
       let W;
-      if (j && B[c] === o) { const ref = old.get(o) || PW; ref.decompose(tp, tq, ts); tp.fromArray(j).applyMatrix4(S); W = new THREE.Matrix4().compose(tp, tq, ts); }
+      if (j && B[c] === o) { const ref = old.get(o) || PW; ref.decompose(tp, tq, ts); tp.fromArray(j).applyMatrix4(S);
+        const r = rig.rot && rig.rot[c]; if (r) tq.premultiply(rfModelQ(S, r));   // turned in Rig Studio: its rest orientation turns too
+        W = new THREE.Matrix4().compose(tp, tq, ts); }
       else { o.updateMatrix(); W = PW.clone().multiply(o.matrix); }
       want.set(o, W); }
     o.children.forEach(visit); };
@@ -89,6 +92,9 @@ function rfApply(scene, rig) {
       m.parent.add(sm); m.parent.remove(m); sm.updateMatrixWorld(true);
       rfSetSkin(sm.geometry, sk); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
   return info; }
+/* a model-space rotation (stored [x, y, z, w]) as a world rotation (scene matrix S) */
+function rfModelQ(S, r) { const sq = new THREE.Quaternion(); S.decompose(new THREE.Vector3(), sq, new THREE.Vector3());
+  return sq.clone().multiply(new THREE.Quaternion().fromArray(r)).multiply(sq.clone().invert()); }
 function rfSetSkin(g, sk) { const n = sk.n, j8 = rfUnB64(sk.j), w8 = rfUnB64(sk.w), J = new Uint16Array(j8.buffer, j8.byteOffset, n * 4), W = new Float32Array(n * 4);
   for (let i = 0; i < n * 4; i++) W[i] = w8[i] / 255;
   for (let i = 0; i < n; i++) { let t = W[i * 4] + W[i * 4 + 1] + W[i * 4 + 2] + W[i * 4 + 3]; if (t <= 0) { W[i * 4] = 1; t = 1; } for (let k = 0; k < 4; k++) W[i * 4 + k] /= t; }

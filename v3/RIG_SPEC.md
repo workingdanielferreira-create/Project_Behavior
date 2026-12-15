@@ -340,7 +340,9 @@ the leg; neck at the base of the neck, Head at the top of the neck (chin level);
 the shoulder joint (a sloped clavicle makes every clip shrug); arm joint in the shoulder ball; elbows / wrists in the
 middle of the arm.
 
-`Rig Studio 3D.bat` -> `v3/tools/rigstudio3d.html`: drag the anchors (depth centres itself in the body), Shift+click
+`Rig Studio 3D.bat` -> `v3/tools/rigstudio3d.html`: per anchor a Move XYZ gizmo (G: axis arrows / planes) and a
+Rotate XYZ gizmo (R: rings; the joints below turn with it, its rest orientation is saved as `rot`), or free drag (F:
+drag the anchor, depth centres itself in the body), Shift+click
 the body to drop the picked joint in the middle there, mirror L/R, Auto place (from the body's shape), Centre all,
 weight paint, Test with the game's clips. Save writes `<Base>.rig.json` (`pb_rig`) beside the base's .glb: joint
 positions (model space), `weights` keep (model's own; only pivots move, inverse binds corrected) or auto
