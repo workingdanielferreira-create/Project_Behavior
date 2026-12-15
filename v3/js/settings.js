@@ -118,6 +118,7 @@ const DEFAULT_SETTINGS={
   rigLook:true,               // head + neck turn toward the opponent
   rigLookPct:100,             // look-at strength %
   rigTwist:true,              // forearm twist bones turn with the hand's roll (no wrist pinch)
+  rigSpringCenter:90,         // hair / cloth swing: % of the body's own travel + turning the hair rides along with (0 = world space, as before)
   groundCheck:false,          // groundsense.js: show each fighter's ground state (ring + line) and log standing on nothing (Daniel 2026-12-05)
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']],
   teamPresets:[]              // character select: saved teams [{name, teams}] (menus.js)
