@@ -222,6 +222,7 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     else{act.play();if(G.act&&G.act!==act)G.act.crossFadeTo(act,fade,false);else act.fadeIn(fade);}
     G.act=act;G.cur=name;G.curId=p[1];
     G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
+  if(settings.rigStride||G.strideR)rigStride(f,G,name,hitstopMs>0?0:rdt);   // rigpost.js: run / walk / sprint at the rate that matches the real ground speed
   if(G.rig)rigRestore(G);   // rigpost.js: last frame's layer nudges off before the clip writes
   G.mixer.update(hitstopMs>0?0:rdt);
   if(rigOn()||(G.rig&&(G.rig.feetW||G.rig.lookW||G.rig.kept)))rigPost(f,G,hitstopMs>0?0:rdt);   // rigpost.js: inertialization, feet on the ground, look at the target

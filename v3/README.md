@@ -272,6 +272,12 @@ RIG_SPEC bone's setup: they nudge this frame's pose, and every bone they nudge i
   bone. A part with several meshes (the VRoid hair) gets one chain set per mesh with the SAME bone names; the old
   whole-model name lookup pointed every set at one mesh's bones (72 chain bones -> 45 distinct), so those were
   simulated 2-3 times a step and the other meshes' hair never moved. Studio and game.
+- **Stride matching** (`rigStride`, default on; `rigStride` / `rigClipSpeed`): for a looping run / walk / sprint /
+  run_back / run_left / run_right clip, the clip's own ground speed is measured once (planted foot's backward sweep,
+  median over 48 samples on a scratch copy, cached in `clip.userData.rigV`) and the clip's timeScale follows the
+  fighter's real ground speed / clip speed (0.6x .. 2x, eased) so the feet stop skating. A clip whose planted foot
+  doesn't sweep mostly straight back (e.g. sueko's run) gets 0 = left alone. Off = timeScale 1, exactly as before.
+  Measured (hooded_blades run, planted-foot slide): at 3 m/s 2.06 -> 1.07 m/s, at 10 m/s 4.94 -> 2.31 m/s.
 - Cost: about 0.07 ms per fighter per frame (headless).
 
 ## Rig Forge 3D
