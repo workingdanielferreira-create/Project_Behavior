@@ -117,6 +117,7 @@ const DEFAULT_SETTINGS={
   rigFeet:true,               // feet on the ground: legs re-solved onto the terrain under each foot, feet tilt to the slope
   rigLook:true,               // head + neck turn toward the opponent
   rigLookPct:100,             // look-at strength %
+  rigTwist:true,              // forearm twist bones turn with the hand's roll (no wrist pinch)
   groundCheck:false,          // groundsense.js: show each fighter's ground state (ring + line) and log standing on nothing (Daniel 2026-12-05)
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']],
   teamPresets:[]              // character select: saved teams [{name, teams}] (menus.js)
