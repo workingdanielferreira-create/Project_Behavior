@@ -1942,6 +1942,9 @@ Not checked: Windows, how the slow-mo feels in hand.
 - Daniel 2026-12-14: loaded the packs he downloaded (8 Google Drive files) with rigged_import.py: Freya hair + 3
   clothes, 105 strand hairstyles (README "Supplied packs"). Their source / licence is unknown (CREDITS supplied_parts):
   ask Daniel for sources before any release. Lucia_gta6 is deliberately left out (commercial game character).
+- Daniel 2026-12-15: more base templates (README "More base templates", base_import.py): 4 VRoid, QueChan, Kzu, Freya,
+  2 mannequins (the mannequins look like Evermotion Archinteriors 7 stock; Daniel chose to add them anyway). Parts are
+  not fitted to these bases yet (proxy_import / vroid_hair / rigged_import target the UBC bodies only).
 
 ## World generation: assets, kits, presets, landforms, composer, regions (2026-12-13 / 14)
 
