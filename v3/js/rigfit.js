@@ -75,7 +75,7 @@ function rfApply(scene, rig) {
   scene.updateMatrixWorld(true);
   const fix = {}; want.forEach((W, o) => { const O = old.get(o); if (!O) return; const F = W.clone().invert().multiply(O);
     if (!F.equals(new THREE.Matrix4())) { fix[rtCanon(o.name)] = F; info.moved++; } });
-  scene.userData.rfFix = fix;
+  scene.userData.rfFix = fix; scene.userData.rfRig = rig;   // the whole rig (char3d.js reads its face section)
   // 3. every mesh: keep weights (inverse binds corrected) or take the stored auto weights (new skeleton)
   rfMeshes(scene).forEach((m, mi) => { const sk = rig.skin && (rig.skin[m.name] || rig.skin['#' + mi]);
     if (m.isSkinnedMesh) { const bones = m.skeleton.bones, inv = m.skeleton.boneInverses;
@@ -302,3 +302,100 @@ function rfAutoPlace(meshes) {
       if (fp !== null) { J[side + 'Toe_End'] = at(y0 + .01 * H, J[side + 'Foot'].x, fz); J[side + 'ToeBase'] = J[side + 'Foot'].clone().lerp(J[side + 'Toe_End'], .62); J[side + 'ToeBase'].y = y0 + .018 * H; } } });
   J.HeadTop_End = at(y1, cx, J.Head.z);
   return {J, H, crotch, armpit, neck: neck.y}; }
+
+/* ================================================================== face rig =====================================
+   Face rig (Daniel 2026-12-15: "a dedicated section within the rig studio where the face can be rigged at a granular
+   level"). Game face rigs are joint based: Roblox's dynamic heads ask for < 50 face joints (eyelid joints of their own,
+   one pose per FACS shape), facial-rig guides ask for separate upper / lower lids and lips, left / right apart.
+   Here: 24 face joints sit on the skin (brows 3 per side, lids 2, cheek, nostril, lip corner, upper / lower lip each
+   side, nose tip, mid lips, chin) plus the rig's Jaw and eyes. Each joint pulls the skin inside its reach (an ellipsoid,
+   flat-topped falloff); upper lid / lip joints never pull skin below the eye / mouth line and lower ones never above it.
+   Every expression shape key of the game (char3d.js C3D_EXPR) is a POSE of these joints (move / turn / squash each
+   one) and is BAKED into the same shape keys when the character is built. So the game's face (blinks, moods, face
+   rules) runs unchanged, no bone is added to the skeleton and no clip changes. No face section in a rig = the old
+   procedural shape keys, exactly as before.
+   rig.face = {joints: {name: [x, y, z]} (model space, rest), reach: {name: [rx, ry, rz]} (metres),
+               poses: {expression: {joint: {t: [x, y, z] metres, r: [x, y, z, w], s: [x, y, z]}}}}
+   Jaw's reach is read differently: x = half width of the lower face that turns with it, y = how soft the mouth line
+   is, z = how far in front of the pivot the turn fades in. */
+const RF_EXPR = ['Blink_L', 'Blink_R', 'Mouth_Open', 'Brow_Angry', 'Brow_Up', 'Brow_Sad', 'Mouth_Smile', 'Mouth_Grit', 'Eyes_Wide'];   // = char3d.js C3D_EXPR
+/* [name, parent ('Head' | 'Jaw'), gate (lidU / lidL: above / below the eye line, lipU / lipL: the mouth line), reach (x eye distance)] */
+const RF_FACE = (() => { const F = [['NoseTip', 'Head', null, [.2, .2, .25]], ['LipUpper', 'Head', 'lipU', [.2, .18, .35]], ['LipLower', 'Jaw', 'lipL', [.2, .18, .35]], ['Chin', 'Jaw', 'lipL', [.5, .4, .5]]];
+  ['Left', 'Right'].forEach(s => F.push([s + 'BrowInner', 'Head', null, [.25, .2, .4]], [s + 'BrowMid', 'Head', null, [.25, .2, .4]], [s + 'BrowOuter', 'Head', null, [.25, .2, .4]],
+    [s + 'LidUpper', 'Head', 'lidU', [.6, .16, .5]], [s + 'LidLower', 'Head', 'lidL', [.55, .15, .45]], [s + 'Cheek', 'Head', null, [.45, .4, .5]], [s + 'Nostril', 'Head', null, [.14, .14, .2]],
+    [s + 'LipCorner', 'Head', null, [.28, .25, .4]], [s + 'LipUpper', 'Head', 'lipU', [.2, .18, .35]], [s + 'LipLower', 'Jaw', 'lipL', [.2, .18, .35]]));
+  return F; })();
+const RF_FACE_INFO = {}; RF_FACE.forEach(([n, p, g, r]) => { RF_FACE_INFO[n] = {parent: p, gate: g, reach: r}; });
+const RF_JAW_REACH = [1.2, .05, .5];
+/* face landmarks + joints guessed from the head's skin. H = model-space points of the head (head skin weight > .5),
+   EL / ER = eye centres (eye mesh or the rig's eye joints), BL / BR = brow centres (brow mesh) or null.
+   Returns {joints, reach, jaw: [x, y, z], u} */
+function rfFaceGuess(H, EL, ER, BL, BR) {
+  const u = Math.max(.02, Math.abs(EL.x - ER.x)), ey = (EL.y + ER.y) / 2, ez = (EL.z + ER.z) / 2, sL = EL.x > ER.x ? 1 : -1;
+  const surf = (x, y, r) => { let z = -Infinity; r = r || .15 * u; H.forEach(p => { if (Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && p.z > z) z = p.z; }); return isFinite(z) ? z : ez + .2 * u; };
+  const mx = (EL.x + ER.x) / 2;
+  let N = null; H.forEach(p => { if (Math.abs(p.x - mx) < .1 * u && p.y < ey - .2 * u && p.y > ey - 1.6 * u && (!N || p.z > N.z)) N = p; });
+  N = N ? N.clone() : new THREE.Vector3(mx, ey - .6 * u, ez + .25 * u);
+  let chinY = Infinity; H.forEach(p => { if (Math.abs(p.x - mx) < .2 * u && p.z > N.z - .6 * u && p.y < N.y) chinY = Math.min(chinY, p.y); });
+  if (!isFinite(chinY)) chinY = N.y - 1.1 * u;
+  const my = N.y - .475 * (N.y - chinY), J = {}, R = {}, inset = .03 * u;
+  const put = (n, x, y, dz) => { J[n] = [x, y, surf(x, y, .08 * u) - inset + (dz || 0) * u]; R[n] = RF_FACE_INFO[n].reach.map(v => v * u); };
+  put('NoseTip', mx, N.y); put('LipUpper', mx, my + .08 * u); put('LipLower', mx, my - .09 * u); put('Chin', mx, chinY + .25 * (N.y - chinY), -.05);
+  [['Left', EL, BL, sL], ['Right', ER, BR, -sL]].forEach(([s, E, B, sd]) => { B = B ? B.clone() : E.clone().add(new THREE.Vector3(0, .32 * u, .05 * u)); B.y = Math.max(B.y, E.y + .28 * u); const x = v => mx + sd * v;   // brows on the brow ridge, never on the lid
+    put(s + 'BrowInner', mx + (B.x - mx) * .4, B.y - .03 * u); put(s + 'BrowMid', B.x, B.y); put(s + 'BrowOuter', mx + (B.x - mx) * 1.45, B.y - .06 * u);
+    put(s + 'LidUpper', E.x, E.y + .08 * u); put(s + 'LidLower', E.x, E.y - .1 * u);
+    put(s + 'Cheek', mx + (E.x - mx) * 1.55, (ey + N.y) / 2 - .2 * u, -.07); put(s + 'Nostril', x(.17 * u), N.y - .12 * u, -.03);
+    put(s + 'LipCorner', x(.42 * u), my, -.04); put(s + 'LipUpper', x(.22 * u), my + .07 * u); put(s + 'LipLower', x(.22 * u), my - .08 * u); });
+  R.Jaw = RF_JAW_REACH.map(v => v * u);
+  return {joints: J, reach: R, jaw: [mx, my + .25 * u, surf(mx, my, .08 * u) - 1.4 * u], u}; }
+/* the default pose of every expression, from where the joints are (eye distance u from the eye joints) */
+function rfFacePoses(J, u) { const P = {}, y = n => J[n] ? J[n][1] : 0, add = (e, n, t, r, s) => { if (!J[n]) return; (P[e] = P[e] || {})[n] = Object.assign({}, t ? {t} : {}, r ? {r} : {}, s ? {s} : {}); };
+  const U = v => v.map(a => a * u);
+  [['Left', 'Blink_L', 1], ['Right', 'Blink_R', -1]].forEach(([s, e]) => { const E = J[s + 'Eye'], c = E ? E[1] - .08 * u : y(s + 'LidUpper') - .24 * u;
+    add(e, s + 'LidUpper', [0, c - y(s + 'LidUpper'), .03 * u], null, [1, .12, 1]); add(e, s + 'LidLower', [0, c - y(s + 'LidLower'), .01 * u], null, [1, .3, 1]); });
+  ['Left', 'Right'].forEach(s => { const sd = J[s + 'LipCorner'] && J.LipUpper ? Math.sign(J[s + 'LipCorner'][0] - J.LipUpper[0]) || 1 : (s === 'Left' ? 1 : -1);
+    add('Eyes_Wide', s + 'LidUpper', U([0, .07, .01])); add('Eyes_Wide', s + 'LidLower', U([0, -.04, 0]));
+    ['BrowInner', 'BrowMid', 'BrowOuter'].forEach(b => add('Brow_Up', s + b, U([0, .2, .02])));
+    add('Brow_Angry', s + 'BrowInner', U([-sd * .06, -.18, .04])); add('Brow_Angry', s + 'BrowMid', U([-sd * .02, -.07, .02])); add('Brow_Angry', s + 'BrowOuter', U([0, .05, 0]));
+    add('Brow_Sad', s + 'BrowInner', U([sd * .02, .22, 0])); add('Brow_Sad', s + 'BrowMid', U([0, .05, 0])); add('Brow_Sad', s + 'BrowOuter', U([0, -.06, 0]));
+    add('Mouth_Smile', s + 'LipCorner', U([sd * .06, .16, -.03])); add('Mouth_Smile', s + 'Cheek', U([0, .06, .02])); add('Mouth_Smile', s + 'LidLower', U([0, .04, 0]));
+    add('Mouth_Grit', s + 'LipCorner', U([sd * .08, -.04, 0])); add('Mouth_Grit', s + 'LipUpper', U([0, .07, .02])); add('Mouth_Grit', s + 'LipLower', U([0, -.09, .02])); });
+  add('Mouth_Grit', 'LipUpper', U([0, .08, .02])); add('Mouth_Grit', 'LipLower', U([0, -.1, .02]));
+  add('Mouth_Open', 'Jaw', null, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .26).toArray());
+  return P; }
+/* everything a bake needs, for a rig with a face section (null = none). move(p) -> displacement or null: the face
+   sliders' edit (char3d.js c3dFaceField), so the joints follow an edited face. Returns {keys, J, u, weights(p),
+   delta(expression, p, W, out), mat(expression, key)} */
+function rfFaceBaker(rig, move) { const f = rig && rig.face; if (!f || !f.joints) return null;
+  const J = {}; for (const n in f.joints) if (RF_FACE_INFO[n]) J[n] = new THREE.Vector3().fromArray(f.joints[n]);
+  ['Jaw', 'LeftEye', 'RightEye'].forEach(n => { const a = (rig.joints && rig.joints[n]) || f.joints[n]; if (a) J[n] = new THREE.Vector3().fromArray(a); });
+  if (!J.LeftEye || !J.RightEye) return null;
+  if (move) for (const n in J) { const d = move(J[n].clone()); if (d) J[n].add(d); }
+  const u = Math.max(.01, Math.abs(J.LeftEye.x - J.RightEye.x)), keys = (J.Jaw ? ['Jaw'] : []).concat(RF_FACE.map(b => b[0]).filter(n => J[n]));
+  const reach = keys.map(n => { const r = f.reach && f.reach[n]; return r ? r.slice() : (n === 'Jaw' ? RF_JAW_REACH : RF_FACE_INFO[n].reach).map(v => v * u); });
+  const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  // the mouth line: through the corners and the middle of the mid lips
+  const mid = J.LipUpper && J.LipLower ? (J.LipUpper.y + J.LipLower.y) / 2 : null, CL = J.LeftLipCorner, CR = J.RightLipCorner, cx = J.LipUpper ? J.LipUpper.x : (J.LeftEye.x + J.RightEye.x) / 2;
+  const lineY = x => { const C = (x - cx) * ((CL ? CL.x : 1) - cx) >= 0 ? CL : CR; const m = mid != null ? mid : C ? C.y : 0; if (!C) return m;
+    const k = Math.min(1, Math.abs(x - cx) / Math.max(1e-4, Math.abs(C.x - cx))); return m + (C.y - m) * k; };
+  const cornerX = CL && CR ? Math.abs(CL.x - CR.x) / 2 : .42 * u;
+  const weights = p => { const out = []; let tot = 0;
+    keys.forEach((n, k) => { const r = reach[k]; let w;
+      if (n === 'Jaw') { const half = Math.max(1e-4, r[1]) + 1.6 * Math.max(0, Math.abs(p.x - cx) - cornerX * .8);
+        w = sm((lineY(p.x) - p.y) / (2 * half) + .5) * sm((p.z - J.Jaw.z) / Math.max(1e-4, r[2]) - .2) * Math.exp(-Math.pow((p.x - cx) / Math.max(1e-4, r[0]), 4)); }
+      else { const c = J[n], dx = (p.x - c.x) / r[0], dy = (p.y - c.y) / r[1], dz = (p.z - c.z) / r[2], q = dx * dx + dy * dy + dz * dz; if (q > 4) return;
+        w = Math.exp(-q * q); const g = RF_FACE_INFO[n].gate;
+        if (g === 'lidU' || g === 'lidL') { const E = J[n.startsWith('Left') ? 'LeftEye' : 'RightEye'], t = (p.y - E.y) / (.08 * u); w *= sm((g === 'lidU' ? t : -t) * .5 + .5); }
+        else if (g === 'lipU' || g === 'lipL') { const t = (p.y - lineY(p.x)) / (.05 * u); w *= sm((g === 'lipU' ? t : -t) * .5 + .5); } }
+      if (w > 1e-3) { out.push([k, w]); tot += w; } });
+    if (tot > 1) out.forEach(a => { a[1] /= tot; }); return out; };
+  const M = {};
+  const local = (e, n) => { const ps = f.poses && f.poses[e] && f.poses[e][n]; if (!ps) return null; const c = J[n];
+    const t = new THREE.Vector3().fromArray(ps.t || [0, 0, 0]), q = new THREE.Quaternion().fromArray(ps.r || [0, 0, 0, 1]), s = new THREE.Vector3().fromArray(ps.s || [1, 1, 1]);
+    return new THREE.Matrix4().makeTranslation(c.x + t.x, c.y + t.y, c.z + t.z).multiply(new THREE.Matrix4().compose(new THREE.Vector3(), q, s)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); };
+  const mat = (e, k) => { if (!M[e]) { const jaw = J.Jaw ? local(e, 'Jaw') : null;
+      M[e] = keys.map(n => { const L = n === 'Jaw' ? jaw : local(e, n); if (n !== 'Jaw' && RF_FACE_INFO[n].parent === 'Jaw' && jaw) return L ? jaw.clone().multiply(L) : jaw; return L; }); }
+    return M[e][k]; };
+  const q = new THREE.Vector3();
+  const delta = (e, p, W, out) => { out.set(0, 0, 0); W.forEach(([k, w]) => { const m = mat(e, k); if (!m) return; q.copy(p).applyMatrix4(m).sub(p); out.addScaledVector(q, w); }); return out; };
+  return {keys, J, u, reach, weights, delta, mat}; }

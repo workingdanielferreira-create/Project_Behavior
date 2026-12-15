@@ -2309,6 +2309,13 @@ weights; saves `<Base>.rig.json` beside the body's .glb, which Character Studio 
 (`v3/js/rigfit.js`, `char3d.js c3dBaseGltf`). Placement rules, the template skeleton and the file format: RIG_SPEC.md
 section 13. The two mannequins ship with rigs made by Auto place + auto weights.
 
+Face (E): 24 small pink face joints on the skin (brows, lids, cheeks, nostrils, nose tip, lips, chin) plus Jaw and
+the eyes. Rest = drag them onto the face (they stay just under the skin), set each one's reach (cm, the pink
+ellipsoid). Pick an expression (Blink L / R, Mouth Open, Brow Angry / Up / Sad, Smile, Grit, Eyes Wide): Move,
+Rotate (R) or Squash (S) a joint poses it for that expression only; Amount previews it; the mix buttons preview the
+blends the game uses; Weights (W) shows the skin a face joint pulls. "Use this face rig in the game" saves it as
+`rig.face`; the game and Character Studio bake those poses into the same expression shape keys (RIG_SPEC section 14).
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit

@@ -288,7 +288,7 @@ async function c3dBuild(design, load, grad) {
      every skin weight stay exactly as modelled. */
   model.traverse(o => { if (!o.isBone) return; const c = rtCanon(o.name); if (c !== o.name && !model.getObjectByName(c)) { o.userData.srcName = o.name; o.name = c; } });
   const root = new THREE.Group(); root.name = 'c3d_' + d.name; root.add(model);
-  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null};
+  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null, faceRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.face ? gl.scene.userData.rfRig : null};
   model.updateMatrixWorld(true);
   model.traverse(o => { if (o.isBone) { ch.bones[o.name] = o; const c = rtCanon(o.name); if (!ch.bones[c]) ch.bones[c] = o;
     if (o.userData.srcName && !ch.bones[o.userData.srcName]) ch.bones[o.userData.srcName] = o;
@@ -742,15 +742,20 @@ function c3dFaceBake(ch, o) { const U = o.userData.c3d, bf = c3dBodyField(ch); i
   const bind = o.bindMatrix, bindI = bind.clone().invert(), b3 = new THREE.Matrix3().setFromMatrix4(bindI), p = new THREE.Vector3(), q = new THREE.Vector3();
   // landmarks moved with the edit, so the expressions fit the edited face
   let F = F0; if (f && F0) { F = Object.assign({}, F0); ['EL', 'ER', 'BL', 'BR', 'N', 'M', 'CH', 'KL', 'KR'].forEach(n2 => { F[n2] = F0[n2].clone().add(f(F0[n2])); }); }
+  // a face rig from Rig Studio 3D (rig.face): the expressions are its joint poses (rigfit.js rfFaceBaker), else the landmarks' own
+  const fb = ch.faceRig && typeof rfFaceBaker === 'function' ? c3dFaceRigBaker(ch, f) : null, dt = new THREE.Vector3();
   for (let i = 0; i < n; i++) { const w = U.hw ? U.hw[i] : 0; fpos[i * 3] = s[i * 3]; fpos[i * 3 + 1] = s[i * 3 + 1]; fpos[i * 3 + 2] = s[i * 3 + 2];
     if (w < .01 && !bf) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
     p.set(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]).applyMatrix4(bind);
     if (bf) { q.copy(bf(p)); if (q.x || q.y || q.z) { p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; } }
     if (w < .01) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
     if (f) { q.copy(f(p)).multiplyScalar(w); p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; }
-    if (U.expr0 != null && F) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e], dd = c3dExprDelta(F, e, p).multiplyScalar(w).applyMatrix3(b3);
+    const W = fb ? fb.weights(p) : null;
+    if (U.expr0 != null && (F || fb)) C3D_EXPR.forEach((name, e) => { const m = U.src.morph[U.expr0 + e], dd = (fb ? fb.delta(name, p, W, dt) : c3dExprDelta(F, e, p)).multiplyScalar(w).applyMatrix3(b3);
       m[i * 3] = dd.x; m[i * 3 + 1] = dd.y; m[i * 3 + 2] = dd.z; }); }
   U.fkey = key; U.fpos = fpos; return fpos; }
+/* the face rig's baker for the design's face values (one per values, shared by the character's meshes) */
+function c3dFaceRigBaker(ch, f) { const key = JSON.stringify(ch.design.face || {}); if (ch.fbKey !== key) { ch.fbKey = key; ch.fb = rfFaceBaker(ch.faceRig, f); } return ch.fb; }
 /* ---- the live face (studio preview + game): blinks on its own and reacts to the clip playing ---- */
 const C3D_MOODS = [[/^(ko|knockdown)/, {Blink_L: 1, Blink_R: 1, Brow_Sad: .5}], [/^(hit_|stagger|impact)/, {Blink_L: .7, Blink_R: .7, Brow_Sad: .7, Mouth_Grit: .8}],
   [/^(attack_.*ultimate|ultimate(?!_hold))/, {Mouth_Open: 1, Brow_Angry: 1}], [/^(attack|parry|chain_attack|ultimate_hold)/, {Brow_Angry: .8, Mouth_Grit: .6}],
