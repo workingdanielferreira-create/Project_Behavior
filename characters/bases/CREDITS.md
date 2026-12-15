@@ -100,3 +100,38 @@ its crown and band width, pushed out, half its triangles kept, light grey.
 Not loaded: `Mannequin_female.FBX` / `Mannequin_male.FBX` (bare unrigged bodies, the studio already has rigged bases),
 `Lucia_gta6.blend` + `Lucia-textures.zip` (a copy of a commercial game's character built from paid store assets: never
 use), `LICENSE-three.txt` (the three.js code licence, it does not cover any of these models).
+
+## vroid_bases/ (added 2026-12-15, anime base bodies)
+
+Whole VRoid sample avatars as bases (bodies, faces, their own clothes and hair), from the same OpenGameArt page as
+vroid_hair/ ("VRoid Studio CC0 models", https://opengameart.org/content/vroid-studio-cc0-models). Licence read from
+each file's own VRM meta:
+
+| File | Source file | Licence in the file's VRM meta |
+|---|---|---|
+| VRoid_Female.glb | Base_Female.vrm (+ the hair of AvatarSample_D.vrm, this base has none) | `CC0` (AvatarSample_D: VRoid Hub licence, redistribution / modification / commercial use allowed, credit unnecessary) |
+| VRoid_Female_Twin_Tails.glb | HairSample_Female.vrm | `CC0` |
+| VRoid_Male.glb | HairSample_Male.vrm | `CC0` |
+| VRoid_Male_Fumiriya.glb | Sakurada Fumiriya.vrm | `Other`: the same VRoid Hub licence (redistribution, modification, corporate + personal commercial use allowed, credit unnecessary) |
+
+Changes (by `v3/tools/blender/base_import.py vrm`): turned to face +Z, J_Bip bones renamed to RIG_SPEC names, spring /
+adjust bones merged into the bone they hang from, no shape keys, no vertex colours, textures cut to 1024 px.
+
+## oga_bases/ (added 2026-12-15, more base bodies)
+
+| File | Source | Licence | Link |
+|---|---|---|---|
+| QueChan_Female.glb | "QueChan" by practicing01 (art by watatita micro field, commissioned by practicing01 and released by them) | **CC0 1.0** (OpenGameArt licence field) | https://opengameart.org/content/quechan |
+| Kzu_Female.glb | "Female Character" by LushoGames | **CC0 1.0** (OpenGameArt licence field) | https://opengameart.org/content/female-character |
+
+Changes (by `v3/tools/blender/base_import.py blend`): bones renamed to RIG_SPEC names (QueChan has no Spine1 / toe bones:
+retarget.js works without them), IK bones kept but unused, colour maps only, cut to 1024 px.
+
+## supplied_bases/ (added 2026-12-15) - SOURCE / LICENCE UNKNOWN
+
+**Not cleared for release: check each before any public release.** Daniel asked for them to be loaded.
+
+| File | From | Notes |
+|---|---|---|
+| Freya_Female.glb | `Freya.blend` (in `Blend.rar`, supplied by Daniel) | no author / licence inside the file. Rigify DEF bones renamed to RIG_SPEC, split / breast / face bones merged, colour maps only |
+| Mannequin_Female.glb, Mannequin_Male.glb | `Mannequin_female.FBX` / `Mannequin_male.FBX` (supplied by Daniel) | the files carry the scene names `Archinteriors7_08_112 / 113`, which looks like **Evermotion Archinteriors vol. 7** (paid stock models). Daniel chose to add them anyway (2026-12-15). Unrigged originals: cut to 24k triangles, a skeleton placed from the body's cross sections, bone heat weights cleaned per limb |

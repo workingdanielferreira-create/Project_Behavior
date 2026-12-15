@@ -2348,6 +2348,18 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   so the tint gives any colour). Weights: Head over the skull, then neck_01, then spine_03 down the back, so long
   hair stays on the back when the head bows; the rig is untouched. Known limit: rigid long hair still lifts a little
   off the lower back when the chest bows far forward (the swing chains hang from the head only).
+- **More base templates** (Daniel 2026-12-15: "multiple variations of base templates for both male and female, they
+  don't have to be pairs; rig the models I've shared, find more"): C3D_BASES gains Anime female / twin tails / male /
+  long coat (VRoid samples, characters/bases/vroid_bases), Chibi anime female (QueChan, CC0) and Street female (Kzu,
+  CC0) in characters/bases/oga_bases, and from Daniel's packs Realistic female (Freya) and Mannequin female / male in
+  characters/bases/supplied_bases (SOURCE / LICENCE UNKNOWN, see CREDITS.md). All made by
+  `v3/tools/blender/base_import.py <vrm|rigify|blend|mesh> <source> <out.glb>`: bones renamed to the RIG_SPEC (Mixamo)
+  names, every extra bone merged into the one it hangs from, the body's own rest pose kept, so retarget.js plays every
+  game clip on it (checked: idle / run / attack_normal / ultimate in the studio, and each loads as a fighter in the
+  game). `mesh` rigs an unrigged closed body: skeleton from the body's own cross sections (armpit, crotch, neck, arm
+  and leg centre lines), Blender bone heat, then each vertex keeps only its own limb's bones (limb found by nearest
+  bone, fixed by mesh connectivity) so hands resting on the thighs don't drag them. These bases wear their own hair /
+  clothes; the wardrobe parts are fitted to the UBC bodies only, so they are not offered on these bases.
 - **Supplied packs** (Daniel 2026-12-14, the packs he downloaded; SOURCE / LICENCE UNKNOWN, see characters/bases/
   CREDITS.md supplied_parts): `characters/bases/supplied_parts/<slot>/<Female|Male>_<Name>.glb` (src `supplied`, listed
   for the matching body like the Proxy parts): Freya's long layered hair, halter top, pleated mini skirt and thigh-high

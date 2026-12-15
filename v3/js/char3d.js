@@ -27,6 +27,9 @@ const C3D_SRC = {
   ual: {name: 'Quaternius, Universal Animation Library 1 + 2 (Standard) + Mesh2Motion', lic: 'CC0 1.0', url: 'https://quaternius.itch.io'},
   proxy: {name: 'overscore_media, Proxy (OpenGameArt; fitted to the UBC bodies by v3/tools/blender/proxy_import.py)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/proxy'},
   vroid: {name: 'VRoid Project (pixiv), VRoid Studio alpha sample avatars: hair only (OpenGameArt "VRoid Studio CC0 models"; fitted to the UBC heads by v3/tools/blender/vroid_hair.py)', lic: 'CC0 1.0 / VRoid Hub licence: free use, changes, redistribution, no credit needed (see CREDITS.md)', url: 'https://opengameart.org/content/vroid-studio-cc0-models'},
+  quechan: {name: 'practicing01, QueChan (OpenGameArt; art by watatita, commissioned and released by practicing01)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/quechan'},
+  kzu: {name: 'LushoGames, Female Character (OpenGameArt)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/female-character'},
+  stock: {name: 'Supplied by Daniel: Mannequin_female / male.FBX (scene names "Archinteriors7_08_112 / 113" = likely Evermotion Archinteriors vol. 7 stock models); rigged by v3/tools/blender/base_import.py', lic: 'UNKNOWN, probably a paid stock licence: check before any release (see CREDITS.md)', url: ''},
   supplied: {name: 'Supplied by Daniel (packs he downloaded; fitted to the UBC bodies by v3/tools/blender/rigged_import.py)', lic: 'UNKNOWN: source / licence not recorded, check before any release (see CREDITS.md)', url: ''},
   anime: {name: 'Project Behavior anime parts (made for this project by v3/tools/blender/anime_parts.py; hair caps from Quaternius UBC)', lic: 'CC0 1.0', url: ''},
   girush: {name: 'Girush, Base Rigged Stylized Humanoid Character (YW) [OpenGameArt]', lic: 'CC0 1.0', url: 'https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw'},
@@ -39,6 +42,16 @@ const C3D_BASES = [
    skins: [{id: 'light', name: 'Light', file: 'bases/quaternius_ubc/skins/T_Superhero_Female_Light.jpg'},
            {id: 'dark', name: 'Dark', file: 'bases/quaternius_ubc/skins/T_Superhero_Female_Dark.jpg'}]},
   {id: 'yw_male', name: 'Anime male (YW)', file: 'bases/girush_yw/YW_Male.glb', src: 'girush', sex: 'male', skins: []},
+  // more templates (Daniel 2026-12-15), rigged to the game skeleton by v3/tools/blender/base_import.py; own hair / clothes
+  {id: 'vroid_female', name: 'Anime female (VRoid)', file: 'bases/vroid_bases/VRoid_Female.glb', src: 'vroid', sex: 'female', skins: []},
+  {id: 'vroid_female_twintails', name: 'Anime female, twin tails (VRoid)', file: 'bases/vroid_bases/VRoid_Female_Twin_Tails.glb', src: 'vroid', sex: 'female', skins: []},
+  {id: 'vroid_male', name: 'Anime male (VRoid)', file: 'bases/vroid_bases/VRoid_Male.glb', src: 'vroid', sex: 'male', skins: []},
+  {id: 'vroid_male_fumiriya', name: 'Anime male, long coat (VRoid)', file: 'bases/vroid_bases/VRoid_Male_Fumiriya.glb', src: 'vroid', sex: 'male', skins: []},
+  {id: 'freya_female', name: 'Realistic female (Freya)', file: 'bases/supplied_bases/Freya_Female.glb', src: 'supplied', sex: 'female', skins: []},
+  {id: 'quechan_female', name: 'Chibi anime female (QueChan)', file: 'bases/oga_bases/QueChan_Female.glb', src: 'quechan', sex: 'female', skins: []},
+  {id: 'kzu_female', name: 'Street female (Kzu)', file: 'bases/oga_bases/Kzu_Female.glb', src: 'kzu', sex: 'female', skins: []},
+  {id: 'mannequin_female', name: 'Mannequin female', file: 'bases/supplied_bases/Mannequin_Female.glb', src: 'stock', sex: 'female', skins: []},
+  {id: 'mannequin_male', name: 'Mannequin male', file: 'bases/supplied_bases/Mannequin_Male.glb', src: 'stock', sex: 'male', skins: []},
   {id: 'ual', name: 'Game body (mannequin)', file: 'ual_swordsman/ual_swordsman.glb', src: 'ual', sex: '', skins: []}];
 /* part slots, in the order they are listed. One part per slot. */
 const C3D_SLOTS = [
