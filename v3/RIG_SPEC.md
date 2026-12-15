@@ -349,3 +349,26 @@ positions (model space), `weights` keep (model's own; only pivots move, inverse 
 (`rfAutoWeights`: nearest bone it sits behind, one connected piece per limb, joint fades over the bend plane, smoothing;
 stored in the file so a later algorithm change never alters a saved rig). `char3d.js c3dBaseGltf` applies it for
 Character Studio 3D and the game (`build_kits.py` packs it). Deleting the file = the body exactly as modelled.
+
+## 14. Face rig (Rig Studio 3D Face section, Daniel 2026-12-15)
+
+What game face rigs do (research, 2026-12-15):
+- Two ways to move a face: joints (bones skinned to the face) or blend shapes (shape keys). Apple ARKit tracks
+  52 blend shapes (eyeBlinkLeft, jawOpen, mouthSmileLeft ..., list: Unity `ARKitBlendShapeLocation`); VRM 1.0
+  presets are happy / angry / sad / relaxed / surprised, aa ih ou ee oh, blink (L / R), lookUp / Down / Left / Right.
+- Roblox dynamic heads are joint based: fewer than 50 face joints, one per eye, separate eyelid joints, and one
+  joint pose per FACS shape (frame 0 = neutral). Facial-rig guides add: 12-16 lip joints for full speech, upper /
+  lower lids and lips moving apart, left / right apart, 4-8 weights per vertex.
+- V3 choice: joints for AUTHORING (granular, placed on the face), baked into the game's existing 9 shape keys
+  (`C3D_EXPR`). The game keeps its morph-target face (blinks, moods, face rules) and no bone is added.
+
+Joints (`rigfit.js RF_FACE`, 24 + the rig's Jaw / LeftEye / RightEye): NoseTip, LipUpper, LipLower (Jaw), Chin (Jaw);
+per side BrowInner / BrowMid / BrowOuter, LidUpper, LidLower, Cheek, Nostril, LipCorner, LipUpper, LipLower (Jaw).
+Each pulls the skin inside its reach (ellipsoid, falloff e^-q^2, weights normalised when they sum past 1, x the
+vertex's Head skin weight). Gates: lid joints only above / below the eye joint's height, lip joints and Chin only
+above / below the mouth line (corners + mid lips). Jaw turns the lower face below the mouth line in front of its
+pivot; its reach is (side width, mouth-line softness, front fade). Jaw children carry the jaw's turn.
+
+File: `rig.face = {joints, reach, poses: {expression: {joint: {t, r, s}}}}` (model space metres; r = quaternion,
+s = scale, both about the joint). `char3d.js c3dFaceBake` uses `rfFaceBaker` when the base's rig has a face section,
+else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move the face joints with the face.
