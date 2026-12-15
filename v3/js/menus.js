@@ -260,6 +260,13 @@ const Menu=(function(){
       num('holdMs','Hold time',100,1000,10,' ms','An attack key (J / K / L / I) still down this long plays its hold action (attack_hold ...), cutting into the tap attack it started.')+
       '<h3 class="sgroup">Dash (Space)</h3>'+
       num('dashPx','Dash distance',100,1200,10,' px','Space dashes exactly this far the way WASD points (no direction = the way you face). 88 px = one body (1.8 m); 300 px is about 6 m. Attack keys during a dash play the attack_dash_* actions.')+
+      '<h3 class="sgroup">Rig layers</h3>'+
+      row('Sharp move switches',tog('rigInert'),'Inertialization: a new move takes over on its first frame and only the jump from the old pose is smoothed away (Gears of War\'s technique). Off = the old cross-fade.')+
+      num('rigInertMs','Switch smoothing',60,400,10,' ms','How long the jump takes to fade for state changes (idle, run, hits). Attacks always use 80 ms.')+
+      row('Feet on the ground',tog('rigFeet'),'On the ground each leg is re-solved so the foot stands on the terrain under it (hills, craters, the planet\'s curve) and tilts to the slope; the hips drop for the lower foot. Flat ground: no change.')+
+      row('Look at the opponent',tog('rigLook'),'Head and neck turn toward the opponent\'s head (limited, smoothed, lighter during a move, never past the shoulder).')+
+      num('rigLookPct','Look strength',0,100,5,'%','')+
+      row('All three off','','Every clip plays exactly as it did before these layers.')+
       '<h3 class="sgroup">Display</h3>'+
       row('Show intents',tog('labels'),'Each fighter\'s rhythm intent above its head.')+
       row('Feel panel',tog('feel'),'Live numbers against the 2D duel ranges.')+

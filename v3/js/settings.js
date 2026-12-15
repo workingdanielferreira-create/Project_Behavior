@@ -111,6 +111,12 @@ const DEFAULT_SETTINGS={
   chainDmgPct:100,            // chain strikes' damage % (on top of the dazed bonus)
   chainStrikeMaxMs:2500,      // a partner leaves after this at the latest
   chainAiReactMs:450,         // AI pick delay
+  // rig layers (rigpost.js, Daniel 2026-12-15): pose fix-ups after the clip; all off = the clips exactly as before
+  rigInert:true,              // move switches: the new clip leads at once, the jump is smoothed away (no cross-fade)
+  rigInertMs:160,             // how long that smoothing takes for state changes (run / idle / hits); moves use 80 ms
+  rigFeet:true,               // feet on the ground: legs re-solved onto the terrain under each foot, feet tilt to the slope
+  rigLook:true,               // head + neck turn toward the opponent
+  rigLookPct:100,             // look-at strength %
   groundCheck:false,          // groundsense.js: show each fighter's ground state (ring + line) and log standing on nothing (Daniel 2026-12-05)
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']],
   teamPresets:[]              // character select: saved teams [{name, teams}] (menus.js)
