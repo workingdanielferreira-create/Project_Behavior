@@ -23,13 +23,18 @@
      forearm (swing-twist), so a rolled wrist turns the forearm like a real one instead of pinching (the
      candy-wrapper of linear skinning). Not turning (off) they sit exactly on ForeArm, so the skin is the same.
 
+   - Stride matching (settings.rigStride): a looping run / walk / sprint clip plays at the rate that makes its planted
+     foot travel at the fighter's real ground speed (clip speed measured once per clip on a scratch copy: the lower
+     foot's ground speed while it is down), within 0.6x .. 2x, eased. No more feet skating at sprint speeds or
+     treading on the spot when slowed. Off = every loop at 1x, as before.
+
    Rest data comes from the skin's bind pose (inverse bind matrices), never from the scene's current pose. */
 const RIG_SKIP=/^Swing_/;                 // swing bones: char3d.js springs them itself
 const RIG_INERT_ACT_MS=80,RIG_FEET_MAXD=.35,RIG_FEET_RATE=8,RIG_LOOK_RATE=6;
 const RIG_LOOK_YAW=70*Math.PI/180,RIG_LOOK_PITCH=35*Math.PI/180,RIG_LOOK_BEHIND=125*Math.PI/180;
 const _rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),_rq3=new THREE.Quaternion(),_rqI=new THREE.Quaternion(),_rm=new THREE.Matrix4();
 const _rv=new THREE.Vector3(),_rv2=new THREE.Vector3(),_rv3=new THREE.Vector3(),_rv4=new THREE.Vector3(),_rv5=new THREE.Vector3(),_rUp=new THREE.Vector3(0,1,0),_rE=new THREE.Euler(0,0,0,'YXZ');
-function rigOn(){return !!(settings.rigInert||settings.rigFeet||settings.rigLook||settings.rigTwist);}
+function rigOn(){return !!(settings.rigInert||settings.rigFeet||settings.rigLook||settings.rigTwist);}   // (stride matching runs in glbAnim itself: rigStride)
 /* once per fighter copy (glbBuild): bones by name, the bones the layers may move, bind-pose data */
 function rigSetup(G){const B={},list=[];
   G.model.traverse(o=>{if(o.isBone&&o.name){if(!B[o.name])B[o.name]=o;if(!RIG_SKIP.test(o.name))list.push(o);}});
@@ -179,6 +184,30 @@ function rigTwistPrep(scene){if(!scene||scene.userData.rigTwist)return 0;scene.u
 function rigTwist(G){const R=G.rig;R.twist.forEach(a=>{const q=_rq.copy(a.h.quaternion).multiply(_rq2.copy(a.qb).invert()),ax=_rv.copy(a.h.position);if(ax.lengthSq()<1e-12)return;ax.normalize();   // the hand's turn away from its bind pose
   const d=q.x*ax.x+q.y*ax.y+q.z*ax.z;let ang=2*Math.atan2(d,q.w);if(ang>Math.PI)ang-=TAU;else if(ang<-Math.PI)ang+=TAU;
   a.t.forEach((t,k)=>{t.quaternion.setFromAxisAngle(ax,ang*RIG_TWIST_U[k]);});});}
+/* ---------- stride matching ---------- */
+const RIG_STRIDE=/^(run|walk|sprint|run_back|run_left|run_right)(@|$)/,RIG_STRIDE_MIN=.6,RIG_STRIDE_MAX=2;
+/* a locomotion clip's own ground speed (body scene units / s): the planted (lower) foot's speed along the ground while
+   it is down, median over the loop; measured once on a scratch copy of the body (never the fighter's own model) */
+function rigClipSpeed(body,clip){const U=clip.userData||(clip.userData={});if(U.rigV!==undefined)return U.rigV;U.rigV=0;
+  let S=body.rigScratch;if(!S){const m=glbClone(body.scene);m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);
+    S=body.rigScratch={m,mixer:new THREE.AnimationMixer(m),feet:['LeftFoot','RightFoot'].map(n=>m.getObjectByName(n))};}
+  if(S.feet.some(x=>!x)||!(clip.duration>0))return 0;
+  const act=S.mixer.clipAction(clip);act.reset();act.play();const N=48,dt=clip.duration/N,pos=[];
+  for(let i=0;i<=N;i++){act.time=i*dt;S.mixer.update(0);S.m.updateMatrixWorld(true);pos.push(S.feet.map(b=>b.getWorldPosition(new THREE.Vector3())));}
+  act.stop();S.mixer.uncacheAction(clip);
+  /* the planted foot must sweep BACKWARD (-z, the model faces +z) and mostly straight; any other clip is left alone */
+  let lo=Infinity;pos.forEach(p=>p.forEach(v=>{lo=Math.min(lo,v.y);}));const sp=[];let side=0,back=0;
+  for(let i=1;i<=N;i++){const a=pos[i-1],b=pos[i],k=b[0].y<b[1].y?0:1;if(b[k].y>lo+.04||a[k].y>lo+.04)continue;
+    const dz=a[k].z-b[k].z,dx=Math.abs(b[k].x-a[k].x);sp.push(dz/dt);back+=dz;side+=dx;}
+  sp.sort((x,y)=>x-y);const v=sp.length>=4?sp[sp.length>>1]:0,good=sp.filter(x=>x>0).length>=sp.length*.7&&back>side;
+  U.rigV=good&&v>0?v:0;return U.rigV;}
+/* glbAnim, before the mixer update: the looping locomotion clip's rate */
+function rigStride(f,G,name,rdt){const A=G.act;if(!A)return;const loop=A.loop===THREE.LoopRepeat;
+  if(!settings.rigStride||!loop||!RIG_STRIDE.test(name)){if(G.strideR){if(loop)A.timeScale=1;G.strideR=0;}return;}
+  const v=rigClipSpeed(G.body,A.getClip())*G.model.scale.x,real=Math.hypot(f.gvx||0,f.gvy||0)*K;
+  if(!(v>.05)||!(real>.05))return;
+  const want=Math.max(RIG_STRIDE_MIN,Math.min(RIG_STRIDE_MAX,real/v));if(!G.strideR)G.strideR=want;
+  G.strideR+=(want-G.strideR)*Math.min(1,rdt*8);A.timeScale=G.strideR;}
 /* glbAnim, right after the mixer: the layers, in order */
 function rigPost(f,G,dt){const R=G.rig||rigSetup(G);rigKeep(R);
   if(settings.rigInert){rigInertStep(G,dt);rigSnap(R,dt);}else{R.inert=null;R.snapped=false;}
