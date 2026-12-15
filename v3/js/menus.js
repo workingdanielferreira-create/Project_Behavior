@@ -266,7 +266,8 @@ const Menu=(function(){
       row('Feet on the ground',tog('rigFeet'),'On the ground each leg is re-solved so the foot stands on the terrain under it (hills, craters, the planet\'s curve) and tilts to the slope; the hips drop for the lower foot. Flat ground: no change.')+
       row('Look at the opponent',tog('rigLook'),'Head and neck turn toward the opponent\'s head (limited, smoothed, lighter during a move, never past the shoulder).')+
       num('rigLookPct','Look strength',0,100,5,'%','')+
-      row('All three off','','Every clip plays exactly as it did before these layers.')+
+      row('Forearm twist',tog('rigTwist'),'Three twist bones along each forearm share the hand\'s roll (1/3, 2/3, all of it), so a turned wrist rolls the forearm like a real one instead of pinching thin. Off = the skin bends exactly as before.')+
+      row('All off','','Every clip plays and the skin bends exactly as before these layers.')+
       '<h3 class="sgroup">Display</h3>'+
       row('Show intents',tog('labels'),'Each fighter\'s rhythm intent above its head.')+
       row('Feel panel',tog('feel'),'Live numbers against the 2D duel ranges.')+

@@ -89,7 +89,7 @@ Settings and teams are saved between sessions.
 | `impactlive.js` | Impact FX in the fight: world events (splat, landing, heavy hit, K.O., FX impact, scenery break, knockback slide) + FX Studio 3D per-action ground impacts |
 | `fx.js` | **FX design**: primitives (slash, ring, dome, sparks, dust, star, crack, streak, moons, blades) |
 | `state.js` | world state, timers (`later`, `ms2t`) |
-| `rigpost.js` | **rig layers after the clip** (Settings > Rig layers): inertialization, feet on the ground, look at the target |
+| `rigpost.js` | **rig layers after the clip** (Settings > Rig layers): inertialization, feet on the ground, look at the target, forearm twist bones |
 | `glbody.js` | **.glb body**: parses `data/body.gen.js` once at boot, gives each fighter a skinned copy (toon + ink, kit colour), picks its clip from the fight state |
 | `models.js` | **fighter rigs and models** (`buildBody`) |
 | `movestyle.js` | **movement styles** (FX Studio `movement_style` phases) + intent speed table |
@@ -254,6 +254,14 @@ RIG_SPEC bone's setup: they nudge this frame's pose, and every bone they nudge i
   (or 1.5 m above it), clamped 70 deg yaw / 35 deg pitch, eased (6/s), 55 % during an attack, off in K.O. / knockdown /
   getup / flips and when the target is more than 125 deg round (never wrings the neck). The head's forward comes from
   its bind pose (inverse bind matrix), never the scene's current pose.
+- **Forearm twist** (`rigTwist`, 2026-12-15): `rigTwistPrep` (glbody.js `loadGlbBody` prep, once per loaded body scene,
+  after every retarget) adds `LeftForeArmTwist1..3` / `RightForeArmTwist1..3`: leaf bones under ForeArm at 1/3, 2/3 and
+  the wrist, bind matrix = the forearm's own bind frame moved along it, so standing still they sit exactly on ForeArm.
+  Each skinned vertex's ForeArm weight is shared between its two neighbours along the forearm (piecewise linear by its
+  bind position; a vertex with no free influence slot gives it all to the nearer one). Each frame `rigTwist` takes the
+  hand's roll about the forearm (swing-twist of the hand's turn from its bind pose) and turns the bones 1/3, 2/3, 3/3
+  of it. Not RIG_SPEC bones, never keyed, restored every frame. Off: skinned vertices identical to before (checked,
+  1e-10). Wrist blend zone at a 150 deg roll: 46 % thinner without it, kept (2.96 -> 2.98 cm) with it.
 - Cost: about 0.07 ms per fighter per frame (headless).
 
 ## Rig Forge 3D

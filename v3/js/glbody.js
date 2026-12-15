@@ -37,7 +37,9 @@ function loadGlbBody(done){
       GLB_OWN[folder]={scene:GLB_BODY.scene,clips,h:GLB_BODY.h,name:folder,weapons:(o.meta&&o.meta.weapons)||null,anchors3d:(o.rig&&o.rig.anchors)||null,placement:(o.rig&&o.rig.placement)||null,
         wset:(o.meta&&o.meta.wset)||null,swaps:(o.meta&&o.meta.swaps)||null,wrest:(o.meta&&o.meta.wrest)||'',
         stance:(o.meta&&o.meta.stance)||null,rise:(o.meta&&o.meta.rise)||null};}   // stance.js guard frames; rise = clips whose hips' lift is the fighter's altitude (glbPrepRM)   // weapon swaps inside a clip (glbSwap)   // anchors3d: Rig Forge 3D FX anchors (fx3d.js)
-    const prep=()=>{if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
+    const prep=()=>{const tw=new Set();if(GLB_BODY)tw.add(GLB_BODY.scene);for(const folder in GLB_OWN)tw.add(GLB_OWN[folder].scene);
+      tw.forEach(s=>{try{rigTwistPrep(s);}catch(err){console.error('PB3: forearm twist bones failed',err);}});   // rigpost.js: twist bones (still unless Settings > Rig layers > Forearm twist)
+      if(GLB_BODY)glbPrepRM(GLB_BODY.clips,GLB_BODY.scene,GLB_BODY.h);
       for(const folder in GLB_OWN)glbPrepRM(GLB_OWN[folder].clips,GLB_OWN[folder].scene,GLB_OWN[folder].h,GLB_OWN[folder].rise);
       done();};
     glbC3D(parsed).then(prep,err=>{console.error('PB3: Character Studio bodies failed',err);prep();});};

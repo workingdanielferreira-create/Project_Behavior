@@ -17,13 +17,19 @@
    - Look at the target (settings.rigLook): neck + head turn toward the opponent's head (clamped, smoothed, eased
      out in K.O. / flips / when the target is behind; lighter during a move).
 
+   - Forearm twist (settings.rigTwist): every body gets 3 twist bones per forearm at load (rigTwistPrep: leaves under
+     ForeArm at 1/3, 2/3 and the wrist, bind poses = the forearm's own frame moved along it). The forearm's skin weight
+     is shared out along its length between ForeArm and them; each turns 1/3, 2/3, 3/3 of the hand's roll about the
+     forearm (swing-twist), so a rolled wrist turns the forearm like a real one instead of pinching (the
+     candy-wrapper of linear skinning). Not turning (off) they sit exactly on ForeArm, so the skin is the same.
+
    Rest data comes from the skin's bind pose (inverse bind matrices), never from the scene's current pose. */
 const RIG_SKIP=/^Swing_/;                 // swing bones: char3d.js springs them itself
 const RIG_INERT_ACT_MS=80,RIG_FEET_MAXD=.35,RIG_FEET_RATE=8,RIG_LOOK_RATE=6;
 const RIG_LOOK_YAW=70*Math.PI/180,RIG_LOOK_PITCH=35*Math.PI/180,RIG_LOOK_BEHIND=125*Math.PI/180;
 const _rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),_rq3=new THREE.Quaternion(),_rqI=new THREE.Quaternion(),_rm=new THREE.Matrix4();
 const _rv=new THREE.Vector3(),_rv2=new THREE.Vector3(),_rv3=new THREE.Vector3(),_rv4=new THREE.Vector3(),_rv5=new THREE.Vector3(),_rUp=new THREE.Vector3(0,1,0),_rE=new THREE.Euler(0,0,0,'YXZ');
-function rigOn(){return !!(settings.rigInert||settings.rigFeet||settings.rigLook);}
+function rigOn(){return !!(settings.rigInert||settings.rigFeet||settings.rigLook||settings.rigTwist);}
 /* once per fighter copy (glbBuild): bones by name, the bones the layers may move, bind-pose data */
 function rigSetup(G){const B={},list=[];
   G.model.traverse(o=>{if(o.isBone&&o.name){if(!B[o.name])B[o.name]=o;if(!RIG_SKIP.test(o.name))list.push(o);}});
@@ -35,6 +41,7 @@ function rigSetup(G){const B={},list=[];
     snapQ:list.map(()=>new THREE.Quaternion()),snapP:list.map(()=>new THREE.Vector3()),prevQ:list.map(()=>new THREE.Quaternion()),prevP:list.map(()=>new THREE.Vector3()),
     snapped:false,snapDt:0,inert:null,
     legs:['Left','Right'].map(s=>({a:B[s+'UpLeg'],b:B[s+'Leg'],c:B[s+'Foot'],sole:[B[s+'Foot'],B[s+'ToeBase'],B[s+'Toe_End']].filter(Boolean)})).filter(l=>l.a&&l.b&&l.c),
+    twist:['Left','Right'].map(s=>({f:B[s+'ForeArm'],h:B[s+'Hand'],t:[1,2,3].map(i=>B[s+'ForeArmTwist'+i]),qb:bind[s+'ForeArm']&&bind[s+'Hand']?bind[s+'ForeArm'].q.clone().invert().multiply(bind[s+'Hand'].q):null})).filter(a=>a.f&&a.h&&a.qb&&a.t.every(Boolean)),
     feetW:0,lookW:0,dy:0,dp:0,n};
   return G.rig;}
 /* before the mixer writes this frame: bones the layers moved last frame go back to the clip's values, so a bone the
@@ -133,8 +140,48 @@ function rigLook(f,G,dt){const R=G.rig,head=R.B.Head,hr=head&&R.bind.Head,e=type
   const qW=mq.clone().multiply(_rq.multiply(_rq2)).multiply(imq);   // the turn, in the world
   const neck=R.B.Neck,parts=neck?[[neck,.4],[head,.6]]:[[head,1]];
   parts.forEach(([b,s])=>{_rq3.identity().slerp(qW,s);rigSetWorldQ(b,_rq3.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())));});}
+/* ---------- forearm twist ---------- */
+const RIG_TWIST_U=[1/3,2/3,1];
+/* once per loaded body scene (before any copy is made): add the twist bones and share the forearm's skin weight out
+   to them. Bind data only; returns how many vertices were re-weighted */
+function rigTwistPrep(scene){if(!scene||scene.userData.rigTwist)return 0;scene.userData.rigTwist=true;let moved=0;
+  const done=new WeakSet();
+  scene.traverse(o=>{if(!o.isSkinnedMesh||!o.skeleton||done.has(o.geometry))return;const S=o.skeleton,g=o.geometry;
+    if(!g.attributes.skinIndex||!g.attributes.skinWeight||!g.attributes.position)return;
+    if(S.bones.some(b=>b&&/ForeArmTwist\d$/.test(b.name)))return;
+    const bones=S.bones.slice(),inv=S.boneInverses.map(m=>m.clone());const arms=[];
+    ['Left','Right'].forEach(side=>{const fi=bones.findIndex(b=>b&&rtCanon(b.name)===side+'ForeArm'),hi=bones.findIndex(b=>b&&rtCanon(b.name)===side+'Hand');
+      if(fi<0||hi<0)return;const F=bones[fi],FB=inv[fi].clone().invert(),HB=inv[hi].clone().invert();
+      const E=new THREE.Vector3().setFromMatrixPosition(FB),Hp=new THREE.Vector3().setFromMatrixPosition(HB);
+      const loc=Hp.clone().applyMatrix4(inv[fi]);   // the wrist in the forearm's own (bind) frame
+      if(loc.lengthSq()<1e-12)return;const idx=[];
+      RIG_TWIST_U.forEach((u,k)=>{let t=F.children.find(c=>c.isBone&&c.name===side+'ForeArmTwist'+(k+1));
+        if(!t){t=new THREE.Bone();t.name=side+'ForeArmTwist'+(k+1);t.position.copy(loc).multiplyScalar(u);F.add(t);t.updateMatrixWorld(true);}
+        bones.push(t);inv.push(FB.clone().multiply(new THREE.Matrix4().makeTranslation(loc.x*u,loc.y*u,loc.z*u)).invert());idx.push(bones.length-1);});
+      arms.push({fi,idx,E,D:Hp.clone().sub(E)});});
+    if(!arms.length)return;
+    // weights as plain floats (a normalized byte attribute would round the split)
+    let sw=g.attributes.skinWeight;if(!(sw.array instanceof Float32Array)){const a=new Float32Array(sw.count*4);for(let i=0;i<sw.count;i++){a[i*4]=sw.getX(i);a[i*4+1]=sw.getY(i);a[i*4+2]=sw.getZ(i);a[i*4+3]=sw.getW(i);}
+      sw=new THREE.BufferAttribute(a,4);g.setAttribute('skinWeight',sw);}
+    let si=g.attributes.skinIndex;if(!(si.array instanceof Uint16Array)){const a=new Uint16Array(si.count*4);for(let i=0;i<si.count*4;i++)a[i]=si.array[i];si=new THREE.BufferAttribute(a,4);g.setAttribute('skinIndex',si);}
+    const P=g.attributes.position,v=new THREE.Vector3(),I=si.array,Wt=sw.array;
+    for(let i=0;i<P.count;i++){for(const A of arms){let slot=-1;for(let j=0;j<4;j++)if(I[i*4+j]===A.fi&&Wt[i*4+j]>0){slot=j;break;}if(slot<0)continue;
+      v.fromBufferAttribute(P,i).applyMatrix4(o.bindMatrix);const u=Math.max(0,Math.min(1,v.sub(A.E).dot(A.D)/A.D.lengthSq()))*3;   // 0 elbow .. 3 wrist, in thirds
+      const k=Math.min(2,Math.floor(u)),f=u-k,lo=k===0?A.fi:A.idx[k-1],hi=A.idx[k],w=Wt[i*4+slot];
+      if(f<1e-6&&lo===A.fi)continue;
+      const free=[0,1,2,3].find(j=>j!==slot&&Wt[i*4+j]<=0);
+      if(free===undefined){I[i*4+slot]=f<.5?lo:hi;moved++;continue;}   // no free influence: the nearer bone takes it all
+      I[i*4+slot]=lo;Wt[i*4+slot]=w*(1-f);I[i*4+free]=hi;Wt[i*4+free]=w*f;moved++;}}
+    si.needsUpdate=sw.needsUpdate=true;done.add(g);
+    o.bind(new THREE.Skeleton(bones,inv),o.bindMatrix);});
+  return moved;}
+/* each frame: the hand's roll about the forearm (its swing-twist twist part), shared out to the twist bones */
+function rigTwist(G){const R=G.rig;R.twist.forEach(a=>{const q=_rq.copy(a.h.quaternion).multiply(_rq2.copy(a.qb).invert()),ax=_rv.copy(a.h.position);if(ax.lengthSq()<1e-12)return;ax.normalize();   // the hand's turn away from its bind pose
+  const d=q.x*ax.x+q.y*ax.y+q.z*ax.z;let ang=2*Math.atan2(d,q.w);if(ang>Math.PI)ang-=TAU;else if(ang<-Math.PI)ang+=TAU;
+  a.t.forEach((t,k)=>{t.quaternion.setFromAxisAngle(ax,ang*RIG_TWIST_U[k]);});});}
 /* glbAnim, right after the mixer: the layers, in order */
 function rigPost(f,G,dt){const R=G.rig||rigSetup(G);rigKeep(R);
   if(settings.rigInert){rigInertStep(G,dt);rigSnap(R,dt);}else{R.inert=null;R.snapped=false;}
   if(settings.rigFeet||R.feetW>0)rigFeet(f,G,dt);
-  if(settings.rigLook||R.lookW>0)rigLook(f,G,dt);}
+  if(settings.rigLook||R.lookW>0)rigLook(f,G,dt);
+  if(settings.rigTwist&&R.twist.length)rigTwist(G);}
