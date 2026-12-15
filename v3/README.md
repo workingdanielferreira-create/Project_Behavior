@@ -5,8 +5,12 @@ Self-contained like `v2/`: nothing outside `v3/` is touched.
 
 ## Update
 
-`update_v3.bat` (here) or `Update V3.bat` (game folder) runs `tools/update_v3.py`: downloads the newest
-commit on `main` and writes only the V3 parts that changed — `v3/` (game + Rig Forge 3D + FX Studio 3D + World Studio 3D), `Rig Forge 3D.bat`,
+`update_v3.bat` (here) or `Update V3.bat` (game folder) runs `tools/update_v3.py`: asks GitHub for the newest
+commit on `main` and its file list (one API call with every file's git blob hash), compares it with the local copy
+(local hashes cached by size + modified time in `.update_v3_cache.json`) and downloads ONLY the files that differ,
+8 at a time from raw.githubusercontent.com pinned to the commit, each checked against its hash (Daniel 2026-12-15:
+the old route pulled the whole ~400 MB repo zip every time, 10+ minutes). The full zip is only the fallback when the
+file list can't be had or more than 20 downloads fail. It writes only the V3 parts that changed — `v3/` (game + Rig Forge 3D + FX Studio 3D + World Studio 3D), `Rig Forge 3D.bat`,
 `FX Studio 3D.bat`, `World Studio 3D.bat`, `Update V3.bat`, `tools/fx/studio/` (FX runtime V3 uses) and `characters/`. Local edits to `characters/`
 files (e.g. a .glb saved from Rig Forge 3D) are kept, using the same `.sync_state.json` record as
 `update_latest.py`. The 2D game files are left to `update_latest.bat`. Afterwards it asks:
