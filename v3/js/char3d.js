@@ -875,18 +875,29 @@ function c3dSwingRest(root) { root.traverse(o => { if (o.isBone && /^Swing_/.tes
 /* ---- runtime (studio + game): st = c3dSwingSetup(model) after each build / bake; c3dSwingTick(st, dt) every frame
    after the clip has posed the body. on = false puts every chain back at rest. ---- */
 function c3dSwingSetup(root) { const by = {}, out = {chains: [], acc: 0, root}; root.traverse(o => { if (o.name) by[o.name] = o; });
-  root.traverse(o => { const d = o.isBone && o.userData.c3dSwing; if (!d) return; const bones = d.names.map(n => by[n]);
+  // a chain's bones are found UNDER its own first bone: a part with several meshes (VRoid hair) has a chain set per
+  // mesh with the same names, and a whole-model name lookup sent every set to one mesh's bones (simulated 2-3 times a
+  // step = jitter, the other meshes' hair never moved)
+  root.traverse(o => { const d = o.isBone && o.userData.c3dSwing; if (!d) return; const bones = d.names.map((n, i) => i === 0 ? o : o.getObjectByName(n));
     if (bones.some(b => !b)) return;
     out.chains.push({bones, d, tail: new THREE.Vector3().fromArray(d.tail), cols: d.cols.map(c => ({b: by[c[0]], a: new THREE.Vector3(c[1], c[2], c[3]), c: new THREE.Vector3(c[4], c[5], c[6]), r: c[7]})).filter(c => c.b),
       pc: [], pp: [], head: null}); });
   out.key = out.chains.map(c => c.bones[0].uuid + c.d.k).join(); return out; }
 c3dSwingSetup.n = 0;
 const C3D_SW_DT = 1 / 60, C3D_SW_MAX_DEG = 75;
-function c3dSwingTick(st, dt, on) { if (!st || !st.chains.length) return;
-  if (on === false) { st.chains.forEach(c => { c.bones.forEach(b => b.quaternion.set(0, 0, 0, 1)); c.pc = []; c.pp = []; }); return; }
+/* follow (0..1, the game's Settings > Rig layers > Hair follows the body; tools pass none = 0): VRM-style "center"
+   space. The share of the body's own travel and turning (the model root's move since the last tick) that the hair
+   points ride along with, so a dash, a blink-short snap or a fast turn doesn't fling it to its limit; sway of the
+   body inside the model (hips, chest, head) still swings it. 0 = world space, exactly as before. */
+function c3dSwingTick(st, dt, on, follow) { if (!st || !st.chains.length) return;
+  if (on === false) { st.chains.forEach(c => { c.bones.forEach(b => b.quaternion.set(0, 0, 0, 1)); c.pc = []; c.pp = []; }); st.rm = null; return; }
   if (st.chains.some(c => !c.bones[0].parent)) st.chains = st.chains.filter(c => c.bones[0].parent);   // a part taken off since setup
   st.acc = Math.min(st.acc + Math.max(0, dt), C3D_SW_DT * 4); let steps = 0;
   st.root.updateMatrixWorld(true);
+  if (follow > 0) { const T = C3D_SWT; if (st.rm && dt > 0) { T.m.copy(st.root.matrixWorld).multiply(T.m2.copy(st.rm).invert());
+      st.chains.forEach(c => { for (let k = 0; k < c.pc.length; k++) { if (!c.pc[k]) continue;
+        c.pc[k].lerp(T.t.copy(c.pc[k]).applyMatrix4(T.m), follow); c.pp[k].lerp(T.t.copy(c.pp[k]).applyMatrix4(T.m), follow); } }); }
+    st.rm = (st.rm || new THREE.Matrix4()).copy(st.root.matrixWorld); } else st.rm = null;
   while (st.acc >= C3D_SW_DT) { st.acc -= C3D_SW_DT; steps++; st.chains.forEach(c => c3dSwingStep(c, C3D_SW_DT, st.kick)); st.kick = null; }
   if (!steps) st.chains.forEach(c => c3dSwingPose(c)); }
 const C3D_SWT = {h: new THREE.Vector3(), r: new THREE.Vector3(), n: new THREE.Vector3(), q: new THREE.Vector3(), t: new THREE.Vector3(), a: new THREE.Vector3(), c: new THREE.Vector3(),

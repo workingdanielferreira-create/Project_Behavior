@@ -2012,8 +2012,9 @@ Read the README sections "Collected art assets", "Baked kits + planet presets", 
 Daniel asked for research on professional rigging, then "plan it out and follow the plan". The report (Claude Doc
 "Advanced rigging for V3") ranked 7 additions; all are optional layers that leave every clip as it is when off.
 Built: `v3/js/rigpost.js` (README "Rig layers after the clip"): 1 inertialization, 2 feet on the ground, 3 look at
-the opponent (PR #552), 4 forearm twist bones (every body, added at load). Next in the plan: 5 VRM-style
-springs (center space, per-joint settings, chest / back chains), 6 stride matching for runs, 7 face override rules.
+the opponent (PR #552), 4 forearm twist bones (every body, added at load, PR #553), 5 hair follows the body (VRM center) + a swing-bone
+fix for multi-mesh hair. Next in the plan: 6 stride matching for runs, 7 face override rules. Still open from 5:
+reading a VRM file's own spring settings in base_import.py; long hair lifting off the back (chains hang from Head).
 - **Checked headless:** layers off = bone matrices identical to `main`; IK reaches every reachable target (0 mm);
   look-at within 1.2 deg; 40 s Watch fight with layers on, no errors. **Not checked on Windows / Edge.**
 - Test scripts were in the session scratchpad (Playwright, `file://` works for the game page; to frame a fighter on

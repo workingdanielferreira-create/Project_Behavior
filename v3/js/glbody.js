@@ -226,7 +226,7 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
   G.mixer.update(hitstopMs>0?0:rdt);
   if(rigOn()||(G.rig&&(G.rig.feetW||G.rig.lookW||G.rig.kept)))rigPost(f,G,hitstopMs>0?0:rdt);   // rigpost.js: inertialization, feet on the ground, look at the target
   if(G.face&&G.face.length)c3dFaceTick(G.faceSt,G.face,c3dMood(G.cur),hitstopMs>0?0:rdt);   // studio characters: blink + the clip's mood
-  if(G.swing)c3dSwingTick(G.swing,hitstopMs>0?0:rdt);   // studio characters: hair / cloth swing (holds still in hit-stop)
+  if(G.swing)c3dSwingTick(G.swing,hitstopMs>0?0:rdt,undefined,(settings.rigSpringCenter||0)/100);   // studio characters: hair / cloth swing (holds still in hit-stop)
   glbSwap(G,hitstopMs>0?0:rdt);
   {const A=f.act;if(A&&(A.hold||A.wu||A.clash||A.stance)&&G.curId===A&&G.act&&(A.freeze||A.gseek)){   // a held action (hold.js): the clip stands on the charge frame / jumps with the loop
     A.gseek=false;const T=Math.min(G.act.getClip().duration,A.t*TICK/1000*G.act.timeScale);G.act.time=T;if(G.rm)G.rmP=glbRMAt(G.rm,Math.min(T,G.rm.t[G.rm.t.length-1]),[0,0]);}}

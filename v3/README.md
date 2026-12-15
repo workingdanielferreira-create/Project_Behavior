@@ -262,6 +262,16 @@ RIG_SPEC bone's setup: they nudge this frame's pose, and every bone they nudge i
   hand's roll about the forearm (swing-twist of the hand's turn from its bind pose) and turns the bones 1/3, 2/3, 3/3
   of it. Not RIG_SPEC bones, never keyed, restored every frame. Off: skinned vertices identical to before (checked,
   1e-10). Wrist blend zone at a 150 deg roll: 46 % thinner without it, kept (2.96 -> 2.98 cm) with it.
+- **Hair follows the body** (`rigSpringCenter` %, default 90; char3d.js `c3dSwingTick(st, dt, on, follow)`): the
+  VRM spring "center" for Character Studio hair / cloth swing. Each tick the model root's move since the last tick
+  (travel + turning) is applied to that share of every swing point's current and previous position, so the fighter's
+  own dash / snap / turn doesn't fling the hair to its limit; body sway inside the model still swings it. 0 = world
+  space as before (tools pass nothing = 0). Measured, 6 m dash in 0.25 s: mean hair / skirt tip swing 29 cm at 0,
+  16 cm at 90, 9 cm at 100; a 180 deg turn in 0.1 s: 29 / 19 / 9 cm.
+- **Swing bone fix** (char3d.js `c3dSwingSetup`, 2026-12-15): chain bones are now found under the chain's own first
+  bone. A part with several meshes (the VRoid hair) gets one chain set per mesh with the SAME bone names; the old
+  whole-model name lookup pointed every set at one mesh's bones (72 chain bones -> 45 distinct), so those were
+  simulated 2-3 times a step and the other meshes' hair never moved. Studio and game.
 - Cost: about 0.07 ms per fighter per frame (headless).
 
 ## Rig Forge 3D
