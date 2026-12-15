@@ -278,6 +278,12 @@ RIG_SPEC bone's setup: they nudge this frame's pose, and every bone they nudge i
   fighter's real ground speed / clip speed (0.6x .. 2x, eased) so the feet stop skating. A clip whose planted foot
   doesn't sweep mostly straight back (e.g. sueko's run) gets 0 = left alone. Off = timeScale 1, exactly as before.
   Measured (hooded_blades run, planted-foot slide): at 3 m/s 2.06 -> 1.07 m/s, at 10 m/s 4.94 -> 2.31 m/s.
+- **Face rules** (`rigFace`, default on; char3d.js `c3dFaceRules`, `C3D_FACE_GROUPS`, `C3D_FACE_BLINK`): VRM 1.0
+  expression overrides ("blend") for Character Studio faces in the game. In each group (mouth, brow) the strongest key
+  stays and the others fade by 1 - its weight; the idle blink is held off by wide eyes / an angry brow; any blink
+  closes wide eyes by its amount. Off (and in the studio, which passes nothing) = the keys add up as before.
+  Measured over an idle > attack > ultimate > special > dodge > KO run: second mouth shape at most 0.36 -> 0.22,
+  blink on top of wide eyes 0.40 -> 0.27.
 - Cost: about 0.07 ms per fighter per frame (headless).
 
 ## Rig Forge 3D

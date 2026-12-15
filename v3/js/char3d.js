@@ -749,12 +749,28 @@ function c3dFaceMeshes(root) { const out = []; root.traverse(o => { const d = o.
   if (d && d.Blink_L != null) out.push({o, i0: d.Blink_L}); }); return out; }
 /* one frame: look = {key: amount} (eased in), plus a blink every few seconds when blink is on. st = any object kept
    between frames. dt in seconds. */
-function c3dFaceTick(st, list, look, dt, blink) { if (!list.length) return; st.t = (st.t || 0) + dt; st.w = st.w || {};
+function c3dFaceTick(st, list, look, dt, blink, rules) { if (!list.length) return; st.t = (st.t || 0) + dt; st.w = st.w || {};
   if (st.nb == null) st.nb = st.t + 1 + Math.random() * 3;
   let b = 0; if (blink !== false) { const k = (st.t - st.nb) / .16; if (k >= 1) st.nb = st.t + (Math.random() < .15 ? .25 : 2 + Math.random() * 4); else if (k > 0) b = Math.sin(Math.PI * k); }
   const e = Math.min(1, dt * 12);
-  C3D_EXPR.forEach((n, i) => { const want = look[n] || 0; st.w[n] = (st.w[n] || 0) + (want - (st.w[n] || 0)) * e;
-    const v = /^Blink/.test(n) ? Math.max(st.w[n], b) : st.w[n]; list.forEach(m => { m.o.morphTargetInfluences[m.i0 + i] = v; }); }); }
+  C3D_EXPR.forEach(n => { const want = look[n] || 0; st.w[n] = (st.w[n] || 0) + (want - (st.w[n] || 0)) * e; });
+  const out = rules ? c3dFaceRules(st.w, b) : null;
+  C3D_EXPR.forEach((n, i) => { const v = out ? out[n] : /^Blink/.test(n) ? Math.max(st.w[n], b) : st.w[n];
+    list.forEach(m => { m.o.morphTargetInfluences[m.i0 + i] = v; }); }); }
+/* Face override rules (Daniel 2026-12-15, rig layer 7; VRM 1.0 expression overrideBlink / overrideMouth, "blend"
+   mode = scaled by 1 - the overriding weight). Game only, setting rigFace; off = the plain sum above.
+   - one shape per group: in mouth / brow, the strongest key stays, the others fade by 1 - its weight, so a clip
+     switch (attack grit -> ultimate open) never stacks two mouths into a torn one.
+   - the idle blink is held off by wide eyes (fully) and an angry brow (half); a scripted blink (KO) is untouched
+     and any blink closes wide eyes by its own amount. w = the eased weights, b = the idle blink (0..1). Returns {key: influence}. */
+const C3D_FACE_GROUPS = [['Mouth_Open', 'Mouth_Grit', 'Mouth_Smile'], ['Brow_Angry', 'Brow_Sad', 'Brow_Up']];
+const C3D_FACE_BLINK = {Eyes_Wide: 1, Brow_Angry: .5};
+function c3dFaceRules(w, b) { const o = {}; C3D_EXPR.forEach(n => { o[n] = w[n] || 0; });
+  C3D_FACE_GROUPS.forEach(g => { let top = g[0]; g.forEach(n => { if (o[n] > o[top]) top = n; });
+    g.forEach(n => { if (n !== top) o[n] *= 1 - o[top]; }); });
+  let hold = 0; for (const n in C3D_FACE_BLINK) hold = Math.max(hold, o[n] * C3D_FACE_BLINK[n]);
+  const bl = b * (1 - hold); o.Blink_L = Math.max(o.Blink_L, bl); o.Blink_R = Math.max(o.Blink_R, bl);
+  o.Eyes_Wide *= 1 - Math.max(o.Blink_L, o.Blink_R); return o; }
 
 /* ================================================================== swing (hair + cloth) ======================== */
 /* Swing bones (Daniel 2026-12-14, anime templates step 2): hair and cloth that hang (ponytails, long hair, skirts,

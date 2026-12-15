@@ -119,6 +119,7 @@ const DEFAULT_SETTINGS={
   rigLookPct:100,             // look-at strength %
   rigTwist:true,              // forearm twist bones turn with the hand's roll (no wrist pinch)
   rigStride:true,             // run / walk / sprint clips play at the rate that matches the real ground speed (no foot skating)
+  rigFace:true,               // studio faces: one mouth / brow shape at a time, no idle blink under wide eyes / an angry brow (VRM overrides)
   rigSpringCenter:90,         // hair / cloth swing: % of the body's own travel + turning the hair rides along with (0 = world space, as before)
   groundCheck:false,          // groundsense.js: show each fighter's ground state (ring + line) and log standing on nothing (Daniel 2026-12-05)
   teams:[['blades','sueko','puck'],['ronin','tough','gunner']],

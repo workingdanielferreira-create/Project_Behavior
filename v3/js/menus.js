@@ -268,6 +268,7 @@ const Menu=(function(){
       num('rigLookPct','Look strength',0,100,5,'%','')+
       row('Forearm twist',tog('rigTwist'),'Three twist bones along each forearm share the hand\'s roll (1/3, 2/3, all of it), so a turned wrist rolls the forearm like a real one instead of pinching thin. Off = the skin bends exactly as before.')+
       row('Stride matching',tog('rigStride'),'Run, walk and sprint clips play at the speed that makes the planted foot keep up with the ground (0.6x to 2x), so feet stop skating at sprint speed or treading on the spot when slowed. Off = always 1x.')+
+      row('Face rules',tog('rigFace'),'Character Studio faces: only one mouth and one brow shape at a time (the strongest wins, so switching moves never stacks two mouths), and no idle blink while the eyes are wide or the brow is angry. Off = shapes simply add up.')+
       num('rigSpringCenter','Hair follows the body',0,100,5,'%','Character Studio hair and cloth swing: how much of the fighter\'s own dash, snap and turn the hair rides along with (the VRM spring "center"), so it doesn\'t fling to its limit on every dash. Body sway still swings it. 0 = as before.')+
       row('All off','','Every clip plays and the skin bends exactly as before these layers.')+
       '<h3 class="sgroup">Display</h3>'+
