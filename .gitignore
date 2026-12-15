@@ -10,6 +10,8 @@ __pycache__/
 
 # update_game.py bookkeeping (which character files it last wrote) — local only.
 .sync_state.json
+.update_v3_cache.json
+*.v3update.tmp
 
 # Written by the game at run time (sprite bake cache, roster thumbnails, logs).
 characters/_baked/
