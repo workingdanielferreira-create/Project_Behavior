@@ -10,7 +10,8 @@ Bones are found by STRUCTURE, not by name (BVH sets name them differently: 100ST
 "RightShoulder", Mixamo calls the clavicle that): hips = the joint with the two leg chains and the spine; chest = the
 first spine joint that branches; arm chain = clavicle, upper arm, forearm, hand (no clavicle if it has 3); leg chain =
 thigh, shin, foot, toe; side from the name (Left / L / _l). Each clip is turned to face the body's forward and starts
-at the origin (facing = the hips' left-right line).
+at the origin (facing = the hips' left-right line; a straight walk / run is turned to travel exactly forward / back /
+left / right, a turning move keeps its turn: Clip.cut "auto").
 
     python bvh_pack.py 100style <folder of 100STYLE .bvh + Frame_Cuts.csv> [Name] [--check]
     python bvh_pack.py cologne  <folder of Cologne .bvh + takes.tsv>        [Name] [--check]
@@ -186,6 +187,13 @@ def ue_names(names, parents):
     return out
 
 
+TURN_DEG = 30.0      # cut "auto": a move that turns more than this (first 0.4 s vs last) keeps its turn
+TRAVEL_MIN = 0.5     # ... travels if the hips end at least this x hip height away (in a line: STRAIGHT)
+STRAIGHT = 0.12      # ... a line = the hips never stray more than this x the distance from start-to-end
+SNAP_DEG = 35.0      # ... and its heading is snapped onto forward / back / left / right when this close,
+FACE_DEG = 10.0      # ... turning its facing at most this far off forward for it
+
+
 class Clip:
     """One BVH file read and mapped: src (ue_pack.Source), q / p local keys, rate."""
 
@@ -214,9 +222,15 @@ class Clip:
             k = int(np.argmax(np.abs(G[1])))
             u = np.zeros(3)
             u[k] = np.sign(G[1][k])
-            f = r.unit(G[2] - np.dot(G[2], u) * u)
-            x = np.cross(u, f)
-            fixG = np.array([x if np.dot(x, G[0]) > 0 else -x, u, f])
+            # left / forward from the HIPS' left-right line, not the toes (Daniel 2026-12-16: moves "positioned to the
+            # right rather than center and facing forward"): standing feet splay out unevenly, and a toe-based forward
+            # put that frame's hips 5-20 deg off the body's forward, so every run / walk crabbed sideways
+            P = self.src.restP
+            x = P[self.src.ix["thigh_l"]] - P[self.src.ix["thigh_r"]]
+            x = r.unit(x - np.dot(x, u) * u)
+            if np.dot(x, G[0]) < 0:
+                x = -x
+            fixG = np.array([x, u, np.cross(x, u)])
         else:
             fixG = None
         if fixG is not None:
@@ -243,17 +257,47 @@ class Clip:
     def ix(self, n):
         return self.src.ix[n]
 
-    def cut(self, a, b, face="mean"):
-        """Frames a..b turned to face the body's forward, pelvis starting at the origin -> (q, p)."""
+    def cut(self, a, b, face="auto"):
+        """Frames a..b turned to face the body's forward, pelvis starting at the origin -> (q, p).
+
+        face: "mean" = the hips' mean left-right line over the frames faces forward; "start" = the first 0.4 s do (a
+        move that turns: it starts facing forward and the turn stays); "auto" (Daniel 2026-12-16 "center and facing
+        forward") = a move that travels in a straight line is turned by its mean line and then so it travels exactly
+        forward / back / left / right (the nearest of the four to its own heading, within SNAP_DEG; never turning its
+        mean facing more than FACE_DEG off forward for it); one that stays
+        put goes by its mean line unless it turns more than TURN_DEG (first 0.4 s vs last); anything else (a turn, a
+        curved path) goes by "start", so its turn stays."""
         q, p = self.q[a:b + 1].copy(), self.p[a:b + 1].copy()
         _, P = up.fk(self.parents, q, p)
         u = r.unit(self.up)
         lat = P[:, self.ix("thigh_l")] - P[:, self.ix("thigh_r")]
-        lat0 = self.src.restP[self.ix("thigh_l")] - self.src.restP[self.ix("thigh_r")]
         flat = lambda v: v - np.outer(v @ u, u) if v.ndim == 2 else v - (v @ u) * u  # noqa: E731
-        use = lat if face == "mean" else lat[:max(1, int(0.4 * self.rate))]
-        m, t = r.unit(flat(use).mean(0)), r.unit(flat(lat0))
-        ang = np.arctan2(np.dot(np.cross(m, t), u), np.dot(m, t))
+        turn = lambda m, t: np.arctan2(np.dot(np.cross(m, t), u), np.dot(m, t))      # noqa: E731  m -> t about up
+        n0 = max(1, int(0.4 * self.rate))
+        lat = flat(lat)
+        lat = lat / (np.linalg.norm(lat, axis=1)[:, None] + 1e-9)
+        t = r.unit(flat(self.src.G[0]))              # the source way the retarget maps onto the body's left
+        line = None                                   # a straight walk / run: its unit heading
+        pel = flat(P[:, self.ix("pelvis")])
+        d = pel[-1] - pel[0]
+        ln = float(np.linalg.norm(d))
+        if ln > TRAVEL_MIN * float(self.src.restP[self.ix("pelvis")] @ u):
+            if float(np.abs((pel - pel[0]) @ np.cross(u, d / ln)).max()) / ln < STRAIGHT:
+                line = d / ln
+        if face == "auto":
+            same = abs(np.degrees(turn(r.unit(lat[:n0].mean(0)), r.unit(lat[-n0:].mean(0))))) < TURN_DEG and \
+                np.linalg.norm(lat.mean(0)) > 0.95                  # and never faced far away in between (a circle)
+            face = "mean" if same or line is not None else "start"
+        m = r.unit((lat if face == "mean" else lat[:n0]).mean(0))
+        ang = turn(m, t)
+        if face == "mean" and line is not None:
+            rel = turn(np.cross(m, u), line)                                          # heading from the facing
+            k = np.round(rel / (np.pi / 2)) * (np.pi / 2)
+            if abs(rel - k) < np.radians(SNAP_DEG):
+                # facing wins (walk / run clips are no root motion in the game, glbPrepRM: the fighter moves the way
+                # it faces): the hips stay within FACE_DEG of forward and only the rest of a twist (a style that runs
+                # turned, e.g. 100STYLE Neutral run back) is left in the heading
+                ang -= np.clip(rel - k, -np.radians(FACE_DEG), np.radians(FACE_DEG))
         Rq = np.concatenate([u * np.sin(ang / 2), [np.cos(ang / 2)]])
         R = r.q2m(Rq)
         roots = [i for i, pa in enumerate(self.parents) if pa < 0]
@@ -369,7 +413,7 @@ def src_100style(folder):
             continue
         a, b = loop
         nice = S100_STYLE.get(style, style)
-        yield clip, a, b, "mean", cat, "%s %s" % (nice, label), "100STYLE %s_%s.bvh frames %d-%d" % (style, mv, a, b)
+        yield clip, a, b, "auto", cat, "%s %s" % (nice, label), "100STYLE %s_%s.bvh frames %d-%d" % (style, mv, a, b)
 
 
 def _raised(P, ix):
@@ -446,7 +490,7 @@ def src_cologne(folder):
         n = seen[name] = seen.get(name, 0) + 1
         if n > 1:
             name += " %d" % n
-        yield clip, a, b, "start", cat, name, "Cologne MoCap DB, %s: %s (%s)" % (actor, desc, os.path.basename(f))
+        yield clip, a, b, "auto", cat, name, "Cologne MoCap DB, %s: %s (%s)" % (actor, desc, os.path.basename(f))
 
 
 BANDAI_CAT = [("walk-turn", "Turn"), ("walk-back|walk-left|walk-right", "Walk"), ("walk", "Walk"), ("run|dash", "Run"),
@@ -464,7 +508,7 @@ def src_bandai(folder, style="feminine"):
         cat = next(c for rx, c in BANDAI_CAT if re.search(rx, content))
         clip = Clip(f)
         name = "%s %s (set %s)" % (content.replace("-", " ").capitalize(), num.lstrip("0") or "0", ds)
-        yield clip, 0, len(clip.q) - 1, "start", cat, name, "Bandai Namco Research Motiondataset-%s %s" % (
+        yield clip, 0, len(clip.q) - 1, "auto", cat, name, "Bandai Namco Research Motiondataset-%s %s" % (
             ds, os.path.basename(f))
 
 
