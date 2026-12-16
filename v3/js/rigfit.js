@@ -13,6 +13,7 @@
    - the template's missing bones are added (fingers, toes, head top, jaw, eyes ...), so every base carries the whole
      skeleton. An original rig's OWN bones (hair / skirt / twist / face bones, retarget.js rtUseMap) can be moved and
      turned too: joints / rot keyed by their own name (Rig Studio saves only the ones moved). Clips still play: retarget.js carries each named bone's world rotation, extra bones follow their parent.
+   - template: the rig base (rfTpl: pb_humanoid_2 = Male, the game skeleton; lucia_female = Female, Lucia's rig).
    Needs three.js r128 + retarget.js (rtCanon). Nothing here runs unless a base has a .rig.json. */
 const RF_FORMAT = 'pb_rig', RF_VERSION = 1, RF_TEMPLATE = 'pb_humanoid_2';
 /* the template skeleton (RIG_SPEC names): [name, parent, deform]. deform = gets skin weight from rfAutoWeights */
@@ -34,6 +35,194 @@ function rfMirrorName(n) { return n.replace(/^Left/, '#').replace(/^Right/, 'Lef
 function rfLimb(n) { const m = n.match(/^(Left|Right)(Shoulder|Arm|ForeArm|Hand)/); if (m) return m[1] + 'Arm';
   const l = n.match(/^(Left|Right)(UpLeg|Leg|Foot|Toe)/); return l ? l[1] + 'Leg' : 'Trunk'; }
 
+/* ================================================================== rig bases (Daniel 2026-12-16) ===============
+   "Add a rig base. Use Lucia's rig as the female option, and keep the current as the male version."
+   A rig base = the skeleton a body is rigged to in Rig Studio 3D, saved as rig.template:
+   - pb_humanoid_2 (Male): RF_BONES above, exactly as before (every rig saved so far, and a rig with no template);
+   - lucia_female (Female): RF_BONES + Lucia's own bones (base lucia_female, her DAZ Genesis 8 Female rig through
+     base_import.py's MHX route): upper-arm / forearm / thigh twist, pectorals, ten toe bones per foot, ears, brows,
+     lids, cheeks, nose, lips, teeth, tongue (RF_LUCIA_EXTRA: [name as the game reads it, parent, deform]). Left out:
+     her ponytail (her hair) and the segments that sit BETWEEN game bones (mid spine, mid neck, palm, tarsal): adding
+     those would re-parent game bones, and their skin goes to the game bone above them instead.
+   The game bones keep their RIG_SPEC names, so every clip and retarget plays exactly as before: retarget.js carries
+   the game bones' world rotations, Lucia's bones follow the bone they hang from (as on Lucia herself). Bones a body
+   lacks are placed from Lucia's layout (rfTplFit) and are marked as the rig's own (rtOwn) so rtRole finds the game
+   bone above them. "From Lucia" weights (rfTransferWeights) copy her artist skin weights onto the body.
+   RF_LUCIA_J = her joints, model space (metres, H = her height), read by Rig Studio from Lucia_Female.glb. */
+const RF_LUCIA_EXTRA = [
+  ['forearmtwistL', 'LeftForeArm', 0], ['upper_armtwistL', 'LeftArm', 0], ['forearmtwistR', 'RightForeArm', 0], ['upper_armtwistR', 'RightArm', 0],
+  ['browInnerL', 'Head', 0], ['browInnerR', 'Head', 0], ['browMidL', 'Head', 0], ['browMidR', 'Head', 0], ['browOuterL', 'Head', 0],
+  ['browOuterR', 'Head', 0], ['centerBrow', 'Head', 0], ['cheekUpperL', 'Head', 0], ['cheekUpperR', 'Head', 0], ['earL', 'Head', 0],
+  ['earR', 'Head', 0], ['eyelidInnerL', 'Head', 0], ['eyelidInnerR', 'Head', 0], ['eyelidLowerL', 'Head', 0], ['eyelidLowerR', 'Head', 0],
+  ['eyelidLowerInnerL', 'Head', 0], ['eyelidLowerInnerR', 'Head', 0], ['eyelidLowerOuterL', 'Head', 0], ['eyelidLowerOuterR', 'Head', 0],
+  ['eyelidOuterL', 'Head', 0], ['eyelidOuterR', 'Head', 0], ['eyelidUpperL', 'Head', 0], ['eyelidUpperR', 'Head', 0], ['eyelidUpperInnerL', 'Head', 0],
+  ['eyelidUpperInnerR', 'Head', 0], ['eyelidUpperOuterL', 'Head', 0], ['eyelidUpperOuterR', 'Head', 0], ['lipBelowNoseL', 'Head', 0],
+  ['lipBelowNoseR', 'Head', 0], ['lipNasolabialCreaseL', 'Head', 0], ['lipNasolabialCreaseR', 'Head', 0], ['lipUpperInnerL', 'Head', 0],
+  ['lipUpperInnerR', 'Head', 0], ['lipUpperMiddle', 'Head', 0], ['lipUpperOuterL', 'Head', 0], ['lipUpperOuterR', 'Head', 0], ['belowJaw', 'Jaw', 0],
+  ['cheekLowerL', 'Jaw', 0], ['cheekLowerR', 'Jaw', 0], ['chin', 'Jaw', 0], ['jawClenchL', 'Jaw', 0], ['jawClenchR', 'Jaw', 0], ['lipBelow', 'Jaw', 0],
+  ['lipCornerL', 'Jaw', 0], ['lipCornerR', 'Jaw', 0], ['lipLowerInnerL', 'Jaw', 0], ['lipLowerInnerR', 'Jaw', 0], ['lipLowerMiddle', 'Jaw', 0],
+  ['lipLowerOuterL', 'Jaw', 0], ['lipLowerOuterR', 'Jaw', 0], ['lowerTeeth', 'Jaw', 0], ['tongue01', 'lowerTeeth', 0], ['tongue02', 'tongue01', 0],
+  ['tongue03', 'tongue02', 0], ['tongue04', 'tongue03', 0], ['nasolabialLowerL', 'Jaw', 0], ['nasolabialLowerR', 'Jaw', 0],
+  ['nasolabialMouthCornerL', 'Jaw', 0], ['nasolabialMouthCornerR', 'Jaw', 0], ['midNoseBridge', 'Head', 0], ['nasolabialMiddleL', 'Head', 0],
+  ['nasolabialMiddleR', 'Head', 0], ['nasolabialUpperL', 'Head', 0], ['nasolabialUpperR', 'Head', 0], ['nose', 'Head', 0], ['nostrilL', 'Head', 0],
+  ['nostrilR', 'Head', 0], ['squintInnerL', 'Head', 0], ['squintInnerR', 'Head', 0], ['squintOuterL', 'Head', 0], ['squintOuterR', 'Head', 0],
+  ['upperTeeth', 'Head', 0], ['pectoralL', 'Spine1', 1], ['pectoralR', 'Spine1', 1], ['big_toe01L', 'LeftToeBase', 1], ['big_toe02L', 'big_toe01L', 1],
+  ['small_toe_101L', 'LeftToeBase', 1], ['small_toe_102L', 'small_toe_101L', 1], ['small_toe_201L', 'LeftToeBase', 1],
+  ['small_toe_202L', 'small_toe_201L', 1], ['small_toe_301L', 'LeftToeBase', 1], ['small_toe_302L', 'small_toe_301L', 1],
+  ['small_toe_401L', 'LeftToeBase', 1], ['small_toe_402L', 'small_toe_401L', 1], ['thightwistL', 'LeftUpLeg', 0], ['big_toe01R', 'RightToeBase', 1],
+  ['big_toe02R', 'big_toe01R', 1], ['small_toe_101R', 'RightToeBase', 1], ['small_toe_102R', 'small_toe_101R', 1],
+  ['small_toe_201R', 'RightToeBase', 1], ['small_toe_202R', 'small_toe_201R', 1], ['small_toe_301R', 'RightToeBase', 1],
+  ['small_toe_302R', 'small_toe_301R', 1], ['small_toe_401R', 'RightToeBase', 1], ['small_toe_402R', 'small_toe_401R', 1],
+  ['thightwistR', 'RightUpLeg', 0]];
+const RF_LUCIA_J = {H: 1.7975,
+  Hips: [0, 1.0702, 0.017], Spine: [0, 1.0687, 0.0012], Spine1: [0, 1.2218, 0.0137], Spine2: [0, 1.3538, -0.022], Neck: [0, 1.537, -0.0403],
+  Head: [0, 1.6152, -0.0187], Jaw: [0, 1.6411, 0.0009], LeftEye: [0.0315, 1.6715, 0.061], RightEye: [-0.0315, 1.6715, 0.061],
+  LeftShoulder: [0.0371, 1.4651, -0.0411], LeftArm: [0.1508, 1.4468, -0.0465], LeftForeArm: [0.3203, 1.2689, -0.0487],
+  LeftHand: [0.4973, 1.0832, 0.021], LeftHandThumb1: [0.5034, 1.0669, 0.0372], LeftHandThumb2: [0.5145, 1.0434, 0.0704],
+  LeftHandThumb3: [0.523, 1.0188, 0.0853], LeftHandIndex1: [0.5548, 1.0261, 0.0524], LeftHandIndex2: [0.5794, 0.9956, 0.0576],
+  LeftHandIndex3: [0.5921, 0.9793, 0.059], LeftHandMiddle1: [0.5593, 1.0251, 0.0317], LeftHandMiddle2: [0.5888, 0.993, 0.034],
+  LeftHandMiddle3: [0.6034, 0.9727, 0.0353], LeftHandRing1: [0.5556, 1.0284, 0.0128], LeftHandRing2: [0.5819, 0.998, 0.0105],
+  LeftHandRing3: [0.5959, 0.9815, 0.0093], LeftHandPinky1: [0.5478, 1.0287, -0.0076], LeftHandPinky2: [0.5664, 1.0082, -0.0106],
+  LeftHandPinky3: [0.5776, 0.996, -0.0127], LeftUpLeg: [0.0877, 0.9612, 0], LeftLeg: [0.1493, 0.5074, -0.014], LeftFoot: [0.2065, 0.0857, -0.0458],
+  LeftToeBase: [0.2472, 0.0325, 0.0699], RightShoulder: [-0.037, 1.4651, -0.0411], RightArm: [-0.1507, 1.4468, -0.0465],
+  RightForeArm: [-0.3203, 1.2689, -0.0487], RightHand: [-0.4973, 1.0832, 0.0211], RightHandThumb1: [-0.5035, 1.0669, 0.0375],
+  RightHandThumb2: [-0.5146, 1.0435, 0.0712], RightHandThumb3: [-0.5234, 1.019, 0.0868], RightHandIndex1: [-0.555, 1.0261, 0.0531],
+  RightHandIndex2: [-0.5799, 0.9958, 0.0591], RightHandIndex3: [-0.5929, 0.9794, 0.0606], RightHandMiddle1: [-0.5595, 1.0251, 0.0322],
+  RightHandMiddle2: [-0.5891, 0.9928, 0.0346], RightHandMiddle3: [-0.604, 0.9723, 0.0362], RightHandRing1: [-0.5557, 1.0283, 0.013],
+  RightHandRing2: [-0.5821, 0.9978, 0.0108], RightHandRing3: [-0.5962, 0.9811, 0.0098], RightHandPinky1: [-0.5479, 1.0285, -0.0076],
+  RightHandPinky2: [-0.5663, 1.0078, -0.0106], RightHandPinky3: [-0.5775, 0.9953, -0.0126], RightUpLeg: [-0.0877, 0.961, 0],
+  RightLeg: [-0.1493, 0.5075, -0.014], RightFoot: [-0.2066, 0.0856, -0.0458], RightToeBase: [-0.2472, 0.0324, 0.0699],
+  forearmtwistL: [0.4088, 1.1761, -0.0139], upper_armtwistL: [0.2355, 1.3578, -0.0476], forearmtwistR: [-0.4088, 1.176, -0.0138],
+  upper_armtwistR: [-0.2355, 1.3578, -0.0476], browInnerL: [0.0229, 1.6899, 0.0833], browInnerR: [-0.0229, 1.6899, 0.0834],
+  browMidL: [0.0397, 1.6899, 0.0804], browMidR: [-0.0396, 1.6899, 0.0804], browOuterL: [0.0517, 1.6843, 0.0693], browOuterR: [-0.0517, 1.6844, 0.0693],
+  centerBrow: [0, 1.6899, 0.0898], cheekUpperL: [0.0509, 1.6431, 0.0675], cheekUpperR: [-0.0509, 1.6431, 0.0675], earL: [0.0686, 1.6516, -0.0103],
+  earR: [-0.0684, 1.6516, -0.0102], eyelidInnerL: [0.0313, 1.6715, 0.0613], eyelidInnerR: [-0.0312, 1.6715, 0.0613],
+  eyelidLowerL: [0.0315, 1.6713, 0.0614], eyelidLowerR: [-0.0315, 1.6713, 0.0614], eyelidLowerInnerL: [0.0312, 1.6713, 0.0614],
+  eyelidLowerInnerR: [-0.0312, 1.6713, 0.0614], eyelidLowerOuterL: [0.0317, 1.6713, 0.0614], eyelidLowerOuterR: [-0.0317, 1.6713, 0.0614],
+  eyelidOuterL: [0.0317, 1.6715, 0.0613], eyelidOuterR: [-0.0317, 1.6715, 0.0613], eyelidUpperL: [0.0315, 1.6716, 0.0614],
+  eyelidUpperR: [-0.0315, 1.6716, 0.0614], eyelidUpperInnerL: [0.0312, 1.6716, 0.0614], eyelidUpperInnerR: [-0.0312, 1.6716, 0.0614],
+  eyelidUpperOuterL: [0.0318, 1.6716, 0.0614], eyelidUpperOuterR: [-0.0317, 1.6716, 0.0614], lipBelowNoseL: [0.0122, 1.6285, 0.0849],
+  lipBelowNoseR: [-0.0122, 1.6285, 0.0849], lipNasolabialCreaseL: [0.0236, 1.618, 0.0844], lipNasolabialCreaseR: [-0.0237, 1.618, 0.0844],
+  lipUpperInnerL: [0.0111, 1.6134, 0.0861], lipUpperInnerR: [-0.0111, 1.6134, 0.0862], lipUpperMiddle: [0, 1.6166, 0.0897],
+  lipUpperOuterL: [0.0207, 1.6113, 0.0834], lipUpperOuterR: [-0.0207, 1.6114, 0.0834], belowJaw: [0, 1.5624, 0.0433],
+  cheekLowerL: [0.0537, 1.6107, 0.0557], cheekLowerR: [-0.0537, 1.6105, 0.0557], chin: [0, 1.574, 0.0709], jawClenchL: [0.0614, 1.6068, 0.0131],
+  jawClenchR: [-0.0614, 1.6067, 0.013], lipBelow: [0, 1.5866, 0.0826], lipCornerL: [0.0297, 1.6085, 0.0739], lipCornerR: [-0.0297, 1.6084, 0.0739],
+  lipLowerInnerL: [0.0109, 1.6047, 0.0831], lipLowerInnerR: [-0.0109, 1.6047, 0.0831], lipLowerMiddle: [0, 1.6016, 0.0858],
+  lipLowerOuterL: [0.0207, 1.6015, 0.0799], lipLowerOuterR: [-0.0206, 1.6015, 0.0799], lowerTeeth: [0, 1.6158, 0.0567], tongue01: [0, 1.6034, 0.0386],
+  tongue02: [0, 1.612, 0.0485], tongue03: [0, 1.6142, 0.0604], tongue04: [0, 1.614, 0.072], nasolabialLowerL: [0.0296, 1.5902, 0.0667],
+  nasolabialLowerR: [-0.0295, 1.5901, 0.0667], nasolabialMouthCornerL: [0.0388, 1.6092, 0.0708], nasolabialMouthCornerR: [-0.0388, 1.6091, 0.0707],
+  midNoseBridge: [0, 1.6696, 0.0864], nasolabialMiddleL: [0.0276, 1.6316, 0.0802], nasolabialMiddleR: [-0.0276, 1.6316, 0.0802],
+  nasolabialUpperL: [0.0173, 1.6505, 0.0825], nasolabialUpperR: [-0.0173, 1.6505, 0.0825], nose: [0, 1.6405, 0.0984],
+  nostrilL: [0.0104, 1.6363, 0.0938], nostrilR: [-0.0103, 1.6363, 0.0938], squintInnerL: [0.0266, 1.6591, 0.0748],
+  squintInnerR: [-0.0266, 1.6591, 0.0749], squintOuterL: [0.048, 1.6624, 0.068], squintOuterR: [-0.048, 1.6624, 0.068],
+  upperTeeth: [0, 1.6267, 0.0592], pectoralL: [0.0358, 1.3083, -0.073], pectoralR: [-0.0357, 1.3083, -0.073], big_toe01L: [0.2167, 0.0321, 0.0774],
+  big_toe02L: [0.2245, 0.0255, 0.1009], small_toe_101L: [0.2394, 0.0363, 0.0786], small_toe_102L: [0.2464, 0.0307, 0.0988],
+  small_toe_201L: [0.2546, 0.0375, 0.0762], small_toe_202L: [0.2599, 0.0314, 0.0938], small_toe_301L: [0.2646, 0.0354, 0.0702],
+  small_toe_302L: [0.2691, 0.0302, 0.0836], small_toe_401L: [0.2782, 0.0339, 0.0632], small_toe_402L: [0.2806, 0.0298, 0.0736],
+  thightwistL: [0.1185, 0.7343, -0.007], big_toe01R: [-0.2167, 0.0321, 0.0774], big_toe02R: [-0.2245, 0.0255, 0.1009],
+  small_toe_101R: [-0.2394, 0.0363, 0.0786], small_toe_102R: [-0.2464, 0.0307, 0.0988], small_toe_201R: [-0.2546, 0.0375, 0.0762],
+  small_toe_202R: [-0.2599, 0.0314, 0.0938], small_toe_301R: [-0.2646, 0.0354, 0.0702], small_toe_302R: [-0.2691, 0.0302, 0.0836],
+  small_toe_401R: [-0.2782, 0.0339, 0.0632], small_toe_402R: [-0.2806, 0.0298, 0.0736], thightwistR: [-0.1185, 0.7342, -0.007],
+  HeadTop_End: [0, 1.8416, -0.0187], LeftHandIndex4: [0.6245, 0.9567, 0.0871], LeftHandMiddle4: [0.6368, 0.9438, 0.0716],
+  LeftHandRing4: [0.6314, 0.9494, 0.0499], LeftHandPinky4: [0.6096, 0.9643, 0.035], LeftHandThumb4: [0.5487, 1.0312, 0.0256],
+  LeftToe_End: [0.2472, 0.027, 0.1508], RightHandIndex4: [-0.6246, 0.9567, 0.0876], RightHandMiddle4: [-0.637, 0.9437, 0.0721],
+  RightHandRing4: [-0.6316, 0.9494, 0.0504], RightHandPinky4: [-0.6174, 0.9642, 0.0356], RightHandThumb4: [-0.5488, 1.0312, 0.026],
+  RightToe_End: [-0.2472, 0.027, 0.1507]};
+const RF_TEMPLATES = {
+  pb_humanoid_2: {id: 'pb_humanoid_2', label: 'Male (game skeleton)', short: 'Male', bones: RF_BONES},
+  lucia_female: {id: 'lucia_female', label: "Female (Lucia's rig)", short: 'Female', bones: RF_BONES.concat(RF_LUCIA_EXTRA), ref: 'bases/supplied_bases/Lucia_Female.glb', rest: RF_LUCIA_J}};
+Object.values(RF_TEMPLATES).forEach(t => { t.parent = {}; t.deform = {}; t.extra = {}; t.bones.forEach(([n, p, d]) => { t.parent[n] = p; t.deform[n] = !!d; if (RF_PARENT[n] === undefined) t.extra[n] = p; }); });
+/* a rig's base: its template id (none / unknown = Male, the one every rig had before) */
+function rfTpl(id) { return RF_TEMPLATES[id] || RF_TEMPLATES[RF_TEMPLATE]; }
+/* mirror twin of a rig-base extra (Lucia's names end in L / R: pectoralL, big_toe01R) */
+function rfExtraMirror(n) { return /L$/.test(n) ? n.slice(0, -1) + 'R' : /R$/.test(n) ? n.slice(0, -1) + 'L' : null; }
+/* the segment that gives joint n its frame: the nearest bone at or above n (by the template) with a tail, both known */
+function rfFrameSeg(n, tpl, J, L) { let b = n; while (b) { const t = rfTail(b); if (t && J[b] && J[t] && L[b] && L[t]) return [b, t]; b = tpl.parent[b]; } return null; }
+/* an orthonormal frame along a segment (x = the segment, y = forward (+Z) taken off it, z = x cross y) */
+function rfSegFrame(a, b) { const d = new THREE.Vector3().subVectors(b, a), len = d.length() || 1e-9; d.divideScalar(len);
+  const f = Math.abs(d.z) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1); const u = f.sub(d.clone().multiplyScalar(f.dot(d))).normalize();
+  return {o: a.clone(), m: new THREE.Matrix4().makeBasis(d, u, new THREE.Vector3().crossVectors(d, u)), len}; }
+/* place the rig base's extra joints a body is missing, from the template's rest layout (Lucia's): each one keeps its
+   spot relative to the segment it hangs from (turned onto the body's segment, scaled by its length), so A-pose /
+   T-pose and other proportions fit. J = {name: Vector3} (model space), filled in place; returns the names added */
+function rfTplFit(J, id) { const tpl = rfTpl(id), R0 = tpl.rest, added = []; if (!R0) return added;
+  const L = {}; for (const n in R0) if (Array.isArray(R0[n])) L[n] = new THREE.Vector3().fromArray(R0[n]);
+  tpl.bones.forEach(([n, p]) => { if (J[n] || !L[n] || RF_PARENT[n] !== undefined) return; let a = p; while (a && !J[a]) a = tpl.parent[a]; if (!a || !L[a]) return;
+    const seg = rfFrameSeg(a, tpl, J, L); let off = L[n].clone().sub(L[a]);
+    if (seg) { const fb = rfSegFrame(J[seg[0]], J[seg[1]]), fl = rfSegFrame(L[seg[0]], L[seg[1]]);
+      off.applyMatrix4(fl.m.clone().transpose()).multiplyScalar(fb.len / fl.len).applyMatrix4(fb.m); }
+    J[n] = J[a].clone().add(off); added.push(n); });
+  return added; }
+/* ---- "From Lucia" skin weights: a body takes the reference body's own (artist) skin weights.
+   src = {pos: Float32Array (model space), si, sw (n x 4), bones: [names], role: Uint8Array per vertex (its main game
+   bone, index into RF_BONES)}, built by rfTransferSource from the reference scene's body mesh (its largest skinned
+   mesh: her hair, clothes and lashes carry other weights). dst: one mesh's model-space positions + index + normals,
+   with the body's joints J. Each vertex is first carried into the reference body like skinning: every bone's move
+   (body segment -> her segment, turned and scaled) blended by the vertex's auto weights (rfAutoWeights: soft joints,
+   smoothing, one connected piece per limb), so the mapping has no seams. There it takes the inverse-distance mix of
+   the 4 nearest reference vertices whose main bone is one of its own auto bones or next to one (a hip never takes a
+   hanging hand's weights), smoothed along the skin (opt.smooth passes, default 4). Weights on reference bones the rig
+   base doesn't skin go to the bone above them.
+   Returns {bones, si, sw} like rfAutoWeights (for rfPackSkin). */
+const RF_BI = {}; RF_BONES.forEach(([n], i) => { RF_BI[n] = i; });
+const rfComp = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i);   // (r128 has no getComponent)
+function rfTransferSource(scene, id) { const tpl = rfTpl(id), pos = [], si = [], sw = [], role = [], names = [], idx = {};
+  scene.updateMatrixWorld(true); const ri = scene.matrixWorld.clone().invert(), v = new THREE.Vector3();
+  const keep = b => { let x = b; while (x && x.isBone) { const c = rtCanon(x.name); if (tpl.deform[c]) return c; x = x.parent; } return 'Hips'; };
+  const main = b => { let x = b; while (x && x.isBone) { const c = rtCanon(x.name); if (RF_PARENT[c] !== undefined) return c; x = x.parent; } return 'Hips'; };
+  // her body: the skinned mesh with the most points (not hair / clothes / lashes), all of its primitives (a multi-material mesh loads as a group of them)
+  const NOT_SKIN = /hair|lash|brow|bandana|earring|shoe|boot|bra\b|_bra|top|short|pant|skirt|dress|sock|glove|cloth|jacket/i;
+  const groups = new Map(); scene.traverse(m => { if (!m.isSkinnedMesh || !m.geometry.attributes.skinIndex || NOT_SKIN.test(m.name) || m.parent && NOT_SKIN.test(m.parent.name)) return; const k = m.parent && !m.parent.isBone && m.parent !== scene && m.parent.children.every(c => c.isMesh) ? m.parent : m;
+    const e = groups.get(k) || {n: 0, list: []}; e.n += m.geometry.attributes.position.count; e.list.push(m); groups.set(k, e); });
+  let body = null; groups.forEach(e => { if (!body || e.n > body.n) body = e; });
+  (body ? body.list : []).forEach(m => { const g = m.geometry, P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, M = ri.clone().multiply(m.matrixWorld);
+    const bk = m.skeleton.bones.map(b => { const k = keep(b); if (idx[k] === undefined) { idx[k] = names.length; names.push(k); } return idx[k]; }), br = m.skeleton.bones.map(main);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); pos.push(v.x, v.y, v.z); const acc = {};
+      for (let k = 0; k < 4; k++) { const w = rfComp(W, i, k), j = rfComp(I, i, k); si.push(bk[j]); sw.push(w); acc[br[j]] = (acc[br[j]] || 0) + w; }
+      let top = 'Hips', tw = -1; for (const r in acc) if (acc[r] > tw) { tw = acc[r]; top = r; } role.push(RF_BI[top] || 0); } });
+  return {pos: Float32Array.from(pos), si: Uint16Array.from(si), sw: Float32Array.from(sw), role: Uint8Array.from(role), bones: names}; }
+function rfTransferWeights(J, src, pos, index, opt) {
+  opt = opt || {}; const R0 = opt.rest || RF_LUCIA_J, L = {}; for (const n in R0) if (Array.isArray(R0[n])) L[n] = new THREE.Vector3().fromArray(R0[n]);
+  const lab = rfAutoWeights(J, pos, index, {normals: opt.normals}), n = pos.length / 3;
+  const cell = .03, grid = new Map(), key = (x, y, z) => x + ',' + y + ',' + z, ns = src.pos.length / 3;
+  for (let i = 0; i < ns; i++) { const k = key(Math.floor(src.pos[i * 3] / cell), Math.floor(src.pos[i * 3 + 1] / cell), Math.floor(src.pos[i * 3 + 2] / cell)); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i); }
+  // bones next to each game bone (itself, parent, children): which reference vertices a vertex weighted to it may take from
+  const near = {}; RF_BONES.forEach(([b, p]) => { (near[b] = near[b] || new Set()).add(RF_BI[b]); if (p) { near[b].add(RF_BI[p]); (near[p] = near[p] || new Set()).add(RF_BI[b]); } });
+  const frames = {}, frameOf = b => { if (frames[b] !== undefined) return frames[b]; const t = rfTail(b); if (!(t && J[b] && J[t] && L[b] && L[t])) return frames[b] = RF_PARENT[b] ? frameOf(RF_PARENT[b]) : null;
+      const fb = rfSegFrame(J[b], J[t]), fl = rfSegFrame(L[b], L[t]), k = fl.len / fb.len;   // body point -> the same spot on her: into the body's segment frame, scaled, out of hers
+      return frames[b] = new THREE.Matrix4().makeTranslation(fl.o.x, fl.o.y, fl.o.z).multiply(fl.m).multiply(new THREE.Matrix4().makeScale(k, k, k))
+        .multiply(fb.m.clone().transpose()).multiply(new THREE.Matrix4().makeTranslation(-fb.o.x, -fb.o.y, -fb.o.z)); };
+  const out = {bones: src.bones.slice(), si: new Uint16Array(n * 4), sw: new Float32Array(n * 4)}, nb = out.bones.length, dense = new Float32Array(n * nb), p = new THREE.Vector3(), q = new THREE.Vector3(), tv = new THREE.Vector3(), acc = new Map();
+  for (let i = 0; i < n; i++) { p.fromArray(pos, i * 3); q.set(0, 0, 0); let wt = 0; const ok = new Set();
+    for (let k = 0; k < 4; k++) { const w = lab.sw[i * 4 + k]; if (!(w > 0)) continue; const bn = lab.bones[lab.si[i * 4 + k]], F = frameOf(bn);
+      if (w > .02 && near[bn]) near[bn].forEach(x => ok.add(x)); if (F) { q.addScaledVector(tv.copy(p).applyMatrix4(F), w); wt += w; } }
+    if (wt > 0) p.copy(q.multiplyScalar(1 / wt));
+    const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell), cz = Math.floor(p.z / cell); let best = [], any = [];
+    for (let r = 0; r < 10; r++) { for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) {
+        if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) !== r) continue; const c = grid.get(key(cx + x, cy + y, cz + z)); if (!c) continue;
+        for (const j of c) { const d = (src.pos[j * 3] - p.x) ** 2 + (src.pos[j * 3 + 1] - p.y) ** 2 + (src.pos[j * 3 + 2] - p.z) ** 2; (ok.has(src.role[j]) ? best : any).push([d, j]); } }
+      if (best.length >= 4 && r >= 1) break; }
+    if (best.length < 4) best = best.concat(any);
+    best.sort((a, b) => a[0] - b[0]); acc.clear();
+    best.slice(0, 4).forEach(([d, j]) => { const w = 1 / (Math.sqrt(d) + 1e-4); for (let k = 0; k < 4; k++) { const sw = src.sw[j * 4 + k]; if (sw > 0) acc.set(src.si[j * 4 + k], (acc.get(src.si[j * 4 + k]) || 0) + sw * w); } });
+    if (!acc.size) { const bn = lab.bones[lab.label[i]], b = out.bones.indexOf(bn); acc.set(b >= 0 ? b : out.bones.indexOf('Hips') >= 0 ? out.bones.indexOf('Hips') : 0, 1); }
+    const tot = [...acc.values()].reduce((s, w) => s + w, 0); acc.forEach((w, b) => { dense[i * nb + b] = w / tot; }); }
+  // smoothing along the skin (welded points, so UV seams never split), then the 4 strongest, normalised
+  let lo = Infinity, hi = -Infinity; for (let i = 1; i < pos.length; i += 3) { lo = Math.min(lo, pos[i]); hi = Math.max(hi, pos[i]); }
+  const q5 = 1e-5 * Math.max(1e-6, hi - lo);
+  const wk = new Map(), wid = new Int32Array(n); let nw = 0;
+  for (let i = 0; i < n; i++) { const k = Math.round(pos[i * 3] / q5) + ',' + Math.round(pos[i * 3 + 1] / q5) + ',' + Math.round(pos[i * 3 + 2] / q5); let w = wk.get(k); if (w === undefined) { w = nw++; wk.set(k, w); } wid[i] = w; }
+  let D = new Float32Array(nw * nb), cnt = new Float32Array(nw); for (let i = 0; i < n; i++) { const w = wid[i]; cnt[w]++; for (let b = 0; b < nb; b++) D[w * nb + b] += dense[i * nb + b]; }
+  for (let w = 0; w < nw; w++) for (let b = 0; b < nb; b++) D[w * nb + b] /= cnt[w];
+  const nbr = Array.from({length: nw}, () => new Set()), nt = index ? index.length / 3 : n / 3;
+  for (let t = 0; t < nt; t++) { const a = wid[index ? index[t * 3] : t * 3], b = wid[index ? index[t * 3 + 1] : t * 3 + 1], c = wid[index ? index[t * 3 + 2] : t * 3 + 2]; nbr[a].add(b).add(c); nbr[b].add(a).add(c); nbr[c].add(a).add(b); }
+  for (let pass = 0; pass < (opt.smooth != null ? opt.smooth : 4); pass++) { const N = new Float32Array(nw * nb);
+    for (let w = 0; w < nw; w++) { const L2 = nbr[w]; for (let b = 0; b < nb; b++) { let m = 0; L2.forEach(x => { m += D[x * nb + b]; }); N[w * nb + b] = L2.size ? .5 * D[w * nb + b] + .5 * m / L2.size : D[w * nb + b]; } }
+    D = N; }
+  for (let i = 0; i < n; i++) { const w = wid[i], top = []; for (let b = 0; b < nb; b++) { const v = D[w * nb + b]; if (v > 1e-4) top.push([b, v]); }
+    top.sort((a, b) => b[1] - a[1]); top.length = Math.min(4, top.length); const tot = top.reduce((s, e) => s + e[1], 0) || 1;
+    top.forEach(([b, v], k) => { out.si[i * 4 + k] = b; out.sw[i * 4 + k] = v / tot; }); }
+  return out; }
 /* ---- base64 <-> typed arrays (the stored skin weights) ---- */
 function rfB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 function rfUnB64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
@@ -56,9 +245,9 @@ function rfApply(scene, rig) {
   scene.traverse(o => { if (o.isBone) old.set(o, o.matrixWorld.clone()); });
   // 1. the template's missing bones (under their parent; same world rotation as it)
   let root = B.Hips ? B.Hips.parent : scene;
-  RF_BONES.forEach(([n, p]) => { if (B[n] || !rig.joints || !rig.joints[n]) return; const par = p ? B[p] : root; if (!par) return;
-    const b = new THREE.Bone(); b.name = n; b.userData.rfAdded = true; par.add(b); b.updateMatrixWorld(true); B[n] = b;
-    old.set(b, null); info.added++; });
+  rfTpl(rig.template).bones.forEach(([n, p]) => { if (B[n] || !rig.joints || !rig.joints[n]) return; const par = p ? B[p] : root; if (!par) return;
+    const b = new THREE.Bone(); b.name = n; b.userData.rfAdded = true; if (RF_PARENT[n] === undefined) b.userData.rtOwn = true;   // a rig base's extra bone (Lucia's): follows the game bone above it
+    par.add(b); b.updateMatrixWorld(true); B[n] = b; old.set(b, null); info.added++; });
   // 2. new world matrices, parents first: a template joint goes to its new spot keeping its world rotation / scale;
   //    any other bone keeps its local transform (follows its parent)
   const want = new Map(), tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();

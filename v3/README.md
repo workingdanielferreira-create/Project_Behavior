@@ -2368,6 +2368,11 @@ weights; saves `<Base>.rig.json` beside the body's .glb, which Character Studio 
 (`v3/js/rigfit.js`, `char3d.js c3dBaseGltf`). Placement rules, the template skeleton and the file format: RIG_SPEC.md
 section 13. The two mannequins ship with rigs made by Auto place + auto weights.
 
+Rig base (Joints section, Daniel 2026-12-16): **Male** = the game skeleton (every rig so far), **Female** = Lucia's
+rig: the game bones plus her 100 own bones (twist, pectorals, toes, face), placed from her layout, and a third
+weights choice **From Lucia** that copies her artist skin weights onto the body. Clips play on the game bones the
+same way on both (RIG_SPEC section 13, "Rig base").
+
 Face (E): 24 small pink face joints on the skin (brows, lids, cheeks, nostrils, nose tip, lips, chin) plus Jaw and
 the eyes. Rest = drag them onto the face (they stay just under the skin), set each one's reach (cm, the pink
 ellipsoid). Pick an expression (Blink L / R, Mouth Open, Brow Angry / Up / Sad, Smile, Grit, Eyes Wide): Move,

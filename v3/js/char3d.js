@@ -292,7 +292,7 @@ async function c3dBuild(design, load, grad) {
      every skin weight stay exactly as modelled. */
   model.traverse(o => { if (!o.isBone) return; const c = rtCanon(o.name); if (c !== o.name && !model.getObjectByName(c)) { o.userData.srcName = o.name; o.name = c; } });
   const root = new THREE.Group(); root.name = 'c3d_' + d.name; root.add(model);
-  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null, faceRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.face ? gl.scene.userData.rfRig : null};
+  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null, rigBase: gl.scene.userData.rfRig ? gl.scene.userData.rfRig.template || 'pb_humanoid_2' : '', faceRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.face ? gl.scene.userData.rfRig : null};
   model.updateMatrixWorld(true);
   model.traverse(o => { if (o.isBone) { ch.bones[o.name] = o; const c = rtCanon(o.name); if (!ch.bones[c]) ch.bones[c] = o;
     if (o.userData.srcName && !ch.bones[o.userData.srcName]) ch.bones[o.userData.srcName] = o;
@@ -1133,8 +1133,10 @@ function c3dMeasure(ch) {
 const C3D_SPEC_BODY = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].concat(...['Left', 'Right'].map(s => [s + 'Shoulder', s + 'Arm', s + 'ForeArm', s + 'Hand', s + 'UpLeg', s + 'Leg', s + 'Foot', s + 'ToeBase']));
 function c3dRigCheck(ch) { let n = 0; ch.model.traverse(o => { if (o.isBone) n++; });
   const missing = C3D_SPEC_BODY.filter(k => !ch.bones[k]);
-  let own = 0; ch.model.traverse(o => { if (o.isBone && o.userData.rtOwn) own++; });   // an original rig's own bones (retarget.js rtUseMap)
+  let own = 0, based = 0; ch.model.traverse(o => { if (o.isBone && o.userData.rtOwn) { if (o.userData.rfAdded) based++; else own++; } });   // an original rig's own bones (retarget.js rtUseMap) / a rig base's added ones (rigfit.js)
+  const tpl = ch.rigBase && typeof rfTpl === 'function' ? rfTpl(ch.rigBase) : null;
   return {bones: n, spec_found: C3D_SPEC_BODY.length - missing.length, spec_total: C3D_SPEC_BODY.length, missing, own_bones: own,
+    rig_base: tpl ? tpl.label : 'model\'s own rig (no Rig Studio file)', rig_base_bones: based,
     weapon_bones: ['Weapon_R', 'WeaponTip_R', 'Weapon_L', 'WeaponTip_L'].filter(k => ch.bones[k]), meshes: ch.meshes.length,
     skinned_to_base: ch.meshes.every(m => m.mesh.skeleton.bones.every(b => ch.rest.has(b) || /^Swing_/.test(b.name))),
     swing: ch.meshes.filter(m => m.mesh.userData.c3d.swb && m.mesh.userData.c3d.swb.live).map(m => ({mesh: m.name, anchor: rtCanon(m.mesh.userData.c3d.swb.A.name), chains: m.mesh.userData.c3d.swb.live, bones_per_chain: C3D_SW_SEGS})),
