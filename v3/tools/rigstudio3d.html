@@ -603,6 +603,7 @@ async function scanSrc() { const top = await listDir('ual_swordsman'), L = [GAME
   sel.value = L.includes(keep) ? keep : GAME_SRC; }
 async function loadSrc(rel) {   // {scene, list, meta}; the game clips stay cached, a pack only while it is the one picked
   if (SRC.cache[rel]) return SRC.cache[rel]; const b = await load(rel); if (!b) return null; const gl = await c3dParse(b);
+  if (typeof ktExpandAll === 'function') ktExpandAll(gl);   // key poses -> eased in-betweens, as the game plays them
   const v = {scene: gl.scene, list: gl.animations, meta: (gl.scene.userData || {}).pb_moves || {}};
   for (const k in SRC.cache) if (k !== GAME_SRC) delete SRC.cache[k]; SRC.cache[rel] = v; return v; }
 function fillClips(src, rel) { const sel = $('clipSel'); sel.innerHTML = ''; const meta = src.meta, groups = {};
