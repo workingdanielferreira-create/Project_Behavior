@@ -83,6 +83,8 @@ input[type=range] { width: 150px; }
       <button type="button" id="testBtn" aria-pressed="false" title="Test (T): the body on this rig playing any clip: the game's clips, the weapon moves, every move pack and Paragon hero">Test</button>
       <select id="srcSel" aria-label="Animations to test from" title="Where the test clips come from: the game's clips, the weapon moves, a move pack or a Paragon hero (fitted to this body with the game's retarget)" hidden></select>
       <select id="clipSel" aria-label="Clip to test" hidden></select>
+      <button type="button" id="pauseBtn" aria-pressed="false" title="Pause / play the test clip (P)" hidden>Pause</button>
+      <select id="speedSel" aria-label="Playback speed" title="Playback speed of the test clip" hidden><option value="1">1x</option><option value="0.75">0.75x</option><option value="0.5">0.5x</option><option value="0.25">0.25x</option></select>
     </div>
     <div class="tip"><kbd>G</kbd> move arrows · <kbd>R</kbd> rotate rings · <kbd>F</kbd> free drag · Drag an anchor = move the joint (its depth centres itself in the body) · <kbd>Shift</kbd>+click the body = put the picked joint in the middle of the body there · arrows = nudge · drag the empty space = turn · right drag = pan · wheel = zoom · <kbd>1</kbd>-<kbd>4</kbd> views · <kbd>M</kbd> mirror · <kbd>C</kbd> centre the picked joint · <kbd>E</kbd> face · <kbd>S</kbd> squash (face poses)</div>
     <div id="loading">Loading…</div>
@@ -578,6 +580,9 @@ function drawFile() { $('fileNote').innerHTML = R.path ? 'Body: <b>' + R.path + 
    same files Rig Forge 3D lists. A source is read only when picked; its moves are grouped by their pack category.
    Every clip is fitted to the test body with the game's retarget (rtClips), like Rig Forge does for pack moves. */
 let mixer = null; const clock = new THREE.Clock(), SRC = {list: [], cache: {}};
+/* pause + playback speed (Daniel 2026-12-16): a new clip / source starts playing again; the speed is kept */
+const PLAY = {paused: false, speed: +localStorage.getItem('pbRigSpeed') || 1};
+function setPause(p) { PLAY.paused = p; const b = $('pauseBtn'); b.textContent = p ? 'Play' : 'Pause'; b.setAttribute('aria-pressed', p); }
 const GAME_SRC = 'ual_swordsman/ual_swordsman.glb';
 function srcLabel(rel) { const u = /\/packs\/([^\/]+)\.glb$/i.exec(rel), m = /\/paragon\/([^\/]+)\.glb$/i.exec(rel);
   return rel === GAME_SRC ? 'Game clips' : u ? u[1].replace(/_/g, ' ') : m ? m[1].replace(/_/g, ' ') : /_drafts/i.test(rel) ? 'Weapon moves (with drafts)' : 'Weapon moves'; }
@@ -607,7 +612,7 @@ function fillClips(src, rel) { const sel = $('clipSel'); sel.innerHTML = ''; con
   const want = localStorage.getItem('pbRigClip:' + rel) || (rel === GAME_SRC ? localStorage.getItem('pbRigClip') : '');
   const pref = src.list.find(c => c.name === want) || src.list.find(c => /^attack_normal|punch|sword_attack/i.test(c.name)) || src.list[0];
   if (pref) sel.value = pref.name; sel.dataset.src = rel; }
-async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGizmo(); $('testBtn').setAttribute('aria-pressed', on); $('clipSel').hidden = $('srcSel').hidden = !on; testGroup.clear(); mixer = null; restGroup.visible = rigGroup.visible = !on;
+async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGizmo(); $('testBtn').setAttribute('aria-pressed', on); $('clipSel').hidden = $('srcSel').hidden = $('pauseBtn').hidden = $('speedSel').hidden = !on; setPause(false); testGroup.clear(); mixer = null; restGroup.visible = rigGroup.visible = !on;
   const tk = R.tt = (R.tt || 0) + 1, live = () => R.test && tk === R.tt;   // a newer pick wins (sources read slowly)
   paintWeights(); drawHud(); if (!on || !R.buf) return;
   status('Building the test body…'); const gl = await c3dParse(R.buf.slice(0)); const rig = rigData(true), info = rfApply(gl.scene, rig);
@@ -622,6 +627,9 @@ async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGi
   const shown = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : sel.value;
   status('Test: ' + srcLabel(rel) + ' · ' + shown + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? 'auto weights' : 'model\'s weights') : '') + '. T = back to editing.'); }
 $('testBtn').onclick = () => setTest(!R.test);
+$('pauseBtn').onclick = () => setPause(!PLAY.paused);
+$('speedSel').value = String(PLAY.speed); if (!$('speedSel').value) { PLAY.speed = 1; $('speedSel').value = '1'; }
+$('speedSel').onchange = () => { PLAY.speed = +$('speedSel').value || 1; localStorage.setItem('pbRigSpeed', PLAY.speed); };
 $('srcSel').onchange = () => { localStorage.setItem('pbRigSrc', $('srcSel').value); setTest(true); };
 $('clipSel').onchange = () => { localStorage.setItem('pbRigClip:' + $('srcSel').value, $('clipSel').value); setTest(true); };
 
@@ -636,7 +644,7 @@ window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^[1-4]$/.test(k)) view(['front', 'side', 'back', 'top'][+k - 1]);
-  else if (k === 'x') $('xrayBtn').click(); else if (k === 'w') $('wBtn').click(); else if (k === 't') $('testBtn').click(); else if (k === 'c') $('centreBtn').click();
+  else if (k === 'x') $('xrayBtn').click(); else if (k === 'w') $('wBtn').click(); else if (k === 't') $('testBtn').click(); else if (k === 'p' && R.test) $('pauseBtn').click(); else if (k === 'c') $('centreBtn').click();
   else if (k === 'e') $('faceBtn').click(); else if (k === 's') $('gScale').click();
   else if (k === 'g') setGizmo('translate'); else if (k === 'r') setGizmo('rotate'); else if (k === 'f') setGizmo('off');
   else if (k === 'm') { $('mirror').checked = !$('mirror').checked; drawHud(); }
@@ -644,7 +652,7 @@ window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.
   else if (/^arrow/.test(k) && R.sel && !R.test) { e.preventDefault(); const st = (e.shiftKey ? .01 : .002) * R.H, rt = new THREE.Vector3(), up = new THREE.Vector3();
     cam.matrixWorld.extractBasis(rt, up, new THREE.Vector3()); const p = R.J[R.sel].clone().addScaledVector(k === 'arrowleft' || k === 'arrowright' ? rt : up, (k === 'arrowleft' || k === 'arrowdown' ? -1 : 1) * st); setJoint(R.sel, p); clearTimeout(R.nt); R.nt = setTimeout(commit, 400); } });
 window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
-function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (mixer) mixer.update(dt); ctl.update(); renderer.render(scene, cam); }
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (mixer && !PLAY.paused) mixer.update(dt * PLAY.speed); ctl.update(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 async function useDir(h) { R.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); }
 $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
