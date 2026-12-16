@@ -406,8 +406,8 @@ s = scale, both about the joint). `char3d.js c3dFaceBake` uses `rfFaceBaker` whe
 else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move the face joints with the face.
 
 ## 15. Flesh jiggle on any joint (Rig Studio 3D, Daniel 2026-12-16)
-- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight. Saved as
-  `rig.jiggle = {joint: {amt, stiff, weight}}` (weight only when > 0) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
+- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight + Collision + Threshold. Saved as
+  `rig.jiggle = {joint: {amt, stiff, weight, col, thr}}` (weight / col + thr only when > 0) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
 - Runtime `v3/js/rigfit.js` (`rfJigList`, `rfJiggleBake`, `rfJiggleScene`, `rfJiggleSetup`, `rfJiggleTick`). Per joint A a
   bone `Swing_Jiggle_<A>` is ADDED under A (the `Swing_` prefix keeps rig layers, accessory lists and bone pickers off
   it; clips never key it). Each skin point gives `amt x weight on A x fall-off` (low on the bone, full at the flesh's
@@ -420,6 +420,17 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   Weight (0..1, default 0 = no gravity, as before; Daniel 2026-12-16) adds weight x 9.81 m/s^2 straight down (world) to
   the spring each step: the flesh sags about weight x g dt^2 / k at rest (~3 cm at weight 1, stiffness .5, inside the
   soft limit) and bounces when the body lands or stops.
+- Collision (`col` 0..1, default 0 = off, + `thr` threshold cm 0..5, default 1; Daniel 2026-12-16): the flesh is a ball
+  (radius = its share's mean distance from the centroid) that is pushed out of: the body's own capsules (spine / neck /
+  head / arm / forearm / hand / thigh / shin / foot, from the bone to its tail, radius = median distance of the skin that
+  mostly follows that bone, hair left out; not the joint's own bone, its parent or its children, whose bend shapes that
+  skin), the weapon meshes under Weapon_R / Weapon_L (box long axis, read every 30 steps) and the other colliding jiggle
+  joints. Bind-pose overlap is each collider's baseline: only sinking deeper than baseline + thr pushes. Each 60 Hz step
+  after the spring: push = col x overlap along the contact normal, the speed into the contact is removed and bounced back
+  by .2 + .4 x stiffness, two flesh balls share the push by mass (.25 + weight + .5 x amount; heavier gives less), then
+  the offset is clamped to the reach. Rig Studio: Collision + Threshold sliders, Show colliders (Test: white = the
+  flesh, cyan limbs, orange weapons, pink other flesh). Character Studio: per-character Collision / Threshold. Clothes
+  need no collider (they move with the skin under them). Other fighters' bodies are not colliders.
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
-  {joint: {swing, stiff, weight}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
+  {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).

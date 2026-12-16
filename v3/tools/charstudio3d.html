@@ -526,13 +526,15 @@ function setVal(id, v) { const d = S.d, p = id.split('.');
     if (Object.keys(e).length) d.bones[j.name] = e; else delete d.bones[j.name]; if (S.ch) showJoint(+p[1]); }
   else if (p[0] === 'j') { const n = p.slice(1, -1).join('.'); (d.jiggle[n] = d.jiggle[n] || {})[p[p.length - 1]] = v; } }
 /* flesh jiggle: the joints the base's rig makes jiggle (Rig Studio 3D, rig.jiggle), with this character's own amount /
-   stiffness / weight (design.jiggle; the reset = the rig's value). The swing switch (Parts) turns it on / off with the hair */
+   stiffness / weight / collision + threshold (design.jiggle; the reset = the rig's value). The swing switch (Parts) turns it on / off with the hair */
 function jigBlock(d) { const R = S.ch && S.ch.jigRig && S.ch.jigRig.jiggle; if (!R || !Object.keys(R).length) return '<p class="help">Flesh jiggle: none on this rig (Rig Studio 3D: pick a joint, tick Jiggle).</p>';
   let h = '<h3>Flesh jiggle</h3><p class="help">Joints this body\'s rig makes jiggle (set in Rig Studio 3D): the skin each one holds, by its skin weights, lags and wobbles when the body moves. Amount 0 = off for this character. ' + (d.swing_on ? 'Swing is on (Parts tab): the game plays it too.' : '<b>Swing is off</b> (Parts tab): nothing jiggles.') + ' Shake (K) to test.</p>';
-  Object.keys(R).forEach(n => { const r = R[n] || {}, o = d.jiggle[n] || {}, ra = r.amt != null ? +r.amt : RF_JIG_DEF.amt, rs = r.stiff != null ? +r.stiff : RF_JIG_DEF.stiff, rw = r.weight != null ? +r.weight : RF_JIG_DEF.weight, a = o.swing != null ? o.swing : ra;
+  Object.keys(R).forEach(n => { const r = R[n] || {}, o = d.jiggle[n] || {}, ra = r.amt != null ? +r.amt : RF_JIG_DEF.amt, rs = r.stiff != null ? +r.stiff : RF_JIG_DEF.stiff, rw = r.weight != null ? +r.weight : RF_JIG_DEF.weight, rc = r.col != null ? +r.col : RF_JIG_DEF.col, rt = r.thr != null ? +r.thr : RF_JIG_DEF.thr, a = o.swing != null ? o.swing : ra;
     h += slider('j.' + n + '.swing', n + ' jiggle', a, 0, 1, .01, ra, 'How much of ' + n + '\'s skin moves, and how far (0 = none). Reset = the rig\'s value');
     if (a > 0) h += slider('j.' + n + '.stiff', n + ' stiffness', o.stiff != null ? o.stiff : rs, 0, 1, .01, rs, 'Low = soft and wobbly, high = firm. Reset = the rig\'s value');
-    if (a > 0) h += slider('j.' + n + '.weight', n + ' weight', o.weight != null ? o.weight : rw, 0, 1, .01, rw, 'How much gravity pulls the flesh down: 0 = none, 1 = full gravity (sags at rest, bounces on landings). Reset = the rig\'s value'); });
+    if (a > 0) h += slider('j.' + n + '.weight', n + ' weight', o.weight != null ? o.weight : rw, 0, 1, .01, rw, 'How much gravity pulls the flesh down: 0 = none, 1 = full gravity (sags at rest, bounces on landings). Reset = the rig\'s value');
+    const c = o.col != null ? o.col : rc; if (a > 0) h += slider('j.' + n + '.col', n + ' collision', c, 0, 1, .01, rc, 'How solidly its flesh is pushed back by its own arms / legs / other flesh and the weapons in the hands instead of passing through (0 = off). Reset = the rig\'s value');
+    if (a > 0 && c > 0) h += slider('j.' + n + '.thr', n + ' threshold (cm)', o.thr != null ? o.thr : rt, 0, 5, .1, rt, 'How far something may sink into the flesh before it pushes back. Reset = the rig\'s value'); });
   return h; }
 function swingNote(slot) { const m = S.ch && S.ch.meshes.find(x => x.kind === 'part' && x.slot === slot), w = m && m.mesh.userData.c3d.swb;
   return w && w.live ? w.live + ' chain' + (w.live > 1 ? 's' : '') + ' of ' + C3D_SW_SEGS + ' swing bones on this part.' : 'nothing on this part hangs far enough.'; }
