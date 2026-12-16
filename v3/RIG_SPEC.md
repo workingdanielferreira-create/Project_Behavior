@@ -350,6 +350,26 @@ positions (model space), `weights` keep (model's own; only pivots move, inverse 
 stored in the file so a later algorithm change never alters a saved rig). `char3d.js c3dBaseGltf` applies it for
 Character Studio 3D and the game (`build_kits.py` packs it). Deleting the file = the body exactly as modelled.
 
+**Rig base: Male / Female** (Daniel 2026-12-16: "use Lucia's rig as the female option, and keep the current as the
+male version"). Rig Studio's Joints section has a **Rig base** dropdown, saved as the rig file's `template`
+(`rigfit.js` `RF_TEMPLATES` / `rfTpl`):
+- **Male (game skeleton)** = `pb_humanoid_2` above. Every rig saved before has it (or no `template`): unchanged.
+- **Female (Lucia's rig)** = `lucia_female`: the same game bones plus Lucia's own 100 bones from her DAZ Genesis 8
+  Female rig (base `lucia_female`): upper-arm / forearm / thigh twist, pectorals, 10 toe bones per foot, ears, brows,
+  lids, cheeks, nose, lips, teeth, tongue (`RF_LUCIA_EXTRA`, Lucia's names as the game reads them, e.g. `pectoralL`).
+  Not taken: her ponytail (her hair) and the segments BETWEEN game bones (mid spine, mid neck, palm, tarsal), which
+  would re-parent game bones. Bones a body lacks are placed from Lucia's layout (`RF_LUCIA_J`, `rfTplFit`: each keeps
+  its spot relative to the segment it hangs from, turned / scaled onto the body's, so A-pose / T-pose bodies fit),
+  shown as grey anchors in a "Female rig base bones" group (move / turn / mirror like any joint). In the game they are
+  marked `rtOwn` (follow the game bone above them, `rtRole` finds it). Clips drive the game bones only, so every clip
+  plays the same as on the Male base (checked: Mannequin Female, auto weights, Male vs Female = same pose).
+- Weights **From Lucia** (Female only, `rfTransferWeights`): Lucia's own skin weights (her body mesh only, not hair /
+  clothes) copied onto the body: each point carried into her body through the joints (blended by its auto weights, so
+  no seams), the 4 nearest of her points whose main bone is next to its own, smoothed along the skin, 4 strongest.
+  Stored in the file like auto weights. Auto from joints / Keep model's still work on Female.
+- A body opens on its saved base; with no rig file, Lucia herself opens as Female (she has all its bones), every other
+  body as Male. Nothing changes for a body until Female is picked and saved (Daniel chose "pick it per body").
+
 ## 14. Face rig (Rig Studio 3D Face section, Daniel 2026-12-15)
 
 What game face rigs do (research, 2026-12-15):
