@@ -273,6 +273,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
         <select id="charSel" class="grow" aria-label="Character" disabled><option value="">Pick the characters folder first</option></select>
         <button id="charRescan" title="Scan the folder again for .glb files" aria-label="Rescan folder" disabled>↻</button>
       </div>
+      <div class="row"><label for="assetSel" title="Parts, hair, eyebrows, outfits and other .glb files that are not a whole character">Character assets</label><select id="assetSel" class="grow" aria-label="Character assets" disabled><option value="">—</option></select></div>
+      <div class="row"><label for="verSel" title="Earlier saves of a character (its _backups folder). Opening one shows it; Save makes it the current version again (the current file is backed up first).">Load previous versions</label><select id="verSel" class="grow" aria-label="Load previous versions" disabled><option value="">—</option></select></div>
       <div class="row">
         <button id="charDir">Characters folder…</button>
         <button id="charReconnect" hidden></button>
@@ -989,8 +991,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
     new THREE.GLTFLoader().parse(buf, "", function (gltf) {
       rtUseMap(gltf.scene);              /* a model's original rig (pb_bone_map): game names on its humanoid bones, own bones kept */
       var mesh = false; gltf.scene.traverse(function (o) { if (o.isSkinnedMesh) mesh = true; });
-      if (mesh && !gltf.animations.length && gltf.scene.userData && gltf.scene.userData.pb_rig) {
-        /* a base body on its original rig has no clips: show the shared body's clips on it (world-rotation retarget) */
+      if (mesh && !gltf.animations.length) {
+        /* a base body on its original rig, or a character asset (hair, part, outfit) has no clips: show the shared
+           body's clips on it (world-rotation retarget) */
         withBody(null, function (body) {
           var clips;
           try { clips = rtClips(body.animations, body.scene, gltf.scene); }
@@ -1012,7 +1015,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
                   pbExt: ext, pbKeys: (gltf.scene.userData && gltf.scene.userData.pb_keys) || {},
                   slim: {meta: meta, body: body.name}}, name, handle);
       });
-    }, function (err) { CH.loading = -1; status("Could not read " + name + ": " + (err && err.message || err), true); });
+    }, function (err) { CH.loading = -1; S.verNote = ""; status("Could not read " + name + ": " + (err && err.message || err), true); });
   }
   /* the shared body: picked once, its file handle remembered (IndexedDB) so later opens reuse it */
   var BODY = {buf: null, name: "", pending: null};
@@ -1189,7 +1192,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
     setClip(S.order.indexOf("idle") >= 0 ? "idle" : S.order[0], 0);
     buildCard();
     charSelSync(handle, name);
-    status("Opened " + name + (ext ? " (with saved edits)" : "") + (markerKeys ? " · dropped " + markerKeys + " hidden end-marker keys (fingertips / toe and head ends / weapon tips): Save to keep it clean" : ""));
+    var verNote = S.verNote || ""; S.verNote = "";
+    if (verNote) markDirty();                /* a previous version differs from the file on disk until it is saved */
+    status("Opened " + name + verNote + (ext ? " (with saved edits)" : "") + (markerKeys ? " · dropped " + markerKeys + " hidden end-marker keys (fingertips / toe and head ends / weapon tips): Save to keep it clean" : ""));
   }
   function initAnchors() {
     var A = S.data.anchors;
@@ -2995,8 +3000,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
   ghostToUi();
 
   /* ---------------------------------------------------------------- characters folder (Daniel 2026-11-22)
-     Pick the characters folder once: every .glb in it and its subfolders goes in the Character dropdown (above
-     Clip).  With the File System Access API the folder handle is kept in IndexedDB, and opened files keep a
+     Pick the characters folder once: every .glb in it and its subfolders is listed (Daniel 2026-12-16), split
+     three ways: Character = whole characters only, one entry each (fighters <name>/<name>.glb + the base bodies);
+     Character assets = every other .glb (parts, hair, eyebrows, outfits ...); Load previous versions = the
+     <name>/_backups/<name>.<date-time>.glb saves (opened with the character's own file as the Save target).  With the File System Access API the folder handle is kept in IndexedDB, and opened files keep a
      writable handle, so Save writes straight back into the picked .glb.  The browser asks again for access on a
      new visit: one click on Reconnect.  Without the API (preview page / other browsers) the folder is read through
      a folder input instead: read-only, Save downloads a copy. */
@@ -3027,6 +3034,41 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var p = rel.replace(/\.glb$/i, "").split("/");
     return p.length === 2 && p[0] === p[1] ? p[0] : p.join(" / ");      /* <name>/<name>.glb -> name */
   }
+  /* whole characters: a fighter folder's own <name>/<name>.glb, and the base bodies (Character Studio 3D's C3D_BASES
+     in js/char3d.js: bases/<x>_bases/*, the UBC Superhero bodies, the YW body); everything else is an asset */
+  function chKind(rel) {
+    var p = rel.split("/");
+    if (p[0].toLowerCase() === "bases") {
+      if (/^bases\/[^\/]+_bases\/[^\/]+\.glb$/i.test(rel) || /^bases\/quaternius_ubc\/Superhero_[^\/]+\.glb$/i.test(rel) || /^bases\/girush_yw\/[^\/]+\.glb$/i.test(rel)) return "base";
+      return "asset";
+    }
+    return p.length === 2 && p[1].replace(/\.glb$/i, "").toLowerCase() === p[0].toLowerCase() ? "fighter" : "asset";
+  }
+  /* previous versions: <dir>/_backups/<stem>.<YYYYMMDD-HHMMSS-mmm>.glb -> {dir, stem, when} */
+  function verInfo(c) {
+    var m = /^(.*?)\/?_backups\/(.+)\.(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)(?:-\d+)?\.glb$/i.exec(c.rel);
+    if (!m) return {dir: c.rel.replace(/\/?_backups\/.*$/, ""), stem: c.rel.split("/").pop().replace(/\.glb$/i, ""), when: c.rel.split("/").pop(), key: c.rel};
+    return {dir: m[1], stem: m[2], when: m[3] + "-" + m[4] + "-" + m[5] + " " + m[6] + ":" + m[7] + ":" + m[8], key: m[3] + m[4] + m[5] + m[6] + m[7] + m[8] + c.rel};
+  }
+  /* the open character's saves first (newest first), then every other character's, one group each */
+  function verFill() {
+    var vs = $("verSel"), vers = CH.vers || [], open = (CH.openRel || "").replace(/\/[^\/]*$/, ""), groups = {}, names = [];
+    vers.forEach(function (c, i) {
+      var v = verInfo(c), g = v.dir + "/" + v.stem;
+      if (!groups[g]) { groups[g] = []; names.push(g); }
+      groups[g].push({i: i, v: v});
+    });
+    names.sort(function (a, b) { var x = a.replace(/\/[^\/]*$/, "") === open ? 0 : 1, y = b.replace(/\/[^\/]*$/, "") === open ? 0 : 1; return x - y || (a.toLowerCase() < b.toLowerCase() ? -1 : 1); });
+    var mine = names.filter(function (g) { return g.replace(/\/[^\/]*$/, "") === open; }).reduce(function (n, g) { return n + groups[g].length; }, 0);
+    vs.innerHTML = '<option value="">' + (!vers.length ? "No previous versions" : open && mine ? "— " + mine + " earlier save" + (mine === 1 ? "" : "s") + " —" : "— choose a previous version (" + vers.length + ") —") + "</option>" +
+      names.map(function (g) {
+        var l = g.split("/"), lab = l[0] && l[0] === l[l.length - 1] ? l[0] : l.join(" / ");
+        return '<optgroup label="' + esc(lab) + '">' + groups[g].sort(function (a, b) { return a.v.key < b.v.key ? 1 : -1; }).map(function (e) {
+          return '<option value="' + e.i + '" title="' + esc(vers[e.i].rel) + '">' + esc(lab + " · " + e.v.when) + "</option>";
+        }).join("") + "</optgroup>";
+      }).join("");
+    vs.disabled = !vers.length;
+  }
   async function chScanHandles(dir, path, out, depth) {
     for await (var h of dir.values()) {
       if (h.name.charAt(0) === "." || CH_SKIP[h.name]) continue;
@@ -3046,13 +3088,29 @@ details.adv[open] > summary { margin-bottom: 6px; }
     list = list.filter(function (c) { return CH.weapons.indexOf(c) < 0; });
     wpMeshList(); if (S.root) wpApply();
     packList(packs);
-    list.sort(function (a, b) { var x = chLabel(a.rel).toLowerCase(), y = chLabel(b.rel).toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; });
-    CH.list = list;
-    var sel = $("charSel");
-    sel.innerHTML = '<option value="">' + (list.length ? "— choose a character (" + list.length + ") —" : "No .glb files found") + "</option>" +
-      list.map(function (c, i) { return '<option value="' + i + '" title="' + esc(c.rel) + '">' + esc(chLabel(c.rel)) + "</option>"; }).join("");
-    sel.disabled = !list.length; $("charRescan").disabled = !CH.dir;
-    $("charDirOut").textContent = folderName + ": " + list.length + " character" + (list.length === 1 ? "" : "s") + (CH.dir ? "" : " (read-only: Save downloads a copy)");
+    // earlier saves (<name>/_backups/<name>.<date-time>.glb) only go in "Load previous versions"
+    CH.vers = list.filter(function (c) { return /(^|\/)_backups\//.test(c.rel); });
+    list = list.filter(function (c) { return CH.vers.indexOf(c) < 0; });
+    list.forEach(function (c) { c.kind = chKind(c.rel); });
+    function byLabel(a, b) { var x = chLabel(a.rel).toLowerCase(), y = chLabel(b.rel).toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; }
+    var chars = list.filter(function (c) { return c.kind === "fighter"; }).sort(byLabel).concat(list.filter(function (c) { return c.kind === "base"; }).sort(byLabel)), assets = list.filter(function (c) { return c.kind === "asset"; }).sort(byLabel);
+    CH.list = chars.concat(assets);
+    function opts(from, to) {
+      var h = "", grp = null;
+      for (var i = from; i < to; i++) {
+        var c = CH.list[i], g = c.kind === "fighter" ? "Fighters" : c.kind === "base" ? "Base bodies" : c.rel.replace(/^bases\//, "").replace(/\/[^\/]+$/, "").split("/").join(" / ");
+        if (g !== grp) { h += (grp !== null ? "</optgroup>" : "") + '<optgroup label="' + esc(g) + '">'; grp = g; }
+        h += '<option value="' + i + '" title="' + esc(c.rel) + '">' + esc(c.kind !== "fighter" ? c.rel.replace(/\.glb$/i, "").split("/").pop() : chLabel(c.rel)) + "</option>";
+      }
+      return h + (grp !== null ? "</optgroup>" : "");
+    }
+    var sel = $("charSel"), as = $("assetSel");
+    sel.innerHTML = '<option value="">' + (chars.length ? "— choose a character (" + chars.length + ") —" : "No characters found") + "</option>" + opts(0, chars.length);
+    as.innerHTML = '<option value="">' + (assets.length ? "— choose an asset (" + assets.length + ") —" : "No assets") + "</option>" + opts(chars.length, CH.list.length);
+    sel.disabled = !chars.length; as.disabled = !assets.length; $("charRescan").disabled = !CH.dir;
+    $("charDirOut").textContent = folderName + ": " + chars.length + " character" + (chars.length === 1 ? "" : "s") + ", " + assets.length + " asset" + (assets.length === 1 ? "" : "s") +
+      ", " + CH.vers.length + " previous version" + (CH.vers.length === 1 ? "" : "s") + (CH.dir ? "" : " (read-only: Save downloads a copy)");
+    verFill();
     if (S.root) charSelSync(S.fileHandle, S.fileName);
   }
   async function chScan(autoOpen) {
@@ -3071,19 +3129,24 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
   function chOpen(i) {
     var c = CH.list[i]; if (!c) return;
-    CH.loading = i; S.pendingRel = c.rel;
+    CH.loading = i; S.pendingRel = c.rel; S.verNote = "";
     var got = c.handle ? c.handle.getFile() : Promise.resolve(c.file);
     got.then(function (f) { return f.arrayBuffer().then(function (b) { loadArrayBuffer(b, f.name, c.handle || null); }); })
       .catch(function (e) { CH.loading = -1; status("Could not open " + c.rel + ": " + e.message, true); charSelSync(S.fileHandle, S.fileName); });
   }
   /* the dropdown shows what is open: the entry just picked, else the entry that is the same file, else nothing */
   function charSelSync(handle, name) {
-    var sel = $("charSel"); if (!CH.list.length) return;
-    if (CH.loading >= 0) { sel.value = String(CH.loading); chLast(CH.list[CH.loading].rel); CH.loading = -1; return; }
-    sel.value = "";
+    $("verSel").value = "";
+    if (!CH.list.length) return;
+    function show(i) {
+      var c = CH.list[i]; $("charSel").value = c.kind === "asset" ? "" : String(i); $("assetSel").value = c.kind === "asset" ? String(i) : "";
+      chLast(c.rel); CH.openRel = c.rel; verFill();
+    }
+    if (CH.loading >= 0) { show(CH.loading); CH.loading = -1; return; }
+    $("charSel").value = ""; $("assetSel").value = ""; CH.openRel = ""; verFill();
     if (!handle || !handle.isSameEntry) return;
     CH.list.forEach(function (c, i) {
-      if (c.handle && c.handle.name === name) c.handle.isSameEntry(handle).then(function (same) { if (same) { sel.value = String(i); chLast(c.rel); } }).catch(function () {});
+      if (c.handle && c.handle.name === name) c.handle.isSameEntry(handle).then(function (same) { if (same) show(i); }).catch(function () {});
     });
   }
   function chUseDir(h) {
@@ -3114,10 +3177,24 @@ details.adv[open] > summary { margin-bottom: 6px; }
       if (p === "granted") chScan(true); else $("charDirOut").textContent = "Access to " + CH.dir.name + " was not given.";
     }).catch(function (e) { $("charDirOut").textContent = "Could not reconnect: " + e.message; });
   };
-  $("charSel").onchange = function () {
+  $("charSel").onchange = $("assetSel").onchange = function () {
     var v = this.value; if (v === "") return;
     if (S.dirty && !window.confirm("Discard unsaved changes?")) { charSelSync(S.fileHandle, S.fileName); return; }
     chOpen(+v);
+  };
+  /* a previous version opens in place of its character: the character's own file stays the Save target, so Save
+     makes this version the current one again (the current file goes to _backups first, as on every Save) */
+  $("verSel").onchange = function () {
+    var v = this.value, b = (CH.vers || [])[+v]; if (v === "" || !b) return;
+    if (S.dirty && !window.confirm("Discard unsaved changes?")) { this.value = ""; return; }
+    var info = verInfo(b), mainRel = (info.dir ? info.dir + "/" : "") + info.stem + ".glb", main = -1;
+    CH.list.forEach(function (c, j) { if (c.rel === mainRel) main = j; });
+    var m = CH.list[main], fname = info.stem + ".glb";
+    CH.loading = main; S.pendingRel = m ? m.rel : null;
+    S.verNote = " · previous version from " + info.when + (m ? ": Save to make it the current version (the current one is backed up first)" : " (its character file is missing: Save downloads a copy)");
+    var got = b.handle ? b.handle.getFile() : Promise.resolve(b.file);
+    got.then(function (f) { return f.arrayBuffer().then(function (buf) { loadArrayBuffer(buf, fname, m ? m.handle || null : null); }); })
+      .catch(function (e) { CH.loading = -1; S.verNote = ""; status("Could not open " + b.rel + ": " + e.message, true); charSelSync(S.fileHandle, S.fileName); });
   };
   /* a remembered folder: straight back in if the browser still allows it, else a Reconnect button */
   if (window.showDirectoryPicker && window.indexedDB && !inFrame()) {
