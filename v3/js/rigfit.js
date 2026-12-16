@@ -493,6 +493,198 @@ function rfAutoPlace(meshes) {
       if (fp !== null) { J[side + 'Toe_End'] = at(y0 + .01 * H, J[side + 'Foot'].x, fz); J[side + 'ToeBase'] = J[side + 'Foot'].clone().lerp(J[side + 'Toe_End'], .62); J[side + 'ToeBase'].y = y0 + .018 * H; } } });
   J.HeadTop_End = at(y1, cx, J.Head.z);
   return {J, H, crotch, armpit, neck: neck.y}; }
+/* ---- Hands (Daniel 2026-12-16: "improve the rig placement, specifically for the hand and fingers").
+   The hand is read from the mesh itself, the way auto-riggers find fingers. The skin past the wrist is welded into
+   one surface and every vertex gets its walking distance over that skin from the wrist (geodesic: a finger is never
+   mixed up with the one beside it, or the hand with a thigh it hangs beside). The merge tree of that distance (skin
+   added from the farthest in, little bumps folded into the branch they sit on) gives one branch per free finger: its
+   tip and the web where it joins the palm. A finger's centre line = the middle of its skin rings of equal walking
+   distance (inside the finger, bent fingers too).
+   Fingers sculpted together (the mannequins, fists, low-poly mitts) give fewer branches: those fingers are TRACED
+   instead. The hand's middle line is followed from the wrist (each step re-centred in the hand's thickness, so it
+   follows a curl), the knuckle row is found at the palm length of a real hand, the hand's width there is split into
+   four fingers and each finger is followed out the same way to the skin at its tip (re-centred side to side as soon
+   as it stands free).
+   The joints sit on the centre lines at the bone lengths of a real hand, fitted to the artist rigs of the bases
+   (VRoid, Lucia, Freya, Superhero, YW, QueChan: about 0.5-1 cm from them): the knuckle (MCP) back inside the palm
+   from the web, then the middle and end joints (PIP, DIP) and the tip; the thumb's base (CMC) between the wrist and
+   the thumb's own knuckle. The thumb = the branch whose web is nearest the wrist; the index = the finger beside it.
+   J needs <side>ForeArm and <side>Hand. Returns {name: Vector3} for <side>HandThumb1..4, Index1..4 ... Pinky1..4
+   (+ .how = 'branches' / 'traced'), or null when the mesh shows no hand there (then rfGuessMissing's guess). */
+const RF_HAND_K = {web: .2, pip: .4, dip: .66, tipIn: .55, cmc: .32, tmcp: .16, tip3: .46,   // fitted to the artist rigs (rfHandFit)
+  palm: .49, off: [-.015, 0, -.01, -.045], tlen: .6};   // traced: wrist -> middle knuckle / hand length, knuckle row offsets (index .. pinky), thumb length / middle's
+function rfEig3(C) {   // symmetric 3x3 (array of 9) -> eigenvectors as columns sorted by eigenvalue (ascending), Jacobi
+  const a = C.slice(), V = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  for (let it = 0; it < 30; it++) { let p = 0, q = 1; if (Math.abs(a[2]) > Math.abs(a[p * 3 + q])) { p = 0; q = 2; } if (Math.abs(a[5]) > Math.abs(a[p * 3 + q])) { p = 1; q = 2; }
+    const apq = a[p * 3 + q]; if (Math.abs(apq) < 1e-14) break; const th = (a[q * 3 + q] - a[p * 3 + p]) / (2 * apq), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+    for (let k = 0; k < 3; k++) { const akp = a[k * 3 + p], akq = a[k * 3 + q]; a[k * 3 + p] = c * akp - s * akq; a[k * 3 + q] = s * akp + c * akq; }
+    for (let k = 0; k < 3; k++) { const apk = a[p * 3 + k], aqk = a[q * 3 + k]; a[p * 3 + k] = c * apk - s * aqk; a[q * 3 + k] = s * apk + c * aqk; }
+    for (let k = 0; k < 3; k++) { const vkp = V[k * 3 + p], vkq = V[k * 3 + q]; V[k * 3 + p] = c * vkp - s * vkq; V[k * 3 + q] = s * vkp + c * vkq; } }
+  return [0, 1, 2].map(i => ({l: a[i * 4], v: new THREE.Vector3(V[i], V[3 + i], V[6 + i])})).sort((x, y) => x.l - y.l); }
+/* a finger tip for an own rig that stops at the last joint: its last bone (a -> b) carried on to the skin, kept inside */
+function rfOwnTip(a, b, meshes, H) { const d = b.clone().sub(a), L = d.length(); if (L < 1e-5) return null; d.divideScalar(L);
+  meshes = meshes.filter(m => !/blade|sword|weapon|katana|shield|staff|spear|gun/i.test(m.name) && m.geometry.attributes.position.count >= 120);
+  const sp = rfSpans(new THREE.Ray(b.clone().addScaledVector(d, -50), d), meshes).find(([x, y]) => x <= 50 + 1e-4 && y >= 50 - 1e-4);
+  const e = sp ? sp[1] - 50 : L * .9; return b.clone().addScaledVector(d, Math.max(.003 * H, Math.min(e * .78, L * 1.4))); }
+/* the wrist where the arm is narrowest between the forearm and the knuckles (Auto place's wrist is a share of the arm
+   length): girth = thickness x width of the skin across the arm, centred there. J needs <side>ForeArm, <side>Hand and
+   the knuckle <side>HandMiddle1 (rfHandFit). Returns a Vector3 or null */
+function rfWristFit(meshes, J, side, H) { const F = J[side + 'ForeArm'], M = J[side + 'HandMiddle1'], W0 = J[side + 'Hand']; if (!F || !M || !W0) return null;
+  meshes = meshes.filter(m => !/blade|sword|weapon|katana|shield|staff|spear|gun/i.test(m.name) && m.geometry.attributes.position.count >= 120);
+  const d = M.clone().sub(F), L = d.length(); d.normalize(); const up = Math.abs(d.y) < .9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1), a = new THREE.Vector3().crossVectors(d, up).normalize(), b = new THREE.Vector3().crossVectors(d, a);
+  const spanW = (p, dir) => { const o = p.clone().addScaledVector(dir, -50), sp = rfSpans(new THREE.Ray(o, dir), meshes).filter(([x, y]) => x <= 50 + .03 * H && y >= 50 - .03 * H); let best = null; sp.forEach(q => { const dd = Math.max(0, q[0] - 50, 50 - q[1]); if (!best || dd < best[2]) best = [q[0] - 50, q[1] - 50, dd]; }); return best; };
+  let best = null; for (let t = .6; t <= .9; t += .015) { const p = F.clone().addScaledVector(d, t * L), s1 = spanW(p, a); if (!s1) continue; p.addScaledVector(a, (s1[0] + s1[1]) / 2); const s2 = spanW(p, b); if (!s2) continue;
+    p.addScaledVector(b, (s2[0] + s2[1]) / 2); const gth = (s1[1] - s1[0]) * (s2[1] - s2[0]); if (!best || gth < best[0] * .97) best = [gth, p]; }
+  return best ? best[1] : null; }
+/* every finger joint inside the skin (3 rays across it, 2 of them inside); one that isn't is moved back along its
+   bone toward the joint before it (the wrist for a base joint) to the nearest spot that is, else centred there */
+function rfInside(q, meshes) { let c = 0; [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach(d => { const dir = new THREE.Vector3(...d), o = q.clone().addScaledVector(dir, -50);
+  if (rfSpans(new THREE.Ray(o, dir), meshes).some(([a, b]) => a <= 50 && b >= 50)) c++; }); return c >= 2; }
+function rfHandInside(out, meshes, side, Wr, H) {
+  ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'].forEach(f => { for (let i = 1; i <= 4; i++) { const n = side + 'Hand' + f + i, q = out[n]; if (!q || rfInside(q, meshes)) continue;
+    const prev = i > 1 ? out[side + 'Hand' + f + (i - 1)] : Wr; let done = false;
+    for (let t = .1; t <= 1.001 && !done; t += .1) { const c = q.clone().lerp(prev, t); if (rfInside(c, meshes)) { q.copy(c.lerp(prev, .1)); done = true; } }
+    if (!done) { const d = q.clone().sub(prev).normalize(), up = Math.abs(d.y) < .9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), a = new THREE.Vector3().crossVectors(d, up).normalize(), b = new THREE.Vector3().crossVectors(d, a);
+      rfCentreAlong(q, a, meshes, .01 * H); rfCentreAlong(q, b, meshes, .01 * H); } } });
+  return out; }
+function rfHandFit(meshes, J, side, H, dbg) {
+  const Wr = J[side + 'Hand'], Fa = J[side + 'ForeArm']; if (!Wr || !Fa) return null;
+  meshes = meshes.filter(m => !/blade|sword|weapon|katana|shield|staff|spear|gun/i.test(m.name) && m.geometry.attributes.position.count >= 120);   // the body, not a weapon in the hand
+  const ax = Wr.clone().sub(Fa).normalize(), Rr = .17 * H, R2 = Rr * Rr, back = -.03 * H, q = 2e-4 * H, K = RF_HAND_K;
+  // welded vertices of the hand region (any mesh) with their skin area, and the region's triangles (for rays)
+  const key = new Map(), X = [], Y = [], Z = [], A = [], adj = [], tri = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], d = new THREE.Vector3();
+  const vid = p => { d.subVectors(p, Wr); if (d.lengthSq() > R2 || d.dot(ax) < back) return -1;
+    const k = Math.round(p.x / q) + ',' + Math.round(p.y / q) + ',' + Math.round(p.z / q); let i = key.get(k);
+    if (i === undefined) { i = X.length; key.set(k, i); X.push(p.x); Y.push(p.y); Z.push(p.z); A.push(0); adj.push(new Map()); } return i; };
+  meshes.forEach(m => { const g = m.geometry, P = g.attributes.position, I = g.index ? g.index.array : null, nt = I ? I.length / 3 : P.count / 3, M = m.matrixWorld, ids = [0, 0, 0];
+    for (let t = 0; t < nt; t++) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I ? I[t * 3 + k] : t * 3 + k).applyMatrix4(M);
+      if (v[0].distanceToSquared(Wr) > R2 * 1.5 && v[1].distanceToSquared(Wr) > R2 * 1.5 && v[2].distanceToSquared(Wr) > R2 * 1.5) continue;
+      let ok = 0, any = -1; for (let k = 0; k < 3; k++) { ids[k] = vid(v[k]); if (ids[k] >= 0) { ok++; any = ids[k]; } }
+      if (any >= 0) tri.push(any, v[0].x, v[0].y, v[0].z, v[1].x, v[1].y, v[1].z, v[2].x, v[2].y, v[2].z); if (ok < 2) continue;
+      const ar = new THREE.Vector3().subVectors(v[1], v[0]).cross(new THREE.Vector3().subVectors(v[2], v[0])).length() / 6;
+      for (let k = 0; k < 3; k++) { const a = ids[k], b = ids[(k + 1) % 3]; if (a >= 0) A[a] += ar; if (a < 0 || b < 0 || a === b) continue;
+        const L = v[k].distanceTo(v[(k + 1) % 3]); adj[a].set(b, L); adj[b].set(a, L); } } });
+  const n = X.length; if (n < 40) return null;
+  const pt = i => new THREE.Vector3(X[i], Y[i], Z[i]), sOf = i => (X[i] - Wr.x) * ax.x + (Y[i] - Wr.y) * ax.y + (Z[i] - Wr.z) * ax.z;
+  const span = (p, dir, reach) => { rc.set(p.clone().addScaledVector(dir, -Rr * 2), dir); rc.far = Rr * 4;
+    const hs = rc.intersectObject(proxy, false).map(h => h.distance - Rr * 2).sort((a, b) => a - b), dd = []; hs.forEach(x => { if (!dd.length || x - dd[dd.length - 1] > 1e-5) dd.push(x); });
+    let best = null, bd = Infinity; for (let i = 0; i + 1 < dd.length; i += 2) { const a = dd[i], b = dd[i + 1], o = a > 0 ? a : b < 0 ? -b : 0; if (o < bd) { bd = o; best = [a, b]; } }
+    return best && bd <= (reach || 0) ? best : null; };
+  // pieces of the region; the hand = the pieces whose wrist ring is centred on the wrist joint (not a thigh beside it)
+  const comp = new Int32Array(n).fill(-1); let nc = 0; for (let i = 0; i < n; i++) { if (comp[i] >= 0) continue; const st = [i]; comp[i] = nc;
+    while (st.length) { const a = st.pop(); adj[a].forEach((L, b) => { if (comp[b] < 0) { comp[b] = nc; st.push(b); } }); } nc++; }
+  const sc = Array.from({length: nc}, () => ({x: 0, y: 0, z: 0, c: 0, lo: Infinity, hi: -Infinity, n: 0}));
+  for (let i = 0; i < n; i++) { const c = sc[comp[i]], s = sOf(i); c.n++; c.lo = Math.min(c.lo, s); c.hi = Math.max(c.hi, s); if (Math.abs(s) < .012 * H) { c.x += X[i]; c.y += Y[i]; c.z += Z[i]; c.c++; } }
+  let best = -1, bd = Infinity; sc.forEach((c, k) => { if (c.c < 4) return; const dd = Math.hypot(c.x / c.c - Wr.x, c.y / c.c - Wr.y, c.z / c.c - Wr.z); c.d = dd; if (dd < bd) { bd = dd; best = k; } });
+  if (best < 0 || bd > .04 * H) return null;
+  const keep = new Uint8Array(nc); sc.forEach((c, k) => { if (k === best || c.c >= 4 && c.d < bd + .015 * H && c.hi > .03 * H && c.hi < .14 * H) keep[k] = 1; });   // not a sword in the hand
+  for (let pass = 0, more = true; more && pass < 6; pass++) { more = false; const kept = []; for (let i = 0; i < n; i++) if (keep[comp[i]]) kept.push(i);   // separate finger pieces (low-poly / segmented hands): join each island lying on the hand, piece after piece
+    sc.forEach((c, k) => { if (keep[k] || c.n < 4 || c.lo < -.005 * H || c.hi - c.lo > .1 * H) return; let bi = -1, bj = -1, bb = (.008 * H) ** 2;
+      const cut = c.lo + (c.hi - c.lo) * .3;   // from its near end, onto skin nearer the wrist (a segment joins the one before it, not the finger beside it)
+      for (let i = 0; i < n; i++) { if (comp[i] !== k || sOf(i) > cut) continue; for (const j of kept) { if (sOf(j) > cut) continue; const dd = (X[i] - X[j]) ** 2 + (Y[i] - Y[j]) ** 2 + (Z[i] - Z[j]) ** 2; if (dd < bb) { bb = dd; bi = i; bj = j; } } }
+      if (bi >= 0) { const L = Math.sqrt(bb); adj[bi].set(bj, L); adj[bj].set(bi, L); keep[k] = 2; more = true; } }); }
+  // rays against the hand's own skin only (fast, and a thigh it rests on never pairs up with it): the span of skin holding p along dir, as offsets from p
+  const tp = []; for (let i = 0; i < tri.length; i += 10) if (keep[comp[tri[i]]]) for (let k = 1; k < 10; k++) tp.push(tri[i + k]);
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3));
+  const proxy = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({side: THREE.DoubleSide})), rc = new THREE.Raycaster();
+  // walking distance from the wrist ring
+  const g = new Float64Array(n).fill(Infinity), heap = [], push = (i, dd) => { heap.push([dd, i]); let c = heap.length - 1; while (c) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  for (let i = 0; i < n; i++) if (keep[comp[i]] && sOf(i) <= 0) { g[i] = 0; push(i, 0); }
+  while (heap.length) { const [dd, a] = pop(); if (dd > g[a]) continue; adj[a].forEach((L, b) => { if (keep[comp[b]] && dd + L < g[b]) { g[b] = dd + L; push(b, dd + L); } }); }
+  const order = []; for (let i = 0; i < n; i++) if (g[i] < Infinity && sOf(i) > 0) order.push(i); if (order.length < 30) return null;
+  order.sort((a, b) => g[b] - g[a]);
+  // merge tree, farthest first; a branch that meets a taller one dies there (its persistence = its peak - that distance)
+  const par = new Int32Array(n).fill(-1), peak = new Int32Array(n), find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; }, dead = [];
+  order.forEach(i => { par[i] = i; peak[i] = i; adj[i].forEach((L, b) => { if (par[b] < 0) return; const ra = find(i), rb = find(b); if (ra === rb) return;
+    const [hi, lo] = g[peak[ra]] >= g[peak[rb]] ? [ra, rb] : [rb, ra]; dead.push({tip: peak[lo], per: g[peak[lo]] - g[i]}); par[lo] = hi; }); });
+  const top = peak[find(order[0])], gmax = g[top];
+  const tips = [top].concat(dead.filter(e => e.per > .016 * H && g[e.tip] > .25 * gmax).sort((a, b) => b.per - a.per).map(e => e.tip))
+    .filter((t, k, arr) => arr.findIndex(u => pt(u).distanceTo(pt(t)) < .01 * H) === k).slice(0, 5);
+  // pass 2: each vertex's branch (bumps folded into the branch they meet; where two branches meet = palm)
+  const fid = new Int8Array(n).fill(-1), tipOf = new Map(), lab = new Int8Array(n), pend = new Map(), baseG = tips.map(() => -1); tips.forEach((t, k) => tipOf.set(t, k)); par.fill(-1);
+  order.forEach(i => { par[i] = i; lab[i] = tipOf.has(i) ? tipOf.get(i) : -1; pend.set(i, lab[i] < 0 ? [i] : []); if (lab[i] >= 0) fid[i] = lab[i];
+    adj[i].forEach((L, b) => { if (par[b] < 0) return; const ra = find(i), rb = find(b); if (ra === rb) return; const la = lab[ra], lb = lab[rb], to = la === -1 ? rb : ra, from = to === ra ? rb : ra;
+      par[from] = to; const P1 = pend.get(from), P0 = pend.get(to); pend.delete(from);
+      if (la >= 0 && lb >= 0) { [la, lb].forEach(f => { if (f < tips.length && baseG[f] < 0) baseG[f] = g[i]; }); lab[to] = 99; }
+      else { const L2 = lab[to] >= 0 ? lab[to] : lab[from]; lab[to] = L2; if (L2 >= 0) { P1.concat(P0).forEach(u => { if (fid[u] < 0) fid[u] = L2; }); pend.set(to, []); } else P0.push(...P1); } });
+    const r = find(i); if (lab[r] >= 0 && fid[i] < 0) fid[i] = lab[r]; });
+  // each branch's centre line: area-weighted middle of its rings of equal walking distance
+  const F = tips.map((t, k) => { const b0 = baseG[k] < 0 ? 0 : baseG[k], gt = g[t], NB = 10, ring = Array.from({length: NB}, () => [0, 0, 0, 0]);
+    for (let i = 0; i < n; i++) { if (fid[i] !== k || g[i] < b0) continue; const u = Math.min(NB - 1, Math.floor((g[i] - b0) / (gt - b0 + 1e-9) * NB)), w = A[i] + 1e-12, R0 = ring[u]; R0[0] += X[i] * w; R0[1] += Y[i] * w; R0[2] += Z[i] * w; R0[3] += w; }
+    return {tip: pt(t), base: b0, line: ring.filter(r => r[3] > 0).map(r => new THREE.Vector3(r[0] / r[3], r[1] / r[3], r[2] / r[3])), len: gt - b0}; });
+  if (dbg) Object.assign(dbg, {n, tips: F.map(f => [f.tip.toArray(), f.base / H, f.len / H])});
+  const poly = (L, t) => { let tot = 0; const seg = []; for (let i = 1; i < L.length; i++) { seg.push(L[i].distanceTo(L[i - 1])); tot += seg[i - 1]; }
+    let dd = t * tot; for (let i = 1; i < L.length; i++) { if (dd <= seg[i - 1] || i === L.length - 1) return L[i - 1].clone().lerp(L[i], Math.min(1, dd / Math.max(1e-9, seg[i - 1]))); dd -= seg[i - 1]; } return L[L.length - 1].clone(); };
+  const plen = L => L.reduce((s, p, i) => i ? s + p.distanceTo(L[i - 1]) : 0, 0), out = {};
+  const branchJoints = (f, nm) => { const L = f.line.slice(), tipP = L[L.length - 1].clone().lerp(f.tip, K.tipIn); L.push(tipP);
+    const dir = L[Math.min(L.length - 1, 3)].clone().sub(L[0]).normalize(), vis = plen(L), H_ = side + 'Hand' + nm;
+    if (nm === 'Thumb') { const mcp = L[0].clone().addScaledVector(dir, -K.tmcp * vis); L.unshift(mcp);
+      out[H_ + 2] = mcp; out[H_ + 3] = poly(L, K.tip3); out[H_ + 4] = tipP; out[H_ + 1] = Wr.clone().lerp(mcp, K.cmc); return; }
+    const mcp = L[0].clone().addScaledVector(dir, -K.web * vis); L.unshift(mcp);
+    out[H_ + 1] = mcp; out[H_ + 2] = poly(L, K.pip); out[H_ + 3] = poly(L, K.dip); out[H_ + 4] = tipP; };
+  const good = F.filter(f => f.line.length >= 4 && f.len < .09 * H);
+  if (good.length >= 5) {   // five free fingers
+    const th = good.reduce((a, f) => f.base < a.base ? f : a, good[0]), rest = good.filter(f => f !== th), w0 = th.line[0];
+    rest.sort((a, b) => a.line[0].distanceTo(w0) - b.line[0].distanceTo(w0)); const ix = rest[0];
+    rest.sort((a, b) => a.line[0].distanceTo(ix.line[0]) - b.line[0].distanceTo(ix.line[0]));
+    branchJoints(th, 'Thumb'); ['Index', 'Middle', 'Ring', 'Pinky'].forEach((nm, k) => branchJoints(rest[k], nm));
+    // fingers must keep their order across the hand at every joint (pieces joined across fingers can cross them): else traced
+    const P = i => ['Index', 'Middle', 'Ring', 'Pinky'].map(f => out[side + 'Hand' + f + i]), lat = P(1)[3].clone().sub(P(1)[0]).normalize();
+    if ([1, 2, 3, 4].every(i => { const u = P(i).map(p => p.dot(lat)); return u[0] < u[1] && u[1] < u[2] && u[2] < u[3]; })) { out.how = 'branches'; return rfHandInside(out, meshes, side, Wr, H); }
+    for (const k in out) delete out[k]; }
+  // ---- traced: fingers sculpted together. Hand frame: palm normal = the flattest direction of the palm's skin
+  const pal = order.filter(i => g[i] < .55 * gmax && g[i] > .12 * gmax), cm = new THREE.Vector3(); let wsum = 0;
+  if (pal.length < 12) return null; pal.forEach(i => { cm.x += X[i] * A[i]; cm.y += Y[i] * A[i]; cm.z += Z[i] * A[i]; wsum += A[i]; }); cm.divideScalar(wsum || 1);
+  const C = [0, 0, 0, 0, 0, 0, 0, 0, 0]; pal.forEach(i => { const e = [X[i] - cm.x, Y[i] - cm.y, Z[i] - cm.z]; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C[r * 3 + c] += e[r] * e[c] * A[i]; });
+  const nrm = rfEig3(C)[0].v, perp = (u, dd) => u.clone().sub(dd.clone().multiplyScalar(u.dot(dd))).normalize();
+  // follow a line through the skin from p along dir: each step re-centred in the thickness (n) and, once the piece
+  // around it is narrower than free (one finger), side to side too. Returns the points + the skin at its end
+  const trace = (p0, d0, step, free) => { const L = [p0.clone()]; let p = p0.clone(), dd = d0.clone();
+    for (let k = 0; k < 200; k++) { const nn = perp(nrm, dd), ww = new THREE.Vector3().crossVectors(nn, dd).normalize(); let q1, s1 = null;
+      for (const h of [step, step * .5, step * .25]) { q1 = p.clone().addScaledVector(dd, h); s1 = span(q1, nn, h * .6);   // a sharp curl: shorter steps
+        if (!s1 && free) { const s0 = span(q1, ww, free * .5); if (s0 && s0[1] - s0[0] < free) { q1.addScaledVector(ww, (s0[0] + s0[1]) / 2); s1 = span(q1, nn, h * .6); } }   // in the slit between two fingers: into the nearer one
+        if (s1) break; }
+      if (!s1) break;
+      q1.addScaledVector(nn, (s1[0] + s1[1]) / 2);
+      if (free) { const s2 = span(q1, ww, step * .25); if (s2 && s2[1] - s2[0] < free) q1.addScaledVector(ww, (s2[0] + s2[1]) / 2); }   // standing free: its middle side to side
+      const nd = q1.clone().sub(p); if (nd.length() < 1e-6) break; dd.lerp(nd.normalize(), .7).normalize(); p = q1; L.push(p.clone()); }
+    const s = span(p, dd, 0); return {L, end: p.clone().addScaledVector(dd, s ? s[1] : 0), dir: dd}; };
+  const st = .006 * H, mid = trace(Wr, perp(cm.clone().sub(Wr), nrm), st, 0), Lh = plen(mid.L) + mid.end.distanceTo(mid.L[mid.L.length - 1]);
+  if (mid.L.length < 6 || Lh < .05 * H) return null;
+  const K0 = poly(mid.L.concat([mid.end]), K.palm), dK = poly(mid.L.concat([mid.end]), K.palm + .05).sub(K0).normalize(), nK = perp(nrm, dK), wK = new THREE.Vector3().crossVectors(nK, dK).normalize();
+  // the hand's width at the knuckle row (rays through the palm, side to side), thumb side = the free branch nearest the wrist, else the front (+Z)
+  const prof = []; for (let u = -.4 * Lh; u <= .4 * Lh; u += Lh / 100) { const p = K0.clone().addScaledVector(wK, u), s = span(p, nK, .004 * H); prof.push([u, s ? s[1] - s[0] : 0]); }
+  const mx = Math.max(...prof.map(r => r[1])); let i0 = prof.findIndex(r => Math.abs(r[0]) < Lh / 150 + 1e-9); if (i0 < 0) i0 = prof.length >> 1;
+  const on = i => prof[i] && prof[i][1] > .25 * mx, gap = 5;   // slits between fingers bridged
+  let ia = i0, ib = i0; for (let i = i0; i >= 0 && i0 - i < 200; i--) { if (on(i)) ia = i; else if (ia - i > gap) break; } for (let i = i0; i < prof.length; i++) { if (on(i)) ib = i; else if (i - ib > gap) break; }
+  const u0 = prof[ia][0], u1 = prof[ib][0], width = u1 - u0;
+  if (width < .02 * H) return null;
+  const thumbB = F.filter(f => f.line.length >= 4 && f.len < .09 * H && f.base < .5 * Lh).map(f => ({f, u: f.tip.clone().sub(K0).dot(wK), a: f.tip.clone().sub(K0).dot(dK)}))
+    .filter(t => t.u < u0 + .1 * width || t.u > u1 - .1 * width).sort((a, b) => a.f.base - b.f.base)[0];
+  const sg = thumbB ? Math.sign(thumbB.u - (u0 + u1) / 2) || 1 : Math.sign(wK.z) || 1, edge = sg > 0 ? u1 : u0;
+  if (dbg) Object.assign(dbg, {Lh: Lh / H, width: width / H, thumb: !!thumbB});
+  // each finger = the skin past the knuckle row in its share of the hand's width (shares fan out from behind the
+  // wrist, like fingers do); its centre line = the middle of its rings of equal walking distance (a curl too)
+  const kn = [0, 1, 2, 3].map(k => { const u = edge - sg * (k + .5) * width / 4, p = K0.clone().addScaledVector(wK, u).addScaledVector(dK, K.off[k] * Lh), s = span(p, nK, .01 * H); if (s) p.addScaledVector(nK, (s[0] + s[1]) / 2); return {u, p}; });
+  const O = K0.clone().addScaledVector(dK, -2.5 * K0.distanceTo(Wr)), ang = (x, y, z) => { const e = new THREE.Vector3(x - O.x, y - O.y, z - O.z); return Math.atan2(e.dot(wK) * -sg, e.dot(dK)); };
+  const ka = kn.map(c => ang(c.p.x, c.p.y, c.p.z)), lim = [0, 1, 2, 3].map(k => [k ? (ka[k - 1] + ka[k]) / 2 : ka[0] - (ka[1] - ka[0]) * .7, k < 3 ? (ka[k] + ka[k + 1]) / 2 : ka[3] + (ka[3] - ka[2]) * .9]);   // the outer two not into the thumb / past the hand
+  let gK = 0, cK = 0; order.forEach(i => { const e = new THREE.Vector3(X[i] - K0.x, Y[i] - K0.y, Z[i] - K0.z); if (Math.abs(e.dot(dK)) < .006 * H && Math.abs(e.dot(wK) - (u0 + u1) / 2) < width / 2) { gK += g[i]; cK++; } }); gK = cK ? gK / cK : 0;
+  const thF = thumbB ? F.indexOf(thumbB.f) : -1, NB = 9;
+  ['Index', 'Middle', 'Ring', 'Pinky'].forEach((nm, k) => { const ring = Array.from({length: NB}, () => [0, 0, 0, 0]); let tip = -1, gt = gK;
+    const mine = order.filter(i => { if (g[i] <= gK || thF >= 0 && fid[i] === thF || (X[i] - K0.x) * dK.x + (Y[i] - K0.y) * dK.y + (Z[i] - K0.z) * dK.z < -.06 * Lh) return false; const t = ang(X[i], Y[i], Z[i]); return t >= lim[k][0] && t < lim[k][1]; });
+    mine.forEach(i => { if (g[i] > gt) { gt = g[i]; tip = i; } });
+    mine.forEach(i => { const u = Math.min(NB - 1, Math.floor((g[i] - gK) / (gt - gK + 1e-9) * NB)), w = A[i] + 1e-12, R0 = ring[u]; R0[0] += X[i] * w; R0[1] += Y[i] * w; R0[2] += Z[i] * w; R0[3] += w; });
+    const L = [kn[k].p].concat(ring.filter(r => r[3] > 0).map(r => new THREE.Vector3(r[0] / r[3], r[1] / r[3], r[2] / r[3]))), H_ = side + 'Hand' + nm;
+    for (let r = 0; r < 2; r++) for (let i = L.length - 2; i > 0; i--) L[i] = L[i - 1].clone().add(L[i + 1]).multiplyScalar(.25).addScaledVector(L[i], .5);   // smoothed (uneven rings on a curl)
+    if (tip >= 0) L.push(L[L.length - 1].clone().lerp(pt(tip), K.tipIn)); else L.push(kn[k].p.clone().addScaledVector(dK, .45 * Lh));
+    out[H_ + 1] = L[0].clone(); out[H_ + 2] = poly(L, K.pip); out[H_ + 3] = poly(L, K.dip); out[H_ + 4] = L[L.length - 1].clone(); });
+  if (thumbB) branchJoints(thumbB.f, 'Thumb');
+  else {   // thumb sculpted onto the hand too: from beside the wrist toward the thumb side, followed out
+    const p = Wr.clone().addScaledVector(dK, .18 * Lh).addScaledVector(wK, edge * .7), s = span(p, nK, .01 * H); if (s) p.addScaledVector(nK, (s[0] + s[1]) / 2);
+    const t = trace(p, dK.clone().addScaledVector(wK, sg * .8).normalize(), st * .6, width / 4 * 1.8), L = t.L.concat([t.L[t.L.length - 1].clone().lerp(t.end, K.tipIn * .8 + .2)]), H_ = side + 'HandThumb';
+    out[H_ + 1] = Wr.clone().lerp(L[0], .55); out[H_ + 2] = L[0].clone(); out[H_ + 3] = poly(L, .55); out[H_ + 4] = L[L.length - 1].clone(); }
+  out.how = 'traced'; return rfHandInside(out, meshes, side, Wr, H); }
 
 /* ================================================================== face rig =====================================
    Face rig (Daniel 2026-12-15: "a dedicated section within the rig studio where the face can be rigged at a granular
