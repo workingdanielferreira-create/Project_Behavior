@@ -406,8 +406,8 @@ s = scale, both about the joint). `char3d.js c3dFaceBake` uses `rfFaceBaker` whe
 else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move the face joints with the face.
 
 ## 15. Flesh jiggle on any joint (Rig Studio 3D, Daniel 2026-12-16)
-- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness. Saved as
-  `rig.jiggle = {joint: {amt, stiff}}` in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
+- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight. Saved as
+  `rig.jiggle = {joint: {amt, stiff, weight}}` (weight only when > 0) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
 - Runtime `v3/js/rigfit.js` (`rfJigList`, `rfJiggleBake`, `rfJiggleScene`, `rfJiggleSetup`, `rfJiggleTick`). Per joint A a
   bone `Swing_Jiggle_<A>` is ADDED under A (the `Swing_` prefix keeps rig layers, accessory lists and bone pickers off
   it; clips never key it). Each skin point gives `amt x weight on A x fall-off` (low on the bone, full at the flesh's
@@ -417,6 +417,9 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
 - The spring works on the offset from where A carries the flesh, damped against A's own motion: steady travel drags
   nothing, accelerations (bob, start / stop, turns, hits, Shake) wobble it; soft limit `reach = 1.5 + 5 x amt` cm.
   Stiffness = Character Studio's swing scale (k = .02 + .28 st^2, drag = .03 + .12 st per 60 Hz step).
+  Weight (0..1, default 0 = no gravity, as before; Daniel 2026-12-16) adds weight x 9.81 m/s^2 straight down (world) to
+  the spring each step: the flesh sags about weight x g dt^2 / k at rest (~3 cm at weight 1, stiffness .5, inside the
+  soft limit) and bounces when the body lands or stops.
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
-  {joint: {swing, stiff}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
+  {joint: {swing, stiff, weight}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
