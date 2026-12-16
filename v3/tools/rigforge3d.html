@@ -466,6 +466,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 <script src="../js/rigfit.js"></script>   <!-- a base's Rig Studio 3D rig (<Base>.rig.json) applied at load, as Character Studio 3D and the game do -->
 <script src="../js/fxsafe.js"></script>
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with FX Studio 3D) -->
+<script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
 <script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with FX Studio 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
 <script>
@@ -2769,14 +2770,15 @@ details.adv[open] > summary { margin-bottom: 6px; }
     } catch (err) { restore(); status("Save failed: " + err.message, true); }
   }
   function inFrame() { try { return window.self !== window.top; } catch (e) { return true; } }
-  function save() {
-    if (!S.root) return;
-    if (S.rigApplied) {   /* the .glb would get the rig baked in and the game would apply the rig.json on top again */
+  function save(done) {
+    if (typeof done !== "function") done = function () {};   /* done(saved?): used by "Edit in" (saveP) */
+    if (!S.root) { done(false); return; }
+    if (S.rigApplied) { done(false);   /* the .glb would get the rig baked in and the game would apply the rig.json on top again */
       status("Save is off for " + S.fileName + ": it is shown with its Rig Studio rig (" + S.rigApplied.rel.split("/").pop() + "). Saving would bake that rig into the .glb and the game would apply it a second time. Save moves into a fighter or a move pack instead (or remove the rig in Rig Studio 3D first).", true);
       return;
     }
     if (S.borrowed && !window.confirm(S.fileName + " is a base body on its own rig. Saving writes the clips shown (from " +
-        S.borrowed + ") into this base file. Save anyway?")) return;
+        S.borrowed + ") into this base file. Save anyway?")) { done(false); return; }
     status("Saving…");
     exportGlb(function (buf) {
       var blob = new Blob([buf], {type: "model/gltf-binary"}), kb = Math.round(buf.byteLength / 1024);
@@ -2789,15 +2791,17 @@ details.adv[open] > summary { margin-bottom: 6px; }
           .then(function () { return saveCharFiles().catch(function (e) { status("Saved the .glb, but the character files failed: " + e.message, true); return null; }); })
           .then(function (extra) { if (extra === null) return; S.dirty = false; status("Saved into " + S.fileName + " (" + kb + " KB)" + (extra || "")); })
           .catch(function (e) { status("Could not write " + S.fileName + ": " + e.message, true); })
-          .then(function () { return PBSync.release(); });
+          .then(function () { return PBSync.release(); })
+          .then(function () { done(!S.dirty); });
         return;
       }
-      if (inFrame()) { status("This preview can't save files. Use the local tool (Rig Forge 3D.bat) to save into the .glb.", true); return; }
+      if (inFrame()) { status("This preview can't save files. Use the local tool (Rig Forge 3D.bat) to save into the .glb.", true); done(false); return; }
       try {
         var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = S.fileName || "character.glb";
         document.body.appendChild(a); a.click(); a.remove();
         status("Downloaded " + a.download + " (" + kb + " KB). Move it into the character's folder.");
-      } catch (e) { status("Saving needs the local tool (Rig Forge 3D.bat).", true); }
+        done(false);
+      } catch (e) { status("Saving needs the local tool (Rig Forge 3D.bat).", true); done(false); }
     });
   }
 
@@ -2831,7 +2835,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     var f = e.dataTransfer.files[0]; if (f) f.arrayBuffer().then(function (b) { loadArrayBuffer(b, f.name, null); });
   });
-  $("save").onclick = save;
+  $("save").onclick = function () { save(); };
+  /* "Edit in" (js/editin.js, Daniel 2026-12-16): out = the open .glb, its fighter folder, the clip; in = ?file= / ?char= /
+     ?base= opened instead of the last character (chScan), on ?action= (S.keepClip) */
+  function saveP() { return new Promise(function (res) { var t = setTimeout(function () { res(false); }, 90000); save(function (ok) { clearTimeout(t); res(ok); }); }); }
+  PBEditIn.mount({self: "rigforge", at: document.querySelector(".bar h1"), status: function (t) { status(t); },
+    context: function () { var r = CH.openRel || "", m = /^([^\/]+)\/([^\/]+)\.glb$/i.exec(r);
+      return {file: r, char: m && m[1].toLowerCase() === m[2].toLowerCase() ? m[1] : "", base: /^bases\//i.test(r) ? r : "", action: S.clip || ""}; },
+    dirty: function () { return !!(S.dirty || CF.dirty); }, save: saveP});
 
   /* ---------------------------------------------------------------- controls */
   $("clip").onchange = function () { setClip(this.value, 0); };   /* the selection stays */
@@ -3168,7 +3179,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
       chFill(await chScanHandles(CH.dir, "", [], 0), CH.dir.name);
       $("charReconnect").hidden = true;
       if (autoOpen && !S.root) {
-        var last = chLast(), i = -1;
+        var pf = PBEditIn.take("file"), pc = PBEditIn.take("char"), pb = PBEditIn.take("base"), pa = PBEditIn.take("action");
+        var want = [pf, pc && (chFind(pc) || {}).rel, pb].filter(function (r) { return r && CH.list.some(function (c) { return c.rel === r; }); })[0];
+        if (pa && want) S.keepClip = {clip: pa, frame: 0};   /* opened on that action (onLoaded) */
+        var last = want || chLast(), i = -1;
         CH.list.forEach(function (c, j) { if (c.rel === last) i = j; });
         if (i >= 0) chOpen(i);
       }

@@ -153,6 +153,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 <script src="../js/keytween.js"></script>
 <script src="../js/fxsafe.js"></script>
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->
+<script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
 <script src="../js/weapons3d.js"></script>
 <script src="../js/rigfit.js"></script>
 <script src="../js/char3d.js"></script>
@@ -702,7 +703,7 @@ const inFrame = () => { try { return window.self !== window.top; } catch (e) { r
 async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); await myLoad(); fillOpen(); await rebuild(); draw(); fillSrc().then(() => fillPoses());
   status('Folder: ' + h.name + ' · ' + S.files.parts.length + ' parts · ' + S.files.clips.length + ' clip files · ' + S.files.saved.length + ' saved characters.'); }
 $('dirBtn').onclick = () => {
-  if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
+  if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h).then(applyParams); })
     .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
   else status('This browser cannot open a folder: use Edge or Chrome.', true); };
 $('reconnect').onclick = () => { if (!S.dir) return; S.dir.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(S.dir); }); };
@@ -787,6 +788,25 @@ PBSync.watch({dir: () => S.dir,
     if (clips) { await fillPoses(); if (S.pose) await setPose(S.pose); }
     if (body || clips) status('Picked up ' + names + ': saved in another studio.'); }});
 
+/* ---------------------------------------------------------------- "Edit in" (js/editin.js, Daniel 2026-12-16)
+   Out: this character, its base body and the clip shown. In (opened from another studio, once the folder is read):
+   ?char= opens its .char3d.json (none yet = a new character of that name, on ?base= if given), ?base= alone = a new
+   character on that body, ?action= picks that clip as the pose (the character's own clip file first). The draft
+   before stays in Undo. */
+PBEditIn.mount({self: 'charstudio', at: document.querySelector('.bar h1'), status,
+  context: () => ({char: S.d.name, base: (c3dBase(S.d.base) || {}).file || S.d.base_file || '', action: S.pose ? S.pose.split('|')[1] : ''}),
+  dirty, save: async () => { if (!S.dir) return false; await save(); return !dirty(); }});
+async function applyParams() { if (!S.dir) return; const ch = PBEditIn.take('char'), base = PBEditIn.take('base'), act = PBEditIn.take('action'); PBEditIn.take('file');
+  let opened = '', fromFile = false;
+  if (ch) { try { const j = JSON.parse(await (await dirFile(ch + '/' + ch + '.char3d.json')).text()); S.d = c3dMerge(j); opened = 'Opened ' + ch + '.char3d.json'; fromFile = true; } catch (e) {} }
+  if (!opened && (ch || base)) { const B = C3D_BASES.find(b => b.file === base); const d = c3dDefault(); if (ch) d.name = ch; if (B) d.base = B.id;
+    S.d = c3dMerge(d); opened = 'New character' + (ch ? ' ' + S.d.name : '') + (B ? ' on ' + B.name : '') + ' (nothing saved for it yet)'; }
+  if (opened) { $('name').value = S.d.name; await rebuild(); S.saved = fromFile ? JSON.stringify(S.d) : ''; draw(); view(0); commit('from another studio'); }
+  if (act) { if ($('srcSel').value) $('srcSel').value = ''; await fillPoses();
+    const opts = [...$('poseSel').options].filter(o => o.value.endsWith('|' + act)), o = opts.find(x => x.value.indexOf(S.d.name + '/') === 0) || opts[0];
+    if (o) { $('poseSel').value = o.value; await setPose(o.value); } }
+  if (opened || act) status((opened || 'Opened') + (act ? ' · pose ' + act : '') + ': carried over from another studio.'); }
+
 /* ---------------------------------------------------------------- loop + start */
 function render() { renderer.render(scene, cam); }
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta());
@@ -802,8 +822,8 @@ function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.
   try { const dft = JSON.parse(localStorage.getItem('pbChar3dDraft') || 'null'); if (dft) S.d = c3dMerge(dft); } catch (e) {}
   $('name').value = S.d.name; view(0); draw(); requestAnimationFrame(frame);
   let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
-  if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); commit('start'); return; }
-  if (h) { S.dir = null; const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h).then(() => commit('start')); }); }
+  if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); commit('start'); await applyParams(); return; }
+  if (h) { S.dir = null; const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h).then(() => commit('start')).then(applyParams); }); }
   await scan(); await rebuild(); draw(); fillSrc().then(() => fillPoses()); commit('start');
   if (!S.ch) status('Pick the characters folder (Characters folder…) to load the bodies.', true);
   else status(h ? 'Click Reconnect to use “' + h.name + '” again.' : 'Pick the characters folder to save and to list every part and clip.'); })();

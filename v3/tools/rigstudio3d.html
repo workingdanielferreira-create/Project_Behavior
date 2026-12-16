@@ -168,6 +168,7 @@ input[type=range] { width: 150px; }
 <script src="../js/keytween.js"></script>
 <script src="../js/fxsafe.js"></script>
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->
+<script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
 <script src="../js/weapons3d.js"></script>
 <script src="../js/rigfit.js"></script>
 <script src="../js/char3d.js"></script>
@@ -190,11 +191,17 @@ const rigPath = p => p.replace(/\.glb$/i, '.rig.json');
 function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_rigstudio3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
   r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
 /* bases: Character Studio's list, plus any other .glb in characters/bases/<folder>/ (not parts) */
-async function scanBases() { const L = C3D_BASES.map(b => ({file: b.file, name: b.name}));
+/* opened from another studio ("Edit in", js/editin.js): its base, else the base of the character it had open */
+async function paramBase() { const base = PBEditIn.take('base'), file = PBEditIn.take('file'), ch = PBEditIn.take('char');
+  if (base) return base; if (/\.glb$/i.test(file) && /^bases\//i.test(file)) return file;
+  if (ch) { try { const b = await load(ch + '/' + ch + '.char3d.json'); if (b) { const j = c3dMerge(JSON.parse(new TextDecoder().decode(b))); if (j.base_file) return j.base_file; } } catch (e) {}
+    R.pnote = '(' + ch + ' has no Character Studio body yet, so its base could not be picked: this is the last body you rigged.)'; }
+  return ''; }
+async function scanBases() { const L = C3D_BASES.map(b => ({file: b.file, name: b.name})), want = await paramBase();
   if (R.dir) { try { const bh = await R.dir.getDirectoryHandle('bases');
       for await (const [n, e] of bh.entries()) { if (e.kind !== 'directory' || !/bases$/i.test(n)) continue;
         for await (const [f, g] of e.entries()) if (g.kind === 'file' && /\.glb$/i.test(f)) { const p = 'bases/' + n + '/' + f; if (!L.some(b => b.file === p)) L.push({file: p, name: f.replace(/\.glb$/i, '')}); } } } catch (e) {} }
-  R.bases = L; const sel = $('baseSel'), keep = sel.value || new URLSearchParams(location.search).get('base') || localStorage.getItem('pbRigBase') || 'bases/supplied_bases/Mannequin_Female.glb'; sel.innerHTML = '';   // ?base= : opened from Character Studio 3D (Edit rig)
+  R.bases = L; const sel = $('baseSel'), keep = sel.value || want || localStorage.getItem('pbRigBase') || 'bases/supplied_bases/Mannequin_Female.glb'; sel.innerHTML = '';   // ?base= : opened from Character Studio 3D (Edit rig)
   L.forEach(b => { const o = document.createElement('option'); o.value = b.file; o.textContent = b.name; sel.appendChild(o); }); sel.value = L.some(b => b.file === keep) ? keep : L[0].file; }
 
 /* ---------------------------------------------------------------- 3D */
@@ -287,7 +294,7 @@ async function openBase(path) {
   R.hist = []; R.fut = []; R.sel = ''; R.auto = null; R.autoKey = ''; R.saved = JSON.stringify(rigData(false));
   syncSettings(); buildRigView(); fillJointList(); pick(''); view('front'); commit();
   $('loading').hidden = true; drawFile(); setFace(R.fm);
-  status('Loaded ' + path + (R.rig0 ? ' with its saved rig.' : ' (no saved rig yet: the model\'s own joints).')); }
+  status('Loaded ' + path + (R.rig0 ? ' with its saved rig.' : ' (no saved rig yet: the model\'s own joints).') + (R.pnote ? ' ' + R.pnote : '')); R.pnote = ''; }
 $('baseSel').onchange = () => { if (dirty() && !confirm('Open another body? Unsaved joint changes here are lost.')) { $('baseSel').value = R.path; return; } openBase($('baseSel').value); };
 
 /* ---------------------------------------------------------------- joints: list, pick, move */
@@ -679,6 +686,9 @@ PBSync.watch({dir: () => R.dir, files: () => R.path ? [R.path, rigPath(R.path)].
       await reopenKeepView(); status('Reloaded ' + what + ': saved in another studio.'); return; }
     const src = ch.find(p => SRC.cache[p] || p === $('srcSel').value);
     if (src) { delete SRC.cache[src]; $('clipSel').dataset.src = ''; if (R.test) { await setTest(true); status('Reloaded the test clips from ' + PBSync.name(src) + ': saved in another studio.'); } } }});
+PBEditIn.mount({self: 'rigstudio', at: document.querySelector('.bar h1'), status,
+  context: () => ({base: R.path, file: R.path, action: R.test ? $('clipSel').value : ''}),
+  dirty, save: async () => { await save(); return !dirty(); }});
 window.RS = R;   // for checks from the console
 </script>
 </body>

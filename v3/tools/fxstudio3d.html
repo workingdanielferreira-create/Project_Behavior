@@ -358,6 +358,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/retarget.js"></script>
 <script src="../js/fxsafe.js"></script>
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with Rig Forge 3D) -->
+<script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
 <script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with Rig Forge 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
 <!-- FX Studio's own 2D FX runtime, loaded unchanged (as in the game) -->
@@ -532,6 +533,7 @@ async function scan() {
   sel.innerHTML = '<option value="">— choose a character (' + list.length + ') —</option>' + list.map((c, i) => '<option value="' + i + '">' + esc(c.name) + '</option>').join('');
   status(list.length ? 'Characters folder: ' + list.length + ' characters with an FX file.' + (S.dir ? '' : ' (read-only: Save downloads the file)') : 'No character folders with a .fxkit.json found here.', !list.length);
   let last = ''; try { last = localStorage.getItem('pbFx3dChar') || ''; } catch (e) {}
+  { const pc = PBEditIn.params().char; if (pc && list.some(c => c.name === pc)) last = PBEditIn.take('char'); }   // opened from another studio ("Edit in")
   const i = list.findIndex(c => c.name === last); if (i >= 0 && !S.name) { sel.value = String(i); openChar(i); }
 }
 async function readEntry(c, name) { if (c.h) return getText(c.h, name); return c.files[name].text(); }
@@ -589,7 +591,8 @@ async function openChar(i) {
     $('charOut').textContent = c.name; $('flight').checked = !!(F.flight && F.flight.enabled); syncSprint();
     $('bodyOut').textContent = 'Body: ' + BODY_NAME + (own ? (skinned(own) ? ' → its own ' + c.glb : ' + its clips from ' + c.glb) : ' (no ' + c.name + '.glb: the body\'s stock clips play)') +
       ' · ' + (melee ? 'melee' : 'ranged') + (S.anchors3d ? ' · ' + Object.keys(S.anchors3d).length + ' Rig Forge 3D anchors' : '');
-    const acts = actions(); selAction(acts.indexOf('attack_normal') >= 0 ? 'attack_normal' : acts[0] || 'idle');
+    const acts = actions(), pa = PBEditIn.take('action');   // ?action= : opened from another studio ("Edit in") on that action
+    selAction(pa && acts.indexOf(pa) >= 0 ? pa : acts.indexOf('attack_normal') >= 0 ? 'attack_normal' : acts[0] || 'idle');
     status('Opened ' + c.name + ' (' + (F.effects || []).length + ' effects).' + (fromClip.length ? ' Added ' + fromClip.length + ' action' + (fromClip.length > 1 ? 's' : '') +
       ' from its Rig Forge 3D clips (' + fromClip.join(', ') + '), timed to the clip length: Save to keep them, the game uses them once saved.' : '')); syncUndo();
   } catch (e) { console.error(e); status('Could not open ' + c.name + ': ' + e.message, true); }
@@ -667,6 +670,11 @@ async function save() {
   } catch (e) { status('Could not save: ' + e.message, true); } finally { await PBSync.release(); }
 }
 $('save').onclick = save;
+
+/* "Edit in" (js/editin.js, Daniel 2026-12-16): out = this character, its .glb and the action picked */
+PBEditIn.mount({self: 'fxstudio', at: document.querySelector('.bar h1'), status: t => status(t),
+  context: () => ({char: S.name, file: S.name ? S.name + '/' + ((S.entry && S.entry.glb) || S.name + '.glb') : '', action: S.act || ''}),
+  dirty: () => !!S.dirty, save: async () => { if (!S.entry || !S.entry.h) return false; await save(); return !S.dirty; }});
 
 /* ---------------------------------------------------------------- live sync (js/livesync.js, Daniel 2026-12-16)
    Watched: the open character's .fxkit.json, character.json and <name>.glb. Saved in Rig Forge 3D (or another FX

@@ -123,7 +123,9 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../js/envkits.js"></script>
 <script src="../js/planetpresets.js"></script>   <!-- ready-made tiny-planet worlds for the "Planet preset…" menu -->   <!-- environment kits: one theme of CC0 art per planet (section "Environment kits") -->
 <script src="../js/impact3d.js"></script>   <!-- Impact FX (10 anime ground impacts): its sections join the panel, click-to-test -->
-<script src="../js/cleave3d.js"></script>   <!-- ground cleaves (FX Studio 3D presets): click-to-test, section "Cleaves" -->
+<script src="../js/cleave3d.js"></script>
+<script src="../js/livesync.js"></script>   <!-- its question bar (used by editin.js) -->
+<script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->   <!-- ground cleaves (FX Studio 3D presets): click-to-test, section "Cleaves" -->
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -380,6 +382,9 @@ $('fileIn').onchange = async function () { const f = this.files && this.files[0]
 PLANET_PRESETS.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; o.title = p.note; $('presetSel').appendChild(o); });
 $('presetSel').onchange = function () { const p = PLANET_PRESETS.find(q => q.id === this.value); this.value = ''; if (!p) return;
   S.cfg = World3D.merge(applyPlanetPreset(S.cfg, p)); S.dirty = true; buildPanel(); rebuild(true); status('Preset ' + p.name + ': ' + p.note + ' (Save to keep it.)'); if (autoOn() && S.dir) autoSave(); };
+/* "Edit in" (js/editin.js, Daniel 2026-12-16): the planet is every fighter's, so the other studio opens on its own last work */
+PBEditIn.mount({self: 'worldstudio', at: document.querySelector('.bar h1'), status: t => status(t), context: () => ({}),
+  dirty: () => !!S.dirty, save: async () => { if (!S.dir) return false; await $('saveBtn').onclick(); return !S.dirty; }});
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 // the art folder picked before (remembered): read the kits through it when the disk can't be read directly

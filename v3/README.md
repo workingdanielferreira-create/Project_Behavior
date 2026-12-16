@@ -727,6 +727,15 @@ a second copy, the file's clips fitted on with the game's retarget, as `char3d.j
 reloads when Rig Studio saves it. Save into the `.glb` is OFF for a body shown with its rig: it would bake the rig into
 the file and the game would apply the `.rig.json` a second time.
 
+**Edit in** (Daniel 2026-12-16, `js/editin.js`, `PBEditIn`): every V3 studio (Rig Studio, Character Studio, Rig Forge,
+FX Studio, World Studio 3D) has an "Edit in…" dropdown next to its title listing the other four. Picking one: unsaved
+changes -> Save and open / Open without saving / Cancel; then that studio opens in its own tab on the same work by URL
+(`?char=` fighter / character folder, `?base=` base body, `?file=` the open .glb, `?action=` the action / clip):
+Rig Studio opens the base (or the character's `.char3d.json` base_file), Character Studio the character's
+`.char3d.json` (none = a new character of that name / on that base) posed on the action, Rig Forge the .glb on that
+clip, FX Studio the character on that action; World Studio (the planet) has nothing to pick, so it opens as it is and
+the others opened from it open on their own last work.
+
 **Ground check** (`js/groundcheck.js`, shared): the lowest point of the FEET (skinned foot / toe vertices as drawn)
 against the ground under them. States: **on the ground** (within 3 cm, green), **in the air** on purpose (blue),
 **standing on nothing** (feet up while the fighter should stand, red), **sunk** (more than 5 cm below, amber). Flags only.
