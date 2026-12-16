@@ -709,9 +709,26 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
 
   /* base clip + structure + edits -> baked clip (sign = +1 bake, -1 un-bake: keys only) */
+  /* a keyed bone the clip has no track for (a model's own bones: breast, glute, hair, skirt ... on Freya / VRoid /
+     original-rig bodies, Daniel 2026-12-16 "Rig Forge doesn't hold any amendment"): give it a still track at its rest
+     pose first, so its keys are baked into the clip and saved instead of silently dropped */
+  function addKeyTracks(clip, clipName) {
+    var ed = S.data.edits[clipName] || {}, times = null;
+    Object.keys(ed).forEach(function (bone) {
+      var b = S.bones[bone]; if (!b || xDef(bone) || S.data.attach[bone] || !b.userData.restQ) return;
+      if ((ed[bone].rot || []).length && !findTrack(clip, bone + ".quaternion")) {
+        times = times || clipTimes(clip); clip.tracks.push(constTrack(THREE.QuaternionKeyframeTrack, bone + ".quaternion", times, b.userData.restQ.toArray()));
+      }
+      if ((ed[bone].pos || []).length && !findTrack(clip, bone + ".position")) {
+        times = times || clipTimes(clip); clip.tracks.push(constTrack(THREE.VectorKeyframeTrack, bone + ".position", times, b.userData.restP.toArray()));
+      }
+    });
+    return clip;
+  }
   function applyEdits(src, clipName, sign) {
     var clip = src.clone(), ed = S.data.edits[clipName] || {}, q = new THREE.Quaternion(), d = new THREE.Quaternion(), v = new THREE.Vector3();
     if (sign > 0) {
+      addKeyTracks(clip, clipName);
       var times = clipTimes(clip);
       /* weapons on another bone / custom grip: their tracks become the grip spot */
       Object.keys(S.data.attach).forEach(function (w) {
@@ -754,7 +771,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
         return;
       }
       var T = tr.times, V = tr.values, into = (inf.b && inf.b[tr.name]) || (inf.e && inf.e.length === T.length ? inf.e : null);
-      var list = [], at = {}, rq = b.userData.restQ, rp = b.userData.restP, r0 = rq.clone().invert();
+      /* a weapon on a moved grip spot (attach): its position keys are offsets from that spot, as basePos and the bake
+         read them (Daniel 2026-12-16: thear_copy's axe jumped by its grip offset after every save + reopen). Rotations
+         stay on the rest pose: the retarget onto the shared body already re-bases them */
+      var ga = S.data.attach[bn], rq = b.userData.restQ, rp = ga ? new THREE.Vector3().fromArray(ga.pos) : b.userData.restP;
+      var list = [], at = {}, r0 = rq.clone().invert();
       for (var k = 0; k < T.length; k++) {
         var key = {f: Math.max(0, Math.min(n, Math.round(T[k] * FPS)))};
         if (prop === "quaternion") key.q = r0.clone().multiply(new THREE.Quaternion().fromArray(V, k * 4)).normalize().toArray();
@@ -775,7 +796,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
   /* this clip's keys -> a key-pose clip for the file: each bone's own key frames (+ the clip ends), values as
      shown here, and the ease INTO each key for v3/js/keytween.js (info.b[track]) */
   function keyClipOut(name) {
-    var base = lenBase(name), n = frameCount(base), ed = S.data.edits[name] || {}, info = {b: {}, h: {}, s: {}};
+    var base = addKeyTracks(lenBase(name).clone(), name), n = frameCount(base), ed = S.data.edits[name] || {}, info = {b: {}, h: {}, s: {}};
     var sparse = base.clone();
     sparse.tracks = base.tracks.map(function (tr) {
       var dot = tr.name.lastIndexOf("."), bn = tr.name.slice(0, dot), prop = tr.name.slice(dot + 1);
@@ -1015,7 +1036,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
   function loadArrayBuffer(buf, name, handle) {
     var rel = S.pendingRel || "";
-    rigSidecar(rel).then(function (rig) { S.rigApplied = null; parseGlb(buf, name, handle, rig, rel); });
+    rigSidecar(rel).then(function (rig) { S.rigApplied = null; S.rigOrig = null; parseGlb(buf, name, handle, rig, rel); });
   }
   function parseGlb(buf, name, handle, rig, rel) {
     new THREE.GLTFLoader().parse(buf, "", function (gltf) {
@@ -1029,13 +1050,26 @@ details.adv[open] > summary { margin-bottom: 6px; }
           rtUseMap(g2.scene); var info = null;
           try { info = rfApply(g2.scene, rig); if (info && typeof rfJiggleScene === "function") info.jiggle = rfJiggleScene(g2.scene, rig); } catch (err) { console.error(err); }   /* + the rig's flesh jiggle (plays while the clip plays) */
           if (!info) { status("Could not apply " + rigRel(rel) + "; showing " + name + " without it.", true); go(gltf); return; }
+          S.rigApplied = {rel: rigRel(rel), info: info};
+          S.rigOrig = gltf;                /* the body as the file has it (no rig): Save writes the clips back onto it (exportGlb) */
           if (gltf.animations.length) {
             var clips = {};
             try { clips = rtClips(gltf.animations, gltf.scene, g2.scene); }
             catch (err) { status("Could not fit " + name + "'s clips to its rig: " + err.message, true); }
             g2.animations = Object.keys(clips).map(function (k) { return clips[k]; }); g2.pbKeys = {};
+            /* bones the rig ADDS (fingers, toe ends ...) are not in the file, so its clips have no tracks for them: they
+               move as the shared body's clip of that name moves them (what they showed before the clips were saved
+               here, and what the game plays on a rigged base), filled in under the keys (onLoaded) */
+            var added = {}; g2.scene.traverse(function (o) { if (o.isBone && !gltf.scene.getObjectByName(o.name)) added[o.name] = 1; });
+            if (Object.keys(added).length && (BODY.buf || chFind("ual_swordsman"))) {
+              withBody(null, function (body) {
+                try { g2.rigFill = {clips: rtClips(body.animations, body.scene, g2.scene), added: added}; } catch (err) { g2.rigFill = null; }
+                go(g2);
+              });
+              return;
+            }
           } else g2.animations = [];
-          S.rigApplied = {rel: rigRel(rel), info: info}; go(g2);
+          go(g2);
         }, function (err) { status("Could not read " + name + ": " + (err && err.message || err), true); });
         return;
       }
@@ -1221,6 +1255,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
       }
       var base = S.data.edits[c.name] ? applyEdits(c, c.name, -1) : c.clone();
       base.tracks = base.tracks.filter(function (t) { return !xnames[t.name.split(".")[0]]; });
+      var fill = gltf.rigFill && gltf.rigFill.clips[c.name];   /* rig-added bones (parseGlb): the shared clip's motion, keys go on top */
+      if (fill && Math.abs(fill.duration - base.duration) < 1.5 / FPS) fill.tracks.forEach(function (t) {
+        if (gltf.rigFill.added[t.name.split(".")[0]] && !findTrack(base, t.name)) base.tracks.push(t.clone());
+      });
       base.name = c.name; S.baseClips[c.name] = base;
     });
     var saved = ext && Array.isArray(ext.order) ? ext.order : [];   /* list order set by drag & drop (Daniel 2026-11-28) */
@@ -1641,7 +1679,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
        pivot  -> pulls the body (Daniel's chain picture: a joint carries everything below it down its chain):
                  hand / arm pivots bend forearm, upper arm and (a little) the collarbone; foot / leg pivots bend
                  shin and thigh; neck / head pivots bend down the neck and spine (not the pelvis); fingers their
-                 finger; added bones their own chain.  Hips moves the body through the hierarchy while both hands and
+                 finger; added bones their own chain; a model's own bones (breast, hair, skirt) their own chain, or swing themselves.  Hips moves the body through the hierarchy while both hands and
                  both feet stay planted (arms / legs re-bend with a two-bone solver, like the 2D Rig Forge);
                  Shift + drag the hips moves everything, nothing planted.  Keys go on the current frame.
      Runs in the capture phase on window, so the camera orbit and the gizmos never see that press. */
@@ -1654,8 +1692,19 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (best) best.d = bd;
     return best;
   }
-  /* bones a pulled pivot bends, child first, with how much each one turns */
+  /* a model's own bone (not a RIG_SPEC bone, not added here): breast / glute / hair / skirt / twist bones of an
+     original-rig body (Freya DEF-breast, VRoid J_Sec_*_Bust, Lucia pectoral ...) */
+  var SPEC_BONE = /^(root|Hips|Spine[12]?|Neck|Head|HeadTop_End|Jaw|(Left|Right)(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase|Toe_End|Eye)|(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)[1-4]|Weapon(Tip)?_[RL])$/i;
+  function isOwnBone(n) { return !!S.bones[n] && !isX(n) && !SPEC_BONE.test(n); }
+  /* bones a pulled pivot bends, child first, with how much each one turns. An own bone only bends its own chain
+     (Daniel 2026-12-16: dragging the breast pivot bent the whole spine): the own bones above it, never the trunk;
+     with none above it, it swings itself (pullTo) */
   function chainFor(n) {
+    if (isOwnBone(n)) {
+      var own = [], p = S.bones[n].parent, g = 0;
+      while (p && S.bones[p.name] === p && isOwnBone(p.name) && g++ < 8) { own.push([p.name, 1]); p = p.parent; }
+      return own;
+    }
     var out = [], b = S.bones[n], par = b && b.parent, guard = 0;
     function w(name) { return /Shoulder$/.test(name) ? 0.3 : (/^Spine/.test(name) || name === "Neck" ? 0.5 : 1); }
     function stop(name) {
@@ -1860,7 +1909,16 @@ details.adv[open] > summary { margin-bottom: 6px; }
       keyRot(keyedL.concat(LIMBS[name]));
       return;
     }
-    var chain = chainFor(name); if (!chain.length) return;
+    var chain = chainFor(name);
+    if (!chain.length && isOwnBone(name)) {                    /* an own bone straight on the trunk: it swings itself, so its */
+      var P0 = eff.getWorldPosition(new THREE.Vector3()), tl = tailLocal(name, new THREE.Vector3());   /* end moves with the drag */
+      if (tl.lengthSq() < 1e-10) tl.set(0, 0.08, 0);          /* an end bone: a lever along its own +Y (glTF bones point along Y) */
+      var tw = eff.localToWorld(tl.clone()), lever = tw.clone().sub(P0);
+      turnWorld(eff, lever, lever.clone().add(target.clone().sub(P0)));
+      keyRot([name]);
+      return;
+    }
+    if (!chain.length) return;
     var collar = chain.filter(function (c) { return isCollar(c[0]); })[0], body = chain.filter(function (c) { return !isCollar(c[0]); });
     if (!body.length && collar) { body = [[collar[0], 1]]; collar = null; }   /* the shoulder dot itself: only the collarbone carries it */
     function bend() {
@@ -2769,9 +2827,28 @@ details.adv[open] > summary { margin-bottom: 6px; }
       ex.userData.pb_body = S.slim.meta;
       S.skinned.forEach(function (m) { if (m.parent) { cut.push([m, m.parent]); m.parent.remove(m); } });
     }
-    var kids = root.children.slice(); kids.forEach(function (k) { ex.add(k); });
+    /* a base shown with its Rig Studio rig (Daniel 2026-12-16: Save was off there, so nothing held): the file gets its
+       OWN body back (no rig baked in, the game still applies the .rig.json once) with the clips fitted back onto it by
+       the game's retarget; clips without edits are written exactly as the file had them (no drift save after save) */
+    var src = root;
+    if (S.rigApplied && S.rigOrig) {
+      src = S.rigOrig.scene; root.updateMatrixWorld(true);
+      var orig = {}, okeys = (src.userData && src.userData.pb_keys) || {}, keep = {}; (S.rigOrig.animations || []).forEach(function (c) { orig[c.name] = c; });
+      clips = clips.map(function (c) {
+        var n = c.name, same = orig[n] && !S.data.edits[n] && !(S.data.len && S.data.len[n]) && !S.data.xbones.length && !Object.keys(S.data.attach).length;
+        if (same) { if (okeys[n]) keep[n] = okeys[n]; return orig[n]; }
+        var r = rtClips([c], root, src)[n] || c; r.name = n;
+        /* only tracks of nodes the file's body has (bones the rig adds live in the .rig.json): the exporter drops a
+           whole clip over one track it cannot bind */
+        r.tracks = r.tracks.filter(function (t) { var nn = THREE.PropertyBinding.parseTrackName(t.name).nodeName; return !!src.getObjectByName(nn); });
+        return r;
+      });
+      Object.keys(S.bones).forEach(function (n) { var b = S.bones[n]; b.quaternion.copy(b.userData.restQ); b.position.copy(b.userData.restP); });   /* rtClips played them */
+      if (Object.keys(keep).length) ex.userData.pb_keys = keep; else delete ex.userData.pb_keys;   /* fitted-back clips are frame by frame; untouched ones keep their key poses */
+    }
+    var kids = src.children.slice(); kids.forEach(function (k) { ex.add(k); });
     function restore() {
-      kids.forEach(function (k) { root.add(k); });
+      kids.forEach(function (k) { src.add(k); });
       cut.forEach(function (x) { x[1].add(x[0]); });
       outl.forEach(function (x) { x[1].add(x[0]); });
       S.skinned.forEach(function (m, i) { if (infl[i]) for (var j = 0; j < infl[i].length; j++) m.morphTargetInfluences[j] = infl[i][j]; });
@@ -2787,10 +2864,6 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function save(done) {
     if (typeof done !== "function") done = function () {};   /* done(saved?): used by "Edit in" (saveP) */
     if (!S.root) { done(false); return; }
-    if (S.rigApplied) { done(false);   /* the .glb would get the rig baked in and the game would apply the rig.json on top again */
-      status("Save is off for " + S.fileName + ": it is shown with its Rig Studio rig (" + S.rigApplied.rel.split("/").pop() + "). Saving would bake that rig into the .glb and the game would apply it a second time. Save moves into a fighter or a move pack instead (or remove the rig in Rig Studio 3D first).", true);
-      return;
-    }
     if (S.borrowed && !window.confirm(S.fileName + " is a base body on its own rig. Saving writes the clips shown (from " +
         S.borrowed + ") into this base file. Save anyway?")) { done(false); return; }
     status("Saving…");
@@ -2803,7 +2876,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
           .then(function () { return S.fileHandle.createWritable(); })
           .then(function (w) { return w.write(blob).then(function () { return w.close(); }); })
           .then(function () { return saveCharFiles().catch(function (e) { status("Saved the .glb, but the character files failed: " + e.message, true); return null; }); })
-          .then(function (extra) { if (extra === null) return; S.dirty = false; status("Saved into " + S.fileName + " (" + kb + " KB)" + (extra || "")); })
+          .then(function (extra) { if (extra === null) return; S.dirty = false; status("Saved into " + S.fileName + " (" + kb + " KB)" + (extra || "") +
+            (S.rigApplied ? " · clips saved onto the body as the file has it; its Rig Studio rig (" + S.rigApplied.rel.split("/").pop() + ") stays separate and is applied on top, as in the game" : "")); })
           .catch(function (e) { status("Could not write " + S.fileName + ": " + e.message, true); })
           .then(function () { return PBSync.release(); })
           .then(function () { done(!S.dirty); });

@@ -13,7 +13,8 @@ the old route pulled the whole ~400 MB repo zip every time, 10+ minutes). The fu
 file list can't be had or more than 20 downloads fail. It writes only the V3 parts that changed — `v3/` (game + Rig Forge 3D + FX Studio 3D + World Studio 3D), `Rig Forge 3D.bat`,
 `FX Studio 3D.bat`, `World Studio 3D.bat`, `Update V3.bat`, `tools/fx/studio/` (FX runtime V3 uses) and `characters/`. Local edits to `characters/`
 files (e.g. a .glb saved from Rig Forge 3D) are kept, using the same `.sync_state.json` record as
-`update_latest.py`. The 2D game files are left to `update_latest.bat`. Afterwards it asks:
+`update_latest.py`; a characters/ file the record never saw is copied into its folder's `_backups/` before it is
+replaced (Rig Forge 3D's "Load previous versions" lists it). The 2D game files are left to `update_latest.bat`. Afterwards it asks:
 1 = V3 game, 2 = Rig Forge 3D, 3 = FX Studio 3D, 4 = World Studio 3D, Enter = nothing. Installed commit: `.last_update_v3.json`.
 
 ## Run
@@ -695,7 +696,11 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
   collarbone's swing). Saved in `pb_rig3d.limits` (+ `collar`, tool only).
 - **Save into .glb** (Ctrl+S) writes straight back into the file you opened (Edge; other browsers download a
   copy). The keys are baked into the clips, and the key list, anchors and placement are stored in the file's
-  scene extras (`pb_rig3d`), so reopening the file lets you keep editing, delete keys or undo a pivot.
+  scene extras (`pb_rig3d`), so reopening the file lets you keep editing, delete keys or undo a pivot. A keyed bone
+  the clip had no track for (a model's own bones: breast, glute, hair, skirt on Freya / VRoid / original-rig bodies)
+  gets a track at its rest pose first, so its keys are saved too (Daniel 2026-12-16: they were dropped). Dragging a
+  model's own bone bends only its own chain (VRoid Bust2 bends Bust1), or swings the bone itself when it sits straight
+  on the trunk (Freya's breast): never the spine above it.
 - Undo / redo: Ctrl+Z / Ctrl+Y.
 
 Saving re-writes the file with three.js's exporter: the body comes back as one mesh per material and the file
@@ -729,8 +734,11 @@ window gets focus or another studio pings that it saved) each checks the files i
 A studio's own saves are wrapped in `PBSync.hold()` / `release()` so they never trigger its own reload.
 Rig Forge 3D applies a base's `<Base>.rig.json` when it opens it from the characters folder (`js/rigfit.js` rfApply on
 a second copy, the file's clips fitted on with the game's retarget, as `char3d.js` gives the body to the game) and
-reloads when Rig Studio saves it. Save into the `.glb` is OFF for a body shown with its rig: it would bake the rig into
-the file and the game would apply the `.rig.json` a second time.
+reloads when Rig Studio saves it. Save into the `.glb` of a body shown with its rig (Daniel 2026-12-16, it used to be
+off) writes the file's OWN body back unchanged (no rig baked in, so the game still applies the `.rig.json` once) with
+the clips fitted back onto it by the same retarget; clips without edits are written exactly as the file had them. Bones
+the rig ADDS (fingers, toe ends) are not in the file: on open they move as the shared body's clip of that name moves
+them, with their keys on top (the keys are kept in `pb_rig3d`).
 
 **Edit in** (Daniel 2026-12-16, `js/editin.js`, `PBEditIn`): every V3 studio (Rig Studio, Character Studio, Rig Forge,
 FX Studio, World Studio 3D) has an "Edit in…" dropdown next to its title listing the other four. Picking one: unsaved
