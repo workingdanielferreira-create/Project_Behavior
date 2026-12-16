@@ -1048,7 +1048,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
            game's retarget (world rotations), like every clip the game plays on a rigged base. The .glb is not changed. */
         new THREE.GLTFLoader().parse(buf.slice(0), "", function (g2) {
           rtUseMap(g2.scene); var info = null;
-          try { info = rfApply(g2.scene, rig); } catch (err) { console.error(err); }
+          try { info = rfApply(g2.scene, rig); if (info && typeof rfJiggleScene === "function") info.jiggle = rfJiggleScene(g2.scene, rig); } catch (err) { console.error(err); }   /* + the rig's flesh jiggle (plays while the clip plays) */
           if (!info) { status("Could not apply " + rigRel(rel) + "; showing " + name + " without it.", true); go(gltf); return; }
           S.rigApplied = {rel: rigRel(rel), info: info};
           S.rigOrig = gltf;                /* the body as the file has it (no rig): Save writes the clips back onto it (exportGlb) */
@@ -1199,6 +1199,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     var xnames = {}; S.data.xbones.forEach(function (x) { xnames[x.id] = 1; });
     root.traverse(function (o) {
+      if (o.isBone && /^Swing_Jiggle_/.test(o.name)) return;   /* Rig Studio jiggle bones (rigfit.js): springs, never posed or keyed here */
       if (o.isBone) {
         S.bones[o.name] = o;
         o.userData.restQ = o.quaternion.clone(); o.userData.restP = o.position.clone();
@@ -1277,9 +1278,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
     $("spread").value = S.data.fade; $("spreadOut").textContent = S.data.fade >= WHOLE ? "whole" : S.data.fade + " f";
     $("drop").hidden = true; $("fileName").textContent = name + (S.slim ? " (clips, shown on " + S.slim.body + ")" : "") +
       (S.rigMap ? " (own rig" + (S.borrowed ? ", clips from " + S.borrowed : "") + ")" : "") +
-      (S.rigApplied ? " · Rig Studio rig: " + S.rigApplied.info.moved + " joints moved, " + S.rigApplied.info.added + " bones added" : "") +
+      (S.rigApplied ? " · Rig Studio rig: " + S.rigApplied.info.moved + " joints moved, " + S.rigApplied.info.added + " bones added" + (S.rigApplied.info.jiggle ? ", jiggle on (" + S.rigApplied.info.jiggle + " skin points, plays with the clip)" : "") : "") +
       (S.fileHandle ? "" : " (no folder access: Save downloads a copy)");
     $("save").disabled = false; S.dirty = false; uiUndo();
+    S.jig = S.rigApplied && S.rigApplied.info.jiggle && typeof rfJiggleSetup === "function" ? rfJiggleSetup(root) : null;
     setPlaying(false);
     setClip(S.order.indexOf("idle") >= 0 ? "idle" : S.order[0], 0);
     if (S.keepClip) { if (S.order.indexOf(S.keepClip.clip) >= 0) setClip(S.keepClip.clip, Math.min(S.keepClip.frame, frameCount(S.clips[S.keepClip.clip]) - 1)); S.keepClip = null; }   /* reloaded after a save elsewhere */
@@ -5602,6 +5604,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var f = Math.round(S.action.time * FPS);
       if (f !== S.frame) { S.frame = f; updateFrames(); }
     }
+    /* the rig's flesh jiggle (Rig Studio 3D, rigfit.js): springs while the clip plays; paused / posing = at rest, so
+       keys are set on the body exactly as the rig holds it */
+    if (S.jig) rfJiggleTick(S.jig, dt * S.speed, !!(S.mixer && (PREV || S.playing)));
     camStep();
     orbit.update();
     updateGhosts();

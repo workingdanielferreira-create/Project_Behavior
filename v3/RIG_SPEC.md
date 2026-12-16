@@ -392,3 +392,19 @@ pivot; its reach is (side width, mouth-line softness, front fade). Jaw children 
 File: `rig.face = {joints, reach, poses: {expression: {joint: {t, r, s}}}}` (model space metres; r = quaternion,
 s = scale, both about the joint). `char3d.js c3dFaceBake` uses `rfFaceBaker` when the base's rig has a face section,
 else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move the face joints with the face.
+
+## 15. Flesh jiggle on any joint (Rig Studio 3D, Daniel 2026-12-16)
+- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness. Saved as
+  `rig.jiggle = {joint: {amt, stiff}}` in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
+- Runtime `v3/js/rigfit.js` (`rfJigList`, `rfJiggleBake`, `rfJiggleScene`, `rfJiggleSetup`, `rfJiggleTick`). Per joint A a
+  bone `Swing_Jiggle_<A>` is ADDED under A (the `Swing_` prefix keeps rig layers, accessory lists and bone pickers off
+  it; clips never key it). Each skin point gives `amt x weight on A x fall-off` (low on the bone, full at the flesh's
+  outer edge) of A's weight to it; clothes / hair take the share of the skin point under them (no poke-through). A
+  point with 4 influences frees its smallest one (< 6 %) for it. Inverse bind = T(-c) x A's, so the rest shape is
+  exact; the clip shape changes only by that freed weight (measured <= ~5 mm on a mannequin attack pose).
+- The spring works on the offset from where A carries the flesh, damped against A's own motion: steady travel drags
+  nothing, accelerations (bob, start / stop, turns, hits, Shake) wobble it; soft limit `reach = 1.5 + 5 x amt` cm.
+  Stiffness = Character Studio's swing scale (k = .02 + .28 st^2, drag = .03 + .12 st per 60 Hz step).
+- Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
+  {joint: {swing, stiff}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
+  hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
