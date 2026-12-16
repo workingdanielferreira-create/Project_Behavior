@@ -467,6 +467,20 @@ offsets vs the model's, warned past 5 cm). Then `ue_pack.py build` with the quat
 run / jump / idle / turn / potion dropped), worst bone direction gap 7.7 deg; three bone-set variants in the pack,
 all read the same way. Checked body vs source joint by joint (stick figures, roll / hit / execution / air combo).
 
+**Feminine move packs (Daniel 2026-12-16: "as many good quality feminine animations as possible").** BVH mocap ->
+move pack: `v3/tools/bvh_pack.py <100style|cologne|bandai> <folder> [Name] [--check]` (numpy only), same output and
+retarget as `ue_pack.py` (it reuses `ue_pack.Source` / `Target`). The BVH rest skeleton is read as is (OFFSETs, zero
+rotations; a rest that is no pose, as Bandai Namco's, falls back to the first frame), lifted so the toes are on the
+floor, and bones are found by STRUCTURE (hips = the joint holding both legs + the spine, chest = the first spine joint
+that branches, arm = clavicle / upper / fore / hand, leg = thigh / shin / foot / toe), not by name. Each clip is turned
+to face +Z and starts at the origin. 100STYLE: one looping cycle per file (`find_loop`: start / end pose + speed match,
+hips turn < 25 deg, moving at least a set speed), its performer's neutral idle stance counts as upright
+(`neutral_spine`, else every move hunches ~25 deg at the neck); Cologne: whole takes, calibration T-pose and the arms
+coming down trimmed. Idle clips keep 1 cm key tolerance (breathing). Built: `packs/Feminine_Styles.glb` (161: 23
+styles x walk / run / back / side / idle) and `packs/Feminine_Mocap.glb` (51 takes of 5 female performers: walks, runs,
+jumps, crouches, waves, dances, tennis, boxing, a tantrum). Sources + licences (CC BY 4.0, attribution required):
+`v3/tools/library/feminine_sources.md`. Checked on VRoid_Female, QueChan_Female and Freya_Female in three.js.
+
 **Root motion (2026-11-23).** V3 clips were all in place; travelling moves are now allowed. `glbody.js glbPrepRM`
 (at load): a clip whose hips end >= 0.25 m (ground plane) from where they started, and whose name is not a sim-driven
 clip (`GLB_RM_SKIP`: idle / run / ko / getup / hit_* / dodge / switch_* / jump / defend ...), has its hips' ground path
