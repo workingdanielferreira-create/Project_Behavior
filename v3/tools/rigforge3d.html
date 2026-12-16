@@ -463,6 +463,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/retarget.js"></script>
+<script src="../js/rigfit.js"></script>   <!-- a base's Rig Studio 3D rig (<Base>.rig.json) applied at load, as Character Studio 3D and the game do -->
 <script src="../js/fxsafe.js"></script>
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with FX Studio 3D) -->
 <script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with FX Studio 3D + the game) -->
@@ -988,9 +989,47 @@ details.adv[open] > summary { margin-bottom: 6px; }
   }
 
   /* ---------------------------------------------------------------- load */
+  /* a base body's Rig Studio 3D rig (Daniel 2026-12-16 "Rig Forge isn't detecting the saved rig changes"): the
+     <Base>.rig.json beside the .glb, read from the characters folder; null = none (or no folder / not a listed file) */
+  var rigRel = function (rel) { return rel && /\.glb$/i.test(rel) ? rel.replace(/\.glb$/i, ".rig.json") : ""; };
+  async function rigSidecar(rel) {
+    var p = rigRel(rel); if (!CH.dir || !p || typeof rfApply !== "function") return null;
+    try {
+      var parts = p.split("/"), d = CH.dir;
+      for (var i = 0; i < parts.length - 1; i++) d = await d.getDirectoryHandle(parts[i]);
+      var rig = JSON.parse(await (await (await d.getFileHandle(parts[parts.length - 1])).getFile()).text());
+      return rig && rig.format === RF_FORMAT ? rig : null;
+    } catch (e) { return null; }
+  }
   function loadArrayBuffer(buf, name, handle) {
+    var rel = S.pendingRel || "";
+    rigSidecar(rel).then(function (rig) { S.rigApplied = null; parseGlb(buf, name, handle, rig, rel); });
+  }
+  function parseGlb(buf, name, handle, rig, rel) {
     new THREE.GLTFLoader().parse(buf, "", function (gltf) {
       rtUseMap(gltf.scene);              /* a model's original rig (pb_bone_map): game names on its humanoid bones, own bones kept */
+      var mesh0 = false; gltf.scene.traverse(function (o) { if (o.isSkinnedMesh) mesh0 = true; });
+      if (rig && mesh0) {
+        /* the body with its Rig Studio rig, exactly as char3d.js gives it to the game: a second copy of the file gets
+           rfApply (joints moved, missing bones added, weights as saved); clips in the file are fitted onto it with the
+           game's retarget (world rotations), like every clip the game plays on a rigged base. The .glb is not changed. */
+        new THREE.GLTFLoader().parse(buf.slice(0), "", function (g2) {
+          rtUseMap(g2.scene); var info = null;
+          try { info = rfApply(g2.scene, rig); } catch (err) { console.error(err); }
+          if (!info) { status("Could not apply " + rigRel(rel) + "; showing " + name + " without it.", true); go(gltf); return; }
+          if (gltf.animations.length) {
+            var clips = {};
+            try { clips = rtClips(gltf.animations, gltf.scene, g2.scene); }
+            catch (err) { status("Could not fit " + name + "'s clips to its rig: " + err.message, true); }
+            g2.animations = Object.keys(clips).map(function (k) { return clips[k]; }); g2.pbKeys = {};
+          } else g2.animations = [];
+          S.rigApplied = {rel: rigRel(rel), info: info}; go(g2);
+        }, function (err) { status("Could not read " + name + ": " + (err && err.message || err), true); });
+        return;
+      }
+      go(gltf);
+    }, function (err) { CH.loading = -1; S.verNote = ""; status("Could not read " + name + ": " + (err && err.message || err), true); });
+    function go(gltf) {
       var mesh = false; gltf.scene.traverse(function (o) { if (o.isSkinnedMesh) mesh = true; });
       if (mesh && !gltf.animations.length) {
         /* a base body on its original rig, or a character asset (hair, part, outfit) has no clips: show the shared
@@ -1016,7 +1055,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
                   pbExt: ext, pbKeys: (gltf.scene.userData && gltf.scene.userData.pb_keys) || {},
                   slim: {meta: meta, body: body.name}}, name, handle);
       });
-    }, function (err) { CH.loading = -1; S.verNote = ""; status("Could not read " + name + ": " + (err && err.message || err), true); });
+    }
   }
   /* the shared body: picked once, its file handle remembered (IndexedDB) so later opens reuse it */
   var BODY = {buf: null, name: "", pending: null};
@@ -1187,6 +1226,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     $("spread").value = S.data.fade; $("spreadOut").textContent = S.data.fade >= WHOLE ? "whole" : S.data.fade + " f";
     $("drop").hidden = true; $("fileName").textContent = name + (S.slim ? " (clips, shown on " + S.slim.body + ")" : "") +
       (S.rigMap ? " (own rig" + (S.borrowed ? ", clips from " + S.borrowed : "") + ")" : "") +
+      (S.rigApplied ? " · Rig Studio rig: " + S.rigApplied.info.moved + " joints moved, " + S.rigApplied.info.added + " bones added" : "") +
       (S.fileHandle ? "" : " (no folder access: Save downloads a copy)");
     $("save").disabled = false; S.dirty = false; uiUndo();
     setPlaying(false);
@@ -2731,6 +2771,10 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function inFrame() { try { return window.self !== window.top; } catch (e) { return true; } }
   function save() {
     if (!S.root) return;
+    if (S.rigApplied) {   /* the .glb would get the rig baked in and the game would apply the rig.json on top again */
+      status("Save is off for " + S.fileName + ": it is shown with its Rig Studio rig (" + S.rigApplied.rel.split("/").pop() + "). Saving would bake that rig into the .glb and the game would apply it a second time. Save moves into a fighter or a move pack instead (or remove the rig in Rig Studio 3D first).", true);
+      return;
+    }
     if (S.borrowed && !window.confirm(S.fileName + " is a base body on its own rig. Saving writes the clips shown (from " +
         S.borrowed + ") into this base file. Save anyway?")) return;
     status("Saving…");
@@ -3550,11 +3594,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
     return CF.dir && CF.name ? [dir + CF.name + ".fxkit.json", dir + "character.json"] : [];
   }
   PBSync.watch({dir: function () { return CH.dir; },
-    files: function () { return (CH.openRel ? [CH.openRel] : []).concat(cfPaths()); },
+    files: function () { return (CH.openRel ? [CH.openRel, rigRel(CH.openRel)] : []).concat(cfPaths()); },
     onChange: async function (ch) {
       var names = ch.map(PBSync.name).join(", "), P = cfPaths();
-      if (CH.openRel && ch.indexOf(CH.openRel) >= 0) {
-        if ((S.dirty || CF.dirty) && await PBSync.ask(PBSync.name(CH.openRel) + " was saved in another window. Reload it here? Your unsaved changes would be lost (Keep mine: your next Save writes over it, its old copy goes to _backups).", ["Reload", "Keep mine"]) !== 0) {
+      if (CH.openRel && (ch.indexOf(CH.openRel) >= 0 || ch.indexOf(rigRel(CH.openRel)) >= 0)) {   /* the .glb or its Rig Studio rig */
+        if ((S.dirty || CF.dirty) && await PBSync.ask(names + " was saved in another studio. Reload it here? Your unsaved changes would be lost.", ["Reload", "Keep mine"]) !== 0) {
           status("Kept your unsaved changes; " + PBSync.name(CH.openRel) + " on disk is newer.", true); return;
         }
         var i = -1; CH.list.forEach(function (c, j) { if (c.rel === CH.openRel) i = j; });

@@ -721,9 +721,11 @@ window gets focus or another studio pings that it saved) each checks the files i
   `.fxkit.json` / `character.json`, merged into its unsaved changes (`PBSafe.merge3`).
 - FX Studio 3D: the open `.fxkit.json` (merged into unsaved edits, undo steps too), `character.json` and `<name>.glb`
   (re-opened, unsaved FX edits laid back on top).
-A studio's own saves are wrapped in `PBSync.hold()` / `release()` so they never trigger its own reload. Rig Forge 3D
-does not apply a base's `.rig.json` at all (it edits the `.glb` itself), so Rig Studio saves show in Character Studio
-and the game, not in Rig Forge.
+A studio's own saves are wrapped in `PBSync.hold()` / `release()` so they never trigger its own reload.
+Rig Forge 3D applies a base's `<Base>.rig.json` when it opens it from the characters folder (`js/rigfit.js` rfApply on
+a second copy, the file's clips fitted on with the game's retarget, as `char3d.js` gives the body to the game) and
+reloads when Rig Studio saves it. Save into the `.glb` is OFF for a body shown with its rig: it would bake the rig into
+the file and the game would apply the `.rig.json` a second time.
 
 **Ground check** (`js/groundcheck.js`, shared): the lowest point of the FEET (skinned foot / toe vertices as drawn)
 against the ground under them. States: **on the ground** (within 3 cm, green), **in the air** on purpose (blue),
