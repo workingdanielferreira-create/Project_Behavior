@@ -467,6 +467,12 @@ offsets vs the model's, warned past 5 cm). Then `ue_pack.py build` with the quat
 run / jump / idle / turn / potion dropped), worst bone direction gap 7.7 deg; three bone-set variants in the pack,
 all read the same way. Checked body vs source joint by joint (stick figures, roll / hit / execution / air combo).
 
+**Move packs on other bodies (Daniel 2026-12-16: "all added animations are placing the character face down").** Pack
+moves are solved on the shared body; Rig Forge 3D played them raw, so on a base on its original rig (VRoid, QueChan,
+Freya ...) every pack move (Katana etc. too) laid the body flat. `stockFind` now retargets a pack move onto the open
+body with retarget.js `rtClips` (world rotations; the shared body itself = unchanged), cached per body, for both
+preview and Apply.
+
 **Feminine move packs (Daniel 2026-12-16: "as many good quality feminine animations as possible").** BVH mocap ->
 move pack: `v3/tools/bvh_pack.py <100style|cologne|bandai> <folder> [Name] [--check]` (numpy only), same output and
 retarget as `ue_pack.py` (it reuses `ue_pack.Source` / `Target`). The BVH rest skeleton is read as is (OFFSETs, zero

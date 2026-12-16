@@ -4267,7 +4267,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var ud = g.scene.userData || {};
       if (!ud.pb_moves) { status(name + " is not a move pack (no pb_moves). If it is characters/ual_swordsman/" +
         "ual_moves(_drafts).glb, this copy was saved over as a character: run Update V3 to get the pack back.", true); return; }
-      PACK = {anims: g.animations, pk: ud.pb_keys || {}, meta: ud.pb_moves, name: name, rel: rel || ""};
+      PACK = {anims: g.animations, pk: ud.pb_keys || {}, meta: ud.pb_moves, name: name, rel: rel || "", scene: g.scene, rt: null};
       if (keep) chDb("readwrite", function (st) { return st.put({buf: buf, name: name, rel: rel || ""}, "movepack"); }).catch(function () {});
       libBuild(); packReadout();
     }, function (err) { status("Could not read the move pack " + name + ": " + (err && err.message || err), true); });
@@ -4333,10 +4333,25 @@ details.adv[open] > summary { margin-bottom: 6px; }
   /* preview (Daniel 2026-11-26): a click on a ▶ move plays it on the body straight from its clip, looping, without
      touching the action; Apply / Stop preview / Esc / Play / a frame step / another action ends it */
   var PREV = null;
-  function stockClip(it) {
+  function stockClip(it) { var p = stockFind(it); return p && p.c; }
+  /* a library move's clip + its key eases. Pack moves are solved on the shared body: on another body (a base on its
+     original rig, Daniel 2026-12-16: "all added animations place the character face down") they are retargeted onto
+     it first (retarget.js rtClips, world rotations; the same skeleton = unchanged), cached per body */
+  function stockFind(it) {
     var st = it.pack ? PACK : BODY.stock, name = it.clip || it.name, c = null; if (!st) return null;
     st.anims.forEach(function (a) { if (a.name === name) c = a; });
-    return c;
+    if (!c || !it.pack || !PACK.scene || !S.root) return c && {c: c, pk: st.pk};
+    if (!PACK.rt || PACK.rt.root !== S.root) PACK.rt = {root: S.root, clips: {}, pk: {}};
+    if (!PACK.rt.clips[name]) {
+      var r = null;
+      try { r = rtClips([c], PACK.scene, S.root)[name]; } catch (err) { status("Could not fit " + name + " to this body: " + err.message, true); }
+      if (!r) return null;
+      var n = r.tracks.length ? r.tracks[0].times.length : 0, e = st.pk[name] && st.pk[name].e;
+      PACK.rt.clips[name] = r;
+      if (r !== c) PACK.rt.pk[name] = {e: e && e.length === n ? e : r.tracks.length ? Array.prototype.map.call(r.tracks[0].times, function () { return "linear"; }) : []};
+      else if (st.pk[name]) PACK.rt.pk[name] = st.pk[name];
+    }
+    return {c: PACK.rt.clips[name], pk: PACK.rt.pk};
   }
   function libPreview(it) {
     if (!S.mixer || !S.root || !it || it.kind !== "move" || !$("libPrevOn").checked) return;
@@ -4458,8 +4473,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     libPut(m); status("Saved " + S.clip + " as the move “" + nm.name + "” (" + (m.ms / 1000).toFixed(2) + " s).");
   };
   function stockMove(it) {
-    var st = it.pack ? PACK : BODY.stock, name = it.clip || it.name, c = null; if (!st) return null;
-    st.anims.forEach(function (a) { if (a.name === name) c = a; });
+    var name = it.clip || it.name, f = stockFind(it), c = f && f.c, st = f && {pk: f.pk};
     if (!c) return null;
     if (!st.pk[name]) {                                         /* a frame-by-frame clip: every frame is a key */
       var tr0 = c.tracks[0], e = []; for (var i = 0; i < tr0.times.length; i++) e.push("linear");
