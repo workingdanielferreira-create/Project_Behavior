@@ -52,6 +52,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .jl button.sel { background: var(--accent); color: #0b1020; border-color: var(--accent); }
 .jl button.moved::after { content: " •"; color: var(--ok); }
 .jl button.sel.moved::after { color: #0b1020; }
+.jl button.jig::before { content: "≈ "; color: #ff9fd0; }
+.jl button.sel.jig::before { color: #0b1020; }
 .note { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 7px; padding: 8px 10px; line-height: 1.45; }
 kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 input[type=range] { width: 150px; }
@@ -84,9 +86,10 @@ input[type=range] { width: 150px; }
       <select id="srcSel" aria-label="Animations to test from" title="Where the test clips come from: the game's clips, the weapon moves, a move pack or a Paragon hero (fitted to this body with the game's retarget)" hidden></select>
       <select id="clipSel" aria-label="Clip to test" hidden></select>
       <button type="button" id="pauseBtn" aria-pressed="false" title="Pause / play the test clip (P)" hidden>Pause</button>
+      <button type="button" id="shakeBtn" title="Shake test (K): a sideways jolt, to see the jiggle (and nothing else moves)" hidden>Shake</button>
       <select id="speedSel" aria-label="Playback speed" title="Playback speed of the test clip" hidden><option value="1">1x</option><option value="0.75">0.75x</option><option value="0.5">0.5x</option><option value="0.25">0.25x</option></select>
     </div>
-    <div class="tip"><kbd>G</kbd> move arrows · <kbd>R</kbd> rotate rings · <kbd>F</kbd> free drag · Drag an anchor = move the joint (its depth centres itself in the body) · <kbd>Shift</kbd>+click the body = put the picked joint in the middle of the body there · arrows = nudge · drag the empty space = turn · right drag = pan · wheel = zoom · <kbd>1</kbd>-<kbd>4</kbd> views · <kbd>M</kbd> mirror · <kbd>C</kbd> centre the picked joint · <kbd>E</kbd> face · <kbd>S</kbd> squash (face poses)</div>
+    <div class="tip"><kbd>G</kbd> move arrows · <kbd>R</kbd> rotate rings · <kbd>F</kbd> free drag · Drag an anchor = move the joint (its depth centres itself in the body) · <kbd>Shift</kbd>+click the body = put the picked joint in the middle of the body there · arrows = nudge · drag the empty space = turn · right drag = pan · wheel = zoom · <kbd>1</kbd>-<kbd>4</kbd> views · <kbd>M</kbd> mirror · <kbd>C</kbd> centre the picked joint · <kbd>E</kbd> face · <kbd>S</kbd> squash (face poses) · <kbd>J</kbd> jiggle on the picked joint · <kbd>K</kbd> shake (Test)</div>
     <div id="loading">Loading…</div>
   </div>
   <div class="side">
@@ -111,6 +114,12 @@ input[type=range] { width: 150px; }
         <label title="Joints below the moved one move with it"><input id="follow" type="checkbox"> Children follow</label>
         <label title="While dragging, the joint stays in the middle of the body front-to-back (as seen from the camera)"><input id="autoDepth" type="checkbox" checked> Keep inside body</label>
         <label title="Show the bones of the model's original rig that are not template joints (hair, skirt, twist, face ...) as teal anchors: move / turn them like any joint (O)"><input id="ownBones" type="checkbox" checked> Own bones</label>
+      </div>
+      <div id="jigBox" class="sec" style="gap:6px">
+        <div class="row"><label title="Motion physics on this joint (J): the skin it holds (by its skin weights, more on the outer flesh than on the bone) lags, wobbles and settles when the body moves. Off by default; at rest nothing changes. Saved in the rig file: Test, Character Studio 3D, Rig Forge 3D and the game play it"><input id="jOn" type="checkbox"> Jiggle (skin / fat physics)</label></div>
+        <div class="row"><label title="How much of the joint's skin moves, and how far (0 = none). Character Studio 3D can change it per character, like a part's Swing">Amount <input id="jAmt" type="range" min="0.05" max="1" step="0.01"></label><span id="jAmtV" class="note" style="padding:2px 6px"></span></div>
+        <div class="row"><label title="Low = soft and wobbly, high = firm, springs straight back (the same scale as Character Studio 3D's swing stiffness)">Stiffness <input id="jStiff" type="range" min="0" max="1" step="0.01"></label><span id="jStiffV" class="note" style="padding:2px 6px"></span></div>
+        <div class="note" id="jNote"></div>
       </div>
     </div>
     <div class="sec" id="faceSec" hidden>
@@ -179,7 +188,7 @@ input[type=range] { width: 150px; }
 const $ = id => document.getElementById(id);
 const R = {X: {}, T: {}, tpl: RF_TEMPLATE, lsrc: null, lw: null, lwKey: '', Q0: {}, rot: {}, gmode: 'translate', dir: null, bases: [], path: '', buf: null, scene: null, meshes: [], J: {}, J0: {}, H: 1.7, mx: 0, rig0: null, sel: '', hist: [], fut: [],
   weights: 'keep', soft: .8, smooth: 6, xray: true, showW: false, test: false, saved: '', auto: null, autoKey: '',
-  fm: false, fe: '', amt: 1, mix: null, reach: {}, poses: {}, fuse: false, fJ0: {}, reach0: {}, hw: null, hwKey: ''};   // face: mode, expression edited, preview amount / mix, reaches, poses, used
+  jig: {}, fm: false, fe: '', amt: 1, mix: null, reach: {}, poses: {}, fuse: false, fJ0: {}, reach0: {}, hw: null, hwKey: ''};   // face: mode, expression edited, preview amount / mix, reaches, poses, used
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
 
 /* ---------------------------------------------------------------- files */
@@ -295,6 +304,7 @@ async function openBase(path) {
   R.J = {}; for (const n in J0) R.J[n] = J0[n].clone();
   if (R.rig0 && R.rig0.joints) for (const n in R.rig0.joints) R.J[n] = new THREE.Vector3().fromArray(R.rig0.joints[n]);
   R.rot = R.rig0 && R.rig0.rot ? JSON.parse(JSON.stringify(R.rig0.rot)) : {};
+  R.jig = R.rig0 && R.rig0.jiggle ? JSON.parse(JSON.stringify(R.rig0.jiggle)) : {};
   R.weights = R.rig0 ? R.rig0.weights || 'keep' : (/Mannequin/i.test(path) ? 'auto' : 'keep');
   if (R.weights === 'lucia' && !await luciaSrc()) R.weights = 'auto';
   initFace();
@@ -325,8 +335,8 @@ function fillJointList() { const el = $('jl'); el.innerHTML = '';
     d.appendChild(box); el.appendChild(d); }
   markList(); }
 function markList() { const P = R.fm && R.fe ? R.poses[R.fe] || {} : null;   // posing: dot = moves in this expression
-  document.querySelectorAll('#jl button, #fl button').forEach(b => { const n = b.dataset.j; b.classList.toggle('sel', n === R.sel); b.classList.toggle('moved', P ? !!P[n] : !!(R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4)); }); }
-function pick(n) { R.sel = n; syncGizmo(); $('selName').textContent = n || 'none (click an anchor)'; ['jx', 'jy', 'jz'].forEach(k => { $(k).disabled = !n; }); fillXYZ(); syncRig(); markList(); paintWeights(); drawHud(); fillReach(); }
+  document.querySelectorAll('#jl button, #fl button').forEach(b => { const n = b.dataset.j; b.classList.toggle('sel', n === R.sel); b.classList.toggle('jig', !!R.jig[n]); b.classList.toggle('moved', P ? !!P[n] : !!(R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4)); }); }
+function pick(n) { R.sel = n; fillJig(); syncGizmo(); $('selName').textContent = n || 'none (click an anchor)'; ['jx', 'jy', 'jz'].forEach(k => { $(k).disabled = !n; }); fillXYZ(); syncRig(); markList(); paintWeights(); drawHud(); fillReach(); }
 function fillXYZ() { const p = R.fm && anchors[R.sel] ? anchors[R.sel].position : R.J[R.sel]; ['x', 'y', 'z'].forEach(k => { $('j' + k).value = p ? (p[k] * 100).toFixed(1) : ''; }); }
 ['x', 'y', 'z'].forEach(k => { $('j' + k).onchange = () => { const p = R.J[R.sel]; if (!p) return; const v = parseFloat($('j' + k).value); if (!isFinite(v)) return; const q = p.clone(); q[k] = v / 100; setJoint(R.sel, q); commit(); }; });
 const children = n => RF_BONES.filter(b => b[1] === n).map(b => b[0]).concat(Object.keys(R.X).filter(c => R.X[c] === n), Object.keys(R.T).filter(c => R.T[c] === n));
@@ -524,13 +534,30 @@ $('fReset').onclick = () => { for (const n in R.fJ0) R.J[n] = R.fJ0[n].clone(); 
 ['x', 'y', 'z'].forEach(k => { $('r' + k).onchange = () => { const r = R.reach[R.sel]; const v = parseFloat($('r' + k).value) / 100; if (!r || !isFinite(v) || v <= 0) return; r[k] = v;
   if ($('mirror').checked && isSide(R.sel)) { const t = R.reach[rfMirrorName(R.sel)]; if (t) t[k] = v; } touchFace(); }; });
 
+/* ---------------------------------------------------------------- jiggle (flesh physics) on the picked joint: rig.jiggle
+   (rigfit.js rfJiggleBake): the joint's skin, by its weights, springs after the body moves. Mirror sets the twin too */
+const jigOk = n => !!n && !!R.J[n] && !isFace(n);
+function fillJig() { const n = R.sel, ok = jigOk(n), j = ok && R.jig[n], d = j || RF_JIG_DEF;
+  $('jigBox').hidden = R.fm && isFace(n); $('jOn').disabled = !ok; $('jOn').checked = !!j; $('jAmt').disabled = $('jStiff').disabled = !j;
+  $('jAmt').value = d.amt; $('jAmtV').textContent = (+d.amt).toFixed(2); $('jStiff').value = d.stiff; $('jStiffV').textContent = (+d.stiff).toFixed(2);
+  const all = Object.keys(R.jig); $('jNote').textContent = (!n ? 'Pick a joint to give its skin jiggle. ' : !ok ? 'Face joints shape expressions: pick a body joint. ' : j ? 'The skin this joint holds (W shows it) jiggles: more on the outer flesh, less on the bone. Test (T) + Shake (K) to see it. ' : '') +
+    (all.length ? 'Jiggling: ' + all.join(', ') + '.' : 'No joint jiggles yet (off by default).'); }
+function setJig(f) { const n = R.sel; if (!jigOk(n)) return; const t = $('mirror').checked && (isSide(n) || isOwn(n) || isTx(n)) ? twinOf(n) : null;
+  [n].concat(t && R.J[t] && t !== n ? [t] : []).forEach(m => f(m)); fillJig(); markList(); drawHud(); drawFile(); }
+$('jOn').onchange = () => { const on = $('jOn').checked; setJig(m => { if (on) R.jig[m] = Object.assign({}, R.jig[R.sel] || RF_JIG_DEF); else delete R.jig[m]; }); commit(); if (R.test) setTest(true);
+  status(on ? R.sel + ' jiggles (amount ' + R.jig[R.sel].amt + ', stiffness ' + R.jig[R.sel].stiff + '). Test (T) to see it, Save to keep it.' : R.sel + ': no jiggle.'); };
+['Amt', 'Stiff'].forEach(k => { const el = $('j' + k), key = k === 'Amt' ? 'amt' : 'stiff';
+  el.oninput = () => { const v = +el.value; setJig(m => { if (R.jig[m]) R.jig[m][key] = v; }); };
+  el.onchange = () => { commit(); if (R.test) setTest(true); }; });
+$('shakeBtn').onclick = () => { R.shakeN = (R.shakeN || 0) + 1; R.kick = new THREE.Vector3((R.shakeN % 2 ? 1 : -1) * 3, 1.2, 0); };
+
 /* ---------------------------------------------------------------- undo / redo */
 const bodySnap = () => JSON.stringify({j: rigData(false).joints, r: R.rot});
 const snap = () => { const j = {}; ALL().forEach(n => { if (R.J[n]) j[n] = R.J[n].toArray(); }); const re = {}; for (const n in R.reach) re[n] = R.reach[n].toArray();
-  return JSON.stringify({j, r: R.rot, f: R.fuse, re, p: R.poses}); };
+  return JSON.stringify({j, r: R.rot, f: R.fuse, re, p: R.poses, jg: R.jig}); };
 function commit() { const s = snap(); if (R.hist[R.hist.length - 1] === s) return; R.hist.push(s); if (R.hist.length > 200) R.hist.shift(); R.fut = []; drawHud(); }
 function restore(s) { const o = JSON.parse(s), j = o.j; for (const n in j) R.J[n] = new THREE.Vector3().fromArray(j[n]); R.rot = o.r || {}; R.auto = null;
-  R.fuse = !!o.f; R.poses = o.p || {}; R.reach = {}; for (const n in o.re || {}) R.reach[n] = new THREE.Vector3().fromArray(o.re[n]); syncFaceUI();
+  R.fuse = !!o.f; R.poses = o.p || {}; R.jig = o.jg || {}; fillJig(); R.reach = {}; for (const n in o.re || {}) R.reach[n] = new THREE.Vector3().fromArray(o.re[n]); syncFaceUI();
   syncGizmo(); syncRig(); fillXYZ(); markList(); drawHud(); deformFace(); paintWeights(); }
 function undo() { if (R.hist.length < 2) return; R.fut.push(R.hist.pop()); restore(R.hist[R.hist.length - 1]); }
 function redo() { if (!R.fut.length) return; const s = R.fut.pop(); R.hist.push(s); restore(s); }
@@ -607,6 +634,7 @@ function rigData(withSkin) { const joints = {}; RF_BONES.forEach(([n]) => { if (
   const out = {format: RF_FORMAT, version: RF_VERSION, template: R.tpl, base: R.path, made: 'Rig Studio 3D', weights: R.weights, soft: R.soft, smooth: R.smooth, mirror_x: Math.round(R.mx * 1e5) / 1e5, joints};
   const rot = {}; for (const n in R.rot) { const q = R.rot[n]; if (R.J[n] && Math.abs(q[3]) < 1 - 1e-7) rot[n] = q.map(v => Math.round(v * 1e6) / 1e6); } if (Object.keys(rot).length) out.rot = rot;
   if (R.fuse) out.face = faceData();
+  const jig = {}; for (const n in R.jig) if (R.J[n]) jig[n] = {amt: Math.round(R.jig[n].amt * 100) / 100, stiff: Math.round(R.jig[n].stiff * 100) / 100}; if (Object.keys(jig).length) out.jiggle = jig;
   if (withSkin && newWeights()) { const A = newWeights(); out.skin = {}; R.meshes.forEach((pm, mi) => { const key = R.meshes.filter(o => o.name === pm.name).length > 1 || !pm.name ? '#' + mi : pm.name; out.skin[key] = rfPackSkin(A[mi], pm.geometry.attributes.position.count); }); }
   return out; }
 const dirty = () => !!R.path && JSON.stringify(rigData(false)) !== R.saved;
@@ -624,7 +652,7 @@ $('removeBtn').onclick = async () => { if (!R.dir || !R.rig0) { status('No saved
   catch (e) { status('Could not remove: ' + e.message, true); } };
 function drawFile() { $('fileNote').innerHTML = R.path ? 'Body: <b>' + R.path + '</b><br>Rig file: <b>' + rigPath(R.path) + '</b> ' + (R.rig0 ? '(saved)' : '(none yet)') + '<br>Rig base: <b>' + rfTpl(R.tpl).label + '</b><br>Joints moved from the model\'s rig: ' +
   Object.keys(R.J).filter(n => R.J0src[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4).length + ' · bones added: ' + Object.keys(R.J).filter(n => !R.J0src[n] && !isFace(n)).length +
-  '<br>Face rig: ' + (R.fuse ? '<b>used</b> (' + Object.keys(R.poses).filter(e => Object.keys(R.poses[e]).length).length + ' expressions posed)' : 'not used (the game makes the expressions itself)') : ''; }
+  '<br>Face rig: ' + (R.fuse ? '<b>used</b> (' + Object.keys(R.poses).filter(e => Object.keys(R.poses[e]).length).length + ' expressions posed)' : 'not used (the game makes the expressions itself)') + '<br>Jiggle: ' + (Object.keys(R.jig).length ? '<b>' + Object.keys(R.jig).join(', ') + '</b>' : 'none (off)') : ''; }
 
 /* ---------------------------------------------------------------- test: the body on this rig, playing any clip
    (Daniel 2026-12-16 "select any available animations"): sources = the game's clips (ual_swordsman.glb), the weapon
@@ -665,10 +693,11 @@ function fillClips(src, rel) { const sel = $('clipSel'); sel.innerHTML = ''; con
   const want = localStorage.getItem('pbRigClip:' + rel) || (rel === GAME_SRC ? localStorage.getItem('pbRigClip') : '');
   const pref = src.list.find(c => c.name === want) || src.list.find(c => /^attack_normal|punch|sword_attack/i.test(c.name)) || src.list[0];
   if (pref) sel.value = pref.name; sel.dataset.src = rel; }
-async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGizmo(); $('testBtn').setAttribute('aria-pressed', on); $('clipSel').hidden = $('srcSel').hidden = $('pauseBtn').hidden = $('speedSel').hidden = !on; setPause(false); testGroup.clear(); mixer = null; restGroup.visible = rigGroup.visible = !on;
+async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGizmo(); $('testBtn').setAttribute('aria-pressed', on); $('clipSel').hidden = $('srcSel').hidden = $('pauseBtn').hidden = $('speedSel').hidden = $('shakeBtn').hidden = !on; R.jst = null; setPause(false); testGroup.clear(); mixer = null; restGroup.visible = rigGroup.visible = !on;
   const tk = R.tt = (R.tt || 0) + 1, live = () => R.test && tk === R.tt;   // a newer pick wins (sources read slowly)
   paintWeights(); drawHud(); if (!on || !R.buf) return;
   status('Building the test body…'); const gl = await c3dParse(R.buf.slice(0)); const rig = rigData(true), info = rfApply(gl.scene, rig);
+  const jpts = rfJiggleScene(gl.scene, rig); R.jst = rfJiggleSetup(gl.scene);   // flesh jiggle, as the game plays it
   gl.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const m = o.material; if (m && m.map) m.map.encoding = THREE.LinearEncoding; } });
   if (!live()) return; testGroup.add(gl.scene);
   if (!SRC.list.length) await scanSrc(); const rel = $('srcSel').value || GAME_SRC;
@@ -678,7 +707,7 @@ async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGi
   let c = null; try { c = rtClips(src.list.filter(k => k.name === sel.value), src.scene, gl.scene)[sel.value]; } catch (e) { status('Could not fit ' + sel.value + ' to this body: ' + e.message, true); return; }
   mixer = new THREE.AnimationMixer(gl.scene); if (c) mixer.clipAction(c).play();
   const shown = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : sel.value;
-  status('Test: ' + srcLabel(rel) + ' · ' + shown + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? (R.weights === 'lucia' ? 'Lucia\'s weights' : 'auto weights') : 'model\'s weights') + ', ' + rfTpl(R.tpl).short.toLowerCase() + ' rig base' : '') + '. T = back to editing.'); }
+  status('Test: ' + srcLabel(rel) + ' · ' + shown + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? (R.weights === 'lucia' ? 'Lucia\'s weights' : 'auto weights') : 'model\'s weights') + ', ' + rfTpl(R.tpl).short.toLowerCase() + ' rig base' : '') + (R.jst.list.length ? ', jiggle on ' + R.jst.list.map(j => j.d.n).join(', ') + ' (' + jpts + ' skin points; K = shake)' : '') + '. T = back to editing.'); }
 $('testBtn').onclick = () => setTest(!R.test);
 $('pauseBtn').onclick = () => setPause(!PLAY.paused);
 $('speedSel').value = String(PLAY.speed); if (!$('speedSel').value) { PLAY.speed = 1; $('speedSel').value = '1'; }
@@ -697,7 +726,7 @@ window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^[1-4]$/.test(k)) view(['front', 'side', 'back', 'top'][+k - 1]);
-  else if (k === 'x') $('xrayBtn').click(); else if (k === 'w') $('wBtn').click(); else if (k === 't') $('testBtn').click(); else if (k === 'p' && R.test) $('pauseBtn').click(); else if (k === 'c') $('centreBtn').click();
+  else if (k === 'x') $('xrayBtn').click(); else if (k === 'w') $('wBtn').click(); else if (k === 't') $('testBtn').click(); else if (k === 'p' && R.test) $('pauseBtn').click(); else if (k === 'k' && R.test) $('shakeBtn').click(); else if (k === 'j' && !R.test && !$('jOn').disabled) $('jOn').click(); else if (k === 'c') $('centreBtn').click();
   else if (k === 'e') $('faceBtn').click(); else if (k === 's') $('gScale').click();
   else if (k === 'g') setGizmo('translate'); else if (k === 'r') setGizmo('rotate'); else if (k === 'f') setGizmo('off');
   else if (k === 'm') { $('mirror').checked = !$('mirror').checked; drawHud(); }
@@ -705,7 +734,9 @@ window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.
   else if (/^arrow/.test(k) && R.sel && !R.test) { e.preventDefault(); const st = (e.shiftKey ? .01 : .002) * R.H, rt = new THREE.Vector3(), up = new THREE.Vector3();
     cam.matrixWorld.extractBasis(rt, up, new THREE.Vector3()); const p = R.J[R.sel].clone().addScaledVector(k === 'arrowleft' || k === 'arrowright' ? rt : up, (k === 'arrowleft' || k === 'arrowdown' ? -1 : 1) * st); setJoint(R.sel, p); clearTimeout(R.nt); R.nt = setTimeout(commit, 400); } });
 window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
-function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (mixer && !PLAY.paused) mixer.update(dt * PLAY.speed); ctl.update(); renderer.render(scene, cam); }
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (mixer && !PLAY.paused) mixer.update(dt * PLAY.speed);
+  if (R.jst) rfJiggleTick(R.jst, PLAY.paused ? 0 : dt * PLAY.speed, true, 0, R.kick); R.kick = null;   // jiggle after the clip posed the body
+  ctl.update(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 async function useDir(h) { R.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); }
 $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
