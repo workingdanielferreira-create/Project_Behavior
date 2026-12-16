@@ -399,7 +399,7 @@ function draw() {
           slider(id + 'rot.1', 'Turn (deg)', cur.rot[1], -45, 45, .5, 0) + slider(id + 'rot.2', 'Lean (deg)', cur.rot[2], -45, 45, .5, 0) +
           slider(id + 'scale', 'Size', cur.scale, .5, 2, .01, 1) + '</details>'; }
       h += '</div>'; });
-    const bad = ok.other.length; if (bad) h += '<p class="help">' + bad + ' part(s) are hidden: made for another skeleton than this base.</p>';
+    const bad = ok.other.length; if (bad) h += '<p class="help">' + bad + ' part(s) are hidden: cut for the other body (' + (S.ch && (S.ch.base.sex || 'male') === 'female' ? 'male' : 'female') + ').' + (S.ch && !/^ubc_/.test(S.ch.base.id) ? ' Wardrobe parts are modelled on the UBC bodies and carried onto this one by its rig\'s joints, then fitted to its skin.' : '') + '</p>';
     h += '<h3>Accessories</h3><p class="help">Small pieces pinned to any bone (earrings, horns, a halo, a pouch, a sword on the back). They ride the bone and are never skinned, so the rig is untouched. Offsets are in the character\'s own frame: up is always up.</p>';
     const bones = S.ch ? c3dAccBones(S.ch) : [], kinds = Object.keys(C3D_ACC_SHAPES).map(k => [k, C3D_ACC_SHAPES[k][0]]).concat(Object.keys(PBW_MODELS).map(k => ['w:' + k, PBW_MODELS[k].name + ' (weapon)']));
     d.acc.forEach((a, i) => { const id = 'a.' + i + '.';
@@ -495,15 +495,17 @@ function hasFit(slot) { return !!(S.ch && S.ch.meshes.some(m => m.kind === 'part
 /* parts listed for this base: only those whose bones the base has */
 const partBones = {};
 /* the anime looks this body can wear (every piece found in the folder) */
-function lookList(ok) { const sex = S.ch && S.ch.base.sex, files = new Set(ok.all.map(p => p.file)); if (!sex) return [];
+function lookList(ok) { const sex = S.ch && (S.ch.base.sex || 'male'), files = new Set(ok.all.map(p => p.file)); if (!sex) return [];
   return Object.keys(C3D_LOOKS).filter(k => Object.entries(C3D_LOOKS[k]).every(([s, [id]]) => files.has(c3dLookFile(s, id, sex)))); }
-function wearLook(d, k) { const L = C3D_LOOKS[k], sex = (c3dBase(d.base) || {}).sex;
+function wearLook(d, k) { const L = C3D_LOOKS[k], sex = (c3dBase(d.base) || {}).sex || 'male';
   C3D_SLOTS.forEach(([s]) => { if (s !== 'eyebrows' && s !== 'beard') delete d.parts[s]; });
   for (const s in L) d.parts[s] = Object.assign(c3dPartDef(c3dLookFile(s, L[s][0], sex)), {tint: L[s][1]}); }
 function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], other = [], bySlot = {}, fam = S.ch ? S.ch.base.id : '';
-  const sex = S.ch ? S.ch.base.sex : '';
-  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = /^ubc_/.test(fam) ? /quaternius_|anime_parts/.test(f) || (/^(proxy|vroid|supplied)$/.test(i.src) && (!sex || i.sex === sex))   // proxy / VRoid / supplied parts: the copy fitted to this body
-      : fam === 'ual' ? false : !!S.ch && f.indexOf(S.ch.base.file.replace(/[^/]*$/, '')) === 0;   // other bases: only parts from their own folder
+  const sex = S.ch ? S.ch.base.sex || 'male' : '';   // the game body (no sex) wears the male cut
+  /* every body wears the wardrobe: the UBC bodies as modelled, any other body carried over by its rig's joints
+     (char3d.js c3dXferMesh, Daniel 2026-12-16); parts made for a body's own folder too */
+  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = (/quaternius_(ubc|outfits)|anime_parts/.test(f) && (!i.sex || !sex || i.sex === sex)) || (/^(proxy|vroid|supplied)$/.test(i.src) && (!sex || i.sex === sex))   // proxy / VRoid / supplied parts: the copy made for this sex
+      || (!!S.ch && !/^ubc_/.test(fam) && f.indexOf(S.ch.base.file.replace(/[^/]*$/, '')) === 0);
     (ok ? all : other).push(i); if (ok) (bySlot[i.slot] = bySlot[i.slot] || []).push(i); });
   return {all, other, bySlot}; }
 
@@ -665,12 +667,13 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
   if (b.dataset.preset != null) { const P = C3D_BODY_PRESETS[b.dataset.preset]; c3dBodyKeys().forEach(k => { const base = k.replace(/_[LR]$/, ''); d.body[k] = P[base] != null ? P[base] : 1; }); apply(); draw(); commit('body preset ' + b.dataset.preset); return; }
   if (b.dataset.base) { if (b.dataset.base === d.base) return; const B = c3dBase(b.dataset.base); d.base = B.id; d.skin = B.skins[0] ? B.skins[0].id : '';
     // keep only parts the new base can wear; outfit pieces made for the other body swap to the matching one
-    const ok = /^ubc_/.test(B.id), files = S.files ? S.files.parts : C3D_PART_FILES;
-    Object.keys(d.parts).forEach(s => { if (!ok) { delete d.parts[s]; return; } const i = c3dPartInfo(d.parts[s].file);
-      if (!i.sex || !B.sex || i.sex === B.sex) return;
-      const swap = files.find(f => f === d.parts[s].file.replace(/\/(Male|Female)_([^/]*)$/, '/' + (B.sex === 'male' ? 'Male' : 'Female') + '_$2'));
+    const files = S.files ? S.files.parts : C3D_PART_FILES, bsex = B.sex || 'male';   // every body wears the wardrobe (carried over by its rig on non-UBC bodies)
+    Object.keys(d.parts).forEach(s => { const i = c3dPartInfo(d.parts[s].file);
+      if (!C3D_XFER_SRC.includes(i.src) && !/^ubc_/.test(B.id)) { delete d.parts[s]; return; }
+      if (!i.sex || i.sex === bsex) return;
+      const swap = files.find(f => f === d.parts[s].file.replace(/\/(Male|Female)_([^/]*)$/, '/' + (bsex === 'male' ? 'Male' : 'Female') + '_$2'));
       if (swap) { d.parts[s] = Object.assign({}, d.parts[s], {file: swap}); return; }   // proxy parts: the same item fitted to the other body
-      const fam = (i.id.match(/_(Ranger|Peasant)_/) || [])[1], twin = files.map(c3dPartInfo).find(x => x.slot === s && x.sex === B.sex && (!fam || x.id.indexOf(fam) >= 0));
+      const fam = (i.id.match(/_(Ranger|Peasant)_/) || [])[1], twin = files.map(c3dPartInfo).find(x => x.slot === s && x.sex === bsex && (!fam || x.id.indexOf(fam) >= 0));
       if (twin) d.parts[s] = Object.assign({}, d.parts[s], {file: twin.file}); else delete d.parts[s]; });
     d.base_meshes = {};
     await rebuild(); draw(); view(0); commit('base ' + B.name); return; }
@@ -766,9 +769,16 @@ $('dirBtn').onclick = () => {
 $('reconnect').onclick = () => { if (!S.dir) return; S.dir.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(S.dir); }); };
 function fillOpen() { const dl = $('fighterList'); dl.innerHTML = ''; [...new Set((S.files ? S.files.kits : []))].sort().forEach(k => { const o = document.createElement('option'); o.value = k; dl.appendChild(o); });
   const sel = $('openSel'); sel.innerHTML = '<option value="">Open character…</option>';
-  (S.files ? S.files.saved : []).forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p.split('/')[0]; sel.appendChild(o); }); }
+  const saved = S.files ? S.files.saved : [], og1 = document.createElement('optgroup'); og1.label = 'Saved characters';
+  saved.forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p.split('/')[0]; og1.appendChild(o); }); if (saved.length) sel.appendChild(og1);
+  /* every game fighter, also one never opened here (Daniel 2026-12-16): it starts on the body it wears in the game */
+  const has = new Set(saved.map(p => p.split('/')[0])), fighters = [...new Set((S.files ? S.files.clips : []).map(p => p.split('/')).filter(a => a.length === 2 && a[1] === a[0] + '.glb').map(a => a[0]).concat(S.files ? S.files.kits : []))]
+    .filter(n => !has.has(n) && n !== 'ual_swordsman').sort();
+  if (fighters.length) { const og = document.createElement('optgroup'); og.label = 'Fighters (not made here yet)'; fighters.forEach(n => { const o = document.createElement('option'); o.value = 'new:' + n; o.textContent = n + ' (game body)'; og.appendChild(o); }); sel.appendChild(og); } }
 $('openSel').onchange = async () => { const p = $('openSel').value; $('openSel').value = ''; if (!p) return;
   if (dirty() && !confirm('Open ' + p.split('/')[0] + '? Unsaved changes here are lost (Undo can still bring them back).')) return;
+  if (/^new:/.test(p)) { const n = p.slice(4), d = c3dDefault(); d.name = n; d.base = 'ual'; d.parts = {}; S.d = c3dMerge(d); $('name').value = S.d.name; await rebuild(); S.saved = ''; draw(); view(0); commit('fighter ' + n);
+    status(n + ' on the body it wears in the game. Change anything, then Save: the game puts this character on ' + n + '.'); return; }
   try { const j = JSON.parse(await (await dirFile(p)).text()); S.d = c3dMerge(j); $('name').value = S.d.name; await rebuild(); S.saved = JSON.stringify(S.d); draw(); view(0); commit('open ' + S.d.name); status('Opened ' + p + '.'); }
   catch (e) { status('Could not open ' + p + ': ' + e.message, true); } };
 $('newBtn').onclick = async () => { if (dirty() && !confirm('Start a new character? Unsaved changes here are lost (Undo can still bring them back).')) return;

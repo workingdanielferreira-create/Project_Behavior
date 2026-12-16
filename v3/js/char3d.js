@@ -203,6 +203,8 @@ function c3dMerge(j) {
       pos: c3dVec(p.pos, 0, -1, 1), rot: c3dVec(p.rot, 0, -180, 180), scale: c3dNum(p.scale, 1, .2, 3),
       swing: c3dNum(p.swing, C3D_SW_SLOTS[slot] || 0, 0, 1), stiff: c3dNum(p.stiff, .5, 0, 1)};
     if (c3dPalRole(p.pal)) out.parts[slot].pal = p.pal; if (p.dye) out.parts[slot].dye = true; });
+  { const fb = new Set(); if (!/^ubc_/.test(out.base)) for (const k in out.parts) if (C3D_XFER_SRC.indexOf(c3dPartInfo(out.parts[k].file).src) >= 0) fb.add(c3dXferBody({base: B || {sex: ''}}, out.parts[k].file));
+    out.part_bodies = [...fb].sort(); }   // the UBC bodies the parts are carried from (read by the game, packed by build_kits.py)
   ['R', 'L'].forEach(s => { const w = o.weapons && o.weapons[s]; out.weapons[s] = w && typeof w === 'object' ? JSON.parse(JSON.stringify(w)) : false;
     const g = o.grip && o.grip[s] || {}; out.grip[s] = {pos: c3dVec(g.pos, 0, -.3, .3), rot: c3dVec(g.rot, 0, -180, 180)}; });
   return out;}
@@ -359,10 +361,85 @@ async function c3dSetPart(ch, slot, cfg) {
   const gl = await c3dGltf(ch.load, cfg.file), found = [];
   gl.scene.updateMatrixWorld(true); gl.scene.traverse(o => { if (o.isSkinnedMesh) found.push(o); });
   const host = c3dSkinMesh(ch); const parent = host ? host.mesh.parent : ch.model;
-  let n = 0; found.forEach(o => { const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, cover: c3dCoverOf(o), fix: ch.rigFix});
+  const X = c3dNeedsXfer(ch, cfg.file) ? await c3dXferSrc(ch, cfg.file) : null;
+  let n = 0; found.forEach(o0 => { const xf = X && host ? c3dXferMesh(ch, X, o0, host.mesh) : null, o = xf ? xf.mesh : o0;
+    const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, cover: xf ? null : c3dCoverOf(o0), fix: xf ? null : ch.rigFix, xfer: xf ? xf.U : null});
     if (!w) return; parent.add(w); ch.meshes.push({mesh: w, kind: 'part', slot, name: o.name}); n++; });
   if (!n) throw new Error(String(cfg.file).split('/').pop() + ' is made for another skeleton (bones do not match this base)');
   ch.design.parts[slot] = cfg; return true;}
+
+/* ---- wardrobe on every body (Daniel 2026-12-16: "most characters don't even have assigned parts"). The wardrobe
+   parts are modelled on the two UBC bodies. On any other base a part is carried over BY THE RIG: each of its bones'
+   piece moves from that bone's joint on the UBC body to the same joint on this body, turned onto this body's bone
+   direction and stretched to its bone length (blended by the part's own skin weights), then fitted to this body's
+   surface keeping the gap it had to the UBC skin (c3dFit, xfer). Its weights stay its own (mapped by RIG_SPEC name;
+   a bone this rig lacks = its nearest parent), so it moves with the clips like the body. ---- */
+const C3D_XFER_SRC = ['ubc', 'outfits', 'anime', 'vroid', 'supplied', 'proxy'];
+function c3dNeedsXfer(ch, file) { return !/^ubc_/.test(ch.base.id) && C3D_XFER_SRC.indexOf(c3dPartInfo(file).src) >= 0; }
+/* the UBC body a part was made on */
+function c3dXferBody(ch, file) { const i = c3dPartInfo(file), sex = i.sex || ch.base.sex || 'male';
+  return 'bases/quaternius_ubc/Superhero_' + (sex === 'female' ? 'Female' : 'Male') + '.glb'; }
+/* the source body (rest joints by RIG_SPEC name, surface grid) and the joint-to-joint moves onto this body; once per body */
+async function c3dXferSrc(ch, file) { const path = c3dXferBody(ch, file); ch.xsrc = ch.xsrc || {}; if (ch.xsrc[path]) return ch.xsrc[path];
+  const gl = await c3dGltf(ch.load, path), sc = gl.scene; sc.updateMatrixWorld(true);
+  const J = {}; sc.traverse(o => { if (o.isBone) { const c = rtCanon(o.name); if (!J[c]) J[c] = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); } });
+  let body = null; sc.traverse(o => { if (o.isSkinnedMesh && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
+  const n = body.geometry.attributes.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(body.bindMatrix);
+  const pa = body.geometry.attributes.position, na = body.geometry.attributes.normal;
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(body.bindMatrix).toArray(P, i * 3); if (na) v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize().toArray(N, i * 3); }
+  const cell = .04, grid = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
+  for (let i = 0; i < n; i++) { const k = key(Math.floor(P[i * 3] / cell), Math.floor(P[i * 3 + 1] / cell), Math.floor(P[i * 3 + 2] / cell)); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
+  // this body's joints (as modelled), model space
+  const T = {}; ch.W0.forEach((m, b) => { const c = rtCanon(b.name); if (!T[c] && !b.userData.rtOwn) T[c] = new THREE.Vector3().setFromMatrixPosition(m); });
+  const hs = (J.Head || v.set(0, 1.6, 0)).y - (J.LeftFoot ? J.LeftFoot.y : 0), ht = (T.Head ? T.Head.y : 1.6) - (T.LeftFoot ? T.LeftFoot.y : 0), kAll = hs > 1e-3 ? ht / hs : 1;
+  /* how thick the flesh is round each bone (mean distance of the skin it moves from the bone line), on both bodies:
+     a part also widens / narrows across a bone by that ratio (a broad mannequin chest vs the slim UBC one) */
+  const thick = (list, J0) => { const sum = {}, cnt = {}, v2 = new THREE.Vector3(), a = new THREE.Vector3();
+    list.forEach(([o, names]) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa2 = g.attributes.position, n2 = pa2.count;
+      for (let i = 0; i < n2; i += 2) { let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = [sw.getX, sw.getY, sw.getZ, sw.getW][k].call(sw, i); if (w > bw) { bw = w; bi = [si.getX, si.getY, si.getZ, si.getW][k].call(si, i); } }
+        const c = names[bi], pr = RT_CHAIN.find(p => p[0] === c); if (!c || !J0[c] || !pr || !J0[pr[1]]) continue;
+        v2.fromBufferAttribute(pa2, i).applyMatrix4(o.bindMatrix); const d = J0[pr[1]].clone().sub(J0[c]), l2 = d.lengthSq(); if (l2 < 1e-10) continue;
+        const t2 = Math.max(0, Math.min(1, v2.clone().sub(J0[c]).dot(d) / l2)); a.copy(J0[c]).addScaledVector(d, t2); sum[c] = (sum[c] || 0) + v2.distanceTo(a); cnt[c] = (cnt[c] || 0) + 1; } });
+    const out = {}; for (const c in sum) if (cnt[c] > 20) out[c] = sum[c] / cnt[c]; return out; };
+  const thS = thick([[body, body.skeleton.bones.map(b => rtCanon(b.name))]], J), thT = thick(c3dSkinSet(ch).map(m => [m.mesh, m.mesh.skeleton.bones.map(b => rtCanon(rtRole(b).name))]), T);
+  const M = {}, rot = {};
+  const chainKid = c => { const pr = RT_CHAIN.find(p => p[0] === c); return pr && J[pr[1]] && T[pr[1]] ? pr[1] : null; };
+  const parentOf = {}; sc.traverse(o => { if (o.isBone && o.parent && o.parent.isBone) parentOf[rtCanon(o.name)] = rtCanon(o.parent.name); });
+  const order = Object.keys(J).sort((a, b) => { let da = 0, db = 0; for (let x = a; parentOf[x]; x = parentOf[x]) da++; for (let x = b; parentOf[x]; x = parentOf[x]) db++; return da - db; });
+  order.forEach(c => { if (!T[c]) return; const kid = chainKid(c); let q = new THREE.Quaternion(), k = kAll, dir = null;
+    if (kid) { const ds = J[kid].clone().sub(J[c]), dt = T[kid].clone().sub(T[c]); if (ds.lengthSq() > 1e-10 && dt.lengthSq() > 1e-10) { q.setFromUnitVectors(ds.clone().normalize(), dt.clone().normalize()); k = dt.length() / ds.length(); dir = dt.normalize(); } }
+    else { let p = parentOf[c]; while (p && !rot[p]) p = parentOf[p]; if (p) q.copy(rot[p]); }
+    rot[c] = q;
+    const tr = thS[c] && thT[c] ? Math.max(.5, Math.min(2.5, thT[c] / thS[c])) : k;   // across the bone: the flesh ratio
+    const S = new THREE.Matrix4(); if (dir) S.copy(c3dScaleMat(dir, k, tr)); else S.makeScale(k, k, k);
+    M[c] = new THREE.Matrix4().makeTranslation(T[c].x, T[c].y, T[c].z).multiply(S).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-J[c].x, -J[c].y, -J[c].z)); });
+  return ch.xsrc[path] = {path, P, N, n, grid, cell, key, M, parentOf}; }
+/* one part mesh carried onto this body: a stand-in mesh (positions in the host body's mesh space, this body's bones
+   and rest binds) for c3dWrap, and U.xfer = its gap to the UBC skin per vertex */
+function c3dXferMesh(ch, X, o, host) {
+  const sk = o.skeleton, names = sk.bones.map(b => rtCanon(b.name)), useM = [], tb = [];
+  names.forEach((c, j) => { let x = c; while (x && !(X.M[x] && ch.bones[x])) x = X.parentOf[x]; if (!x) x = 'Hips'; useM.push(X.M[x] || new THREE.Matrix4()); tb.push(ch.bones[x] || ch.bones.Hips); });
+  if (tb.some(b => !b)) return null;
+  const g = o.geometry.clone(), pa = g.attributes.position, na = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pa.count;
+  const HB = host.bindMatrix, HBi = HB.clone().invert(), bind = o.bindMatrix, A = new THREE.Matrix4(), v = new THREE.Vector3(), N3 = new THREE.Matrix3(), L = new Float32Array(16);
+  const gap = new Float32Array(n).fill(NaN), t = {i: [], w: []}, mp = g.morphAttributes.position || [], mn = g.morphAttributes.normal || [];
+  for (let i = 0; i < n; i++) { L.fill(0); let tw = 0;
+    for (let k = 0; k < 4; k++) { const w = sw.getComponent ? sw.getComponent(i, k) : [sw.getX, sw.getY, sw.getZ, sw.getW][k].call(sw, i); if (!w) continue; const j = [si.getX, si.getY, si.getZ, si.getW][k].call(si, i);
+      const e = useM[j].elements; for (let q = 0; q < 16; q++) L[q] += w * e[q]; tw += w; }
+    if (tw < 1e-6) A.identity(); else { for (let q = 0; q < 16; q++) L[q] /= tw; A.fromArray(L); }
+    v.fromBufferAttribute(pa, i).applyMatrix4(bind);   // UBC model space
+    // its gap to the UBC skin, before the move (signed, along the skin normals near it)
+    { const d = c3dFitNear(X, v.x, v.y, v.z, t); if (d >= 0 && d < C3D_FIT_REACH) { let c = 0, ws = 0; for (let k = 0; k < C3D_FIT_K; k++) { const j = t.i[k], w = t.w[k]; if (!w) continue;
+        c += ((v.x - X.P[j * 3]) * X.N[j * 3] + (v.y - X.P[j * 3 + 1]) * X.N[j * 3 + 1] + (v.z - X.P[j * 3 + 2]) * X.N[j * 3 + 2]) * w; ws += w; } if (ws) gap[i] = c / ws; } }
+    v.applyMatrix4(A).applyMatrix4(HBi); pa.setXYZ(i, v.x, v.y, v.z);
+    N3.setFromMatrix4(HBi.clone().multiply(A).multiply(bind));
+    if (na) { v.fromBufferAttribute(na, i).applyMatrix3(new THREE.Matrix3().getNormalMatrix(HBi.clone().multiply(A).multiply(bind))).normalize(); na.setXYZ(i, v.x, v.y, v.z); }
+    mp.forEach(at => { v.fromBufferAttribute(at, i).applyMatrix3(N3); at.setXYZ(i, v.x, v.y, v.z); });
+    mn.forEach(at => { v.fromBufferAttribute(at, i).applyMatrix3(N3); at.setXYZ(i, v.x, v.y, v.z); }); }
+  const inv = tb.map(b => (ch.W0.get(b) || new THREE.Matrix4()).clone().invert());
+  const mesh = {name: o.name, geometry: g, material: o.material, bindMatrix: HB.clone(), skeleton: {bones: tb, boneInverses: inv},
+    morphTargetInfluences: o.morphTargetInfluences, morphTargetDictionary: o.morphTargetDictionary};
+  return {mesh, U: {gap, from: X.path}}; }
 
 /* Weapon_R / Weapon_L (+ WeaponTip_*) under the hands, when the base has none: at the middle of the fist, the weapon
    line out of the thumb side (pinky knuckle -> index knuckle), so weapons3d.js holds a sword the way the game's body
@@ -436,9 +513,17 @@ function c3dJoints(ch) { if (ch.joints) return ch.joints; const cnt = new Map();
   ch.meshes.forEach(m => { if (m.kind !== 'base') return; const o = m.mesh, U = o.userData.c3d, si = U.src.si, sw = U.src.sw;
     for (let i = 0; i < si.length; i++) if (sw[i] > .2 && si[i] < U.n0) { const b = o.skeleton.bones[si[i]]; cnt.set(b, (cnt.get(b) || 0) + 1); } });
   const out = []; ch.rest.forEach((r, b) => { const n = cnt.get(b) || 0; if (n < 8 || /^(Weapon|Swing_)/.test(b.name)) return;
-    out.push({name: b.name, label: (b.userData.srcName || b.name).replace(/^mixamorig\d*[:_]?/i, ''), group: c3dJointGroup(b), own: !!b.userData.rtOwn, n, bone: b}); });
+    const src = (b.userData.srcName || b.name).replace(/^mixamorig\d*[:_]?/i, ''), nice = b.userData.rtOwn ? '' : c3dJointName(b.name);
+    out.push({name: b.name, label: nice ? nice + (src !== b.name ? ' · ' + src : '') : src, group: c3dJointGroup(b), own: !!b.userData.rtOwn, n, bone: b}); });
   const order = C3D_JOINT_GROUPS.map(g => g[0]); out.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   return ch.joints = out; }
+/* a RIG_SPEC bone in words (LeftForeArm -> Left forearm) */
+const C3D_JOINT_WORDS = {Hips: 'Hips', Spine: 'Lower spine', Spine1: 'Middle spine', Spine2: 'Chest', Neck: 'Neck', Head: 'Head', Shoulder: 'shoulder', Arm: 'upper arm', ForeArm: 'forearm',
+  Hand: 'hand', UpLeg: 'thigh', Leg: 'shin', Foot: 'foot', ToeBase: 'toes', Jaw: 'Jaw', HeadTop_End: 'Head top'};
+function c3dJointName(n) { const m = String(n).match(/^(Left|Right)?(.*)$/), side = m[1] || '', r = m[2], w = C3D_JOINT_WORDS[r];
+  if (w) return side ? side + ' ' + w : w.charAt(0).toUpperCase() + w.slice(1);
+  const f = r.match(/^Hand(Thumb|Index|Middle|Ring|Pinky)(\d)$/); if (f) return (side ? side + ' ' : '') + f[1].toLowerCase() + ' ' + f[2];
+  return ''; }
 /* the joint (bone) that moves the vertex i of a mesh most */
 function c3dVertexJoint(o, i) { const U = o.userData.c3d; if (!U) return null; let b = -1, w = -1;
   for (let k = 0; k < 4; k++) { const j = U.src.si[i * 4 + k]; if (j < U.n0 && U.src.sw[i * 4 + k] > w) { w = U.src.sw[i * 4 + k]; b = j; } } return b >= 0 ? o.skeleton.bones[b] : null; }
@@ -599,8 +684,8 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
     const bm = body.bindMatrix, b3 = new THREE.Matrix3().getNormalMatrix(bm), k = bg.length / 3;
     for (let i = 0; i < k; i++) { v.fromArray(bg, i * 3).applyMatrix4(bm).toArray(BP, (at + i) * 3); if (bn) v.fromArray(bn, i * 3).applyMatrix3(b3).normalize().toArray(BN, (at + i) * 3); } at += k; }); }
   ch.meshes.forEach(m => { if (R.skin.indexOf(m.mesh) >= 0 || m.kind === 'base' && !/hair|beard|brow/i.test(m.name)) return;   // the base's own eyes etc. ride the face field
-    const o = m.mesh, U = o.userData.c3d, g = o.geometry, pa = g.attributes.position, n = pa.count, bind = o.bindMatrix, bindI = bind.clone().invert();
-    if (!on) return;
+    const o = m.mesh, U = o.userData.c3d, g = o.geometry, pa = g.attributes.position, n = pa.count, bind = o.bindMatrix, bindI = bind.clone().invert(), X = U.xfer;
+    if (!on && !X) return;   // a part carried from the UBC body is always fitted (that is how it sits on this body)
     // binding: the part as it is NOW worn (its own offsets included) against the unedited body; redone when the offsets change
     const cfg = c3dOffsetCfg(ch, m), okey = cfg ? JSON.stringify([cfg.pos, cfg.rot, cfg.scale]) : '';
     const K = C3D_FIT_K;
@@ -611,18 +696,30 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
         let c = 0; q.set(0, 0, 0); nn.set(0, 0, 0);
         for (let k = 0; k < K; k++) { const j = t.i[k], w = t.w[k]; F.i[i * K + k] = j; F.w[i * K + k] = w; q.x += R.P[j * 3] * w; q.y += R.P[j * 3 + 1] * w; q.z += R.P[j * 3 + 2] * w; nn.x += R.N[j * 3] * w; nn.y += R.N[j * 3 + 1] * w; nn.z += R.N[j * 3 + 2] * w;
           F.c0[i * K + k] = (v.x - R.P[j * 3]) * R.N[j * 3] + (v.y - R.P[j * 3 + 1]) * R.N[j * 3 + 1] + (v.z - R.P[j * 3 + 2]) * R.N[j * 3 + 2]; }   // its gap to each neighbour
-        nn.normalize(); c = v.clone().sub(q).dot(nn); if (c < -.002) continue;   // modelled inside the skin on purpose: left alone
+        nn.normalize(); c = v.clone().sub(q).dot(nn); if (c < -.002 && !(X && isFinite(X.gap[i]))) continue;   // modelled inside the skin on purpose: left alone
+        if (X && isFinite(X.gap[i])) for (let k = 0; k < K; k++) F.c0[i * K + k] = Math.max(.002, X.gap[i]);   // carried: the gap it had to the UBC skin (never inside)
         F.k[i] = 1 - Math.max(0, Math.min(1, (d - C3D_FIT_REACH * .6) / (C3D_FIT_REACH * .4))); }
+      if (X) c3dXferCover(ch, R, U, src);
       U.fit = F; }
     const F = U.fit, A = pa.array; let moved = 0; U.fitBad = 0;
-    for (let i = 0; i < n; i++) { const k = F.k[i]; if (!k) continue; nn.set(0, 0, 0); v.fromArray(A, i * 3).applyMatrix4(bind); let need = 0;
+    for (let i = 0; i < n; i++) { const k = F.k[i]; if (!k) continue; nn.set(0, 0, 0); v.fromArray(A, i * 3).applyMatrix4(bind); let need = 0, ws = 0, avg = 0;
       for (let e = 0; e < K; e++) { const j = F.i[i * K + e], w = F.w[i * K + e]; nn.x += BN[j * 3] * w; nn.y += BN[j * 3 + 1] * w; nn.z += BN[j * 3 + 2] * w;
         if (!w) continue; const c = (v.x - BP[j * 3]) * BN[j * 3] + (v.y - BP[j * 3 + 1]) * BN[j * 3 + 1] + (v.z - BP[j * 3 + 2]) * BN[j * 3 + 2];
-        need = Math.max(need, (F.c0[i * K + e] - c) * w); }   // the skin that grew most toward it decides (a bulge between cloth vertices too)
+        if (X) { avg += (F.c0[i * K + e] - c) * w; ws += w; } need = Math.max(need, (F.c0[i * K + e] - c) * w); }   // the skin that grew most toward it decides (a bulge between cloth vertices too)
+      if (X) { const dc = (need > 1e-4 ? need : ws ? avg / ws : 0) * k; nn.normalize();   // carried: out where any skin comes through, else in to its own gap
+        if (Math.abs(dc) < 1e-5) continue; v.addScaledVector(nn, dc).applyMatrix4(bindI).toArray(A, i * 3); moved++; continue; }
       nn.normalize(); const dc = need * k; if (dc < 1e-5) continue;   // only ever pushed out
       if (dc > .003) U.fitBad = (U.fitBad || 0) + 1;
       v.addScaledVector(nn, dc).applyMatrix4(bindI).toArray(A, i * 3); moved++; }
     if (moved) { pa.needsUpdate = true; g.computeBoundingSphere(); } U.fitMoved = moved; }); }
+/* skin under a carried part (it has no mask made for this body): each body vertex a part vertex lies within 3.5 cm
+   of (outside the skin) is under it; a body triangle with all three under it is hidden (c3dMaskOne), per primitive */
+function c3dXferCover(ch, R, U, src) { const hit = new Uint8Array(R.n), t = {i: [], w: []}, n = src.length / 3;
+  for (let i = 0; i < n; i++) { const x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2], d = c3dFitNear(R, x, y, z, t); if (d < 0 || d > .035) continue;
+    for (let k = 0; k < C3D_FIT_K; k++) { const j = t.i[k]; const dx = R.P[j * 3] - x, dy = R.P[j * 3 + 1] - y, dz = R.P[j * 3 + 2] - z; if (dx * dx + dy * dy + dz * dz < .035 * .035) hit[j] = 1; } }
+  const cov = new Map(); let at = 0; R.skin.forEach(o => { const k = o.geometry.attributes.position.count, b = new Uint8Array((k + 7) >> 3);
+    for (let i = 0; i < k; i++) if (hit[at + i]) b[i >> 3] |= 1 << (i & 7); cov.set(o, b); at += k; });
+  U.tcover = cov; U.tcoverN = (U.tcoverN || 0) + 1; }
 /* the part's own offset (pos / rot / scale), model space, about its middle (as c3dBakeMesh applies it) */
 function c3dPartMatrix(o, cfg) { const U = o.userData.c3d;
   if (!U.mid) { const b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < U.src.pos.length; i += 3) b.expandByPoint(v.set(U.src.pos[i], U.src.pos[i + 1], U.src.pos[i + 2]).applyMatrix4(o.bindMatrix)); U.mid = b.getCenter(new THREE.Vector3()); }
@@ -647,9 +744,10 @@ function c3dMaskOne(ch, body) { const o = body.mesh, g = o.geometry, U = o.userD
     const reg = []; for (let t = 0; t < idx.length; t += 3) { const a = top(idx[t]), b = top(idx[t + 1]), c = top(idx[t + 2]); reg.push(a === b || a === c ? a : b === c ? b : a); }
     U.tri = {idx, reg}; U.maskKey = null; }
   const hide = new Set(), masks = [], nv = g.attributes.position.count, on = ch.design.hide_skin !== false;
-  if (on) ch.meshes.forEach(m => { const c = m.kind === 'part' && m.mesh.userData.c3d.cover; if (c && c.length === (nv + 7) >> 3) masks.push([m.slot, c]); });
+  if (on) ch.meshes.forEach(m => { const Um = m.mesh.userData.c3d, c = m.kind === 'part' && (Um.tcover ? Um.tcover.get(o) : Um.cover); if (c && c.length === (nv + 7) >> 3) masks.push([m.slot, c, Um.tcoverN || 0]);
+    else if (m.kind === 'part' && Um.tcover) masks.push([m.slot, new Uint8Array((nv + 7) >> 3), 0]); });   // carried part: its own cover (none on this primitive), never whole regions
   if (on) for (const s in ch.design.parts) if (!masks.some(x => x[0] === s)) (C3D_COVER[s] || []).forEach(n => hide.add(n));   // parts without their own mask: by bone region
-  const key = [...hide].sort().join(',') + '|' + masks.map(x => x[0] + ch.design.parts[x[0]].file).sort().join(','); if (key === U.maskKey) return; U.maskKey = key;
+  const key = [...hide].sort().join(',') + '|' + masks.map(x => x[0] + ch.design.parts[x[0]].file + x[2]).sort().join(','); if (key === U.maskKey) return; U.maskKey = key;
   const cov = v => { for (const [, c] of masks) if (c[v >> 3] & (1 << (v & 7))) return true; return false; }, I = U.tri.idx;
   const keep = []; for (let t = 0; t < U.tri.reg.length; t++) if (!hide.has(U.tri.reg[t]) && !(masks.length && cov(I[t * 3]) && cov(I[t * 3 + 1]) && cov(I[t * 3 + 2]))) keep.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]);
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); }
@@ -1301,6 +1399,8 @@ function c3dClaudeMarkdown(ch, extra) {
   L.push('', '## Parts', '', '| Slot | File | Tint | Fit | Offset (m) | Turn (deg) | Scale | Source |', '|---|---|---|---|---|---|---|---|');
   Object.keys(d.parts).forEach(s => { const p = d.parts[s], i = c3dPartInfo(p.file);
     L.push('| ' + s + ' | `' + p.file + '` | ' + p.tint + (p.dye ? ' (dye)' : '') + ' | ' + p.fit + ' | ' + p.pos.join(', ') + ' | ' + p.rot.join(', ') + ' | ' + p.scale + ' | ' + src(i.src) + ' |'); });
+  const jn = Object.keys(d.bones || {}); if (jn.length) { L.push('', 'Joint edits (scale round that joint of the rig: G size, L length, T thickness):', ''); jn.forEach(n => L.push('- `' + n + '`: ' + Object.entries(d.bones[n]).map(([k, v]) => k + ' ' + v).join(', '))); }
+  if (d.part_bodies && d.part_bodies.length) L.push('', 'Wardrobe parts carried onto this body by its rig from: ' + d.part_bodies.map(f => '`' + f + '`').join(', '));
   const bm = Object.keys(d.base_meshes); if (bm.length) { L.push('', 'Base meshes changed:', ''); bm.forEach(n => L.push('- `' + n + '`: ' + (d.base_meshes[n].on ? 'shown' : 'hidden') + ', tint ' + d.base_meshes[n].tint)); }
   L.push('', '## Rig', '',
     '- Skeleton of the base body, unchanged in names and bone directions: ' + rig.bones + ' bones; RIG_SPEC body bones found ' + rig.spec_found + ' / ' + rig.spec_total + (rig.missing.length ? ' (missing: ' + rig.missing.join(', ') + ')' : '') + '.',
