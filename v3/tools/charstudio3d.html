@@ -128,7 +128,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <button type="button" id="spinBtn" aria-pressed="false" title="Turntable">Spin</button>
       <button type="button" id="bonesBtn" aria-pressed="false" title="Show the skeleton (B)">Bones</button>
       <button type="button" id="inkBtn" aria-pressed="true" title="Show / hide the black line art round the body, parts and weapons (O). View only: the saved character and the game are unchanged">Outline</button>
-      <button type="button" id="shakeBtn" title="Shake test (K): a sideways jolt, to see the hair and cloth swing">Shake</button>
+      <button type="button" id="shakeBtn" title="Shake test (K): a sideways jolt, to see the hair and cloth swing and the flesh jiggle">Shake</button>
     </div>
     <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · click the body = its joint · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>7</kbd> tabs · <kbd>F</kbd> face close-up · <kbd>O</kbd> outline · <kbd>K</kbd> shake (swing test)</div>
     <div id="loading">Loading…</div>
@@ -337,7 +337,7 @@ function draw() {
     C3D_BASES.forEach(b => { h += '<button type="button" data-base="' + b.id + '" aria-pressed="' + (d.base === b.id) + '">' + esc(b.name) + '</button>'; });
     h += '</div>';
     if (S.ch) { const r = c3dRigCheck(S.ch); h += '<h3>Rig</h3><p class="help">' + (r.own_bones ? 'Original rig: the model\'s own skeleton, ' + r.own_bones + ' bones of its own (hair, cloth, twist, face ...) besides the ' + r.spec_found + ' game bones. Clips move the game bones; its own bones follow them as the model was made.' : 'Game bones only (' + r.spec_found + ' / ' + r.spec_total + ').') + (r.rig_base_bones || S.ch.rigBase ? ' Rig base: <b>' + esc(r.rig_base) + '</b>' + (r.rig_base_bones ? ' (+' + r.rig_base_bones + ' of its bones added)' : '') + '.' : '') + '</p>' +
-      '<div class="row"><button type="button" onclick="window.open(\'rigstudio3d.html?base=' + encodeURIComponent(S.ch.base.file || d.base_file || '') + '\', \'_blank\')" title="Open this body in Rig Studio 3D: move / turn its joints and its own bones, then Save rig (Character Studio and the game use it after a reload)">Edit rig in Rig Studio 3D</button></div>'; }
+      '<div class="row"><button type="button" onclick="window.open(\'rigstudio3d.html?base=' + encodeURIComponent(S.ch.base.file || d.base_file || '') + '\', \'_blank\')" title="Open this body in Rig Studio 3D: move / turn its joints and its own bones, then Save rig (Character Studio and the game use it after a reload)">Edit rig in Rig Studio 3D</button></div>' + jigBlock(d); }
     const B = c3dBase(d.base);
     if (B && B.skins.length) { h += '<h3>Skin</h3><div class="row chips">'; B.skins.forEach(s => { h += '<button type="button" data-skin="' + s.id + '" aria-pressed="' + (d.skin === s.id) + '">' + esc(s.name) + '</button>'; });
       h += '<label>Tint <input type="color" data-skintint value="' + d.skin_tint + '"></label></div>'; }
@@ -375,7 +375,7 @@ function draw() {
     h += '<button type="button" data-outfit="">Clear all</button></div>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (the body never pokes through: Proxy wardrobe pieces hide just the skin right under them, other parts their body region)</label>' +
       '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="When the body sliders change the body, clothes, hair and gear keep the gap they had to the skin: tight pieces shrink and grow with it, loose ones are pushed out where the body would come through. Only their shape moves: weights and bones are untouched. Saved with the character (the game does the same)"><input type="checkbox" data-fiton' + (d.fit_on ? ' checked' : '') + '> Keep clothes fitted to the body shape (no clipping)</label>' +
-      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth get swing bones (added to the skeleton, the rig is untouched) and swing with every move. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth swing (studio + game)</label>'; }
+      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth get swing bones (added to the skeleton, the rig is untouched) and swing with every move. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth swing + flesh jiggle (studio + game)</label>'; }
     h += palBlock(d) + piecePane(d);
     if (!ok.all.length) h += '<p class="note">No wardrobe parts were found for this body.</p>';
     const favs = S.my.fav.map(f => ok.all.find(p => p.file === f)).filter(Boolean);
@@ -468,8 +468,8 @@ function jointPane(d) { if (!S.ch) return ''; const J = S.jointList = c3dJoints(
     h += '<details data-adj="jg:' + esc(g) + '"' + (open ? ' open' : '') + '><summary>' + esc(label) + ' · ' + L.length + ' joint' + (L.length > 1 ? 's' : '') + (ch ? ' · <b>' + ch + ' changed</b>' : '') + '</summary>';
     if (open) L.forEach(([j, i]) => { const v = d.bones[j.name] || {};
       h += '<div class="slot' + (S.joint === i ? ' flash' : '') + '" data-joint="' + i + '"><div class="top"><b style="width:auto;flex:1' + (j.own ? ';color:#3fc1b0' : '') + '" title="' + esc(j.name) + ' · moves ' + j.n + ' vertices">' + esc(j.label) + '</b><button type="button" data-jointshow="' + i + '" title="Show where this joint is">◎</button></div>' +
-        slider('j.' + i + '.G', 'Size', v.G || 1, .3, 2.5, .01, 1, 'The joint and everything below it, evenly') + slider('j.' + i + '.L', 'Length', v.L || 1, .3, 2.5, .01, 1, 'Along the bone: what hangs below moves out / in') +
-        slider('j.' + i + '.T', 'Thickness', v.T || 1, .3, 2.5, .01, 1, 'Across the bone: the flesh round it') + '</div>'; });
+        slider('jt.' + i + '.G', 'Size', v.G || 1, .3, 2.5, .01, 1, 'The joint and everything below it, evenly') + slider('jt.' + i + '.L', 'Length', v.L || 1, .3, 2.5, .01, 1, 'Along the bone: what hangs below moves out / in') +
+        slider('jt.' + i + '.T', 'Thickness', v.T || 1, .3, 2.5, .01, 1, 'Across the bone: the flesh round it') + '</div>'; });
     h += '</details>'; });
   return h; }
 /* a marker on the picked joint (rides the bone, so it follows the clip) */
@@ -520,8 +520,17 @@ function setVal(id, v) { const d = S.d, p = id.split('.');
   else if (p[0] === 'm') bmOf(p.slice(1, -1).join('.'))[p[p.length - 1]] = v;
   else if (p[0] === 'bp') pieceSet(+p[1], bm => { if (p.length === 4) { if (!bm[p[2]]) bm[p[2]] = [0, 0, 0]; bm[p[2]][+p[3]] = v; if (!bm.rot) bm.rot = [0, 0, 0]; if (!bm.pos) bm.pos = [0, 0, 0]; if (bm.scale == null) bm.scale = 1; }
     else { bm[p[2]] = v; if (p[2] === 'scale') { if (!bm.pos) bm.pos = [0, 0, 0]; if (!bm.rot) bm.rot = [0, 0, 0]; } } });
-  else if (p[0] === 'j') { const j = S.jointList && S.jointList[+p[1]]; if (!j) return; const e = d.bones[j.name] || {}; if (Math.abs(v - 1) < 1e-9) delete e[p[2]]; else e[p[2]] = v;
-    if (Object.keys(e).length) d.bones[j.name] = e; else delete d.bones[j.name]; if (S.ch) showJoint(+p[1]); } }
+  else if (p[0] === 'jt') { const j = S.jointList && S.jointList[+p[1]]; if (!j) return; const e = d.bones[j.name] || {}; if (Math.abs(v - 1) < 1e-9) delete e[p[2]]; else e[p[2]] = v;
+    if (Object.keys(e).length) d.bones[j.name] = e; else delete d.bones[j.name]; if (S.ch) showJoint(+p[1]); }
+  else if (p[0] === 'j') { const n = p.slice(1, -1).join('.'); (d.jiggle[n] = d.jiggle[n] || {})[p[p.length - 1]] = v; } }
+/* flesh jiggle: the joints the base's rig makes jiggle (Rig Studio 3D, rig.jiggle), with this character's own amount /
+   stiffness (design.jiggle; the reset = the rig's value). The swing switch (Parts) turns it on / off with the hair */
+function jigBlock(d) { const R = S.ch && S.ch.jigRig && S.ch.jigRig.jiggle; if (!R || !Object.keys(R).length) return '<p class="help">Flesh jiggle: none on this rig (Rig Studio 3D: pick a joint, tick Jiggle).</p>';
+  let h = '<h3>Flesh jiggle</h3><p class="help">Joints this body\'s rig makes jiggle (set in Rig Studio 3D): the skin each one holds, by its skin weights, lags and wobbles when the body moves. Amount 0 = off for this character. ' + (d.swing_on ? 'Swing is on (Parts tab): the game plays it too.' : '<b>Swing is off</b> (Parts tab): nothing jiggles.') + ' Shake (K) to test.</p>';
+  Object.keys(R).forEach(n => { const r = R[n] || {}, o = d.jiggle[n] || {}, ra = r.amt != null ? +r.amt : RF_JIG_DEF.amt, rs = r.stiff != null ? +r.stiff : RF_JIG_DEF.stiff, a = o.swing != null ? o.swing : ra;
+    h += slider('j.' + n + '.swing', n + ' jiggle', a, 0, 1, .01, ra, 'How much of ' + n + '\'s skin moves, and how far (0 = none). Reset = the rig\'s value');
+    if (a > 0) h += slider('j.' + n + '.stiff', n + ' stiffness', o.stiff != null ? o.stiff : rs, 0, 1, .01, rs, 'Low = soft and wobbly, high = firm. Reset = the rig\'s value'); });
+  return h; }
 function swingNote(slot) { const m = S.ch && S.ch.meshes.find(x => x.kind === 'part' && x.slot === slot), w = m && m.mesh.userData.c3d.swb;
   return w && w.live ? w.live + ' chain' + (w.live > 1 ? 's' : '') + ' of ' + C3D_SW_SEGS + ' swing bones on this part.' : 'nothing on this part hangs far enough.'; }
 const labelOf = el => { const f = el.closest('.f'); return f ? f.querySelector('label').textContent : 'value'; };
