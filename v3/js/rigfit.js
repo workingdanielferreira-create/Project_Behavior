@@ -803,19 +803,28 @@ function rfFaceBaker(rig, move) { const f = rig && rig.face; if (!f || !f.joints
      scale as Character Studio's swing stiffness (low = soft and wobbly, high = firm); Amount = how much of the skin
      moves and how far. A character can override both per joint (Character Studio, design.jiggle), and its swing switch
      turns the jiggle on / off with the hair and cloth.
+   - collision (col 0..1, 0 = off; Daniel 2026-12-16): the flesh is a ball (its share's mean distance from c) that the
+     body's own limbs (not the bones A is jointed to: their bend shapes that skin; capsules round the spine / neck / head / arm / forearm / hand / thigh / shin / foot bones, as thick
+     as their skin), the weapons in the hands and the other colliding jiggle joints push out of instead of passing
+     through. Whatever overlaps it in the bind pose is its baseline (the chest it sits on, a thigh under the glutes): only
+     sinking deeper than that + the threshold (thr, cm) pushes. The push is col x the overlap, the speed into the
+     contact is taken out and bounced back by .2 + .4 x stiffness, two flesh balls share it by their mass (amount +
+     weight: the heavier gives less), and the flesh still never leaves its reach.
    The spring settings ride on the bone's userData.rfJig (plain data), so a clone of the body (the game's glbClone)
    carries them. Used by Character Studio + the game (char3d.js c3dJiggleBake / c3dSwingTick), Rig Studio's Test and
    Rig Forge 3D (rfJiggleScene + rfJiggleTick). */
-const RF_JIG_DEF = {amt: .5, stiff: .5, weight: 0}, RF_JIG_DT = 1 / 60, RF_JIG_FREE = .06;
+const RF_JIG_DEF = {amt: .5, stiff: .5, weight: 0, col: 0, thr: 1}, RF_JIG_DT = 1 / 60, RF_JIG_FREE = .06;
 const rfJigName = n => 'Swing_Jiggle_' + String(n).replace(/\W+/g, '_');
 const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : d; };
-/* the joints that jiggle: rig.jiggle, with a character's overrides ({joint: {swing, stiff, weight}}); amt 0 = off.
-   weight 0..1 = how much gravity pulls the flesh down (0 = none, as before; 1 = full gravity) */
+/* the joints that jiggle: rig.jiggle, with a character's overrides ({joint: {swing, stiff, weight, col, thr}}); amt 0 =
+   off. weight 0..1 = how much gravity pulls the flesh down (0 = none, as before; 1 = full gravity); col 0..1 = how
+   solidly it collides (0 = off, as before), thr = how far (cm, 0..5) something may sink into it before it pushes back */
 function rfJigList(rig, over) { const J = rig && rig.jiggle, out = []; if (!J || typeof J !== 'object') return out;
   for (const n in J) { const r = J[n] || {}, o = over && over[n] || {};
     const amt = rfJigNum(o.swing != null ? o.swing : r.amt, RF_JIG_DEF.amt), stiff = rfJigNum(o.stiff != null ? o.stiff : r.stiff, RF_JIG_DEF.stiff);
     const weight = rfJigNum(o.weight != null ? o.weight : r.weight, RF_JIG_DEF.weight);
-    if (amt > 0) out.push({n, amt, stiff, weight}); }
+    const col = rfJigNum(o.col != null ? o.col : r.col, RF_JIG_DEF.col), t = +(o.thr != null ? o.thr : r.thr), thr = isFinite(t) ? Math.max(0, Math.min(5, t)) : RF_JIG_DEF.thr;
+    if (amt > 0) out.push({n, amt, stiff, weight, col, thr}); }
   return out; }
 /* the spring of a joint: per 60 Hz step, k = pull back, drag = damping (stiffness 0..1 as Character Studio's swing) */
 const rfJigSpring = st => ({k: .02 + .28 * st * st, drag: .03 + .12 * st});
@@ -832,6 +841,24 @@ function rfJigNear(P, n, r) { const G = new Map(), key = (x, y, z) => x + ',' + 
       for (const j of l) { const dx = P[j * 3] - x, dy = P[j * 3 + 1] - y, dz = P[j * 3 + 2] - z, q = dx * dx + dy * dy + dz * dz; if (q < bd) { bd = q; best = j; } } }
     return best; }; }
 const rfJigScale = M => new THREE.Vector3().setFromMatrixColumn(M, 0).length() || 1;
+/* distance from p to the segment a-b (THREE.Vector3s) */
+function rfSegDist(p, a, b, out) { const ab = RF_JC.ab.subVectors(b, a), l2 = ab.lengthSq(), t = l2 > 1e-12 ? Math.max(0, Math.min(1, RF_JC.ap.subVectors(p, a).dot(ab) / l2)) : 0;
+  const c = (out || RF_JC.c).copy(a).addScaledVector(ab, t); return p.distanceTo(c); }
+const RF_JC = {ab: new THREE.Vector3(), ap: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(), m: new THREE.Matrix4()};
+/* the body's own collider capsules (bind space): spine / neck / head / limb bones, from the bone to its tail, as thick
+   as the skin that mostly follows the bone (median distance; hair left out) */
+const RF_JIG_COLS = /^(Spine|Spine1|Spine2|Neck|Head|(Left|Right)(Arm|ForeArm|Hand|UpLeg|Leg|Foot))$/;
+function rfJigColBones(M, find) { const out = [], seen = new Map();
+  M.forEach(x => x.m.skeleton.bones.forEach((b, j) => { if (!b || seen.has(b) || !RF_JIG_COLS.test(rtCanon(b.name))) return;
+    const RB = new THREE.Matrix4().copy(x.m.skeleton.boneInverses[j]).invert(), p1 = new THREE.Vector3().setFromMatrixPosition(RB);
+    let tb = find(rfTail(rtCanon(b.name)) || ''); if (!tb || tb.parent !== b) tb = b.children.filter(c => c.isBone && !/^(Swing_|Weapon)/.test(c.name)).sort((a, c) => c.position.lengthSq() - a.position.lengthSq())[0];
+    const tl = tb ? tb.position.toArray() : null, p2 = tl ? new THREE.Vector3().fromArray(tl).applyMatrix4(RB) : p1.clone();
+    const o = {b, p1, p2, tl, ds: []}; seen.set(b, o); out.push(o); }));
+  const v = new THREE.Vector3();
+  M.forEach(x => { if (/hair/i.test(x.m.name)) return; const bones = x.m.skeleton.bones;
+    for (let i = 0; i < x.n; i++) { let bk = -1, bw = 0; for (let k = 0; k < 4; k++) { const w = x.W.sw[i * 4 + k]; if (w > bw) { bw = w; bk = x.W.si[i * 4 + k]; } }
+      const o = bk >= 0 && seen.get(bones[bk]); if (o) o.ds.push(rfSegDist(v.fromArray(x.pos, i * 3), o.p1, o.p2)); } });
+  return out.filter(o => o.ds.length > 8).map(o => { o.ds.sort((a, b) => a - b); o.r = o.ds[o.ds.length >> 1]; delete o.ds; return o; }); }
 /* Add / place the jiggle bones and share the weights out. meshes = SkinnedMeshes whose CURRENT weights are the ones to
    start from (the caller restores them first on a re-bake); find(name) = the bone of a rig joint name. Returns the
    number of skin points that jiggle. Joints no longer in the list keep their (idle) bone with no weight. */
@@ -844,6 +871,7 @@ function rfJiggleBake(meshes, list, find) {
   const M = meshes.filter(m => m.isSkinnedMesh && m.skeleton && m.geometry.attributes.skinIndex).map(m => { const W = rfJigPlain(m.geometry), P = m.geometry.attributes.position, n = P.count, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); v.toArray(pos, i * 3); }
     return {m, W, pos, n}; });
+  const C = L.some(e => e.col > 0) ? rfJigColBones(M, find) : [];
   L.forEach(e => { const A = e.A;
     // A's segment (bind space), from the mesh with most of A's skin
     let best = null; M.forEach(x => { const j = x.m.skeleton.bones.indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++; if (!best || c > best.c) best = {x, j, c}; });
@@ -865,12 +893,18 @@ function rfJiggleBake(meshes, list, find) {
     // the bone: at the centroid of the share (A's frame)
     const c = new THREE.Vector3(); let cw = 0; { const x = best.x, j = best.j;
       for (let i = 0; i < x.n; i++) for (let k = 0; k < 4; k++) if (x.W.si[i * 4 + k] === j && x.W.sw[i * 4 + k] > 0) { const s = share(x, i, x.W.sw[i * 4 + k]); c.addScaledVector(v.fromArray(x.pos, i * 3), s); cw += s; } }
-    const lc = (cw > 0 ? c.divideScalar(cw) : pa.clone()).applyMatrix4(best.x.m.skeleton.boneInverses[best.j]);
+    if (cw > 0) c.divideScalar(cw); else c.copy(pa); const cb = c.clone();
+    const lc = c.applyMatrix4(best.x.m.skeleton.boneInverses[best.j]);
+    // collision: the flesh ball (mean distance of the share from its centre) and its colliders, with their bind overlap
+    let cd = null; if (e.col > 0) { let rs = 0, rw = 0; const x = best.x, j = best.j;
+      for (let i = 0; i < x.n; i++) for (let k = 0; k < 4; k++) if (x.W.si[i * 4 + k] === j && x.W.sw[i * 4 + k] > 0) { const sh = share(x, i, x.W.sw[i * 4 + k]); rs += sh * v.fromArray(x.pos, i * 3).distanceTo(cb); rw += sh; }
+      const rad = Math.max(.01, rw > 0 ? rs / rw : .04);
+      cd = {rad, cb: cb.toArray(), cols: C.filter(o => o.b !== A && o.b !== A.parent && o.b.parent !== A).map(o => ({b: o.b.name, tl: o.tl, r: o.r, base: Math.max(0, rad + o.r - rfSegDist(cb, o.p1, o.p2))}))}; }
     const name = rfJigName(e.n); let b = A.children.find(o => o.isBone && o.name === name);
     if (!b) { b = new THREE.Bone(); b.name = name; b.userData.rtOwn = true; A.add(b); }
     b.position.copy(lc); b.quaternion.set(0, 0, 0, 1); b.scale.set(1, 1, 1); b.updateMatrixWorld(true);
     const sp = rfJigSpring(e.stiff);
-    b.userData.rfJig = {n: e.n, amt: e.amt, stiff: e.stiff, weight: e.weight || 0, k: sp.k, drag: sp.drag, lc: lc.toArray(), reach: (.015 + .05 * e.amt) / sA, sa: sA};
+    b.userData.rfJig = {n: e.n, amt: e.amt, stiff: e.stiff, weight: e.weight || 0, col: cd ? e.col : 0, thr: e.thr != null ? e.thr : 1, coll: cd, k: sp.k, drag: sp.drag, lc: lc.toArray(), reach: (.015 + .05 * e.amt) / sA, sa: sA};
     // every mesh skinned to A: the bone in its skeleton (bound as A), the share moved over
     M.forEach(x => { const sk = x.m.skeleton, j = sk.bones.indexOf(A); if (j < 0) return;
       let jb = sk.bones.indexOf(b); const inv = new THREE.Matrix4().makeTranslation(-lc.x, -lc.y, -lc.z).multiply(sk.boneInverses[j]);
@@ -897,9 +931,44 @@ function rfJiggleScene(scene, rig) { const list = rfJigList(rig); if (!list.leng
    steady speed (running, a dash) carries its flesh along with no drag; speeding up, stopping, bobbing, turning and
    hits (any acceleration of the joint) push it, and it wobbles back. (follow is not needed for that: kept for the
    callers' signature.) kick = a push (world units per second, Shake tests). ---- */
-function rfJiggleSetup(root) { const out = {list: [], root, acc: 0};
-  root.traverse(o => { const d = o.isBone && o.userData.rfJig; if (d && o.parent) out.list.push({b: o, d, lc: new THREE.Vector3().fromArray(d.lc), off: new THREE.Vector3().fromArray(d.lc), o: null, op: null, t1: null, t2: null}); });
-  return out; }
+function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], wb: [], wn: 0}, by = {};
+  root.traverse(o => { if (o.isBone && !by[o.name]) by[o.name] = o; if (o.isBone && /^Weapon_[RL]$/.test(o.name)) out.wb.push({b: o, caps: []});
+    const d = o.isBone && o.userData.rfJig; if (d && o.parent) out.list.push({b: o, d, lc: new THREE.Vector3().fromArray(d.lc), off: new THREE.Vector3().fromArray(d.lc), o: null, op: null, t1: null, t2: null, tt: new THREE.Vector3()}); });
+  out.list.forEach(j => { const c = j.d.col > 0 && j.d.coll; if (!c) return; j.cb = new THREE.Vector3().fromArray(c.cb);
+    j.cols = c.cols.map(k => ({b: by[k.b], tl: k.tl ? new THREE.Vector3().fromArray(k.tl) : null, r: k.r, base: k.base})).filter(k => k.b); });
+  const C = out.list.filter(j => j.cols);
+  C.forEach((a, i) => C.slice(i + 1).forEach(b => out.pairs.push({a, b, base: Math.max(0, a.d.coll.rad + b.d.coll.rad - a.cb.distanceTo(b.cb))})));
+  out.col = C.length > 0; return out; }
+/* the weapons in the hands as capsules (each mesh's box in the Weapon_ bone's frame: its long axis, as thick as its
+   second side), read again every 30 steps (weapons change) */
+function rfJigWeapons(st) { if (st.wn-- > 0) return; st.wn = 30; const T = RF_JC;
+  st.wb.forEach(w => { w.caps = []; w.b.updateWorldMatrix(true, true); const inv = T.m.copy(w.b.matrixWorld).invert().clone();
+    w.b.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.visible || !o.geometry) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; if (bb.isEmpty()) return;
+      const M = inv.clone().multiply(o.matrixWorld), box = new THREE.Box3();
+      for (let k = 0; k < 8; k++) box.expandByPoint(T.v.set(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z).applyMatrix4(M));
+      const sz = box.getSize(new THREE.Vector3()), ct = box.getCenter(new THREE.Vector3()), ax = ['x', 'y', 'z'].sort((a, b) => sz[b] - sz[a]);
+      const h = new THREE.Vector3(); h[ax[0]] = Math.max(0, sz[ax[0]] - sz[ax[1]]) / 2;
+      w.caps.push({a: ct.clone().sub(h), b: ct.clone().add(h), r: sz[ax[1]] / 2}); }); }); }
+/* every collider of a jiggle joint in world space now ({a, b, r}: body limbs, weapons, other flesh), for a debug view */
+function rfJigColliders(st, n) { const j = st && st.list.find(x => x.d.n === n); if (!j || !j.cols) return [];
+  const wpu = rfJigScale(j.b.parent.matrixWorld) / (j.d.sa || 1), out = [];
+  j.cols.forEach(k => { const a = new THREE.Vector3().setFromMatrixPosition(k.b.matrixWorld); out.push({a, b: k.tl ? k.tl.clone().applyMatrix4(k.b.matrixWorld) : a.clone(), r: k.r * wpu}); });
+  st.wb.forEach(w => { const s = rfJigScale(w.b.matrixWorld); w.caps.forEach(c => out.push({a: c.a.clone().applyMatrix4(w.b.matrixWorld), b: c.b.clone().applyMatrix4(w.b.matrixWorld), r: c.r * s, weapon: true})); });
+  st.pairs.forEach(p => { const o = p.a === j ? p.b : p.b === j ? p.a : null; if (o) { const c = o.tt.clone().add(o.o || new THREE.Vector3()); out.push({a: c, b: c.clone(), r: o.d.coll.rad * wpu, flesh: true}); } });
+  out.self = {c: j.tt.clone().add(j.o || new THREE.Vector3()), r: j.d.coll.rad * wpu}; return out; }
+/* one collision pass (after the spring step): push each colliding flesh ball out of what it sinks into */
+function rfJigCollide(st) { const T = RF_JC;
+  const hit = (j, n, pen, e) => { T.v.subVectors(j.o, j.op); j.o.addScaledVector(n, pen); const vn = T.v.dot(n); if (vn < 0) T.v.addScaledVector(n, -(1 + e) * vn); j.op.subVectors(j.o, T.v); };
+  st.list.forEach(j => { if (!j.cols || !j.o) return; const d = j.d, wpu = rfJigScale(j.b.parent.matrixWorld) / (d.sa || 1), R = d.coll.rad * wpu, e = .2 + .4 * d.stiff, thr = d.thr / 100 * wpu;
+    const one = (a, b, r, base) => { const p = T.p.copy(j.tt).add(j.o), dist = rfSegDist(p, a, b, T.c), pen = R + r - dist - base - thr;
+      if (pen > 0 && dist > 1e-9) hit(j, T.d.subVectors(p, T.c).divideScalar(dist), pen * d.col, e); };
+    j.cols.forEach(k => { T.a.setFromMatrixPosition(k.b.matrixWorld); if (k.tl) T.b.copy(k.tl).applyMatrix4(k.b.matrixWorld); else T.b.copy(T.a); one(T.a, T.b, k.r * wpu, k.base * wpu); });
+    st.wb.forEach(w => { const s = rfJigScale(w.b.matrixWorld); w.caps.forEach(c => { T.a.copy(c.a).applyMatrix4(w.b.matrixWorld); T.b.copy(c.b).applyMatrix4(w.b.matrixWorld); one(T.a, T.b, c.r * s, 0); }); }); });
+  st.pairs.forEach(P => { const a = P.a, b = P.b; if (!a.o || !b.o) return; const wpu = rfJigScale(a.b.parent.matrixWorld) / (a.d.sa || 1);
+    const pa = T.p.copy(a.tt).add(a.o), pb = T.q.copy(b.tt).add(b.o), dist = pa.distanceTo(pb), pen = (a.d.coll.rad + b.d.coll.rad - P.base - Math.max(a.d.thr, b.d.thr) / 100) * wpu - dist;
+    if (!(pen > 0) || dist < 1e-9) return; const n = T.d.subVectors(pa, pb).divideScalar(dist), ma = .25 + a.d.weight + .5 * a.d.amt, mb = .25 + b.d.weight + .5 * b.d.amt, k = pen * Math.min(a.d.col, b.d.col) / (ma + mb);
+    hit(a, n, k * mb, .2 + .4 * a.d.stiff); hit(b, n.negate(), k * ma, .2 + .4 * b.d.stiff); });
+  st.list.forEach(j => { if (!j.cols || !j.o) return; const reach = j.d.reach * rfJigScale(j.b.parent.matrixWorld); if (j.o.length() > reach) j.o.setLength(reach); }); }
 const RF_JT = {t: new THREE.Vector3(), a: new THREE.Vector3(), v: new THREE.Vector3(), n: new THREE.Vector3(), i: new THREE.Matrix4()};
 function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) return; const T = RF_JT;
   if (on === false) { st.list.forEach(j => { j.b.position.copy(j.lc); j.off.copy(j.lc); j.o = null; }); return; }
@@ -920,7 +989,8 @@ function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) re
       if (d.weight > 0) T.n.y -= d.weight * 9.81 * RF_JIG_DT * RF_JIG_DT * wpu;   // gravity (world down, 9.81 m/s^2 x weight): heavy flesh sags and bounces on landings
       const dl = T.n.length(), kn = .6 * reach;   // soft limit: eases into the reach instead of hitting a wall
       if (dl > kn) T.n.multiplyScalar((kn + (reach - kn) * Math.tanh((dl - kn) / (reach - kn))) / dl);
-      j.op.copy(j.o); j.o.copy(T.n); j.t2.copy(j.t1); j.t1.copy(T.t);
-      if (s === steps) j.off.copy(T.t).add(j.o).applyMatrix4(T.i.copy(A.matrixWorld).invert()); });
+      j.op.copy(j.o); j.o.copy(T.n); j.t2.copy(j.t1); j.t1.copy(T.t); j.tt.copy(T.t); });
+    if (st.col) { if (st.wb.length) rfJigWeapons(st); rfJigCollide(st); }   // collision (off unless a joint has it)
+    if (s === steps) st.list.forEach(j => { if (j.o) j.off.copy(j.tt).add(j.o).applyMatrix4(T.i.copy(j.b.parent.matrixWorld).invert()); });
     st.kick = null; }
   st.list.forEach(j => { j.b.position.copy(j.off); j.b.updateMatrixWorld(true); }); }
