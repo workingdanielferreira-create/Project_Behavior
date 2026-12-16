@@ -8,7 +8,7 @@ retarget.js like the other packs. Licences were read on each source's own page o
 | --- | --- | --- | --- |
 | `Feminine_Styles` | 100STYLE (Ian Mason et al.), https://www.ianxmason.com/100style/ | CC BY 4.0 (attribution required) | 23 styles x walk / run / walk back / run back / side step / side run / idle = 161 looping cycles |
 | `Feminine_Mocap` | Cologne Motion Capture Database (TH Köln), https://mocap.web.th-koeln.de/ | CC BY 4.0 (attribution required) | every take of its 5 female performers except T-poses and moves that need stairs / a box: 51 moves |
-| `Feminine_NC` (only if built) | Bandai Namco Research Motiondataset 1 + 2, https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset | CC BY-NC 4.0 (attribution, NO commercial use) | the "feminine" style of every content |
+| `Feminine_NC` (Daniel 2026-12-16: "include it") | Bandai Namco Research Motiondataset 1 + 2, https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset | CC BY-NC 4.0 (attribution, NO commercial use) | the "feminine" style of every content: 417 moves (walks, walk back / left / right, runs, dashes, turns, waves, byes, bows, guide, raise hands). Kick / punch / slash / dance exist in "normal" style only |
 
 100STYLE styles used: FairySteps, GracefulArms, WiggleHips, Strutting, OnHeels, Tiptoe, Skip, Elated, Proud, CrossOver,
 BouncyLeft, BouncyRight, ArmsBehindBack, Akimbo, TogetherStep, SwingShoulders, Neutral, Cat, Waving, OnToesCrouched,

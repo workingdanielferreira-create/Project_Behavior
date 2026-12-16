@@ -480,6 +480,9 @@ coming down trimmed. Idle clips keep 1 cm key tolerance (breathing). Built: `pac
 styles x walk / run / back / side / idle) and `packs/Feminine_Mocap.glb` (51 takes of 5 female performers: walks, runs,
 jumps, crouches, waves, dances, tennis, boxing, a tantrum). Sources + licences (CC BY 4.0, attribution required):
 `v3/tools/library/feminine_sources.md`. Checked on VRoid_Female, QueChan_Female and Freya_Female in three.js.
+Plus `packs/Feminine_NC.glb` (417, Bandai Namco Research "feminine" style, CC BY-NC 4.0 = NO commercial use: drop
+this file if the game is ever sold). Its BVH rest is no pose, so the first frame is the rest and "up" is the world
+axis (that frame leans mid stride). Each file gets its own retarget plan (`Target` caches by bone names; actors differ).
 
 **Root motion (2026-11-23).** V3 clips were all in place; travelling moves are now allowed. `glbody.js glbPrepRM`
 (at load): a clip whose hips end >= 0.25 m (ground plane) from where they started, and whose name is not a sim-driven

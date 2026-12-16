@@ -208,6 +208,19 @@ class Clip:
             for bi, bo in enumerate(bones):
                 bo["q"], bo["p"] = list(self.q[0, bi]), list(self.p[0, bi])
             self.src = up.Source(bones, conv=(False, False))
+            # that frame's head-over-feet line leans (mid stride), so take "up" from the world axis instead (else a
+            # walk's forward travel turns partly into a climb)
+            G = self.src.G
+            k = int(np.argmax(np.abs(G[1])))
+            u = np.zeros(3)
+            u[k] = np.sign(G[1][k])
+            f = r.unit(G[2] - np.dot(G[2], u) * u)
+            x = np.cross(u, f)
+            fixG = np.array([x if np.dot(x, G[0]) > 0 else -x, u, f])
+        else:
+            fixG = None
+        if fixG is not None:
+            self.src.G = fixG
         # rest standing on the floor at the origin, like the keys (mocap floor = 0): pelvis above the origin, toes at
         # height 0 (a BVH rest has its root at 0, so the hip height ratio would read the feet 1 m low)
         u = self.src.G[1]
@@ -217,6 +230,8 @@ class Clip:
         root = next(i for i, pa in enumerate(parents) if pa < 0)
         bones[root]["p"] = list(np.array(bones[root]["p"]) - (pel - (pel @ u) * u) - low * u)
         self.src = up.Source(bones, conv=(False, False))
+        if fixG is not None:
+            self.src.G = fixG
         self.src.kind = "BVH"
         self.parents = parents
         self.up = self.src.G[1]                          # source up axis
@@ -461,6 +476,7 @@ def build(items, name, pack_set, check=False, out=None):
     t0, worst_all = time.time(), 0.0
     for n, (clip, a, b, face, cat, nm, src) in enumerate(items):
         q, p = clip.cut(a, b, face)
+        tg.cache.clear()            # the plan is cached by bone names; every file has its own rest (actor, first frame)
         times, poses, worst = tg.retarget(clip.src, q, p, clip.rate, check)
         worst_all = max(worst_all, worst)
         cid = re.sub(r"[^A-Za-z0-9_]+", "_", "%s__%s" % (cat, nm))[:120]
