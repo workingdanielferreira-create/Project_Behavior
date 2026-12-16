@@ -29,7 +29,7 @@ function rfTail(n) { if (n === 'Hips') return 'Spine'; if (n === 'Spine2') retur
   let m = n.match(/^(Left|Right)Hand$/); if (m) return m[1] + 'HandMiddle1';
   m = n.match(/^(.*Hand\D+)(\d)$/); if (m) return m[1] + (+m[2] + 1);
   const next = {Spine: 'Spine1', Spine1: 'Spine2', Neck: 'Head', Shoulder: 'Arm', Arm: 'ForeArm', ForeArm: 'Hand', UpLeg: 'Leg', Leg: 'Foot', Foot: 'ToeBase', ToeBase: 'Toe_End'};
-  m = n.match(/^(Left|Right)?(\w+)$/); const t = next[m[2]]; return t ? (m[1] || '') + t : null; }
+  m = n.match(/^(Left|Right)?(\w+)$/); const t = m && next[m[2]]; return t ? (m[1] || '') + t : null; }   // own bone names can hold - or . (Lucia's DEF-spine-1)
 function rfMirrorName(n) { return n.replace(/^Left/, '#').replace(/^Right/, 'Left').replace(/^#/, 'Right'); }
 /* which limb a bone belongs to (skin weights never leak across limbs) */
 function rfLimb(n) { const m = n.match(/^(Left|Right)(Shoulder|Arm|ForeArm|Hand)/); if (m) return m[1] + 'Arm';
@@ -324,14 +324,17 @@ function rfAutoWeights(J, pos, index, opt) {
   const NW = opt.normals ? new Float32Array(nw * 3) : null;
   if (NW) { for (let i = 0; i < n; i++) { const w = wid[i]; NW[w * 3] += opt.normals[i * 3]; NW[w * 3 + 1] += opt.normals[i * 3 + 1]; NW[w * 3 + 2] += opt.normals[i * 3 + 2]; }
     for (let w = 0; w < nw; w++) { const l = Math.hypot(NW[w * 3], NW[w * 3 + 1], NW[w * 3 + 2]) || 1; NW[w * 3] /= l; NW[w * 3 + 1] /= l; NW[w * 3 + 2] /= l; } }
-  // 1. nearest segment it can see (optionally only among bones of one limb)
+  // 1. nearest segment it can see (optionally only among bones of one limb), unless that is more than `far` (12% of the
+  //    skeleton's height) farther than the nearest one: then the nearest (small separate meshes, flipped normals)
+  let jlo = Infinity, jhi = -Infinity; A.forEach((a, k) => { jlo = Math.min(jlo, a.y, a.y + D[k].y); jhi = Math.max(jhi, a.y, a.y + D[k].y); });
+  const far = .12 * Math.max(1e-6, jhi - jlo);
   const v = new THREE.Vector3(), tmp = new THREE.Vector3(), nv = new THREE.Vector3();
   const nearest = (w, lim) => { v.fromArray(P, w * 3); if (NW) nv.fromArray(NW, w * 3); let best = -1, bd = Infinity, any = -1, ad = Infinity;
     for (let k = 0; k < nb; k++) { if (lim && limb[k] !== lim) continue; const t = Math.max(0, Math.min(1, tmp.copy(v).sub(A[k]).dot(D[k]) / L2[k]));
       tmp.copy(A[k]).addScaledVector(D[k], t); const d = tmp.distanceToSquared(v); if (d < ad) { ad = d; any = k; }
       if (NW && tmp.sub(v).dot(nv) > .15 * Math.sqrt(d)) continue;   // the bone is outside the skin here
       if (d < bd) { bd = d; best = k; } }
-    return best >= 0 ? best : any; };
+    return best >= 0 && Math.sqrt(bd) < Math.sqrt(ad) + far ? best : any; };   // a "visible" bone far off (fingers for a toe whose normals face away) is no answer
   const lab = new Int32Array(nw); for (let w = 0; w < nw; w++) lab[w] = nearest(w);
   // 2. one connected piece per limb
   for (let pass = 0; pass < 4; pass++) { const comp = new Int32Array(nw).fill(-1), parts = [];

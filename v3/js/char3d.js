@@ -584,7 +584,7 @@ function c3dApply(ch) {
   c3dFit(ch);
   // 3b. swing bones (hair / cloth), added on top of the skeleton
   c3dSwingCols(ch, W); ch.meshes.forEach(m => c3dSwingBake(ch, m, W));
-  c3dJiggleBake(ch);   // 3c. flesh jiggle on the joints the rig asks for (Rig Studio 3D, rigfit.js)
+  try { c3dJiggleBake(ch); } catch (e) { ch.jig = []; ch.problems.push('jiggle: ' + e.message); }   // 3c. flesh jiggle on the joints the rig asks for (Rig Studio 3D, rigfit.js); a fault there never stops the body showing
   ch.swKey = ++c3dSwingSetup.n;   // runtime swing state (c3dSwingSetup) is made again after each bake
   // 4. looks
   c3dLooks(ch);
