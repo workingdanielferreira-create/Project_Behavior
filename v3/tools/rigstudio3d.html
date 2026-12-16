@@ -293,8 +293,8 @@ async function openBase(path) {
       own[o.name] = o.bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(ri).toArray(); R.J0src[o.name] = true; }); }
   { const B = rfBoneMap(R.scene); R.Q0 = {}; RF_BONES.forEach(([n, p]) => { const b = B[n] || (p && B[p]); R.Q0[n] = b ? b.getWorldQuaternion(new THREE.Quaternion()) : (R.Q0[p] || new THREE.Quaternion()).clone(); });
     for (const n in R.X) { const b = R.scene.getObjectByName(n); R.Q0[n] = b ? b.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion(); } }   // each joint's own axes (Local axes)
-  const J0 = {}; for (const n in own) J0[n] = new THREE.Vector3().fromArray(own[n]); rfGuessMissing(J0, R.H);
-  for (const n in J0) if (!R.J0src[n]) centreLimb(J0[n], n, J0);
+  const J0 = {}; for (const n in own) J0[n] = new THREE.Vector3().fromArray(own[n]); const hf = handFill(J0, false); rfGuessMissing(J0, R.H);
+  for (const n in J0) if (!R.J0src[n] && !hf.done.has(n)) centreLimb(J0[n], n, J0);
   R.J0 = J0;
   // a saved rig, if any
   R.rig0 = null; try { const b = await load(rigPath(path)); if (b) R.rig0 = JSON.parse(new TextDecoder().decode(b)); } catch (e) { R.rig0 = null; }
@@ -353,9 +353,25 @@ function setJoint(n, p) { R.mix = null; if (R.fm && R.fe && (isFace(n) || n === 
 function centreView(n) { const p = R.J[n].clone(), dir = R.J[n].clone().sub(cam.position).normalize(); if (rfCentreAlong(p, dir, R.meshes, R.H * .25)) setJoint(n, p); }
 function centreLimb(p, n, J) { // front-to-back for every joint; side-to-side for limb joints whose sideways span is a limb, not the trunk
   if (/Toe_End|HeadTop_End|Eye/.test(n)) return p;
+  const fp = /Hand\D+\d$/.test(n) && J && J[RF_PARENT[n]];   // a finger joint: across its own bone (a T-pose finger lies along X), never along it
+  if (fp && fp.distanceTo(p) > 1e-4) { const d = p.clone().sub(fp).normalize(), up = Math.abs(d.y) < .9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1), a = new THREE.Vector3().crossVectors(d, up).normalize();
+    [a, new THREE.Vector3().crossVectors(d, a)].forEach(v => rfCentreAlong(p, v, R.meshes, R.H * .012, R.H * .05)); return p; }
   rfCentreAlong(p, new THREE.Vector3(0, 0, -1), R.meshes, R.H * .08, R.H * .3);
   if (/(Arm|ForeArm|Hand|Leg|Foot|ToeBase)$|Hand\D+\d$/.test(n) && !/UpLeg$/.test(n)) rfCentreAlong(p, new THREE.Vector3(-1, 0, 0), R.meshes, R.H * .04, R.H * .14);
   return p; }
+/* hands from the mesh (rigfit.js rfHandFit: the fingers' own branches of skin, or traced where they are sculpted
+   together). all = every finger joint (Auto place); else only the ones the model's own rig lacks: its own finger bones
+   never move (a missing tip = its own last bone carried on to the skin). Returns the names placed (already inside the
+   skin, not to be centred again) and how each hand was read */
+function handFill(J, all) { const done = new Set(), how = [];
+  ['Left', 'Right'].forEach(s => { const ns = f => [1, 2, 3, 4].map(i => s + 'Hand' + f + i), F = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+    if (!all && F.every(f => ns(f).every(n => R.J0src[n]))) return;
+    const fit = J[s + 'Hand'] && J[s + 'ForeArm'] ? rfHandFit(R.meshes, J, s, R.H) : null; how.push(fit ? fit.how : 'guessed');
+    F.forEach(f => { const N = ns(f);
+      N.forEach((n, i) => { if (!all && R.J0src[n]) return;
+        if (!all && i === 3 && R.J0src[N[1]] && R.J0src[N[2]] && J[N[1]] && J[N[2]]) { const t = rfOwnTip(J[N[1]], J[N[2]], R.meshes, R.H); if (t) { J[n] = t; done.add(n); return; } }
+        if (fit && fit[n]) { J[n] = fit[n].clone(); done.add(n); } }); }); });
+  return {done, how}; }
 $('centreBtn').onclick = () => { if (R.sel) { centreView(R.sel); commit(); } };
 $('centreLimbBtn').onclick = () => { if (!R.sel) return; setJoint(R.sel, centreLimb(R.J[R.sel].clone(), R.sel, R.J)); commit(); };
 $('resetJBtn').onclick = () => { if (!R.sel || !R.J0[R.sel]) return; delete R.rot[R.sel]; if ($('mirror').checked && isSide(R.sel)) delete R.rot[rfMirrorName(R.sel)]; setJoint(R.sel, R.J0[R.sel].clone()); commit(); };
@@ -363,13 +379,19 @@ $('centreAllBtn').onclick = () => { const keep = $('follow').checked; $('follow'
   RF_BONES.forEach(([n]) => { if (R.J[n] && !/^Right/.test(n)) setJoint(n, centreLimb(R.J[n].clone(), n, R.J)); }); $('follow').checked = keep; commit(); status('Every joint centred in the body (front-to-back; limbs side-to-side too).'); };
 $('guessBtn').onclick = () => { const J = {}; for (const n in R.J) if (!isFace(n) && R.J0src[n] || !/Hand\D+\d|Toe|Eye|Jaw|HeadTop/.test(n)) J[n] = R.J[n].clone();
   if (!R.J0src.LeftHandMiddle1) { delete J.LeftHandMiddle1; delete J.RightHandMiddle1; }
-  rfGuessMissing(J, R.H); for (const n in J) if (!R.J[n] || !(n in R.J0src) || /Hand\D+\d|Toe|Eye|Jaw|HeadTop/.test(n) && !R.J0src[n]) { if (!R.J0src[n]) centreLimb(J[n], n, J); R.J[n] = J[n]; }
-  tplRefit(); R.auto = null; syncRig(); markList(); commit(); status('Fingers, toes, head top, jaw and eyes guessed again from the main joints' + (Object.keys(R.T).length ? ', and the ' + rfTpl(R.tpl).short.toLowerCase() + ' rig base\'s bones refitted.' : '.')); };
+  const hf = handFill(J, false); rfGuessMissing(J, R.H); for (const n in J) if (!R.J[n] || !(n in R.J0src) || /Hand\D+\d|Toe|Eye|Jaw|HeadTop/.test(n) && !R.J0src[n]) { if (!R.J0src[n] && !hf.done.has(n)) centreLimb(J[n], n, J); R.J[n] = J[n]; }
+  tplRefit(); R.auto = null; syncRig(); markList(); commit(); status('Fingers' + (hf.done.size ? ' (read from the hand mesh)' : '') + ', toes, head top, jaw and eyes guessed again from the main joints' + (Object.keys(R.T).length ? ', and the ' + rfTpl(R.tpl).short.toLowerCase() + ' rig base\'s bones refitted.' : '.')); };
 $('autoBtn').onclick = () => { const A = rfAutoPlace(R.meshes), J = {};
-  for (const n in A.J) J[n] = A.J[n]; rfGuessMissing(J, R.H); for (const n in J) if (!A.J[n]) centreLimb(J[n], n, J);
+  for (const n in A.J) J[n] = A.J[n]; delete J.LeftHandMiddle1; delete J.RightHandMiddle1; delete J.LeftHandMiddle4; delete J.RightHandMiddle4;
+  let hf = handFill(J, true); ['Left', 'Right'].forEach(s => { const w = rfWristFit(R.meshes, J, s, R.H); if (w) J[s + 'Hand'] = w; });   // the wrist where the arm is narrowest, then the hands again from it
+  if (hf.done.size) hf = handFill(J, true);
+  // no hand at the end of an arm Auto place found (a T-pose: it reads arms hanging down / A-pose, and may take hair for one), on a body that has an arm: that arm stays as it is
+  const kept = ['Left', 'Right'].filter(s => !hf.done.has(s + 'HandIndex1') && R.J[s + 'Hand']);
+  kept.forEach(s => { for (const n in J) if (n.startsWith(s) && /^(Left|Right)(Shoulder|Arm|ForeArm|Hand)/.test(n)) delete J[n]; for (const n in R.J) if (/^(Left|Right)(Shoulder|Arm|ForeArm|Hand)/.test(n) && n.startsWith(s)) J[n] = R.J[n].clone(); });
+  rfGuessMissing(J, R.H); for (const n in J) if (!A.J[n] && !hf.done.has(n) && !kept.some(s => n.startsWith(s))) centreLimb(J[n], n, J);
   for (const n in J) if (R.J[n] || RF_PARENT[n] !== undefined) R.J[n] = J[n];
   tplRefit(); R.auto = null; syncRig(); fillXYZ(); markList(); commit(); paintWeights();
-  status('Auto placed from the body: crotch ' + ((A.crotch) * 100).toFixed(0) + ' cm, armpits ' + (A.armpit * 100).toFixed(0) + ' cm, neck ' + (A.neck * 100).toFixed(0) + ' cm. Check and drag what needs it.'); };
+  status('Auto placed from the body: crotch ' + ((A.crotch) * 100).toFixed(0) + ' cm, armpits ' + (A.armpit * 100).toFixed(0) + ' cm, neck ' + (A.neck * 100).toFixed(0) + ' cm; hands ' + (hf.how.map(h => ({branches: 'read finger by finger', traced: 'traced (fingers sculpted together)', guessed: 'not found'})[h]).join(' / ') || 'not found') + (kept.length ? ' (' + kept.join(' and ').toLowerCase() + ' arm kept as it was: Auto place reads arms hanging down or in an A-pose)' : '') + '. Check and drag what needs it.'); };
 $('resetAllBtn').onclick = () => { R.rot = {}; for (const n in R.J0) R.J[n] = R.J0[n].clone(); syncGizmo(); R.auto = null; syncRig(); fillXYZ(); markList(); commit(); status('Every joint is back where the model\'s own rig had it.'); };
 $('mirror').onchange = () => drawHud(); $('ownBones').onchange = () => { if (!$('ownBones').checked && isOwn(R.sel)) pick(''); syncRig(); };
 

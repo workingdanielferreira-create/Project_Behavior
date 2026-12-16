@@ -350,6 +350,18 @@ positions (model space), `weights` keep (model's own; only pivots move, inverse 
 stored in the file so a later algorithm change never alters a saved rig). `char3d.js c3dBaseGltf` applies it for
 Character Studio 3D and the game (`build_kits.py` packs it). Deleting the file = the body exactly as modelled.
 
+**Hands and fingers from the mesh** (Daniel 2026-12-16: "improve the rig placement, specifically for the hand and
+fingers"; `rigfit.js` `rfHandFit`, `rfWristFit`, `rfOwnTip`; Rig Studio `handFill`). The skin past the wrist is welded
+and every vertex gets its walking distance over the skin from the wrist (a finger is never mixed up with its neighbour
+or with a thigh the hand rests on); the merge tree of that distance gives one branch per free finger (tip + web), the
+centre line = the middle of each branch's rings of equal distance (bent fingers too). Fingers sculpted together (the
+mannequins, Kzu's mitts) are read from the knuckle row (at the palm length of a real hand) split into four shares of
+the hand's width. Knuckle (MCP) / PIP / DIP / tip and thumb CMC / MCP / IP / tip sit at the bone lengths of a real
+hand fitted to the artist rigs (`RF_HAND_K`; about 0.5-1 cm from VRoid, Lucia, Freya, Superhero, YW, QueChan); every
+finger joint is then kept inside the skin. Auto place = every finger from the mesh + the wrist where the arm is
+narrowest (an arm it can't read, e.g. a T-pose, stays as it was); opening a body / Guess = only the finger joints the
+model's own rig lacks (its own finger bones never move; a missing tip carries its own last bone on to the skin).
+
 **Rig base: Male / Female** (Daniel 2026-12-16: "use Lucia's rig as the female option, and keep the current as the
 male version"). Rig Studio's Joints section has a **Rig base** dropdown, saved as the rig file's `template`
 (`rigfit.js` `RF_TEMPLATES` / `rfTpl`):
