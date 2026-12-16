@@ -1,6 +1,6 @@
 'use strict';
 /* Environment kits (Doodo 2026-12-13: "use the recently acquired environmental assets in the world's environment").
-   The CC0 art packs in v3/assets/env/<kit>.glb (one top-level node per prop, see v3/assets/env/CREDITS.md) dress the
+   The art packs in v3/assets/env/<kit>.glb (one top-level node per prop, see v3/assets/env/CREDITS.md) dress the
    planets. Doodo picked ONE FULL THEME PER PLANET: each planet of the planet system is dressed end to end by one theme
    (World Studio 3D section "Environment kits": Planet 1 / 2 / 3 theme):
      nature  - Stylized Nature: trees, grass, flowers, ferns, pebbles, rocks; rock faces and giant twisted trees

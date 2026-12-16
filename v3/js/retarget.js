@@ -19,6 +19,24 @@ function rtCanon(name){let n=String(name||'').replace(/^mixamorig\d*[:_]?/i,'');
   if(m){const base=m[1],side=RT_SIDE[m[2]];if(RT_LIMB[base])return side+RT_LIMB[base];
     const p=base.split('_');if(RT_FING[p[0]]&&p[1])return side+'Hand'+RT_FING[p[0]]+(+p[1]);}
   return n;}
+/* Original rigs (Daniel 2026-12-16: "use the models' original rigs"). A base body exported by base_import.py keeps EVERY
+   bone of the rig it shipped with, under its own names (hair / skirt / bust spring bones, twist / helper / face bones),
+   and lists its humanoid bones in the scene extras pb_bone_map {original name: RIG_SPEC name}. rtUseMap renames those
+   bones to their RIG_SPEC names when the file is read (bone.userData.srcName keeps the original), so every V3 system that
+   looks a bone up by name finds it; the rest of the rig is left exactly as modelled and follows its parent bone (the
+   same motion the old "merge into the parent" import gave). Returns the number of bones renamed. */
+function rtUseMap(scene){const M0=scene&&scene.userData&&scene.userData.pb_bone_map;if(!M0)return 0;let n=0;
+  const san=THREE.PropertyBinding.sanitizeNodeName,M={};for(const k in M0)M[san(k)]=M0[k];   // the loader drops '.' / spaces from node names (shoulder.L -> shoulderL)
+  scene.traverse(o=>{if(!o.isBone)return;const to=M[o.name];if(!to||to===o.name)return;
+    if(scene.getObjectByName(to)&&scene.getObjectByName(to)!==o)return;o.userData.srcName=o.name;o.name=to;n++;});
+  scene.traverse(o=>{if(o.isBone&&!o.userData.srcName&&!Object.values(M0).includes(o.name))o.userData.rtOwn=true;});   // the rig's own bones
+  return n;}
+/* the humanoid bone an own bone hangs from (itself for every other bone): what the old import merged it into */
+function rtRole(b){let x=b;while(x&&x.userData&&x.userData.rtOwn&&x.parent&&x.parent.isBone)x=x.parent;return x||b;}
+/* the bones of a rig that are its own (not RIG_SPEC humanoid bones): [{bone, name (original), parent}] */
+function rtOwnBones(scene,spec){const out=[];if(!scene)return out;
+  scene.traverse(o=>{if(!o.isBone||spec&&spec(o.name))return;const p=o.parent;out.push({bone:o,name:o.name,parent:p&&p.isBone?p.name:null});});
+  return out;}
 /* rest data of a skeleton scene: canonical name -> {node, wq (world quat), wp (world pos)} */
 function rtRest(root){root.updateMatrixWorld(true);const out={};
   root.traverse(o=>{if(o===root||!o.name||o.isMesh)return;const k=rtCanon(o.name);if(out[k])return;
@@ -32,6 +50,11 @@ const RT_CHAIN=[['Hips','Spine'],['Spine','Spine1'],['Spine1','Spine2'],['Spine2
 ['Left','Right'].forEach(s=>{RT_CHAIN.push([s+'Shoulder',s+'Arm'],[s+'Arm',s+'ForeArm'],[s+'ForeArm',s+'Hand'],[s+'Hand',s+'HandMiddle1'],
   [s+'UpLeg',s+'Leg'],[s+'Leg',s+'Foot'],[s+'Foot',s+'ToeBase'],[s+'ToeBase',s+'Toe_End']);
   ['Thumb','Index','Middle','Ring','Pinky'].forEach(f=>{for(let i=1;i<4;i++)RT_CHAIN.push([s+'Hand'+f+i,s+'Hand'+f+(i+1)]);});});
+/* world rotation of o's parent this frame: the nearest retargeted ancestor's (wq) times the rest turns of the bones in
+   between (an original rig's own bones between two humanoid ones, e.g. a Rigify neck segment, keep their rest pose) */
+function rtParentW(o,wq){const acc=new THREE.Quaternion();let p=o.parent;
+  while(p&&!wq.has(p)){if(!p.isBone||!p.parent)return acc.premultiply(p.getWorldQuaternion(new THREE.Quaternion()));acc.premultiply(p.quaternion);p=p.parent;}
+  return p?wq.get(p).clone().multiply(acc):acc;}
 /* retarget clips from the skeleton scene srcRoot onto dstRoot; returns {name: clip} (same objects if the skeletons match) */
 function rtClips(clips,srcRoot,dstRoot){
   const S=rtRest(srcRoot),D=rtRest(dstRoot);const out={};
@@ -54,7 +77,7 @@ function rtClips(clips,srcRoot,dstRoot){
         const cur=s.node.getWorldQuaternion(new THREE.Quaternion());
         const delta=cur.multiply(s.wq.clone().invert());                       // world change from rest
         const want=delta.multiply(align[k]||new THREE.Quaternion()).multiply(D[k].wq);  // new bone's world rotation
-        const par=o.parent;const pw=wq.get(par)||par.getWorldQuaternion(new THREE.Quaternion());
+        const pw=rtParentW(o,wq);
         const local=pw.clone().invert().multiply(want);wq.set(o,want);
         const arr=Q[o.name];const prev=arr.length?arr[arr.length-1]:null;if(prev&&prev.dot(local)<0)local.set(-local.x,-local.y,-local.z,-local.w);
         arr.push(local);});

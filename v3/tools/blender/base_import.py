@@ -1,8 +1,10 @@
 """More base bodies for Character Studio 3D (Daniel 2026-12-15: "multiple variations of base templates for both male
 and female ... use and rig the models I've shared, find more and rig them appropriately").
 
-Every base comes out on the game's template skeleton: RIG_SPEC (Mixamo) bone names, one plain humanoid chain, the
-body's own rest pose kept. retarget.js lines that rest up with the clips' (T- vs A-pose) and carries each bone's world
+Every base keeps its ORIGINAL rig (Daniel 2026-12-16): all its bones under their own names, its own weights and rest
+pose; the humanoid bones are listed in the scene extras pb_bone_map {original: RIG_SPEC name} and take their RIG_SPEC
+names at load (retarget.js rtUseMap). --template = the old way: RIG_SPEC names in the file, every extra bone merged
+into the one it hangs from (one plain humanoid chain). retarget.js lines that rest up with the clips' (T- vs A-pose) and carries each bone's world
 rotation over, so every game clip plays on it; the rigs / clips of the existing bodies are not touched.
 
 Three kinds of source:
@@ -14,13 +16,19 @@ Three kinds of source:
           (arms / legs / neck found slice by slice), weights by Blender's bone heat.
 Textures are cut to TEX px. Writes characters/bases/<folder>/<Name>.glb.
   blend   any other rigged .blend (Rigify metarig names, or hips / spine.01 / arm_upper.L style): same as rigify.
+  mhx     a Diffeomorphic DAZ import with an MHX rig (Lucia): its deform bones (face bones included) as one plain
+          hierarchy, a separate hair rig joined on, active fit shape keys kept, adult-anatomy bones / faces and see-through
+          eye shells removed. Extra argument: the folder holding the textures.
 Run (pip bpy): python -I v3/tools/blender/base_import.py <kind> <source file> <out.glb> [mesh: target triangles |
-vrm: another VRoid avatar to take hair from when this one is bald]"""
+vrm: another VRoid avatar to take hair from when this one is bald] [--template]"""
 import bpy, bmesh, math, os, re, sys, json, struct, shutil
 import numpy as np
 from mathutils import Vector, Matrix
 
+TEMPLATE = '--template' in sys.argv          # old way: extra bones merged into their parents, humanoid bones renamed
+sys.argv = [a for a in sys.argv if a != '--template']
 KIND, SRC, OUT = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3])
+BONE_MAP = {}                                # original rig: {original bone name: RIG_SPEC name}, written to the scene extras
 TEX = 1024
 SIDES = (('L', 'Left'), ('R', 'Right'))
 
@@ -124,9 +132,122 @@ def blend_name(n):
     return None
 
 
+def original_skeleton(arm, name_of):
+    """the rig as it shipped (Daniel 2026-12-16: "use the models' original rigs"): every bone kept under its own name,
+    weights untouched; only the humanoid bones are listed (BONE_MAP -> glTF scene extras pb_bone_map), so the game /
+    studios give them their RIG_SPEC names at load (retarget.js rtUseMap). Parent-first: when two bones would take the
+    same RIG_SPEC name (spine / spine.01), the upper one gets it."""
+    taken = set()
+    def walk(b):
+        n = name_of(b.name)
+        if n and n not in taken:
+            BONE_MAP[b.name] = n
+            taken.add(n)
+        for c in b.children:
+            walk(c)
+    for b in arm.data.bones:
+        if b.parent is None:
+            walk(b)
+    say('  original rig kept:', len(arm.data.bones), 'bones,', len(BONE_MAP), 'humanoid')
+
+
+def fold_influences(arm, meshes, most=4):
+    """three.js reads 4 bone influences per vertex: where a vertex has more, the weakest of the rig's OWN (not humanoid)
+    bones hands its weight to its parent bone, until 4 are left. At rest pose an own bone follows its parent, so the
+    body moves exactly as the old merged import did, and the bone itself stays in the rig."""
+    par = {b.name: b.parent.name if b.parent else None for b in arm.data.bones}
+    folded = 0
+    for o in meshes:
+        gi = {g.index: g.name for g in o.vertex_groups}
+        for v in o.data.vertices:
+            w = {gi[e.group]: e.weight for e in v.groups if e.weight > 1e-6 and gi.get(e.group) in par}
+            changed = False
+            while len(w) > most:
+                own = [n for n in w if n not in BONE_MAP and par.get(n)]
+                if not own:
+                    break
+                n = min(own, key=lambda k: w[k])
+                w[par[n]] = w.get(par[n], 0) + w.pop(n)
+                changed = True
+            if changed:
+                folded += 1
+                for g in o.vertex_groups:
+                    if g.name in par:
+                        g.remove([v.index])
+                for n, x in w.items():
+                    (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([v.index], x, 'REPLACE')
+    say('  vertices with more than', most, 'influences folded:', folded)
+
+
+def mhx_name(n):
+    """an MHX rig (Diffeomorphic DAZ importer: pelvis, DEF-spine, upper_arm.bend.L ...), deform bones only"""
+    trunk = {'pelvis': 'Hips', 'DEF-spine': 'Spine', 'DEF-chest': 'Spine1', 'DEF-chest-1': 'Spine2', 'neck': 'Neck',
+             'head': 'Head', 'lowerJaw': 'Jaw'}
+    if n in trunk:
+        return trunk[n]
+    limb = {'clavicle': 'Shoulder', 'upper_arm.bend': 'Arm', 'forearm.bend': 'ForeArm', 'hand0': 'Hand',
+            'thigh.bend': 'UpLeg', 'shin': 'Leg', 'foot': 'Foot', 'toe': 'ToeBase', 'eye': 'Eye'}
+    if re.search(r'\.[LR]$', n) and n[:-2] in limb:
+        return dict(SIDES)[n[-1]] + limb[n[:-2]]
+    m = re.match(r'(\w+?)(?:\.(\d\d))?\.([LR])$', n)
+    if not m:
+        return None
+    side = dict(SIDES)[m.group(3)]
+    part, k = m.group(1), m.group(2)
+    fing = {'thumb': 'Thumb', 'f_index': 'Index', 'f_middle': 'Middle', 'f_ring': 'Ring', 'f_pinky': 'Pinky'}
+    if part in fing and k:
+        return '%sHand%s%d' % (side, fing[part], int(k))
+    return None
+
+
+# MHX deform bones follow control bones through constraints; without them they need a plain chain (new parent)
+MHX_PARENT = {'DEF-spine': 'pelvis', 'thigh.bend': 'pelvis', 'shin': 'thigh.bend', 'upper_arm.bend': 'clavicle',
+              'forearm.bend': 'upper_arm.bend', 'hand0': 'forearm.bend'}
+ADULT = re.compile(r'^(Genitals|Anus|Anus_open|Vagina_open)$|genital|anus', re.I)
+
+
+def mhx_skeleton(arm, meshes):
+    """keep the DEFORM bones of an MHX rig (its real skinning rig, face bones included) as one plain hierarchy:
+    control / IK / mechanism bones (they only drive the deform bones through constraints) are dropped, limb deform
+    bones get their chain parent (MHX_PARENT), adult-anatomy bones are merged into the pelvis"""
+    bones = arm.data.bones
+    for o in meshes:                                   # adult bones' weights -> pelvis
+        t = o.vertex_groups.get('pelvis') or o.vertex_groups.new(name='pelvis')
+        for g in [g for g in o.vertex_groups if ADULT.search(g.name)]:
+            for v in o.data.vertices:
+                for e in v.groups:
+                    if e.group == g.index and e.weight > 0:
+                        t.add([v.index], e.weight, 'ADD')
+            o.vertex_groups.remove(g)
+    keep = {b.name for b in bones if b.use_deform and not ADULT.search(b.name)}
+    def new_parent(b):
+        key = b.name[:-2] if re.search(r'\.[LR]$', b.name) else b.name
+        if key in MHX_PARENT:
+            return MHX_PARENT[key] + b.name[len(key):] if MHX_PARENT[key] != 'pelvis' else 'pelvis'
+        p = b.parent
+        while p is not None and p.name not in keep:
+            p = p.parent
+        return p.name if p is not None else None
+    par = {n: new_parent(bones[n]) for n in keep}
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    for n, p in par.items():
+        eb[n].use_connect = False
+        eb[n].parent = eb[p] if p else None
+    for b in [b for b in eb if b.name not in keep]:
+        eb.remove(b)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    say('  MHX deform rig:', len(arm.data.bones), 'bones')
+
+
 def plain_skeleton(arm, meshes, name_of):
     """rename the humanoid bones; every other bone below one is merged into the nearest renamed ancestor (weights
-    added), so the skeleton is one plain chain. Bones above the humanoid ones (a root) are kept as they are."""
+    added), so the skeleton is one plain chain. Bones above the humanoid ones (a root) are kept as they are.
+    Default is now the ORIGINAL rig (original_skeleton); this runs only with --template."""
+    if not TEMPLATE:
+        original_skeleton(arm, name_of)
+        return fold_influences(arm, meshes)
     new = {b.name: name_of(b.name) for b in arm.data.bones}
     into = {}
     for b in arm.data.bones:
@@ -459,6 +580,14 @@ def legacy_image(mat):
     return max(imgs, key=lambda i: i.size[0] * i.size[1]) if imgs else None
 
 
+def mhx_colour(mat):
+    """a DAZ material's colour map (Torso-C, *_BaseColor, *_C, *Base_C, *_df1 ...), not its bump / spec / normal maps"""
+    imgs = [n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and n.image.size[0] > 0]
+    good = re.compile(r'(-C|_C|BaseColor|Base_C|_df\d*|texture|TX5|_06B|Color_\d+|Eye-\d|EyelashesO)$', re.I)
+    hit = [i for i in imgs if good.search(os.path.splitext(i.name)[0]) and not re.search(r'AO$|_n$|Normal', i.name)]
+    return hit[0] if hit else None
+
+
 def colour_only(mat, img=None):
     """the material's colour map only (+ a separate alpha map folded into its alpha): normal / roughness maps would
     only add megabytes, the studio draws its own toon material"""
@@ -517,6 +646,9 @@ def fix_glb(path):
         (m.get('extensions') or {}).pop('KHR_materials_unlit', None)
         if 'extensions' in m and not m['extensions']:
             del m['extensions']
+    if BONE_MAP:                              # original rig: which of its bones are the humanoid ones
+        sc = j['scenes'][j.get('scene', 0)]
+        sc.setdefault('extras', {}).update({'pb_bone_map': BONE_MAP, 'pb_rig': 'original'})
     used = [u for u in j.get('extensionsUsed', []) if u != 'KHR_materials_unlit']
     if used:
         j['extensionsUsed'] = used
@@ -637,6 +769,112 @@ def run():
             for i, m in enumerate(o.data.materials):
                 if m:
                     o.data.materials[i] = colour_only(m, legacy_image(m))
+    elif KIND == 'mhx':                                     # a Diffeomorphic DAZ import (MHX rig), e.g. Lucia
+        bpy.ops.wm.open_mainfile(filepath=SRC, load_ui=False)
+        texdir = sys.argv[4] if len(sys.argv) > 4 else ''
+        for img in bpy.data.images:                          # textures shipped beside the .blend
+            f = os.path.join(texdir, os.path.basename(bpy.path.abspath(img.filepath) or img.name))
+            if texdir and os.path.isfile(f):
+                img.filepath = f
+                img.reload()
+        arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE' and len(o.data.bones) > 100)
+        for c in [c for b in arm.pose.bones for c in b.constraints]:
+            c.mute = True
+        arm.data.pose_position = 'REST'
+        for o in list(bpy.data.objects):                     # extra armatures (a hair rig on a head bone) join the body's
+            if o.type == 'ARMATURE' and o is not arm:
+                head = o.parent_bone if o.parent_type == 'BONE' else 'head'
+                roots = [b.name for b in o.data.bones if b.parent is None]
+                bpy.context.view_layer.update()
+                rig_bones = {b.name for b in o.data.bones}
+                for c in [c for c in bpy.data.objects if c.type == 'MESH' and (c.parent is o or any(m.type == 'ARMATURE' and m.object is o for m in c.modifiers))]:
+                    t = c.vertex_groups.get(head) or c.vertex_groups.new(name=head)   # groups with no bone of that rig (hair root ...) ride the head
+                    for g in [g for g in c.vertex_groups if g.name not in rig_bones and g.name != head]:
+                        for v in c.data.vertices:
+                            for e in v.groups:
+                                if e.group == g.index and e.weight > 0:
+                                    t.add([v.index], e.weight, 'ADD')
+                        c.vertex_groups.remove(g)
+                    mw = c.matrix_world.copy()                   # hang it on the body's rig first: joining deletes its own
+                    c.parent = arm
+                    c.parent_type = 'OBJECT'
+                    c.matrix_world = mw
+                    for m in c.modifiers:
+                        if m.type == 'ARMATURE' and m.object is o:
+                            m.object = arm
+                bpy.ops.object.mode_set(mode='OBJECT') if bpy.context.object and bpy.context.object.mode != 'OBJECT' else None
+                bpy.ops.object.select_all(action='DESELECT')
+                o.select_set(True)
+                arm.select_set(True)
+                bpy.context.view_layer.objects.active = arm
+                bpy.ops.object.join()
+                bpy.ops.object.mode_set(mode='EDIT')
+                for r in roots:
+                    arm.data.edit_bones[r].parent = arm.data.edit_bones[head]
+                    arm.data.bones  # noqa
+                bpy.ops.object.mode_set(mode='OBJECT')
+                for r in roots:
+                    for b in [arm.data.bones[r]] + list(arm.data.bones[r].children_recursive):
+                        b.use_deform = True
+        meshes = [o for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith('GZM')]
+        for o in meshes:
+            if not any(m.type == 'ARMATURE' for m in o.modifiers):  # rigid on a bone (a bandana on the head)
+                mw = o.matrix_world.copy()
+                bone = o.parent_bone or 'head'
+                o.parent = arm
+                o.parent_type = 'OBJECT'
+                o.matrix_world = mw
+                g = o.vertex_groups.new(name=bone)
+                g.add(list(range(len(o.data.vertices))), 1.0, 'REPLACE')
+                o.modifiers.new('Armature', 'ARMATURE').object = arm
+        for o in list(bpy.data.objects):
+            if o is not arm and o not in meshes:
+                bpy.data.objects.remove(o, do_unlink=True)
+        for o in [arm] + meshes:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            bpy.context.scene.collection.objects.link(o)
+            o.hide_set(False)
+            o.hide_viewport = False
+        for o in meshes:
+            bpy.context.view_layer.objects.active = o
+            if o.data.shape_keys:                            # keep the shape the file shows (active fit keys), then drop the keys
+                kb = o.data.shape_keys.key_blocks
+                base = np.array([v.co for v in kb[0].data])
+                for k in kb[1:]:
+                    if k.value and not k.mute:
+                        rel = np.array([v.co for v in k.relative_key.data])
+                        base += k.value * (np.array([v.co for v in k.data]) - rel)
+                o.shape_key_clear()
+                for v, c in zip(o.data.vertices, base):
+                    v.co = c
+            for m in list(o.modifiers):
+                if m.type == 'ARMATURE':
+                    m.object = arm
+                else:
+                    o.modifiers.remove(m)                    # subsurf / auto smooth: the low cage is the game mesh
+            drop = [i for i, mt in enumerate(o.data.materials) if mt and re.search(r'genital|anus|moisture|cornea', mt.name, re.I)]
+            if drop:                                         # adult anatomy and see-through eye shells
+                bm = bmesh.new()
+                bm.from_mesh(o.data)
+                bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in drop], context='FACES')
+                bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+                bm.to_mesh(o.data)
+                bm.free()
+            if o.parent is not arm:
+                mw = o.matrix_world.copy()
+                o.parent = arm
+                o.matrix_world = mw
+        bpy.ops.object.mode_set(mode='OBJECT') if bpy.context.object and bpy.context.object.mode != 'OBJECT' else None
+        flatten(arm)
+        mhx_skeleton(arm, meshes)
+        plain_skeleton(arm, meshes, mhx_name)
+        stem = os.path.splitext(os.path.basename(OUT))[0]
+        for o in meshes:
+            o.name = stem + '_' + o.name.strip().replace(' ', '_')
+            for i, mt in enumerate(o.data.materials):
+                if mt:
+                    o.data.materials[i] = colour_only(mt, mhx_colour(mt))
     elif KIND == 'mesh':
         body, pts = load_mesh_body(SRC, int(sys.argv[4]) if len(sys.argv) > 4 else 24000)
         J = find_skeleton(pts)
@@ -650,7 +888,7 @@ def run():
         meshes = [body]
         body.name = os.path.splitext(os.path.basename(OUT))[0]
     else:
-        raise SystemExit('kind: vrm | rigify | mesh')
+        raise SystemExit('kind: vrm | rigify | blend | mhx | mesh')
     shrink_images()
     export(arm, meshes)
 

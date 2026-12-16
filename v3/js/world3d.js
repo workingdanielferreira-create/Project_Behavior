@@ -254,7 +254,7 @@ const SECTIONS = [
     ['break_damage', 'One-hit break damage', 'num', 25, 1, 500, 1, ''],
     ['solid', 'Solid (fighters bump into them)', 'bool', true, 0, 0, 0, 'Off = fighters pass through; they still break when hit.'],
     ['regrow_s', 'Regrow after (s)', 'num', 20, 0, 600, 1, '0 = stays broken until the next fight.']]},
-  {id: 'kits', title: 'Environment kits (art)', help: 'Doodo 2026-12-13: each planet is dressed end to end by ONE theme of modelled art (v3/assets/env, free CC0 packs): its trees, grass, stones, pillars, columns, props and buildings all come from that theme. The amounts and break rules above still apply. Off, or while the art loads / is missing = the hand-made shapes as before.', fields: [
+  {id: 'kits', title: 'Environment kits (art)', help: 'Doodo 2026-12-13: each planet is dressed end to end by ONE theme of modelled art (v3/assets/env; source + licence unknown, see CREDITS.md): its trees, grass, stones, pillars, columns, props and buildings all come from that theme. The amounts and break rules above still apply. Off, or while the art loads / is missing = the hand-made shapes as before.', fields: [
     ['enabled', 'Kit art on', 'bool', true, 0, 0, 0, 'Off = the hand-made shapes on every planet.'],
     ['planet1', 'Planet 1 theme (where the fight starts)', 'pick', 'nature', KIT_THEMES, 0, 0, ''],
     ['planet2', 'Planet 2 theme', 'pick', 'village', KIT_THEMES, 0, 0, ''],
