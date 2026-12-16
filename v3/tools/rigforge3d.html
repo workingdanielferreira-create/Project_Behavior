@@ -4597,6 +4597,24 @@ details.adv[open] > summary { margin-bottom: 6px; }
   /* a library move's clip + its key eases. Pack moves are solved on the shared body: on another body (a base on its
      original rig, Daniel 2026-12-16: "all added animations place the character face down") they are retargeted onto
      it first (retarget.js rtClips, world rotations; the same skeleton = unchanged), cached per body */
+  /* rtClips reads the body's CURRENT bone pose as its rest and the world it stands in: fitting a move while the body
+     is mid-move (another preview, an action frame) or turned / lifted by Model placement baked that pose into the move
+     (Daniel 2026-12-16: female moves "positioned to the right rather than center and facing forward": each preview
+     started where the last one ended, turned with it). Fit on the rest pose with the placement off, then put both back. */
+  function rtAtRest(fn) {
+    var saved = [], pp = place.position.clone(), pq = place.quaternion.clone(), ps = place.scale.clone();
+    S.root.traverse(function (o) {
+      if (!o.isBone || !o.userData.restQ) return;
+      saved.push([o, o.quaternion.clone(), o.position.clone()]);
+      o.quaternion.copy(o.userData.restQ); o.position.copy(o.userData.restP);
+    });
+    place.position.set(0, 0, 0); place.quaternion.identity(); place.scale.set(1, 1, 1); place.updateMatrixWorld(true);
+    try { return fn(); }
+    finally {
+      saved.forEach(function (s) { s[0].quaternion.copy(s[1]); s[0].position.copy(s[2]); });
+      place.position.copy(pp); place.quaternion.copy(pq); place.scale.copy(ps); place.updateMatrixWorld(true);
+    }
+  }
   function stockFind(it) {
     var st = it.pack ? PACK : BODY.stock, name = it.clip || it.name, c = null; if (!st) return null;
     st.anims.forEach(function (a) { if (a.name === name) c = a; });
@@ -4604,7 +4622,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!PACK.rt || PACK.rt.root !== S.root) PACK.rt = {root: S.root, clips: {}, pk: {}};
     if (!PACK.rt.clips[name]) {
       var r = null;
-      try { r = rtClips([c], PACK.scene, S.root)[name]; } catch (err) { status("Could not fit " + name + " to this body: " + err.message, true); }
+      try { r = rtAtRest(function () { return rtClips([c], PACK.scene, S.root)[name]; }); } catch (err) { status("Could not fit " + name + " to this body: " + err.message, true); }
       if (!r) return null;
       var n = r.tracks.length ? r.tracks[0].times.length : 0, e = st.pk[name] && st.pk[name].e;
       PACK.rt.clips[name] = r;
