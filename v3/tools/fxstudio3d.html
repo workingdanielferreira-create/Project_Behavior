@@ -356,7 +356,8 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/retarget.js"></script>
-<script src="../js/fxsafe.js"></script>   <!-- safe saves: merge with the file on disk + _backups (shared with Rig Forge 3D) -->
+<script src="../js/fxsafe.js"></script>
+<script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with Rig Forge 3D) -->
 <script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with Rig Forge 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
 <!-- FX Studio's own 2D FX runtime, loaded unchanged (as in the game) -->
@@ -650,7 +651,7 @@ async function save() {
   if (!S.F) return;
   const FILE = fileF();   // in a form: the view folded back into the whole file
   const txt = JSON.stringify(FILE, null, 1) + '\n';
-  try {
+  PBSync.hold(); try {
     if (S.entry && S.entry.h) {
       /* never the whole stale copy (Daniel 2026-12-05): merged with what Rig Forge 3D (or another tab) saved since this
          character was opened; the old file kept in _backups (js/fxsafe.js) */
@@ -663,9 +664,33 @@ async function save() {
       S.dirty = false; syncUndo(); status('Saved ' + S.name + '/' + S.fxFile + '.' + PBSafe.note(r, S.fxFile) + ' Run V3 (run_v3.bat repacks the characters) to fight with it.'); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = S.fxFile; a.click();
       S.dirty = false; syncUndo(); status('Downloaded ' + S.fxFile + ' — put it in characters/' + S.name + '/.'); }
-  } catch (e) { status('Could not save: ' + e.message, true); }
+  } catch (e) { status('Could not save: ' + e.message, true); } finally { await PBSync.release(); }
 }
 $('save').onclick = save;
+
+/* ---------------------------------------------------------------- live sync (js/livesync.js, Daniel 2026-12-16)
+   Watched: the open character's .fxkit.json, character.json and <name>.glb. Saved in Rig Forge 3D (or another FX
+   Studio window) -> picked up here straight away. The FX file is MERGED with your unsaved edits (the same 3-way merge
+   Save uses: what only they changed comes in, what you changed stays, undo steps included); a new .glb (clips) or
+   character.json re-opens the character and lays your unsaved FX edits back on top. */
+const fxRel = () => S.entry && S.entry.h ? [S.name + '/' + S.fxFile, S.name + '/character.json', S.name + '/' + (S.entry.glb || S.name + '.glb')] : [];
+PBSync.watch({dir: () => S.entry && S.entry.h ? S.dir : null, files: fxRel,
+  onChange: async ch => { if (!S.F || !S.entry) return; const [fxP] = fxRel(), names = ch.map(PBSync.name).join(', ');
+    if (ch.some(p => p !== fxP)) {   // clips / character.json: open the character again, your FX edits laid back on top
+      const keep = S.dirty ? {base: S.base, mine: fileF()} : null, act = S.act, i = S.chars.indexOf(S.entry);
+      try { await (await S.entry.h.getFileHandle(S.name + '.glb')); S.entry.glb = S.entry.glb || S.name + '.glb'; } catch (e) {}
+      if (!S.entry.ch) { try { await S.entry.h.getFileHandle('character.json'); S.entry.ch = true; } catch (e) {} }
+      await openChar(i);
+      if (keep && S.F) { const m = PBSafe.merge3(keep.base, keep.mine, fileF()); restore(JSON.stringify(m)); S.dirty = true; syncUndo(); }
+      if (act && actions().indexOf(act) >= 0) selAction(act);
+      status('Picked up ' + names + ': saved in another studio.' + (keep ? ' Your unsaved FX edits are kept (Save to write them).' : '')); return; }
+    let disk; try { disk = JSON.parse(await getText(S.entry.h, S.fxFile)); } catch (e) { return; }
+    const was = S.dirty, mine = fileF(), merged = PBSafe.merge3(S.base, mine, disk);
+    const re = js => { try { return JSON.stringify(PBSafe.merge3(S.base, JSON.parse(js), disk)); } catch (e) { return js; } };
+    S.undo = S.undo.map(re); S.redo = S.redo.map(re);
+    if (!PBSafe.same(merged, mine)) restore(JSON.stringify(merged));
+    S.base = PBSafe.clone(disk); S.dirty = was && !PBSafe.same(merged, disk); syncUndo();
+    status('Picked up ' + names + ': saved in another studio.' + (S.dirty ? ' Your unsaved edits are kept on top (Save to write them).' : '')); }});
 $('flight').onchange = function () { pushUndo(); S.F.flight = Object.assign({}, S.F.flight || {}, {enabled: this.checked}); changed(false); };
 /* sprint levels (V3 sprint.js): fxkit sprint {lv2_pct, lv3, lv3_pct}; defaults = V3's SPRINT (185 % / 300 %) */
 const SPRINT_DEF = {lv2_pct: 185, lv3: false, lv3_pct: 300};

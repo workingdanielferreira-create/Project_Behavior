@@ -709,6 +709,22 @@ Save, so a Rig Forge 3D save made after FX Studio 3D work threw that work away. 
 - FX Studio 3D brings the other tool's changes into its open copy (undo / redo steps too).
 To get an older version back: copy it out of `_backups`, rename it to `<name>.fxkit.json` (or `<name>.glb`).
 
+**Live sync between the studios** (Daniel 2026-12-16, `js/livesync.js`, `PBSync`). Rig Studio 3D, Character Studio 3D,
+Rig Forge 3D and FX Studio 3D pick up each other's saves while open, no restart: every 1.5 s (and at once when the
+window gets focus or another studio pings that it saved) each checks the files it is showing for a new
+"last modified + size" in the linked characters folder.
+- Rig Studio 3D: the body's `.glb` + `.rig.json`, the Test clip file. Reloaded keeping camera / face mode / Test;
+  with unsaved joint work it asks (Reload / Keep mine).
+- Character Studio 3D: every body / part read, each base's `.rig.json`, the pose-list clip files, its `.char3d.json`.
+  Bodies / rigs / clips reload under the SAME design (nothing lost); the `.char3d.json` asks if unsaved.
+- Rig Forge 3D: the open `.glb` (re-opened on the same clip + frame; asks if unsaved) and the character's
+  `.fxkit.json` / `character.json`, merged into its unsaved changes (`PBSafe.merge3`).
+- FX Studio 3D: the open `.fxkit.json` (merged into unsaved edits, undo steps too), `character.json` and `<name>.glb`
+  (re-opened, unsaved FX edits laid back on top).
+A studio's own saves are wrapped in `PBSync.hold()` / `release()` so they never trigger its own reload. Rig Forge 3D
+does not apply a base's `.rig.json` at all (it edits the `.glb` itself), so Rig Studio saves show in Character Studio
+and the game, not in Rig Forge.
+
 **Ground check** (`js/groundcheck.js`, shared): the lowest point of the FEET (skinned foot / toe vertices as drawn)
 against the ground under them. States: **on the ground** (within 3 cm, green), **in the air** on purpose (blue),
 **standing on nothing** (feet up while the fighter should stand, red), **sunk** (more than 5 cm below, amber). Flags only.

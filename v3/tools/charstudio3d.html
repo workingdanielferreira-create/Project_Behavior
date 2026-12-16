@@ -151,6 +151,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 <script src="../js/retarget.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/fxsafe.js"></script>
+<script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->
 <script src="../js/weapons3d.js"></script>
 <script src="../js/rigfit.js"></script>
 <script src="../js/char3d.js"></script>
@@ -691,9 +692,9 @@ async function writeFile(folder, file, data) { const h = await S.dir.getDirector
   const w = await (await h.getFileHandle(file, {create: true})).createWritable(); await w.write(data); await w.close(); }
 function download(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], {type})); a.download = name; a.click(); }
 async function save() { const d = S.d, txt = JSON.stringify(d, null, 2) + '\n', file = d.name + '.char3d.json';
-  try { if (S.dir) { await writeFile(d.name, file, txt); S.saved = JSON.stringify(d); await scan(); fillOpen(); status('Saved characters/' + d.name + '/' + file + '.'); }
+  PBSync.hold(); try { if (S.dir) { await writeFile(d.name, file, txt); S.saved = JSON.stringify(d); await scan(); fillOpen(); status('Saved characters/' + d.name + '/' + file + '.'); }
     else { download(file, txt, 'application/json'); S.saved = JSON.stringify(d); status('Downloaded ' + file + ' (pick the characters folder to save in place).'); } }
-  catch (e) { status('Could not save: ' + e.message, true); } drawHud(); }
+  catch (e) { status('Could not save: ' + e.message, true); } finally { await PBSync.release(); } drawHud(); }
 $('saveBtn').onclick = save;
 /* front + side picture for Claude */
 async function snapshot() { const keepP = cam.position.clone(), keepT = ctl.target.clone(), keepS = S.spin, W = 640, H = 900;
@@ -730,6 +731,32 @@ window.addEventListener('keydown', e => { const typing = /input|textarea|select/
   if (k === 'r') randomise(); else if (k === 'p') abPin(); else if (k === 'c') abSwap(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === 'o') toggleInk(); else if (k === 'k') shake(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
   else if (/^[1-7]$/.test(k)) setTab(['base', 'body', 'face', 'parts', 'weapons', 'look', 'notes'][+k - 1]); });
 window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------------------------------------------------------------- live sync (js/livesync.js, Daniel 2026-12-16)
+   Watched: every body / part file this studio has read (C3D_TPL), each base's <Base>.rig.json (Rig Studio 3D), the
+   clip files of the pose list (Rig Forge 3D saves) and this character's .char3d.json (another Character Studio
+   window). A changed body / part / rig is read again and the character rebuilt with the SAME design (nothing of yours
+   is lost); new clips refresh the pose list; a changed .char3d.json reloads only when nothing here is unsaved, else
+   it asks. */
+const designPath = () => S.d && S.d.name ? S.d.name + '/' + S.d.name + '.char3d.json' : '';
+const isBaseFile = f => C3D_BASES.some(b => b.file === f);
+PBSync.watch({dir: () => S.dir,
+  files: () => { const L = [];
+    Object.keys(C3D_TPL).forEach(f => { L.push(f); if (isBaseFile(f)) L.push(f.replace(/\.glb$/i, '.rig.json')); });
+    Object.keys(S.clipSrc).forEach(f => L.push(f)); if (designPath()) L.push(designPath()); return L; },
+  onChange: async ch => { const names = ch.map(PBSync.name).join(', ');
+    let body = false, clips = false;
+    ch.forEach(f => { const g = /\.rig\.json$/i.test(f) ? f.replace(/\.rig\.json$/i, '.glb') : f;
+      if (C3D_TPL[g]) { delete C3D_TPL[g]; body = true; }
+      if (S.clipSrc[f]) { delete S.clipSrc[f]; clips = true; } });
+    if (ch.includes(designPath())) {
+      if (dirty() && await PBSync.ask(PBSync.name(designPath()) + ' was saved in another window. Reload it here? Your unsaved changes would be lost (Undo can bring them back).', ['Reload', 'Keep mine']) !== 0) {
+        status('Kept your unsaved changes; ' + PBSync.name(designPath()) + ' on disk is newer.', true); }
+      else { try { const j = JSON.parse(await (await dirFile(designPath())).text()); S.d = c3dMerge(j); $('name').value = S.d.name; S.saved = JSON.stringify(S.d); body = true; commit('reloaded ' + S.d.name); }
+        catch (e) { status('Could not reload ' + designPath() + ': ' + e.message, true); } } }
+    if (body) { await rebuild(); draw(); }
+    if (clips) { await fillPoses(); if (S.pose) await setPose(S.pose); }
+    if (body || clips) status('Picked up ' + names + ': saved in another studio.'); }});
 
 /* ---------------------------------------------------------------- loop + start */
 function render() { renderer.render(scene, cam); }

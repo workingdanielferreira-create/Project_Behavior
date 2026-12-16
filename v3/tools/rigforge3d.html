@@ -463,7 +463,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/retarget.js"></script>
-<script src="../js/fxsafe.js"></script>   <!-- safe saves: merge with the file on disk + _backups (shared with FX Studio 3D) -->
+<script src="../js/fxsafe.js"></script>
+<script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with FX Studio 3D) -->
 <script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with FX Studio 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
 <script>
@@ -1190,6 +1191,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     $("save").disabled = false; S.dirty = false; uiUndo();
     setPlaying(false);
     setClip(S.order.indexOf("idle") >= 0 ? "idle" : S.order[0], 0);
+    if (S.keepClip) { if (S.order.indexOf(S.keepClip.clip) >= 0) setClip(S.keepClip.clip, Math.min(S.keepClip.frame, frameCount(S.clips[S.keepClip.clip]) - 1)); S.keepClip = null; }   /* reloaded after a save elsewhere */
     buildCard();
     charSelSync(handle, name);
     var verNote = S.verNote || ""; S.verNote = "";
@@ -2736,12 +2738,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var blob = new Blob([buf], {type: "model/gltf-binary"}), kb = Math.round(buf.byteLength / 1024);
       if (S.fileHandle && S.fileHandle.createWritable) {
         /* the .glb as it was goes to characters/<name>/_backups first (js/fxsafe.js, last 30 kept) */
+        PBSync.hold();   /* our own writes are not "changed elsewhere" (js/livesync.js) */
         (CF.dir && CF.name ? PBSafe.backupFile(CF.dir, CF.name + ".glb") : Promise.resolve(false))
           .then(function () { return S.fileHandle.createWritable(); })
           .then(function (w) { return w.write(blob).then(function () { return w.close(); }); })
           .then(function () { return saveCharFiles().catch(function (e) { status("Saved the .glb, but the character files failed: " + e.message, true); return null; }); })
           .then(function (extra) { if (extra === null) return; S.dirty = false; status("Saved into " + S.fileName + " (" + kb + " KB)" + (extra || "")); })
-          .catch(function (e) { status("Could not write " + S.fileName + ": " + e.message, true); });
+          .catch(function (e) { status("Could not write " + S.fileName + ": " + e.message, true); })
+          .then(function () { return PBSync.release(); });
         return;
       }
       if (inFrame()) { status("This preview can't save files. Use the local tool (Rig Forge 3D.bat) to save into the .glb.", true); return; }
@@ -3518,14 +3522,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
       "Character files: connect the characters folder (Character panel) to edit length / trigger / cooldown in the game.";
   }
   async function loadCharFiles(fileName) {
-    CF.dir = null; CF.fx = null; CF.ch = null; CF.dirty = false; CF.name = ""; CF.fxBase = null; CF.chBase = null;
+    CF.dir = null; CF.fx = null; CF.ch = null; CF.dirty = false; CF.name = ""; CF.fxBase = null; CF.chBase = null; CF.rel = "";
     var rel = S.pendingRel || (chFind(String(fileName).replace(/\.glb$/i, "")) || {}).rel; S.pendingRel = null;
     if (!CH.dir || !rel) { syncActFields(); return; }
     try {
       var parts = rel.split("/"), d = CH.dir;
       for (var i = 0; i < parts.length - 1; i++) d = await d.getDirectoryHandle(parts[i]);
       var nm = parts[parts.length - 1].replace(/\.glb$/i, "");
-      CF.dir = d; CF.name = nm;
+      CF.dir = d; CF.name = nm; CF.rel = rel;
       try { CF.fx = JSON.parse(await (await (await d.getFileHandle(nm + ".fxkit.json")).getFile()).text()); } catch (e) { CF.fx = null; }
       try { CF.ch = JSON.parse(await (await (await d.getFileHandle("character.json")).getFile()).text()); } catch (e) { CF.ch = null; }
       CF.fxBase = PBSafe.clone(CF.fx); CF.chBase = PBSafe.clone(CF.ch);
@@ -3537,6 +3541,39 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     buildActs(); REF.shown = ""; refSync();
   }
+  /* ---------------------------------------------------------------- live sync (js/livesync.js, Daniel 2026-12-16)
+     Watched: the open .glb and its character's .fxkit.json + character.json. FX Studio 3D (or another window) saved
+     the FX / character file -> merged in here at once (PBSafe.merge3: what only they changed comes in, your unsaved
+     changes stay). The .glb saved elsewhere -> re-opened on the same clip and frame; with unsaved work here it asks. */
+  function cfPaths() {
+    var dir = CF.rel ? CF.rel.replace(/[^\/]*$/, "") : "";
+    return CF.dir && CF.name ? [dir + CF.name + ".fxkit.json", dir + "character.json"] : [];
+  }
+  PBSync.watch({dir: function () { return CH.dir; },
+    files: function () { return (CH.openRel ? [CH.openRel] : []).concat(cfPaths()); },
+    onChange: async function (ch) {
+      var names = ch.map(PBSync.name).join(", "), P = cfPaths();
+      if (CH.openRel && ch.indexOf(CH.openRel) >= 0) {
+        if ((S.dirty || CF.dirty) && await PBSync.ask(PBSync.name(CH.openRel) + " was saved in another window. Reload it here? Your unsaved changes would be lost (Keep mine: your next Save writes over it, its old copy goes to _backups).", ["Reload", "Keep mine"]) !== 0) {
+          status("Kept your unsaved changes; " + PBSync.name(CH.openRel) + " on disk is newer.", true); return;
+        }
+        var i = -1; CH.list.forEach(function (c, j) { if (c.rel === CH.openRel) i = j; });
+        if (i >= 0) { S.keepClip = {clip: S.clip, frame: S.frame || 0}; chOpen(i); status("Reloading " + names + ": saved in another studio…"); }
+        return;
+      }
+      if (!CF.dir) return;
+      var read = async function (f) { try { return JSON.parse(await (await (await CF.dir.getFileHandle(f)).getFile()).text()); } catch (e) { return undefined; } };
+      if (ch.indexOf(P[0]) >= 0) { var fx = await read(CF.name + ".fxkit.json");
+        if (fx !== undefined) { CF.fx = CF.fx ? PBSafe.merge3(CF.fxBase, CF.fx, fx) : fx; CF.fxBase = PBSafe.clone(fx); } }
+      if (ch.indexOf(P[1]) >= 0) { var cj = await read("character.json");
+        if (cj !== undefined) { CF.ch = CF.ch ? PBSafe.merge3(CF.chBase, CF.ch, cj) : cj; CF.chBase = PBSafe.clone(cj); } }
+      if (CF.fx && Array.isArray(CF.fx.action_order)) {   /* the FX file's order wins, as on open */
+        var fo = CF.fx.action_order.filter(function (n) { return S.order.indexOf(n) >= 0; });
+        S.order = mergeOrder(S.order, fo); fillClipSelect(); if (S.clip) $("clip").value = S.clip;
+      }
+      buildActs(); syncActFields();
+      status("Picked up " + names + ": saved in another studio." + (CF.dirty ? " Your unsaved changes are kept on top (Save to write them)." : ""));
+    }});
   async function saveCharFiles() {
     var M = meta(), anyM = Object.keys(M.timing).length || Object.keys(M.frames).length || Object.keys(M.trigger).length || Object.keys(M.cool).length;
     if (!CF.dir || !(CF.dirty || anyM)) return "";

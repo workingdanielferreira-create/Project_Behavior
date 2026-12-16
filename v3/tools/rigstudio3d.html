@@ -165,6 +165,7 @@ input[type=range] { width: 150px; }
 <script src="../js/retarget.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/fxsafe.js"></script>
+<script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->
 <script src="../js/weapons3d.js"></script>
 <script src="../js/rigfit.js"></script>
 <script src="../js/char3d.js"></script>
@@ -556,16 +557,16 @@ function rigData(withSkin) { const joints = {}; RF_BONES.forEach(([n]) => { if (
   return out; }
 const dirty = () => !!R.path && JSON.stringify(rigData(false)) !== R.saved;
 async function save() { if (!R.path) return; const data = rigData(true), txt = JSON.stringify(data) + '\n', p = rigPath(R.path);
-  try { if (R.dir) { await writeFile(p, txt); R.rig0 = data; R.saved = JSON.stringify(rigData(false)); status('Saved characters/' + p + '. Character Studio 3D and the game (after run_v3.bat) use it now.'); }
+  PBSync.hold(); try { if (R.dir) { await writeFile(p, txt); R.rig0 = data; R.saved = JSON.stringify(rigData(false)); status('Saved characters/' + p + '. Character Studio 3D and the game (after run_v3.bat) use it now.'); }
     else { download(p.split('/').pop(), txt); R.saved = JSON.stringify(rigData(false)); status('Downloaded ' + p.split('/').pop() + ' (pick the characters folder to save in place).'); } }
-  catch (e) { status('Could not save: ' + e.message, true); } drawFile(); drawHud(); }
+  catch (e) { status('Could not save: ' + e.message, true); } finally { await PBSync.release(); } drawFile(); drawHud(); }
 function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; a.click(); }
 $('saveBtn').onclick = save;
 $('dlBtn').onclick = () => { if (R.path) download(rigPath(R.path).split('/').pop(), JSON.stringify(rigData(true)) + '\n'); };
 $('removeBtn').onclick = async () => { if (!R.dir || !R.rig0) { status('No saved rig for this body.'); return; }
   if (!confirm('Delete ' + rigPath(R.path) + '? The body goes back to exactly how it was modelled (a backup stays in _backups).')) return;
   try { let h = R.dir; const p = rigPath(R.path).split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i]);
-    try { await PBSafe.backupFile(h, p[p.length - 1]); } catch (e) {} await h.removeEntry(p[p.length - 1]); R.rig0 = null; status('Removed: the body is back to its own rig.'); await openBase(R.path); }
+    PBSync.hold(); try { try { await PBSafe.backupFile(h, p[p.length - 1]); } catch (e) {} await h.removeEntry(p[p.length - 1]); } finally { await PBSync.release(); } R.rig0 = null; status('Removed: the body is back to its own rig.'); await openBase(R.path); }
   catch (e) { status('Could not remove: ' + e.message, true); } };
 function drawFile() { $('fileNote').innerHTML = R.path ? 'Body: <b>' + R.path + '</b><br>Rig file: <b>' + rigPath(R.path) + '</b> ' + (R.rig0 ? '(saved)' : '(none yet)') + '<br>Joints moved from the model\'s rig: ' +
   Object.keys(R.J).filter(n => R.J0src[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4).length + ' · bones added: ' + Object.keys(R.J).filter(n => !R.J0src[n] && !isFace(n)).length +
@@ -654,6 +655,21 @@ $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) wind
   if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); return; }
   if (h) { const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h); }); }
   await scanBases(); await openBase($('baseSel').value); })();
+/* ---------------------------------------------------------------- live sync (js/livesync.js, Daniel 2026-12-16)
+   The body's .glb + its .rig.json (another Rig Studio window, Rig Forge 3D saving clips into the base) and the Test
+   clip file (Rig Forge 3D saving moves) are watched: saved elsewhere -> reloaded here, camera / face mode / Test kept.
+   Unsaved joint work here is never thrown away without asking. */
+async function reopenKeepView() { const p = cam.position.clone(), t = ctl.target.clone(), fm = R.fm, test = R.test, sel = R.sel;
+  await openBase(R.path); cam.position.copy(p); ctl.target.copy(t); ctl.update(); if (fm) setFace(true); if (sel && R.J[sel]) pick(sel); if (test) await setTest(true); }
+PBSync.watch({dir: () => R.dir, files: () => R.path ? [R.path, rigPath(R.path)].concat(R.test && $('srcSel').value ? [$('srcSel').value] : []) : [],
+  onChange: async ch => {
+    if (ch.includes(R.path) || ch.includes(rigPath(R.path))) {
+      const what = ch.filter(p => p === R.path || p === rigPath(R.path)).map(PBSync.name).join(' + ');
+      if (dirty() && await PBSync.ask(what + ' was saved in another studio. Reload it here? Your unsaved joint changes would be lost (Keep mine: your next Save writes over it, its old copy goes to _backups).', ['Reload', 'Keep mine']) !== 0) {
+        status('Kept your unsaved changes; ' + what + ' on disk is newer.', true); return; }
+      await reopenKeepView(); status('Reloaded ' + what + ': saved in another studio.'); return; }
+    const src = ch.find(p => SRC.cache[p] || p === $('srcSel').value);
+    if (src) { delete SRC.cache[src]; $('clipSel').dataset.src = ''; if (R.test) { await setTest(true); status('Reloaded the test clips from ' + PBSync.name(src) + ': saved in another studio.'); } } }});
 window.RS = R;   // for checks from the console
 </script>
 </body>
