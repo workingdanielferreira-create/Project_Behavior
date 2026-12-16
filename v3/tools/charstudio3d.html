@@ -6,7 +6,7 @@
 <title>Character Studio 3D</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-/* Character Studio 3D (V3, Daniel 2026-12-13): make and customise characters from the CC0 bodies, outfit parts, hair
+/* Character Studio 3D (V3, Daniel 2026-12-13): make and customise characters from the bodies, outfit parts, hair
    and weapons in characters/. Preview left (the game's toon + ink look, playing the game's own clips through
    retarget.js), settings right. Save writes characters/<name>/<name>.char3d.json; "Export for Claude" writes
    <name>.claude.md (+ a front / side picture). The building code is v3/js/char3d.js (shared, so the game can wear it). */
@@ -305,6 +305,8 @@ function draw() {
     h += '<p class="help">The body everything else is fitted to. Parts are made for one skeleton: the base bodies share the outfit pack\'s, the game body (mannequin) is the one every fighter wears now.</p><div class="chips">';
     C3D_BASES.forEach(b => { h += '<button type="button" data-base="' + b.id + '" aria-pressed="' + (d.base === b.id) + '">' + esc(b.name) + '</button>'; });
     h += '</div>';
+    if (S.ch) { const r = c3dRigCheck(S.ch); h += '<h3>Rig</h3><p class="help">' + (r.own_bones ? 'Original rig: the model\'s own skeleton, ' + r.own_bones + ' bones of its own (hair, cloth, twist, face ...) besides the ' + r.spec_found + ' game bones. Clips move the game bones; its own bones follow them as the model was made.' : 'Game bones only (' + r.spec_found + ' / ' + r.spec_total + ').') + '</p>' +
+      '<div class="row"><button type="button" onclick="window.open(\'rigstudio3d.html?base=' + encodeURIComponent(S.ch.base.file || d.base_file || '') + '\', \'_blank\')" title="Open this body in Rig Studio 3D: move / turn its joints and its own bones, then Save rig (Character Studio and the game use it after a reload)">Edit rig in Rig Studio 3D</button></div>'; }
     const B = c3dBase(d.base);
     if (B && B.skins.length) { h += '<h3>Skin</h3><div class="row chips">'; B.skins.forEach(s => { h += '<button type="button" data-skin="' + s.id + '" aria-pressed="' + (d.skin === s.id) + '">' + esc(s.name) + '</button>'; });
       h += '<label>Tint <input type="color" data-skintint value="' + d.skin_tint + '"></label></div>'; }
@@ -657,7 +659,7 @@ function fighterOf(name) { return !!(S.files && (S.files.clips.some(p => p === n
 function drawHud() { if (!S.ch) { $('hud').innerHTML = ''; return; } const r = c3dRigCheck(S.ch), d = S.d;
   $('hud').innerHTML = (S.ab ? '<b class="' + (S.ab.showing === 'A' ? 'bad' : 'good') + '">[' + S.ab.showing + ']</b> ' : '') + '<b>' + esc(d.name) + '</b> · ' + esc(S.ch.base.name) + ' · ' + d.height.toFixed(2) + ' m<br>' +
     'rig: ' + r.bones + ' bones · RIG_SPEC body ' + '<span class="' + (r.missing.length ? 'bad' : 'good') + '">' + r.spec_found + '/' + r.spec_total + '</span>' +
-    ' · weapon bones ' + (r.weapon_bones.length ? r.weapon_bones.length + '/4' : '<span class="bad">none</span>') +
+    (r.own_bones ? ' · original rig (+' + r.own_bones + ' own bones)' : '') + ' · weapon bones ' + (r.weapon_bones.length ? r.weapon_bones.length + '/4' : '<span class="bad">none</span>') +
     ' · ' + r.meshes + ' meshes ' + (r.skinned_to_base ? '<span class="good">all on one skeleton</span>' : '<span class="bad">NOT all on one skeleton</span>') + '<br>' +
     (fighterOf(d.name) ? '<span class="good">fighter ' + esc(d.name) + ' wears this in the game (after Save + run_v3.bat)</span><br>' : 'not a fighter folder: name it after a fighter to put it on that fighter<br>') +
     (S.pose ? 'clip: ' + esc(S.pose.split('|')[1]) + ' (from ' + esc(S.pose.split('|')[0].split('/')[0]) + ', retargeted)' : 'rest pose') + (dirty() ? ' · <b>unsaved</b>' : ''); }

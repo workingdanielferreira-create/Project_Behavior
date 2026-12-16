@@ -2437,6 +2437,22 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   and leg centre lines), Blender bone heat, then each vertex keeps only its own limb's bones (limb found by nearest
   bone, fixed by mesh connectivity) so hands resting on the thighs don't drag them. These bases wear their own hair /
   clothes; the wardrobe parts are fitted to the UBC bodies only, so they are not offered on these bases.
+- **Original rigs** (Daniel 2026-12-16: "use the models' original rigs"): base_import.py now keeps EVERY bone of the
+  source rig (hair, skirt, breast, face, twist, helper bones) under its own name; only the humanoid bones get the
+  RIG_SPEC names, and the map {original: RIG_SPEC name} is stored in the glb's scene extras `pb_bone_map` (+ `pb_rig:
+  'original'`). retarget.js `rtUseMap` applies it on load (game, Character Studio, Rig Studio, Rig Forge) and marks the
+  other bones `userData.rtOwn`; clips drive the humanoid bones, own bones follow their parent as the artist built
+  them (`rtParentW` composes them into the world-rotation transfer). `rtRole(bone)` = nearest humanoid ancestor, used
+  wherever Character Studio reads weights by bone name (head, masks, swing columns). A vertex with more than 4
+  influences folds its weakest own bones into their parents. `--template` = the old behaviour (extras merged).
+  Checked: all 7 re-imported bases (4 VRoid, QueChan, Kzu, Freya) move 0.00 mm differently from the merged versions
+  in idle / run / attack_normal / ultimate. New kind `mhx` (MakeHuman / DAZ-style MHX rigs, e.g. Lucia): deform bones
+  only, limb bend / twist bones mapped, extra armatures (hair rig) joined under the head, active shape keys baked.
+  **Realistic female (Lucia)** = `supplied_bases/Lucia_Female.glb` (175 bones: 55 humanoid incl. jaw / eyes, face
+  bones, 8 ponytail bones). Editing the own bones: Rig Studio 3D lists them as "Model's own bones" (teal anchors, key
+  O), moves / rotates / mirrors them, saved in `<Base>.rig.json` by their own name (rigfit.js rfApply); Character
+  Studio Base tab "Rig" shows the rig and opens Rig Studio on that base (`rigstudio3d.html?base=<file>`). Rig Forge 3D
+  opens such a base with the shared body's clips retargeted on it (saving asks first: it writes clips into the base).
 - **Supplied packs** (Daniel 2026-12-14, the packs he downloaded; SOURCE / LICENCE UNKNOWN, see characters/bases/
   CREDITS.md supplied_parts): `characters/bases/supplied_parts/<slot>/<Female|Male>_<Name>.glb` (src `supplied`, listed
   for the matching body like the Proxy parts): Freya's long layered hair, halter top, pleated mini skirt and thigh-high

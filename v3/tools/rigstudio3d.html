@@ -107,6 +107,7 @@ input[type=range] { width: 150px; }
         <label title="Moving a left joint moves its right twin the same way (M)"><input id="mirror" type="checkbox" checked> Mirror L / R</label>
         <label title="Joints below the moved one move with it"><input id="follow" type="checkbox"> Children follow</label>
         <label title="While dragging, the joint stays in the middle of the body front-to-back (as seen from the camera)"><input id="autoDepth" type="checkbox" checked> Keep inside body</label>
+        <label title="Show the bones of the model's original rig that are not template joints (hair, skirt, twist, face ...) as teal anchors: move / turn them like any joint (O)"><input id="ownBones" type="checkbox" checked> Own bones</label>
       </div>
     </div>
     <div class="sec" id="faceSec" hidden>
@@ -169,7 +170,7 @@ input[type=range] { width: 150px; }
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const R = {Q0: {}, rot: {}, gmode: 'translate', dir: null, bases: [], path: '', buf: null, scene: null, meshes: [], J: {}, J0: {}, H: 1.7, mx: 0, rig0: null, sel: '', hist: [], fut: [],
+const R = {X: {}, Q0: {}, rot: {}, gmode: 'translate', dir: null, bases: [], path: '', buf: null, scene: null, meshes: [], J: {}, J0: {}, H: 1.7, mx: 0, rig0: null, sel: '', hist: [], fut: [],
   weights: 'keep', soft: .8, smooth: 6, xray: true, showW: false, test: false, saved: '', auto: null, autoKey: '',
   fm: false, fe: '', amt: 1, mix: null, reach: {}, poses: {}, fuse: false, fJ0: {}, reach0: {}, hw: null, hwKey: ''};   // face: mode, expression edited, preview amount / mix, reaches, poses, used
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
@@ -189,7 +190,7 @@ async function scanBases() { const L = C3D_BASES.map(b => ({file: b.file, name: 
   if (R.dir) { try { const bh = await R.dir.getDirectoryHandle('bases');
       for await (const [n, e] of bh.entries()) { if (e.kind !== 'directory' || !/bases$/i.test(n)) continue;
         for await (const [f, g] of e.entries()) if (g.kind === 'file' && /\.glb$/i.test(f)) { const p = 'bases/' + n + '/' + f; if (!L.some(b => b.file === p)) L.push({file: p, name: f.replace(/\.glb$/i, '')}); } } } catch (e) {} }
-  R.bases = L; const sel = $('baseSel'), keep = sel.value || localStorage.getItem('pbRigBase') || 'bases/supplied_bases/Mannequin_Female.glb'; sel.innerHTML = '';
+  R.bases = L; const sel = $('baseSel'), keep = sel.value || new URLSearchParams(location.search).get('base') || localStorage.getItem('pbRigBase') || 'bases/supplied_bases/Mannequin_Female.glb'; sel.innerHTML = '';   // ?base= : opened from Character Studio 3D (Edit rig)
   L.forEach(b => { const o = document.createElement('option'); o.value = b.file; o.textContent = b.name; sel.appendChild(o); }); sel.value = L.some(b => b.file === keep) ? keep : L[0].file; }
 
 /* ---------------------------------------------------------------- 3D */
@@ -213,25 +214,33 @@ const bodyMat = new THREE.MeshLambertMaterial({color: 0xd9dcea, transparent: tru
 function discTex(fill, ring) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fillStyle = ring; x.fill(); x.beginPath(); x.arc(32, 32, 20, 0, 7); x.fillStyle = fill; x.fill();
   const t = new THREE.CanvasTexture(c); return t; }
-const TEX = {n: discTex('#ffffff', '#232838'), s: discTex('#7fc4ff', '#0b1020'), x: discTex('#b9c0d6', '#232838'), m: discTex('#ffd27a', '#232838'), f: discTex('#ff9fd0', '#3a1730')};
+const TEX = {o: discTex('#5fe0d0', '#0d2a2a'), n: discTex('#ffffff', '#232838'), s: discTex('#7fc4ff', '#0b1020'), x: discTex('#b9c0d6', '#232838'), m: discTex('#ffd27a', '#232838'), f: discTex('#ff9fd0', '#3a1730')};
 const anchors = {}; let lines = null;
-const isFace = n => !!RF_FACE_INFO[n], FACE_BODY = /^(Head|Neck|HeadTop_End|Jaw|LeftEye|RightEye)$/, ALL = () => RF_BONES.map(b => b[0]).concat(RF_FACE.map(b => b[0]));
-function anchorSize(n) { return isFace(n) ? (R.fm ? .012 : .007) : /Hand(Thumb|Index|Middle|Ring|Pinky)|Toe_End|Eye|Jaw|HeadTop/.test(n) ? (R.fm ? .014 : .009) : .017; }
+const isFace = n => !!RF_FACE_INFO[n], FACE_BODY = /^(Head|Neck|HeadTop_End|Jaw|LeftEye|RightEye)$/, ALL = () => RF_BONES.map(b => b[0]).concat(RF_FACE.map(b => b[0]), Object.keys(R.X));
+/* the model's OWN bones (Daniel 2026-12-16, "edit the original rigs"): every bone of its original rig that is not a
+   template joint (hair / skirt / bust spring bones, twist and helper bones, an MHX face rig ...): name -> parent name.
+   Shown as teal anchors, moved / turned like any joint, saved in the same rig.joints / rig.rot (only the ones moved) */
+const isOwn = n => R.X[n] !== undefined, parOf = n => RF_PARENT[n] !== undefined ? RF_PARENT[n] : R.X[n];
+function ownMirror(n) { const swaps = [[/\.L$/, '.R', /\.R$/, '.L'], [/_L_/, '_R_', /_R_/, '_L_'], [/_L$/, '_R', /_R$/, '_L'], [/^Left/, 'Right', /^Right/, 'Left'], [/L$/, 'R', /R$/, 'L']];
+  for (const [a, ar, b, br] of swaps) { const t = a.test(n) ? n.replace(a, ar) : b.test(n) ? n.replace(b, br) : null; if (t && t !== n && R.J[t]) return t; } return null; }
+const twinOf = n => isOwn(n) ? ownMirror(n) : rfMirrorName(n);
+function anchorSize(n) { if (isOwn(n)) return .008; return isFace(n) ? (R.fm ? .012 : .007) : /Hand(Thumb|Index|Middle|Ring|Pinky)|Toe_End|Eye|Jaw|HeadTop/.test(n) ? (R.fm ? .014 : .009) : .017; }
 function buildRigView() { rigGroup.clear(); for (const k in anchors) delete anchors[k];
   ALL().forEach(n => { if (!R.J[n]) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: TEX.n, depthTest: false, depthWrite: false, sizeAttenuation: false}));
     sp.renderOrder = 20; sp.name = n; anchors[n] = sp; rigGroup.add(sp); });
   reachMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({color: 0xff9fd0, wireframe: true, transparent: true, opacity: .35, depthTest: false}));
   reachMesh.renderOrder = 18; reachMesh.visible = false; rigGroup.add(reachMesh);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(RF_BONES.length * 6), 3));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((RF_BONES.length + Object.keys(R.X).length) * 6), 3));
   lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x5fd39a, depthTest: false, transparent: true, opacity: .9})); lines.renderOrder = 19; rigGroup.add(lines);
   syncRig(); }
 function syncRig() { if (!lines) return; const a = lines.geometry.attributes.position.array; let i = 0, B = null;
   if (R.fm && (R.fe || R.mix)) B = faceBaker();
   ALL().forEach(n => { const sp = anchors[n]; if (!sp) return; const face = isFace(n); sp.visible = R.fm ? face || FACE_BODY.test(n) : !face;
+    if (isOwn(n)) sp.visible = !R.fm && $('ownBones').checked;
     sp.position.copy(B ? posed(n, B) : R.J[n]); const s = anchorSize(n) * (n === R.sel ? 1.35 : 1); sp.scale.set(s, s, 1);
     const moved = R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4 || !!R.rot[n];
-    sp.material.map = n === R.sel ? TEX.s : face ? (moved ? TEX.m : TEX.f) : !R.J0src[n] ? TEX.x : moved ? TEX.m : TEX.n;
-    const p = RF_PARENT[n]; if (!face && p && R.J[p]) { R.J[p].toArray(a, i); R.J[n].toArray(a, i + 3); i += 6; } });
+    sp.material.map = n === R.sel ? TEX.s : face ? (moved ? TEX.m : TEX.f) : !R.J0src[n] ? TEX.x : moved ? TEX.m : isOwn(n) ? TEX.o : TEX.n;
+    const p = parOf(n); if (!face && p && R.J[p] && sp.visible) { R.J[p].toArray(a, i); R.J[n].toArray(a, i + 3); i += 6; } });
   lines.visible = !R.fm;
   for (; i < a.length; i++) a[i] = 0; lines.geometry.attributes.position.needsUpdate = true; lines.geometry.computeBoundingSphere();
   const r = R.reach[R.sel]; reachMesh.visible = !!(R.fm && isFace(R.sel) && r && $('fShowReach').checked);
@@ -255,7 +264,11 @@ async function openBase(path) {
   const box = new THREE.Box3().setFromObject(restGroup); R.H = Math.max(.3, box.max.y - box.min.y); R.mx = (box.min.x + box.max.x) / 2;
   // the model's own joints (+ guesses for the template bones it lacks) = the reset point
   const own = rfJointsOf(R.scene); R.J0src = {}; for (const n in own) R.J0src[n] = true;
-  { const B = rfBoneMap(R.scene); R.Q0 = {}; RF_BONES.forEach(([n, p]) => { const b = B[n] || (p && B[p]); R.Q0[n] = b ? b.getWorldQuaternion(new THREE.Quaternion()) : (R.Q0[p] || new THREE.Quaternion()).clone(); }); }   // each joint's own axes (Local axes)
+  R.X = {}; { R.scene.updateMatrixWorld(true); const ri = R.scene.matrixWorld.clone().invert();   // the model's own bones (original rig)
+    rtOwnBones(R.scene, n => RF_PARENT[n] !== undefined || isFace(n) || /^(Weapon|Swing_)/.test(n)).forEach(o => { R.X[o.name] = o.parent;
+      own[o.name] = o.bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(ri).toArray(); R.J0src[o.name] = true; }); }
+  { const B = rfBoneMap(R.scene); R.Q0 = {}; RF_BONES.forEach(([n, p]) => { const b = B[n] || (p && B[p]); R.Q0[n] = b ? b.getWorldQuaternion(new THREE.Quaternion()) : (R.Q0[p] || new THREE.Quaternion()).clone(); });
+    for (const n in R.X) { const b = R.scene.getObjectByName(n); R.Q0[n] = b ? b.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion(); } }   // each joint's own axes (Local axes)
   const J0 = {}; for (const n in own) J0[n] = new THREE.Vector3().fromArray(own[n]); rfGuessMissing(J0, R.H);
   for (const n in J0) if (!R.J0src[n]) centreLimb(J0[n], n, J0);
   R.J0 = J0;
@@ -283,13 +296,17 @@ function fillJointList() { const el = $('jl'); el.innerHTML = '';
     const d = document.createElement('details'); d.open = gi < 3 || gi > 4; d.innerHTML = '<summary>' + title + ' (' + names.length + ')</summary>'; const box = document.createElement('div'); box.className = 'js';
     names.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = gi === 3 || gi === 4 ? short(n) : n; b.dataset.j = n; b.title = n + (R.J0src[n] ? '' : ' (new: this body had no such bone)'); b.onclick = () => pick(n); box.appendChild(b); });
     d.appendChild(box); el.appendChild(d); });
+  const own = Object.keys(R.X); if (own.length) { const d = document.createElement('details'); d.innerHTML = '<summary>Model\'s own bones (' + own.length + ')</summary>';
+    const box = document.createElement('div'); box.className = 'js';
+    own.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.j = n; b.title = n + ': a bone of the model\'s original rig (follows ' + (R.X[n] || 'the root') + ')'; b.onclick = () => { if (!$('ownBones').checked) { $('ownBones').checked = true; syncRig(); } pick(n); }; box.appendChild(b); });
+    d.appendChild(box); el.appendChild(d); }
   markList(); }
 function markList() { const P = R.fm && R.fe ? R.poses[R.fe] || {} : null;   // posing: dot = moves in this expression
   document.querySelectorAll('#jl button, #fl button').forEach(b => { const n = b.dataset.j; b.classList.toggle('sel', n === R.sel); b.classList.toggle('moved', P ? !!P[n] : !!(R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4)); }); }
 function pick(n) { R.sel = n; syncGizmo(); $('selName').textContent = n || 'none (click an anchor)'; ['jx', 'jy', 'jz'].forEach(k => { $(k).disabled = !n; }); fillXYZ(); syncRig(); markList(); paintWeights(); drawHud(); fillReach(); }
 function fillXYZ() { const p = R.fm && anchors[R.sel] ? anchors[R.sel].position : R.J[R.sel]; ['x', 'y', 'z'].forEach(k => { $('j' + k).value = p ? (p[k] * 100).toFixed(1) : ''; }); }
 ['x', 'y', 'z'].forEach(k => { $('j' + k).onchange = () => { const p = R.J[R.sel]; if (!p) return; const v = parseFloat($('j' + k).value); if (!isFinite(v)) return; const q = p.clone(); q[k] = v / 100; setJoint(R.sel, q); commit(); }; });
-const children = n => RF_BONES.filter(b => b[1] === n).map(b => b[0]);
+const children = n => RF_BONES.filter(b => b[1] === n).map(b => b[0]).concat(Object.keys(R.X).filter(c => R.X[c] === n));
 function descendants(n, out = []) { children(n).forEach(c => { if (R.J[c]) { out.push(c); descendants(c, out); } }); return out; }
 const isSide = n => /^(Left|Right)/.test(n), MID = /^(Hips|Spine\d?|Neck|Head|HeadTop_End|Jaw|NoseTip|LipUpper|LipLower|Chin)$/;
 /* move one joint (and its twin / children by the options) */
@@ -297,7 +314,7 @@ function setJoint(n, p) { R.mix = null; if (R.fm && R.fe && (isFace(n) || n === 
   if (isFace(n)) { R.fuse = true; $('fUse').checked = true; } const d = p.clone().sub(R.J[n]); const moveOne = (m, to) => { const dd = to.clone().sub(R.J[m]); R.J[m].copy(to); if ($('follow').checked) descendants(m).forEach(c => R.J[c].add(dd)); };
   if ($('mirror').checked && MID.test(n)) p.x = R.mx;
   moveOne(n, p);
-  if ($('mirror').checked && isSide(n)) { const t = rfMirrorName(n); if (R.J[t]) moveOne(t, new THREE.Vector3(2 * R.mx - p.x, p.y, p.z)); }
+  if ($('mirror').checked && (isSide(n) || isOwn(n))) { const t = twinOf(n); if (t && R.J[t]) moveOne(t, new THREE.Vector3(2 * R.mx - p.x, p.y, p.z)); }
   if (!isFace(n)) R.auto = null; syncRig(); fillXYZ(); markList(); drawHud(); if (!tc.dragging) syncGizmo(); if (R.fm) { deformFace(); paintWeights(); } return d; }
 /* centre a joint in the body: along the view (depth), or in its limb */
 function centreView(n) { const p = R.J[n].clone(), dir = R.J[n].clone().sub(cam.position).normalize(); if (rfCentreAlong(p, dir, R.meshes, R.H * .25)) setJoint(n, p); }
@@ -321,7 +338,7 @@ $('autoBtn').onclick = () => { const A = rfAutoPlace(R.meshes), J = {};
   R.auto = null; syncRig(); fillXYZ(); markList(); commit(); paintWeights();
   status('Auto placed from the body: crotch ' + ((A.crotch) * 100).toFixed(0) + ' cm, armpits ' + (A.armpit * 100).toFixed(0) + ' cm, neck ' + (A.neck * 100).toFixed(0) + ' cm. Check and drag what needs it.'); };
 $('resetAllBtn').onclick = () => { R.rot = {}; for (const n in R.J0) R.J[n] = R.J0[n].clone(); syncGizmo(); R.auto = null; syncRig(); fillXYZ(); markList(); commit(); status('Every joint is back where the model\'s own rig had it.'); };
-$('mirror').onchange = () => drawHud();
+$('mirror').onchange = () => drawHud(); $('ownBones').onchange = () => { if (!$('ownBones').checked && isOwn(R.sel)) pick(''); syncRig(); };
 
 /* ---------------------------------------------------------------- mouse: pick + drag anchors, shift+click the body */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let drag = null;
@@ -352,7 +369,7 @@ const mirrorQ = q => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);   // the same t
 /* turn joint n (and every joint below it) by q about n; its rest orientation turns with it */
 function turnJoint(n, q) { const c = R.J[n], list = [n].concat(descendants(n));
   list.forEach(m => { if (m !== n) R.J[m].sub(c).applyQuaternion(q).add(c); const r = q.clone().multiply(qOf(m)); R.rot[m] = r.toArray(); });
-  if ($('mirror').checked && isSide(n)) { const t = rfMirrorName(n); if (R.J[t]) { const mq = mirrorQ(q), ct = R.J[t];
+  if ($('mirror').checked && (isSide(n) || isOwn(n))) { const t = twinOf(n); if (t && R.J[t]) { const mq = mirrorQ(q), ct = R.J[t];
       [t].concat(descendants(t)).forEach(m => { if (m !== t) R.J[m].sub(ct).applyQuaternion(mq).add(ct); R.rot[m] = mq.clone().multiply(qOf(m)).toArray(); }); } }
   R.auto = null; syncRig(); fillXYZ(); markList(); drawHud(); }
 const posing = n => R.fm && R.fe && (isFace(n) || n === 'Jaw');
@@ -530,6 +547,7 @@ $('xrayBtn').onclick = () => { R.xray = !R.xray; $('xrayBtn').setAttribute('aria
 
 /* ---------------------------------------------------------------- the rig file */
 function rigData(withSkin) { const joints = {}; RF_BONES.forEach(([n]) => { if (R.J[n]) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5); });
+  for (const n in R.X) if (R.J[n] && R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-5) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5);   // own bones: only the moved ones
   const out = {format: RF_FORMAT, version: RF_VERSION, template: RF_TEMPLATE, base: R.path, made: 'Rig Studio 3D', weights: R.weights, soft: R.soft, smooth: R.smooth, mirror_x: Math.round(R.mx * 1e5) / 1e5, joints};
   const rot = {}; for (const n in R.rot) { const q = R.rot[n]; if (R.J[n] && Math.abs(q[3]) < 1 - 1e-7) rot[n] = q.map(v => Math.round(v * 1e6) / 1e6); } if (Object.keys(rot).length) out.rot = rot;
   if (R.fuse) out.face = faceData();
@@ -584,6 +602,7 @@ window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.
   else if (k === 'e') $('faceBtn').click(); else if (k === 's') $('gScale').click();
   else if (k === 'g') setGizmo('translate'); else if (k === 'r') setGizmo('rotate'); else if (k === 'f') setGizmo('off');
   else if (k === 'm') { $('mirror').checked = !$('mirror').checked; drawHud(); }
+  else if (k === 'o') { $('ownBones').checked = !$('ownBones').checked; $('ownBones').onchange(); }
   else if (/^arrow/.test(k) && R.sel && !R.test) { e.preventDefault(); const st = (e.shiftKey ? .01 : .002) * R.H, rt = new THREE.Vector3(), up = new THREE.Vector3();
     cam.matrixWorld.extractBasis(rt, up, new THREE.Vector3()); const p = R.J[R.sel].clone().addScaledVector(k === 'arrowleft' || k === 'arrowright' ? rt : up, (k === 'arrowleft' || k === 'arrowdown' ? -1 : 1) * st); setJoint(R.sel, p); clearTimeout(R.nt); R.nt = setTimeout(commit, 400); } });
 window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });

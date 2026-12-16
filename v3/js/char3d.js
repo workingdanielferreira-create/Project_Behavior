@@ -1,7 +1,7 @@
 'use strict';
 /* Character Studio 3D runtime (V3, Daniel 2026-12-13). ONE copy, shared by the studio (v3/tools/charstudio3d.html) and,
    later, the game / Rig Forge 3D / FX Studio 3D: it builds a character from a design file
-   characters/<name>/<name>.char3d.json (format pb_char3d) out of the CC0 base bodies, outfit parts, hair and weapons in
+   characters/<name>/<name>.char3d.json (format pb_char3d) out of the base bodies, outfit parts, hair and weapons in
    characters/ (credits: characters/bases/CREDITS.md, characters/weapons3d/CREDITS.md).
 
    The rig comes first (Daniel's top rule: "the rig must keep moving the model exactly as it was set up"):
@@ -21,19 +21,20 @@ const C3D_FORMAT = 'pb_char3d', C3D_VERSION = 1;
 
 /* ---- the asset catalogue (paths relative to the characters folder). The studio also scans the folder, so a new
    file dropped into characters/bases/ shows up with a name made from its file name. ---- */
+/* asset sources: every credit / licence set to unknown (Daniel 2026-12-16: "make all credit of all assets set to unknown") */
 const C3D_SRC = {
-  ubc: {name: 'Quaternius, Universal Base Characters [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/universal-base-characters'},
-  outfits: {name: 'Quaternius, Modular Character Outfits - Fantasy [Standard]', lic: 'CC0 1.0', url: 'https://quaternius.itch.io/modular-character-outfits-fantasy'},
-  ual: {name: 'Quaternius, Universal Animation Library 1 + 2 (Standard) + Mesh2Motion', lic: 'CC0 1.0', url: 'https://quaternius.itch.io'},
-  proxy: {name: 'overscore_media, Proxy (OpenGameArt; fitted to the UBC bodies by v3/tools/blender/proxy_import.py)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/proxy'},
-  vroid: {name: 'VRoid Project (pixiv), VRoid Studio alpha sample avatars: hair only (OpenGameArt "VRoid Studio CC0 models"; fitted to the UBC heads by v3/tools/blender/vroid_hair.py)', lic: 'CC0 1.0 / VRoid Hub licence: free use, changes, redistribution, no credit needed (see CREDITS.md)', url: 'https://opengameart.org/content/vroid-studio-cc0-models'},
-  quechan: {name: 'practicing01, QueChan (OpenGameArt; art by watatita, commissioned and released by practicing01)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/quechan'},
-  kzu: {name: 'LushoGames, Female Character (OpenGameArt)', lic: 'CC0 1.0', url: 'https://opengameart.org/content/female-character'},
-  stock: {name: 'Supplied by Daniel: Mannequin_female / male.FBX (scene names "Archinteriors7_08_112 / 113" = likely Evermotion Archinteriors vol. 7 stock models); rigged by v3/tools/blender/base_import.py', lic: 'UNKNOWN, probably a paid stock licence: check before any release (see CREDITS.md)', url: ''},
-  supplied: {name: 'Supplied by Daniel (packs he downloaded; fitted to the UBC bodies by v3/tools/blender/rigged_import.py)', lic: 'UNKNOWN: source / licence not recorded, check before any release (see CREDITS.md)', url: ''},
-  anime: {name: 'Project Behavior anime parts (made for this project by v3/tools/blender/anime_parts.py; hair caps from Quaternius UBC)', lic: 'CC0 1.0', url: ''},
-  girush: {name: 'Girush, Base Rigged Stylized Humanoid Character (YW) [OpenGameArt]', lic: 'CC0 1.0', url: 'https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw'},
-  weapons: {name: 'see characters/weapons3d/CREDITS.md (KayKit, Poly Haven, Quaternius, OpenGameArt: CC0)', lic: 'CC0 1.0 (keyblades: CC-BY-4.0)', url: ''}};
+  ubc: {name: 'unknown', lic: 'unknown', url: ''},
+  outfits: {name: 'unknown', lic: 'unknown', url: ''},
+  ual: {name: 'unknown', lic: 'unknown', url: ''},
+  proxy: {name: 'unknown', lic: 'unknown', url: ''},
+  vroid: {name: 'unknown', lic: 'unknown', url: ''},
+  quechan: {name: 'unknown', lic: 'unknown', url: ''},
+  kzu: {name: 'unknown', lic: 'unknown', url: ''},
+  stock: {name: 'unknown', lic: 'unknown', url: ''},
+  supplied: {name: 'unknown', lic: 'unknown', url: ''},
+  anime: {name: 'unknown', lic: 'unknown', url: ''},
+  girush: {name: 'unknown', lic: 'unknown', url: ''},
+  weapons: {name: 'unknown', lic: 'unknown', url: ''}};
 const C3D_BASES = [
   {id: 'ubc_male', name: 'Base male', file: 'bases/quaternius_ubc/Superhero_Male.glb', src: 'ubc', sex: 'male',
    skins: [{id: 'light', name: 'Light', file: 'bases/quaternius_ubc/skins/T_Superhero_Male_Light.jpg'},
@@ -50,6 +51,7 @@ const C3D_BASES = [
   {id: 'freya_female', name: 'Realistic female (Freya)', file: 'bases/supplied_bases/Freya_Female.glb', src: 'supplied', sex: 'female', skins: []},
   {id: 'quechan_female', name: 'Chibi anime female (QueChan)', file: 'bases/oga_bases/QueChan_Female.glb', src: 'quechan', sex: 'female', skins: []},
   {id: 'kzu_female', name: 'Street female (Kzu)', file: 'bases/oga_bases/Kzu_Female.glb', src: 'kzu', sex: 'female', skins: []},
+  {id: 'lucia_female', name: 'Realistic female (Lucia)', file: 'bases/supplied_bases/Lucia_Female.glb', src: 'supplied', sex: 'female', skins: []},
   {id: 'mannequin_female', name: 'Mannequin female', file: 'bases/supplied_bases/Mannequin_Female.glb', src: 'stock', sex: 'female', skins: []},
   {id: 'mannequin_male', name: 'Mannequin male', file: 'bases/supplied_bases/Mannequin_Male.glb', src: 'stock', sex: 'male', skins: []},
   {id: 'ual', name: 'Game body (mannequin)', file: 'ual_swordsman/ual_swordsman.glb', src: 'ual', sex: '', skins: []}];
@@ -201,7 +203,9 @@ function c3dBase(id) { return C3D_BASES.find(b => b.id === id) || null; }
 
 /* ================================================================== building ================================== */
 /* load(path) -> Promise<ArrayBuffer | null>; the studio reads the picked folder, the game will read its pack */
-function c3dParse(buf) { return new Promise((res, rej) => new THREE.GLTFLoader().parse(buf, '', res, rej)); }
+/* an original-rig base (its own bones kept, scene extras pb_bone_map) gets its humanoid bones' RIG_SPEC names here
+   (retarget.js rtUseMap), so the studio, Rig Studio 3D and the game all see the same names */
+function c3dParse(buf) { return new Promise((res, rej) => new THREE.GLTFLoader().parse(buf, '', g => { if (typeof rtUseMap === 'function') rtUseMap(g.scene); res(g); }, rej)); }
 const C3D_TPL = {};   // path -> Promise<gltf> (each file parsed once; built characters clone what they need)
 function c3dGltf(load, path) { if (!C3D_TPL[path]) C3D_TPL[path] = load(path).then(b => { if (!b) throw new Error('missing ' + path); return c3dParse(b); });
   C3D_TPL[path].catch(() => { delete C3D_TPL[path]; }); return C3D_TPL[path]; }
@@ -369,7 +373,7 @@ function c3dBoneScales(ch) {
 /* the bone's length axis in its own frame (towards its main child, RIG_SPEC chain), null = leaf */
 function c3dAxis(ch, bone) { if (bone.userData.c3dAx !== undefined) return bone.userData.c3dAx;
   const c = rtCanon(bone.name), pair = RT_CHAIN.find(p => p[0] === c); let child = pair && ch.bones[pair[1]];
-  if (!child || child.parent !== bone) child = bone.children.filter(x => x.isBone && !/^Weapon/.test(x.name)).sort((a, b) => b.position.length() - a.position.length())[0];
+  if (!child || child.parent !== bone) child = bone.children.filter(x => x.isBone && !/^Weapon/.test(x.name) && !x.userData.rtOwn).sort((a, b) => b.position.length() - a.position.length())[0];
   const r = child && ch.rest.get(child); const ax = r && r.p.lengthSq() > 1e-12 ? r.p.clone().normalize() : null;
   bone.userData.c3dAx = ax; return ax;}
 /* 3x3 scale in a bone's frame: L along its axis, T across it */
@@ -534,7 +538,7 @@ function c3dCoverOf(o) { for (let x = o; x; x = x.parent) { const c = x.userData
 const C3D_COVERS = {};
 function c3dMask(ch) { const body = c3dSkinMesh(ch); if (!body) return; const o = body.mesh, g = o.geometry, U = o.userData.c3d;
   if (!U.tri) { const idx = g.index ? Array.from(g.index.array) : Array.from({length: g.attributes.position.count}, (_, i) => i);
-    const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(b.name).replace(/^(Left|Right)/, ''));
+    const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(rtRole(b).name).replace(/^(Left|Right)/, ''));
     const top = v => { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > w) { w = sw[v * 4 + k]; b = si[v * 4 + k]; } return names[b]; };
     const reg = []; for (let t = 0; t < idx.length; t += 3) { const a = top(idx[t]), b = top(idx[t + 1]), c = top(idx[t + 2]); reg.push(a === b || a === c ? a : b === c ? b : a); }
     U.tri = {idx, reg}; U.maskKey = null; }
@@ -609,9 +613,9 @@ const C3D_EXPR_LOOKS = {   // studio preview buttons (a mix of shape keys), name
   'Effort': {Mouth_Grit: 1, Brow_Angry: .6, Blink_L: .4, Blink_R: .4}};
 function c3dFaceDefault() { const f = {}; C3D_FACE.forEach(s => { f[s.k] = 0; }); return f; }
 /* head weight per vertex of a wrapped mesh (0..1: how much it follows Head), null when nothing does */
-function c3dHeadWeights(mesh) { const sk = mesh.skeleton, g = mesh.geometry, hi = sk.bones.findIndex(b => rtCanon(b.name) === 'Head');
-  if (hi < 0) return null; const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = g.attributes.position.count, hw = new Float32Array(n); let any = false;
-  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (si[i * 4 + k] === hi) w += sw[i * 4 + k]; hw[i] = w; if (w > .01) any = true; }
+function c3dHeadWeights(mesh) { const sk = mesh.skeleton, g = mesh.geometry, onHead = sk.bones.map(b => rtCanon(rtRole(b).name) === 'Head');   // an original rig's own head bones (hair, face) count as the head
+  if (onHead.indexOf(true) < 0) return null; const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = g.attributes.position.count, hw = new Float32Array(n); let any = false;
+  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (onHead[si[i * 4 + k]]) w += sw[i * 4 + k]; hw[i] = w; if (w > .01) any = true; }
   return any ? hw : null; }
 /* add the expression shape keys (empty, filled at bake) to a mesh that sits on the head */
 function c3dAddExprMorphs(out, U) { const g = out.geometry, n = g.attributes.position.count;
@@ -714,7 +718,7 @@ function c3dExprDelta(F, e, p) { const u = F.u, d = new THREE.Vector3(), G = (c,
 /* body regions (how R): landmarks on the base body, found once per build. bust = the front-most chest point each side,
    glutes = the back-most hip point each side (model space, rest); r = a size from the body's own width there */
 function c3dBodyMarks(ch) { const body = c3dSkinMesh(ch); if (!body) return null; const o = body.mesh, U = o.userData.c3d, s = U.src.pos, g = o.geometry;
-  const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(b.name).replace(/^(Left|Right)/, ''));
+  const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(rtRole(b).name).replace(/^(Left|Right)/, ''));
   const top = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[i * 4 + k] > w) { w = sw[i * 4 + k]; b = si[i * 4 + k]; } return names[b]; };
   const v = new THREE.Vector3(), out = {};
   const pick = (bones, side, cmp) => { let best = null, w = 0; for (let i = 0; i < s.length / 3; i++) { if (bones.indexOf(top(i)) < 0) continue;
@@ -819,7 +823,7 @@ const c3dMatScale = M => new THREE.Vector3().setFromMatrixColumn(M, 0).length() 
 function c3dSwingCols(ch, W) { ch.swCols = []; ch.swHeadTop = null;
   const flesh = {};   // RIG_SPEC bone -> model-space points of the base's own still meshes (body, head, eyes) that follow it
   ch.meshes.forEach(m => { if (m.kind !== 'base' || c3dSwingOf(ch, m).amt > 0) return; const o = m.mesh, U = o.userData.c3d, P = o.geometry.attributes.position;
-    const nm = o.skeleton.bones.map(b => rtCanon(b.name));
+    const nm = o.skeleton.bones.map(b => rtCanon(rtRole(b).name));
     for (let i = 0; i < P.count; i++) { const k = nm[c3dTopBone(U, i)]; (flesh[k] = flesh[k] || []).push(new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix)); } });
   if (flesh.Head) ch.swHeadTop = Math.max(...flesh.Head.map(p => p.y));
   C3D_SW_COLS.forEach(([n, e]) => { const b = ch.bones[n], pts = flesh[n]; if (!b || !W.get(b) || !pts || pts.length < 8) return;
@@ -837,7 +841,7 @@ function c3dSwingBake(ch, m, W) {
   const sk = o.skeleton, sw = g.attributes.skinWeight;
   const orig = () => { const a = g.attributes.skinIndex, b = g.attributes.skinWeight; a.array.set(U.src.si); b.array.set(U.src.sw); a.needsUpdate = b.needsUpdate = true; };
   // the anchor: the trunk bone most of the mesh follows
-  const names = sk.bones.map((b, j) => j < U.n0 ? rtCanon(b.name) : ''), cnt = {}, top = new Int32Array(n);
+  const names = sk.bones.map((b, j) => j < U.n0 ? rtCanon(rtRole(b).name) : ''), cnt = {}, top = new Int32Array(n);
   for (let i = 0; i < n; i++) { top[i] = c3dTopBone(U, i); const nm = names[top[i]]; if (C3D_SW_TRUNK.indexOf(nm) >= 0) cnt[top[i]] = (cnt[top[i]] || 0) + 1; }
   let aj = -1; for (const j in cnt) if (aj < 0 || cnt[j] > cnt[aj]) aj = +j;
   const A = aj >= 0 ? sk.bones[aj] : null, WA = A && W.get(A);
@@ -1129,7 +1133,8 @@ function c3dMeasure(ch) {
 const C3D_SPEC_BODY = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].concat(...['Left', 'Right'].map(s => [s + 'Shoulder', s + 'Arm', s + 'ForeArm', s + 'Hand', s + 'UpLeg', s + 'Leg', s + 'Foot', s + 'ToeBase']));
 function c3dRigCheck(ch) { let n = 0; ch.model.traverse(o => { if (o.isBone) n++; });
   const missing = C3D_SPEC_BODY.filter(k => !ch.bones[k]);
-  return {bones: n, spec_found: C3D_SPEC_BODY.length - missing.length, spec_total: C3D_SPEC_BODY.length, missing,
+  let own = 0; ch.model.traverse(o => { if (o.isBone && o.userData.rtOwn) own++; });   // an original rig's own bones (retarget.js rtUseMap)
+  return {bones: n, spec_found: C3D_SPEC_BODY.length - missing.length, spec_total: C3D_SPEC_BODY.length, missing, own_bones: own,
     weapon_bones: ['Weapon_R', 'WeaponTip_R', 'Weapon_L', 'WeaponTip_L'].filter(k => ch.bones[k]), meshes: ch.meshes.length,
     skinned_to_base: ch.meshes.every(m => m.mesh.skeleton.bones.every(b => ch.rest.has(b) || /^Swing_/.test(b.name))),
     swing: ch.meshes.filter(m => m.mesh.userData.c3d.swb && m.mesh.userData.c3d.swb.live).map(m => ({mesh: m.name, anchor: rtCanon(m.mesh.userData.c3d.swb.A.name), chains: m.mesh.userData.c3d.swb.live, bones_per_chain: C3D_SW_SEGS})),
@@ -1184,6 +1189,7 @@ function c3dClaudeMarkdown(ch, extra) {
     '- Face sliders are baked into the rest mesh of every head-skinned mesh (no bone added or moved). RIG_SPEC face bones (Jaw, LeftEye, RightEye) are not added; the face uses shape keys only.',
     '- Swing bones: ' + rig.swing_bones + ' (added after the bake, see Swing). Every RIG_SPEC bone keeps its rest pose; the swing bones are never keyed by a clip.',
     '- Bones carry their RIG_SPEC names in the built character (the base file\'s own names are kept in each bone\'s userData.srcName).',
+    '- Original rig: ' + (rig.own_bones ? rig.own_bones + ' bones of the model\'s own skeleton are kept (hair / cloth / twist / face bones, listed in the base file\'s scene extras `pb_bone_map` for the humanoid ones); they follow their parent bone in every clip and can be moved / turned in Rig Studio 3D.' : 'none (game bones only).'),
     '- In the game: a fighter whose folder holds `<folder>.char3d.json` wears this body (built by v3/js/char3d.js at load, clips retargeted onto it).', '');
   L.push('## Credits', '', '- Base: ' + src(B.src));
   const used = new Set(Object.values(d.parts).map(p => c3dPartInfo(p.file).src)); used.forEach(k => { if (k && k !== B.src) L.push('- Parts: ' + src(k)); });

@@ -987,7 +987,19 @@ details.adv[open] > summary { margin-bottom: 6px; }
   /* ---------------------------------------------------------------- load */
   function loadArrayBuffer(buf, name, handle) {
     new THREE.GLTFLoader().parse(buf, "", function (gltf) {
+      rtUseMap(gltf.scene);              /* a model's original rig (pb_bone_map): game names on its humanoid bones, own bones kept */
       var mesh = false; gltf.scene.traverse(function (o) { if (o.isSkinnedMesh) mesh = true; });
+      if (mesh && !gltf.animations.length && gltf.scene.userData && gltf.scene.userData.pb_rig) {
+        /* a base body on its original rig has no clips: show the shared body's clips on it (world-rotation retarget) */
+        withBody(null, function (body) {
+          var clips;
+          try { clips = rtClips(body.animations, body.scene, gltf.scene); }
+          catch (err) { status("Could not put the stock clips on " + name + ": " + err.message, true); clips = {}; }
+          gltf.animations = Object.keys(clips).map(function (k) { return clips[k]; });
+          gltf.borrowed = body.name; onLoaded(gltf, name, handle);
+        });
+        return;
+      }
       if (mesh) { onLoaded(gltf, name, handle); return; }
       /* clips-only character file (v3/tools/retarget2d.py): show its clips on the shared body, save back clips-only */
       var ext = (gltf.scene.userData && gltf.scene.userData.pb_rig3d) || null;
@@ -1015,12 +1027,12 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function bodyFromBuf(buf, name, done) {
     BODY.buf = buf; BODY.name = name;
     new THREE.GLTFLoader().parse(buf.slice(0), "", function (g) {
-      g.name = name; BODY.stock = {anims: g.animations, pk: (g.scene.userData && g.scene.userData.pb_keys) || {}}; done(g); },
+      rtUseMap(g.scene); g.name = name; BODY.stock = {anims: g.animations, pk: (g.scene.userData && g.scene.userData.pb_keys) || {}}; done(g); },
       function (err) { status("Could not read the body " + name + ": " + (err && err.message || err), true); });
   }
   function askBody(done) {
     BODY.pending = done; $("pickBody").hidden = false;
-    status("This file holds only clips. Pick the shared body (characters/ual_swordsman/ual_swordsman.glb).", true);
+    status("This file needs the shared body's clips. Pick the shared body (characters/ual_swordsman/ual_swordsman.glb).", true);
   }
   function withBody(want, done) {
     if (BODY.buf) { bodyFromBuf(BODY.buf, BODY.name, done); return; }
@@ -1077,7 +1089,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function onLoaded(gltf, name, handle) {
     clearModel();
     var root = gltf.scene; S.root = root; S.fileName = name; S.fileHandle = handle || null;
-    S.slim = gltf.slim || null;
+    S.slim = gltf.slim || null; S.borrowed = gltf.borrowed || "";
+    S.rigMap = gltf.scene.userData && gltf.scene.userData.pb_bone_map ?
+      {pb_bone_map: gltf.scene.userData.pb_bone_map, pb_rig: gltf.scene.userData.pb_rig} : null;
     place.add(root);
     var ext = gltf.pbExt !== undefined ? gltf.pbExt : (gltf.scene.userData && gltf.scene.userData.pb_rig3d) ||
               (gltf.parser && gltf.parser.json.scenes && gltf.parser.json.scenes[0] && (gltf.parser.json.scenes[0].extras || {}).pb_rig3d);
@@ -1168,6 +1182,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     placementToUi(); applyPlacement();
     $("spread").value = S.data.fade; $("spreadOut").textContent = S.data.fade >= WHOLE ? "whole" : S.data.fade + " f";
     $("drop").hidden = true; $("fileName").textContent = name + (S.slim ? " (clips, shown on " + S.slim.body + ")" : "") +
+      (S.rigMap ? " (own rig" + (S.borrowed ? ", clips from " + S.borrowed : "") + ")" : "") +
       (S.fileHandle ? "" : " (no folder access: Save downloads a copy)");
     $("save").disabled = false; S.dirty = false; uiUndo();
     setPlaying(false);
@@ -2681,6 +2696,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     delete rig3d.meta; delete rig3d.len;                                        /* lengths are in the clips, files get the rest */
     rig3d.order = S.order.slice();                                              /* the Actions list order (drag & drop) */
     ex.userData = {pb_rig3d: rig3d};
+    if (S.rigMap && !S.slim) Object.assign(ex.userData, S.rigMap);              /* keep the original-rig marker */
     if (Object.keys(S.saveKeys || {}).length) ex.userData.pb_keys = S.saveKeys;
     /* clips-only character file: save the skeleton + clips, never the shared body's mesh */
     var cut = [];
@@ -2708,6 +2724,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function inFrame() { try { return window.self !== window.top; } catch (e) { return true; } }
   function save() {
     if (!S.root) return;
+    if (S.borrowed && !window.confirm(S.fileName + " is a base body on its own rig. Saving writes the clips shown (from " +
+        S.borrowed + ") into this base file. Save anyway?")) return;
     status("Saving…");
     exportGlb(function (buf) {
       var blob = new Blob([buf], {type: "model/gltf-binary"}), kb = Math.round(buf.byteLength / 1024);

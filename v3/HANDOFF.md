@@ -1945,6 +1945,9 @@ Not checked: Windows, how the slow-mo feels in hand.
 - Daniel 2026-12-15: more base templates (README "More base templates", base_import.py): 4 VRoid, QueChan, Kzu, Freya,
   2 mannequins (the mannequins look like Evermotion Archinteriors 7 stock; Daniel chose to add them anyway). Parts are
   not fitted to these bases yet (proxy_import / vroid_hair / rigged_import target the UBC bodies only).
+- Daniel 2026-12-16: original rigs (README "Original rigs"): every base keeps its own bones (`pb_bone_map`), Lucia
+  (Daniel bought it) added as a base on its own rig via the new `mhx` kind, and every asset credit set to "unknown"
+  (all CREDITS files; old notes in git history). Old note above about leaving Lucia out is superseded.
 
 ## World generation: assets, kits, presets, landforms, composer, regions (2026-12-13 / 14)
 

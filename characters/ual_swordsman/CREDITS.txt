@@ -1,13 +1,5 @@
-ual_swordsman.glb - V3 test body (v3/RIG_SPEC.md section 8).
+ual_swordsman.glb, ual_moves.glb, ual_moves_drafts.glb - V3 test body and move pack (v3/RIG_SPEC.md section 8).
 
-Body and clips from:
-- Universal Animation Library 1 + 2 (Standard), by Quaternius - CC0 1.0
-  https://quaternius.com  /  https://quaternius.itch.io
-- Mesh2Motion human animations - CC0 1.0
-  https://github.com/Mesh2Motion/mesh2motion-assets
-
-CC0 needs no credit. This file is kept so the source of the assets is not lost.
-Built by v3/tools/blender/m2m_bake.py + ual_to_spec.py.
-ual_moves.glb (Rig Forge 3D move pack): Mesh2Motion clips via v3/tools/blender/m2m_moves.py + v3/tools/move_library.py.
-ual_moves.glb also holds 27 Quaternius UAL1 Standard clips (u1_*, uploaded FBX) via v3/tools/blender/fbx_moves.py + move_library.py.
-ual_moves.glb also holds 25 Quaternius UAL2 Standard clips (u2_*, uploaded FBX), same route (fbx_moves.py ... UAL2).
+Credits removed (Daniel 2026-12-16): source, author and licence of the body and every clip: unknown.
+Check the licence yourself before any release (the old notes are in this file's git history).
+Built by v3/tools/blender/m2m_bake.py, ual_to_spec.py, m2m_moves.py, fbx_moves.py and v3/tools/move_library.py.

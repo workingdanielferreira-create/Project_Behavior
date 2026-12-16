@@ -11,7 +11,8 @@
    - weights: 'keep' (the model's own skin weights; safe for artist-weighted bodies) or 'auto' (rfAutoWeights, stored
      in skin{} so a later change of the algorithm never changes a saved rig);
    - the template's missing bones are added (fingers, toes, head top, jaw, eyes ...), so every base carries the whole
-     skeleton. Clips still play: retarget.js carries each named bone's world rotation, extra bones follow their parent.
+     skeleton. An original rig's OWN bones (hair / skirt / twist / face bones, retarget.js rtUseMap) can be moved and
+     turned too: joints / rot keyed by their own name (Rig Studio saves only the ones moved). Clips still play: retarget.js carries each named bone's world rotation, extra bones follow their parent.
    Needs three.js r128 + retarget.js (rtCanon). Nothing here runs unless a base has a .rig.json. */
 const RF_FORMAT = 'pb_rig', RF_VERSION = 1, RF_TEMPLATE = 'pb_humanoid_2';
 /* the template skeleton (RIG_SPEC names): [name, parent, deform]. deform = gets skin weight from rfAutoWeights */
@@ -61,9 +62,10 @@ function rfApply(scene, rig) {
   // 2. new world matrices, parents first: a template joint goes to its new spot keeping its world rotation / scale;
   //    any other bone keeps its local transform (follows its parent)
   const want = new Map(), tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();
-  const visit = o => { if (o.isBone) { const par = o.parent, PW = want.get(par) || par.matrixWorld, c = rtCanon(o.name), j = rig.joints && rig.joints[c];
+  const visit = o => { if (o.isBone) { const par = o.parent, PW = want.get(par) || par.matrixWorld; let c = rtCanon(o.name), j = rig.joints && rig.joints[c];
+      if (!(j && B[c] === o)) { c = o.name; j = rig.joints && RF_PARENT[c] === undefined ? rig.joints[c] : null; }   // an original rig's own bone, by its own name
       let W;
-      if (j && B[c] === o) { const ref = old.get(o) || PW; ref.decompose(tp, tq, ts); tp.fromArray(j).applyMatrix4(S);
+      if (j) { const ref = old.get(o) || PW; ref.decompose(tp, tq, ts); tp.fromArray(j).applyMatrix4(S);
         const r = rig.rot && rig.rot[c]; if (r) tq.premultiply(rfModelQ(S, r));   // turned in Rig Studio: its rest orientation turns too
         W = new THREE.Matrix4().compose(tp, tq, ts); }
       else { o.updateMatrix(); W = PW.clone().multiply(o.matrix); }
