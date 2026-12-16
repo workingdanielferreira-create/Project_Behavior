@@ -229,6 +229,29 @@ def _write(rel, content, sha):
     return None
 
 
+def _keep_copy(rel, state):
+    """Before a characters/ file is overwritten: if this PC's copy was never recorded by an update (so the updater can't
+    tell your own edit from an old download), copy it into <folder>/_backups/<name>.<date-time><ext> first, the same
+    place and name Rig Forge 3D / FX Studio 3D use, so Rig Forge's "Load previous versions" can bring it back."""
+    if not rel.startswith("characters/") or state.get(rel) is not None:
+        return
+    path = os.path.join(ROOT, *rel.split("/"))
+    if not os.path.isfile(path):
+        return
+    try:
+        folder, name = os.path.split(path)
+        stem, ext = os.path.splitext(name)
+        t = time.time()
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(t)) + "-%03d" % int((t % 1) * 1000)
+        os.makedirs(os.path.join(folder, "_backups"), exist_ok=True)
+        with open(path, "rb") as f:
+            data = f.read()
+        with open(os.path.join(folder, "_backups", stem + "." + stamp + ext), "wb") as f:
+            f.write(data)
+    except OSError:
+        pass
+
+
 def _plan(entries, state, cache):
     """entries: [(rel, sha)].  Returns (todo [(rel, sha)], kept) and records matching characters/ files."""
     todo, kept = [], []
@@ -273,6 +296,7 @@ def apply_tree(ref, tree):
             if _blob_sha(content) != sha:
                 failed.append(f"{rel} (downloaded copy did not match GitHub's hash)")
                 continue
+            _keep_copy(rel, state)
             err = _write(rel, content, sha)
             if err:
                 failed.append(f"{rel} ({err})")
@@ -315,6 +339,7 @@ def apply_zip(z):
     todo, kept = _plan(entries, state, cache)
     changed, failed = [], []
     for rel, sha in todo:
+        _keep_copy(rel, state)
         err = _write(rel, infos[rel], sha)
         if err:
             failed.append(f"{rel} ({err})")
