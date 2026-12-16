@@ -47,6 +47,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .hud { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: var(--muted);
   pointer-events: none; line-height: 1.5; }
 .hud b { color: var(--fg); font-weight: 500; }
+.camview { position: absolute; right: 10px; top: 8px; z-index: 5; display: flex; align-items: center; gap: 6px;
+  font-size: 12px; background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 4px 6px; border-radius: 6px; }
 .drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
   color: var(--muted); padding: 24px; line-height: 1.6; }
 .timeline { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex;
@@ -199,6 +201,15 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <canvas id="view" aria-label="3D posing view"></canvas>
       <canvas id="over"></canvas>
       <div class="hud" id="hud"></div>
+      <div class="camview" role="group" aria-label="Camera view">
+        <select id="camView" aria-label="Camera view" title="Frame the body from here (on whatever body is open, its own rig too)">
+          <option value="">Camera view…</option>
+          <optgroup label="Whole body"><option value="front">Front</option><option value="side">Side</option><option value="back">Back</option><option value="top">Top</option><option value="q34">3/4</option></optgroup>
+          <optgroup label="Body part"><option value="face">Face</option><option value="lhand">Left hand</option><option value="rhand">Right hand</option><option value="chest">Chest</option><option value="legs">Legs</option><option value="feet">Feet</option></optgroup>
+        </select>
+        <button id="camAgain" title="Frame this view again" aria-label="Frame this view again">⟲</button>
+        <label class="check" title="A body-part view keeps that part in the middle while the action plays (orbit and zoom still work)"><input type="checkbox" id="camFollow" checked> Follow</label>
+      </div>
       <div class="drop" id="drop">Pick the <code>characters</code> folder (Character panel) and choose a fighter,<br>or open a character's .glb (for example <code>characters/ronin_copy/ronin_copy.glb</code>), or drop it here.</div>
     </div>
     <div class="timeline">
@@ -1129,6 +1140,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     S.skinned = []; S.outlines = []; S.toonMats = []; S.origMats = []; S.bones = {}; S.pivots = [];
     S.baseClips = {}; S.clips = {}; S.order = []; S.sel = null; S.selKind = null; S.undo = []; S.redo = [];
     S.home = {}; S.bindWorld = {};
+    if (typeof CAM !== "undefined") { CAM.follow = null; CAM.anim = null; }
   }
   function onLoaded(gltf, name, handle) {
     clearModel();
@@ -5430,6 +5442,82 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!GND.list || !S.action) return; var r = this.getBoundingClientRect();
     setPlaying(false); setFrame(Math.max(0, Math.min(GND.list.length - 1, Math.floor((e.clientX - r.left) / r.width * GND.list.length))));
   };
+  /* ---------------------------------------------------------------- camera views (Daniel 2026-12-16)
+     Front / Side / Back / Top / 3/4 frame the whole body; Face / hands / Chest / Legs / Feet frame that part and,
+     with Follow on, keep it in the middle while the action plays. Bones by game name (an original-rig base has its
+     humanoid bones renamed at load, rtUseMap), else the same name with a Mixamo prefix. Facing = the body's own
+     bind-pose facing (hips) turned by the placement, so it works on any body. View only: never touches the rig. */
+  var CAM = {view: "", follow: null, last: null, anim: null};
+  var CAM_BODY = ["Hips", "Spine", "Spine2", "Neck", "Head", "HeadTop_End", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
+    "RightShoulder", "RightArm", "RightForeArm", "RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToe_End",
+    "RightUpLeg", "RightLeg", "RightFoot", "RightToe_End"];
+  var CAM_PART = {
+    face: {b: ["Head", "HeadTop_End", "LeftEye", "RightEye"], min: 0.15, dir: [1, 0, 0.05]},
+    lhand: {b: ["LeftHand", "LeftHandMiddle1", "LeftHandMiddle3", "LeftHandMiddle4", "LeftHandThumb3", "LeftHandThumb4", "LeftHandPinky3", "LeftHandPinky4", "LeftHandIndex3", "LeftHandIndex4"], min: 0.15, dir: [1, -0.7, 0.35]},
+    rhand: {b: ["RightHand", "RightHandMiddle1", "RightHandMiddle3", "RightHandMiddle4", "RightHandThumb3", "RightHandThumb4", "RightHandPinky3", "RightHandPinky4", "RightHandIndex3", "RightHandIndex4"], min: 0.15, dir: [1, 0.7, 0.35]},
+    chest: {b: ["Spine1", "Spine2", "Neck", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm"], min: 0.24, dir: [1, 0, 0.1]},
+    legs: {b: ["Hips", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot"], min: 0.36, dir: [1, 0.25, 0.08]},
+    feet: {b: ["LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase", "LeftToe_End", "RightToe_End"], min: 0.2, dir: [1, 0.45, 0.45]}
+  };
+  var CAM_WHOLE = {front: [1, 0, 0.12], back: [-1, 0, 0.12], side: [0, 1, 0.08], q34: [0.71, 0.71, 0.3], top: [-0.02, 0, 1]};
+  var CAM_NAMES = {front: "Front", side: "Side", back: "Back", top: "Top", q34: "3/4", face: "Face", lhand: "Left hand",
+    rhand: "Right hand", chest: "Chest", legs: "Legs", feet: "Feet"};
+  function camBone(n) {
+    if (S.bones[n]) return S.bones[n];
+    var low = n.toLowerCase(), k = Object.keys(S.bones).filter(function (x) { return x.toLowerCase().replace(/^mixamorig[:_]?/, "") === low; })[0];
+    return k ? S.bones[k] : null;
+  }
+  function camPts(names) {
+    var out = [];
+    names.forEach(function (n) { var b = camBone(n); if (b) out.push(b.getWorldPosition(new THREE.Vector3())); });
+    return out;
+  }
+  function camCentre(pts) { var c = new THREE.Vector3(); pts.forEach(function (p) { c.add(p); }); return c.multiplyScalar(1 / pts.length); }
+  function camForward() {
+    var L = camBone("LeftUpLeg"), R = camBone("RightUpLeg"), f = null;
+    var bl = L && bindWorldOf(L.name), br = R && bindWorldOf(R.name);
+    if (bl && br) f = facingOf(new THREE.Vector3().setFromMatrixPosition(bl), new THREE.Vector3().setFromMatrixPosition(br));
+    if (!f || f.lengthSq() < 1e-10) f = new THREE.Vector3(0, 0, 1);
+    f.transformDirection(S.root.matrixWorld); f.y = 0;
+    return f.lengthSq() < 1e-10 ? new THREE.Vector3(0, 0, 1) : f.normalize();
+  }
+  function camView(v) {
+    if (!S.root || !CAM_NAMES[v]) return;
+    place.updateMatrixWorld(true); S.root.updateMatrixWorld(true);
+    var part = CAM_PART[v], pts = camPts(part ? part.b : CAM_BODY);
+    if (!pts.length) { status("This body has no " + CAM_NAMES[v].toLowerCase() + " bones to frame.", true); return; }
+    var all = part ? camPts(CAM_BODY) : pts, hb = new THREE.Box3().setFromPoints(all), H = hb.max.y - hb.min.y;
+    if (!(H > 0.05)) H = 1.7 * place.scale.y;                  /* body height: part views are sized to it, so any body scale works */
+    var box = new THREE.Box3().setFromPoints(pts), c = box.getCenter(new THREE.Vector3());
+    if (v === "face" && !camBone("HeadTop_End")) c.y += 0.05 * H;   /* no head-top bone: the head joint sits at the skull base */
+    var rad = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * (part ? 1.3 : 1.1), (part ? part.min : 0.3) * H);
+    var f = camForward(), side = new THREE.Vector3(-f.z, 0, f.x), d = part ? part.dir : CAM_WHOLE[v];
+    var dir = f.clone().multiplyScalar(d[0]).addScaledVector(side, d[1]).add(new THREE.Vector3(0, d[2], 0)).normalize();
+    var half = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) * 180 / Math.PI) * Math.PI / 360;
+    var dist = Math.min(Math.max(rad / Math.sin(half), orbit.minDistance), orbit.maxDistance);
+    CAM.view = v; CAM.follow = part ? part.b : null; CAM.last = part ? camCentre(pts) : null;
+    CAM.anim = {t0: performance.now(), p0: camera.position.clone(), g0: orbit.target.clone(),
+      p1: c.clone().addScaledVector(dir, dist), g1: c};
+    status(CAM_NAMES[v] + " view" + (part && $("camFollow").checked ? " (follows it while the action plays)." : "."));
+  }
+  function camStep() {
+    if (CAM.follow && $("camFollow").checked && S.root) {
+      var pts = camPts(CAM.follow);
+      if (pts.length) {
+        var c = camCentre(pts), dl = c.clone().sub(CAM.last); CAM.last = c;
+        if (CAM.anim) { CAM.anim.p1.add(dl); CAM.anim.g1.add(dl); }
+        else { camera.position.add(dl); orbit.target.add(dl); }
+      }
+    }
+    if (!CAM.anim) return;
+    var a = CAM.anim, t = Math.min(1, (performance.now() - a.t0) / 320), k = t * t * (3 - 2 * t);
+    camera.position.lerpVectors(a.p0, a.p1, k); orbit.target.lerpVectors(a.g0, a.g1, k);
+    if (t >= 1) CAM.anim = null;
+  }
+  $("camView").onchange = function () { camView(this.value); this.blur(); };
+  $("camAgain").onclick = function () { camView(CAM.view || "q34"); };
+  $("camFollow").onchange = function () { if (this.checked && CAM.follow) CAM.last = camCentre(camPts(CAM.follow)); };
+
   (function loop() {
     requestAnimationFrame(loop);
     resize();
@@ -5440,6 +5528,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var f = Math.round(S.action.time * FPS);
       if (f !== S.frame) { S.frame = f; updateFrames(); }
     }
+    camStep();
     orbit.update();
     updateGhosts();
     var ring = tcRot.object ? tcRot : tc, obj = ring.object;   /* the gizmo whose rings get the backdrop discs */

@@ -296,6 +296,11 @@ RIG_SPEC bone's setup: they nudge this frame's pose, and every bone they nudge i
 / Expand all; **Hide menu** (top bar, or M) gives the 3D view the whole width. Folds and the hidden menu are remembered
 (localStorage); every section starts collapsed to its header (Daniel: "collapse it to the headers").
 
+**Camera views (Daniel 2026-12-16).** Dropdown at the top right of the 3D view: Front, Side, Back, Top, 3/4 frame the
+whole body; Face, Left hand, Right hand, Chest, Legs, Feet frame that part by its bones (game names, so original-rig
+bases work too), sized to the body's height. **Follow** (on) keeps the part centred while the action plays; orbit and
+zoom still work. ⟲ frames the view again. Facing comes from the body's hips, turned by Model placement. View only.
+
 **From the original Rig Forge (Daniel 2026-11-22), part 1.** **Actions** panel (replaces the Clip dropdown): every
 action with its length and key count; Name + Rename; **Length (ms) + Set length** = how long the move plays in the game
 (frame count untouched); **Frames + Set frames** = the action's own frame count (key poses keep their places, length
