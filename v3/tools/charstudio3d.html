@@ -119,6 +119,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <canvas id="view" aria-label="Character preview"></canvas>
     <div class="hud" id="hud"></div>
     <div class="vbar">
+      <select id="srcSel" aria-label="Animations from" title="Where the clips come from: the game and the characters' own clips, or a move pack (Feminine Styles, Feminine Mocap, Feminine NC, the weapon packs) or a Paragon hero. Every clip is fitted to this body by the game's retargeting"><option value="">Game + characters</option></select>
       <select id="poseSel" aria-label="Pose or animation to preview" title="Rest pose, or any clip the game has: it is moved onto this body by the game's own retargeting"><option value="">Rest pose</option></select>
       <button type="button" id="playBtn" aria-pressed="true" title="Play / pause the clip (Space)">Pause</button>
       <button type="button" id="vFront">Front</button>
@@ -238,13 +239,41 @@ async function setPose(val) { S.pose = val; if (mixer) { mixer.stopAllAction(); 
   catch (e) { status('Could not play ' + name + ': ' + e.message, true); } drawHud(); }
 let poseT = 0; function rePose() { clearTimeout(poseT); if (S.pose) poseT = setTimeout(() => { const t = action ? action.time : 0; setPose(S.pose).then(() => { if (action) action.time = t; }); }, 120); }
 $('poseSel').onchange = () => setPose($('poseSel').value);
+/* move packs (Daniel 2026-12-16 "source from the female animations"): characters/ual_swordsman/packs/*.glb (Feminine
+   Styles / Mocap / NC, weapon packs) + paragon/*.glb as a second list, the same files Rig Forge 3D and Rig Studio 3D
+   list. A pack is read only when picked (one pack kept in memory); its moves are grouped by their category. */
+const PACK_GROUPS = [['packs', 'Move packs'], ['paragon', 'Paragon heroes']];
+async function packNames(sub) { const out = [];
+  if (S.dir) { try { let h = S.dir; for (const p of ('ual_swordsman/' + sub).split('/')) h = await h.getDirectoryHandle(p);
+      for await (const [n, e] of h.entries()) if (e.kind === 'file' && /\.glb$/i.test(n)) out.push(n); } catch (e) {} return out.sort(); }
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + 'ual_swordsman/' + sub + '/'); if (!r.ok) continue;   // a served folder listing
+      for (const m of (await r.text()).matchAll(/href="([^"?#\/]+\.glb)"/gi)) out.push(decodeURIComponent(m[1])); if (out.length) break; } catch (e) {} }
+  return out.sort(); }
+async function fillSrc() { const sel = $('srcSel'), keep = sel.value || localStorage.getItem('pbChar3dSrc') || ''; sel.innerHTML = '<option value="">Game + characters</option>';
+  for (const [sub, label] of PACK_GROUPS) { const L = await packNames(sub); if (!L.length) continue; const og = document.createElement('optgroup'); og.label = label;
+    L.forEach(n => { const o = document.createElement('option'); o.value = 'ual_swordsman/' + sub + '/' + n; o.textContent = n.replace(/\.glb$/i, '').replace(/_/g, ' '); og.appendChild(o); }); sel.appendChild(og); }
+  sel.value = [...sel.options].some(o => o.value === keep) ? keep : ''; }
+$('srcSel').onchange = async () => { const v = $('srcSel').value; localStorage.setItem('pbChar3dSrc', v);
+  for (const k of Object.keys(S.clipSrc)) if (/\/(packs|paragon)\//.test(k) && k !== v) delete S.clipSrc[k];   // keep one pack in memory
+  $('poseSel').value = ''; await fillPoses(true); };
 $('playBtn').onclick = () => { S.play = !S.play; $('playBtn').textContent = S.play ? 'Pause' : 'Play'; $('playBtn').setAttribute('aria-pressed', S.play); if (action) action.paused = !S.play; };
-async function fillPoses() { const sel = $('poseSel'), keep = sel.value; sel.innerHTML = '<option value="">Rest pose</option>';
+async function fillPoses(pick) { const sel = $('poseSel'), keep = sel.value, pack = $('srcSel').value; sel.innerHTML = '<option value="">Rest pose</option>';
+  if (pack) { status('Reading ' + pack.split('/').pop() + '…');
+    try { const g = await clipFile(pack), meta = (g.scene.userData || {}).pb_moves || {}, groups = {};
+      if (pack !== $('srcSel').value) return;
+      g.animations.forEach(c => { const m = meta[c.name] || {}, cat = m.cat || 'Moves'; (groups[cat] = groups[cat] || []).push([c.name, m.name || c.name]); });
+      Object.keys(groups).sort().forEach(cat => { const og = document.createElement('optgroup'); og.label = cat;
+        groups[cat].sort((a, b) => a[1].localeCompare(b[1])).forEach(([n, t]) => { const o = document.createElement('option'); o.value = pack + '|' + n; o.textContent = t; og.appendChild(o); }); sel.appendChild(og); });
+      status(pack.split('/').pop() + ': ' + g.animations.length + ' moves, fitted to this body when played.'); }
+    catch (e) { status('Could not read ' + pack + ': ' + e.message, true); }
+    if (keep && !pick && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+    else if (pick || !keep) { const idle = [...sel.options].find(o => /idle|stand/i.test(o.textContent)) || sel.options[1]; if (idle) { sel.value = idle.value; setPose(idle.value); } }
+    return; }
   for (const p of (S.files ? S.files.clips : [])) { try { const g = await clipFile(p); if (!g.animations.length) continue;
       const og = document.createElement('optgroup'); og.label = /ual_swordsman\/ual_swordsman/.test(p) ? 'Game body moves' : p.split('/')[0];
       g.animations.map(c => c.name).sort().forEach(n => { const o = document.createElement('option'); o.value = p + '|' + n; o.textContent = n; og.appendChild(o); });
       sel.appendChild(og); } catch (e) {} }
-  if (!keep) { const idle = [...sel.options].find(o => /\|idle$/.test(o.value)); if (idle) { sel.value = idle.value; setPose(idle.value); } }
+  if (!keep || pick) { const idle = [...sel.options].find(o => /\|idle$/.test(o.value)); if (idle) { sel.value = idle.value; setPose(idle.value); } }
   else sel.value = keep; }
 
 /* ---------------------------------------------------------------- building + changes */
@@ -663,14 +692,14 @@ function drawHud() { if (!S.ch) { $('hud').innerHTML = ''; return; } const r = c
     (r.own_bones ? ' · original rig (+' + r.own_bones + ' own bones)' : '') + ' · weapon bones ' + (r.weapon_bones.length ? r.weapon_bones.length + '/4' : '<span class="bad">none</span>') +
     ' · ' + r.meshes + ' meshes ' + (r.skinned_to_base ? '<span class="good">all on one skeleton</span>' : '<span class="bad">NOT all on one skeleton</span>') + '<br>' +
     (fighterOf(d.name) ? '<span class="good">fighter ' + esc(d.name) + ' wears this in the game (after Save + run_v3.bat)</span><br>' : 'not a fighter folder: name it after a fighter to put it on that fighter<br>') +
-    (S.pose ? 'clip: ' + esc(S.pose.split('|')[1]) + ' (from ' + esc(S.pose.split('|')[0].split('/')[0]) + ', retargeted)' : 'rest pose') + (dirty() ? ' · <b>unsaved</b>' : ''); }
+    (S.pose ? 'clip: ' + esc(S.pose.split('|')[1]) + ' (from ' + esc(/\/(packs|paragon)\//.test(S.pose) ? S.pose.split('|')[0].split('/').pop().replace(/\.glb$/i, '').replace(/_/g, ' ') : S.pose.split('|')[0].split('/')[0]) + ', retargeted)' : 'rest pose') + (dirty() ? ' · <b>unsaved</b>' : ''); }
 
 /* ---------------------------------------------------------------- folder: pick / remember / save / open */
 function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_charstudio3d', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
   r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
-async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); await myLoad(); fillOpen(); await rebuild(); draw(); fillPoses();
+async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); await myLoad(); fillOpen(); await rebuild(); draw(); fillSrc().then(() => fillPoses());
   status('Folder: ' + h.name + ' · ' + S.files.parts.length + ' parts · ' + S.files.clips.length + ' clip files · ' + S.files.saved.length + ' saved characters.'); }
 $('dirBtn').onclick = () => {
   if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
@@ -775,7 +804,7 @@ function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.
   let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
   if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); commit('start'); return; }
   if (h) { S.dir = null; const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h).then(() => commit('start')); }); }
-  await scan(); await rebuild(); draw(); fillPoses(); commit('start');
+  await scan(); await rebuild(); draw(); fillSrc().then(() => fillPoses()); commit('start');
   if (!S.ch) status('Pick the characters folder (Characters folder…) to load the bodies.', true);
   else status(h ? 'Click Reconnect to use “' + h.name + '” again.' : 'Pick the characters folder to save and to list every part and clip.'); })();
 </script>
