@@ -8,7 +8,7 @@
 <style>
 /* Rig Studio 3D (V3, Daniel 2026-12-15): place the skeleton's joints INSIDE a base body by hand (drag the anchors, the
    depth centres itself in the limb), mirror left / right, add the template's missing bones, then auto skin weights,
-   test with the game's own clips and Save: <Base>.rig.json beside the base's .glb. Character Studio 3D and the game
+   test with any clip (game clips, weapon moves, every move pack and Paragon hero) and Save: <Base>.rig.json beside the base's .glb. Character Studio 3D and the game
    read that file (v3/js/rigfit.js rfApply via char3d.js), the .glb itself is never changed. */
 :root {
   --bg: #0d1120; --panel: #151b2e; --line: #29314a; --fg: #e6e9f2; --muted: #98a1b8;
@@ -80,7 +80,8 @@ input[type=range] { width: 150px; }
       <button type="button" id="xrayBtn" aria-pressed="true" title="See-through body (X): the joints show inside">X-ray</button>
       <button type="button" id="wBtn" aria-pressed="false" title="Paint the picked joint's skin weight on the body (W): red = all, blue = none">Weights</button>
       <button type="button" id="faceBtn" aria-pressed="false" title="Face (E): rig the face: its joints on the skin, how far each one pulls, and a pose per expression">Face</button>
-      <button type="button" id="testBtn" aria-pressed="false" title="Test (T): the body on this rig playing the game's clips">Test</button>
+      <button type="button" id="testBtn" aria-pressed="false" title="Test (T): the body on this rig playing any clip: the game's clips, the weapon moves, every move pack and Paragon hero">Test</button>
+      <select id="srcSel" aria-label="Animations to test from" title="Where the test clips come from: the game's clips, the weapon moves, a move pack or a Paragon hero (fitted to this body with the game's retarget)" hidden></select>
       <select id="clipSel" aria-label="Clip to test" hidden></select>
     </div>
     <div class="tip"><kbd>G</kbd> move arrows · <kbd>R</kbd> rotate rings · <kbd>F</kbd> free drag · Drag an anchor = move the joint (its depth centres itself in the body) · <kbd>Shift</kbd>+click the body = put the picked joint in the middle of the body there · arrows = nudge · drag the empty space = turn · right drag = pan · wheel = zoom · <kbd>1</kbd>-<kbd>4</kbd> views · <kbd>M</kbd> mirror · <kbd>C</kbd> centre the picked joint · <kbd>E</kbd> face · <kbd>S</kbd> squash (face poses)</div>
@@ -570,22 +571,58 @@ function drawFile() { $('fileNote').innerHTML = R.path ? 'Body: <b>' + R.path + 
   Object.keys(R.J).filter(n => R.J0src[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4).length + ' · bones added: ' + Object.keys(R.J).filter(n => !R.J0src[n] && !isFace(n)).length +
   '<br>Face rig: ' + (R.fuse ? '<b>used</b> (' + Object.keys(R.poses).filter(e => Object.keys(R.poses[e]).length).length + ' expressions posed)' : 'not used (the game makes the expressions itself)') : ''; }
 
-/* ---------------------------------------------------------------- test: the body on this rig, playing the game's clips */
-let mixer = null, clipSrc = null; const clock = new THREE.Clock();
-async function clips() { if (clipSrc) return clipSrc; const b = await load('ual_swordsman/ual_swordsman.glb'); if (!b) return null; const gl = await c3dParse(b); clipSrc = {scene: gl.scene, list: gl.animations}; return clipSrc; }
-async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGizmo(); $('testBtn').setAttribute('aria-pressed', on); $('clipSel').hidden = !on; testGroup.clear(); mixer = null; restGroup.visible = rigGroup.visible = !on;
+/* ---------------------------------------------------------------- test: the body on this rig, playing any clip
+   (Daniel 2026-12-16 "select any available animations"): sources = the game's clips (ual_swordsman.glb), the weapon
+   moves (ual_moves(_drafts).glb), every move pack (ual_swordsman/packs/*.glb) and Paragon hero (paragon/*.glb), the
+   same files Rig Forge 3D lists. A source is read only when picked; its moves are grouped by their pack category.
+   Every clip is fitted to the test body with the game's retarget (rtClips), like Rig Forge does for pack moves. */
+let mixer = null; const clock = new THREE.Clock(), SRC = {list: [], cache: {}};
+const GAME_SRC = 'ual_swordsman/ual_swordsman.glb';
+function srcLabel(rel) { const u = /\/packs\/([^\/]+)\.glb$/i.exec(rel), m = /\/paragon\/([^\/]+)\.glb$/i.exec(rel);
+  return rel === GAME_SRC ? 'Game clips' : u ? u[1].replace(/_/g, ' ') : m ? m[1].replace(/_/g, ' ') : /_drafts/i.test(rel) ? 'Weapon moves (with drafts)' : 'Weapon moves'; }
+function srcGroup(rel) { return /\/packs\//i.test(rel) ? 'Move packs' : /\/paragon\//i.test(rel) ? 'Paragon heroes' : 'Game'; }
+async function listDir(path) {   // .glb names in characters/<path>/: the connected folder, else a served folder listing
+  const out = [];
+  if (R.dir) { try { let h = R.dir; for (const p of path.split('/')) h = await h.getDirectoryHandle(p);
+      for await (const [n, e] of h.entries()) if (e.kind === 'file' && /\.glb$/i.test(n)) out.push(n); } catch (e) {} return out; }
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path + '/'); if (!r.ok) continue;
+      const t = await r.text(); for (const m of t.matchAll(/href="([^"?#\/]+\.glb)"/gi)) out.push(decodeURIComponent(m[1])); if (out.length) break; } catch (e) {} }
+  return out; }
+async function scanSrc() { const top = await listDir('ual_swordsman'), L = [GAME_SRC];
+  L.push(top.some(n => /^ual_moves_drafts\.glb$/i.test(n)) ? 'ual_swordsman/ual_moves_drafts.glb' : 'ual_swordsman/ual_moves.glb');
+  for (const d of ['packs', 'paragon']) (await listDir('ual_swordsman/' + d)).sort().forEach(n => L.push('ual_swordsman/' + d + '/' + n));
+  SRC.list = L; const sel = $('srcSel'), keep = sel.value || localStorage.getItem('pbRigSrc') || GAME_SRC; sel.innerHTML = ''; let g = null, gn = '';
+  L.forEach(rel => { if (srcGroup(rel) !== gn) { gn = srcGroup(rel); g = document.createElement('optgroup'); g.label = gn; sel.appendChild(g); }
+    const o = document.createElement('option'); o.value = rel; o.textContent = srcLabel(rel); o.title = 'characters/' + rel; g.appendChild(o); });
+  sel.value = L.includes(keep) ? keep : GAME_SRC; }
+async function loadSrc(rel) {   // {scene, list, meta}; the game clips stay cached, a pack only while it is the one picked
+  if (SRC.cache[rel]) return SRC.cache[rel]; const b = await load(rel); if (!b) return null; const gl = await c3dParse(b);
+  const v = {scene: gl.scene, list: gl.animations, meta: (gl.scene.userData || {}).pb_moves || {}};
+  for (const k in SRC.cache) if (k !== GAME_SRC) delete SRC.cache[k]; SRC.cache[rel] = v; return v; }
+function fillClips(src, rel) { const sel = $('clipSel'); sel.innerHTML = ''; const meta = src.meta, groups = {};
+  src.list.forEach(c => { const m = meta[c.name] || {}, cat = m.cat || ''; (groups[cat] = groups[cat] || []).push({v: c.name, t: m.name || c.name}); });
+  Object.keys(groups).sort().forEach(cat => { const box = cat ? document.createElement('optgroup') : sel; if (cat) { box.label = cat; sel.appendChild(box); }
+    groups[cat].sort((x, y) => x.t.localeCompare(y.t)).forEach(it => { const o = document.createElement('option'); o.value = it.v; o.textContent = it.t; box.appendChild(o); }); });
+  const want = localStorage.getItem('pbRigClip:' + rel) || (rel === GAME_SRC ? localStorage.getItem('pbRigClip') : '');
+  const pref = src.list.find(c => c.name === want) || src.list.find(c => /^attack_normal|punch|sword_attack/i.test(c.name)) || src.list[0];
+  if (pref) sel.value = pref.name; sel.dataset.src = rel; }
+async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGizmo(); $('testBtn').setAttribute('aria-pressed', on); $('clipSel').hidden = $('srcSel').hidden = !on; testGroup.clear(); mixer = null; restGroup.visible = rigGroup.visible = !on;
+  const tk = R.tt = (R.tt || 0) + 1, live = () => R.test && tk === R.tt;   // a newer pick wins (sources read slowly)
   paintWeights(); drawHud(); if (!on || !R.buf) return;
   status('Building the test body…'); const gl = await c3dParse(R.buf.slice(0)); const rig = rigData(true), info = rfApply(gl.scene, rig);
   gl.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; const m = o.material; if (m && m.map) m.map.encoding = THREE.LinearEncoding; } });
-  testGroup.add(gl.scene); const src = await clips();
-  if (!src) { status('Test needs characters/ual_swordsman/ual_swordsman.glb (the game clips).', true); return; }
-  const sel = $('clipSel'); if (!sel.options.length) { src.list.map(c => c.name).sort().forEach(n => { const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
-    const pref = src.list.find(c => /^attack_normal|punch|sword_attack/i.test(c.name)) || src.list[0]; sel.value = localStorage.getItem('pbRigClip') || pref.name; }
-  const out = rtClips(src.list.filter(c => c.name === sel.value), src.scene, gl.scene); mixer = new THREE.AnimationMixer(gl.scene);
-  const c = out[sel.value]; if (c) mixer.clipAction(c).play();
-  status('Test: ' + sel.value + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? 'auto weights' : 'model\'s weights') : '') + '. T = back to editing.'); }
+  if (!live()) return; testGroup.add(gl.scene);
+  if (!SRC.list.length) await scanSrc(); const rel = $('srcSel').value || GAME_SRC;
+  status('Reading ' + srcLabel(rel) + '…'); const src = await loadSrc(rel); if (!live()) return;
+  if (!src || !src.list.length) { status('Test needs characters/' + rel + ' (' + srcLabel(rel) + '). Connect the characters folder, or run Update V3.', true); return; }
+  const sel = $('clipSel'); if (sel.dataset.src !== rel) fillClips(src, rel);
+  let c = null; try { c = rtClips(src.list.filter(k => k.name === sel.value), src.scene, gl.scene)[sel.value]; } catch (e) { status('Could not fit ' + sel.value + ' to this body: ' + e.message, true); return; }
+  mixer = new THREE.AnimationMixer(gl.scene); if (c) mixer.clipAction(c).play();
+  const shown = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : sel.value;
+  status('Test: ' + srcLabel(rel) + ' · ' + shown + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? 'auto weights' : 'model\'s weights') : '') + '. T = back to editing.'); }
 $('testBtn').onclick = () => setTest(!R.test);
-$('clipSel').onchange = () => { localStorage.setItem('pbRigClip', $('clipSel').value); setTest(true); };
+$('srcSel').onchange = () => { localStorage.setItem('pbRigSrc', $('srcSel').value); setTest(true); };
+$('clipSel').onchange = () => { localStorage.setItem('pbRigClip:' + $('srcSel').value, $('clipSel').value); setTest(true); };
 
 /* ---------------------------------------------------------------- hud, keys, loop */
 function drawHud() { $('hud').innerHTML = R.path ? '<b>' + (R.bases.find(b => b.file === R.path) || {name: R.path}).name + '</b> · ' + (R.H * 100).toFixed(0) + ' cm<br>' +
@@ -608,7 +645,7 @@ window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.
 window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (mixer) mixer.update(dt); ctl.update(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
-async function useDir(h) { R.dir = h; $('reconnect').hidden = true; await scanBases(); await openBase($('baseSel').value); }
+async function useDir(h) { R.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); }
 $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
     .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
   else status('This browser cannot open a folder: use Edge or Chrome.', true); };
