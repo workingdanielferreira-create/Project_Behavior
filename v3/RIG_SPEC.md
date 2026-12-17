@@ -463,6 +463,10 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   reach ONLY together into the corner they all point into (Up 14 + Left 8 + Back 4 = the upper-outer-back flare of a
   breast), not each straight out on its own side (which spilled under / behind it). Rig Studio checkbox, Character
   Studio per character (0 / 1).
+- One point, one part (Daniel 2026-12-17 "under no circumstance should a part's weighting touch one of the other
+  parts"; `rfJigOwn`): before baking, every jiggling part's covered weights are worked out from the weights as they came;
+  each skin point then goes to the part with the highest covered weight there (equal: more own weight) and every other
+  part gets nothing there, so no point ever follows two jiggle bones. Rig Studio's W shows the same (`jigOwnPreview`).
 - Middle line: a part whose centre is over 2 cm off the body's middle (x = 0, bind space) never GAINS weight on the
   other side of it (cleavage / glute crack stay the edge; its own weights there are kept).
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =

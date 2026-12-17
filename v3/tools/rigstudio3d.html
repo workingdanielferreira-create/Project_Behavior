@@ -683,8 +683,24 @@ function paintWeights() { if (R.fm && R.showW && R.sel && !R.test && (isFace(R.s
     const jg = R.jig[R.sel], cov = jg && rfJigCov(jg, {}), spr = jg && jg.spread != null && jg.spread >= 0 ? +jg.spread : null, crz = jg && +jg.crease || 0, flo = jg && +jg.floor || 0, cw = cov && (cov.some(x => x) || spr != null || crz > 0 || flo > 0) ? (() => {   // a jiggling joint with coverage: the skin it covers (what the jiggle reads)
       const pos = new Float32Array(n * 3), v = new THREE.Vector3(); pm.updateMatrixWorld(true); for (let i = 0; i < n; i++) v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(pm.matrixWorld).toArray(pos, i * 3);
       return rfJigCoverage({n, pos, m: pm, M: pm.matrixWorld}, wv, cov, spr, crz, flo); })() : wv;
-    for (let i = 0; i < n; i++) heat(cw[i]).toArray(col, i * 3);
+    const cwo = jg && idx >= 0 ? jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, NW) : cw;   // other jiggling parts' skin is theirs (one point, one part)
+    for (let i = 0; i < n; i++) heat(cwo[i]).toArray(col, i * 3);
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); pm.material.vertexColors = true; pm.material.color.set(0xffffff); pm.material.opacity = .92; pm.material.transparent = true; pm.material.depthWrite = true; pm.material.needsUpdate = true; }); }
+/* W preview of the one-point-one-part rule (rfJigOwn, as the bake): every other jiggling joint on this mesh, with its
+   own weights and its covered weights (cached per joint + settings, so dragging a slider only redoes the picked one) */
+const jigOwnCache = new Map();
+function jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, NW) {
+  const parts = [{wB: wv, wC: Float32Array.from(cw)}], bonesOf = NW ? NW[mi].bones : null, src = pm.userData.src;
+  for (const o in R.jig) { if (o === R.sel || !(R.jig[o].amt > 0)) continue;
+    const oi = bonesOf ? bonesOf.indexOf(o) : src.isSkinnedMesh ? src.skeleton.bones.findIndex(b => rtCanon(b.name) === o) : -1; if (oi < 0) continue;
+    const key = pm.uuid + '|' + o + '|' + oi + '|' + JSON.stringify(R.jig[o]) + '|' + (NW ? 'nw' : 'own'); let c = jigOwnCache.get(key);
+    if (!c) { const wB = new Float32Array(n); let has = false; for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (get(si, i, k) === oi) w += get(sw, i, k); wB[i] = Math.min(1, w); if (w > 0) has = true; }
+      let wC = wB; const g2 = R.jig[o], cov = rfJigCov(g2, {}), spr = g2.spread != null && g2.spread >= 0 ? +g2.spread : null;
+      if (has && (cov.some(x => x) || spr != null || g2.crease > 0 || g2.floor > 0)) { const pos = new Float32Array(n * 3), v = new THREE.Vector3(), g = pm.geometry; for (let i = 0; i < n; i++) v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(pm.matrixWorld).toArray(pos, i * 3);
+        wC = rfJigCoverage({n, pos, m: pm, M: pm.matrixWorld}, wB, cov, spr, +g2.crease || 0, +g2.floor || 0); }
+      c = has ? {wB, wC} : null; if (jigOwnCache.size > 64) jigOwnCache.clear(); jigOwnCache.set(key, c); }
+    if (c) parts.push({wB: c.wB, wC: Float32Array.from(c.wC)}); }
+  if (parts.length > 1) rfJigOwn(n, parts); return parts[0].wC; }
 $('wBtn').onclick = () => { R.showW = !R.showW; $('wBtn').setAttribute('aria-pressed', R.showW); if (R.showW && !R.sel) status('Pick a joint to see its skin weight.'); paintWeights(); };
 $('xrayBtn').onclick = () => { R.xray = !R.xray; $('xrayBtn').setAttribute('aria-pressed', R.xray); paintWeights(); };
 
