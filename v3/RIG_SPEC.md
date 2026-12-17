@@ -407,7 +407,7 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
 
 ## 15. Flesh jiggle on any joint (Rig Studio 3D, Daniel 2026-12-16)
 - Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight + Collision + Threshold + Skin weight coverage. Saved as
-  `rig.jiggle = {joint: {amt, stiff, weight, col, thr, cov_<dir>}}` (weight / col + thr / cov only when not 0) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
+  `rig.jiggle = {joint: {amt, stiff, weight, col, thr, cov_<dir>, spread, crease}}` (weight / col + thr / cov / crease only when not 0, spread only when on) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
 - Runtime `v3/js/rigfit.js` (`rfJigList`, `rfJiggleBake`, `rfJiggleScene`, `rfJiggleSetup`, `rfJiggleTick`). Per joint A a
   bone `Swing_Jiggle_<A>` is ADDED under A (the `Swing_` prefix keeps rig layers, accessory lists and bone pickers off
   it; clips never key it). Each skin point gives `amt x weight on A x fall-off` (low on the bone, full at the flesh's
@@ -441,6 +441,16 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   A at rest-pose-identical binding), and a mesh not skinned to A (a top over the chest) gets the bone too. Rig Studio:
   six sliders + Reset under Threshold, Mirror swaps left / right for the twin, W shows the covered skin. Character Studio:
   per-character override per direction.
+- Spread limit (`spread` cm 0..20; missing / negative = off, as before; Daniel 2026-12-17): past each side's coverage edge
+  (95th-percentile reach + that side's gauge) the jiggle weight fades to 0 over `spread` cm (smoothstep) and nothing
+  reaches further; 0 = a hard cut at the edge. With it on, clothes far from the skin take no share either. Rig Studio:
+  Limit spread + Spread under the gauges (W shows it); Character Studio: per character (-1 = off).
+- Crease stop (`crease` 0..1, default 0 = off; Daniel 2026-12-17): `rfJigFolds` welds the body mesh across UV seams and
+  runs Dijkstra from the joint's own skin (weight > .25) where each edge costs only its INWARD normal turn (a fold /
+  crevice; flat and outward skin is free): T = the least inward bend climbed to reach a point. Weight fades to 0 as T
+  goes 0 -> .3 / crease rad, so it fills this side of a fold and its valley but not the next part over it (also cuts
+  soft weight tails, gauge reach and spread across folds; unconnected pieces get none). Rig Studio: Crease stop slider
+  (W shows it); Character Studio: per character.
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
   {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
