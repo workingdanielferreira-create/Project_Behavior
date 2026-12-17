@@ -2,222 +2,122 @@
   "format": "pb_char3d",
   "version": 1,
   "name": "new_character",
-  "base": "ubc_female",
-  "skin": "light",
-  "skin_tint": "#dfc99a",
-  "height": 1.72,
+  "base": "freya_female",
+  "skin": "",
+  "skin_tint": "#ffffff",
+  "height": 2.33,
   "body": {
-    "bulk": 0.98,
-    "head": 0.98,
-    "neck_len": 1.04,
-    "neck_thick": 0.84,
-    "torso_len": 0.92,
-    "chest": 0.86,
-    "waist": 0.97,
-    "hips": 0.78,
-    "bust": 1.39,
-    "glutes": 0.95,
-    "shoulders_L": 0.92,
-    "shoulders_R": 0.92,
+    "bulk": 1,
+    "head": 1,
+    "neck_len": 1,
+    "neck_thick": 1,
+    "torso_len": 1,
+    "chest": 1,
+    "waist": 1,
+    "hips": 1,
+    "bust": 1,
+    "glutes": 1,
+    "shoulders_L": 1,
+    "shoulders_R": 1,
     "upper_arm_len_L": 1,
     "upper_arm_len_R": 1,
-    "upper_arm_thick_L": 1.1,
-    "upper_arm_thick_R": 1.1,
+    "upper_arm_thick_L": 1,
+    "upper_arm_thick_R": 1,
     "forearm_len_L": 1,
     "forearm_len_R": 1,
     "forearm_thick_L": 1,
     "forearm_thick_R": 1,
     "hand_L": 1,
     "hand_R": 1,
-    "thigh_len_L": 1.07,
-    "thigh_len_R": 1.07,
-    "thigh_thick_L": 0.89,
-    "thigh_thick_R": 0.89,
-    "shin_len_L": 1.09,
-    "shin_len_R": 1.09,
-    "shin_thick_L": 0.84,
-    "shin_thick_R": 0.84,
-    "foot_L": 0.74,
-    "foot_R": 0.74
+    "thigh_len_L": 1,
+    "thigh_len_R": 1,
+    "thigh_thick_L": 1,
+    "thigh_thick_R": 1,
+    "shin_len_L": 1,
+    "shin_len_R": 1,
+    "shin_thick_L": 1,
+    "shin_thick_R": 1,
+    "foot_L": 1,
+    "foot_R": 1
   },
+  "bones": {},
   "face": {
-    "head_width": 0.01,
-    "head_height": 0.03,
-    "head_depth": -0.15,
-    "eye_size": 0.03,
+    "head_width": 0,
+    "head_height": 0,
+    "head_depth": 0,
+    "eye_size": 0,
     "eye_spacing": 0,
-    "eye_height": -0.01,
+    "eye_height": 0,
     "eye_tilt": 0,
-    "brow_height": 0.48,
-    "brow_tilt": -0.12,
-    "brow_depth": -0.15,
-    "nose_size": -0.54,
-    "nose_length": 0.12,
-    "nose_height": 0.37,
-    "nose_width": -1,
-    "mouth_width": -0.46,
-    "mouth_height": 0.01,
-    "lips": 0.34,
-    "jaw_width": -0.16,
-    "chin_length": -0.42,
-    "chin_forward": -1,
-    "chin_width": -0.4,
-    "cheeks": -0.24,
-    "ear_size": 0.24,
-    "ear_out": -0.63
+    "brow_height": 0,
+    "brow_tilt": 0,
+    "brow_depth": 0,
+    "nose_size": 0,
+    "nose_length": 0,
+    "nose_height": 0,
+    "nose_width": 0,
+    "mouth_width": 0,
+    "mouth_height": 0,
+    "lips": 0,
+    "jaw_width": 0,
+    "chin_length": 0,
+    "chin_forward": 0,
+    "chin_width": 0,
+    "cheeks": 0,
+    "ear_size": 0,
+    "ear_out": 0
   },
   "hide_skin": true,
   "fit_on": true,
-  "base_meshes": {},
+  "base_meshes": {
+    "Hair": {
+      "on": false,
+      "tint": "#ffffff",
+      "swing": 0.64,
+      "stiff": 0
+    },
+    "Hair_1": {
+      "on": false,
+      "tint": "#ffffff",
+      "swing": 0.64,
+      "stiff": 0
+    },
+    "Freya_Eyebrows": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Freya_Under": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Freya_Body": {
+      "on": true,
+      "tint": "#ffffff"
+    }
+  },
   "parts": {
     "hair": {
-      "file": "bases/proxy_parts/hair/Female_Feathered_Short_Cut.glb",
-      "tint": "#ffffff",
+      "file": "bases/supplied_parts/hair/Female_Strand_Hair_17.glb",
+      "tint": "#ff4f9a",
       "fit": 0,
       "pos": [
         0,
-        0,
-        0
+        -0.126,
+        0.036
       ],
       "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 1,
-      "stiff": 0.5
-    },
-    "eyebrows": {
-      "file": "bases/quaternius_ubc/Eyebrows_Female.glb",
-      "tint": "#ffffff",
-      "fit": 0,
-      "pos": [
-        0,
+        21,
         0,
         0
       ],
-      "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 0,
-      "stiff": 0.5
-    },
-    "shoulders": {
-      "file": "bases/quaternius_outfits/parts/Female_Ranger_Acc_Pauldrons.glb",
-      "tint": "#ffffff",
-      "fit": 0,
-      "pos": [
-        0,
-        0,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 0,
-      "stiff": 0.5
-    },
-    "bracers": {
-      "file": "bases/quaternius_outfits/parts/Male_Ranger_Arms_Bracer.glb",
-      "tint": "#ffffff",
-      "fit": 0,
-      "pos": [
-        0,
-        0,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 0,
-      "stiff": 0.5
-    },
-    "torso": {
-      "file": "bases/proxy_parts/torso/Female_Halter_Crop_Top.glb",
-      "tint": "#ffffff",
-      "fit": 0,
-      "pos": [
-        0,
-        0,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 0,
-      "stiff": 0.5
-    },
-    "skirt": {
-      "file": "bases/proxy_parts/skirt/Female_Asymmetric_Ruffle_Skirt.glb",
-      "tint": "#ffffff",
-      "fit": 0,
-      "pos": [
-        0,
-        0,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 1,
-      "stiff": 0.5
-    },
-    "feet": {
-      "file": "bases/proxy_parts/feet/Female_Sandals.glb",
-      "tint": "#ffffff",
-      "fit": 0,
-      "pos": [
-        0,
-        0,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 0,
-      "stiff": 0.5
+      "scale": 1.16,
+      "swing": 0.07,
+      "stiff": 0,
+      "pal": "accent"
     }
   },
   "weapons": {
-    "R": {
-      "on": true,
-      "shape": "mesh",
-      "mesh": "ph_mace",
-      "len": 0,
-      "grip": 0,
-      "roll": 0,
-      "parts": {
-        "handle_len": 1,
-        "shaft_len": 1,
-        "head_size": 1,
-        "head_wid": 1
-      },
-      "size": 1,
-      "bulk": 1,
-      "side": 0,
-      "tilt": 0,
-      "tint": "#ffffff",
-      "tint_pct": 0
-    },
+    "R": false,
     "L": false
   },
   "grip": {
@@ -248,19 +148,34 @@
   },
   "acc": [],
   "swing_on": true,
+  "jiggle": {
+    "DEF-breastL": {
+      "stiff": 0.1,
+      "swing": 0.25
+    }
+  },
   "shade": {
     "style": "anime",
-    "shadow": "#a89cc4",
-    "split": 0.48,
-    "soft": 0.05,
-    "rim": 0.37,
+    "shadow": "#8a7aaa",
+    "split": 0.5,
+    "soft": 0.006,
+    "rim": 0.45,
     "rim_col": "#ffffff",
-    "spec": 0.02,
-    "face": 0.65,
-    "ink_w": 0,
-    "ink_col": "#1d1626"
+    "spec": 0.6,
+    "face": 0.55,
+    "ink_w": 1.2,
+    "ink_col": "#120d18"
+  },
+  "palette": {
+    "main": "#2a2f5a",
+    "second": "#f2ecf7",
+    "accent": "#ff4f9a",
+    "hair": "#1a1412"
   },
   "notes": "",
-  "base_file": "bases/quaternius_ubc/Superhero_Female.glb",
-  "skin_file": "bases/quaternius_ubc/skins/T_Superhero_Female_Light.jpg"
+  "base_file": "bases/supplied_bases/Freya_Female.glb",
+  "skin_file": "",
+  "part_bodies": [
+    "bases/quaternius_ubc/Superhero_Female.glb"
+  ]
 }

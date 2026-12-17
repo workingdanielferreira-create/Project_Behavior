@@ -1,0 +1,15 @@
+{
+  "format": "pb_char3d_presets",
+  "fav": [
+    "bases/anime_parts/Anime_Skirt_CoatTails.glb",
+    "bases/quaternius_outfits/parts/Female_Ranger_Body_Belts.glb",
+    "bases/supplied_parts/hair/Female_Strand_Hair_87.glb",
+    "bases/supplied_parts/hair/Female_Strand_Hair_103.glb"
+  ],
+  "body": {},
+  "face": {},
+  "look": {},
+  "acc": {},
+  "whole": {},
+  "pal": {}
+}

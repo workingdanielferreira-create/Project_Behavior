@@ -2,11 +2,28 @@
   "format": "pb_char3d_presets",
   "fav": [
     "bases/anime_parts/Anime_Skirt_CoatTails.glb",
-    "bases/quaternius_outfits/parts/Female_Ranger_Body_Belts.glb"
+    "bases/quaternius_outfits/parts/Female_Ranger_Body_Belts.glb",
+    "bases/supplied_parts/hair/Female_Strand_Hair_87.glb",
+    "bases/supplied_parts/hair/Female_Strand_Hair_103.glb",
+    "bases/supplied_parts/hair/Female_Strand_Hair_60.glb"
   ],
   "body": {},
   "face": {},
-  "look": {},
+  "look": {
+    "Natural": {
+      "style": "anime",
+      "shadow": "#c79a90",
+      "split": 0.54,
+      "soft": 0.19,
+      "rim": 0.13,
+      "rim_col": "#ffe1c2",
+      "spec": 0,
+      "face": 1,
+      "ink_w": 0,
+      "ink_col": "#2a1612"
+    }
+  },
   "acc": {},
-  "whole": {}
+  "whole": {},
+  "pal": {}
 }
