@@ -825,14 +825,16 @@ const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1
 /* the joints that jiggle: rig.jiggle, with a character's overrides ({joint: {swing, stiff, weight, col, thr}}); amt 0 =
    off. weight 0..1 = how much gravity pulls the flesh down (0 = none, as before; 1 = full gravity); col 0..1 = how
    solidly it collides (0 = off, as before), thr = how far (cm, 0..5) something may sink into it before it pushes back;
-   cov = the 6 coverage gauges in RF_JIG_COV order (cm, -20..20, 0 = the joint's own skin weights, as before) */
+   cov = the 6 coverage gauges in RF_JIG_COV order (cm, -20..20, 0 = the joint's own skin weights, as before);
+   spread = how far (cm, 0..20) the jiggling skin may fade out past the coverage edge (0 = hard cut at the edge;
+   missing / negative = off: the weights' own soft fade, as before) */
 function rfJigList(rig, over) { const J = rig && rig.jiggle, out = []; if (!J || typeof J !== 'object') return out;
   for (const n in J) { const r = J[n] || {}, o = over && over[n] || {};
     const amt = rfJigNum(o.swing != null ? o.swing : r.amt, RF_JIG_DEF.amt), stiff = rfJigNum(o.stiff != null ? o.stiff : r.stiff, RF_JIG_DEF.stiff);
     const weight = rfJigNum(o.weight != null ? o.weight : r.weight, RF_JIG_DEF.weight);
     const col = rfJigNum(o.col != null ? o.col : r.col, RF_JIG_DEF.col), t = +(o.thr != null ? o.thr : r.thr), thr = isFinite(t) ? Math.max(0, Math.min(5, t)) : RF_JIG_DEF.thr;
-    const cov = rfJigCov(r, o);
-    if (amt > 0) out.push({n, amt, stiff, weight, col, thr, cov}); }
+    const cov = rfJigCov(r, o), sp = +(o.spread != null ? o.spread : r.spread), spread = isFinite(sp) && sp >= 0 ? Math.min(RF_JIG_COV_MAX, sp) : null;
+    if (amt > 0) out.push({n, amt, stiff, weight, col, thr, cov, spread}); }
   return out; }
 /* the spring of a joint: per 60 Hz step, k = pull back, drag = damping (stiffness 0..1 as Character Studio's swing) */
 const rfJigSpring = st => ({k: .02 + .28 * st * st, drag: .03 + .12 * st});
@@ -873,8 +875,10 @@ function rfJigColBones(M, find) { const out = [], seen = new Map();
    point it maps back to along that axis (inside the new edge E + g scaled by E / (E + g), past it moved by g, so the
    soft fade past the edge keeps its shape). Where that spot has no skin (it falls inside the body or out in the air:
    a front / back gauge on a torso) the point keeps its own weight if it is inside the new edge, else 0. Gauges that
-   reach out add (max), gauges that pull in cut (min). 0 everywhere = wB unchanged */
-function rfJigCoverage(x, wB, cov) { const n = x.n, P = x.pos, c = [0, 0, 0]; let cw = 0;
+   reach out add (max), gauges that pull in cut (min). spread (cm, null = off; Daniel 2026-12-17: "precisely set the
+   weighting without it spilling over"): past each side's edge (E + its gauge) the weight fades to 0 over spread cm
+   (smooth), and nothing reaches past edge + spread; 0 = a hard cut at the edge. 0 everywhere and no spread = wB */
+function rfJigCoverage(x, wB, cov, spread) { const n = x.n, P = x.pos, c = [0, 0, 0]; let cw = 0;
   for (let i = 0; i < n; i++) if (wB[i] > .25) { for (let a = 0; a < 3; a++) c[a] += P[i * 3 + a] * wB[i]; cw += wB[i]; }
   if (!(cw > 0)) return wB; for (let a = 0; a < 3; a++) c[a] /= cw;
   const near = rfJigNear(P, n, .04), Q = new Float32Array(3), up = Float32Array.from(wB), dn = Float32Array.from(wB); let cut = false;
@@ -887,6 +891,11 @@ function rfJigCoverage(x, wB, cov) { const n = x.n, P = x.pos, c = [0, 0, 0]; le
         const nb = near(Q, 0); w = nb >= 0 ? wB[nb] : o <= E2 ? wB[i] : 0; }
       T[i] = g > 0 ? Math.max(T[i], w) : Math.min(T[i], w); } });
   if (cut) for (let i = 0; i < n; i++) up[i] = Math.min(up[i], dn[i]);
+  if (spread != null && spread >= 0) { const F = spread / 100;   // the spread limit: a box round c, each side at its (moved) edge
+    RF_JIG_COV.forEach((k, m) => { const [a, sg] = RF_JIG_COV_AX[k], d = []; for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
+      d.sort((p, q) => p - q); const edge = Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01) + (cov[m] || 0) / 100;
+      for (let i = 0; i < n; i++) { if (!(up[i] > 0)) continue; const o = (P[i * 3 + a] - c[a]) * sg - edge; if (o <= 0) continue;
+        if (F <= 1e-4 || o >= F) { up[i] = 0; continue; } const t = o / F; up[i] *= 1 - t * t * (3 - 2 * t); } }); }
   return up; }
 /* Add / place the jiggle bones and share the weights out. meshes = SkinnedMeshes whose CURRENT weights are the ones to
    start from (the caller restores them first on a re-bake); find(name) = the bone of a rig joint name. Returns the
@@ -918,11 +927,12 @@ function rfJiggleBake(meshes, list, find) {
     const body = best.x, jb0 = best.j, sB = new Float32Array(body.n), wB = new Float32Array(body.n);
     for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === jb0 && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
     const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
-    const wC = cov ? rfJigCoverage(body, wB, cov) : wB;   // the joint's weights on the body, stretched / pulled in per direction
+    const wC = cov || e.spread != null ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread) : wB;   // the joint's weights on the body, stretched / pulled in per direction
     for (let i = 0; i < body.n; i++) if (wC[i] > 0) sB[i] = own(body, i, wC[i]);
     const near = rfJigNear(body.pos, body.n, .04);
     // a skin point's share: without coverage at most its weight on A (as before); with it, any skin the gauges cover
-    const share = (x, i, w) => { if (x === body) return cov ? sB[i] : own(x, i, w); const nb = near(x.pos, i); return nb < 0 ? (w > 0 ? own(x, i, w) : 0) : cov ? sB[nb] : Math.min(w, sB[nb]); };
+    const lim = e.spread != null;   // spread limit on: every share goes through the limited body weights (no spill past it)
+    const share = (x, i, w) => { if (x === body) return cov || lim ? sB[i] : own(x, i, w); const nb = near(x.pos, i); return nb < 0 ? (w > 0 && !lim ? own(x, i, w) : 0) : cov ? sB[nb] : Math.min(w, sB[nb]); };
     // the bone: at the centroid of the share (A's frame)
     const c = new THREE.Vector3(); let cw = 0;
     for (let i = 0; i < body.n; i++) if (sB[i] > 0) { c.addScaledVector(v.fromArray(body.pos, i * 3), sB[i]); cw += sB[i]; }
