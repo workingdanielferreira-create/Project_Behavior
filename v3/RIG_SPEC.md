@@ -446,8 +446,11 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   reaches further; 0 = a hard cut at the edge. With it on, clothes far from the skin take no share either. Rig Studio:
   Limit spread + Spread under the gauges (W shows it); Character Studio: per character (-1 = off).
 - Crease stop (`crease` 0..1, default 0 = off; Daniel 2026-12-17): `rfJigFolds` welds the body mesh across UV seams and
-  runs Dijkstra from the joint's own skin (weight > .25) where each edge costs only its INWARD normal turn (a fold /
-  crevice; flat and outward skin is free): T = the least inward bend climbed to reach a point. Weight fades to 0 as T
+  runs Dijkstra from the joint's own skin (weight > .25): each vertex's sharpest INWARD bend in any direction (1/m, a
+  fold / crevice / saddle) minus `RF_JIG_FOLD0` (8, so curves gentler than a 12.5 cm radius are free), an edge costs
+  its length x its ends' mean: T = the least bend climbed to reach a point. Typed CSR graph + heap, cached per geometry
+  and seed set (the slider only changes the fade; ~25-60 ms uncached on Lucia / Freya, was seconds per tick and froze
+  Rig Studio). Bodies made of interpenetrating convex pieces (the Mannequins) have no surface creases to find. Weight fades to 0 as T
   goes 0 -> .3 / crease rad, so it fills this side of a fold and its valley but not the next part over it (also cuts
   soft weight tails, gauge reach and spread across folds; unconnected pieces get none). Rig Studio: Crease stop slider
   (W shows it); Character Studio: per character.
