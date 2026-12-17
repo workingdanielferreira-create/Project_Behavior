@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weight Studio 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Weight Studio 3D (V3, Daniel 2026-12-17): "the skin weight painting process needs its own studio ... I want precision
+   and direct control of how it's painted". Paint a base body's skin weights straight onto the model, the way Maya's
+   Paint Skin Weights and Blender's Weight Paint work: one influence (bone) at a time, Replace / Add / Subtract / Scale /
+   Smooth brushes with value, strength, radius and falloff, the brush reaching ALONG THE SKIN (never across a gap onto
+   the other thigh or the next finger), locked influences, every point normalised to 1 with at most 4 influences (the
+   game's limit), X-mirror painting, a weight colour ramp with threshold lines, and a pose test (any game clip or a bend
+   of the picked bone) to paint while the body is bent.
+   Save writes the weights into <Base>.rig.json (skin{}, 16-bit, weights: 'painted') beside the base's .glb, the same file
+   Rig Studio 3D writes: the game, Character Studio 3D, Rig Forge 3D and Rig Studio 3D read it through rigfit.js rfApply,
+   and pick it up live (js/livesync.js). The .glb is never changed; the joints stay Rig Studio's. */
+:root {
+  --bg: #0d1120; --panel: #151b2e; --line: #29314a; --fg: #e6e9f2; --muted: #98a1b8;
+  --accent: #8aa6ff; --accent-soft: #1e2847; --stage: #0a0e1a; --ok: #5fd39a; --warn: #ff9a6b;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; color-scheme: dark; }
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
+.app { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); height: auto; } }
+.bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar h1 { font-family: var(--display); font-size: 20px; margin: 0 8px 0 0; letter-spacing: -.01em; }
+#status { font-family: var(--mono); font-size: 12px; color: var(--ok); margin-left: auto; min-width: 0; overflow-wrap: anywhere; }
+#status.warn { color: var(--warn); }
+button, select, input[type=number], input[type=search] { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 11px; min-height: 32px; box-sizing: border-box; }
+button, select { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 420px; }
+@media (max-width: 980px) { .stage { height: 70vh; } }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#viewWrap { position: absolute; inset: 0; }
+.vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 70%; }
+.hud { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: #c4cbe0; line-height: 1.55; pointer-events: none; text-shadow: 0 1px 2px #000; max-width: 42%; }
+.hud b { color: #fff; font-weight: 500; }
+.tip { position: absolute; left: 12px; bottom: 44px; right: 12px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.legend { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 26px; pointer-events: none; }
+.legend canvas { width: 100%; height: 12px; border-radius: 3px; display: block; }
+.legend .ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: #a9b3cc; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); color: #c4cbe0; pointer-events: none; text-align: center; padding: 24px; }
+.side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.sec { display: flex; flex-direction: column; gap: 8px; }
+.sec h2 { font-family: var(--display); font-size: 14px; margin: 0; color: var(--muted); font-weight: 500; letter-spacing: .02em; text-transform: uppercase; }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.row label { font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.row .lab { width: 72px; color: var(--muted); font-size: 12.5px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; min-height: 30px; padding: 4px 9px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.swatches { display: flex; gap: 4px; flex-wrap: wrap; }
+.swatches button { width: 38px; min-height: 26px; padding: 0; font-family: var(--mono); font-size: 11px; color: #0b1020; font-weight: 600; text-shadow: 0 0 2px #fff8; }
+.swatches button.on { outline: 2px solid #fff; outline-offset: 1px; }
+input[type=range] { width: 150px; }
+input.num { width: 72px; font-family: var(--mono); }
+.inf { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 7px; padding: 4px; background: var(--bg); }
+.inf details summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 3px 2px; }
+.inf .b { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 5px; font-family: var(--mono); font-size: 12px; cursor: pointer; }
+.inf .b:hover { background: var(--accent-soft); }
+.inf .b.sel { background: var(--accent); color: #0b1020; }
+.inf .b.dim { opacity: .5; }
+.inf .b .cnt { font-size: 10.5px; opacity: .8; }
+.inf .b .lk { min-height: 20px; padding: 0 5px; font-size: 11px; border-radius: 4px; }
+.inf .b .lk[aria-pressed="true"] { background: #3a2a14; border-color: #ffb45e; color: #ffd27a; }
+.inf .b .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.note { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 7px; padding: 8px 10px; line-height: 1.45; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <h1>Weight Studio 3D</h1>
+    <button id="dirBtn" type="button" title="Pick the game's characters folder once (remembered)">Characters folder…</button>
+    <button id="reconnect" type="button" hidden>Reconnect</button>
+    <select id="baseSel" aria-label="Base body" title="The base body whose skin weights you paint"></select>
+    <button id="undoBtn" type="button" title="Undo a stroke or tool (Ctrl+Z)">Undo</button>
+    <button id="redoBtn" type="button" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="saveBtn" type="button" class="primary" title="Save (Ctrl+S): the painted weights go into &lt;Base&gt;.rig.json beside the base's .glb (joints and the rest of the rig file are kept). Every other studio and the game pick it up">Save weights</button>
+    <span id="status">Pick the characters folder to start.</span>
+  </div>
+  <div class="stage">
+    <div id="viewWrap"><canvas id="view" aria-label="Body with its skin weights"></canvas></div>
+    <div class="hud" id="hud"></div>
+    <div class="vbar">
+      <button type="button" id="vFront" title="Front view (1)">Front</button>
+      <button type="button" id="vSide" title="Side view, from its left (2)">Side</button>
+      <button type="button" id="vBack" title="Back view (3)">Back</button>
+      <button type="button" id="vTop" title="Top view (4)">Top</button>
+      <button type="button" id="vFocus" title="Frame the picked bone's skin (F)">Frame bone</button>
+    </div>
+    <div class="tip"><b>Paint</b>: left drag on the body · <kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit · right drag = pan · wheel = zoom · <kbd>Ctrl</kbd>+click = pick the bone under the cursor · <kbd>Shift</kbd>+click = take the weight there as Value · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength · <kbd>R</kbd> <kbd>A</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>S</kbd> brushes · <kbd>M</kbd> mirror · <kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines · <kbd>V</kbd> view · <kbd>Space</kbd> play pose</div>
+    <div class="legend" id="legend"><canvas id="legendCvs" width="512" height="12"></canvas><div class="ticks"><span>0</span><span>.1</span><span>.2</span><span>.3</span><span>.4</span><span>.5</span><span>.6</span><span>.7</span><span>.8</span><span>.9</span><span>1</span></div></div>
+    <div id="loading">Loading…</div>
+  </div>
+  <div class="side">
+    <div class="sec">
+      <h2>Brush</h2>
+      <div class="row"><span class="lab">Operation</span><span class="seg" id="opSeg" role="group" aria-label="Brush operation">
+        <button type="button" data-op="replace" title="Replace (R): sets the bone's weight to Value (strength = how far it goes there in one stroke)">Replace</button>
+        <button type="button" data-op="add" title="Add (A): adds Value to the bone's weight">Add</button>
+        <button type="button" data-op="sub" title="Subtract (X): takes Value off the bone's weight (it goes to the other bones of that point)">Subtract</button>
+        <button type="button" data-op="scale" title="Scale (C): multiplies the bone's weight by Value (0.5 = halves it)">Scale</button>
+        <button type="button" data-op="smooth" title="Smooth (S): evens out every bone's weight with the points around it (softens hard edges; keeps locked bones)">Smooth</button>
+      </span></div>
+      <div class="row"><span class="lab">Value</span><input id="val" type="range" min="0" max="1" step="0.001"><input id="valN" class="num" type="number" min="0" max="1" step="0.01" aria-label="Value"></div>
+      <div class="row"><span class="lab"></span><div class="swatches" id="sw" title="Weight values in the colours they show on the body: click one to paint that value"></div></div>
+      <div class="row"><span class="lab">Strength</span><input id="str" type="range" min="0.01" max="1" step="0.01"><input id="strN" class="num" type="number" min="0.01" max="1" step="0.01" aria-label="Strength"></div>
+      <div class="row"><span class="lab">Radius</span><input id="rad" type="range" min="0.2" max="40" step="0.1"><input id="radN" class="num" type="number" min="0.1" max="100" step="0.1" aria-label="Radius in cm"><span class="note" style="padding:2px 6px">cm</span></div>
+      <div class="row"><span class="lab">Falloff</span><select id="fall" aria-label="Falloff" title="How the brush fades from its centre to its rim">
+        <option value="smooth">Smooth</option><option value="linear">Linear</option><option value="sharp">Sharp</option><option value="sphere">Sphere</option><option value="constant">Constant (hard)</option></select></div>
+      <div class="row"><span class="lab">Reach</span><select id="reach" aria-label="Brush reach" title="Along the skin: the brush spreads over the surface from where you click (it never jumps a gap onto the other leg or the next finger). Sphere: every point inside the ball, through the body">
+        <option value="surface">Along the skin</option><option value="volume">Sphere (through)</option></select>
+        <label id="frontL" title="Sphere reach only: paint only the side facing you"><input id="front" type="checkbox" checked> Front only</label></div>
+      <div class="row">
+        <label title="X-mirror (M): paints the twin bone on the other side at the same time (LeftArm on the left = RightArm on the right)"><input id="mirror" type="checkbox"> Mirror X</label>
+        <label title="Off (the industry default): one stroke never goes past Strength, however often you pass over a spot. On: each pass builds up"><input id="accum" type="checkbox"> Build up</label>
+      </div>
+    </div>
+    <div class="sec">
+      <h2>Influences (bones)</h2>
+      <div class="row"><input id="filt" type="search" placeholder="Filter bones" aria-label="Filter bones" style="flex:1">
+        <label title="List every bone of the skeleton, also the ones no skin follows yet (paint one to give it skin)"><input id="allB" type="checkbox"> All</label></div>
+      <div class="inf" id="inf"></div>
+      <div class="row">
+        <button type="button" id="lockOthers" title="Lock every bone except the picked one (paint without disturbing them)">Lock others</button>
+        <button type="button" id="unlockAll" title="Unlock every bone">Unlock all</button>
+      </div>
+      <div class="note" id="actNote"></div>
+    </div>
+    <div class="sec">
+      <h2>Show</h2>
+      <div class="row"><span class="lab">View</span><span class="seg" id="modeSeg" role="group" aria-label="View">
+        <button type="button" data-mode="0" title="The picked bone's weight on the colour ramp (V)">Picked bone</button>
+        <button type="button" data-mode="1" title="Every bone in its own colour, mixed by the weights: shows where each bone's skin starts and ends">All bones</button>
+        <button type="button" data-mode="2" title="The model with its own textures (the pose test shows how it bends)">Model</button></span></div>
+      <div class="row"><span class="lab">Colours</span><select id="ramp" aria-label="Colour ramp">
+        <option value="heat">Heat (blue to red)</option><option value="thermal">Thermal (black to white)</option><option value="skin">Skin tones (pale to deep)</option><option value="grey">Grey (Maya)</option></select></div>
+      <div class="row">
+        <label title="Threshold lines (B): a thin line where the weight crosses each 0.1 step, so you can see exactly where influence reaches 0.5, 0.9 ..."><input id="bands" type="checkbox" checked> Threshold lines</label>
+        <label title="Points with no weight at all from the picked bone show dark grey (a weight of 0.001 is still coloured)"><input id="zero" type="checkbox" checked> Zero = grey</label>
+        <label title="The mesh's edges, to see each point"><input id="wire" type="checkbox"> Wireframe</label>
+        <label title="The skeleton over the body (the picked bone in yellow)"><input id="bonesOn" type="checkbox" checked> Bones</label>
+      </div>
+    </div>
+    <div class="sec">
+      <h2>Pose test</h2>
+      <div class="row"><span class="lab">Bend</span><input id="bend" type="range" min="-150" max="150" step="1" value="0"><span id="bendV" class="note" style="padding:2px 6px">0°</span>
+        <select id="bendAx" aria-label="Bend axis" title="The picked bone turns about this axis of its own"><option value="x">X</option><option value="y">Y</option><option value="z" selected>Z</option></select></div>
+      <div class="row"><select id="srcSel" aria-label="Animations from" title="Where the test clips come from (fitted to this body with the game's retarget)" style="max-width:150px"></select>
+        <select id="clipSel" aria-label="Clip" style="max-width:170px"></select></div>
+      <div class="row"><button type="button" id="playBtn" aria-pressed="false" title="Play / pause the clip (Space)">Play</button>
+        <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Clip time" style="flex:1">
+        <button type="button" id="restBtn" title="Back to the rest pose (no clip, no bend)">Rest pose</button></div>
+      <div class="note">Paint while bent: the brush works on the body as you see it, and every stroke shows straight away in the bend.</div>
+    </div>
+    <div class="sec">
+      <h2>Tools</h2>
+      <div class="row"><button type="button" id="floodBtn" title="Apply the brush's operation, value and strength to every point at once">Flood</button>
+        <select id="floodTo" aria-label="Flood which points"><option value="bone">the picked bone's skin</option><option value="mesh">the whole mesh under the last stroke</option><option value="all">the whole body</option></select></div>
+      <div class="row"><button type="button" id="smoothBtn" title="Smooth every point the picked bone touches (and a ring around it) this many times">Smooth bone</button><input id="smoothN" class="num" type="number" min="1" max="50" step="1" value="3" aria-label="Smooth passes"></div>
+      <div class="row"><button type="button" id="pruneBtn" title="Prune: weights below this are removed and their share goes to the other bones of that point (stray specks)">Prune below</button><input id="pruneN" class="num" type="number" min="0.001" max="0.5" step="0.005" value="0.02" aria-label="Prune threshold"></div>
+      <div class="row"><button type="button" id="mirLR" title="Copy every weight on the character's LEFT side onto the right (bones swapped Left / Right)">Mirror left → right</button><button type="button" id="mirRL" title="Copy the character's RIGHT side onto the left">Mirror right → left</button></div>
+      <div class="row"><button type="button" id="xferBtn" title="Copy skin weights: every point of the chosen mesh takes the weights of the nearest body skin (clothes / hair caps / parts hugging the body)">Copy body weights onto</button><select id="xferTo" aria-label="Mesh to copy onto" style="max-width:150px"></select></div>
+      <div class="row"><button type="button" id="ownBtn" title="Every point back to the model's own skin weights (as the .glb has them, with the rig's joints). Undo brings yours back">Model's own weights</button>
+        <button type="button" id="revertBtn" title="Back to the last saved weights">Revert to saved</button></div>
+    </div>
+    <div class="sec">
+      <h2>File</h2>
+      <div class="note" id="fileNote"></div>
+      <div class="row"><button id="dlBtn" type="button" title="Download the rig file with these weights (to send to Claude)">Download rig</button></div>
+    </div>
+  </div>
+</div>
+<script src="../lib/three.min.js"></script>
+<script src="../lib/GLTFLoader.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script src="../js/retarget.js"></script>
+<script src="../js/keytween.js"></script>
+<script src="../js/fxsafe.js"></script>
+<script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->
+<script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
+<script src="../js/weapons3d.js"></script>
+<script src="../js/rigfit.js"></script>
+<script src="../js/char3d.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const W = {dir: null, bases: [], path: '', buf: null, root: null, rig0: null, rigTxt: '', meshes: [], bones: [], bname: [], bgid: new Map(), parent: [], twin: [],
+  lock: new Set(), act: -1, nodes: 0, wOf: null, wStart: null, wMem: null, nbS: null, nbL: null, mir: null, H: 1.7, mx: 0, leftSign: 1,
+  op: 'replace', val: 1, str: 1, rad: 4, mode: 0, hist: [], fut: [], savedAt: 0, at: 0, stroke: null, hover: null, lastMesh: -1, poseKey: '', posed: false, own: null};
+function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
+
+/* ---------------------------------------------------------------- files (the same characters folder as every V3 studio) */
+async function dirFile(path) { let h = W.dir; const p = path.split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i]); return (await h.getFileHandle(p[p.length - 1])).getFile(); }
+async function load(path) { if (W.dir) { try { return await (await dirFile(path)).arrayBuffer(); } catch (e) {} }
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path, {cache: 'no-store'}); if (r.ok) return await r.arrayBuffer(); } catch (e) {} } return null; }
+async function writeFile(path, text) { let h = W.dir; const p = path.split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i], {create: true});
+  try { await PBSafe.backupFile(h, p[p.length - 1]); } catch (e) {}
+  const w = await (await h.getFileHandle(p[p.length - 1], {create: true})).createWritable(); await w.write(text); await w.close(); }
+const rigPath = p => p.replace(/\.glb$/i, '.rig.json');
+function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_weightstudio3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
+async function readRig(path) { try { const b = await load(rigPath(path)); if (!b) return null; const t = new TextDecoder().decode(b); return {txt: t, rig: JSON.parse(t)}; } catch (e) { return null; } }
+/* opened from another studio ("Edit in", js/editin.js): its base, else the base of the character it had open */
+async function paramBase() { const base = PBEditIn.take('base'), file = PBEditIn.take('file'), ch = PBEditIn.take('char'); PBEditIn.take('action');
+  if (base) return base; if (/\.glb$/i.test(file) && /^bases\//i.test(file)) return file;
+  if (ch) { try { const b = await load(ch + '/' + ch + '.char3d.json'); if (b) { const j = c3dMerge(JSON.parse(new TextDecoder().decode(b))); if (j.base_file) return j.base_file; } } catch (e) {}
+    W.pnote = '(' + ch + ' has no Character Studio body yet: this is the last body you painted.)'; }
+  return ''; }
+/* bases: Character Studio's list, plus any other .glb in characters/bases/<...bases>/ (as Rig Studio 3D lists them) */
+async function scanBases() { const L = C3D_BASES.map(b => ({file: b.file, name: b.name})), want = await paramBase();
+  if (W.dir) { try { const bh = await W.dir.getDirectoryHandle('bases');
+      for await (const [n, e] of bh.entries()) { if (e.kind !== 'directory' || !/bases$/i.test(n)) continue;
+        for await (const [f, g] of e.entries()) if (g.kind === 'file' && /\.glb$/i.test(f)) { const p = 'bases/' + n + '/' + f; if (!L.some(b => b.file === p)) L.push({file: p, name: f.replace(/\.glb$/i, '')}); } } } catch (e) {} }
+  W.bases = L; const sel = $('baseSel'), keep = want || sel.value || localStorage.getItem('pbWeightBase') || localStorage.getItem('pbRigBase') || 'bases/supplied_bases/Mannequin_Female.glb'; sel.innerHTML = '';
+  L.forEach(b => { const o = document.createElement('option'); o.value = b.file; o.textContent = b.name; sel.appendChild(o); }); sel.value = L.some(b => b.file === keep) ? keep : L[0].file; }
+
+/* ---------------------------------------------------------------- 3D view */
+const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0f1c);
+scene.add(new THREE.HemisphereLight(0xc8d2ff, 0x2a1a24, .85)); const sun = new THREE.DirectionalLight(0xffffff, .75); sun.position.set(-3, 6, 5); scene.add(sun);
+const grid = new THREE.GridHelper(3, 15, 0x2b3557, 0x1e2540); scene.add(grid);
+const cam = new THREE.PerspectiveCamera(24, 1, .01, 100), ctl = new THREE.OrbitControls(cam, cvs); ctl.enableDamping = true;
+ctl.mouseButtons = {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN};
+function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(cvs); resize();
+function view(k) { const H = W.H, d = H * 3.3, t = new THREE.Vector3(W.mx, H * .55, 0);
+  const at = {front: [0, 0, d], side: [d, 0, 0], back: [0, 0, -d], top: [0, d, .001]}[k]; ctl.target.copy(t); cam.position.set(t.x + at[0], t.y + at[1], t.z + at[2]); ctl.update(); }
+['Front', 'Side', 'Back', 'Top'].forEach(k => { $('v' + k).onclick = () => view(k.toLowerCase()); });
+const bodyGroup = new THREE.Group(); scene.add(bodyGroup);   // the painted copies (CPU-skinned, so what you see is what you paint)
+const overGroup = new THREE.Group(); scene.add(overGroup);   // bones + brush
+
+/* colour ramps: weight 0..1 -> colour. "Skin tones": pale (0) to deep (1), so a body reads like flesh with the bone's
+   hold shown as depth of tone */
+const RAMPS = {
+  heat: [[0, '#1a2bd6'], [.25, '#14c8e6'], [.5, '#2fe04a'], [.75, '#f2e61a'], [1, '#ef2a1a']],
+  thermal: [[0, '#05040a'], [.3, '#5a1078'], [.55, '#d0353a'], [.8, '#f5a31b'], [1, '#fffbe0']],
+  skin: [[0, '#f6e7dc'], [.25, '#e9c3a4'], [.5, '#c98e62'], [.75, '#8d5634'], [1, '#4a2614']],
+  grey: [[0, '#000000'], [1, '#ffffff']]};
+const rampCvs = document.createElement('canvas'); rampCvs.width = 256; rampCvs.height = 1;
+const rampTex = new THREE.CanvasTexture(rampCvs); rampTex.magFilter = THREE.LinearFilter; rampTex.minFilter = THREE.LinearFilter; rampTex.generateMipmaps = false;
+function rampColour(t) { const d = rampCvs.getContext('2d').getImageData(Math.max(0, Math.min(255, Math.round(t * 255))), 0, 1, 1).data; return '#' + [0, 1, 2].map(k => d[k].toString(16).padStart(2, '0')).join(''); }
+function drawRamp() { const id = $('ramp').value, stops = RAMPS[id] || RAMPS.heat; for (const c of [rampCvs, $('legendCvs')]) { const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, c.width, 0);
+    stops.forEach(([t, col]) => g.addColorStop(t, col)); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
+  rampTex.needsUpdate = true; localStorage.setItem('pbWeightRamp', id); fillSwatches(); }
+/* the painted look: the weight per pixel (interpolated, not per-vertex colours), the ramp, threshold lines every 0.1 and
+   a head-light so the shape stays readable */
+const wMat = new THREE.ShaderMaterial({side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, extensions: {derivatives: true},
+  uniforms: {ramp: {value: rampTex}, mode: {value: 0}, bands: {value: 1}, zero: {value: 1}},
+  vertexShader: `attribute float wv; attribute vec3 wc; varying float vW; varying vec3 vC; varying vec3 vN;
+    void main() { vW = wv; vC = wc; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D ramp; uniform float mode; uniform float bands; uniform float zero; varying float vW; varying vec3 vC; varying vec3 vN;
+    void main() { vec3 c;
+      if (mode < .5) { float w = clamp(vW, 0.0, 1.0); c = texture2D(ramp, vec2(w * .996 + .002, .5)).rgb;
+        if (zero > .5 && vW < .0005) c = vec3(.34, .36, .42);
+        if (bands > .5 && vW > .0005) { float t = w * 10.0, fw = max(fwidth(t), 1e-4), d = abs(fract(t + .5) - .5) / fw; float ln = 1.0 - clamp(d - .6, 0.0, 1.0);
+          float major = 1.0 - step(.01, abs(t - 5.0)) ; c = mix(c, vec3(.03, .03, .05), ln * (.4 + .35 * major)); } }
+      else c = vC;
+      float l = .5 + .5 * abs(dot(normalize(vN), normalize(vec3(.25, .45, 1.0))));
+      gl_FragColor = vec4(c * l, 1.0); }`});
+const wireMat = new THREE.LineBasicMaterial({color: 0x000000, transparent: true, opacity: .28});
+
+/* ---------------------------------------------------------------- loading a body
+   The base is read exactly as the game reads it (char3d.js c3dParse + rigfit.js rfApply with its .rig.json, glute
+   carve included), so the starting weights are the ones the game plays now. Each skinned mesh gets a plain copy whose
+   points are skinned on the CPU every time the pose or the weights change: the brush hits and measures the body as it
+   is shown, posed or not. Bone weights are edited per WELDED point (one spot = one weight, across UV / material seams). */
+let mixer = null, clipAct = null;
+async function openBase(path, keep) {
+  if (!path) return; status('Loading ' + path + '…'); $('loading').hidden = false;
+  const buf = await load(path); if (!buf) { status('Could not read ' + path + ': pick the characters folder.', true); $('loading').textContent = 'Pick the characters folder (top left).'; return; }
+  W.path = path; W.buf = buf; localStorage.setItem('pbWeightBase', path);
+  const rr = await readRig(path); W.rig0 = rr ? rr.rig : null; W.rigTxt = rr ? rr.txt : '';
+  const gl = await c3dParse(buf.slice(0)), root = gl.scene; root.updateMatrixWorld(true);
+  W.rawJoints = rfJointsOf(root);
+  const keyOf = new Map(), list = rfMeshes(root); list.forEach((m, mi) => keyOf.set(m.geometry, list.filter(o => o.name === m.name).length > 1 || !m.name ? '#' + mi : m.name));
+  let info = null; if (W.rig0) { try { info = rfApply(root, W.rig0); } catch (e) { console.error(e); status('The rig file could not be applied: ' + e.message, true); } }
+  root.updateMatrixWorld(true);
+  bodyGroup.clear(); overGroup.clear(); scene.remove(W.root || new THREE.Object3D()); W.root = root; scene.add(root);
+  mixer = null; clipAct = null; W.bendUndo = null;
+  // bones: every bone of the skeleton (not jiggle / swing helpers), with a save name that rfApply finds again
+  W.bones = []; W.bname = []; W.bgid = new Map(); W.parent = []; const B = rfBoneMap(root), seen = {};
+  root.traverse(o => { if (o.isBone) seen[o.name] = (seen[o.name] || 0) + 1; });
+  root.traverse(o => { if (!o.isBone || /^Swing_/.test(o.name)) return; const c = rtCanon(o.name), nm = B[c] === o ? c : o.name;
+    W.bgid.set(o, W.bones.length); W.bones.push(o); W.bname.push(nm); o.userData.wsOk = B[c] === o || seen[o.name] === 1; });
+  W.bones.forEach((b, i) => { let p = b.parent; while (p && p.isBone && !W.bgid.has(p)) p = p.parent; W.parent[i] = p && W.bgid.has(p) ? W.bgid.get(p) : -1; });
+  W.rest = W.bones.map(b => ({p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone()}));
+  W.restW = W.bones.map(b => b.matrixWorld.clone());
+  W.twin = W.bones.map((b, i) => { const t = twinName(W.bname[i]); if (!t) return i; const j = W.bname.indexOf(t); return j >= 0 ? j : i; });
+  // the painted meshes
+  W.meshes = []; let off = 0;
+  root.traverse(o => { if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return; const g = o.geometry, n = g.attributes.position.count;
+    const key = keyOf.get(g) || (o.name || '#?'); const sk = o.skeleton, I = g.attributes.skinIndex, A = g.attributes.skinWeight;
+    const M = {src: o, key, name: o.name || key, n, off, bones: [], inv: [], si: new Uint16Array(n * 4), sw: new Float32Array(n * 4), mk: null};
+    sk.bones.forEach((b, j) => { let gi = W.bgid.get(b); if (gi === undefined) { gi = W.bones.length; W.bgid.set(b, gi); W.bones.push(b); W.bname.push(b.name); W.parent.push(-1); W.twin.push(gi); W.rest.push({p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone()}); W.restW.push(b.matrixWorld.clone()); }
+      M.bones.push(gi); M.inv.push(sk.boneInverses[j].clone()); });
+    M.c0 = W.restW[M.bones[0]].clone().multiply(M.inv[0]);   // rest-to-bind offset (identity when bound at rest): new bones get the same
+    for (let i = 0; i < n; i++) { let t = 0; for (let k = 0; k < 4; k++) { M.si[i * 4 + k] = rfComp(I, i, k); const w = rfComp(A, i, k); M.sw[i * 4 + k] = w > 0 ? w : 0; t += M.sw[i * 4 + k]; }
+      if (t > 0) for (let k = 0; k < 4; k++) M.sw[i * 4 + k] /= t; else { M.sw[i * 4] = 1; } }
+    // the shown copy: same triangles, uvs, normals; its own positions (skinned here) + the weight attributes
+    const dg = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    dg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); dg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (g.attributes.uv) dg.setAttribute('uv', g.attributes.uv); dg.setAttribute('wv', new THREE.BufferAttribute(new Float32Array(n), 1)); dg.setAttribute('wc', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    dg.setIndex(g.index); g.groups.forEach(q => dg.addGroup(q.start, q.count, q.materialIndex));
+    M.p0 = new Float32Array(n * 3); M.n0 = new Float32Array(n * 3);
+    { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < n; i++) { M.p0[i * 3] = P.getX(i); M.p0[i * 3 + 1] = P.getY(i); M.p0[i * 3 + 2] = P.getZ(i);
+        if (N) { M.n0[i * 3] = N.getX(i); M.n0[i * 3 + 1] = N.getY(i); M.n0[i * 3 + 2] = N.getZ(i); } else M.n0[i * 3 + 1] = 1; } }
+    const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(m => { const c = m.clone(); c.skinning = false; c.morphTargets = false; c.morphNormals = false; if (c.map) c.map.encoding = THREE.LinearEncoding; c.needsUpdate = true; return c; });
+    M.model = Array.isArray(o.material) ? mats : mats[0];
+    const mesh = new THREE.Mesh(dg, wMat); mesh.frustumCulled = false; mesh.userData.mi = W.meshes.length; M.geo = dg; M.mesh = mesh; bodyGroup.add(mesh);
+    const wire = new THREE.LineSegments(edgeGeo(dg), wireMat); wire.frustumCulled = false; wire.visible = false; M.wire = wire; bodyGroup.add(wire);
+    o.visible = false; W.meshes.push(M); off += n; });
+  W.nodes = 0; if (!W.meshes.length) { status(path + ' has no skinned mesh to paint.', true); $('loading').hidden = true; return; }
+  skinAll(true); buildWeld(); buildMirror();
+  // the rest body's size + the mirror plane (the rig's, else the middle) + which side is the character's left
+  const box = new THREE.Box3(); W.meshes.forEach(M => { M.geo.computeBoundingBox(); box.union(M.geo.boundingBox); }); W.H = Math.max(.3, box.max.y - box.min.y);
+  { const S = root.matrixWorld; W.mx = W.rig0 && W.rig0.mirror_x != null ? new THREE.Vector3(W.rig0.mirror_x, 0, 0).applyMatrix4(S).x : (box.min.x + box.max.x) / 2;
+    const la = B.LeftArm || B.LeftUpLeg; W.leftSign = la ? Math.sign(la.getWorldPosition(new THREE.Vector3()).x - W.mx) || 1 : 1; }
+  W.hist = keep && keep.hist ? keep.hist : []; W.fut = []; W.at = 0; W.savedAt = 0; W.stroke = null; W.lastMesh = -1; W.own = null;
+  W.lock = new Set(); if (keep && keep.lock) keep.lock.forEach(n => { const i = W.bname.indexOf(n); if (i >= 0) W.lock.add(i); });
+  W.bones.forEach((b, i) => { if (!b.userData.wsOk) W.lock.add(i); });   // a bone the rig file could not find again by name stays as it is
+  const want = keep && keep.act ? W.bname.indexOf(keep.act) : -1; W.act = want >= 0 ? want : pickDefault();
+  buildBones(); fillXfer(); applyLook(); poseDirty();
+  if (!keep) view('front');
+  $('loading').hidden = true; drawFile(); drawHud();
+  const skinned = W.meshes.reduce((a, M) => a + M.n, 0);
+  status('Loaded ' + path + ' · ' + W.meshes.length + ' skinned mesh' + (W.meshes.length > 1 ? 'es' : '') + ', ' + skinned + ' points, ' + W.nodes + ' painted spots · weights: ' + weightsLabel() + (info && info.glutes ? ' (glute skin carved as the game does)' : '') + '.' + (W.pnote ? ' ' + W.pnote : '')); W.pnote = '';
+  if (W.clipPending) { const c = W.clipPending; W.clipPending = ''; await pickClip(c); } }
+function weightsLabel() { const w = W.rig0 && W.rig0.weights; return w === 'painted' ? 'painted here before' : w === 'auto' ? 'auto from joints (Rig Studio)' : w === 'lucia' ? 'from Lucia (Rig Studio)' : 'the model\'s own'; }
+function pickDefault() { const c = countAll(); for (const n of ['LeftArm', 'Spine', 'Hips']) { const i = W.bname.indexOf(n); if (i >= 0 && c[i] > 0) return i; } let best = 0; c.forEach((x, i) => { if (x > c[best]) best = i; }); return best; }
+/* the unique edges of a mesh (for the wireframe), sharing the shown positions */
+function edgeGeo(dg) { const idx = dg.index ? dg.index.array : null, n = dg.attributes.position.count, set = new Set(), out = [];
+  const tri = idx ? idx.length : n; for (let t = 0; t < tri; t += 3) { const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) { const k = u < v ? u * 4194304 + v : v * 4194304 + u; if (!set.has(k)) { set.add(k); out.push(u, v); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', dg.attributes.position); g.setIndex(out); return g; }
+/* twin of a bone on the other side (LeftArm <-> RightArm, .L <-> .R, _l <-> _r, pectoralL <-> pectoralR) */
+function twinName(n) { if (/^Left|^Right/.test(n)) return rfMirrorName(n);
+  const swaps = [[/\.L$/, '.R', /\.R$/, '.L'], [/\.l$/, '.r', /\.r$/, '.l'], [/_L_/, '_R_', /_R_/, '_L_'], [/_L$/, '_R', /_R$/, '_L'], [/_l$/, '_r', /_r$/, '_l'], [/^L_/, 'R_', /^R_/, 'L_'], [/(?<=[a-z])L$/, 'R', /(?<=[a-z])R$/, 'L'], [/^l(?=[A-Z])/, 'r', /^r(?=[A-Z])/, 'l']];
+  for (const [a, ar, b, br] of swaps) { if (a.test(n)) return n.replace(a, ar); if (b.test(n)) return n.replace(b, br); } return null; }
+
+/* ---------------------------------------------------------------- CPU skinning (exactly three.js's: bindMatrixInverse *
+   sum w (bone.matrixWorld * boneInverse) * bindMatrix * p, then the mesh's world matrix) */
+function boneMats(M) { const o = M.src; o.updateMatrixWorld(true); const L = M.bones.length, out = M.mk && M.mk.length === L * 16 ? M.mk : new Float32Array(L * 16), T = new THREE.Matrix4(), BM = o.bindMatrix, BI = o.bindMatrixInverse;
+  for (let j = 0; j < L; j++) { T.multiplyMatrices(W.bones[M.bones[j]].matrixWorld, M.inv[j]); T.premultiply(BI).premultiply(o.matrixWorld).multiply(BM); T.toArray(out, j * 16); } M.mk = out; return out; }
+function skinVert(M, i, P, N) { const mk = M.mk, si = M.si, sw = M.sw, p0 = M.p0, n0 = M.n0, o = i * 3; const x = p0[o], y = p0[o + 1], z = p0[o + 2], a = n0[o], b = n0[o + 1], c = n0[o + 2];
+  let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
+  for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!(w > 0)) continue; const e = si[i * 4 + k] * 16;
+    px += w * (mk[e] * x + mk[e + 4] * y + mk[e + 8] * z + mk[e + 12]); py += w * (mk[e + 1] * x + mk[e + 5] * y + mk[e + 9] * z + mk[e + 13]); pz += w * (mk[e + 2] * x + mk[e + 6] * y + mk[e + 10] * z + mk[e + 14]);
+    nx += w * (mk[e] * a + mk[e + 4] * b + mk[e + 8] * c); ny += w * (mk[e + 1] * a + mk[e + 5] * b + mk[e + 9] * c); nz += w * (mk[e + 2] * a + mk[e + 6] * b + mk[e + 10] * c); }
+  P[o] = px; P[o + 1] = py; P[o + 2] = pz; const l = Math.hypot(nx, ny, nz) || 1; N[o] = nx / l; N[o + 1] = ny / l; N[o + 2] = nz / l; }
+function skinAll(mats) { W.meshes.forEach(M => { if (mats || !M.mk) boneMats(M); const P = M.geo.attributes.position.array, N = M.geo.attributes.normal.array; for (let i = 0; i < M.n; i++) skinVert(M, i, P, N);
+    M.geo.attributes.position.needsUpdate = M.geo.attributes.normal.needsUpdate = true; M.geo.computeBoundingSphere(); M.geo.computeBoundingBox(); }); }
+/* only the points whose weights changed (a stroke): their bent spot follows at once */
+function skinSome(touched) { if (!W.posed) return; touched.forEach((list, mi) => { const M = W.meshes[mi], P = M.geo.attributes.position.array, N = M.geo.attributes.normal.array; list.forEach(i => skinVert(M, i, P, N));
+    M.geo.attributes.position.needsUpdate = M.geo.attributes.normal.needsUpdate = true; }); }
+
+/* ---------------------------------------------------------------- welded points, neighbours, mirror
+   node = one spot on the body (every vertex of every mesh at the same rest position: UV / material seams are one
+   point). wOf[global vertex] = node; members of node k = wMem[wStart[k] .. wStart[k + 1]). Neighbours (CSR) from the
+   triangles: the brush walks them to spread along the skin, Smooth averages over them. */
+function buildWeld() { const tot = W.meshes.reduce((a, M) => a + M.n, 0), wOf = new Int32Array(tot), map = new Map(), q = 1e5; let k = 0;
+  W.meshes.forEach(M => { const P = M.geo.attributes.position.array; for (let i = 0; i < M.n; i++) { const key = Math.round(P[i * 3] * q) + ',' + Math.round(P[i * 3 + 1] * q) + ',' + Math.round(P[i * 3 + 2] * q);
+      let id = map.get(key); if (id === undefined) { id = k++; map.set(key, id); } wOf[M.off + i] = id; } });
+  const cnt = new Int32Array(k + 1); for (let g = 0; g < tot; g++) cnt[wOf[g] + 1]++; for (let i = 0; i < k; i++) cnt[i + 1] += cnt[i];
+  const mem = new Int32Array(tot), fill = cnt.slice(0, k); for (let g = 0; g < tot; g++) mem[fill[wOf[g]]++] = g;
+  W.wOf = wOf; W.wStart = cnt; W.wMem = mem; W.nodes = k;
+  // node -> (mesh, vertex) of its first member, and node positions (rest)
+  W.rep = new Int32Array(k); W.repM = new Int32Array(k); for (let i = 0; i < k; i++) { const g = mem[cnt[i]]; const mi = meshOf(g); W.repM[i] = mi; W.rep[i] = g - W.meshes[mi].off; }
+  W.np0 = new Float32Array(k * 3); for (let i = 0; i < k; i++) { const M = W.meshes[W.repM[i]], P = M.geo.attributes.position.array, v = W.rep[i]; W.np0[i * 3] = P[v * 3]; W.np0[i * 3 + 1] = P[v * 3 + 1]; W.np0[i * 3 + 2] = P[v * 3 + 2]; }
+  // neighbours
+  const adj = Array.from({length: k}, () => []);
+  W.meshes.forEach(M => { const ix = M.geo.index ? M.geo.index.array : null, T = ix ? ix.length : M.n; for (let t = 0; t + 2 < T; t += 3) {
+      const a = wOf[M.off + (ix ? ix[t] : t)], b = wOf[M.off + (ix ? ix[t + 1] : t + 1)], c = wOf[M.off + (ix ? ix[t + 2] : t + 2)];
+      if (a !== b) { adj[a].push(b); adj[b].push(a); } if (b !== c) { adj[b].push(c); adj[c].push(b); } if (a !== c) { adj[a].push(c); adj[c].push(a); } } });
+  const S = new Int32Array(k + 1); let tot2 = 0; const flat = []; for (let i = 0; i < k; i++) { const u = Array.from(new Set(adj[i])); S[i] = tot2; u.forEach(x => flat.push(x)); tot2 += u.length; } S[k] = tot2;
+  W.nbS = S; W.nbL = Int32Array.from(flat); }
+function meshOf(g) { let lo = 0, hi = W.meshes.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (W.meshes[m].off <= g) lo = m; else hi = m - 1; } return lo; }
+/* mirror: real bodies are rarely symmetric point for point (the mannequin's twin points sit ~3 mm apart, VRoid's ~3-6
+   mm), so, like Maya's closest-point mirror, a spot's twin = the nearest rest point to its reflection (x about the rig's
+   mirror plane), within 2.5 cm. Mirror painting dabs from that twin with the same brush; the Mirror tools blend the 3
+   nearest points there (inverse distance) so an uneven mesh still gets a smooth copy. */
+const GRID = .01;
+function buildMirror() { const k = W.nodes, P = W.np0, H = new Map(); W.grid = H;
+  for (let i = 0; i < k; i++) { const kk = gkey(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); let a = H.get(kk); if (!a) H.set(kk, a = []); a.push(i); }
+  const mir = new Int32Array(k).fill(-1); for (let i = 0; i < k; i++) { const n = nearRest(2 * W.mx - P[i * 3], P[i * 3 + 1], P[i * 3 + 2], 1, .025); if (n.length) mir[i] = n[0][1]; }
+  W.mir = mir; }
+const gkey = (x, y, z) => Math.floor(x / GRID) + ',' + Math.floor(y / GRID) + ',' + Math.floor(z / GRID);
+/* the cnt nearest rest points to (x, y, z) within maxR: [[distance^2, node], ...] nearest first */
+function nearRest(x, y, z, cnt, maxR) { const P = W.np0, cx = Math.floor(x / GRID), cy = Math.floor(y / GRID), cz = Math.floor(z / GRID), out = [], rr = Math.ceil(maxR / GRID);
+  for (let r = 0; r <= rr; r++) { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) { if (Math.max(Math.abs(a), Math.abs(b), Math.abs(c)) !== r) continue; const L = W.grid.get((cx + a) + ',' + (cy + b) + ',' + (cz + c)); if (!L) continue;
+      for (const j of L) { const d = (P[j * 3] - x) ** 2 + (P[j * 3 + 1] - y) ** 2 + (P[j * 3 + 2] - z) ** 2; if (d <= maxR * maxR) out.push([d, j]); } }
+    if (out.length >= cnt && r >= 1) { out.sort((p, q) => p[0] - q[0]); if (Math.sqrt(out[cnt - 1][0]) <= r * GRID) break; } }
+  out.sort((p, q) => p[0] - q[0]); return out.slice(0, cnt); }
+
+/* ---------------------------------------------------------------- weights of a node (global bone ids)
+   get(node) -> {ids: [...], ws: [...]} (its first member's); put(node, map) writes it to every member, adding a bone
+   to a mesh's skeleton when that mesh never had it (inverse bind from the bone's rest, as rfApply does on load). */
+function getW(node) { const M = W.meshes[W.repM[node]], i = W.rep[node], ids = [], ws = [];
+  for (let k = 0; k < 4; k++) { const w = M.sw[i * 4 + k]; if (w > 1e-7) { const g = M.bones[M.si[i * 4 + k]], j = ids.indexOf(g); if (j >= 0) ws[j] += w; else { ids.push(g); ws.push(w); } } }
+  return {ids, ws}; }
+function localOf(M, g) { let j = M.bones.indexOf(g); if (j >= 0) return j; j = M.bones.length; M.bones.push(g);
+  M.inv.push(W.restW[g].clone().invert().multiply(M.c0)); const mk = new Float32Array(M.bones.length * 16); if (M.mk) mk.set(M.mk); M.mk = mk;
+  const T = new THREE.Matrix4().multiplyMatrices(W.bones[g].matrixWorld, M.inv[j]).premultiply(M.src.bindMatrixInverse).premultiply(M.src.matrixWorld).multiply(M.src.bindMatrix); T.toArray(M.mk, j * 16); return j; }
+function putW(node, m, touched) { for (let q = W.wStart[node]; q < W.wStart[node + 1]; q++) { const g = W.wMem[q], mi = meshOf(g), M = W.meshes[mi], i = g - M.off;
+    for (let k = 0; k < 4; k++) { if (k < m.ids.length) { M.si[i * 4 + k] = localOf(M, m.ids[k]); M.sw[i * 4 + k] = m.ws[k]; } else { M.si[i * 4 + k] = M.si[i * 4]; M.sw[i * 4 + k] = 0; } }
+    if (touched) { let l = touched.get(mi); if (!l) touched.set(mi, l = []); l.push(i); } } }
+const locked = g => W.lock.has(g);
+/* tidy a weight map: drop specks, at most 4 influences (smallest unlocked go first, their share to the rest unlocked),
+   sum exactly 1 (the unlocked share scaled; locked kept) */
+function tidy(m, keepG) { let ids = [], ws = []; m.ids.forEach((g, k) => { if (m.ws[k] > 1e-6) { ids.push(g); ws.push(m.ws[k]); } });
+  while (ids.length > 4) { let c = -1; for (let k = 0; k < ids.length; k++) if (!locked(ids[k]) && ids[k] !== keepG && (c < 0 || ws[k] < ws[c])) c = k; if (c < 0) for (let k = 0; k < ids.length; k++) if (ids[k] !== keepG && (c < 0 || ws[k] < ws[c])) c = k; ids.splice(c, 1); ws.splice(c, 1); }
+  let L = 0, U = 0; ids.forEach((g, k) => { if (locked(g)) L += ws[k]; else U += ws[k]; });
+  if (U > 1e-9) { const f = Math.max(0, 1 - L) / U; ids.forEach((g, k) => { if (!locked(g)) ws[k] *= f; }); }
+  else if (L > 1e-9) { ws = ws.map(w => w / L); }
+  if (!ids.length && m.ids.length) { ids = [m.ids[0]]; ws = [1]; }
+  const o = ids.map((g, k) => [g, ws[k]]).sort((a, b) => b[1] - a[1]); return {ids: o.map(x => x[0]), ws: o.map(x => x[1])}; }
+/* set bone b's weight to x, the other unlocked bones of that point take up the rest in their own proportion (Maya's
+   interactive normalisation). Nothing else to give to when lowering it: the bone it hangs from takes the rest. */
+function setBone(m, b, x) { if (locked(b)) return m; const ids = m.ids.slice(), ws = m.ws.slice(); let L = 0, U = 0, bi = ids.indexOf(b);
+  ids.forEach((g, k) => { if (g === b) return; if (locked(g)) L += ws[k]; else U += ws[k]; });
+  x = Math.max(0, Math.min(1 - L, x)); const r = 1 - L - x;
+  if (U > 1e-9) ids.forEach((g, k) => { if (g !== b && !locked(g)) ws[k] *= r / U; });
+  else if (r > 1e-6) { let f = W.parent[b]; while (f >= 0 && locked(f)) f = W.parent[f]; if (f < 0) { const c = W.bones.findIndex((_, i) => W.parent[i] === b && !locked(i)); f = c; }
+    if (f >= 0) { const j = ids.indexOf(f); if (j >= 0) ws[j] += r; else { ids.push(f); ws.push(r); } } else x = 1 - L; }
+  if (bi < 0) { ids.push(b); ws.push(x); } else ws[bi] = x;
+  return tidy({ids, ws}, b); }
+const wOfBone = (m, b) => { const j = m.ids.indexOf(b); return j >= 0 ? m.ws[j] : 0; };
+function boneCount(g) { return countAll()[g] || 0; }
+/* points per bone (weight over 0.001), one pass over every mesh */
+function countAll() { const c = new Array(W.bones.length).fill(0); W.meshes.forEach(M => { for (let i = 0; i < M.n; i++) { const seen = []; for (let k = 0; k < 4; k++) { if (!(M.sw[i * 4 + k] > .001)) continue; const g = M.bones[M.si[i * 4 + k]]; if (seen.indexOf(g) < 0) { seen.push(g); c[g]++; } } } }); return c; }
+
+/* ---------------------------------------------------------------- colours (the picked bone's weight / every bone) */
+const BCOL = []; function boneColour(g) { if (!BCOL[g]) { const c = new THREE.Color(); c.setHSL((g * .618034) % 1, .72, .55); BCOL[g] = c; } return BCOL[g]; }
+function recolourMesh(M, list) { const wv = M.geo.attributes.wv.array, wc = M.geo.attributes.wc.array, a = W.act, ja = M.bones.indexOf(a), all = W.mode === 1;
+  const one = i => { let w = 0, r = 0, gg = 0, bb = 0; for (let k = 0; k < 4; k++) { const x = M.sw[i * 4 + k]; if (!(x > 0)) continue; const j = M.si[i * 4 + k]; if (j === ja) w += x; if (all) { const c = boneColour(M.bones[j]); r += x * c.r; gg += x * c.g; bb += x * c.b; } }
+    wv[i] = w; if (all) { wc[i * 3] = r; wc[i * 3 + 1] = gg; wc[i * 3 + 2] = bb; } };
+  if (list) list.forEach(one); else for (let i = 0; i < M.n; i++) one(i);
+  M.geo.attributes.wv.needsUpdate = true; if (all) M.geo.attributes.wc.needsUpdate = true; }
+function recolourAll() { W.meshes.forEach(M => recolourMesh(M)); }
+function applyLook() { const m = W.mode; wMat.uniforms.mode.value = m; wMat.uniforms.bands.value = $('bands').checked ? 1 : 0; wMat.uniforms.zero.value = $('zero').checked ? 1 : 0;
+  W.meshes.forEach(M => { M.mesh.material = m === 2 ? M.model : wMat; M.wire.visible = $('wire').checked; });
+  $('legend').hidden = m !== 0; document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.mode === m));
+  bonesObj && (bonesObj.visible = $('bonesOn').checked); recolourAll(); fillInf(); }
+
+/* ---------------------------------------------------------------- bones overlay */
+let bonesObj = null, actObj = null, jointPts = null;
+function buildBones() { const n = W.bones.length; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 6), 3));
+  bonesObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x9fb0d8, transparent: true, opacity: .55, depthTest: false})); bonesObj.renderOrder = 10; overGroup.add(bonesObj);
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 6), 3));
+  actObj = new THREE.LineSegments(g2, new THREE.LineBasicMaterial({color: 0xffd27a, depthTest: false})); actObj.renderOrder = 11; overGroup.add(actObj);
+  const g3 = new THREE.BufferGeometry(); g3.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3), 3));
+  jointPts = new THREE.Points(g3, new THREE.PointsMaterial({color: 0xffd27a, size: 9, sizeAttenuation: false, depthTest: false})); jointPts.renderOrder = 12; overGroup.add(jointPts);
+  overGroup.add(brush); syncBones(); }
+function syncBones() { if (!bonesObj) return; const a = bonesObj.geometry.attributes.position.array, b = actObj.geometry.attributes.position.array, v = new THREE.Vector3(), u = new THREE.Vector3(); let i = 0, j = 0;
+  W.bones.forEach((bn, g) => { const p = W.parent[g]; if (p < 0 || !W.bones[p]) return; W.bones[p].getWorldPosition(u); bn.getWorldPosition(v); if (u.distanceTo(v) < 1e-5) return;
+    if (p === W.act) { u.toArray(b, j); v.toArray(b, j + 3); j += 6; } else { u.toArray(a, i); v.toArray(a, i + 3); i += 6; } });
+  a.fill(0, i); b.fill(0, j); bonesObj.geometry.attributes.position.needsUpdate = actObj.geometry.attributes.position.needsUpdate = true;
+  if (W.bones[W.act]) { W.bones[W.act].getWorldPosition(v); v.toArray(jointPts.geometry.attributes.position.array, 0); jointPts.geometry.attributes.position.needsUpdate = true; }
+  bonesObj.visible = actObj.visible = jointPts.visible = $('bonesOn').checked; }
+
+/* ---------------------------------------------------------------- the influence list */
+const GROUPS = [['Trunk + head', n => /^(Hips|Spine\d?|Neck\d?|Head|HeadTop_End|Jaw|LeftEye|RightEye|glute[LR])$/.test(n)], ['Left arm', n => /^Left(Shoulder|Arm|ForeArm|Hand|ForeArmTwist\d)$/.test(n)], ['Right arm', n => /^Right(Shoulder|Arm|ForeArm|Hand|ForeArmTwist\d)$/.test(n)],
+  ['Left hand', n => /^LeftHand\D+\d$/.test(n)], ['Right hand', n => /^RightHand\D+\d$/.test(n)], ['Left leg', n => /^Left(UpLeg|Leg|Foot|ToeBase|Toe_End)$/.test(n)], ['Right leg', n => /^Right(UpLeg|Leg|Foot|ToeBase|Toe_End)$/.test(n)], ['Other bones (the model\'s own / rig base)', n => true]];
+let counts = [];
+function fillInf() { const el = $('inf'), f = $('filt').value.trim().toLowerCase(), all = $('allB').checked; counts = countAll(); el.innerHTML = '';
+  const open = JSON.parse(localStorage.getItem('pbWeightOpen') || '{}');
+  const by = GROUPS.map(() => []); W.bones.forEach((b, g) => { const n = W.bname[g]; if (f && !n.toLowerCase().includes(f)) return; if (!all && !counts[g] && g !== W.act) return; by[GROUPS.findIndex(([, t]) => t(n))].push(g); });
+  by.forEach((L, k) => { if (!L.length) return; const d = document.createElement('details'); d.open = f || open[k] !== false || L.includes(W.act); d.ontoggle = () => { open[k] = d.open; localStorage.setItem('pbWeightOpen', JSON.stringify(open)); };
+    const s = document.createElement('summary'); s.textContent = GROUPS[k][0] + ' (' + L.length + ')'; d.appendChild(s);
+    L.forEach(g => { const r = document.createElement('div'); r.className = 'b' + (g === W.act ? ' sel' : '') + (counts[g] ? '' : ' dim'); r.title = W.bname[g] + ': ' + counts[g] + ' points weighted (over 0.001)' + (W.bones[g].userData.wsOk ? '' : ' · locked: two bones share this name, it cannot be saved by name');
+      const c = boneColour(g); r.innerHTML = '<span>' + (W.mode === 1 ? '<i class="dot" style="background:#' + c.getHexString() + '"></i>' : '') + W.bname[g] + '</span><span class="cnt">' + (counts[g] || '') + '</span>';
+      const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'lk'; lk.textContent = locked(g) ? 'locked' : 'lock'; lk.setAttribute('aria-pressed', locked(g)); lk.title = 'Lock (L): painting and normalising never change this bone\'s weights';
+      lk.onclick = e => { e.stopPropagation(); toggleLock(g); }; r.appendChild(lk); r.onclick = () => pickBone(g); d.appendChild(r); });
+    el.appendChild(d); });
+  const a = W.act; $('actNote').innerHTML = a >= 0 ? 'Painting <b>' + W.bname[a] + '</b>' + (locked(a) ? ' (<b>locked</b>: unlock it to paint)' : '') + ' · ' + (counts[a] || 0) + ' points' + ($('mirror').checked && W.twin[a] !== a ? ' · mirror: ' + W.bname[W.twin[a]] : '') : 'Pick a bone.'; }
+function toggleLock(g) { if (W.lock.has(g)) W.lock.delete(g); else W.lock.add(g); fillInf(); }
+function pickBone(g) { if (g < 0 || g === W.act) { fillInf(); return; } W.act = g; recolourAll(); syncBones(); fillInf(); drawHud(); }
+$('filt').oninput = fillInf; $('allB').onchange = fillInf;
+$('lockOthers').onclick = () => { W.bones.forEach((_, g) => { if (g !== W.act) W.lock.add(g); }); W.lock.delete(W.act); fillInf(); };
+$('unlockAll').onclick = () => { W.lock = new Set(); W.bones.forEach((b, i) => { if (!b.userData.wsOk) W.lock.add(i); }); fillInf(); };
+
+/* ---------------------------------------------------------------- brush settings */
+function setOp(op) { W.op = op; document.querySelectorAll('#opSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.op === op)); localStorage.setItem('pbWeightOp', op);
+  $('val').disabled = $('valN').disabled = op === 'smooth'; drawHud(); }
+document.querySelectorAll('#opSeg button').forEach(b => { b.onclick = () => setOp(b.dataset.op); });
+function setNum(k, v, save) { const lim = {val: [0, 1], str: [.01, 1], rad: [.1, 100]}[k]; v = Math.max(lim[0], Math.min(lim[1], +v || 0)); W[k] = v;
+  $(k).value = v; $(k + 'N').value = k === 'rad' ? (+v).toFixed(1) : (+v).toFixed(3).replace(/0+$/, '').replace(/\.$/, '.0'); if (save !== false) localStorage.setItem('pbWeight_' + k, v);
+  if (k === 'val') fillSwatches(); drawHud(); syncBrush(); }
+['val', 'str', 'rad'].forEach(k => { $(k).oninput = () => setNum(k, $(k).value); $(k + 'N').onchange = () => setNum(k, $(k + 'N').value); });
+const SW = [0, .1, .25, .5, .75, .9, 1];
+function fillSwatches() { const el = $('sw'); el.innerHTML = ''; SW.forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v; b.style.background = rampColour(v);
+    b.className = Math.abs(W.val - v) < 1e-6 ? 'on' : ''; b.title = 'Paint weight ' + v; b.onclick = () => { setNum('val', v); if (W.op === 'smooth' || W.op === 'scale') setOp('replace'); }; el.appendChild(b); }); }
+$('reach').onchange = () => { $('frontL').hidden = $('reach').value !== 'volume'; localStorage.setItem('pbWeightReach', $('reach').value); };
+$('fall').onchange = () => localStorage.setItem('pbWeightFall', $('fall').value);
+$('mirror').onchange = () => { fillInf(); drawHud(); };
+document.querySelectorAll('#modeSeg button').forEach(b => { b.onclick = () => { W.mode = +b.dataset.mode; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }; });
+['bands', 'zero', 'wire', 'bonesOn'].forEach(k => { $(k).onchange = () => { localStorage.setItem('pbWeight_' + k, $(k).checked ? 1 : 0); applyLook(); }; });
+$('ramp').onchange = drawRamp;
+function falloff(t) { if (t >= 1) return 0; const k = $('fall').value; return k === 'constant' ? 1 : k === 'linear' ? 1 - t : k === 'sharp' ? (1 - t) * (1 - t) : k === 'sphere' ? Math.sqrt(1 - t * t) : 1 - t * t * (3 - 2 * t); }
+
+/* ---------------------------------------------------------------- picking + the brush ring */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function hitAt(ev) { const r = cvs.getBoundingClientRect(); mouse.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
+  const h = ray.intersectObjects(W.meshes.map(M => M.mesh), false)[0]; if (!h || !h.face) return null;
+  const M = W.meshes[h.object.userData.mi], P = M.geo.attributes.position.array, f = h.face; let best = f.a, bd = Infinity;
+  for (const v of [f.a, f.b, f.c]) { const d = (P[v * 3] - h.point.x) ** 2 + (P[v * 3 + 1] - h.point.y) ** 2 + (P[v * 3 + 2] - h.point.z) ** 2; if (d < bd) { bd = d; best = v; } }
+  const nrm = new THREE.Vector3(); for (const v of [f.a, f.b, f.c]) nrm.add(new THREE.Vector3().fromArray(M.geo.attributes.normal.array, v * 3)); nrm.normalize();
+  return {mi: h.object.userData.mi, face: [f.a, f.b, f.c].map(v => W.wOf[M.off + v]), node: W.wOf[M.off + best], p: h.point.clone(), n: nrm}; }
+const brush = new THREE.Group(); { const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0)); }
+  const g = new THREE.BufferGeometry().setFromPoints(pts); const ring = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .9}));
+  const inner = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .35})); inner.scale.setScalar(.5); ring.renderOrder = inner.renderOrder = 30; brush.add(ring, inner); brush.visible = false; }
+function syncBrush() { if (!W.hover) { brush.visible = false; return; } brush.visible = true; brush.position.copy(W.hover.p).addScaledVector(W.hover.n, .0008);
+  brush.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), W.hover.n); brush.scale.setScalar(W.rad / 100); }
+/* node positions as shown now (posed or rest) */
+const npos = (node, out) => { const M = W.meshes[W.repM[node]], P = M.geo.attributes.position.array, v = W.rep[node]; return out.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); };
+/* the brush footprint: node -> falloff 0..1. Along the skin = walking distance over the mesh from the hit point
+   (Dijkstra over the welded edges); sphere = straight distance, optionally only the points facing the camera */
+function footprint(hit) { const R = W.rad / 100, out = new Map(), v = new THREE.Vector3(), u = new THREE.Vector3();
+  if ($('reach').value === 'volume') { const front = $('front').checked; for (let k = 0; k < W.nodes; k++) { npos(k, v); const d = v.distanceTo(hit.p); if (d > R) continue;
+      if (front) { const M = W.meshes[W.repM[k]], N = M.geo.attributes.normal.array, i = W.rep[k]; u.set(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); if (u.dot(v.clone().sub(cam.position)) > 0 && u.dot(hit.n) < .2) continue; }
+      out.set(k, falloff(d / R)); } return out; }
+  const dist = new Map(), heap = []; const push = (k, d) => { heap.push([d, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  hit.face.forEach(k => { const d = npos(k, v).distanceTo(hit.p); if (!dist.has(k) || d < dist.get(k)) { dist.set(k, d); push(k, d); } });
+  while (heap.length) { const [d, k] = pop(); if (d > dist.get(k) || d > R) continue; out.set(k, falloff(d / R)); npos(k, u);
+    for (let q = W.nbS[k]; q < W.nbS[k + 1]; q++) { const j = W.nbL[q], dj = d + npos(j, v).distanceTo(u); if (dj <= R && (!dist.has(j) || dj < dist.get(j))) { dist.set(j, dj); push(j, dj); } } }
+  return out; }
+
+/* ---------------------------------------------------------------- painting
+   A stroke = pointer down .. up. Each node it touches remembers its weights from before the stroke and the strongest
+   brush (falloff x strength) that reached it per bone; its weights are worked out again from that "before" every dab,
+   so a stroke never goes past Strength however often it passes over a spot (unless Build up is on) and Mirror X
+   paints the twin bone on the mirrored spot from the same "before". Smooth works on the current weights each dab. */
+function opValue(x0, f) { const v = W.val; switch (W.op) { case 'replace': return x0 + (v - x0) * f; case 'add': return x0 + v * f; case 'sub': return x0 - v * f; case 'scale': return x0 * (1 - (1 - v) * f); } return x0; }
+function strokeStart() { W.stroke = {pre: new Map(), amt: new Map(), touched: new Map(), last: null, nodes: new Set()}; }
+function remember(node) { const S = W.stroke; if (!S.pre.has(node)) S.pre.set(node, getW(node)); S.nodes.add(node); }
+function dab(hit) { const S = W.stroke, fp = footprint(hit), b = W.act, str = W.str, acc = $('accum').checked, mir = $('mirror').checked, touched = new Map();
+  if (b < 0) return; if (locked(b) && W.op !== 'smooth') { status(W.bname[b] + ' is locked: unlock it to paint.', true); return; }
+  const jobs = []; fp.forEach((f, k) => jobs.push([k, b, f]));
+  if (mir && W.mir[hit.node] >= 0) { const m = W.mir[hit.node], v = new THREE.Vector3(); npos(m, v); const mh = {node: m, face: [m], p: v, n: hit.n.clone().setX(-hit.n.x)};   // the same dab at the twin spot, on the twin bone
+    footprint(mh).forEach((f, k) => jobs.push([k, W.twin[b], f])); }
+  if (W.op === 'smooth') { const cur = new Map(); jobs.forEach(([k]) => { remember(k); if (!cur.has(k)) cur.set(k, getW(k)); });
+    const res = new Map(); jobs.forEach(([k, , f]) => { const a = f * str; if (!(a > 0)) return; res.set(k, smoothOne(k, a, cur)); });
+    res.forEach((m, k) => putW(k, m, touched)); }
+  else { const changed = new Set();
+    jobs.forEach(([k, g, f]) => { remember(k); const a = f * str; if (!(a > 0)) return; let am = S.amt.get(k); if (!am) S.amt.set(k, am = new Map());
+      const old = am.get(g) || 0, nw = acc ? Math.min(1, old + a * (1 - old)) : Math.max(old, a); if (nw !== old) { am.set(g, nw); changed.add(k); } });
+    changed.forEach(k => { let m = S.pre.get(k); const am = S.amt.get(k); am.forEach((a, g) => { if (locked(g)) return; m = setBone(m, g, opValue(wOfBone(m, g), a)); }); putW(k, m, touched); }); }
+  touched.forEach((l, mi) => { let L = S.touched.get(mi); if (!L) S.touched.set(mi, L = new Set()); l.forEach(i => L.add(i)); recolourMesh(W.meshes[mi], l); });
+  skinSome(touched); W.lastMesh = hit.mi; }
+/* smooth one node by amount a: its weight map moves toward the average of its neighbours' (all bones), locked bones kept */
+function smoothOne(k, a, cur) { const m0 = cur.get(k) || getW(k), acc = new Map(); let n = 0;
+  for (let q = W.nbS[k]; q < W.nbS[k + 1]; q++) { const j = W.nbL[q], m = cur.get(j) || getW(j); m.ids.forEach((g, i) => acc.set(g, (acc.get(g) || 0) + m.ws[i])); n++; }
+  if (!n) return m0; const ids = [], ws = [], all = new Set(m0.ids.concat([...acc.keys()]));
+  all.forEach(g => { const own = wOfBone(m0, g); ids.push(g); ws.push(locked(g) ? own : own + ((acc.get(g) || 0) / n - own) * a); });
+  return tidy({ids, ws}); }
+function strokeEnd() { const S = W.stroke; W.stroke = null; if (!S || !S.nodes.size) return; const rec = []; S.nodes.forEach(k => { const a = S.pre.get(k), b = getW(k); if (!sameW(a, b)) rec.push([k, a, b]); });
+  if (!rec.length) return; pushHist(rec, W.op + ' ' + W.bname[W.act]); fillInf(); }
+/* history: each step = [[node, before, after], ...] */
+function pushHist(rec, label) { W.hist.length = W.at; W.hist.push({rec, label}); W.at = W.hist.length; if (W.hist.length > 200) { W.hist.shift(); W.at--; W.savedAt--; } W.fut = []; drawHud(); drawFile(); }
+function replay(step, which) { const touched = new Map(); step.rec.forEach(r => putW(r[0], r[which], touched)); touched.forEach((l, mi) => recolourMesh(W.meshes[mi], l)); skinSome(touched); fillInf(); drawHud(); drawFile(); }
+function undo() { if (!W.at) return; const s = W.hist[--W.at]; replay(s, 1); status('Undid: ' + s.label + '.'); }
+function redo() { if (W.at >= W.hist.length) return; const s = W.hist[W.at++]; replay(s, 2); status('Redid: ' + s.label + '.'); }
+$('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
+const dirty = () => W.at !== W.savedAt;
+/* a whole-body tool: f(node) -> new weight map or null; one undo step */
+/* two weight maps the same (to 1e-6)? */
+function sameW(a, b) { if (a.ids.length !== b.ids.length) return false; for (let i = 0; i < a.ids.length; i++) { const j = b.ids.indexOf(a.ids[i]); if (j < 0 || Math.abs(a.ws[i] - b.ws[j]) > 1e-6) return false; } return true; }
+function bulk(label, nodes, f) { const rec = [], touched = new Map(); nodes.forEach(k => { const a = getW(k), b = f(k, a); if (!b) return; const t = tidy(b); if (sameW(a, t)) return; rec.push([k, a, t]); putW(k, t, touched); });
+  touched.forEach((l, mi) => recolourMesh(W.meshes[mi], l)); skinSome(touched); if (rec.length) pushHist(rec, label); fillInf(); status(label + ': ' + rec.length + ' spots changed.' + (rec.length ? ' Undo (Ctrl+Z) takes it back.' : '')); return rec.length; }
+const allNodes = () => { const a = new Array(W.nodes); for (let i = 0; i < W.nodes; i++) a[i] = i; return a; };
+function boneNodes(g, ring) { const s = new Set(); for (let k = 0; k < W.nodes; k++) if (wOfBone(getW(k), g) > 0) s.add(k); for (let r = 0; r < (ring || 0); r++) { [...s].forEach(k => { for (let q = W.nbS[k]; q < W.nbS[k + 1]; q++) s.add(W.nbL[q]); }); } return [...s]; }
+$('floodBtn').onclick = () => { const b = W.act; if (b < 0) return; if (locked(b) && W.op !== 'smooth') { status(W.bname[b] + ' is locked.', true); return; }
+  const to = $('floodTo').value, nodes = to === 'bone' ? boneNodes(b, W.op === 'smooth' ? 1 : 0) : to === 'mesh' ? (W.lastMesh >= 0 ? allNodes().filter(k => W.repM[k] === W.lastMesh) : []) : allNodes();
+  if (to === 'mesh' && W.lastMesh < 0) { status('Paint a stroke on the mesh first (Flood uses the mesh under the last stroke).', true); return; }
+  if (W.op === 'smooth') { const cur = new Map(); nodes.forEach(k => cur.set(k, getW(k))); bulk('Flood smooth', nodes, k => smoothOne(k, W.str, cur)); }
+  else bulk('Flood ' + W.op + ' ' + W.bname[b], nodes, (k, m) => setBone(m, b, opValue(wOfBone(m, b), W.str))); };
+$('smoothBtn').onclick = () => { const b = W.act; if (b < 0) return; const nodes = boneNodes(b, 2), n = Math.max(1, Math.min(50, +$('smoothN').value || 1)), start = new Map(); nodes.forEach(k => start.set(k, getW(k)));
+  let cur = new Map(start); for (let p = 0; p < n; p++) { const nx = new Map(); nodes.forEach(k => nx.set(k, smoothOne(k, .5, cur))); cur = nx; }
+  bulk('Smooth ' + W.bname[b] + ' x' + n, nodes, k => cur.get(k)); };
+$('pruneBtn').onclick = () => { const t = Math.max(.0005, +$('pruneN').value || .02); bulk('Prune below ' + t, allNodes(), (k, m) => { if (!m.ws.some((w, i) => w < t && !locked(m.ids[i]))) return null; const ids = [], ws = []; m.ids.forEach((g, i) => { if (m.ws[i] >= t || locked(g)) { ids.push(g); ws.push(m.ws[i]); } }); return ids.length ? {ids, ws} : null; }); };
+function mirrorSide(fromLeft) { const s = W.leftSign * (fromLeft ? 1 : -1), eps = .0005;
+  const P = W.np0; bulk('Mirror ' + (fromLeft ? 'left → right' : 'right → left'), allNodes().filter(k => (P[k * 3] - W.mx) * s < -eps), k => {
+    const near = nearRest(2 * W.mx - P[k * 3], P[k * 3 + 1], P[k * 3 + 2], 3, .025).filter(([, j]) => (P[j * 3] - W.mx) * s >= -eps); if (!near.length) return null;
+    const acc = new Map(); let tw = 0; near.forEach(([d, j]) => { const w = 1 / (Math.sqrt(d) + 2e-4); tw += w; const m = getW(j); m.ids.forEach((g, i) => { const t = W.twin[g]; acc.set(t, (acc.get(t) || 0) + w * m.ws[i]); }); });
+    const ids = [...acc.keys()]; return {ids, ws: ids.map(g => acc.get(g) / tw)}; }); }
+$('mirLR').onclick = () => mirrorSide(true); $('mirRL').onclick = () => mirrorSide(false);
+/* copy skin weights onto a mesh from the body: every point takes the 4 nearest body points' weights (inverse distance) */
+function fillXfer() { const sel = $('xferTo'); sel.innerHTML = ''; const body = bodyMesh(); W.meshes.forEach((M, i) => { if (i === body) return; const o = document.createElement('option'); o.value = i; o.textContent = M.name; sel.appendChild(o); });
+  $('xferBtn').disabled = !sel.options.length; }
+function bodyMesh() { let best = 0; W.meshes.forEach((M, i) => { if (M.n > W.meshes[best].n && !/hair|cloth|shirt|pant|shoe|boot/i.test(M.name)) best = i; }); return best; }
+$('xferBtn').onclick = () => { const t = +$('xferTo').value, b = bodyMesh(); if (isNaN(t)) return; const src = allNodes().filter(k => W.repM[k] === b), P = W.np0, cell = .03, H = new Map(), key = (x, y, z) => Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+  src.forEach(k => { const kk = key(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]); let a = H.get(kk); if (!a) H.set(kk, a = []); a.push(k); });
+  bulk('Copy body weights onto ' + W.meshes[t].name, allNodes().filter(k => W.repM[k] === t), k => { const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2]; let near = [];
+    for (let r = 1; r <= 4 && near.length < 4; r++) { near = []; const cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell);
+      for (let a = -r; a <= r; a++) for (let bb = -r; bb <= r; bb++) for (let c = -r; c <= r; c++) { const L = H.get((cx + a) + ',' + (cy + bb) + ',' + (cz + c)); if (L) L.forEach(j => near.push([(P[j * 3] - x) ** 2 + (P[j * 3 + 1] - y) ** 2 + (P[j * 3 + 2] - z) ** 2, j])); } }
+    if (!near.length) return null; near.sort((p, q) => p[0] - q[0]); near = near.slice(0, 4); const acc = new Map(); let tw = 0;
+    near.forEach(([d, j]) => { const w = 1 / (Math.sqrt(d) + 1e-4); tw += w; const m = getW(j); m.ids.forEach((g, i) => acc.set(g, (acc.get(g) || 0) + w * m.ws[i])); });
+    const ids = [...acc.keys()]; return {ids, ws: ids.map(g => acc.get(g) / tw)}; }); };
+/* the model's own weights (the .glb's, with the rig's joints but none of its stored skin) */
+$('ownBtn').onclick = async () => { if (!W.buf) return; status('Reading the model\'s own weights…');
+  const gl = await c3dParse(W.buf.slice(0)), keyOf = new Map(), list = rfMeshes(gl.scene); list.forEach((m, mi) => keyOf.set(m.geometry, list.filter(o => o.name === m.name).length > 1 || !m.name ? '#' + mi : m.name));
+  const rig = W.rig0 ? Object.assign({}, W.rig0) : null; if (rig) { delete rig.skin; rfApply(gl.scene, rig); }
+  const L = []; gl.scene.traverse(o => { if (o.isSkinnedMesh && o.geometry.attributes.skinIndex) L.push(o); });
+  const pairs = L.map(o => [o, W.meshes.find(M => M.key === keyOf.get(o.geometry) && M.n === o.geometry.attributes.position.count)]).filter(x => x[1]);
+  if (!pairs.length) { status('The model\'s own weights do not line up with this body (its meshes differ).', true); return; }
+  const own = new Map(); pairs.forEach(([o, M]) => { const I = o.geometry.attributes.skinIndex, A = o.geometry.attributes.skinWeight, gids = o.skeleton.bones.map(b => W.bones.findIndex(x => x.name === b.name));
+    for (let v = 0; v < M.n; v++) { const node = W.wOf[M.off + v]; if (own.has(node)) continue; const ids = [], ws = []; for (let k = 0; k < 4; k++) { const w = rfComp(A, v, k), g = gids[rfComp(I, v, k)]; if (w > 1e-7 && g >= 0) { const j = ids.indexOf(g); if (j >= 0) ws[j] += w; else { ids.push(g); ws.push(w); } } } if (ids.length) own.set(node, {ids, ws}); } });
+  bulk('Model\'s own weights', allNodes(), k => own.get(k) || null); };
+$('revertBtn').onclick = async () => { if (dirty() && await PBSync.ask('Throw away the unsaved painting and go back to the saved weights?', ['Revert', 'Cancel']) !== 0) return; await reopenKeep(false); status('Back to the saved weights.'); };
+
+/* ---------------------------------------------------------------- mouse */
+let painting = false, lastP = null;
+$('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.altKey || !W.meshes.length) return; const h = hitAt(ev); if (!h) return;   // off the body: the camera orbits
+  ev.stopPropagation(); ev.preventDefault();
+  if (ev.ctrlKey || ev.metaKey) { const m = getW(h.node); if (m.ids.length) { pickBone(m.ids[0]); status('Picked ' + W.bname[m.ids[0]] + ' (the strongest bone there, ' + m.ws[0].toFixed(3) + ').'); } return; }
+  if (ev.shiftKey) { const w = wOfBone(getW(h.node), W.act); setNum('val', Math.round(w * 1000) / 1000); status('Value = ' + w.toFixed(3) + ' (' + W.bname[W.act] + ' there).'); return; }
+  painting = true; cvs.setPointerCapture(ev.pointerId); strokeStart(); dab(h); lastP = h.p.clone(); }, true);
+let moveEv = null;   // one hit test per frame (a big body has ~240k triangles)
+cvs.addEventListener('pointermove', ev => { moveEv = {clientX: ev.clientX, clientY: ev.clientY}; });
+function moveTick() { const ev = moveEv; moveEv = null; if (!ev || !W.meshes.length) return; const h = hitAt(ev); W.hover = h; syncBrush(); drawHud();
+  if (painting && h) { const step = Math.max(.0015, W.rad / 100 * .2); if (!lastP || h.p.distanceTo(lastP) >= step || W.op === 'smooth') { dab(h); lastP = h.p.clone(); } } }
+const endPaint = () => { if (!painting) return; moveTick(); painting = false; strokeEnd(); };
+cvs.addEventListener('pointerup', endPaint); cvs.addEventListener('pointercancel', endPaint); cvs.addEventListener('pointerleave', () => { W.hover = null; syncBrush(); drawHud(); });
+
+/* ---------------------------------------------------------------- pose test: a bend of the picked bone, or any clip
+   (the same sources as Rig Studio 3D: game clips, weapon moves, move packs, Paragon heroes; fitted with rtClips) */
+const clock = new THREE.Clock(), SRC = {list: [], cache: {}}, GAME_SRC = 'ual_swordsman/ual_swordsman.glb'; let playing = false;
+function srcLabel(rel) { const u = /\/packs\/([^\/]+)\.glb$/i.exec(rel), m = /\/paragon\/([^\/]+)\.glb$/i.exec(rel);
+  return rel === GAME_SRC ? 'Game clips' : u ? u[1].replace(/_/g, ' ') : m ? m[1].replace(/_/g, ' ') : /_drafts/i.test(rel) ? 'Weapon moves (with drafts)' : 'Weapon moves'; }
+function srcGroup(rel) { return /\/packs\//i.test(rel) ? 'Move packs' : /\/paragon\//i.test(rel) ? 'Paragon heroes' : 'Game'; }
+async function listDir(path) { const out = [];
+  if (W.dir) { try { let h = W.dir; for (const p of path.split('/')) h = await h.getDirectoryHandle(p); for await (const [n, e] of h.entries()) if (e.kind === 'file' && /\.glb$/i.test(n)) out.push(n); } catch (e) {} return out; }
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path + '/'); if (!r.ok) continue; const t = await r.text(); for (const m of t.matchAll(/href="([^"?#\/]+\.glb)"/gi)) out.push(decodeURIComponent(m[1])); if (out.length) break; } catch (e) {} }
+  return out; }
+async function scanSrc() { const top = await listDir('ual_swordsman'), L = [GAME_SRC];
+  L.push(top.some(n => /^ual_moves_drafts\.glb$/i.test(n)) ? 'ual_swordsman/ual_moves_drafts.glb' : 'ual_swordsman/ual_moves.glb');
+  for (const d of ['packs', 'paragon']) (await listDir('ual_swordsman/' + d)).sort().forEach(n => L.push('ual_swordsman/' + d + '/' + n));
+  SRC.list = L; const sel = $('srcSel'), keep = sel.value || localStorage.getItem('pbWeightSrc') || GAME_SRC; sel.innerHTML = ''; let g = null, gn = '';
+  L.forEach(rel => { if (srcGroup(rel) !== gn) { gn = srcGroup(rel); g = document.createElement('optgroup'); g.label = gn; sel.appendChild(g); } const o = document.createElement('option'); o.value = rel; o.textContent = srcLabel(rel); g.appendChild(o); });
+  sel.value = L.includes(keep) ? keep : GAME_SRC; }
+async function loadSrc(rel) { if (SRC.cache[rel]) return SRC.cache[rel]; const b = await load(rel); if (!b) return null; const gl = await c3dParse(b);
+  if (typeof ktExpandAll === 'function') ktExpandAll(gl); const v = {scene: gl.scene, list: gl.animations, meta: (gl.scene.userData || {}).pb_moves || {}};
+  for (const k in SRC.cache) if (k !== GAME_SRC) delete SRC.cache[k]; SRC.cache[rel] = v; return v; }
+async function fillClips() { if (!SRC.list.length) await scanSrc(); const rel = $('srcSel').value || GAME_SRC, src = await loadSrc(rel), sel = $('clipSel'); sel.innerHTML = '<option value="">(no clip)</option>';
+  if (!src) return; const groups = {}; src.list.forEach(c => { const m = src.meta[c.name] || {}, cat = m.cat || ''; (groups[cat] = groups[cat] || []).push({v: c.name, t: m.name || c.name}); });
+  Object.keys(groups).sort().forEach(cat => { const box = cat ? document.createElement('optgroup') : sel; if (cat) { box.label = cat; sel.appendChild(box); }
+    groups[cat].sort((x, y) => x.t.localeCompare(y.t)).forEach(it => { const o = document.createElement('option'); o.value = it.v; o.textContent = it.t; box.appendChild(o); }); }); }
+async function pickClip(name) { if (mixer) mixer.stopAllAction(); mixer = null; clipAct = null; W.bendUndo = null; resetRest(); const rel = $('srcSel').value || GAME_SRC; if (!name || !W.root) { poseDirty(); return; }
+  const src = await loadSrc(rel); if (!src) { status('Clips need characters/' + rel + ' (connect the characters folder, or run Update V3).', true); return; }
+  if ($('clipSel').value !== name) { if (![...$('clipSel').options].some(o => o.value === name)) await fillClips(); $('clipSel').value = name; }
+  let c = null; try { resetRest(); c = rtClips(src.list.filter(k => k.name === name), src.scene, W.root)[name]; } catch (e) { status('Could not fit ' + name + ' to this body: ' + e.message, true); return; }
+  if (!c) return; mixer = new THREE.AnimationMixer(W.root); clipAct = mixer.clipAction(c); clipAct.play(); clipAct.paused = false; mixer.setTime(+$('scrub').value * c.duration);
+  localStorage.setItem('pbWeightClip', name); poseDirty(); status('Pose: ' + name + ' (' + c.duration.toFixed(2) + ' s). Play (Space) or drag the time bar; paint any time.'); }
+$('srcSel').onchange = async () => { localStorage.setItem('pbWeightSrc', $('srcSel').value); await fillClips(); pickClip(''); };
+$('clipSel').onchange = () => pickClip($('clipSel').value);
+$('playBtn').onclick = () => { if (!clipAct) { status('Pick a clip to play.'); return; } playing = !playing; $('playBtn').textContent = playing ? 'Pause' : 'Play'; $('playBtn').setAttribute('aria-pressed', playing); };
+$('scrub').oninput = () => { if (clipAct) { mixer.setTime(+$('scrub').value * clipAct.getClip().duration); poseDirty(); } };
+$('bend').oninput = () => { $('bendV').textContent = $('bend').value + '°'; poseDirty(); }; $('bendAx').onchange = poseDirty;
+$('restBtn').onclick = () => { $('bend').value = 0; $('bendV').textContent = '0°'; playing = false; $('playBtn').textContent = 'Play'; $('playBtn').setAttribute('aria-pressed', false); $('clipSel').value = ''; pickClip(''); };
+function resetRest() { W.bones.forEach((b, i) => { const r = W.rest[i]; if (!r) return; b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.copy(r.s); }); }
+function poseDirty() { W.poseKey = ''; }
+/* pose the skeleton: rest, then the clip (at its time), then the bend of the picked bone; skin again when it changed */
+function poseTick(dt) { if (!W.root) return; if (clipAct && playing) { mixer.update(dt); const d = clipAct.getClip().duration; $('scrub').value = d ? (mixer.time % d) / d : 0; }
+  const bend = +$('bend').value, key = (clipAct ? clipAct.getClip().name + '@' + (playing ? Math.random() : $('scrub').value) : '-') + '|' + bend + $('bendAx').value + '|' + W.act;
+  if (key === W.poseKey) return; W.poseKey = key;
+  // three's mixer only writes a bone when its value changed since its last write: so bones are never reset under a
+  // running clip, the bend is taken off again (bendUndo) before the clip is sampled
+  if (W.bendUndo) { W.bendUndo.b.quaternion.copy(W.bendUndo.q); W.bendUndo = null; }
+  if (clipAct) mixer.setTime(mixer.time); else resetRest();
+  const b = W.bones[W.act]; if (b && bend) { const ax = {x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1)}[$('bendAx').value]; W.bendUndo = {b, q: b.quaternion.clone()}; b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, bend * Math.PI / 180)); }
+  W.posed = !!(clipAct || bend); W.root.updateMatrixWorld(true); skinAll(true); syncBones(); }
+
+/* ---------------------------------------------------------------- save: skin{} + weights 'painted' into <Base>.rig.json
+   The file on disk is read again first and only its weights change (joints, rot, jiggle, face, template stay as Rig
+   Studio 3D saved them). Every skinned mesh is written (bones by name, 16-bit weights), so the game, Character Studio,
+   Rig Forge and Rig Studio all play exactly these weights. A body with no rig file yet gets one that keeps every joint
+   where the model has it. */
+function skinEntries() { const out = {}; W.meshes.forEach(M => { const names = M.bones.map(g => W.bname[g]), si = new Uint16Array(M.n * 4), sw = new Float32Array(M.n * 4);
+    // only the bones in use, in a tidy order
+    const used = new Map(), L = []; for (let i = 0; i < M.n * 4; i++) { if (!(M.sw[i] > 0)) continue; const j = M.si[i]; if (!used.has(j)) { used.set(j, L.length); L.push(names[j]); } }
+    if (!L.length) { L.push(names[0]); used.set(0, 0); }
+    for (let i = 0; i < M.n * 4; i++) { const j = used.get(M.si[i]); si[i] = M.sw[i] > 0 && j !== undefined ? j : 0; sw[i] = M.sw[i] > 0 ? M.sw[i] : 0; }
+    out[M.key] = rfPackSkin16({bones: L, si, sw}, M.n); }); return out; }
+async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.rig : null;
+  const out = base && base.format === RF_FORMAT ? base : {format: RF_FORMAT, version: RF_VERSION, base: W.path, made: 'Weight Studio 3D', mirror_x: Math.round(W.mx * 1e5) / 1e5, joints: W.rawJoints};
+  out.weights = 'painted'; out.skin = Object.assign({}, out.skin || {}, skinEntries());
+  out.painted = {by: 'Weight Studio 3D', at: new Date().toISOString(), meshes: W.meshes.length, points: W.meshes.reduce((a, M) => a + M.n, 0)}; return out; }
+async function save() { if (!W.path || !W.meshes.length) return; const lockedBad = W.bones.filter((b, g) => !b.userData.wsOk && counts[g]).length;
+  const data = await rigToSave(), txt = JSON.stringify(data) + '\n', p = rigPath(W.path);
+  PBSync.hold(); try { if (W.dir) { await writeFile(p, txt); W.rig0 = data; W.rigTxt = txt; W.savedAt = W.at; status('Saved characters/' + p + ' (painted weights). Rig Studio, Character Studio, Rig Forge pick it up now; the game after run_v3.bat.' + (lockedBad ? ' ' + lockedBad + ' bone(s) share a name and were kept as they were.' : '')); }
+    else { download(p.split('/').pop(), txt); W.savedAt = W.at; status('Downloaded ' + p.split('/').pop() + ' (pick the characters folder to save in place).'); } }
+  catch (e) { status('Could not save: ' + e.message, true); } finally { await PBSync.release(); } drawFile(); drawHud(); }
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; a.click(); }
+$('saveBtn').onclick = save;
+$('dlBtn').onclick = async () => { if (W.path) download(rigPath(W.path).split('/').pop(), JSON.stringify(await rigToSave()) + '\n'); };
+function drawFile() { $('fileNote').innerHTML = W.path ? 'Body: <b>' + W.path + '</b><br>Rig file: <b>' + rigPath(W.path) + '</b> ' + (W.rig0 ? '(saved)' : '(none yet: Save makes one, joints as modelled)') +
+  '<br>Weights now: <b>' + weightsLabel() + '</b>' + (W.rig0 && W.rig0.painted ? ' (' + String(W.rig0.painted.at || '').slice(0, 16).replace('T', ' ') + ')' : '') +
+  '<br>Strokes since saved: ' + Math.abs(W.at - W.savedAt) + (dirty() ? ' · <b>unsaved</b>' : '') +
+  '<br><span style="opacity:.8">Joints are placed in Rig Studio 3D; painted weights stay as they are when joints move there (bones are kept by name).</span>' : ''; }
+
+/* ---------------------------------------------------------------- hud, keys, loop */
+function drawHud() { if (!W.path) { $('hud').innerHTML = ''; return; } const a = W.act, opn = {replace: 'Replace', add: 'Add', sub: 'Subtract', scale: 'Scale', smooth: 'Smooth'}[W.op];
+  let h = '<b>' + (W.bases.find(b => b.file === W.path) || {name: W.path}).name + '</b> · ' + (W.H * 100).toFixed(0) + ' cm' + (dirty() ? ' · <b>unsaved</b>' : '') + '<br>' +
+    'bone: <b>' + (a >= 0 ? W.bname[a] : '-') + '</b>' + (locked(a) ? ' (locked)' : '') + ($('mirror').checked && a >= 0 && W.twin[a] !== a ? ' + ' + W.bname[W.twin[a]] : '') + '<br>' +
+    opn + (W.op === 'smooth' ? '' : ' ' + W.val.toFixed(3)) + ' · strength ' + W.str.toFixed(2) + ' · ' + W.rad.toFixed(1) + ' cm · ' + $('fall').value + ' · ' + ($('reach').value === 'volume' ? 'sphere' : 'along the skin');
+  if (W.hover) { const m = getW(W.hover.node); h += '<br><br>under the brush:<br>' + m.ids.map((g, i) => (g === a ? '<b>' : '') + W.bname[g] + ' ' + m.ws[i].toFixed(3) + (g === a ? '</b>' : '')).join('<br>'); }
+  $('hud').innerHTML = h; }
+window.addEventListener('keydown', e => { const typing = /input|select|textarea/i.test(e.target.tagName) && !/range|checkbox|radio/.test(e.target.type), k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[1-4]$/.test(k)) view(['front', 'side', 'back', 'top'][+k - 1]);
+  else if (k === 'r') setOp('replace'); else if (k === 'a') setOp('add'); else if (k === 'x') setOp('sub'); else if (k === 'c') setOp('scale'); else if (k === 's') setOp('smooth');
+  else if (k === 'm') { $('mirror').checked = !$('mirror').checked; $('mirror').onchange(); }
+  else if (k === 'l' && W.act >= 0) toggleLock(W.act);
+  else if (k === 'b') { $('bands').checked = !$('bands').checked; $('bands').onchange(); }
+  else if (k === 'v') { W.mode = (W.mode + 1) % 3; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
+  else if (k === 'f') $('vFocus').click();
+  else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
+  else if (k === '[' || k === ']') { const up = k === ']'; if (e.shiftKey) setNum('str', W.str + (up ? .05 : -.05)); else setNum('rad', W.rad * (up ? 1.15 : 1 / 1.15)); }
+  else if (k === '{' || k === '}') setNum('str', W.str + (k === '}' ? .05 : -.05)); });
+$('vFocus').onclick = () => { const g = W.act; if (g < 0) return; const box = new THREE.Box3(), v = new THREE.Vector3(); let any = false;
+  for (let k = 0; k < W.nodes; k++) if (wOfBone(getW(k), g) > .05) { box.expandByPoint(npos(k, v)); any = true; } if (!any) W.bones[g].getWorldPosition(v), box.expandByPoint(v), box.expandByScalar(.05);
+  const c = box.getCenter(new THREE.Vector3()), r = Math.max(.08, box.getSize(new THREE.Vector3()).length()); const dir = cam.position.clone().sub(ctl.target).normalize(); ctl.target.copy(c); cam.position.copy(c).addScaledVector(dir, r * 2.6); ctl.update(); };
+window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt); ctl.update(); renderer.render(scene, cam); }
+const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+async function useDir(h) { W.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); await fillClips(); }
+$('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
+    .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
+  else status('This browser cannot open a folder: use Edge or Chrome.', true); };
+$('baseSel').onchange = async () => { if (dirty() && await PBSync.ask('Open another body? The unsaved painting here is lost.', ['Open it', 'Cancel']) !== 0) { $('baseSel').value = W.path; return; } openBase($('baseSel').value); };
+// settings kept between sessions
+(function restore() { const g = (k, d) => { const v = localStorage.getItem(k); return v == null ? d : v; };
+  $('ramp').value = g('pbWeightRamp', 'heat'); if (!$('ramp').value) $('ramp').value = 'heat'; drawRamp();
+  setNum('val', +g('pbWeight_val', 1), false); setNum('str', +g('pbWeight_str', 1), false); setNum('rad', +g('pbWeight_rad', 4), false); setOp(g('pbWeightOp', 'replace'));
+  $('fall').value = g('pbWeightFall', 'smooth'); $('reach').value = g('pbWeightReach', 'surface'); $('reach').onchange(); W.mode = +g('pbWeightMode', 0) || 0;
+  ['bands', 'zero', 'bonesOn'].forEach(k => { $(k).checked = g('pbWeight_' + k, '1') === '1'; }); $('wire').checked = g('pbWeight_wire', '0') === '1';
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.mode === W.mode)); wMat.uniforms.mode.value = W.mode; })();
+(async function start() { requestAnimationFrame(frame); const ac = PBEditIn.params().action; if (ac) W.clipPending = ac;
+  let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
+  if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); return; }
+  if (h) { const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h); }); }
+  await scanBases(); await openBase($('baseSel').value); await fillClips(); })();
+
+/* ---------------------------------------------------------------- live sync (js/livesync.js): the body's .glb and its
+   .rig.json (Rig Studio moving joints, another Weight Studio window, Rig Forge saving into the base) are watched; saved
+   elsewhere -> reloaded here keeping the camera, the picked bone, the locks and the pose. Unsaved painting is never
+   thrown away without asking. */
+async function reopenKeep(keepHist) { const p = cam.position.clone(), t = ctl.target.clone(), keep = {act: W.bname[W.act], lock: [...W.lock].map(g => W.bname[g])}; const clip = $('clipSel').value;
+  await openBase(W.path, keep); cam.position.copy(p); ctl.target.copy(t); ctl.update(); if (clip) await pickClip(clip); }
+PBSync.watch({dir: () => W.dir, files: () => W.path ? [W.path, rigPath(W.path)].concat(clipAct && $('srcSel').value ? [$('srcSel').value] : []) : [],
+  onChange: async ch => {
+    if (ch.includes(W.path) || ch.includes(rigPath(W.path))) {
+      const what = ch.filter(p => p === W.path || p === rigPath(W.path)).map(PBSync.name).join(' + ');
+      if (dirty() && await PBSync.ask(what + ' was saved in another studio. Reload it here? Your unsaved painting would be lost (Keep mine: your next Save writes your weights into it and keeps its joints; its old copy goes to _backups).', ['Reload', 'Keep mine']) !== 0) {
+        status('Kept your unsaved painting; ' + what + ' on disk is newer (Save keeps its joints and writes your weights).', true); return; }
+      await reopenKeep(); status('Reloaded ' + what + ': saved in another studio.'); return; }
+    const src = ch.find(p => SRC.cache[p]); if (src) { delete SRC.cache[src]; const c = $('clipSel').value; await fillClips(); if (c) await pickClip(c); status('Reloaded the pose clips from ' + PBSync.name(src) + '.'); } }});
+PBEditIn.mount({self: 'weightstudio', at: document.querySelector('.bar h1'), status,
+  context: () => ({base: W.path, file: W.path, action: $('clipSel').value || ''}),
+  dirty, save: async () => { await save(); return !dirty(); }});
+window.WS = W;   // for checks from the console
+</script>
+</body>
+</html>

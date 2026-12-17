@@ -9,7 +9,9 @@
      meshes' inverse binds are corrected so the body stays where it is at rest and only the pivots move;
    - rot (optional): {name: [x, y, z, w]} model-space turn of a joint's rest orientation (the Rotate rings);
    - weights: 'keep' (the model's own skin weights; safe for artist-weighted bodies) or 'auto' (rfAutoWeights, stored
-     in skin{} so a later change of the algorithm never changes a saved rig);
+     in skin{} so a later change of the algorithm never changes a saved rig), 'lucia' (From Lucia, stored the same way)
+     or 'painted' (Weight Studio 3D, v3/tools/weightstudio3d.html: painted by hand, stored 16-bit in skin{}.w16; Rig
+     Studio keeps them as they are when joints move: bones are stored by name, inverse binds come from the joints);
    - the template's missing bones are added (fingers, toes, head top, jaw, eyes ...), so every base carries the whole
      skeleton. An original rig's OWN bones (hair / skirt / twist / face bones, retarget.js rtUseMap) can be moved and
      turned too: joints / rot keyed by their own name (Rig Studio saves only the ones moved). Clips still play: retarget.js carries each named bone's world rotation, extra bones follow their parent.
@@ -268,18 +270,21 @@ function rfApply(scene, rig) {
   const fix = {}; want.forEach((W, o) => { const O = old.get(o); if (!O) return; const F = W.clone().invert().multiply(O);
     if (!F.equals(new THREE.Matrix4())) { fix[rtCanon(o.name)] = F; info.moved++; } });
   scene.userData.rfFix = fix; scene.userData.rfRig = rig;   // the whole rig (char3d.js reads its face section)
-  // 3. every mesh: keep weights (inverse binds corrected) or take the stored auto weights (new skeleton)
+  // 3. every mesh: keep weights (inverse binds corrected) or take the stored auto / painted weights (new skeleton).
+  //    A stored bone name is the bone's canonical name, else (two bones share one: Weight Studio 3D saves the bone's
+  //    own name then) its own name
+  const byName = n => { let f = null; scene.traverse(o => { if (!f && o.isBone && o.name === n) f = o; }); return f; };
   rfMeshes(scene).forEach((m, mi) => { const sk = rig.skin && (rig.skin[m.name] || rig.skin['#' + mi]);
     if (m.isSkinnedMesh) { const bones = m.skeleton.bones, inv = m.skeleton.boneInverses;
       const corr = bones.map((b, j) => { const O = old.get(b); return O ? O.clone().multiply(inv[j]) : null; });   // rest-to-bind offset of each bone (I when bound at rest)
       const C0 = corr.find(Boolean) || new THREE.Matrix4();
       if (sk && sk.n === m.geometry.attributes.position.count) {
-        const nb = sk.bones.map(n => B[n] || null); if (nb.some(b => !b)) return;
+        const nb = sk.bones.map(n => B[n] || byName(n)); if (nb.some(b => !b)) return;
         const ninv = nb.map(b => { const j = bones.indexOf(b); return want.get(b).clone().invert().multiply(j >= 0 && corr[j] ? corr[j] : C0); });
         rfSetSkin(m.geometry, sk); m.bind(new THREE.Skeleton(nb, ninv), m.bindMatrix); info.skinned++; }
       else { bones.forEach((b, j) => { if (corr[j]) inv[j].copy(want.get(b) || b.matrixWorld).invert().multiply(corr[j]); }); } }
     else if (sk && sk.n === m.geometry.attributes.position.count) {   // a plain mesh becomes skinned (a body that came without a rig)
-      const nb = sk.bones.map(n => B[n] || null); if (nb.some(b => !b)) return;
+      const nb = sk.bones.map(n => B[n] || byName(n)); if (nb.some(b => !b)) return;
       const sm = new THREE.SkinnedMesh(m.geometry, m.material); sm.name = m.name; sm.position.copy(m.position); sm.quaternion.copy(m.quaternion); sm.scale.copy(m.scale);
       m.parent.add(sm); m.parent.remove(m); sm.updateMatrixWorld(true);
       rfSetSkin(sm.geometry, sk); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
@@ -288,10 +293,15 @@ function rfApply(scene, rig) {
 /* a model-space rotation (stored [x, y, z, w]) as a world rotation (scene matrix S) */
 function rfModelQ(S, r) { const sq = new THREE.Quaternion(); S.decompose(new THREE.Vector3(), sq, new THREE.Vector3());
   return sq.clone().multiply(new THREE.Quaternion().fromArray(r)).multiply(sq.clone().invert()); }
-function rfSetSkin(g, sk) { const n = sk.n, j8 = rfUnB64(sk.j), w8 = rfUnB64(sk.w), J = new Uint16Array(j8.buffer, j8.byteOffset, n * 4), W = new Float32Array(n * 4);
-  for (let i = 0; i < n * 4; i++) W[i] = w8[i] / 255;
+function rfSetSkin(g, sk) { const D = rfSkinData(sk);
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(D.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(D.sw, 4)); }
+/* a stored skin entry -> {n, bones, si (Uint16, 4 per point), sw (Float32, normalised)}. Weights are bytes (w, /255:
+   auto / From Lucia) or, from Weight Studio 3D, 16-bit (w16, /65535: painted weights keep their precision) */
+function rfSkinData(sk) { const n = sk.n, j8 = rfUnB64(sk.j), J = Uint16Array.from(new Uint16Array(j8.buffer, j8.byteOffset, n * 4)), W = new Float32Array(n * 4);
+  if (sk.w16) { const b = rfUnB64(sk.w16), w = new Uint16Array(b.buffer, b.byteOffset, n * 4); for (let i = 0; i < n * 4; i++) W[i] = w[i] / 65535; }
+  else { const w8 = rfUnB64(sk.w); for (let i = 0; i < n * 4; i++) W[i] = w8[i] / 255; }
   for (let i = 0; i < n; i++) { let t = W[i * 4] + W[i * 4 + 1] + W[i * 4 + 2] + W[i * 4 + 3]; if (t <= 0) { W[i * 4] = 1; t = 1; } for (let k = 0; k < 4; k++) W[i * 4 + k] /= t; }
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(J), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); }
+  return {n, bones: (sk.bones || []).slice(), si: J, sw: W}; }
 
 /* ---- glute bones (Daniel 2026-12-17: "add glute bones to the Lucia model and the general female base rig, the skin
    weighting applied automatically in the same fashion as Freya"). Freya's own rig (Rigify) has DEF-glute.L / .R hanging
@@ -451,6 +461,10 @@ function rfAutoWeights(J, pos, index, opt) {
   for (let i = 0; i < n; i++) { const w = wid[i]; label[i] = lab[w]; for (let j = 0; j < 4; j++) { si[i * 4 + j] = wsi[w * 4 + j]; sw[i * 4 + j] = wsw[w * 4 + j]; } }
   return {bones: names, si, sw, label}; }
 /* auto weights -> the stored form (bytes, base64) */
+/* 16-bit form (Weight Studio 3D: painted weights): the rounding error is shared out so each point still sums to 1 */
+function rfPackSkin16(W, n) { const w16 = new Uint16Array(n * 4); for (let i = 0; i < n; i++) { const o = i * 4;
+    const q = [0, 1, 2, 3].map(k => Math.round(Math.max(0, W.sw[o + k]) * 65535)); const t = q.reduce((a, b) => a + b, 0); let big = 0; for (let k = 1; k < 4; k++) if (q[k] > q[big]) big = k; q[big] += 65535 - t; for (let k = 0; k < 4; k++) w16[o + k] = Math.max(0, Math.min(65535, q[k])); }
+  const j16 = Uint16Array.from(W.si); return {n, bones: W.bones, j: rfB64(new Uint8Array(j16.buffer)), w16: rfB64(new Uint8Array(w16.buffer))}; }
 function rfPackSkin(W, n) { const w8 = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { let rest = 255; const o = i * 4;
     const q = [0, 1, 2, 3].map(k => Math.round(W.sw[o + k] * 255)); const t = q.reduce((a, b) => a + b, 0); q[0] += rest - t; for (let k = 0; k < 4; k++) w8[o + k] = Math.max(0, q[k]); }
   const j16 = Uint16Array.from(W.si); return {n, bones: W.bones, j: rfB64(new Uint8Array(j16.buffer)), w: rfB64(w8)}; }
