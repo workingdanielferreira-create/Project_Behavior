@@ -966,6 +966,14 @@ function rfJigFolds(x, wB, s0 = .25) { const m = x.m, g = m.geometry, Na = g.att
 /* Add / place the jiggle bones and share the weights out. meshes = SkinnedMeshes whose CURRENT weights are the ones to
    start from (the caller restores them first on a re-bake); find(name) = the bone of a rig joint name. Returns the
    number of skin points that jiggle. Joints no longer in the list keep their (idle) bone with no weight. */
+/* one skin point, one jiggling part: parts = [{wB (own weights as they came), wC (covered weights, cut in place)}] on
+   the same mesh. A point goes to the part whose (covered) weight is highest there, so a part's coverage gauges win
+   the skin they are set to reach over another part's faint own weight (equal: the one with more own weight). Every other part's wC there = 0 (part.cut = true when that happened). Returns any cut */
+function rfJigOwn(n, parts) { let any = false;
+  for (let i = 0; i < n; i++) { let o = -1, best = 0;
+    for (let p = 0; p < parts.length; p++) { const P = parts[p], sc = P.wC[i] + 1e-3 * P.wB[i]; if (sc > best) { best = sc; o = p; } }
+    for (let p = 0; p < parts.length; p++) if (p !== o && parts[p].wC[i] > 0) { parts[p].wC[i] = 0; parts[p].cut = any = true; } }
+  return any; }
 function rfJiggleBake(meshes, list, find) {
   const bm = new THREE.Matrix4(), v = new THREE.Vector3(), seg = new THREE.Vector3(), q = new THREE.Vector3(); let moved = 0;
   const L = list.map(e => { const A = find(e.n); return A && A.isBone ? Object.assign({A}, e) : null; }).filter(Boolean);
@@ -976,10 +984,19 @@ function rfJiggleBake(meshes, list, find) {
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); v.toArray(pos, i * 3); }
     return {m, W, pos, n, M: m.bindMatrix}; });
   const C = L.some(e => e.col > 0) ? rfJigColBones(M, find) : [];
+  // first every part's own skin (the mesh with most of its weight) and its covered weights, from the weights as they
+  // came (before any part moves skin to its jiggle bone), so one part never sees another's jiggle bone as free skin
   L.forEach(e => { const A = e.A;
-    // A's segment (bind space), from the mesh with most of A's skin
     let best = null; M.forEach(x => { const j = x.m.skeleton.bones.indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++; if (!best || c > best.c) best = {x, j, c}; });
-    if (!best || !best.c) return;
+    if (!best || !best.c) return; e.best = best; const body = best.x, wB = new Float32Array(body.n);
+    for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === best.j && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
+    const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
+    e.wB = wB; e.wC = Float32Array.from(cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor) : wB); });
+  // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
+  // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
+  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (P.length > 1 && rfJigOwn(x.n, P)) P.forEach(e => { if (e.cut) e.own = true; }); });
+  L.forEach(e => { const A = e.A, best = e.best; if (!best) return;
+    // A's segment (bind space), from the mesh with most of A's skin
     const RA = bm.copy(best.x.m.skeleton.boneInverses[best.j]).invert().clone(), pa = new THREE.Vector3().setFromMatrixPosition(RA), sA = rfJigScale(RA);
     let tb = find(rfTail(e.n) || ''); if (!tb || tb.parent !== A) tb = A.children.filter(c => c.isBone && !/^(Swing_|Weapon)/.test(c.name)).sort((a, b) => b.position.lengthSq() - a.position.lengthSq())[0];
     const pt = tb ? tb.position.clone().applyMatrix4(RA) : pa.clone(); seg.subVectors(pt, pa); const l2 = seg.lengthSq();
@@ -990,14 +1007,12 @@ function rfJiggleBake(meshes, list, find) {
     ds.sort((a, b) => a - b); const dmax = Math.max(1e-4, ds.length ? ds[Math.floor(ds.length * .9)] : .05);
     const own = (x, i, w) => { const t = Math.min(1, dist(v.fromArray(x.pos, i * 3)) / dmax), f = t * t * (3 - 2 * t); return e.amt * w * (.25 + .75 * f); };
     // clothes / hair over the skin move as the skin right under them (else the skin pokes through when they part)
-    const body = best.x, jb0 = best.j, sB = new Float32Array(body.n), wB = new Float32Array(body.n);
-    for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === jb0 && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
+    const body = best.x, sB = new Float32Array(body.n), wC = e.wC;   // the joint's weights on the body, stretched / pulled in per direction, minus other parts' skin
     const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
-    const wC = cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor) : wB;   // the joint's weights on the body, stretched / pulled in per direction
     for (let i = 0; i < body.n; i++) if (wC[i] > 0) sB[i] = own(body, i, wC[i]);
     const near = rfJigNear(body.pos, body.n, .04);
     // a skin point's share: without coverage at most its weight on A (as before); with it, any skin the gauges cover
-    const lim = e.spread != null || e.crease > 0 || e.floor > 0;   // spread limit on: every share goes through the limited body weights (no spill past it)
+    const lim = e.spread != null || e.crease > 0 || e.floor > 0 || e.own;   // (or another part owns some of its skin: nothing reaches past the body weights there either)   // spread limit on: every share goes through the limited body weights (no spill past it)
     const share = (x, i, w) => { if (x === body) return cov || lim ? sB[i] : own(x, i, w); const nb = near(x.pos, i); return nb < 0 ? (w > 0 && !lim ? own(x, i, w) : 0) : cov ? sB[nb] : Math.min(w, sB[nb]); };
     // the bone: at the centroid of the share (A's frame)
     const c = new THREE.Vector3(); let cw = 0;
