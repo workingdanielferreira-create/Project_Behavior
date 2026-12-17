@@ -316,7 +316,7 @@ async function openBase(path) {
   // a saved rig, if any
   R.rig0 = null; try { const b = await load(rigPath(path)); if (b) R.rig0 = JSON.parse(new TextDecoder().decode(b)); } catch (e) { R.rig0 = null; }
   // its rig base: the saved one, else Female for a body that already has all of Lucia's bones (Lucia), else Male
-  R.tpl = R.rig0 && RF_TEMPLATES[R.rig0.template] ? R.rig0.template : Object.keys(RF_TEMPLATES.lucia_female.extra).every(n => R.X[n] !== undefined) ? 'lucia_female' : RF_TEMPLATE;
+  R.tpl = R.rig0 && RF_TEMPLATES[R.rig0.template] ? R.rig0.template : Object.keys(RF_TEMPLATES.lucia_female.extra).every(n => R.X[n] !== undefined || RF_GLUTE.side[n]) ? 'lucia_female' : RF_TEMPLATE;
   R.T = {}; tplAdd(J0);
   R.J = {}; for (const n in J0) R.J[n] = J0[n].clone();
   if (R.rig0 && R.rig0.joints) for (const n in R.rig0.joints) R.J[n] = new THREE.Vector3().fromArray(R.rig0.joints[n]);
@@ -676,24 +676,44 @@ function paintWeights() { if (R.fm && R.showW && R.sel && !R.test && (isFace(R.s
   R.meshes.forEach((pm, mi) => { const g = pm.geometry, n = g.attributes.position.count;
     if (!R.showW || !R.sel || R.test) { pm.material.vertexColors = false; pm.material.color.set(0xd9dcea); pm.material.opacity = R.xray ? .38 : 1; pm.material.transparent = R.xray; pm.material.depthWrite = !R.xray; pm.material.needsUpdate = true; return; }
     const col = new Float32Array(n * 3); let si, sw, idx = -1;
-    const NW = newWeights(); if (NW) { const W = NW[mi]; si = W.si; sw = W.sw; idx = W.bones.indexOf(R.sel); }
-    else { const src = pm.userData.src; if (src.isSkinnedMesh) { si = g.attributes.skinIndex; sw = g.attributes.skinWeight; idx = src.skeleton.bones.findIndex(b => rtCanon(b.name) === R.sel); } }
+    const NW = newWeights(), S = shownSkin(pm, mi, NW); if (S) { si = S.si; sw = S.sw; idx = S.names.indexOf(R.sel); }
     const get = (a, i, k) => a.getX ? [a.getX, a.getY, a.getZ, a.getW][k].call(a, i) : a[i * 4 + k];
     const wv = new Float32Array(n); for (let i = 0; i < n; i++) { let w = 0; if (idx >= 0 && si) for (let k = 0; k < 4; k++) if (get(si, i, k) === idx) w += get(sw, i, k); wv[i] = Math.min(1, w); }
     const jg = R.jig[R.sel], cov = jg && rfJigCov(jg, {}), spr = jg && jg.spread != null && jg.spread >= 0 ? +jg.spread : null, crz = jg && +jg.crease || 0, flo = jg && +jg.floor || 0, cw = cov && (cov.some(x => x) || spr != null || crz > 0 || flo > 0) ? (() => {   // a jiggling joint with coverage: the skin it covers (what the jiggle reads)
       const pos = new Float32Array(n * 3), v = new THREE.Vector3(); pm.updateMatrixWorld(true); for (let i = 0; i < n; i++) v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(pm.matrixWorld).toArray(pos, i * 3);
       return rfJigCoverage({n, pos, m: pm, M: pm.matrixWorld}, wv, cov, spr, crz, flo); })() : wv;
-    const cwo = jg && idx >= 0 ? jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, NW) : cw;   // other jiggling parts' skin is theirs (one point, one part)
+    const cwo = jg && idx >= 0 ? jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, S) : cw;   // other jiggling parts' skin is theirs (one point, one part)
     for (let i = 0; i < n; i++) heat(cwo[i]).toArray(col, i * 3);
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); pm.material.vertexColors = true; pm.material.color.set(0xffffff); pm.material.opacity = .92; pm.material.transparent = true; pm.material.depthWrite = true; pm.material.needsUpdate = true; }); }
+/* the skin weights W shows for a mesh: the new ones (auto / From Lucia) or the model's own, plus the glute bones' skin
+   when the rig has glute joints that no skin follows yet: carved as the game does at load (rigfit.js rfGluteCarve,
+   modelled on Freya's), so moving a glute joint moves its skin here too. {si, sw, names (per skin index), key} or null */
+const shownCache = new Map();
+function shownSkin(pm, mi, NW) { const src = pm.userData.src; if (!NW && !src.isSkinnedMesh) return null;
+  const W = NW ? NW[mi] : null, gl = Object.keys(RF_GLUTE.side).filter(n => R.J[n]);
+  const key = (NW ? 'nw:' + R.weights + ':' + (R.weights === 'auto' ? R.autoKey : R.lwKey) : 'own') + '|' + ['Hips', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg'].concat(gl).map(n => n + (R.J[n] ? R.J[n].toArray().map(v => v.toFixed(4)).join() : '')).join(';');
+  const ck = pm.uuid, hit = shownCache.get(ck); if (hit && hit.key === key && hit.W === W) return hit;
+  const g = src.geometry, n = g.attributes.position.count; let si, sw, names;
+  if (W) { si = W.si; sw = W.sw; names = W.bones.slice(); }
+  else { const I = g.attributes.skinIndex, A = g.attributes.skinWeight; si = new Uint16Array(n * 4); sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { si[i * 4 + k] = rfComp(I, i, k); sw[i * 4 + k] = rfComp(A, i, k); }
+    names = src.skeleton.bones.map(b => rtCanon(b.name)); }
+  const out = {si, sw, names, key, W};
+  const free = gl.filter(g2 => { const j = names.indexOf(g2); if (j < 0) return true; for (let i = 0; i < n * 4; i++) if (si[i] === j && sw[i] > 0) return false; return true; });
+  if (free.length === gl.length && gl.length && !/hair/i.test(src.name)) {   // none of them weighted yet: carve (a copy, the source / auto weights stay as they are)
+    const tpl = rfTpl(R.tpl), role = W ? names.map(b => { let x = b; while (x && RF_PARENT[x] === undefined && !RF_GLUTE_NOT.test(x)) x = tpl.parent[x]; return x && RF_PARENT[x] !== undefined ? x : null; }) : src.skeleton.bones.map(rfGameRole);
+    const gi = {}; gl.forEach(g2 => { let j = names.indexOf(g2); if (j < 0) { j = names.length; names.push(g2); role.push('Hips'); } gi[g2] = j; });
+    const pos = new Float32Array(n * 3), v = new THREE.Vector3(), P = g.attributes.position; for (let i = 0; i < n; i++) v.fromBufferAttribute(P, i).applyMatrix4(pm.matrix).toArray(pos, i * 3);
+    out.si = Uint16Array.from(si); out.sw = Float32Array.from(sw); rfGluteCarve(pos, n, out.si, out.sw, role, R.J, gi); }
+  shownCache.set(ck, out); return out; }
 /* W preview of the one-point-one-part rule (rfJigOwn, as the bake): every other jiggling joint on this mesh, with its
    own weights and its covered weights (cached per joint + settings, so dragging a slider only redoes the picked one) */
 const jigOwnCache = new Map();
-function jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, NW) {
-  const parts = [{wB: wv, wC: Float32Array.from(cw)}], bonesOf = NW ? NW[mi].bones : null, src = pm.userData.src;
+function jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, S) {
+  const parts = [{wB: wv, wC: Float32Array.from(cw)}];
   for (const o in R.jig) { if (o === R.sel || !(R.jig[o].amt > 0)) continue;
-    const oi = bonesOf ? bonesOf.indexOf(o) : src.isSkinnedMesh ? src.skeleton.bones.findIndex(b => rtCanon(b.name) === o) : -1; if (oi < 0) continue;
-    const key = pm.uuid + '|' + o + '|' + oi + '|' + JSON.stringify(R.jig[o]) + '|' + (NW ? 'nw' : 'own'); let c = jigOwnCache.get(key);
+    const oi = S.names.indexOf(o); if (oi < 0) continue;
+    const key = pm.uuid + '|' + o + '|' + oi + '|' + JSON.stringify(R.jig[o]) + '|' + S.key; let c = jigOwnCache.get(key);
     if (!c) { const wB = new Float32Array(n); let has = false; for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (get(si, i, k) === oi) w += get(sw, i, k); wB[i] = Math.min(1, w); if (w > 0) has = true; }
       let wC = wB; const g2 = R.jig[o], cov = rfJigCov(g2, {}), spr = g2.spread != null && g2.spread >= 0 ? +g2.spread : null;
       if (has && (cov.some(x => x) || spr != null || g2.crease > 0 || g2.floor > 0)) { const pos = new Float32Array(n * 3), v = new THREE.Vector3(), g = pm.geometry; for (let i = 0; i < n; i++) v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(pm.matrixWorld).toArray(pos, i * 3);

@@ -73,7 +73,7 @@ const RF_LUCIA_EXTRA = [
   ['big_toe02R', 'big_toe01R', 1], ['small_toe_101R', 'RightToeBase', 1], ['small_toe_102R', 'small_toe_101R', 1],
   ['small_toe_201R', 'RightToeBase', 1], ['small_toe_202R', 'small_toe_201R', 1], ['small_toe_301R', 'RightToeBase', 1],
   ['small_toe_302R', 'small_toe_301R', 1], ['small_toe_401R', 'RightToeBase', 1], ['small_toe_402R', 'small_toe_401R', 1],
-  ['thightwistR', 'RightUpLeg', 0]];
+  ['thightwistR', 'RightUpLeg', 0], ['gluteL', 'Hips', 1], ['gluteR', 'Hips', 1]];   // glutes: not Lucia's own (DAZ has none), added 2026-12-17 (rfGluteCarve)
 const RF_LUCIA_J = {H: 1.7975,
   Hips: [0, 1.0702, 0.017], Spine: [0, 1.0687, 0.0012], Spine1: [0, 1.2218, 0.0137], Spine2: [0, 1.3538, -0.022], Neck: [0, 1.537, -0.0403],
   Head: [0, 1.6152, -0.0187], Jaw: [0, 1.6411, 0.0009], LeftEye: [0.0315, 1.6715, 0.061], RightEye: [-0.0315, 1.6715, 0.061],
@@ -127,10 +127,11 @@ const RF_LUCIA_J = {H: 1.7975,
   LeftHandRing4: [0.6314, 0.9494, 0.0499], LeftHandPinky4: [0.6096, 0.9643, 0.035], LeftHandThumb4: [0.5487, 1.0312, 0.0256],
   LeftToe_End: [0.2472, 0.027, 0.1508], RightHandIndex4: [-0.6246, 0.9567, 0.0876], RightHandMiddle4: [-0.637, 0.9437, 0.0721],
   RightHandRing4: [-0.6316, 0.9494, 0.0504], RightHandPinky4: [-0.6174, 0.9642, 0.0356], RightHandThumb4: [-0.5488, 1.0312, 0.026],
-  RightToe_End: [-0.2472, 0.027, 0.1507]};
+  RightToe_End: [-0.2472, 0.027, 0.1507], gluteL: [0.09, 0.928, -0.105], gluteR: [-0.09, 0.928, -0.105]};
 const RF_TEMPLATES = {
   pb_humanoid_2: {id: 'pb_humanoid_2', label: 'Male (game skeleton)', short: 'Male', bones: RF_BONES},
-  lucia_female: {id: 'lucia_female', label: "Female (Lucia's rig)", short: 'Female', bones: RF_BONES.concat(RF_LUCIA_EXTRA), ref: 'bases/supplied_bases/Lucia_Female.glb', rest: RF_LUCIA_J}};
+  lucia_female: {id: 'lucia_female', label: "Female (Lucia's rig)", short: 'Female', bones: RF_BONES.concat(RF_LUCIA_EXTRA), ref: 'bases/supplied_bases/Lucia_Female.glb', rest: RF_LUCIA_J,
+    fit: {gluteL: 'LeftUpLeg', gluteR: 'RightUpLeg'}}};   // placed from the thigh (the Hips -> Spine segment is ~0 long on her)
 Object.values(RF_TEMPLATES).forEach(t => { t.parent = {}; t.deform = {}; t.extra = {}; t.bones.forEach(([n, p, d]) => { t.parent[n] = p; t.deform[n] = !!d; if (RF_PARENT[n] === undefined) t.extra[n] = p; }); });
 /* a rig's base: its template id (none / unknown = Male, the one every rig had before) */
 function rfTpl(id) { return RF_TEMPLATES[id] || RF_TEMPLATES[RF_TEMPLATE]; }
@@ -147,7 +148,7 @@ function rfSegFrame(a, b) { const d = new THREE.Vector3().subVectors(b, a), len 
    T-pose and other proportions fit. J = {name: Vector3} (model space), filled in place; returns the names added */
 function rfTplFit(J, id) { const tpl = rfTpl(id), R0 = tpl.rest, added = []; if (!R0) return added;
   const L = {}; for (const n in R0) if (Array.isArray(R0[n])) L[n] = new THREE.Vector3().fromArray(R0[n]);
-  tpl.bones.forEach(([n, p]) => { if (J[n] || !L[n] || RF_PARENT[n] !== undefined) return; let a = p; while (a && !J[a]) a = tpl.parent[a]; if (!a || !L[a]) return;
+  tpl.bones.forEach(([n, p]) => { if (J[n] || !L[n] || RF_PARENT[n] !== undefined) return; let a = tpl.fit && tpl.fit[n] || p; while (a && !J[a]) a = tpl.parent[a]; if (!a || !L[a]) return;
     const seg = rfFrameSeg(a, tpl, J, L); let off = L[n].clone().sub(L[a]);
     if (seg) { const fb = rfSegFrame(J[seg[0]], J[seg[1]]), fl = rfSegFrame(L[seg[0]], L[seg[1]]);
       off.applyMatrix4(fl.m.clone().transpose()).multiplyScalar(fb.len / fl.len).applyMatrix4(fb.m); }
@@ -282,6 +283,7 @@ function rfApply(scene, rig) {
       const sm = new THREE.SkinnedMesh(m.geometry, m.material); sm.name = m.name; sm.position.copy(m.position); sm.quaternion.copy(m.quaternion); sm.scale.copy(m.scale);
       m.parent.add(sm); m.parent.remove(m); sm.updateMatrixWorld(true);
       rfSetSkin(sm.geometry, sk); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
+  info.glutes = rfGluteScene(scene);   // glute bones with no skin yet: carved as Freya's (rfGluteCarve)
   return info; }
 /* a model-space rotation (stored [x, y, z, w]) as a world rotation (scene matrix S) */
 function rfModelQ(S, r) { const sq = new THREE.Quaternion(); S.decompose(new THREE.Vector3(), sq, new THREE.Vector3());
@@ -291,6 +293,68 @@ function rfSetSkin(g, sk) { const n = sk.n, j8 = rfUnB64(sk.j), w8 = rfUnB64(sk.
   for (let i = 0; i < n; i++) { let t = W[i * 4] + W[i * 4 + 1] + W[i * 4 + 2] + W[i * 4 + 3]; if (t <= 0) { W[i * 4] = 1; t = 1; } for (let k = 0; k < 4; k++) W[i * 4 + k] /= t; }
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(J), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); }
 
+/* ---- glute bones (Daniel 2026-12-17: "add glute bones to the Lucia model and the general female base rig, the skin
+   weighting applied automatically in the same fashion as Freya"). Freya's own rig (Rigify) has DEF-glute.L / .R hanging
+   from the pelvis with the artist's weights; Lucia (DAZ) has none, so gluteL / gluteR are added (Female rig base +
+   Lucia's rig.json) and their skin is carved here, at load, modelled on Freya's: a plateau of RF_GLUTE.w (Freya ~.55)
+   inside an ellipsoid round the glute joint (Freya's radii, scaled by the thigh's length), fading out between e = .8 and
+   1.15 (e = the ellipsoid distance), only behind the hip (the front of the hip / groin keeps its weights), never over the
+   body's middle (the crack), and taken only from the pelvis / spine / that side's thigh weights (a hanging hand's skin
+   never gives any). The glute joint sits at the centre of that skin, ~4 cm under the buttock's surface, as Freya's.
+   Only when the glute bones carry no weight yet (Freya's own, a body painted elsewhere, keep theirs). The jiggle
+   (rig.jiggle gluteL / gluteR, rfJiggleBake: coverage, crease, one point one part, still buffer) then reads these
+   weights like Freya's. Rest pose unchanged: the glute bone follows the pelvis, its skin sits where it was. */
+const RF_GLUTE = {w: .55, r: [.09, .12, .08], e0: .8, e1: 1.15, back: .086, thigh: .4075, side: {gluteL: 'Left', gluteR: 'Right'}};
+const RF_GLUTE_FROM = /^(Hips|Spine|(Left|Right)UpLeg)$/;
+/* the carve on plain weights: pos (n x 3) and J {Hips, LeftUpLeg, LeftLeg, RightUpLeg, RightLeg, gluteL, gluteR: Vector3} in
+   one space; si / sw (n x 4, plain typed arrays) changed in place; role[k] = the game bone (RIG_SPEC name) of skin index
+   k; gi = {gluteL: index, gluteR: index}. Returns the number of points that took glute weight */
+const rfSmooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function rfGluteCarve(pos, n, si, sw, role, J, gi) { const G = [], ws = [0, 0, 0, 0, 0], ix = [0, 0, 0, 0, 0], ord = [0, 1, 2, 3, 4]; let cnt = 0;
+  for (const g in RF_GLUTE.side) { const c = J[g], sd = RF_GLUTE.side[g], up = J[sd + 'UpLeg'], kn = J[sd + 'Leg'];
+    if (!c || !up || gi[g] == null) continue; const k = kn ? Math.max(.3, Math.min(3, up.distanceTo(kn) / RF_GLUTE.thigh)) : 1;
+    G.push({c, g: gi[g], sx: Math.sign(c.x - (J.Hips ? J.Hips.x : 0)) || (sd === 'Left' ? 1 : -1), mx: J.Hips ? J.Hips.x : 0, k, r: RF_GLUTE.r.map(r => r * k), from: new RegExp('^(Hips|Spine|' + sd + 'UpLeg)$')}); }
+  if (!G.length) return 0;
+  for (let i = 0; i < n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    for (const q of G) { const dx = (x - q.c.x) / q.r[0], dy = (y - q.c.y) / q.r[1], dz = (z - q.c.z) / q.r[2], e = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (e >= RF_GLUTE.e1) continue;
+      let w = RF_GLUTE.w * (1 - rfSmooth(RF_GLUTE.e0, RF_GLUTE.e1, e))
+        * rfSmooth(-.02 * q.k, .02 * q.k, q.c.z + RF_GLUTE.back * q.k - z)   // behind the hip only
+        * rfSmooth(0, .01, (x - q.mx) * q.sx);   // its own side of the middle
+      if (!(w > 1e-3)) continue;
+      let have = 0; for (let s = 0; s < 4; s++) if (sw[i * 4 + s] > 0 && role[si[i * 4 + s]] && q.from.test(role[si[i * 4 + s]])) have += sw[i * 4 + s];
+      if (!(have > 1e-3)) continue; w = Math.min(w, have); const keep = (have - w) / have;
+      for (let s = 0; s < 4; s++) { ix[s] = si[i * 4 + s]; ws[s] = sw[i * 4 + s] * (sw[i * 4 + s] > 0 && role[si[i * 4 + s]] && q.from.test(role[si[i * 4 + s]]) ? keep : 1); }
+      ix[4] = q.g; ws[4] = w; ord.sort((a, b) => ws[b] - ws[a]); let t = 0; for (let s = 0; s < 4; s++) t += ws[ord[s]]; t = t || 1;
+      const ni = ord.slice(0, 4).map(o => ix[o]), nw = ord.slice(0, 4).map(o => ws[o] / t);
+      for (let s = 0; s < 4; s++) { si[i * 4 + s] = ni[s]; sw[i * 4 + s] = nw[s]; } cnt++; break; } }
+  return cnt; }
+/* the game bone a bone belongs to (itself, else the nearest RIG_SPEC bone above it): Lucia's thigh twist -> LeftUpLeg */
+function rfGameRole(b) { let x = b; while (x && x.isBone) { const c = rtCanon(x.name); if (RF_PARENT[c] !== undefined) return c; if (RF_GLUTE_NOT.test(x.name)) return null; x = x.parent; } return null; }
+const RF_GLUTE_NOT = /skirt|hair|cloth|cape|coat|ribbon|tail|bust|breast|swing|jiggle/i;   // own bones that swing on their own (a skirt): their skin never gives to a glute
+/* the carve on a loaded scene (rfApply's last step; Rig Studio's Test, Character Studio, the game, Rig Forge): the scene's
+   gluteL / gluteR bones that no skin follows yet join each skinned mesh's skeleton (inverse bind from the pelvis's, so
+   rest stays rest) and take their skin. Returns the number of points carved */
+function rfGluteScene(scene) { const gb = {}; scene.traverse(o => { if (o.isBone && RF_GLUTE.side[rtCanon(o.name)]) gb[rtCanon(o.name)] = o; }); if (!Object.keys(gb).length) return 0;
+  const meshes = []; scene.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry.attributes.skinIndex && !/hair/i.test(o.name)) meshes.push(o); });
+  // already weighted (an artist's glutes): leave them
+  for (const m of meshes) { const W = m.geometry.attributes.skinWeight, I = m.geometry.attributes.skinIndex;
+    for (const g in gb) { const j = m.skeleton.bones.indexOf(gb[g]); if (j < 0) continue; for (let i = 0; i < I.count; i++) for (let k = 0; k < 4; k++) if (rfComp(I, i, k) === j && rfComp(W, i, k) > 0) return 0; } }
+  scene.updateMatrixWorld(true); let total = 0; const skels = new Map(), v = new THREE.Vector3(), M = new THREE.Matrix4();
+  meshes.forEach(m => { const sk = m.skeleton, bones = sk.bones, hi = bones.findIndex(b => rtCanon(b.name) === 'Hips'); if (hi < 0) return;
+    let S = skels.get(sk); if (!S) { const corr = M.copy(bones[hi].matrixWorld).multiply(sk.boneInverses[hi]).clone();   // the pelvis's rest-to-bind offset
+      const nb = bones.slice(), ni = sk.boneInverses.map(x => x.clone()), gi = {};
+      for (const g in gb) { let j = nb.indexOf(gb[g]); if (j < 0) { j = nb.length; nb.push(gb[g]); ni.push(gb[g].matrixWorld.clone().invert().multiply(corr)); } gi[g] = j; }
+      const J = {}; nb.forEach((b, j) => { const c = rtCanon(b.name); if (/^(Hips|(Left|Right)(UpLeg|Leg)|glute[LR])$/.test(c) && !J[c]) J[c] = new THREE.Vector3().setFromMatrixPosition(M.copy(ni[j]).invert()); });
+      S = {nb, ni, gi, J, role: nb.map(rfGameRole), sk: null, used: false}; skels.set(sk, S); }
+    const g = m.geometry, P = g.attributes.position, n = P.count, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix).toArray(pos, i * 3);
+    const W = rfJigPlain(g), c = rfGluteCarve(pos, n, W.si, W.sw, S.role, S.J, S.gi); if (!c) return;
+    g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = true; total += c;
+    if (!S.sk) S.sk = new THREE.Skeleton(S.nb, S.ni); m.bind(S.sk, m.bindMatrix); });
+  // the other meshes on a skeleton that changed share the new one (same bone order, glutes appended)
+  meshes.forEach(m => { const S = skels.get(m.skeleton); if (S && S.sk && m.skeleton !== S.sk) m.bind(S.sk, m.bindMatrix); });
+  return total; }
 /* ================================================================== auto skin weights =========================
    Industry auto-riggers (Mixamo, AccuRig, Blender's bone heat after Baran & Popovic's Pinocchio) give each skin point to
    the bones it can "see", softly blended over the joints. This is a simple, predictable version of that:

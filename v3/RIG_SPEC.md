@@ -477,3 +477,23 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
   {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
+
+## 16. Glute bones (Lucia + the Female rig base, Daniel 2026-12-17)
+- Daniel: "add glute bones to the Lucia model and the general female base rig too; the skin weighting applies
+  automatically in the same fashion as Freya". Freya's own (Rigify) rig has `DEF-glute.L / .R` under the pelvis with
+  the artist's weights (plateau ~.55 at the cheek's centre, gone by the hip's front, taken mostly from the thigh).
+  Lucia's DAZ rig has none.
+- Bones `gluteL` / `gluteR` (parent Hips, deform) are in the Female rig base (`RF_LUCIA_EXTRA`, rest spot in
+  `RF_LUCIA_J`, placed on other bodies from the thigh: `RF_TEMPLATES.lucia_female.fit`, since her Hips -> Spine segment
+  is ~0 long). Lucia's `Lucia_Female.rig.json` is now on the Female base with `gluteL` [0.09, 0.928, -0.105] /
+  `gluteR` and Freya's glute jiggle (amt .49, stiff .24, weight .11, col .41, thr 2, Up +2, inward +6).
+- Skin (`rfGluteCarve`, run by `rfApply` at load = game, Character Studio, Rig Forge, Rig Studio Test; Rig Studio's W
+  shows the same through `shownSkin`): only while no skin follows the glute bones yet (Freya's own, or any body
+  painted elsewhere, keep theirs). Weight = .55 x (1 - smoothstep(.8, 1.15, e)), e = ellipsoid distance from the glute
+  JOINT (radii 9 x 12 x 8 cm, scaled by the thigh's length against Freya's), x behind the hip (plane 8.6 cm in front of
+  the joint, 2 cm fade) x its own side of the middle (1 cm fade). Taken proportionally from the Hips / Spine / that
+  side's UpLeg weights only (own bones count as the game bone above them; skirt / hair / cloth / breast / swing
+  bones never give). Clothes over the glutes (Lucia's shorts and panties) are carved by the same formula, so they
+  follow the skin. Rest pose unchanged (0.000 mm checked on Lucia); moving the glute joint in Rig Studio moves the skin.
+- Checked against Freya (thigh-length units): weight > .05 reaches .32 below / .31 above the hip joint on Lucia
+  (Freya .42 / .17), Mannequin_Female .32 / .28, VRoid_Female .35 / .21.
