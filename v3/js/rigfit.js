@@ -819,7 +819,8 @@ const RF_JIG_DEF = {amt: .5, stiff: .5, weight: 0, col: 0, thr: 1}, RF_JIG_DT = 
    are the body's rest frame: up +y, down -y, left = the character's own left (+x), right -x, front +z, back -z */
 const RF_JIG_COV = ['up', 'down', 'left', 'right', 'front', 'back'], RF_JIG_COV_MAX = 20;
 const RF_JIG_COV_AX = {left: [0, 1], right: [0, -1], up: [1, 1], down: [1, -1], front: [2, 1], back: [2, -1]};
-const rfJigCov = (r, o) => RF_JIG_COV.map(k => { const v = +(o['cov_' + k] != null ? o['cov_' + k] : r['cov_' + k]); return isFinite(v) ? Math.max(-RF_JIG_COV_MAX, Math.min(RF_JIG_COV_MAX, v)) : 0; });
+const rfJigCov = (r, o) => { const c = RF_JIG_COV.map(k => { const v = +(o['cov_' + k] != null ? o['cov_' + k] : r['cov_' + k]); return isFinite(v) ? Math.max(-RF_JIG_COV_MAX, Math.min(RF_JIG_COV_MAX, v)) : 0; });
+  if (+(o.cov_corner != null ? o.cov_corner : r.cov_corner) > 0) c.corner = 1; return c; };   // cov_corner 1 = corner only
 const rfJigName = n => 'Swing_Jiggle_' + String(n).replace(/\W+/g, '_');
 const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : d; };
 /* the joints that jiggle: rig.jiggle, with a character's overrides ({joint: {swing, stiff, weight, col, thr}}); amt 0 =
@@ -885,7 +886,8 @@ function rfJigCoverage(x, wB, cov, spread, crease, floor) { const n = x.n, P = x
   for (let i = 0; i < n; i++) if (wB[i] > .25) { for (let a = 0; a < 3; a++) c[a] += P[i * 3 + a] * wB[i]; cw += wB[i]; }
   if (!(cw > 0)) return floor > 0 ? rfJigFloor(Float32Array.from(wB), floor) : wB; for (let a = 0; a < 3; a++) c[a] /= cw;
   const near = rfJigNear(P, n, .04), Q = new Float32Array(3), up = Float32Array.from(wB), dn = new Float32Array(n).fill(1); let cut = false;   // dn = the cap inward gauges put on a point (1 = none): only points on a pulled-in side are capped, so a + on another side still adds
-  RF_JIG_COV.forEach((k, m) => { const g = cov[m] / 100; if (!(Math.abs(g) > 1e-4)) return; const [a, sg] = RF_JIG_COV_AX[k];
+  const corner = !!cov.corner && cov.filter(v => v > 1e-2).length > 1;   // corner only: outward gauges reach only together, into the corner they share (not each straight out on its own)
+  RF_JIG_COV.forEach((k, m) => { const g = cov[m] / 100; if (!(Math.abs(g) > 1e-4)) return; if (corner && g > 0) return; const [a, sg] = RF_JIG_COV_AX[k];
     const d = []; for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
     d.sort((p, q) => p - q); const E = Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01), E2 = E + g, T = g > 0 ? up : dn; if (g < 0) cut = true;
     for (let i = 0; i < n; i++) { const o = (P[i * 3 + a] - c[a]) * sg; if (!(o > 0)) continue;
@@ -899,15 +901,21 @@ function rfJigCoverage(x, wB, cov, spread, crease, floor) { const n = x.n, P = x
     for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
     d.sort((p, q) => p - q); OUT.push({a, sg, g, E: Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01)}); } });
   if (OUT.length > 1) for (let i = 0; i < n; i++) { let moved = 0; Q[0] = P[i * 3]; Q[1] = P[i * 3 + 1]; Q[2] = P[i * 3 + 2];
-    for (const D of OUT) { const o = (P[i * 3 + D.a] - c[D.a]) * D.sg; if (!(o > 0)) continue; const E2 = D.E + D.g; Q[D.a] = c[D.a] + (o <= E2 ? o * D.E / E2 : o - D.g) * D.sg; moved++; }
+    for (const D of OUT) { const o = (P[i * 3 + D.a] - c[D.a]) * D.sg; if (!(o > 0)) { moved = -1; break; } const E2 = D.E + D.g; Q[D.a] = c[D.a] + (o <= E2 ? o * D.E / E2 : o - D.g) * D.sg; moved++; }
+    // only the corner every outward gauge points into (Up + Left + Back = the upper-outer-back corner)
     if (moved < 2) continue; const nb = near(Q, 0); if (nb >= 0 && wB[nb] > up[i]) up[i] = wB[nb]; }
   if (cut) for (let i = 0; i < n; i++) up[i] = Math.min(up[i], dn[i]);
+  // a part off to one side (a breast, a glute) never gains skin over the body's middle: the gauges reach up to the
+  // cleavage / the crack but never onto the twin on the other side (its own weights there are left as they were)
+  if (Math.abs(c[0]) > .02) { const sx = Math.sign(c[0]); for (let i = 0; i < n; i++) if (P[i * 3] * sx < -.005 && up[i] > wB[i]) up[i] = wB[i]; }
   if (spread != null && spread >= 0) { const F = spread / 100;   // the spread limit: a box round c, each side at its (moved) edge
     RF_JIG_COV.forEach((k, m) => { const [a, sg] = RF_JIG_COV_AX[k], d = []; for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
       d.sort((p, q) => p - q); const edge = Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01) + (cov[m] || 0) / 100;
       for (let i = 0; i < n; i++) { if (!(up[i] > 0)) continue; const o = (P[i * 3 + a] - c[a]) * sg - edge; if (o <= 0) continue;
         if (F <= 1e-4 || o >= F) { up[i] = 0; continue; } const t = o / F; up[i] *= 1 - t * t * (3 - 2 * t); } }); }
-  if (crease > 0 && x.m) { const T = rfJigFolds(x, wB); if (T) { const lim = .3 / crease;   // crease stop: the fold the weight has to climb over
+  if (crease > 0 && x.m) { let mx = 0; for (let i = 0; i < n; i++) if (wB[i] > mx) mx = wB[i];
+    const T = rfJigFolds(x, wB, Math.min(.25, .5 * mx) + .35 * Math.min(1, crease) * mx); if (T) {   // higher crease = only the part's strong weight counts as its own side of the fold, so its own faint weight past the fold goes too
+    const lim = .3 / crease;   // crease stop: the fold the weight has to climb over
     for (let i = 0; i < n; i++) if (up[i] > 0) { const t = Math.min(1, T[i] / lim); up[i] *= 1 - t * t * (3 - 2 * t); } } }
   return floor > 0 ? rfJigFloor(up, floor) : up; }
 /* clean up (Daniel 2026-12-17: "clean up all the leakage around the area"): weight under floor goes, eased out over
@@ -920,8 +928,8 @@ function rfJigFloor(w, f) { for (let i = 0; i < w.length; i++) { const v = w[i];
    joint's own skin (its weight over a quarter) to point i (Dijkstra). Skin on this side of a fold, the fold's own
    valley included, stays near 0; the next part over the fold gets the whole bend (~1.4 for a right-angle fold) */
 const RF_JIG_FOLD0 = 8;   // bends gentler than a 12.5 cm radius are not creases
-function rfJigFolds(x, wB) { const m = x.m, g = m.geometry, Na = g.attributes.normal; if (!Na) return null;
-  const n = x.n, P = x.pos, seedKey = (() => { let h = 0, c = 0; for (let i = 0; i < n; i++) if (wB[i] > .25) { h = (h * 31 + i) % 2147483647; c++; } return c + ':' + h; })();
+function rfJigFolds(x, wB, s0 = .25) { const m = x.m, g = m.geometry, Na = g.attributes.normal; if (!Na) return null;
+  const n = x.n, P = x.pos, seedKey = (() => { let h = 0, c = 0; for (let i = 0; i < n; i++) if (wB[i] > s0) { h = (h * 31 + i) % 2147483647; c++; } return c + ':' + h; })();
   // cached per geometry + seeds + space: the slider only changes the fade, so dragging it never redoes this
   const C = rfJigFolds.cache || (rfJigFolds.cache = new WeakMap()), M0 = x.M || m.bindMatrix, ck = seedKey + '|' + M0.elements.map(v => v.toFixed(4)).join(',');
   const hit = C.get(g); if (hit && hit.k === ck && hit.n === n) return hit.T;
@@ -931,7 +939,7 @@ function rfJigFolds(x, wB) { const m = x.m, g = m.geometry, Na = g.attributes.no
   const id = new Int32Array(n); let u = -1, pk = NaN, px = NaN, py = NaN, pz = NaN;
   for (let r = 0; r < n; r++) { const i = ord[r], X = Math.round(P[i * 3] * q), Y = Math.round(P[i * 3 + 1] * q), Z = Math.round(P[i * 3 + 2] * q); if (X !== px || Y !== py || Z !== pz) { u++; px = X; py = Y; pz = Z; } id[i] = u; } u++;
   const nm = new THREE.Matrix3().getNormalMatrix(M0), v = new THREE.Vector3(), N = new Float64Array(u * 3), Pw = new Float64Array(u * 3), seed = new Uint8Array(u);
-  for (let i = 0; i < n; i++) { const w = id[i]; v.fromBufferAttribute(Na, i).applyMatrix3(nm); N[w * 3] += v.x; N[w * 3 + 1] += v.y; N[w * 3 + 2] += v.z; Pw[w * 3] = P[i * 3]; Pw[w * 3 + 1] = P[i * 3 + 1]; Pw[w * 3 + 2] = P[i * 3 + 2]; if (wB[i] > .25) seed[w] = 1; }
+  for (let i = 0; i < n; i++) { const w = id[i]; v.fromBufferAttribute(Na, i).applyMatrix3(nm); N[w * 3] += v.x; N[w * 3 + 1] += v.y; N[w * 3 + 2] += v.z; Pw[w * 3] = P[i * 3]; Pw[w * 3 + 1] = P[i * 3 + 1]; Pw[w * 3 + 2] = P[i * 3 + 2]; if (wB[i] > s0) seed[w] = 1; }
   for (let w = 0; w < u; w++) { const l = Math.hypot(N[w * 3], N[w * 3 + 1], N[w * 3 + 2]) || 1; N[w * 3] /= l; N[w * 3 + 1] /= l; N[w * 3 + 2] /= l; }
   // edges (each triangle side, both ways) in CSR form; duplicates are harmless
   const ix = g.index ? g.index.array : null, tri = Math.floor((ix ? ix.length : n) / 3), deg = new Int32Array(u + 1);
