@@ -169,10 +169,11 @@ function c3dDefault() {
 /* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
 function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[c3dPartInfo(file).slot] || 0, stiff: .5}; }
 /* design.jiggle = {joint: {swing, stiff, weight, col, thr}}: this character's own amount / stiffness / gravity weight /
-   collision / collision threshold (cm) for a joint its rig makes jiggle
+   collision / collision threshold (cm) / skin weight coverage (cov_up / down / left / right / front / back, cm -20..20)
+   for a joint its rig makes jiggle
    (Rig Studio 3D rig.jiggle); a missing value = the rig's */
 function c3dJigMerge(o) { const out = {}; if (!o || typeof o !== 'object') return out;
-  for (const n in o) { const j = o[n] || {}, e = {}; if (j.swing != null) e.swing = c3dNum(j.swing, .5, 0, 1); if (j.stiff != null) e.stiff = c3dNum(j.stiff, .5, 0, 1); if (j.weight != null) e.weight = c3dNum(j.weight, 0, 0, 1); if (j.col != null) e.col = c3dNum(j.col, 0, 0, 1); if (j.thr != null) e.thr = c3dNum(j.thr, 1, 0, 5); if (Object.keys(e).length) out[String(n).replace(/[^\w.\-]/g, '')] = e; }
+  for (const n in o) { const j = o[n] || {}, e = {}; if (j.swing != null) e.swing = c3dNum(j.swing, .5, 0, 1); if (j.stiff != null) e.stiff = c3dNum(j.stiff, .5, 0, 1); if (j.weight != null) e.weight = c3dNum(j.weight, 0, 0, 1); if (j.col != null) e.col = c3dNum(j.col, 0, 0, 1); if (j.thr != null) e.thr = c3dNum(j.thr, 1, 0, 5); ['up', 'down', 'left', 'right', 'front', 'back'].forEach(k => { if (j['cov_' + k] != null) e['cov_' + k] = c3dNum(j['cov_' + k], 0, -20, 20); }); if (Object.keys(e).length) out[String(n).replace(/[^\w.\-]/g, '')] = e; }
   return out; }
 function c3dGripDef() { return {pos: [0, 0, 0], rot: [0, 0, 0]}; }
 const c3dNum = (v, d, lo, hi) => { v = +v; if (!isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -1355,7 +1356,7 @@ function c3dRigCheck(ch) { let n = 0; ch.model.traverse(o => { if (o.isBone) n++
     weapon_bones: ['Weapon_R', 'WeaponTip_R', 'Weapon_L', 'WeaponTip_L'].filter(k => ch.bones[k]), meshes: ch.meshes.length,
     skinned_to_base: ch.meshes.every(m => m.mesh.skeleton.bones.every(b => ch.rest.has(b) || /^Swing_/.test(b.name))),
     swing: ch.meshes.filter(m => m.mesh.userData.c3d.swb && m.mesh.userData.c3d.swb.live).map(m => ({mesh: m.name, anchor: rtCanon(m.mesh.userData.c3d.swb.A.name), chains: m.mesh.userData.c3d.swb.live, bones_per_chain: C3D_SW_SEGS})),
-    jiggle: (ch.jig || []).map(j => ({joint: j.n, amount: +j.amt.toFixed(2), stiffness: +j.stiff.toFixed(2), weight: +(j.weight || 0).toFixed(2), collision: +(j.col || 0).toFixed(2), threshold_cm: +(j.thr != null ? j.thr : 1).toFixed(1)})), jiggle_points: ch.jigPts || 0,
+    jiggle: (ch.jig || []).map(j => ({joint: j.n, amount: +j.amt.toFixed(2), stiffness: +j.stiff.toFixed(2), weight: +(j.weight || 0).toFixed(2), collision: +(j.col || 0).toFixed(2), threshold_cm: +(j.thr != null ? j.thr : 1).toFixed(1), coverage_cm: j.cov && j.cov.some(x => x) ? Object.fromEntries(['up', 'down', 'left', 'right', 'front', 'back'].map((k, i) => [k, j.cov[i]]).filter(e => e[1])) : null})), jiggle_points: ch.jigPts || 0,
     swing_bones: (() => { let k = 0; ch.model.traverse(o => { if (o.isBone && /^Swing_/.test(o.name)) k++; }); return k; })(),
     face_shape_keys: ch.meshes.some(m => m.mesh.userData.c3d.expr0 != null) ? C3D_EXPR.slice() : [], face_meshes: ch.meshes.filter(m => m.mesh.userData.c3d.expr0 != null).map(m => m.name)};}
 
@@ -1390,7 +1391,7 @@ function c3dClaudeMarkdown(ch, extra) {
   if (rig.swing.length) { L.push('| Mesh | Follows | Chains | Bones per chain |', '|---|---|---|---|'); rig.swing.forEach(w => L.push('| ' + w.mesh + ' | ' + w.anchor + ' | ' + w.chains + ' | ' + w.bones_per_chain + ' |')); }
   else L.push('Nothing on this character hangs far enough to swing.');
   L.push('', '## Flesh jiggle', '', rig.jiggle.length ? 'Joints the rig (Rig Studio 3D, rig.jiggle) makes jiggle: a bone `Swing_Jiggle_<joint>` is added under each, takes a share of that joint\'s skin weight (more on the outer flesh, less on the bone) and springs after the body moves. At rest it sits exactly on the joint, so the rest shape and clips are unchanged. ' + rig.jiggle_points + ' skin points jiggle. ' + (d.swing_on ? 'On (with the swing).' : 'OFF for this character (the swing switch is off).') : 'None (the rig has no jiggle joints).', '');
-  if (rig.jiggle.length) { L.push('| Joint | Amount | Stiffness | Weight (gravity) | Collision | Threshold (cm) |', '|---|---|---|---|---|---|'); rig.jiggle.forEach(j => L.push('| ' + j.joint + ' | ' + j.amount + ' | ' + j.stiffness + ' | ' + j.weight + ' | ' + (j.collision || 'off') + ' | ' + (j.collision ? j.threshold_cm : '-') + ' |')); }
+  if (rig.jiggle.length) { L.push('| Joint | Amount | Stiffness | Weight (gravity) | Collision | Threshold (cm) | Skin weight coverage (cm) |', '|---|---|---|---|---|---|---|'); rig.jiggle.forEach(j => L.push('| ' + j.joint + ' | ' + j.amount + ' | ' + j.stiffness + ' | ' + j.weight + ' | ' + (j.collision || 'off') + ' | ' + (j.collision ? j.threshold_cm : '-') + ' | ' + (j.coverage_cm ? Object.keys(j.coverage_cm).map(k => k + ' ' + (j.coverage_cm[k] > 0 ? '+' : '') + j.coverage_cm[k]).join(', ') : 'own weights') + ' |')); }
   const sh = d.shade; L.push('', '## Look (shading)', '', sh.style === 'anime' ? 'Anime cel shading: shadow colour ' + sh.shadow + ', edge at ' + sh.split + ' (softness ' + sh.soft + '), rim light ' + sh.rim + ' ' + sh.rim_col + ', hair shine ' + sh.spec + ', bright face ' + sh.face + ', outline ' + sh.ink_w + 'x ' + sh.ink_col + '. Materials only: meshes, bones and lights are unchanged.' : 'The game\'s own 3-step toon shading.');
   L.push('', '## Accessories', '', d.acc.length ? 'Rigid pieces pinned to a bone (plain meshes under the bone, never skinned: they ride the bone, the rig is unchanged). Offset / turn are in the character\'s rest frame (x left, y up, z front) from the bone\'s joint.' : 'None.');
   if (d.acc.length) { L.push('', '| # | Piece | Bone | Offset (m) | Turn (deg) | Size | Colour |', '|---|---|---|---|---|---|---|');
