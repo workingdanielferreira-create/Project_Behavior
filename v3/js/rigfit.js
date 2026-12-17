@@ -883,7 +883,7 @@ function rfJigColBones(M, find) { const out = [], seen = new Map();
 function rfJigCoverage(x, wB, cov, spread, crease) { const n = x.n, P = x.pos, c = [0, 0, 0]; let cw = 0;
   for (let i = 0; i < n; i++) if (wB[i] > .25) { for (let a = 0; a < 3; a++) c[a] += P[i * 3 + a] * wB[i]; cw += wB[i]; }
   if (!(cw > 0)) return wB; for (let a = 0; a < 3; a++) c[a] /= cw;
-  const near = rfJigNear(P, n, .04), Q = new Float32Array(3), up = Float32Array.from(wB), dn = Float32Array.from(wB); let cut = false;
+  const near = rfJigNear(P, n, .04), Q = new Float32Array(3), up = Float32Array.from(wB), dn = new Float32Array(n).fill(1); let cut = false;   // dn = the cap inward gauges put on a point (1 = none): only points on a pulled-in side are capped, so a + on another side still adds
   RF_JIG_COV.forEach((k, m) => { const g = cov[m] / 100; if (!(Math.abs(g) > 1e-4)) return; const [a, sg] = RF_JIG_COV_AX[k];
     const d = []; for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
     d.sort((p, q) => p - q); const E = Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01), E2 = E + g, T = g > 0 ? up : dn; if (g < 0) cut = true;
