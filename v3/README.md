@@ -700,7 +700,10 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
   the clip had no track for (a model's own bones: breast, glute, hair, skirt on Freya / VRoid / original-rig bodies)
   gets a track at its rest pose first, so its keys are saved too (Daniel 2026-12-16: they were dropped). Dragging a
   model's own bone bends only its own chain (VRoid Bust2 bends Bust1), or swings the bone itself when it sits straight
-  on the trunk (Freya's breast): never the spine above it.
+  on the trunk (Freya's breast): never the spine above it. A frame-by-frame clip with sparse tracks (a key-reduced
+  clip retargeted onto a base, e.g. Freya's clips from ual_swordsman) gets a sample on every frame for each keyed
+  bone before baking, so keys between two samples (library moves, pose changes) show and save (Daniel 2026-12-16:
+  edits snapped back after adding a feminine move).
 - Undo / redo: Ctrl+Z / Ctrl+Y.
 
 Saving re-writes the file with three.js's exporter: the body comes back as one mesh per material and the file

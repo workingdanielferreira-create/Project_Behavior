@@ -743,9 +743,24 @@ details.adv[open] > summary { margin-bottom: 6px; }
         clip.tracks.push(constTrack(THREE.QuaternionKeyframeTrack, x.id + ".quaternion", times, xRestQ(x).toArray()));
       });
     }
+    /* a frame-by-frame clip whose tracks are sparse (a key-reduced clip retargeted onto a base, e.g. Freya's clips
+       from ual_swordsman): keys only bake on the samples a track has, so a key between two samples (every library
+       move key, every pose change) never showed and snapped back (Daniel 2026-12-16). Keyed bones get a sample on
+       every frame first, read off the track's own curve, so the clip is unchanged where there are no keys. */
+    var dense = null;
+    function densify(tr) {
+      if (!tr) return tr;
+      if (!dense) { dense = []; for (var fi = 0, fn = frameCount(clip); fi <= fn; fi++) dense.push(fi / FPS); }
+      if (tr.times.length >= dense.length) return tr;
+      var sz = tr.getValueSize(), it = tr.createInterpolant(), vals = new Float32Array(dense.length * sz);
+      for (var di = 0; di < dense.length; di++) { var r = it.evaluate(dense[di]); for (var c = 0; c < sz; c++) vals[di * sz + c] = r[c]; }
+      var out = new tr.constructor(tr.name, dense.slice(), vals);
+      clip.tracks[clip.tracks.indexOf(tr)] = out; return out;
+    }
     Object.keys(ed).forEach(function (bone) {
       var rk = ed[bone].rot || [], pk = ed[bone].pos || [];
       var tq = findTrack(clip, bone + ".quaternion"), tp = findTrack(clip, bone + ".position");
+      if (sign > 0 && !S.keyMode[clipName]) { if (rk.length) tq = densify(tq); if (pk.length) tp = densify(tp); }
       if (tq && rk.length) for (var i = 0; i < tq.times.length; i++) {
         rotDelta(rk, Math.round(tq.times[i] * FPS), d, clipName); if (sign < 0) d.invert();
         q.fromArray(tq.values, i * 4).multiply(d).normalize().toArray(tq.values, i * 4);
