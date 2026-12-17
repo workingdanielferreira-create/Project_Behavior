@@ -827,14 +827,16 @@ const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1
    solidly it collides (0 = off, as before), thr = how far (cm, 0..5) something may sink into it before it pushes back;
    cov = the 6 coverage gauges in RF_JIG_COV order (cm, -20..20, 0 = the joint's own skin weights, as before);
    spread = how far (cm, 0..20) the jiggling skin may fade out past the coverage edge (0 = hard cut at the edge;
-   missing / negative = off: the weights' own soft fade, as before) */
+   missing / negative = off: the weights' own soft fade, as before); crease 0..1 = how strongly a fold in the skin
+   (a crease / crevice where this part meets the next) stops the jiggle weight crossing it (0 = off, as before) */
 function rfJigList(rig, over) { const J = rig && rig.jiggle, out = []; if (!J || typeof J !== 'object') return out;
   for (const n in J) { const r = J[n] || {}, o = over && over[n] || {};
     const amt = rfJigNum(o.swing != null ? o.swing : r.amt, RF_JIG_DEF.amt), stiff = rfJigNum(o.stiff != null ? o.stiff : r.stiff, RF_JIG_DEF.stiff);
     const weight = rfJigNum(o.weight != null ? o.weight : r.weight, RF_JIG_DEF.weight);
     const col = rfJigNum(o.col != null ? o.col : r.col, RF_JIG_DEF.col), t = +(o.thr != null ? o.thr : r.thr), thr = isFinite(t) ? Math.max(0, Math.min(5, t)) : RF_JIG_DEF.thr;
     const cov = rfJigCov(r, o), sp = +(o.spread != null ? o.spread : r.spread), spread = isFinite(sp) && sp >= 0 ? Math.min(RF_JIG_COV_MAX, sp) : null;
-    if (amt > 0) out.push({n, amt, stiff, weight, col, thr, cov, spread}); }
+    const crease = rfJigNum(o.crease != null ? o.crease : r.crease, 0);
+    if (amt > 0) out.push({n, amt, stiff, weight, col, thr, cov, spread, crease}); }
   return out; }
 /* the spring of a joint: per 60 Hz step, k = pull back, drag = damping (stiffness 0..1 as Character Studio's swing) */
 const rfJigSpring = st => ({k: .02 + .28 * st * st, drag: .03 + .12 * st});
@@ -878,7 +880,7 @@ function rfJigColBones(M, find) { const out = [], seen = new Map();
    reach out add (max), gauges that pull in cut (min). spread (cm, null = off; Daniel 2026-12-17: "precisely set the
    weighting without it spilling over"): past each side's edge (E + its gauge) the weight fades to 0 over spread cm
    (smooth), and nothing reaches past edge + spread; 0 = a hard cut at the edge. 0 everywhere and no spread = wB */
-function rfJigCoverage(x, wB, cov, spread) { const n = x.n, P = x.pos, c = [0, 0, 0]; let cw = 0;
+function rfJigCoverage(x, wB, cov, spread, crease) { const n = x.n, P = x.pos, c = [0, 0, 0]; let cw = 0;
   for (let i = 0; i < n; i++) if (wB[i] > .25) { for (let a = 0; a < 3; a++) c[a] += P[i * 3 + a] * wB[i]; cw += wB[i]; }
   if (!(cw > 0)) return wB; for (let a = 0; a < 3; a++) c[a] /= cw;
   const near = rfJigNear(P, n, .04), Q = new Float32Array(3), up = Float32Array.from(wB), dn = Float32Array.from(wB); let cut = false;
@@ -896,7 +898,33 @@ function rfJigCoverage(x, wB, cov, spread) { const n = x.n, P = x.pos, c = [0, 0
       d.sort((p, q) => p - q); const edge = Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01) + (cov[m] || 0) / 100;
       for (let i = 0; i < n; i++) { if (!(up[i] > 0)) continue; const o = (P[i * 3 + a] - c[a]) * sg - edge; if (o <= 0) continue;
         if (F <= 1e-4 || o >= F) { up[i] = 0; continue; } const t = o / F; up[i] *= 1 - t * t * (3 - 2 * t); } }); }
+  if (crease > 0 && x.m) { const T = rfJigFolds(x, wB); if (T) { const lim = .3 / crease;   // crease stop: the fold the weight has to climb over
+    for (let i = 0; i < n; i++) if (up[i] > 0) { const t = Math.min(1, T[i] / lim); up[i] *= 1 - t * t * (3 - 2 * t); } } }
   return up; }
+/* crease detection (Daniel 2026-12-17: "recognise when there is a crevice so that instead of immediately leaking to the
+   next part, it first prioritises the crease"): over the body's surface (vertices welded across UV seams), every edge
+   that bends INWARD (the normals turn toward each other: a fold, a crevice) costs how much it turns (0..2, about the
+   bend angle in radians); flat and outward-curved skin is free. T[i] = the least inward bend to climb from the
+   joint's own skin (its weight over a quarter) to point i (Dijkstra). Skin on this side of a fold, the fold's own
+   valley included, stays near 0; the next part over the fold gets the whole bend (~1.4 for a right-angle fold) */
+function rfJigFolds(x, wB) { const m = x.m, g = m.geometry, Pa = g.attributes.position, Na = g.attributes.normal; if (!Na) return null;
+  const n = x.n, P = x.pos, id = new Int32Array(n), key = new Map(); let u = 0;
+  for (let i = 0; i < n; i++) { const k = Math.round(P[i * 3] * 2e4) + ',' + Math.round(P[i * 3 + 1] * 2e4) + ',' + Math.round(P[i * 3 + 2] * 2e4); let w = key.get(k); if (w == null) key.set(k, w = u++); id[i] = w; }
+  const nm = new THREE.Matrix3().getNormalMatrix(x.M || m.bindMatrix), v = new THREE.Vector3(), N = new Float32Array(u * 3), Pw = new Float32Array(u * 3), seed = new Uint8Array(u);
+  for (let i = 0; i < n; i++) { const w = id[i]; v.fromBufferAttribute(Na, i).applyMatrix3(nm); N[w * 3] += v.x; N[w * 3 + 1] += v.y; N[w * 3 + 2] += v.z; Pw[w * 3] = P[i * 3]; Pw[w * 3 + 1] = P[i * 3 + 1]; Pw[w * 3 + 2] = P[i * 3 + 2]; if (wB[i] > .25) seed[w] = 1; }
+  for (let w = 0; w < u; w++) { const l = Math.hypot(N[w * 3], N[w * 3 + 1], N[w * 3 + 2]) || 1; N[w * 3] /= l; N[w * 3 + 1] /= l; N[w * 3 + 2] /= l; }
+  const adj = Array.from({length: u}, () => []), ix = g.index ? g.index.array : null, tri = ix ? ix.length / 3 : Pa.count / 3, seen = new Set();
+  const link = (a, b) => { if (a === b) return; const k = a < b ? a * u + b : b * u + a; if (seen.has(k)) return; seen.add(k);
+    const dx = Pw[b * 3] - Pw[a * 3], dy = Pw[b * 3 + 1] - Pw[a * 3 + 1], dz = Pw[b * 3 + 2] - Pw[a * 3 + 2], l = Math.hypot(dx, dy, dz) || 1e-9;
+    const c = Math.max(0, -((N[b * 3] - N[a * 3]) * dx + (N[b * 3 + 1] - N[a * 3 + 1]) * dy + (N[b * 3 + 2] - N[a * 3 + 2]) * dz) / l) + 1e-6 * l;   // inward turn (+ a hair of length to break ties)
+    adj[a].push(b, c); adj[b].push(a, c); };
+  for (let t = 0; t < tri; t++) { const a = id[ix ? ix[t * 3] : t * 3], b = id[ix ? ix[t * 3 + 1] : t * 3 + 1], c = id[ix ? ix[t * 3 + 2] : t * 3 + 2]; link(a, b); link(b, c); link(c, a); }
+  const D = new Float32Array(u).fill(Infinity), H = [];   // binary heap of [cost, vertex]
+  const push = (d, w) => { H.push([d, w]); let i = H.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
+  const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let s = i; if (l < H.length && H[l][0] < H[s][0]) s = l; if (r < H.length && H[r][0] < H[s][0]) s = r; if (s === i) break; [H[s], H[i]] = [H[i], H[s]]; i = s; } } return top; };
+  for (let w = 0; w < u; w++) if (seed[w]) { D[w] = 0; push(0, w); }
+  while (H.length) { const [d, w] = pop(); if (d > D[w]) continue; const A = adj[w]; for (let k = 0; k < A.length; k += 2) { const b = A[k], nd = d + A[k + 1]; if (nd < D[b]) { D[b] = nd; push(nd, b); } } }
+  const T = new Float32Array(n); for (let i = 0; i < n; i++) T[i] = D[id[i]]; return T; }
 /* Add / place the jiggle bones and share the weights out. meshes = SkinnedMeshes whose CURRENT weights are the ones to
    start from (the caller restores them first on a re-bake); find(name) = the bone of a rig joint name. Returns the
    number of skin points that jiggle. Joints no longer in the list keep their (idle) bone with no weight. */
@@ -908,7 +936,7 @@ function rfJiggleBake(meshes, list, find) {
   // per mesh: plain weights, bind-space positions
   const M = meshes.filter(m => m.isSkinnedMesh && m.skeleton && m.geometry.attributes.skinIndex).map(m => { const W = rfJigPlain(m.geometry), P = m.geometry.attributes.position, n = P.count, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); v.toArray(pos, i * 3); }
-    return {m, W, pos, n}; });
+    return {m, W, pos, n, M: m.bindMatrix}; });
   const C = L.some(e => e.col > 0) ? rfJigColBones(M, find) : [];
   L.forEach(e => { const A = e.A;
     // A's segment (bind space), from the mesh with most of A's skin
@@ -927,11 +955,11 @@ function rfJiggleBake(meshes, list, find) {
     const body = best.x, jb0 = best.j, sB = new Float32Array(body.n), wB = new Float32Array(body.n);
     for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === jb0 && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
     const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
-    const wC = cov || e.spread != null ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread) : wB;   // the joint's weights on the body, stretched / pulled in per direction
+    const wC = cov || e.spread != null || e.crease > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease) : wB;   // the joint's weights on the body, stretched / pulled in per direction
     for (let i = 0; i < body.n; i++) if (wC[i] > 0) sB[i] = own(body, i, wC[i]);
     const near = rfJigNear(body.pos, body.n, .04);
     // a skin point's share: without coverage at most its weight on A (as before); with it, any skin the gauges cover
-    const lim = e.spread != null;   // spread limit on: every share goes through the limited body weights (no spill past it)
+    const lim = e.spread != null || e.crease > 0;   // spread limit on: every share goes through the limited body weights (no spill past it)
     const share = (x, i, w) => { if (x === body) return cov || lim ? sB[i] : own(x, i, w); const nb = near(x.pos, i); return nb < 0 ? (w > 0 && !lim ? own(x, i, w) : 0) : cov ? sB[nb] : Math.min(w, sB[nb]); };
     // the bone: at the centroid of the share (A's frame)
     const c = new THREE.Vector3(); let cw = 0;
