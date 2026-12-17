@@ -455,6 +455,9 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   goes 0 -> .3 / crease rad, so it fills this side of a fold and its valley but not the next part over it (also cuts
   soft weight tails, gauge reach and spread across folds; unconnected pieces get none). Rig Studio: Crease stop slider
   (W shows it); Character Studio: per character.
+- Clean up (`floor` 0..0.9, default 0 = off; Daniel 2026-12-17): after coverage / spread / crease, weight under `floor`
+  is dropped, eased over the 0.15 above it (`rfJigFloor`): the faint spill round a part goes, its own strong weight stays.
+  Rig Studio slider (W shows it); Character Studio per character.
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
   {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
