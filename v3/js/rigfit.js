@@ -892,6 +892,14 @@ function rfJigCoverage(x, wB, cov, spread, crease) { const n = x.n, P = x.pos, c
       else { const o2 = o <= E2 ? o * E / E2 : o - g; Q[0] = P[i * 3]; Q[1] = P[i * 3 + 1]; Q[2] = P[i * 3 + 2]; Q[a] = c[a] + o2 * sg;
         const nb = near(Q, 0); w = nb >= 0 ? wB[nb] : o <= E2 ? wB[i] : 0; }
       T[i] = g > 0 ? Math.max(T[i], w) : Math.min(T[i], w); } });
+  // two or more gauges reaching out also reach out together (diagonally: Up + Left covers the corner between them,
+  // which neither reaches alone because each only looks straight back along its own axis)
+  const OUT = []; RF_JIG_COV.forEach((k, m) => { const g = cov[m] / 100; if (g > 1e-4) { const [a, sg] = RF_JIG_COV_AX[k], d = [];
+    for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
+    d.sort((p, q) => p - q); OUT.push({a, sg, g, E: Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01)}); } });
+  if (OUT.length > 1) for (let i = 0; i < n; i++) { let moved = 0; Q[0] = P[i * 3]; Q[1] = P[i * 3 + 1]; Q[2] = P[i * 3 + 2];
+    for (const D of OUT) { const o = (P[i * 3 + D.a] - c[D.a]) * D.sg; if (!(o > 0)) continue; const E2 = D.E + D.g; Q[D.a] = c[D.a] + (o <= E2 ? o * D.E / E2 : o - D.g) * D.sg; moved++; }
+    if (moved < 2) continue; const nb = near(Q, 0); if (nb >= 0 && wB[nb] > up[i]) up[i] = wB[nb]; }
   if (cut) for (let i = 0; i < n; i++) up[i] = Math.min(up[i], dn[i]);
   if (spread != null && spread >= 0) { const F = spread / 100;   // the spread limit: a box round c, each side at its (moved) edge
     RF_JIG_COV.forEach((k, m) => { const [a, sg] = RF_JIG_COV_AX[k], d = []; for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }

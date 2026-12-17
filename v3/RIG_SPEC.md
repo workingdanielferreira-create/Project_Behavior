@@ -437,7 +437,8 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   it in; + on one side and - on the other shifts it (`rfJigCoverage`). Region = the skin A holds over 25 % (weighted centre,
   95th-percentile reach per side); a point on a moved side reads the weight of the spot it maps back to along that axis
   (no skin there, e.g. front / back on a torso shell: its own weight inside the new edge, else 0); outward gauges add
-  (max), inward ones cut (min). Covered skin past A's own weight is taken from that point's other bones (it then follows
+  (max), inward ones cut (min). Two or more outward gauges also map a point back along all of them at once (Daniel
+  2026-12-17: Up + Left reaches the corner between them, which neither reaches alone). Covered skin past A's own weight is taken from that point's other bones (it then follows
   A at rest-pose-identical binding), and a mesh not skinned to A (a top over the chest) gets the bone too. Rig Studio:
   six sliders + Reset under Threshold, Mirror swaps left / right for the twin, W shows the covered skin. Character Studio:
   per-character override per direction.
