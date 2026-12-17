@@ -976,6 +976,22 @@ function rfJigOwn(n, parts) { let any = false;
     for (let p = 0; p < parts.length; p++) { const P = parts[p], sc = P.wC[i] + 1e-3 * P.wB[i]; if (sc > best) { best = sc; o = p; } }
     for (let p = 0; p < parts.length; p++) if (p !== o && parts[p].wC[i] > 0) { parts[p].wC[i] = 0; parts[p].cut = any = true; } }
   return any; }
+/* still buffer between parts (Daniel 2026-12-17: nothing of one part may touch another, "even if you create layers so
+   they don't interfere"): a hard step from a jiggling point to a still one tears the skin open when it shakes, so every
+   part's weight eases to 0 over RF_JIG_BUF metres before any skin another part owns and before the body's middle (a part
+   off to one side). The points right at the border follow neither part: the skin between two parts never moves apart.
+   P = positions (n x 3), parts = [{wB, wC}] (wC cut in place). Returns true when anything changed */
+const RF_JIG_BUF = .025;
+function rfJigBuffer(P, n, parts) { const own = new Int16Array(n).fill(-1); let any = false;
+  parts.forEach((q, k) => { for (let i = 0; i < n; i++) if (q.wC[i] > 1e-3) own[i] = k; });
+  parts.forEach((q, k) => { let mx = 0, mw = 0; for (let i = 0; i < n; i++) if (q.wB[i] > .25) { mx += P[i * 3] * q.wB[i]; mw += q.wB[i]; }
+    const cx = mw > 0 ? mx / mw : 0, sx = Math.abs(cx) > .02 ? Math.sign(cx) : 0;
+    const B = []; for (let i = 0; i < n; i++) if ((own[i] >= 0 && own[i] !== k) || (sx && P[i * 3] * sx < .003)) B.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    if (!B.length) return; const BP = Float32Array.from(B), near = rfJigNear(BP, BP.length / 3, RF_JIG_BUF), Q = new Float32Array(3);
+    for (let i = 0; i < n; i++) { if (!(q.wC[i] > 0)) continue; Q[0] = P[i * 3]; Q[1] = P[i * 3 + 1]; Q[2] = P[i * 3 + 2]; const j = near(Q, 0); if (j < 0) continue;
+      const d = Math.hypot(BP[j * 3] - Q[0], BP[j * 3 + 1] - Q[1], BP[j * 3 + 2] - Q[2]), t = Math.min(1, d / RF_JIG_BUF), f = t * t * (3 - 2 * t);
+      if (f < 1) { q.wC[i] *= f; q.cut = any = true; } } });
+  return any; }
 function rfJiggleBake(meshes, list, find) {
   const bm = new THREE.Matrix4(), v = new THREE.Vector3(), seg = new THREE.Vector3(), q = new THREE.Vector3(); let moved = 0;
   const L = list.map(e => { const A = find(e.n); return A && A.isBone ? Object.assign({A}, e) : null; }).filter(Boolean);
@@ -996,7 +1012,7 @@ function rfJiggleBake(meshes, list, find) {
     e.wB = wB; e.wC = Float32Array.from(cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor) : wB); });
   // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
   // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
-  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (P.length > 1 && rfJigOwn(x.n, P)) P.forEach(e => { if (e.cut) e.own = true; }); });
+  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; if (P.length > 1) rfJigOwn(x.n, P); rfJigBuffer(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
   L.forEach(e => { const A = e.A, best = e.best; if (!best) return;
     // A's segment (bind space), from the mesh with most of A's skin
     const RA = bm.copy(best.x.m.skeleton.boneInverses[best.j]).invert().clone(), pa = new THREE.Vector3().setFromMatrixPosition(RA), sA = rfJigScale(RA);

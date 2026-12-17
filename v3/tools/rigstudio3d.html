@@ -700,7 +700,9 @@ function jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, NW) {
         wC = rfJigCoverage({n, pos, m: pm, M: pm.matrixWorld}, wB, cov, spr, +g2.crease || 0, +g2.floor || 0); }
       c = has ? {wB, wC} : null; if (jigOwnCache.size > 64) jigOwnCache.clear(); jigOwnCache.set(key, c); }
     if (c) parts.push({wB: c.wB, wC: Float32Array.from(c.wC)}); }
-  if (parts.length > 1) rfJigOwn(n, parts); return parts[0].wC; }
+  if (parts.length > 1) rfJigOwn(n, parts);
+  const pos = new Float32Array(n * 3), v = new THREE.Vector3(), g = pm.geometry; for (let i = 0; i < n; i++) v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(pm.matrixWorld).toArray(pos, i * 3);
+  rfJigBuffer(pos, n, parts); return parts[0].wC; }
 $('wBtn').onclick = () => { R.showW = !R.showW; $('wBtn').setAttribute('aria-pressed', R.showW); if (R.showW && !R.sel) status('Pick a joint to see its skin weight.'); paintWeights(); };
 $('xrayBtn').onclick = () => { R.xray = !R.xray; $('xrayBtn').setAttribute('aria-pressed', R.xray); paintWeights(); };
 

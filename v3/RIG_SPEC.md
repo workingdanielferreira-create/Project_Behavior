@@ -467,6 +467,11 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   parts"; `rfJigOwn`): before baking, every jiggling part's covered weights are worked out from the weights as they came;
   each skin point then goes to the part with the highest covered weight there (equal: more own weight) and every other
   part gets nothing there, so no point ever follows two jiggle bones. Rig Studio's W shows the same (`jigOwnPreview`).
+- Still buffer (Daniel 2026-12-17, the glute skin tore open on a shake; `rfJigBuffer`, `RF_JIG_BUF` 2.5 cm): after
+  one-point-one-part, every part's weight eases to 0 over 2.5 cm before any skin another part owns and before the
+  body's middle (a part off to one side). The border skin follows no jiggle bone, so two parts never meet and the skin
+  between them only stretches gently (Freya glute R shaken 6 cm: edges stretched past 2x 22 -> 4). Applies to every
+  jiggling part, coverage or not. W shows it.
 - Middle line: a part whose centre is over 2 cm off the body's middle (x = 0, bind space) never GAINS weight on the
   other side of it, none within 3 mm of it, and keeps NO weight at all past it (the glute crack strip).
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
