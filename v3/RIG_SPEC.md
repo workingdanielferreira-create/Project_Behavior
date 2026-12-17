@@ -447,7 +447,8 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   reaches further; 0 = a hard cut at the edge. With it on, clothes far from the skin take no share either. Rig Studio:
   Limit spread + Spread under the gauges (W shows it); Character Studio: per character (-1 = off).
 - Crease stop (`crease` 0..1, default 0 = off; Daniel 2026-12-17): `rfJigFolds` welds the body mesh across UV seams and
-  runs Dijkstra from the joint's own skin (weight > .25): each vertex's sharpest INWARD bend in any direction (1/m, a
+  runs Dijkstra from the joint's own skin (weight > min(.25, half its max) + .35 x crease x its max: a high crease counts only
+  the part's strong weight as its own side, so its own faint weight past the fold goes too, e.g. under a breast): each vertex's sharpest INWARD bend in any direction (1/m, a
   fold / crevice / saddle) minus `RF_JIG_FOLD0` (8, so curves gentler than a 12.5 cm radius are free), an edge costs
   its length x its ends' mean: T = the least bend climbed to reach a point. Typed CSR graph + heap, cached per geometry
   and seed set (the slider only changes the fade; ~25-60 ms uncached on Lucia / Freya, was seconds per tick and froze
@@ -458,6 +459,12 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
 - Clean up (`floor` 0..0.9, default 0 = off; Daniel 2026-12-17): after coverage / spread / crease, weight under `floor`
   is dropped, eased over the 0.15 above it (`rfJigFloor`): the faint spill round a part goes, its own strong weight stays.
   Rig Studio slider (W shows it); Character Studio per character.
+- Corner only (`cov_corner` 1, default 0 = off; Daniel 2026-12-17 "stop the bleeding"): with 2+ outward gauges they
+  reach ONLY together into the corner they all point into (Up 14 + Left 8 + Back 4 = the upper-outer-back flare of a
+  breast), not each straight out on its own side (which spilled under / behind it). Rig Studio checkbox, Character
+  Studio per character (0 / 1).
+- Middle line: a part whose centre is over 2 cm off the body's middle (x = 0, bind space) never GAINS weight on the
+  other side of it (cleavage / glute crack stay the edge; its own weights there are kept).
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
   {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
