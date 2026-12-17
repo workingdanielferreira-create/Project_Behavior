@@ -907,24 +907,42 @@ function rfJigCoverage(x, wB, cov, spread, crease) { const n = x.n, P = x.pos, c
    bend angle in radians); flat and outward-curved skin is free. T[i] = the least inward bend to climb from the
    joint's own skin (its weight over a quarter) to point i (Dijkstra). Skin on this side of a fold, the fold's own
    valley included, stays near 0; the next part over the fold gets the whole bend (~1.4 for a right-angle fold) */
-function rfJigFolds(x, wB) { const m = x.m, g = m.geometry, Pa = g.attributes.position, Na = g.attributes.normal; if (!Na) return null;
-  const n = x.n, P = x.pos, id = new Int32Array(n), key = new Map(); let u = 0;
-  for (let i = 0; i < n; i++) { const k = Math.round(P[i * 3] * 2e4) + ',' + Math.round(P[i * 3 + 1] * 2e4) + ',' + Math.round(P[i * 3 + 2] * 2e4); let w = key.get(k); if (w == null) key.set(k, w = u++); id[i] = w; }
-  const nm = new THREE.Matrix3().getNormalMatrix(x.M || m.bindMatrix), v = new THREE.Vector3(), N = new Float32Array(u * 3), Pw = new Float32Array(u * 3), seed = new Uint8Array(u);
+const RF_JIG_FOLD0 = 8;   // bends gentler than a 12.5 cm radius are not creases
+function rfJigFolds(x, wB) { const m = x.m, g = m.geometry, Na = g.attributes.normal; if (!Na) return null;
+  const n = x.n, P = x.pos, seedKey = (() => { let h = 0, c = 0; for (let i = 0; i < n; i++) if (wB[i] > .25) { h = (h * 31 + i) % 2147483647; c++; } return c + ':' + h; })();
+  // cached per geometry + seeds + space: the slider only changes the fade, so dragging it never redoes this
+  const C = rfJigFolds.cache || (rfJigFolds.cache = new WeakMap()), M0 = x.M || m.bindMatrix, ck = seedKey + '|' + M0.elements.map(v => v.toFixed(4)).join(',');
+  const hit = C.get(g); if (hit && hit.k === ck && hit.n === n) return hit.T;
+  // weld across UV seams: sort vertices by a quantised position key
+  const q = 2e4, ord = new Int32Array(n), kx = new Float64Array(n); for (let i = 0; i < n; i++) { ord[i] = i; kx[i] = Math.round(P[i * 3] * q) * 1e10 + Math.round(P[i * 3 + 1] * q) * 1e5 + Math.round(P[i * 3 + 2] * q); }
+  ord.sort((a, b) => kx[a] - kx[b] || P[a * 3] - P[b * 3] || P[a * 3 + 1] - P[b * 3 + 1] || P[a * 3 + 2] - P[b * 3 + 2]);
+  const id = new Int32Array(n); let u = -1, pk = NaN, px = NaN, py = NaN, pz = NaN;
+  for (let r = 0; r < n; r++) { const i = ord[r], X = Math.round(P[i * 3] * q), Y = Math.round(P[i * 3 + 1] * q), Z = Math.round(P[i * 3 + 2] * q); if (X !== px || Y !== py || Z !== pz) { u++; px = X; py = Y; pz = Z; } id[i] = u; } u++;
+  const nm = new THREE.Matrix3().getNormalMatrix(M0), v = new THREE.Vector3(), N = new Float64Array(u * 3), Pw = new Float64Array(u * 3), seed = new Uint8Array(u);
   for (let i = 0; i < n; i++) { const w = id[i]; v.fromBufferAttribute(Na, i).applyMatrix3(nm); N[w * 3] += v.x; N[w * 3 + 1] += v.y; N[w * 3 + 2] += v.z; Pw[w * 3] = P[i * 3]; Pw[w * 3 + 1] = P[i * 3 + 1]; Pw[w * 3 + 2] = P[i * 3 + 2]; if (wB[i] > .25) seed[w] = 1; }
   for (let w = 0; w < u; w++) { const l = Math.hypot(N[w * 3], N[w * 3 + 1], N[w * 3 + 2]) || 1; N[w * 3] /= l; N[w * 3 + 1] /= l; N[w * 3 + 2] /= l; }
-  const adj = Array.from({length: u}, () => []), ix = g.index ? g.index.array : null, tri = ix ? ix.length / 3 : Pa.count / 3, seen = new Set();
-  const link = (a, b) => { if (a === b) return; const k = a < b ? a * u + b : b * u + a; if (seen.has(k)) return; seen.add(k);
+  // edges (each triangle side, both ways) in CSR form; duplicates are harmless
+  const ix = g.index ? g.index.array : null, tri = Math.floor((ix ? ix.length : n) / 3), deg = new Int32Array(u + 1);
+  const vt = (t, k) => id[ix ? ix[t * 3 + k] : t * 3 + k];
+  for (let t = 0; t < tri; t++) for (let k = 0; k < 3; k++) { const a = vt(t, k), b = vt(t, (k + 1) % 3); if (a !== b) { deg[a + 1]++; deg[b + 1]++; } }
+  for (let w = 0; w < u; w++) deg[w + 1] += deg[w];
+  const to = new Int32Array(deg[u]), cost = new Float64Array(deg[u]), len = new Float64Array(deg[u]), fill = deg.slice(0, u);
+  for (let t = 0; t < tri; t++) for (let k = 0; k < 3; k++) { const a = vt(t, k), b = vt(t, (k + 1) % 3); if (a === b) continue;
     const dx = Pw[b * 3] - Pw[a * 3], dy = Pw[b * 3 + 1] - Pw[a * 3 + 1], dz = Pw[b * 3 + 2] - Pw[a * 3 + 2], l = Math.hypot(dx, dy, dz) || 1e-9;
-    const c = Math.max(0, -((N[b * 3] - N[a * 3]) * dx + (N[b * 3 + 1] - N[a * 3 + 1]) * dy + (N[b * 3 + 2] - N[a * 3 + 2]) * dz) / l) + 1e-6 * l;   // inward turn (+ a hair of length to break ties)
-    adj[a].push(b, c); adj[b].push(a, c); };
-  for (let t = 0; t < tri; t++) { const a = id[ix ? ix[t * 3] : t * 3], b = id[ix ? ix[t * 3 + 1] : t * 3 + 1], c = id[ix ? ix[t * 3 + 2] : t * 3 + 2]; link(a, b); link(b, c); link(c, a); }
-  const D = new Float32Array(u).fill(Infinity), H = [];   // binary heap of [cost, vertex]
-  const push = (d, w) => { H.push([d, w]); let i = H.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
-  const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let s = i; if (l < H.length && H[l][0] < H[s][0]) s = l; if (r < H.length && H[r][0] < H[s][0]) s = r; if (s === i) break; [H[s], H[i]] = [H[i], H[s]]; i = s; } } return top; };
+    const c = Math.max(0, -((N[b * 3] - N[a * 3]) * dx + (N[b * 3 + 1] - N[a * 3 + 1]) * dy + (N[b * 3 + 2] - N[a * 3 + 2]) * dz) / (l * l));   // inward bend per metre along this edge
+    to[fill[a]] = b; cost[fill[a]] = c; len[fill[a]++] = l; to[fill[b]] = a; cost[fill[b]] = c; len[fill[b]++] = l; }
+  // each vertex's sharpest inward bend in any direction (1/m; a crease bends sharply across, a saddle like the crotch
+  // too), minus RF_JIG_FOLD0 so gentle body curves are free; an edge costs its length x its ends' mean = the bend climbed
+  const K = new Float64Array(u); for (let w = 0; w < u; w++) { let mx = 0; for (let k = deg[w]; k < deg[w + 1]; k++) if (cost[k] > mx) mx = cost[k]; K[w] = Math.max(0, mx - RF_JIG_FOLD0); }
+  for (let w = 0; w < u; w++) for (let k = deg[w]; k < deg[w + 1]; k++) cost[k] = len[k] * (K[w] + K[to[k]]) / 2 + 1e-6 * len[k];
+  // Dijkstra with a typed binary heap (lazy deletion)
+  const D = new Float64Array(u).fill(Infinity), cap = deg[u] + u + 1, HD = new Float64Array(cap), HV = new Int32Array(cap); let hn = 0;
+  const push = (d, w) => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (HD[p] <= d) break; HD[i] = HD[p]; HV[i] = HV[p]; i = p; } HD[i] = d; HV[i] = w; };
+  const pop = () => { const w = HV[0], ld = HD[--hn], lv = HV[hn]; let i = 0; for (;;) { const l = i * 2 + 1; if (l >= hn) break; const r = l + 1, c = r < hn && HD[r] < HD[l] ? r : l; if (HD[c] >= ld) break; HD[i] = HD[c]; HV[i] = HV[c]; i = c; } HD[i] = ld; HV[i] = lv; return w; };
   for (let w = 0; w < u; w++) if (seed[w]) { D[w] = 0; push(0, w); }
-  while (H.length) { const [d, w] = pop(); if (d > D[w]) continue; const A = adj[w]; for (let k = 0; k < A.length; k += 2) { const b = A[k], nd = d + A[k + 1]; if (nd < D[b]) { D[b] = nd; push(nd, b); } } }
-  const T = new Float32Array(n); for (let i = 0; i < n; i++) T[i] = D[id[i]]; return T; }
+  while (hn > 0) { const d = HD[0], w = pop(); if (d > D[w]) continue; for (let k = deg[w]; k < deg[w + 1]; k++) { const b = to[k], nd = d + cost[k]; if (nd < D[b]) { D[b] = nd; push(nd, b); } } }
+  const T = new Float32Array(n); for (let i = 0; i < n; i++) T[i] = D[id[i]];
+  C.set(g, {k: ck, n, T}); return T; }
 /* Add / place the jiggle bones and share the weights out. meshes = SkinnedMeshes whose CURRENT weights are the ones to
    start from (the caller restores them first on a re-bake); find(name) = the bone of a rig joint name. Returns the
    number of skin points that jiggle. Joints no longer in the list keep their (idle) bone with no weight. */
