@@ -468,7 +468,7 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   each skin point then goes to the part with the highest covered weight there (equal: more own weight) and every other
   part gets nothing there, so no point ever follows two jiggle bones. Rig Studio's W shows the same (`jigOwnPreview`).
 - Middle line: a part whose centre is over 2 cm off the body's middle (x = 0, bind space) never GAINS weight on the
-  other side of it (cleavage / glute crack stay the edge; its own weights there are kept).
+  other side of it, none within 3 mm of it, and keeps NO weight at all past it (the glute crack strip).
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
   {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).

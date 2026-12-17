@@ -907,7 +907,9 @@ function rfJigCoverage(x, wB, cov, spread, crease, floor) { const n = x.n, P = x
   if (cut) for (let i = 0; i < n; i++) up[i] = Math.min(up[i], dn[i]);
   // a part off to one side (a breast, a glute) never gains skin over the body's middle: the gauges reach up to the
   // cleavage / the crack but never onto the twin on the other side (its own weights there are left as they were)
-  if (Math.abs(c[0]) > .02) { const sx = Math.sign(c[0]); for (let i = 0; i < n; i++) if (P[i * 3] * sx < -.005 && up[i] > wB[i]) up[i] = wB[i]; }
+  // (Daniel 2026-12-17, a strip inside the glute crack: the crack's own points sit right on the middle, so nothing
+  // is gained within 3 mm of it and nothing at all, own weight included, past it)
+  if (Math.abs(c[0]) > .02) { const sx = Math.sign(c[0]); for (let i = 0; i < n; i++) { const o = P[i * 3] * sx; if (o < 0) up[i] = 0; else if (o < .003 && up[i] > wB[i]) up[i] = wB[i]; } }
   if (spread != null && spread >= 0) { const F = spread / 100;   // the spread limit: a box round c, each side at its (moved) edge
     RF_JIG_COV.forEach((k, m) => { const [a, sg] = RF_JIG_COV_AX[k], d = []; for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
       d.sort((p, q) => p - q); const edge = Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01) + (cov[m] || 0) / 100;
