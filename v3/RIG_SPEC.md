@@ -406,8 +406,8 @@ s = scale, both about the joint). `char3d.js c3dFaceBake` uses `rfFaceBaker` whe
 else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move the face joints with the face.
 
 ## 15. Flesh jiggle on any joint (Rig Studio 3D, Daniel 2026-12-16)
-- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight + Collision + Threshold. Saved as
-  `rig.jiggle = {joint: {amt, stiff, weight, col, thr}}` (weight / col + thr only when > 0) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
+- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight + Collision + Threshold + Skin weight coverage. Saved as
+  `rig.jiggle = {joint: {amt, stiff, weight, col, thr, cov_<dir>}}` (weight / col + thr / cov only when not 0) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
 - Runtime `v3/js/rigfit.js` (`rfJigList`, `rfJiggleBake`, `rfJiggleScene`, `rfJiggleSetup`, `rfJiggleTick`). Per joint A a
   bone `Swing_Jiggle_<A>` is ADDED under A (the `Swing_` prefix keeps rig layers, accessory lists and bone pickers off
   it; clips never key it). Each skin point gives `amt x weight on A x fall-off` (low on the bone, full at the flesh's
@@ -431,6 +431,16 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   the offset is clamped to the reach. Rig Studio: Collision + Threshold sliders, Show colliders (Test: white = the
   flesh, cyan limbs, orange weapons, pink other flesh). Character Studio: per-character Collision / Threshold. Clothes
   need no collider (they move with the skin under them). Other fighters' bodies are not colliders.
+- Skin weight coverage (`cov_up` / `cov_down` / `cov_left` / `cov_right` / `cov_front` / `cov_back`, cm -20..20, default 0 =
+  the joint's own skin weights, rigs unchanged; Daniel 2026-12-16): one gauge per direction in the body's rest frame (up +y,
+  left = the character's own left +x, front +z). + moves that side's edge of the jiggling skin out by that many cm, - pulls
+  it in; + on one side and - on the other shifts it (`rfJigCoverage`). Region = the skin A holds over 25 % (weighted centre,
+  95th-percentile reach per side); a point on a moved side reads the weight of the spot it maps back to along that axis
+  (no skin there, e.g. front / back on a torso shell: its own weight inside the new edge, else 0); outward gauges add
+  (max), inward ones cut (min). Covered skin past A's own weight is taken from that point's other bones (it then follows
+  A at rest-pose-identical binding), and a mesh not skinned to A (a top over the chest) gets the bone too. Rig Studio:
+  six sliders + Reset under Threshold, Mirror swaps left / right for the twin, W shows the covered skin. Character Studio:
+  per-character override per direction.
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
   {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
