@@ -5,17 +5,17 @@
   "base": "freya_female",
   "skin": "",
   "skin_tint": "#ffffff",
-  "height": 2.33,
+  "height": 1.8,
   "body": {
     "bulk": 1,
     "head": 1,
-    "neck_len": 1,
+    "neck_len": 0.74,
     "neck_thick": 1,
     "torso_len": 1,
     "chest": 1,
     "waist": 1,
     "hips": 1,
-    "bust": 1,
+    "bust": 0.86,
     "glutes": 1,
     "shoulders_L": 1,
     "shoulders_R": 1,
@@ -40,7 +40,16 @@
     "foot_L": 1,
     "foot_R": 1
   },
-  "bones": {},
+  "bones": {
+    "pectoralL": {
+      "L": 1.45,
+      "G": 1.35
+    },
+    "pectoralR": {
+      "L": 1.45,
+      "G": 1.35
+    }
+  },
   "face": {
     "head_width": 0,
     "head_height": 0,
@@ -72,50 +81,26 @@
   "base_meshes": {
     "Hair": {
       "on": false,
-      "tint": "#ffffff",
-      "swing": 0.64,
-      "stiff": 0
+      "tint": "#ffffff"
     },
     "Hair_1": {
       "on": false,
-      "tint": "#ffffff",
-      "swing": 0.64,
-      "stiff": 0
+      "tint": "#ffffff"
     },
-    "Freya_Eyebrows": {
+    "Eyes": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Eyes_1": {
       "on": true,
       "tint": "#ffffff"
     },
     "Freya_Under": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "Freya_Body": {
-      "on": true,
+      "on": false,
       "tint": "#ffffff"
     }
   },
-  "parts": {
-    "hair": {
-      "file": "bases/supplied_parts/hair/Female_Strand_Hair_17.glb",
-      "tint": "#ff4f9a",
-      "fit": 0,
-      "pos": [
-        0,
-        -0.126,
-        0.036
-      ],
-      "rot": [
-        21,
-        0,
-        0
-      ],
-      "scale": 1.16,
-      "swing": 0.07,
-      "stiff": 0,
-      "pal": "accent"
-    }
-  },
+  "parts": {},
   "weapons": {
     "R": false,
     "L": false
@@ -150,21 +135,30 @@
   "swing_on": true,
   "jiggle": {
     "DEF-breastL": {
-      "stiff": 0.1,
-      "swing": 0.25
+      "swing": 0.78,
+      "weight": 0.56,
+      "col": 0.4
+    },
+    "DEF-breastR": {
+      "swing": 0.8,
+      "stiff": 0.12,
+      "weight": 0.66
+    },
+    "pectoralL": {
+      "cov_left": 0
     }
   },
   "shade": {
     "style": "anime",
-    "shadow": "#8a7aaa",
-    "split": 0.5,
-    "soft": 0.006,
-    "rim": 0.45,
-    "rim_col": "#ffffff",
-    "spec": 0.6,
-    "face": 0.55,
-    "ink_w": 1.2,
-    "ink_col": "#120d18"
+    "shadow": "#c79a90",
+    "split": 0.54,
+    "soft": 0.19,
+    "rim": 0.13,
+    "rim_col": "#ffe1c2",
+    "spec": 0,
+    "face": 1,
+    "ink_w": 0,
+    "ink_col": "#2a1612"
   },
   "palette": {
     "main": "#2a2f5a",
@@ -175,7 +169,5 @@
   "notes": "",
   "base_file": "bases/supplied_bases/Freya_Female.glb",
   "skin_file": "",
-  "part_bodies": [
-    "bases/quaternius_ubc/Superhero_Female.glb"
-  ]
+  "part_bodies": []
 }
