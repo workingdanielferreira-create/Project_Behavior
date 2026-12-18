@@ -9,6 +9,7 @@
           ?action=<the action / clip being worked on>
         Each studio reads what applies to it (PBEditIn.params()) and opens that instead of its last item:
           Rig Studio 3D: the base (base / file, else the character's .char3d.json base_file);
+          Weight Studio 3D: the same base, its pose test on that action (clip) when the game clips have it;
           Character Studio 3D: the character's .char3d.json (else a new character on that base), the action as pose;
           Rig Forge 3D: the .glb (file, else <char>/<char>.glb, else the base), on that action;
           FX Studio 3D: the character, on that action;
@@ -17,6 +18,7 @@
 var PBEditIn = (function () {
   var STUDIOS = [
     {id: 'rigstudio', name: 'Rig Studio 3D', file: 'rigstudio3d.html', note: 'joints + skin weights of a base body'},
+    {id: 'weightstudio', name: 'Weight Studio 3D', file: 'weightstudio3d.html', note: 'paint a base body\'s skin weights by hand'},
     {id: 'charstudio', name: 'Character Studio 3D', file: 'charstudio3d.html', note: 'body, face, parts, weapons, look'},
     {id: 'rigforge', name: 'Rig Forge 3D', file: 'rigforge3d.html', note: 'clips: key poses, timing, anchors'},
     {id: 'fxstudio', name: 'FX Studio 3D', file: 'fxstudio3d.html', note: 'FX, action settings, conditions'},

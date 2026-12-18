@@ -497,3 +497,14 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   follow the skin. Rest pose unchanged (0.000 mm checked on Lucia); moving the glute joint in Rig Studio moves the skin.
 - Checked against Freya (thigh-length units): weight > .05 reaches .32 below / .31 above the hip joint on Lucia
   (Freya .42 / .17), Mannequin_Female .32 / .28, VRoid_Female .35 / .21.
+
+## 17. Painted skin weights (Weight Studio 3D, Daniel 2026-12-17)
+
+`<Base>.rig.json` `weights: 'painted'` = skin weights painted by hand in `v3/tools/weightstudio3d.html` (README
+"Weight Studio 3D"). `skin{<mesh key>: {n, bones, j, w16}}`: mesh key = mesh name (or `#<index in rfMeshes>` when names
+repeat), bones = canonical names (a bone's own name when two bones share one; rfApply looks it up by own name then),
+j = 4 bone indices per point (Uint16), w16 = 4 weights per point (Uint16 / 65535, each point sums to 1). rfApply binds
+every mesh to those bones with inverse binds from the joints, so moving joints in Rig Studio never changes painted
+weights. Rules kept by the studio: at most 4 influences, normalised, locks respected. Glute carve (section 16) only runs
+while no skin follows the glute bones, so painted glutes are used as painted.
+

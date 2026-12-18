@@ -2391,6 +2391,40 @@ Rotate (R) or Squash (S) a joint poses it for that expression only; Amount previ
 blends the game uses; Weights (W) shows the skin a face joint pulls. "Use this face rig in the game" saves it as
 `rig.face`; the game and Character Studio bake those poses into the same expression shape keys (RIG_SPEC section 14).
 
+## Weight Studio 3D (Daniel 2026-12-17)
+
+`Weight Studio 3D.bat` -> `v3/tools/weightstudio3d.html`: paint a base body's skin weights straight onto the model,
+the way Maya's Paint Skin Weights / Blender's Weight Paint work (Daniel: "the skin weight painting needs its own studio,
+it's too unstable in the rig studio; I want precision and direct control"). The body is read exactly as the game reads
+it (`c3dParse` + `rfApply` with its `.rig.json`, glute carve included) and skinned on the CPU, so the brush hits and
+measures the body as shown, posed or not (checked: same points as three.js's own skinning, 0.0001 mm).
+- **Brushes**: Replace / Add / Subtract / Scale / Smooth (keys R A X C S), Value (slider, number, colour swatches of the
+  ramp), Strength, Radius in cm (`[` `]`, Shift = strength), Falloff smooth / linear / sharp / sphere / constant. Reach
+  **Along the skin** (default: walking distance over the welded mesh, never jumps a gap onto the other thigh or the next
+  finger) or **Sphere** (through, optional front only). A stroke never goes past Strength however often it passes over
+  a spot (Build up = it does). Ctrl+click = pick the strongest bone there, Shift+click = take its weight as Value.
+- **Rules every point keeps**: weights sum to 1, at most 4 bones (the game's limit; smallest unlocked go first), the
+  other unlocked bones of a point take up the rest in their own proportion; lowering a bone with nothing else there
+  gives the rest to the bone it hangs from. **Lock** (L) a bone: painting and normalising never change it. Points at one
+  spot (UV / material seams) are one point.
+- **Mirror X** (M): the same dab on the twin bone at the mirrored spot (nearest rest point to the reflection within
+  2.5 cm, like Maya's closest point: real meshes are not point-symmetric). Mirror left -> right / right -> left tools.
+- **Show**: Picked bone on a ramp (Heat, Thermal, Skin tones pale -> deep, Grey), threshold lines every 0.1 (per pixel,
+  the 0.5 line stronger), zero = grey; All bones (each bone its own colour, mixed by weight); Model (own textures);
+  wireframe; bones (picked one yellow). HUD lists the weights under the brush.
+- **Pose test**: bend the picked bone (X / Y / Z, +-150 deg) and / or any clip (game clips, weapon moves, packs, Paragon,
+  retargeted as in Rig Studio), play or scrub; painting works on the bent body and shows at once.
+- **Tools**: Flood (picked bone's skin / mesh of the last stroke / whole body), Smooth bone x N, Prune below, Copy body
+  weights onto a part (4 nearest body points), Model's own weights, Revert to saved. Undo / redo every stroke (200).
+- **Save** (Ctrl+S) re-reads `<Base>.rig.json` and changes only its weights: `weights: 'painted'`, `skin{}` for every
+  skinned mesh at 16 bits (`w16`, rigfit.js `rfPackSkin16` / `rfSkinData`), `painted {by, at}`. Joints / rot / jiggle /
+  face / template stay as Rig Studio saved them; a body without a rig file gets one with its joints where the model has
+  them. Saving without painting moves a posed Lucia / Freya / VRoid / Superhero by at most 0.004 mm.
+- **Linked**: Edit in (every studio lists it), Rig Studio "Paint weights in Weight Studio…", Character Studio Base tab
+  button. Live sync both ways: Rig Studio / Character Studio / Rig Forge reload the rig file it saves; it reloads when
+  they save the body or the rig (asks if unsaved painting). Rig Studio shows a **Painted** weights choice and keeps the
+  painted skin exactly when joints move (bones are stored by name; switching to auto / keep asks first).
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit

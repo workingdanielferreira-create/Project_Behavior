@@ -174,7 +174,9 @@ input[type=range] { width: 150px; }
         <label title="The model's own skin weights; only the pivots move. Best for bodies weighted by an artist (VRoid, Freya, Quaternius)"><input type="radio" name="wmode" value="keep"> Keep model's</label>
         <label title="New weights from these joints (rigfit.js rfAutoWeights). Use it for bodies whose weights were made for a wrong skeleton (the mannequins)"><input type="radio" name="wmode" value="auto"> Auto from joints</label>
         <label id="wLucia" title="Female rig base: Lucia's own (artist) skin weights copied onto this body, bone by bone through the joints (rigfit.js rfTransferWeights)"><input type="radio" name="wmode" value="lucia"> From Lucia</label>
+        <label id="wPainted" title="The weights painted by hand in Weight Studio 3D (saved in this rig file). They stay exactly as painted when you move joints here: each point keeps its bones by name"><input type="radio" name="wmode" value="painted"> Painted</label>
       </div>
+      <div class="row"><button type="button" id="paintBtn" title="Open this body in Weight Studio 3D: paint its skin weights by hand (brushes, value, strength, falloff, locks, mirror). Its saves show up here by themselves">Paint weights in Weight Studio…</button></div>
       <div class="row"><label title="How far each joint's bend fades into the limb (x the limb's thickness)">Joint softness <input id="soft" type="range" min="0.2" max="2" step="0.05"></label><span id="softV" class="note" style="padding:2px 6px"></span></div>
       <div class="row"><label title="Smoothing passes over the mesh after the joint fades">Smoothing <input id="smooth" type="range" min="0" max="20" step="1"></label><span id="smoothV" class="note" style="padding:2px 6px"></span></div>
     </div>
@@ -322,7 +324,7 @@ async function openBase(path) {
   if (R.rig0 && R.rig0.joints) for (const n in R.rig0.joints) R.J[n] = new THREE.Vector3().fromArray(R.rig0.joints[n]);
   R.rot = R.rig0 && R.rig0.rot ? JSON.parse(JSON.stringify(R.rig0.rot)) : {};
   R.jig = R.rig0 && R.rig0.jiggle ? JSON.parse(JSON.stringify(R.rig0.jiggle)) : {};
-  R.weights = R.rig0 ? R.rig0.weights || 'keep' : (/Mannequin/i.test(path) ? 'auto' : 'keep');
+  R.weights = R.rig0 ? R.rig0.weights || 'keep' : (/Mannequin/i.test(path) ? 'auto' : 'keep'); if (R.weights === 'painted' && !hasPainted()) R.weights = 'keep';
   if (R.weights === 'lucia' && !await luciaSrc()) R.weights = 'auto';
   initFace();
   R.soft = R.rig0 && R.rig0.soft || .8; R.smooth = R.rig0 && R.rig0.smooth != null ? R.rig0.smooth : 6;
@@ -516,7 +518,7 @@ function posed1() { R.fuse = true; $('fUse').checked = true; syncRig(); fillXYZ(
 /* how much each shown vertex follows the Head bone (the game bakes expressions x this) */
 function headW() { if (R.hw && R.hwKey === R.weights) return R.hw; const A = newWeights();
   R.hw = R.meshes.map((pm, mi) => { const n = pm.userData.pos0.length / 3, out = new Float32Array(n); let si, sw, idx = -1;
-    if (A) { si = A[mi].si; sw = A[mi].sw; idx = A[mi].bones.indexOf('Head'); }
+    if (A && A[mi]) { si = A[mi].si; sw = A[mi].sw; idx = A[mi].bones.indexOf('Head'); }
     else { const src = pm.userData.src; if (src.isSkinnedMesh) { si = src.geometry.attributes.skinIndex; sw = src.geometry.attributes.skinWeight; idx = src.skeleton.bones.findIndex(b => rtCanon(b.name) === 'Head'); } }
     if (idx < 0 || !si) return out;
     for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (getW(si, i, k) === idx) w += getW(sw, i, k); out[i] = w; } return out; });
@@ -623,9 +625,10 @@ $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
 
 /* ---------------------------------------------------------------- weights */
 function syncSettings() { document.querySelectorAll('input[name=wmode]').forEach(r => { r.checked = r.value === R.weights; });
-  $('wLucia').hidden = R.tpl !== 'lucia_female'; $('tplSel').value = R.tpl; $('tplNote').textContent = Object.keys(R.T).length ? '+' + Object.keys(R.T).length + ' bones' : '';
+  $('wLucia').hidden = R.tpl !== 'lucia_female'; $('wPainted').hidden = !hasPainted() && R.weights !== 'painted'; $('tplSel').value = R.tpl; $('tplNote').textContent = Object.keys(R.T).length ? '+' + Object.keys(R.T).length + ' bones' : '';
   $('soft').value = R.soft; $('softV').textContent = (+R.soft).toFixed(2); $('smooth').value = R.smooth; $('smoothV').textContent = R.smooth; }
 document.querySelectorAll('input[name=wmode]').forEach(r => { r.onchange = async () => { if (r.value === 'lucia' && !await luciaSrc()) { syncSettings(); return; }
+  if (R.weights === 'painted' && r.value !== 'painted' && await PBSync.ask('This body has weights painted by hand in Weight Studio 3D. Use ' + ({keep: 'the model\'s own', auto: 'auto', lucia: 'From Lucia'}[r.value] || r.value) + ' weights instead? Saving here then replaces the painted ones (the old file goes to _backups; Painted stays pickable until you save).', ['Switch', 'Keep painted']) !== 0) { syncSettings(); return; }
   R.weights = r.value; paintWeights(); drawHud(); if (R.test) setTest(true); }; });
 $('soft').oninput = () => { R.soft = +$('soft').value; $('softV').textContent = R.soft.toFixed(2); R.auto = null; };
 $('soft').onchange = () => { paintWeights(); if (R.test) setTest(true); };
@@ -641,7 +644,13 @@ function autoWeights() { const key = bodySnap() + R.soft + '/' + R.smooth; if (R
     return rfAutoWeights(Jv, pos, g.index ? g.index.array : null, {soft: R.soft, smooth: R.smooth, normals: nor}); });
   R.autoKey = key; return R.auto; }
 /* the skin weights shown / saved when they are not the model's own: auto from joints, or Lucia's (Female rig base) */
-function newWeights() { return R.weights === 'auto' ? autoWeights() : R.weights === 'lucia' && R.lsrc ? luciaWeights() : null; }
+function newWeights() { return R.weights === 'auto' ? autoWeights() : R.weights === 'lucia' && R.lsrc ? luciaWeights() : R.weights === 'painted' ? paintedWeights() : null; }
+/* "Painted": the weights painted in Weight Studio 3D, as stored in the rig file (16-bit), per shown mesh (null = a mesh
+   the file has none for: its own weights). They never change with the joints; Save writes them back as they are */
+const hasPainted = () => !!(R.rig0 && R.rig0.skin && R.rig0.weights === 'painted');
+const meshKey = (pm, mi) => R.meshes.filter(o => o.name === pm.name).length > 1 || !pm.name ? '#' + mi : pm.name;
+function paintedWeights() { if (!hasPainted()) return null; if (R.pw && R.pwOf === R.rig0) return R.pw;
+  R.pw = R.meshes.map((pm, mi) => { const sk = R.rig0.skin[meshKey(pm, mi)]; return sk && sk.n === pm.geometry.attributes.position.count ? rfSkinData(sk) : null; }); R.pwOf = R.rig0; return R.pw; }
 /* "From Lucia": her body's own skin weights (read once from her .glb), moved onto this body through the joints */
 async function luciaSrc() { if (R.lsrc) return R.lsrc; const ref = RF_TEMPLATES.lucia_female.ref; status('Reading Lucia\'s skin weights…');
   const b = await load(ref); if (!b) { status('From Lucia needs characters/' + ref + ' (connect the characters folder, or run Update V3).', true); return null; }
@@ -723,6 +732,8 @@ function jigOwnPreview(pm, mi, n, si, sw, get, wv, cw, S) {
   if (parts.length > 1) rfJigOwn(n, parts);
   const pos = new Float32Array(n * 3), v = new THREE.Vector3(), g = pm.geometry; for (let i = 0; i < n; i++) v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(pm.matrixWorld).toArray(pos, i * 3);
   rfJigBuffer(pos, n, parts); return parts[0].wC; }
+$('paintBtn').onclick = () => { const u = new URL('weightstudio3d.html', location.href); u.search = ''; if (R.path) u.searchParams.set('base', R.path); if (R.test && $('clipSel').value) u.searchParams.set('action', $('clipSel').value);
+  if (dirty()) status('Unsaved joint changes here: Weight Studio reads the saved rig file (Save first to paint on these joints).', true); window.open(u.href, 'pbv3_weightstudio'); };
 $('wBtn').onclick = () => { R.showW = !R.showW; $('wBtn').setAttribute('aria-pressed', R.showW); if (R.showW && !R.sel) status('Pick a joint to see its skin weight.'); paintWeights(); };
 $('xrayBtn').onclick = () => { R.xray = !R.xray; $('xrayBtn').setAttribute('aria-pressed', R.xray); paintWeights(); };
 
@@ -734,7 +745,8 @@ function rigData(withSkin) { const joints = {}; RF_BONES.forEach(([n]) => { if (
   const rot = {}; for (const n in R.rot) { const q = R.rot[n]; if (R.J[n] && Math.abs(q[3]) < 1 - 1e-7) rot[n] = q.map(v => Math.round(v * 1e6) / 1e6); } if (Object.keys(rot).length) out.rot = rot;
   if (R.fuse) out.face = faceData();
   const jig = {}; for (const n in R.jig) if (R.J[n]) jig[n] = {amt: Math.round(R.jig[n].amt * 100) / 100, stiff: Math.round(R.jig[n].stiff * 100) / 100}; for (const n in jig) { const g = R.jig[n]; if (g.weight > 0) jig[n].weight = Math.round(g.weight * 100) / 100; if (g.col > 0) { jig[n].col = Math.round(g.col * 100) / 100; jig[n].thr = Math.round((g.thr != null ? g.thr : RF_JIG_DEF.thr) * 10) / 10; } RF_JIG_COV.forEach(k => { const v = Math.round((+g['cov_' + k] || 0) * 10) / 10; if (v) jig[n]['cov_' + k] = v; }); if (g.spread != null && g.spread >= 0) jig[n].spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) jig[n].crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) jig[n].floor = Math.round(g.floor * 100) / 100; if (g.cov_corner > 0) jig[n].cov_corner = 1; } if (Object.keys(jig).length) out.jiggle = jig;
-  if (withSkin && newWeights()) { const A = newWeights(); out.skin = {}; R.meshes.forEach((pm, mi) => { const key = R.meshes.filter(o => o.name === pm.name).length > 1 || !pm.name ? '#' + mi : pm.name; out.skin[key] = rfPackSkin(A[mi], pm.geometry.attributes.position.count); }); }
+  if (R.weights === 'painted' && hasPainted()) { if (withSkin) out.skin = R.rig0.skin; if (R.rig0.painted) out.painted = R.rig0.painted; }   // painted in Weight Studio 3D: kept exactly
+  else if (withSkin && newWeights()) { const A = newWeights(); out.skin = {}; R.meshes.forEach((pm, mi) => { const key = R.meshes.filter(o => o.name === pm.name).length > 1 || !pm.name ? '#' + mi : pm.name; out.skin[key] = rfPackSkin(A[mi], pm.geometry.attributes.position.count); }); }
   return out; }
 const dirty = () => !!R.path && JSON.stringify(rigData(false)) !== R.saved;
 async function save() { if (!R.path) return; const data = rigData(true), txt = JSON.stringify(data) + '\n', p = rigPath(R.path);
@@ -806,7 +818,7 @@ async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGi
   let c = null; try { c = rtClips(src.list.filter(k => k.name === sel.value), src.scene, gl.scene)[sel.value]; } catch (e) { status('Could not fit ' + sel.value + ' to this body: ' + e.message, true); return; }
   mixer = new THREE.AnimationMixer(gl.scene); if (c) mixer.clipAction(c).play();
   const shown = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : sel.value;
-  status('Test: ' + srcLabel(rel) + ' · ' + shown + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? (R.weights === 'lucia' ? 'Lucia\'s weights' : 'auto weights') : 'model\'s weights') + ', ' + rfTpl(R.tpl).short.toLowerCase() + ' rig base' : '') + (R.jst.list.length ? ', jiggle on ' + R.jst.list.map(j => j.d.n).join(', ') + ' (' + jpts + ' skin points; K = shake)' : '') + '. T = back to editing.'); }
+  status('Test: ' + srcLabel(rel) + ' · ' + shown + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + (info.skinned ? (R.weights === 'lucia' ? 'Lucia\'s weights' : R.weights === 'painted' ? 'painted weights' : 'auto weights') : 'model\'s weights') + ', ' + rfTpl(R.tpl).short.toLowerCase() + ' rig base' : '') + (R.jst.list.length ? ', jiggle on ' + R.jst.list.map(j => j.d.n).join(', ') + ' (' + jpts + ' skin points; K = shake)' : '') + '. T = back to editing.'); }
 $('testBtn').onclick = () => setTest(!R.test);
 $('pauseBtn').onclick = () => setPause(!PLAY.paused);
 $('speedSel').value = String(PLAY.speed); if (!$('speedSel').value) { PLAY.speed = 1; $('speedSel').value = '1'; }
@@ -817,7 +829,7 @@ $('clipSel').onchange = () => { localStorage.setItem('pbRigClip:' + $('srcSel').
 /* ---------------------------------------------------------------- hud, keys, loop */
 function drawHud() { $('hud').innerHTML = R.path ? '<b>' + (R.bases.find(b => b.file === R.path) || {name: R.path}).name + '</b> · ' + (R.H * 100).toFixed(0) + ' cm<br>' +
   (R.sel ? 'picked: <b>' + R.sel + '</b>' + ($('mirror').checked && isSide(R.sel) ? ' (+ ' + rfMirrorName(R.sel) + ')' : '') + '<br>' : '') +
-  'rig base: ' + rfTpl(R.tpl).short + ' · weights: ' + ({auto: 'auto from joints', lucia: 'from Lucia'}[R.weights] || 'model\'s own') + (dirty() ? ' · <b>unsaved</b>' : '') +
+  'rig base: ' + rfTpl(R.tpl).short + ' · weights: ' + ({auto: 'auto from joints', lucia: 'from Lucia', painted: 'painted (Weight Studio)'}[R.weights] || 'model\'s own') + (dirty() ? ' · <b>unsaved</b>' : '') +
   (R.fm ? '<br>face: ' + (R.fe ? 'posing <b>' + R.fe + '</b> (' + Math.round(R.amt * 100) + '%)' : R.mix ? 'preview mix' : 'rest (place the joints)') + (R.fuse ? '' : ' · not used in the game yet') : '') + '<br><span style="color:#ffd27a">●</span> moved · <span style="color:#b9c0d6">●</span> added bone' : ''; }
 window.addEventListener('keydown', e => { const typing = /input|select/i.test(e.target.tagName) && !/range|checkbox|radio/.test(e.target.type), k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
