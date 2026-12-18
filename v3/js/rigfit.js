@@ -10,8 +10,9 @@
    - rot (optional): {name: [x, y, z, w]} model-space turn of a joint's rest orientation (the Rotate rings);
    - weights: 'keep' (the model's own skin weights; safe for artist-weighted bodies) or 'auto' (rfAutoWeights, stored
      in skin{} so a later change of the algorithm never changes a saved rig), 'lucia' (From Lucia, stored the same way)
-     or 'painted' (Weight Studio 3D, v3/tools/weightstudio3d.html: painted by hand, stored 16-bit in skin{}.w16; Rig
-     Studio keeps them as they are when joints move: bones are stored by name, inverse binds come from the joints);
+     or 'painted' (stored 16-bit in skin{}.w16). Every skin weighting (these, soft / smooth and the jiggle coverage
+     keys) is made in Weight Studio 3D (v3/tools/weightstudio3d.html, 2026-12-18); Rig Studio keeps it as saved when
+     joints move: bones are stored by name, inverse binds come from the joints;
    - the template's missing bones are added (fingers, toes, head top, jaw, eyes ...), so every base carries the whole
      skeleton. An original rig's OWN bones (hair / skirt / twist / face bones, retarget.js rtUseMap) can be moved and
      turned too: joints / rot keyed by their own name (Rig Studio saves only the ones moved). Clips still play: retarget.js carries each named bone's world rotation, extra bones follow their parent.
@@ -1070,6 +1071,27 @@ function rfJigBuffer(P, n, parts) { const own = new Int16Array(n).fill(-1); let 
       const d = Math.hypot(BP[j * 3] - Q[0], BP[j * 3 + 1] - Q[1], BP[j * 3 + 2] - Q[2]), t = Math.min(1, d / RF_JIG_BUF), f = t * t * (3 - 2 * t);
       if (f < 1) { q.wC[i] *= f; q.cut = any = true; } } });
   return any; }
+/* every jiggling part's own skin and covered weights, then one point one part + the still buffer (rfJiggleBake's
+   first step; Weight Studio 3D's Jiggle view runs the same to show what each jiggle bone takes). M = [{m (mesh),
+   W {si, sw}, pos (bind space), n, M (bind matrix), bones (optional: what si indexes; else m.skeleton.bones)}],
+   L = rfJigList entries with A = the joint's bone (as found in bones). Sets e.best {x, j, c}, e.wB, e.wC, e.own.
+   memo (optional) = {key(e) -> string, map}: a part whose key is unchanged reuses its covered weights */
+function rfJigParts(M, L, memo) {
+  // first every part's own skin (the mesh with most of its weight) and its covered weights, from the weights as they
+  // came (before any part moves skin to its jiggle bone), so one part never sees another's jiggle bone as free skin
+  L.forEach(e => { const A = e.A;
+    let best = null; M.forEach(x => { const j = (x.bones || x.m.skeleton.bones).indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++; if (!best || c > best.c) best = {x, j, c}; });
+    if (!best || !best.c) return; e.best = best; const mk = memo && memo.key(e) + '|' + M.indexOf(best.x), hit = mk && memo.map.get(mk);
+    if (hit) { e.wB = hit.wB; e.wC = Float32Array.from(hit.wC); return; }
+    const body = best.x, wB = new Float32Array(body.n);
+    for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === best.j && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
+    const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
+    e.wB = wB; e.wC = Float32Array.from(cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor) : wB);
+    if (mk) { if (memo.map.size > 64) memo.map.clear(); memo.map.set(mk, {wB, wC: Float32Array.from(e.wC)}); } });
+  // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
+  // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
+  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; if (P.length > 1) rfJigOwn(x.n, P); rfJigBuffer(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
+  return L; }
 function rfJiggleBake(meshes, list, find) {
   const bm = new THREE.Matrix4(), v = new THREE.Vector3(), seg = new THREE.Vector3(), q = new THREE.Vector3(); let moved = 0;
   const L = list.map(e => { const A = find(e.n); return A && A.isBone ? Object.assign({A}, e) : null; }).filter(Boolean);
@@ -1080,17 +1102,7 @@ function rfJiggleBake(meshes, list, find) {
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); v.toArray(pos, i * 3); }
     return {m, W, pos, n, M: m.bindMatrix}; });
   const C = L.some(e => e.col > 0) ? rfJigColBones(M, find) : [];
-  // first every part's own skin (the mesh with most of its weight) and its covered weights, from the weights as they
-  // came (before any part moves skin to its jiggle bone), so one part never sees another's jiggle bone as free skin
-  L.forEach(e => { const A = e.A;
-    let best = null; M.forEach(x => { const j = x.m.skeleton.bones.indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++; if (!best || c > best.c) best = {x, j, c}; });
-    if (!best || !best.c) return; e.best = best; const body = best.x, wB = new Float32Array(body.n);
-    for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === best.j && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
-    const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
-    e.wB = wB; e.wC = Float32Array.from(cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor) : wB); });
-  // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
-  // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
-  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; if (P.length > 1) rfJigOwn(x.n, P); rfJigBuffer(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
+  rfJigParts(M, L);
   L.forEach(e => { const A = e.A, best = e.best; if (!best) return;
     // A's segment (bind space), from the mesh with most of A's skin
     const RA = bm.copy(best.x.m.skeleton.boneInverses[best.j]).invert().clone(), pa = new THREE.Vector3().setFromMatrixPosition(RA), sA = rfJigScale(RA);
