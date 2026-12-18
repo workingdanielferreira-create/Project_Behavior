@@ -924,8 +924,9 @@ function rfJigList(rig, over) { const J = rig && rig.jiggle, out = []; if (!J ||
     const col = rfJigNum(o.col != null ? o.col : r.col, RF_JIG_DEF.col), t = +(o.thr != null ? o.thr : r.thr), thr = isFinite(t) ? Math.max(0, Math.min(5, t)) : RF_JIG_DEF.thr;
     const cov = rfJigCov(r, o), sp = +(o.spread != null ? o.spread : r.spread), spread = isFinite(sp) && sp >= 0 ? Math.min(RF_JIG_COV_MAX, sp) : null;
     const crease = rfJigNum(o.crease != null ? o.crease : r.crease, 0), floor = Math.min(.9, rfJigNum(o.floor != null ? o.floor : r.floor, 0));
+    const cm = (k, hi) => { const v = +(o[k] != null ? o[k] : r[k]); return isFinite(v) ? Math.max(0, Math.min(hi, v)) : 0; }, fade_up = cm('fade_up', 10);
     const mo = {}; Object.keys(RF_JIG_RANGE).forEach(k => { mo[k] = rfJigVal(r, o, k); });
-    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, painted: rig.weights === 'painted'}, mo)); }
+    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, painted: rig.weights === 'painted'}, mo)); }
   return out; }
 /* the spring of a joint: per 60 Hz step, k = pull back, drag = damping (stiffness 0..1 as Character Studio's swing) */
 const rfJigSpring = (st, damp, kup, kside) => { const k = .02 + .28 * st * st, drag = .03 + .12 * st, kv = k * (kup || 1), kh = k * (kside || 1);
@@ -1105,8 +1106,43 @@ function rfJigParts(M, L, memo) {
     if (mk) { if (memo.map.size > 64) memo.map.clear(); memo.map.set(mk, {wB, wC: Float32Array.from(e.wC)}); } });
   // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
   // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
-  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; if (P.length > 1) rfJigOwn(x.n, P); rfJigBuffer(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
+  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; if (P.length > 1) rfJigOwn(x.n, P); rfJigBuffer(x.pos, x.n, P); rfJigFade(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
   return L; }
+/* fade up (Daniel 2026-12-19: "needs some weighting fading up slightly to remove that sharp angle from the upper
+   chest"). fade_up (cm, 0..10, 0 = off), upper half of the part only (above its centre): still skin above its top edge
+   (mostly upward from its nearest weighted point, a real edge under .3) takes that edge's weight easing to 0 over
+   fade_up cm, then the band (its soft edge + the new slope) is smoothed, so the top bends onto the chest instead of
+   kinking. Never onto another part's skin or across the body's middle; the cleavage, sides and fold below are left as
+   they are. Makes the bake use these weights (e.own, e.grow). P = bind positions, parts = [{wB, wC, ...}] */
+function rfJigFade(P, n, parts) { const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  parts.forEach((q, k) => { const up = (q.fade_up || 0) / 100; if (!(up > 0)) return;
+    const others = i => parts.some((o, m) => m !== k && o.wC[i] > 1e-3);
+    let mx = 0, my = 0, mw = 0; for (let i = 0; i < n; i++) if (q.wB[i] > .25) { mx += P[i * 3] * q.wB[i]; my += P[i * 3 + 1] * q.wB[i]; mw += q.wB[i]; } const sx = mw > 0 && Math.abs(mx / mw) > .02 ? Math.sign(mx / mw) : 0, cy = mw > 0 ? my / mw : -1e9;
+    if (up > 0) { const S = [], si = []; for (let i = 0; i < n; i++) if (q.wC[i] > 1e-3) { S.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); si.push(i); }
+      if (S.length) { const SP = Float32Array.from(S), near = rfJigNear(SP, si.length, up), h = Math.max(.008, up / 4), zone = [];
+        const Zs = []; for (let i = 0; i < n; i++) if (!(q.wC[i] > 1e-3)) Zs.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+        const edge = rfJigNear(Float32Array.from(Zs), Zs.length / 3, h);
+        // upper half only (above the part's centre: the top and upper slope; the cleavage, sides and fold below are left as
+        // they are). Still skin above the part's edge (mostly upward from its nearest weighted point, which is a real edge: under .3,
+        // so a hole inside the part such as the nipple is left alone; not another part's, not across the middle) takes
+        // that edge's weight, easing to 0 over fade_up cm
+        for (let i = 0; i < n; i++) { if (P[i * 3 + 1] < cy) continue; if (q.wC[i] > 1e-3) { if (q.wC[i] < .6 && edge(P, i) >= 0) zone.push(i); continue; }
+          if (others(i) || (sx && P[i * 3] * sx < .003)) continue; const j = near(P, i); if (j < 0) continue; const we = q.wC[si[j]];
+          const dx = P[i * 3] - SP[j * 3], dy = P[i * 3 + 1] - SP[j * 3 + 1], dz = P[i * 3 + 2] - SP[j * 3 + 2], d = Math.hypot(dx, dy, dz);
+          if (!(dy > 0) || dy < .5 * d || we >= .3) continue; q.wC[i] = we * (1 - sm(d / up)); if (q.wC[i] > 1e-3) { zone.push(i); q.grow = q.cut = true; } else q.wC[i] = 0; }
+        // then a light smoothing over that band (the part's soft edge + the new slope), so the edge's step becomes a slope
+        const G = new Map(), key = (x, y, z) => x + ',' + y + ',' + z, c = v => Math.floor(v / h);
+        for (let i = 0; i < n; i++) { if (others(i)) continue; const kk = key(c(P[i * 3]), c(P[i * 3 + 1]), c(P[i * 3 + 2])); let l = G.get(kk); if (!l) G.set(kk, l = []); l.push(i); }   // every point (zeros too: the slope eases into the still skin)
+        const inz = new Uint8Array(n); zone.forEach(i => inz[i] = 1);
+        const nb = zone.map(i => { const out = [], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], cx = c(x), cy = c(y), cz = c(z);
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) { const l = G.get(key(cx + a, cy + b, cz + d)); if (!l) continue;
+            for (const j of l) { const r2 = ((P[j * 3] - x) ** 2 + (P[j * 3 + 1] - y) ** 2 + (P[j * 3 + 2] - z) ** 2) / (h * h); if (r2 <= 1) out.push(j, Math.exp(-3 * r2)); } }
+          return out; });
+        const w = Float32Array.from(q.wC), w2 = new Float32Array(zone.length);
+        for (let it = 0; it < 3; it++) { zone.forEach((i, z) => { const l = nb[z]; let s = 0, t = 0; for (let m = 0; m < l.length; m += 2) { s += w[l[m]] * l[m + 1]; t += l[m + 1]; } w2[z] = t > 0 ? s / t : w[i]; });
+          zone.forEach((i, z) => { w[i] = w2[z]; }); }
+        zone.forEach(i => { q.wC[i] = w[i] > 2e-3 ? w[i] : 0; q.cut = true; }); } }
+  }); }
 function rfJiggleBake(meshes, list, find) {
   const bm = new THREE.Matrix4(), v = new THREE.Vector3(), seg = new THREE.Vector3(), q = new THREE.Vector3(); let moved = 0;
   const L = list.map(e => { const A = find(e.n); return A && A.isBone ? Object.assign({A}, e) : null; }).filter(Boolean);
@@ -1134,7 +1170,7 @@ function rfJiggleBake(meshes, list, find) {
     const own = (x, i, w) => { if (e.painted) return w; const t = Math.min(1, dist(v.fromArray(x.pos, i * 3)) / dmax), f = t * t * (3 - 2 * t); return e.amt * w * (.25 + .75 * f); };
     // clothes / hair over the skin move as the skin right under them (else the skin pokes through when they part)
     const body = best.x, sB = new Float32Array(body.n), wC = e.wC;   // the joint's weights on the body, stretched / pulled in per direction, minus other parts' skin
-    const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
+    const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : e.grow ? [0, 0, 0, 0, 0, 0] : null;   // fade up = skin past the joint's own (like coverage)
     for (let i = 0; i < body.n; i++) if (wC[i] > 0) sB[i] = own(body, i, wC[i]);
     const near = rfJigNear(body.pos, body.n, .04);
     // a skin point's share: without coverage at most its weight on A (as before); with it, any skin the gauges cover
