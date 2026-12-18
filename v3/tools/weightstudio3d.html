@@ -201,6 +201,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
           <input id="jSpread" type="range" min="0" max="20" step="0.5" aria-label="Spread in cm"><span id="jSpreadV" class="note" style="padding:2px 6px"></span></div>
         <div class="row" title="Crease stop: finds the folds / crevices in the skin (where this part meets the next one, e.g. under the chest, the hip crease) and lets the jiggle weight fill up to and into the fold but not climb out the other side. 0 = off, higher = even shallow folds stop it. Character Studio 3D can change it per character"><span class="lab">Crease stop</span><input id="jCrease" type="range" min="0" max="1" step="0.05"><span id="jCreaseV" class="note" style="padding:2px 6px"></span></div>
         <div class="row" title="Clean up: drops the faint weight round the part (the soft spill onto the skin next to it: the cleavage, the ribs, the back of the thigh) while its own strong weight stays as it is. 0 = off; 0.3 drops what shows cyan / green-blue on the Heat ramp, 0.5 also the green. Character Studio 3D can change it per character"><span class="lab">Clean up</span><input id="jFloor" type="range" min="0" max="0.9" step="0.05"><span id="jFloorV" class="note" style="padding:2px 6px"></span></div>
+        <div class="row" title="Fade up: the top of the part (above its centre) fades smoothly onto the skin above it over this many cm instead of stopping on a line, so a dropping breast bends onto the upper chest without a sharp angle. Only upward: the cleavage, the sides and the fold below stay as they are; never onto another jiggling part or across the middle. 0 = off"><span class="lab">Fade up</span><input id="jFade" type="range" min="0" max="10" step="0.5"><span id="jFadeV" class="note" style="padding:2px 6px"></span></div>
       </div>
       <div class="note" id="jgNote"></div>
     </div>
@@ -247,7 +248,7 @@ const $ = id => document.getElementById(id);
 const W = {dir: null, bases: [], path: '', buf: null, root: null, rig0: null, rigTxt: '', meshes: [], bones: [], bname: [], bgid: new Map(), parent: [], twin: [],
   lock: new Set(), act: -1, nodes: 0, wOf: null, wStart: null, wMem: null, nbS: null, nbL: null, mir: null, H: 1.7, mx: 0, leftSign: 1,
   op: 'replace', val: 1, str: 1, rad: 4, mode: 0, hist: [], fut: [], savedAt: 0, at: 0, stroke: null, hover: null, lastMesh: -1, poseKey: '', posed: false, own: null,
-  jig: {}, wver: 0, wverSaved: 0, jigMemo: {map: new Map(), key: e => W.wver + '|' + e.n + '|' + JSON.stringify([e.cov, e.cov.corner || 0, e.spread, e.crease, e.floor])}, jigDirty: false, jigAt: 0, jigPre: null, soft: .8, smooth: 6, lsrc: null};
+  jig: {}, wver: 0, wverSaved: 0, jigMemo: {map: new Map(), key: e => W.wver + '|' + e.n + '|' + JSON.stringify([e.cov, e.cov.corner || 0, e.spread, e.crease, e.floor, e.fade_up])}, jigDirty: false, jigAt: 0, jigPre: null, soft: .8, smooth: 6, lsrc: null};
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
 
 /* ---------------------------------------------------------------- files (the same characters folder as every V3 studio) */
@@ -739,7 +740,7 @@ $('luciaBtn').onclick = async () => { if (!W.lsrc) { const ref = RF_TEMPLATES.lu
    crease / floor (RIG_SPEC section 15). The physics (amount, stiffness, weight, collision) stays Rig Studio's. The
    Jiggle view runs rigfit.js rfJigParts on the weights as painted now: coverage, one point one part and the still
    buffer exactly as rfJiggleBake does at load (before Amount's fall-off) */
-const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor']);
+const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up']);
 const jigKey = g => { if (g < 0) return null; const a = W.bname[g], b = W.bones[g] && W.bones[g].name; return W.jig[a] ? a : W.jig[b] ? b : null; };
 const jigOn = n => !!(n && W.jig[n] && rfJigNum(W.jig[n].amt, RF_JIG_DEF.amt) > 0);
 function jigBoneOf(n) { let i = W.bname.indexOf(n); if (i < 0) i = W.bones.findIndex(b => b.name === n); return i; }
@@ -749,7 +750,7 @@ function fillJig() { const el = $('jgList'); if (!el) return; el.innerHTML = '';
   $('jgBox').hidden = !on;
   if (on) { RF_JIG_COV.forEach(k => { const v = +(d['cov_' + k] || 0); $('jCov_' + k).value = v; $('jCov_' + k + 'V').textContent = (v > 0 ? '+' : '') + v.toFixed(1); });
     const sp = d.spread != null && d.spread >= 0; $('jSpOn').checked = sp; $('jSpread').disabled = !sp; $('jSpread').value = sp ? d.spread : 3; $('jSpreadV').textContent = sp ? (+d.spread).toFixed(1) + ' cm' + (+d.spread === 0 ? ' (hard cut)' : '') : 'off';
-    $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; }
+    $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; $('jFade').value = d.fade_up || 0; $('jFadeV').textContent = d.fade_up > 0 ? (+d.fade_up).toFixed(1) + ' cm' : 'off'; }
   $('jgNote').textContent = !names.length ? 'No joint of this body jiggles (Rig Studio 3D: pick a joint, tick Jiggle). Its coverage is set here once it does.' :
     on ? 'Coverage of ' + n + ($('mirror').checked && jigTwin(n) ? ' (Mirror X: ' + jigTwin(n) + ' too, left / right swapped)' : '') + '. The Jiggle view (J) shows the skin its jiggle bone takes.' : 'Pick a jiggling bone above to set which skin its jiggle takes.'; }
 function jigTwin(n) { const g = jigBoneOf(n), t = g >= 0 ? W.twin[g] : -1, k = t >= 0 && t !== g ? jigKey(t) : null; return jigOn(k) ? k : null; }
@@ -768,6 +769,8 @@ $('jCrease').oninput = () => { const v = +$('jCrease').value; jigEdit(m => { if 
 $('jCrease').onchange = () => jigCommit('Crease stop ' + $('jCrease').value);
 $('jFloor').oninput = () => { const v = +$('jFloor').value; jigEdit(m => { if (v > 0) W.jig[m].floor = v; else delete W.jig[m].floor; }); };
 $('jFloor').onchange = () => jigCommit('Clean up ' + $('jFloor').value);
+$('jFade').oninput = () => { const v = +$('jFade').value; jigEdit(m => { if (v > 0) W.jig[m].fade_up = v; else delete W.jig[m].fade_up; }); };
+$('jFade').onchange = () => jigCommit('Fade up ' + $('jFade').value + ' cm');
 $('jCorner').onchange = () => { const on = $('jCorner').checked; jigEdit(m => { if (on) W.jig[m].cov_corner = 1; else delete W.jig[m].cov_corner; }); jigCommit('Corner only ' + (on ? 'on' : 'off')); };
 $('jCovReset').onclick = () => { jigEdit((m, ck) => { RF_JIG_COV.forEach(k => delete W.jig[m]['cov_' + k]); }); jigCommit('Coverage reset'); };
 /* the Jiggle view: per mesh the weight that follows the picked bone's jiggle bone (its own mesh exactly as the bake;
@@ -871,7 +874,7 @@ async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.ri
   out.soft = Math.round(W.soft * 100) / 100; out.smooth = W.smooth;   // Auto from joints' settings
   if (out.jiggle) for (const n in out.jiggle) { const o = out.jiggle[n], g = W.jig[n]; if (!o || !g) continue; JIG_WKEYS.forEach(k => delete o[k]);   // coverage = this studio's, physics = Rig Studio's
     RF_JIG_COV.forEach(k => { const v = Math.round((+g['cov_' + k] || 0) * 10) / 10; if (v) o['cov_' + k] = v; }); if (g.cov_corner > 0) o.cov_corner = 1;
-    if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; }
+    if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; if (g.fade_up > 0) o.fade_up = Math.round(g.fade_up * 10) / 10; }
   return out; }
 async function save() { if (!W.path || !W.meshes.length) return; const lockedBad = W.bones.filter((b, g) => !b.userData.wsOk && counts[g]).length;
   const data = await rigToSave(), txt = JSON.stringify(data) + '\n', p = rigPath(W.path);

@@ -486,6 +486,13 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
 - Clean up (`floor` 0..0.9, default 0 = off; Daniel 2026-12-17): after coverage / spread / crease, weight under `floor`
   is dropped, eased over the 0.15 above it (`rfJigFloor`): the faint spill round a part goes, its own strong weight stays.
   Weight Studio slider (the Jiggle view shows it); Character Studio per character.
+- Fade up (`fade_up` cm 0..10, default 0 = off; Daniel 2026-12-19 "needs some weighting fading up slightly to remove
+  that sharp angle from the upper chest"; `rfJigFade`, after the still buffer): upper half of the part only (above its
+  weighted centre). Still skin above its top edge (mostly upward from the nearest weighted point, which must be a real
+  edge under .3, so the nipple is left alone) takes that edge's weight easing to 0 over `fade_up` cm, then that band
+  (the part's soft upper edge + the new slope) gets 3 Gaussian smoothing passes, zeros included, so the top bends
+  onto the chest instead of kinking. Never onto another part's skin or across the middle; the cleavage, sides and fold
+  below are unchanged (checked). Weight Studio slider (the Jiggle view shows it). Freya's breasts: 5.
 - Corner only (`cov_corner` 1, default 0 = off; Daniel 2026-12-17 "stop the bleeding"): with 2+ outward gauges they
   reach ONLY together into the corner they all point into (Up 14 + Left 8 + Back 4 = the upper-outer-back flare of a
   breast), not each straight out on its own side (which spilled under / behind it). Weight Studio checkbox, Character

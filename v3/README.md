@@ -2429,7 +2429,7 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   from the joints as saved in Rig Studio, for the shown assets, one undo step (checked: Auto = Rig Studio's old auto to
   0.000002). After moving joints in Rig Studio, make them again here if wanted.
 - **Jiggle coverage** (moved from Rig Studio 3D, Daniel 2026-12-18): the jiggling joints (Rig Studio's Jiggle) as
-  buttons; for the picked one the six coverage gauges + Reset, Corner only, Limit spread, Crease stop, Clean up
+  buttons; for the picked one the six coverage gauges + Reset, Corner only, Limit spread, Crease stop, Clean up, Fade up
   (RIG_SPEC section 15; Mirror X sets the twin, left / right swapped; undo per change). **Jiggle** view (J, or the 4th
   View button): the skin the picked bone's jiggle bone takes, computed by `rfJigParts` = the game's bake (coverage, one
   point one part, still buffer; checked identical); painted weights are baked exactly as shown (Daniel 2026-12-18,
