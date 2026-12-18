@@ -2414,6 +2414,11 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   wireframe; bones (picked one yellow). HUD lists the weights under the brush.
 - **Pose test**: bend the picked bone (X / Y / Z, +-150 deg) and / or any clip (game clips, weapon moves, packs, Paragon,
   retargeted as in Rig Studio), play or scrub; painting works on the bent body and shows at once.
+- **Assets** (Daniel 2026-12-18 "remove individual assets through visibility toggles"): one tick box per mesh of the
+  body (clothes, hair, eyes, lashes ...; rigid parts listed too), Show all / Hide all, "only", `H` = hide the asset under
+  the cursor, Shift+H = show all. A hidden asset is out of the view and the hit test; the brush, Flood, Smooth bone,
+  Prune and Mirror touch only shown points (a seam point shared with a shown asset still counts). Its weights are kept
+  and saved unchanged. Remembered per body (localStorage `pbWeightHide:<base>`).
 - **Tools**: Flood (picked bone's skin / mesh of the last stroke / whole body), Smooth bone x N, Prune below, Copy body
   weights onto a part (4 nearest body points), Model's own weights, Revert to saved. Undo / redo every stroke (200).
 - **Save** (Ctrl+S) re-reads `<Base>.rig.json` and changes only its weights: `weights: 'painted'`, `skin{}` for every
