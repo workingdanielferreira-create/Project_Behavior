@@ -2380,6 +2380,9 @@ flesh jiggle physics; saves `<Base>.rig.json` beside the body's .glb, which Char
 section 13. The two mannequins ship with rigs made by Auto place + auto weights. Skin weights are not edited here
 (Daniel 2026-12-18): they all live in Weight Studio 3D, and Rig Studio's Save keeps them exactly as Weight Studio saved
 them (it reads the rig file again first); a Weight Studio save shows up here live without touching unsaved joint work.
+Jiggle motion (Daniel 2026-12-18): beside Amount / Stiffness / Weight / Collision, **Damping** (0 = tied to Stiffness as
+before), **Up/down x** and **Side x** (per-direction stiffness), **Swing** (turn about the joint instead of sliding),
+**Angle limit** and **Stretch**; all off / 1 = as before (RIG_SPEC section 15).
 
 Rig base (Joints section, Daniel 2026-12-16): **Male** = the game skeleton (every rig so far), **Female** = Lucia's
 rig: the game bones plus her 100 own bones (twist, pectorals, toes, face), placed from her layout (Weight Studio 3D's
@@ -2429,7 +2432,8 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   buttons; for the picked one the six coverage gauges + Reset, Corner only, Limit spread, Crease stop, Clean up
   (RIG_SPEC section 15; Mirror X sets the twin, left / right swapped; undo per change). **Jiggle** view (J, or the 4th
   View button): the skin the picked bone's jiggle bone takes, computed by `rfJigParts` = the game's bake (coverage, one
-  point one part, still buffer; checked identical), before Amount; a bone that does not jiggle shows every part.
+  point one part, still buffer; checked identical); painted weights are baked exactly as shown (Daniel 2026-12-18,
+  RIG_SPEC section 15), other weights get Amount's fall-off on top; a bone that does not jiggle shows every part.
 - **Tools**: Flood (picked bone's skin / mesh of the last stroke / whole body), Smooth bone x N, Prune below, Copy body
   weights onto a part (4 nearest body points), Revert to saved. Undo / redo every stroke (200).
 - **Save** (Ctrl+S) re-reads `<Base>.rig.json` and changes only its skin weighting: `weights: 'painted'`, `skin{}` for

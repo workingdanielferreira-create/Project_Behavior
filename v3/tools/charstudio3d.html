@@ -534,6 +534,14 @@ function jigBlock(d) { const R = S.ch && S.ch.jigRig && S.ch.jigRig.jiggle; if (
     h += slider('j.' + n + '.swing', n + ' jiggle', a, 0, 1, .01, ra, 'How much of ' + n + '\'s skin moves, and how far (0 = none). Reset = the rig\'s value');
     if (a > 0) h += slider('j.' + n + '.stiff', n + ' stiffness', o.stiff != null ? o.stiff : rs, 0, 1, .01, rs, 'Low = soft and wobbly, high = firm. Reset = the rig\'s value');
     if (a > 0) h += slider('j.' + n + '.weight', n + ' weight', o.weight != null ? o.weight : rw, 0, 1, .01, rw, 'How much gravity pulls the flesh down: 0 = none, 1 = full gravity (sags at rest, bounces on landings). Reset = the rig\'s value');
+    if (a > 0) [['damp', 'damping', .01, 'How fast the wobble dies out (damping ratio): 0 = tied to stiffness as before, 0.25-0.35 = one big bounce and one small one'],
+      ['k_up', 'up/down x', .05, 'Stiffness x for up-down: below 1 = softer up-down (real flesh moves mostly up and down)'],
+      ['k_side', 'side x', .05, 'Stiffness x for front-back and side to side: above 1 = firmer, less sliding across the body'],
+      ['rot', 'swing', .01, '0 = the flesh slides (as before), 1 = it swings about the joint (skin near the joint stays put)'],
+      ['lim', 'swing limit (deg)', 1, 'How far the swing may turn (soft limit)'],
+      ['stretch', 'stretch', .01, 'Squash and stretch along the joint -> flesh line while it swings (volume kept). 0 = off']].forEach(([k, lab, st, tip]) => {
+      const rv = r[k] != null ? +r[k] : RF_JIG_DEF[k], g = RF_JIG_RANGE[k]; if ((k === 'lim' || k === 'stretch') && !((o.rot != null ? o.rot : +r.rot || 0) > 0)) return;
+      h += slider('j.' + n + '.' + k, n + ' ' + lab, o[k] != null ? o[k] : rv, g[0], g[1], st, rv, tip + '. Reset = the rig\'s value'); });
     const c = o.col != null ? o.col : rc; if (a > 0) h += slider('j.' + n + '.col', n + ' collision', c, 0, 1, .01, rc, 'How solidly its flesh is pushed back by its own arms / legs / other flesh and the weapons in the hands instead of passing through (0 = off). Reset = the rig\'s value');
     if (a > 0 && c > 0) h += slider('j.' + n + '.thr', n + ' threshold (cm)', o.thr != null ? o.thr : rt, 0, 5, .1, rt, 'How far something may sink into the flesh before it pushes back. Reset = the rig\'s value');
     if (a > 0) RF_JIG_COV.forEach(k => { const rv = +r['cov_' + k] || 0; h += slider('j.' + n + '.cov_' + k, n + ' coverage ' + k + ' (cm)', o['cov_' + k] != null ? o['cov_' + k] : rv, -RF_JIG_COV_MAX, RF_JIG_COV_MAX, .5, rv, 'Skin weight coverage, ' + k + (k === 'left' || k === 'right' ? ' (the character\'s own ' + k + ')' : '') + ': + = the jiggling skin reaches that many cm further this way (taking in skin from the neighbouring bones, which then follows ' + n + '), - = pulls in; + on one side and - on the other shifts it. 0 = the joint\'s own skin weights. Reset = the rig\'s value'); });
