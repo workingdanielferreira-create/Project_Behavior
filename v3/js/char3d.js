@@ -168,13 +168,14 @@ function c3dDefault() {
     weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, acc: [], swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), palette: Object.assign({}, C3D_PAL_DEF), notes: ''};}
 /* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
 function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[c3dPartInfo(file).slot] || 0, stiff: .5}; }
-/* design.jiggle = {joint: {swing, stiff, weight, col, thr}}: this character's own amount / stiffness / gravity weight /
+/* design.jiggle = {joint: {swing, stiff, weight, col, thr, damp, k_up, k_side, rot, lim, stretch}}: this character's own amount / stiffness / gravity weight /
+   damping / up-down + side stiffness x / swing about the joint + its angle limit + squash and stretch (rigfit.js RF_JIG_RANGE) /
    collision / collision threshold (cm) / skin weight coverage (cov_up / down / left / right / front / back, cm -20..20) /
    spread limit (spread cm 0..20, -1 = off) / crease stop (crease 0..1, 0 = off)
    for a joint its rig makes jiggle
    (Rig Studio 3D rig.jiggle); a missing value = the rig's */
 function c3dJigMerge(o) { const out = {}; if (!o || typeof o !== 'object') return out;
-  for (const n in o) { const j = o[n] || {}, e = {}; if (j.swing != null) e.swing = c3dNum(j.swing, .5, 0, 1); if (j.stiff != null) e.stiff = c3dNum(j.stiff, .5, 0, 1); if (j.weight != null) e.weight = c3dNum(j.weight, 0, 0, 1); if (j.col != null) e.col = c3dNum(j.col, 0, 0, 1); if (j.thr != null) e.thr = c3dNum(j.thr, 1, 0, 5); ['up', 'down', 'left', 'right', 'front', 'back'].forEach(k => { if (j['cov_' + k] != null) e['cov_' + k] = c3dNum(j['cov_' + k], 0, -20, 20); }); if (j.spread != null) e.spread = c3dNum(j.spread, -1, -1, 20); if (j.crease != null) e.crease = c3dNum(j.crease, 0, 0, 1); if (j.floor != null) e.floor = c3dNum(j.floor, 0, 0, .9); if (j.cov_corner != null) e.cov_corner = c3dNum(j.cov_corner, 0, 0, 1) > 0 ? 1 : 0; if (Object.keys(e).length) out[String(n).replace(/[^\w.\-]/g, '')] = e; }
+  for (const n in o) { const j = o[n] || {}, e = {}; if (j.swing != null) e.swing = c3dNum(j.swing, .5, 0, 1); if (j.stiff != null) e.stiff = c3dNum(j.stiff, .5, 0, 1); if (j.weight != null) e.weight = c3dNum(j.weight, 0, 0, 1); if (j.col != null) e.col = c3dNum(j.col, 0, 0, 1); if (j.thr != null) e.thr = c3dNum(j.thr, 1, 0, 5); if (typeof RF_JIG_RANGE === 'object') Object.keys(RF_JIG_RANGE).forEach(k => { if (j[k] != null) e[k] = c3dNum(j[k], RF_JIG_DEF[k], RF_JIG_RANGE[k][0], RF_JIG_RANGE[k][1]); }); ['up', 'down', 'left', 'right', 'front', 'back'].forEach(k => { if (j['cov_' + k] != null) e['cov_' + k] = c3dNum(j['cov_' + k], 0, -20, 20); }); if (j.spread != null) e.spread = c3dNum(j.spread, -1, -1, 20); if (j.crease != null) e.crease = c3dNum(j.crease, 0, 0, 1); if (j.floor != null) e.floor = c3dNum(j.floor, 0, 0, .9); if (j.cov_corner != null) e.cov_corner = c3dNum(j.cov_corner, 0, 0, 1) > 0 ? 1 : 0; if (Object.keys(e).length) out[String(n).replace(/[^\w.\-]/g, '')] = e; }
   return out; }
 function c3dGripDef() { return {pos: [0, 0, 0], rot: [0, 0, 0]}; }
 const c3dNum = (v, d, lo, hi) => { v = +v; if (!isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -1112,7 +1113,7 @@ function c3dSwingBake(ch, m, W) {
 const c3dSmooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* take a mesh's chains off the skeleton (part taken off) */
 function c3dSwingDrop(o) { const U = o.userData.c3d; if (!U || !U.swb) return; U.swb.chains.forEach(c => { const b = c.bones[0]; b.parent && b.parent.remove(b); }); U.swb = null; }
-function c3dSwingRest(root) { root.traverse(o => { if (o.isBone && /^Swing_/.test(o.name)) { o.quaternion.set(0, 0, 0, 1); if (o.userData.rfJig) o.position.fromArray(o.userData.rfJig.lc); } }); }
+function c3dSwingRest(root) { root.traverse(o => { if (o.isBone && /^Swing_/.test(o.name)) { o.quaternion.set(0, 0, 0, 1); const J = o.userData.rfJig; if (J) { o.position.fromArray(J.lc); if (J.F) o.quaternion.fromArray(J.F); o.scale.set(1, 1, 1); } } }); }   // a swinging jiggle bone rests at its turn F
 /* flesh jiggle (rigfit.js rfJiggleBake): the rig's jiggle joints with this character's overrides. Starts from the
    weights the swing bake left (it restores the mesh's own weights first); a mesh without swing is restored here */
 function c3dJiggleBake(ch) { if (typeof rfJiggleBake !== 'function') return;

@@ -423,6 +423,27 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
 - The spring works on the offset from where A carries the flesh, damped against A's own motion: steady travel drags
   nothing, accelerations (bob, start / stop, turns, hits, Shake) wobble it; soft limit `reach = 1.5 + 5 x amt` cm.
   Stiffness = Character Studio's swing scale (k = .02 + .28 st^2, drag = .03 + .12 st per 60 Hz step).
+- Motion keys (Daniel 2026-12-18, after the jiggle research: the old spring rang at ~1.5-2 Hz with a damping ratio stuck
+  at ~0.15, and could only slide; missing = as before, checked bit-identical on Freya): `damp` 0..1 = damping ratio on
+  its own (0 = tied to Stiffness as before; per step the speed keeps exp(-2 damp sqrt(k)), so 0.15 = the old drag;
+  0.25-0.35 = one big bounce, one small, still); `k_up` / `k_side` .2..3 = stiffness x for world up-down / for front-back
+  and side to side (try .6 / 1.3: real breast motion is 56 % vertical, a figure of eight); `rot` 0..1 = SWING: the
+  bone turns about A's origin (the pivot: breast base, hip line) toward where the spring moved the flesh instead of
+  sliding (0 = slides, 1 = swings, between = a mix), soft-limited to `lim` degrees (5..90, ~30 breasts, ~22 glutes),
+  with `stretch` 0..1 squash and stretch along the pivot -> flesh line (volume kept, .75..1.33). A swinging bone has a
+  rest turn F (+Y on the pivot -> flesh line) in its inverse bind, so the rest shape stays exact (0.0000 mm checked).
+  `rfJigPose` turns the spring's offset into the bone's pose. Rig Studio: Damping, Up/down x, Side x, Swing, Angle
+  limit, Stretch sliders; Character Studio: per character. Freya breast, 10 cm landing: saved 2.1 Hz / settles 0.8 s,
+  Stiffness .55 + Damping .3 = 3.1 Hz / 0.4 s.
+- Painted weights are used AS PAINTED (Daniel 2026-12-18, "the applied weights are completely fucked"): with
+  `weights: 'painted'` the jiggle bone takes each point's painted weight on A as it is (Amount then only sets the
+  reach); before, the bake took Amount x weight x a fall-off (Freya's .86 breast peak became .43, the base a quarter).
+  Other weights keep Amount x the fall-off. A point already on 4 bones gives its smallest other bone to A (else to its
+  biggest) to make room; before, any point whose smallest was over 6 % was SKIPPED (48 of each breast's 456 points and
+  half of each glute never moved while their neighbours did). And a dedicated flesh bone (not a game skeleton limb)
+  keeps its own painted skin (own weight >= .1, `RF_JIG_FLESH`) against a jiggling limb in one point one part:
+  Freya's thigh had taken ~60 % of each painted glute. Freya glute L: 33 -> 90 of 121 painted points jiggle (the rest
+  are under .1, the still buffer's edge); breasts 404 -> 456 of 456.
   Weight (0..1, default 0 = no gravity, as before; Daniel 2026-12-16) adds weight x 9.81 m/s^2 straight down (world) to
   the spring each step: the flesh sags about weight x g dt^2 / k at rest (~3 cm at weight 1, stiffness .5, inside the
   soft limit) and bounces when the body lands or stops.
