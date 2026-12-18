@@ -17,8 +17,8 @@
    Plain script: global PBEditIn. Uses PBSync.ask (js/livesync.js) for its questions when loaded, else confirm(). */
 var PBEditIn = (function () {
   var STUDIOS = [
-    {id: 'rigstudio', name: 'Rig Studio 3D', file: 'rigstudio3d.html', note: 'joints + skin weights of a base body'},
-    {id: 'weightstudio', name: 'Weight Studio 3D', file: 'weightstudio3d.html', note: 'paint a base body\'s skin weights by hand'},
+    {id: 'rigstudio', name: 'Rig Studio 3D', file: 'rigstudio3d.html', note: 'joints, face rig + jiggle of a base body'},
+    {id: 'weightstudio', name: 'Weight Studio 3D', file: 'weightstudio3d.html', note: 'a base body\'s skin weights + jiggle coverage'},
     {id: 'charstudio', name: 'Character Studio 3D', file: 'charstudio3d.html', note: 'body, face, parts, weapons, look'},
     {id: 'rigforge', name: 'Rig Forge 3D', file: 'rigforge3d.html', note: 'clips: key poses, timing, anchors'},
     {id: 'fxstudio', name: 'FX Studio 3D', file: 'fxstudio3d.html', note: 'FX, action settings, conditions'},

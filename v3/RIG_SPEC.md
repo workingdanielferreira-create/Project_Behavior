@@ -344,10 +344,13 @@ middle of the arm.
 Rotate XYZ gizmo (R: rings; the joints below turn with it, its rest orientation is saved as `rot`), or free drag (F:
 drag the anchor, depth centres itself in the body), Shift+click
 the body to drop the picked joint in the middle there, mirror L/R, Auto place (from the body's shape), Centre all,
-weight paint, Test with the game's clips. Save writes `<Base>.rig.json` (`pb_rig`) beside the base's .glb: joint
-positions (model space), `weights` keep (model's own; only pivots move, inverse binds corrected) or auto
-(`rfAutoWeights`: nearest bone it sits behind, one connected piece per limb, joint fades over the bend plane, smoothing;
-stored in the file so a later algorithm change never alters a saved rig). `char3d.js c3dBaseGltf` applies it for
+Test with the game's clips. Save writes `<Base>.rig.json` (`pb_rig`) beside the base's .glb: joint
+positions (model space), `rot`, `face`, the jiggle physics, `template`. Its skin weighting (`weights`, `soft`, `smooth`,
+`skin`, `painted`, the jiggle coverage keys) is made in Weight Studio 3D (section 17) and Rig Studio's Save copies it
+from the file on disk unchanged (read again right before writing). `weights` keep (model's own; only pivots move,
+inverse binds corrected) or stored weights: auto (`rfAutoWeights`: nearest bone it sits behind, one connected piece per
+limb, joint fades over the bend plane, smoothing), From Lucia or painted, all in `skin{}` so a later algorithm change
+or a joint move never alters them. `char3d.js c3dBaseGltf` applies it for
 Character Studio 3D and the game (`build_kits.py` packs it). Deleting the file = the body exactly as modelled.
 
 **Hands and fingers from the mesh** (Daniel 2026-12-16: "improve the rig placement, specifically for the hand and
@@ -375,10 +378,10 @@ male version"). Rig Studio's Joints section has a **Rig base** dropdown, saved a
   shown as grey anchors in a "Female rig base bones" group (move / turn / mirror like any joint). In the game they are
   marked `rtOwn` (follow the game bone above them, `rtRole` finds it). Clips drive the game bones only, so every clip
   plays the same as on the Male base (checked: Mannequin Female, auto weights, Male vs Female = same pose).
-- Weights **From Lucia** (Female only, `rfTransferWeights`): Lucia's own skin weights (her body mesh only, not hair /
+- Weights **From Lucia** (Female only, `rfTransferWeights`; Weight Studio 3D's Make weights): Lucia's own skin weights (her body mesh only, not hair /
   clothes) copied onto the body: each point carried into her body through the joints (blended by its auto weights, so
   no seams), the 4 nearest of her points whose main bone is next to its own, smoothed along the skin, 4 strongest.
-  Stored in the file like auto weights. Auto from joints / Keep model's still work on Female.
+  Stored in the file like auto weights. Auto from joints / Model's own still work on Female.
 - A body opens on its saved base; with no rig file, Lucia herself opens as Female (she has all its bones), every other
   body as Male. Nothing changes for a body until Female is picked and saved (Daniel chose "pick it per body").
 
@@ -406,7 +409,10 @@ s = scale, both about the joint). `char3d.js c3dFaceBake` uses `rfFaceBaker` whe
 else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move the face joints with the face.
 
 ## 15. Flesh jiggle on any joint (Rig Studio 3D, Daniel 2026-12-16)
-- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight + Collision + Threshold + Skin weight coverage. Saved as
+- Rig Studio 3D, Picked joint > **Jiggle (skin / fat physics)** (key J), Amount + Stiffness + Weight + Collision + Threshold. Which skin
+  the jiggle takes (Skin weight coverage, Corner only, Spread limit, Crease stop, Clean up) is set in **Weight Studio 3D**
+  (Jiggle coverage section + Jiggle view; moved there 2026-12-18 so all skin weighting lives in one studio; Rig Studio
+  keeps those keys as Weight Studio saved them). Saved as
   `rig.jiggle = {joint: {amt, stiff, weight, col, thr, cov_<dir>, spread, crease}}` (weight / col + thr / cov / crease only when not 0, spread only when on) in `<Base>.rig.json`. No entry = no physics (the default): nothing is added.
 - Runtime `v3/js/rigfit.js` (`rfJigList`, `rfJiggleBake`, `rfJiggleScene`, `rfJiggleSetup`, `rfJiggleTick`). Per joint A a
   bone `Swing_Jiggle_<A>` is ADDED under A (the `Swing_` prefix keeps rig layers, accessory lists and bone pickers off
@@ -439,39 +445,40 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   (no skin there, e.g. front / back on a torso shell: its own weight inside the new edge, else 0); outward gauges add
   (max), inward ones cut (min). Two or more outward gauges also map a point back along all of them at once (Daniel
   2026-12-17: Up + Left reaches the corner between them, which neither reaches alone). Covered skin past A's own weight is taken from that point's other bones (it then follows
-  A at rest-pose-identical binding), and a mesh not skinned to A (a top over the chest) gets the bone too. Rig Studio:
-  six sliders + Reset under Threshold, Mirror swaps left / right for the twin, W shows the covered skin. Character Studio:
+  A at rest-pose-identical binding), and a mesh not skinned to A (a top over the chest) gets the bone too. Weight Studio:
+  six sliders + Reset in Jiggle coverage, Mirror X swaps left / right for the twin, the Jiggle view shows the covered skin. Character Studio:
   per-character override per direction.
 - Spread limit (`spread` cm 0..20; missing / negative = off, as before; Daniel 2026-12-17): past each side's coverage edge
   (95th-percentile reach + that side's gauge) the jiggle weight fades to 0 over `spread` cm (smoothstep) and nothing
-  reaches further; 0 = a hard cut at the edge. With it on, clothes far from the skin take no share either. Rig Studio:
-  Limit spread + Spread under the gauges (W shows it); Character Studio: per character (-1 = off).
+  reaches further; 0 = a hard cut at the edge. With it on, clothes far from the skin take no share either. Weight Studio:
+  Limit spread + Spread under the gauges (the Jiggle view shows it); Character Studio: per character (-1 = off).
 - Crease stop (`crease` 0..1, default 0 = off; Daniel 2026-12-17): `rfJigFolds` welds the body mesh across UV seams and
   runs Dijkstra from the joint's own skin (weight > min(.25, half its max) + .35 x crease x its max: a high crease counts only
   the part's strong weight as its own side, so its own faint weight past the fold goes too, e.g. under a breast): each vertex's sharpest INWARD bend in any direction (1/m, a
   fold / crevice / saddle) minus `RF_JIG_FOLD0` (8, so curves gentler than a 12.5 cm radius are free), an edge costs
   its length x its ends' mean: T = the least bend climbed to reach a point. Typed CSR graph + heap, cached per geometry
   and seed set (the slider only changes the fade; ~25-60 ms uncached on Lucia / Freya, was seconds per tick and froze
-  Rig Studio). Bodies made of interpenetrating convex pieces (the Mannequins) have no surface creases to find. Weight fades to 0 as T
+  Weight Studio). Bodies made of interpenetrating convex pieces (the Mannequins) have no surface creases to find. Weight fades to 0 as T
   goes 0 -> .3 / crease rad, so it fills this side of a fold and its valley but not the next part over it (also cuts
-  soft weight tails, gauge reach and spread across folds; unconnected pieces get none). Rig Studio: Crease stop slider
-  (W shows it); Character Studio: per character.
+  soft weight tails, gauge reach and spread across folds; unconnected pieces get none). Weight Studio: Crease stop slider
+  (the Jiggle view shows it); Character Studio: per character.
 - Clean up (`floor` 0..0.9, default 0 = off; Daniel 2026-12-17): after coverage / spread / crease, weight under `floor`
   is dropped, eased over the 0.15 above it (`rfJigFloor`): the faint spill round a part goes, its own strong weight stays.
-  Rig Studio slider (W shows it); Character Studio per character.
+  Weight Studio slider (the Jiggle view shows it); Character Studio per character.
 - Corner only (`cov_corner` 1, default 0 = off; Daniel 2026-12-17 "stop the bleeding"): with 2+ outward gauges they
   reach ONLY together into the corner they all point into (Up 14 + Left 8 + Back 4 = the upper-outer-back flare of a
-  breast), not each straight out on its own side (which spilled under / behind it). Rig Studio checkbox, Character
+  breast), not each straight out on its own side (which spilled under / behind it). Weight Studio checkbox, Character
   Studio per character (0 / 1).
 - One point, one part (Daniel 2026-12-17 "under no circumstance should a part's weighting touch one of the other
   parts"; `rfJigOwn`): before baking, every jiggling part's covered weights are worked out from the weights as they came;
   each skin point then goes to the part with the highest covered weight there (equal: more own weight) and every other
-  part gets nothing there, so no point ever follows two jiggle bones. Rig Studio's W shows the same (`jigOwnPreview`).
+  part gets nothing there, so no point ever follows two jiggle bones. Weight Studio's Jiggle view runs the same code
+  (`rfJigParts`, the bake's first step) on the weights as painted, so it shows exactly what the game bakes.
 - Still buffer (Daniel 2026-12-17, the glute skin tore open on a shake; `rfJigBuffer`, `RF_JIG_BUF` 2.5 cm): after
   one-point-one-part, every part's weight eases to 0 over 2.5 cm before any skin another part owns and before the
   body's middle (a part off to one side). The border skin follows no jiggle bone, so two parts never meet and the skin
   between them only stretches gently (Freya glute R shaken 6 cm: edges stretched past 2x 22 -> 4). Applies to every
-  jiggling part, coverage or not. W shows it.
+  jiggling part, coverage or not. The Jiggle view shows it.
 - Middle line: a part whose centre is over 2 cm off the body's middle (x = 0, bind space) never GAINS weight on the
   other side of it, none within 3 mm of it, and keeps NO weight at all past it (the glute crack strip).
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
@@ -487,24 +494,27 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   `RF_LUCIA_J`, placed on other bodies from the thigh: `RF_TEMPLATES.lucia_female.fit`, since her Hips -> Spine segment
   is ~0 long). Lucia's `Lucia_Female.rig.json` is now on the Female base with `gluteL` [0.09, 0.928, -0.105] /
   `gluteR` and Freya's glute jiggle (amt .49, stiff .24, weight .11, col .41, thr 2, Up +2, inward +6).
-- Skin (`rfGluteCarve`, run by `rfApply` at load = game, Character Studio, Rig Forge, Rig Studio Test; Rig Studio's W
-  shows the same through `shownSkin`): only while no skin follows the glute bones yet (Freya's own, or any body
+- Skin (`rfGluteCarve`, run by `rfApply` at load = game, Character Studio, Rig Forge, Rig Studio Test, Weight Studio
+  3D, which shows and saves it): only while no skin follows the glute bones yet (Freya's own, or any body
   painted elsewhere, keep theirs). Weight = .55 x (1 - smoothstep(.8, 1.15, e)), e = ellipsoid distance from the glute
   JOINT (radii 9 x 12 x 8 cm, scaled by the thigh's length against Freya's), x behind the hip (plane 8.6 cm in front of
   the joint, 2 cm fade) x its own side of the middle (1 cm fade). Taken proportionally from the Hips / Spine / that
   side's UpLeg weights only (own bones count as the game bone above them; skirt / hair / cloth / breast / swing
   bones never give). Clothes over the glutes (Lucia's shorts and panties) are carved by the same formula, so they
-  follow the skin. Rest pose unchanged (0.000 mm checked on Lucia); moving the glute joint in Rig Studio moves the skin.
+  follow the skin. Rest pose unchanged (0.000 mm checked on Lucia); moving the glute joint in Rig Studio moves the carved skin.
 - Checked against Freya (thigh-length units): weight > .05 reaches .32 below / .31 above the hip joint on Lucia
   (Freya .42 / .17), Mannequin_Female .32 / .28, VRoid_Female .35 / .21.
 
 ## 17. Painted skin weights (Weight Studio 3D, Daniel 2026-12-17)
 
-`<Base>.rig.json` `weights: 'painted'` = skin weights painted by hand in `v3/tools/weightstudio3d.html` (README
-"Weight Studio 3D"). `skin{<mesh key>: {n, bones, j, w16}}`: mesh key = mesh name (or `#<index in rfMeshes>` when names
+Weight Studio 3D (`v3/tools/weightstudio3d.html`, README "Weight Studio 3D") owns ALL skin weighting of a base (Daniel
+2026-12-18: "move all the skin weighting features from rig studio into weighting studio"): painting, Auto from joints
+(`rfAutoWeights`, `soft` / `smooth`), From Lucia (`rfTransferWeights`), Model's own, and the jiggle coverage keys of
+section 15. Rig Studio 3D no longer shows or changes weights (its Face mode's Show pull reads the saved Head weight).
+`<Base>.rig.json` `weights: 'painted'` = skin weights saved by Weight Studio 3D (painted or made there). `skin{<mesh key>: {n, bones, j, w16}}`: mesh key = mesh name (or `#<index in rfMeshes>` when names
 repeat), bones = canonical names (a bone's own name when two bones share one; rfApply looks it up by own name then),
 j = 4 bone indices per point (Uint16), w16 = 4 weights per point (Uint16 / 65535, each point sums to 1). rfApply binds
-every mesh to those bones with inverse binds from the joints, so moving joints in Rig Studio never changes painted
-weights. Rules kept by the studio: at most 4 influences, normalised, locks respected. Glute carve (section 16) only runs
+every mesh to those bones with inverse binds from the joints, so moving joints in Rig Studio never changes saved
+weights (generated ones are made again in Weight Studio after a joint move, if wanted). Rules kept by the studio: at most 4 influences, normalised, locks respected. Glute carve (section 16) only runs
 while no skin follows the glute bones, so painted glutes are used as painted.
 

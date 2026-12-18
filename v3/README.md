@@ -2374,21 +2374,23 @@ valleys", tick **Cohesive landscape**. It is off by default, so older worlds are
 
 ## Rig Studio 3D (Daniel 2026-12-15)
 
-`Rig Studio 3D.bat` -> `v3/tools/rigstudio3d.html`: place a base body's skeleton joints by hand and fix its skin
-weights; saves `<Base>.rig.json` beside the body's .glb, which Character Studio 3D and the game apply at load
+`Rig Studio 3D.bat` -> `v3/tools/rigstudio3d.html`: place a base body's skeleton joints by hand, its face rig and its
+flesh jiggle physics; saves `<Base>.rig.json` beside the body's .glb, which Character Studio 3D and the game apply at load
 (`v3/js/rigfit.js`, `char3d.js c3dBaseGltf`). Placement rules, the template skeleton and the file format: RIG_SPEC.md
-section 13. The two mannequins ship with rigs made by Auto place + auto weights.
+section 13. The two mannequins ship with rigs made by Auto place + auto weights. Skin weights are not edited here
+(Daniel 2026-12-18): they all live in Weight Studio 3D, and Rig Studio's Save keeps them exactly as Weight Studio saved
+them (it reads the rig file again first); a Weight Studio save shows up here live without touching unsaved joint work.
 
 Rig base (Joints section, Daniel 2026-12-16): **Male** = the game skeleton (every rig so far), **Female** = Lucia's
-rig: the game bones plus her 100 own bones (twist, pectorals, toes, face), placed from her layout, and a third
-weights choice **From Lucia** that copies her artist skin weights onto the body. Clips play on the game bones the
+rig: the game bones plus her 100 own bones (twist, pectorals, toes, face), placed from her layout (Weight Studio 3D's
+**From Lucia** copies her artist skin weights onto the body). Clips play on the game bones the
 same way on both (RIG_SPEC section 13, "Rig base").
 
 Face (E): 24 small pink face joints on the skin (brows, lids, cheeks, nostrils, nose tip, lips, chin) plus Jaw and
 the eyes. Rest = drag them onto the face (they stay just under the skin), set each one's reach (cm, the pink
 ellipsoid). Pick an expression (Blink L / R, Mouth Open, Brow Angry / Up / Sad, Smile, Grit, Eyes Wide): Move,
 Rotate (R) or Squash (S) a joint poses it for that expression only; Amount previews it; the mix buttons preview the
-blends the game uses; Weights (W) shows the skin a face joint pulls. "Use this face rig in the game" saves it as
+blends the game uses; Show pull (W) shows the skin a face joint pulls. "Use this face rig in the game" saves it as
 `rig.face`; the game and Character Studio bake those poses into the same expression shape keys (RIG_SPEC section 14).
 
 ## Weight Studio 3D (Daniel 2026-12-17)
@@ -2419,16 +2421,26 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   the cursor, Shift+H = show all. A hidden asset is out of the view and the hit test; the brush, Flood, Smooth bone,
   Prune and Mirror touch only shown points (a seam point shared with a shown asset still counts). Its weights are kept
   and saved unchanged. Remembered per body (localStorage `pbWeightHide:<base>`).
+- **Make weights** (moved from Rig Studio 3D, Daniel 2026-12-18): Auto from joints (`rfAutoWeights`, Softness +
+  Smoothing, saved as `soft` / `smooth`), From Lucia (Female rig base, `rfTransferWeights`), Model's own weights. Made
+  from the joints as saved in Rig Studio, for the shown assets, one undo step (checked: Auto = Rig Studio's old auto to
+  0.000002). After moving joints in Rig Studio, make them again here if wanted.
+- **Jiggle coverage** (moved from Rig Studio 3D, Daniel 2026-12-18): the jiggling joints (Rig Studio's Jiggle) as
+  buttons; for the picked one the six coverage gauges + Reset, Corner only, Limit spread, Crease stop, Clean up
+  (RIG_SPEC section 15; Mirror X sets the twin, left / right swapped; undo per change). **Jiggle** view (J, or the 4th
+  View button): the skin the picked bone's jiggle bone takes, computed by `rfJigParts` = the game's bake (coverage, one
+  point one part, still buffer; checked identical), before Amount; a bone that does not jiggle shows every part.
 - **Tools**: Flood (picked bone's skin / mesh of the last stroke / whole body), Smooth bone x N, Prune below, Copy body
-  weights onto a part (4 nearest body points), Model's own weights, Revert to saved. Undo / redo every stroke (200).
-- **Save** (Ctrl+S) re-reads `<Base>.rig.json` and changes only its weights: `weights: 'painted'`, `skin{}` for every
-  skinned mesh at 16 bits (`w16`, rigfit.js `rfPackSkin16` / `rfSkinData`), `painted {by, at}`. Joints / rot / jiggle /
-  face / template stay as Rig Studio saved them; a body without a rig file gets one with its joints where the model has
+  weights onto a part (4 nearest body points), Revert to saved. Undo / redo every stroke (200).
+- **Save** (Ctrl+S) re-reads `<Base>.rig.json` and changes only its skin weighting: `weights: 'painted'`, `skin{}` for
+  every skinned mesh at 16 bits (`w16`, rigfit.js `rfPackSkin16` / `rfSkinData`), `painted {by, at}` (left as they were
+  when only coverage changed), `soft` / `smooth`, and the jiggle joints' coverage keys. Joints / rot / face / template /
+  jiggle physics stay as Rig Studio saved them; a body without a rig file gets one with its joints where the model has
   them. Saving without painting moves a posed Lucia / Freya / VRoid / Superhero by at most 0.004 mm.
-- **Linked**: Edit in (every studio lists it), Rig Studio "Paint weights in Weight Studio…", Character Studio Base tab
-  button. Live sync both ways: Rig Studio / Character Studio / Rig Forge reload the rig file it saves; it reloads when
-  they save the body or the rig (asks if unsaved painting). Rig Studio shows a **Painted** weights choice and keeps the
-  painted skin exactly when joints move (bones are stored by name; switching to auto / keep asks first).
+- **Linked**: Edit in (every studio lists it), Character Studio Base tab button. Live sync both ways: Rig Studio /
+  Character Studio / Rig Forge pick up the rig file it saves (Rig Studio keeps unsaved joint work and re-runs Test); it
+  reloads when they save the body or the rig (asks if unsaved painting). Rig Studio keeps the saved skin exactly when
+  joints move (bones are stored by name).
 
 ## Character Studio 3D (Daniel 2026-12-13)
 
