@@ -2035,6 +2035,11 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   flailing. Fixed in gen_walk.py: clavicles no longer pulled back, lean -1.7..+1.9 deg, the pelvis shifts toward the
   planted foot while the chest counter-rolls so the neck travels +-1.4 cm and the shoulder line +-4 deg (was +-13),
   hands 18.5 cm off the thigh bone, hand swing +-0.15 m, less arm overshoot. Reviewer 8.5/10.
+- Round 3 ("almost perfect"): head rocked back and forth; steps read as on the toes. Fixed: heel strike at 18 deg
+  toes up (`HEEL_PITCH`, ankle `HEEL_Y` keeps the heel on the floor) and the foot arrives level, not pointed
+  (`PASS_PITCH` 14), rolling flat by the next key; pelvis / chest pitch wobble cut (`HIP_BOB` .4, `SPINE_BOB` .3), the
+  head counters the body's nod (`HEAD_STEADY` / `HEAD_SHIFT`), head overshoot 6 %. Head pitch range 4.4 -> 0.9 deg.
+  Reviewer 9/10.
 - Not done: Doodo has not approved it for the main pack yet (`approved: false`); not applied to any character's `walk` action.
 - Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
   walk (the game's own mocap walk too): a skinning / toe-bone issue of that body.
