@@ -435,20 +435,6 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   `rfJigPose` turns the spring's offset into the bone's pose. Rig Studio: Damping, Up/down x, Side x, Swing, Angle
   limit, Stretch sliders; Character Studio: per character. Freya breast, 10 cm landing: saved 2.1 Hz / settles 0.8 s,
   Stiffness .55 + Damping .3 = 3.1 Hz / 0.4 s.
-- Limb drive, side lag, mass low (Daniel 2026-12-19, glutes tuned to measured soft-tissue motion; missing / 0 = as
-  before, unticked clip shape checked 0.00 mm on Freya). `drive` 0..1 = share of the spring's push taken from the limb
-  the flesh sits on instead of the joint alone (`drive_bone` names it, else the nearest game-skeleton bone that is not
-  the joint, its parents or children: a glute -> its UpLeg), so each cheek feels its own leg's stride. `lag` 0..0.5 =
-  per-side spring: left stiffness x (1 - lag / 2), right x (1 + lag / 2) (`rfJigSide`), twins drift out of phase.
-  `sink` 0..1 = the jiggle share leans where the mass hangs: lower / outer skin of the part keeps all of it, upper /
-  inner (1 + 2.5 sink)^-1 (`rfJigSink`; the rest stays on the joint, so clips are unchanged; Weight Studio's Jiggle
-  view does not show it). Rig Studio: Limb drive / Side lag / Mass low; Character Studio per character.
-  Freya + Lucia glutes: stiff .85, damp .2, k_up 2, k_side 2.4, rot .6, lim 22, stretch .5, weight .5, drive .4, lag
-  .15, sink .35. References: soft-tissue wobble in running sits ~5-10 Hz with 3 mm - 4 cm excursions relative to the
-  bone, landings carry ~3x the vibration energy of running, a spring near the ~2.7 Hz stride resonates (the old 1.9 Hz
-  glute did: run moved as much as a landing), unsupported soft tissue is in phase with the trunk only ~2/3 of the
-  stride. Measured after (60 Hz, ual_swordsman clips): kick 6.5 Hz, 3 bounces over 15 %, settles 0.27 s (was 1.9 Hz,
-  1.1 s); run rms ~1.1-1.6 cm, landing peaks ~4.2 cm; left / right vertical correlation in run .98 -> .38-.60.
 - Painted weights are used AS PAINTED (Daniel 2026-12-18, "the applied weights are completely fucked"): with
   `weights: 'painted'` the jiggle bone takes each point's painted weight on A as it is (Amount then only sets the
   reach); before, the bake took Amount x weight x a fall-off (Freya's .86 breast peak became .43, the base a quarter).

@@ -542,10 +542,7 @@ function jigBlock(d) { const R = S.ch && S.ch.jigRig && S.ch.jigRig.jiggle; if (
       ['k_side', 'side x', .05, 'Stiffness x for front-back and side to side: above 1 = firmer, less sliding across the body'],
       ['rot', 'swing', .01, '0 = the flesh slides (as before), 1 = it swings about the joint (skin near the joint stays put)'],
       ['lim', 'swing limit (deg)', 1, 'How far the swing may turn (soft limit)'],
-      ['stretch', 'stretch', .01, 'Squash and stretch along the joint -> flesh line while it swings (volume kept). 0 = off'],
-      ['drive', 'limb drive', .01, 'How much of the push comes from the limb the flesh sits on (a glute\'s thigh): left and right move apart with each stride. 0 = the joint only'],
-      ['lag', 'side lag', .01, 'Left / right out of step: twins drift out of phase instead of moving as a mirror. 0 = equal'],
-      ['sink', 'mass low', .01, 'The lower and outer skin of the part jiggles fully, its upper and inner skin less (only the jiggle changes). 0 = even']].forEach(([k, lab, st, tip]) => {
+      ['stretch', 'stretch', .01, 'Squash and stretch along the joint -> flesh line while it swings (volume kept). 0 = off']].forEach(([k, lab, st, tip]) => {
       const rv = r[k] != null ? +r[k] : RF_JIG_DEF[k], g = RF_JIG_RANGE[k]; if ((k === 'lim' || k === 'stretch') && !((o.rot != null ? o.rot : +r.rot || 0) > 0)) return;
       h += slider('j.' + n + '.' + k, n + ' ' + lab, o[k] != null ? o[k] : rv, g[0], g[1], st, rv, tip + '. Reset = the rig\'s value'); });
     const c = o.col != null ? o.col : rc; if (a > 0) h += slider('j.' + n + '.col', n + ' collision', c, 0, 1, .01, rc, 'How solidly its flesh is pushed back by its own arms / legs / other flesh and the weapons in the hands instead of passing through (0 = off). Reset = the rig\'s value');
