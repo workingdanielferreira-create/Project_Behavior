@@ -479,6 +479,22 @@ Freya ...) every pack move (Katana etc. too) laid the body flat. `stockFind` now
 body with retarget.js `rtClips` (world rotations; the shared body itself = unchanged), cached per body, for both
 preview and Apply.
 
+**Authored feminine walk (Doodo 2026-12-19, "use the female base rig to create this walking cycle perfectly ... all the
+seductiveness ... arcs, pivots and flow").** `fm_catwalk` "Sultry catwalk walk" (category Feminine) in
+`library/moves.anim3d.json`, written by `v3/tools/library/gen_walk.py` (edit there, then run it and
+`python v3/tools/move_library.py - characters/ual_swordsman/ual_moves_drafts.glb --drafts`). Studied (not traced) from
+four turntable videos of a ZZZ character's walk: cycle 1.333 s (80 frames at 60 fps, measured), in place, looping, 8
+key poses (contact / down / passing / up per step). Catwalk line (feet 2.2 cm across the middle), hip hike roll +-13
+and yaw +-12 with the chest countering ~0.85x and trailing 3 frames, pelvis tipped 6 / back arched 18, planted knee
+locked (hips height solved per key so the planted legs stay straight), heel peels after the other foot lands, shin
+flicks up behind then the knee leads into a long straight reach, elbows in, hands trailing with a soft outward flare,
+head level with a small tilt. New anim3d clip keys for it: `loop` (curves and overlap springs run through the seam)
+and `auto_lift: false` (every ankle height keyed; the planted foot glides back like a treadmill). Draft until Doodo
+approves its stills (`approved: true` puts it in `ual_moves.glb`); Rig Studio 3D Test / Rig Forge 3D -> "Weapon moves
+(with drafts)" -> Feminine plays it on any body (checked on Lucia_Female, female rig base). Fixed on the way:
+`move_library.py` read the pack's own node indices as the body's (the body .glb has gained nodes since), so
+`move_library.py -` crashed; it maps by bone name now.
+
 **Feminine move packs (Daniel 2026-12-16: "as many good quality feminine animations as possible").** BVH mocap ->
 move pack: `v3/tools/bvh_pack.py <100style|cologne|bandai> <folder> [Name] [--check]` (numpy only), same output and
 retarget as `ue_pack.py` (it reuses `ue_pack.Source` / `Target`). The BVH rest skeleton is read as is (OFFSETs, zero
