@@ -49,6 +49,22 @@ SPINE_BOB = 0.3               # chest pitch wobble (deg) per step
 HEAD_STEADY = 1.0             # head pitch counters the body's nod per step (deg)
 HEAD_SHIFT = -1.2            # leads the nod by the head lag
 HEAD_OVERLAP = [4, 6]         # less overshoot: smoother
+# Doodo round 4: arms / wrists / hands flow, clear of the hips
+ARM_OUT = 0.16                # hand carried out from the body (chest-space reach x per unit down)
+ARM_HIP = 0.07                # extra out while this side's hip sways out
+ARM_FLEX_BACK = 26.0          # elbow bend on the back swing (deg)
+ARM_FLEX_FRONT = 36.0         # ... and in front
+ARM_FLEX_HIP = 20.0            # extra elbow bend while this side's hip is out
+ARM_FWD_HIP = 0.12             # hand carried forward while this side's hip is out
+ELBOW_OUT = -0.1               # elbow pole x: lower = elbow tucked in, forearm angled out
+ARM_LEAD = 0.2                # the hand moves out a touch before the hip arrives (rad of the cycle)
+PALM_IN = 0.4                 # forearm turn: palm turns in toward the thigh on the forward swing
+WRIST_LAG = 0.6               # fingers trail the hand's travel this late (rad of the cycle)
+WRIST_DRAG = 1.1              # how far the fingers trail
+SWING = 0.18                  # hand swing forward / back (m, chest space)
+SWING_LAG = 0.2               # the arm swing trails the pelvis (rad of the cycle)
+CURL = 0.45                    # fingers: 0 flat .. 1 cupped
+CASCADE = 0.6                 # relaxed hand: index curls less, pinky more
 SPINE_PITCH = -18.0           # ... and the lower back arched against it: chest up and open, the body upright
 
 
@@ -107,19 +123,31 @@ def pose(phi):
 
     def arm(side):                                       # side +1 = R (-X)
         sx = -side
-        z = (-0.15 * c) if side > 0 else (0.15 * c)     # R back when the R leg is forward (phi 0)
+        ca, sa = math.cos(w - SWING_LAG), math.sin(w - SWING_LAG)   # the arms trail the hips a few frames
+        z = (-SWING * ca) if side > 0 else (SWING * ca)  # R back when the R leg is forward (phi 0)
         if z > 0:
             z *= 0.8                                     # the forward swing is shorter than the back swing
-        vz = (0.15 * s) if side > 0 else (-0.15 * s)     # which way the hand is travelling (forward +)
-        flex = 26.0 + 10.0 * max(z, 0.0) / 0.12           # elbow: soft at the back, a little more bent in front
+        vz = (0.15 * sa) if side > 0 else (-0.15 * sa)   # which way the hand is travelling (forward +)
+        # Doodo round 4: the hand passes the hip just as that hip sways out under the planted leg (Lucia's wide hips
+        # met it there). It goes AROUND the hip, not wider: on that side the elbow bends more and the forearm carries
+        # the hand forward / out, easing in and out with the hip (the upper arm stays by the ribs)
+        hx = -0.035 * math.sin(w - 0.15 + ARM_LEAD)       # the pelvis shift, ARM_LEAD rad early
+        out = max(0.0, -hx if side > 0 else hx) / 0.035   # 0..1: this side's hip is out
+        out = out * out * (3 - 2 * out)                    # eased
+        flex = ARM_FLEX_BACK + (ARM_FLEX_FRONT - ARM_FLEX_BACK) * max(z, 0.0) / (0.8 * SWING) + ARM_FLEX_HIP * out
         ln = 2 * 0.2735 * math.cos(math.radians(flex / 2))
-        d = (sx * 0.145, -0.5, z - 0.03)
+        d = (sx * (ARM_OUT + ARM_HIP * out), -0.5, z - 0.03 + ARM_FWD_HIP * out)
         m = math.sqrt(sum(v * v for v in d))
         reach = [round(v / m * ln, 4) for v in d]
-        return {"reach": reach, "elbow": [round(sx * 0.3, 3), -0.2, -1.0],
-                "palm": True, "blade": [round(sx * 0.15, 3), -0.35, -1.0],
-                "fing": [round(sx * 0.3, 3), -0.95, round(-0.25 - 1.6 * vz, 3)], "curl": 0.4,
-                "clav": [round(-4.0 + 4.0 * max(-z, 0.0) / 0.15, 2), round(-1.0 + 25.0 * z, 2)]}
+        # wrist + hand flow: the forearm turns with the swing (palm back on the back swing, turning in toward the
+        # thigh as it comes forward) and the fingers trail the hand's travel a beat late (WRIST_LAG rad)
+        t = min(max((z + SWING) / (1.8 * SWING), 0.0), 1.0)          # 0 = back swing .. 1 = front
+        bx, bz = sx * (0.15 - PALM_IN * t), -1.0 + 0.4 * PALM_IN * t
+        vl = 0.15 * math.sin(w - SWING_LAG - WRIST_LAG) * (1 if side > 0 else -1)
+        return {"reach": reach, "elbow": [round(sx * ELBOW_OUT, 3), -0.2, -1.0],
+                "palm": True, "blade": [round(bx, 3), -0.35, round(bz, 3)],
+                "fing": [round(sx * 0.3, 3), -0.95, round(-0.25 - WRIST_DRAG * vl, 3)], "curl": CURL, "cascade": CASCADE,
+                "clav": [round(-4.0 + 4.0 * max(-z, 0.0) / SWING, 2), round(-1.0 + 25.0 * z, 2)]}
 
     out = {"hips": hips, "spine": spine, "head": head, "R": arm(+1), "L": arm(-1),
            "fR": leg(phi, +1), "fL": leg(phi - 0.5, -1)}

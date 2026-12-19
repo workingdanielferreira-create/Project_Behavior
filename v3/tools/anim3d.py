@@ -37,6 +37,8 @@ File format (`characters/<name>/<name>.anim3d.json`, format `pb_anim3d`):
                                                            the PALM faces, `fing` = the way the fingers point, `curl`
                                                            0 = flat open .. 1 = cupped round a ball; the forearm twist
                                                            and a wrist bent up to PALM_WRIST deg get the hand there)
+                                                           optional "cascade": 0..1 = a relaxed hand: index curls
+                                                           less, ring / pinky more (missing = every finger alike)
          "L": {...},
          "fR": {"ankle": [x, y, z], "pole": [x, y, z], "yaw": deg, "pitch": deg},
          "fL": {...}}, ...]}}}
@@ -172,12 +174,19 @@ class Body:
             frame[side] = (f_h, n_h)
         return frame, axes
 
-    def palm_pose(self, side, curl):
-        """{bone: local rotation} for an open hand, curl 0 (flat) .. 1 (cupped)."""
+    CASCADE = {"Index": -0.5, "Middle": 0.0, "Ring": 0.5, "Pinky": 1.0}
+
+    def palm_pose(self, side, curl, cascade=0.0):
+        """{bone: local rotation} for an open hand, curl 0 (flat) .. 1 (cupped); cascade 0..1 = index curls less,
+        ring / pinky more (a relaxed hand)."""
         rig, out = self.rig, {}
         for i, ax, j, thumb in self.palm_axes[side]:
             a0, a1 = (self.THUMB_OPEN, self.THUMB_CUP) if thumb else (self.OPEN_DEG, self.CUP_DEG)
-            out[i] = rig.R[i] @ r.rot_axis(ax, (a0[j] + (a1[j] - a0[j]) * curl) * D2R)
+            k = curl
+            if cascade and not thumb:
+                n = rig.names[i]
+                k = curl * (1 + cascade * next((v for f, v in self.CASCADE.items() if f in n), 0.0))
+            out[i] = rig.R[i] @ r.rot_axis(ax, (a0[j] + (a1[j] - a0[j]) * k) * D2R)
         return out
 
     def P(self, name):
@@ -299,7 +308,7 @@ class Solver:
             a = c[side]
             palm = bool(a.get("palm"))
             if palm:
-                self.local.update(B.palm_pose(S, float(a.get("curl", 0.0))))
+                self.local.update(B.palm_pose(S, float(a.get("curl", 0.0)), float(a.get("cascade", 0.0))))
             elif a.get("fist"):
                 self.local.update(B.fist[S])
             hand, pole = to_body(a["hand"]), to_body(a["pole"])
@@ -679,6 +688,8 @@ def interp(keys, t):
             ax = r.unit(np.cross(fa, fb)) if 1e-6 < ang < math.pi - 1e-3 else r.unit(np.cross(fa, [0, 0, 1.0]))
             c[s]["fing"] = (r.rot_axis(ax, ang * u) @ fa).tolist() if ang > 1e-6 else fa.tolist()
             c[s]["curl"] = k1[s].get("curl", 0) * (1 - u) + k2[s].get("curl", 0) * u
+            if "cascade" in k1[s] or "cascade" in k2[s]:
+                c[s]["cascade"] = k1[s].get("cascade", 0) * (1 - u) + k2[s].get("cascade", 0) * u
             c[s]["palm"] = bool(k2[s].get("palm") if u > 0.5 else k1[s].get("palm"))
         ca, cb = k1[s].get("clav") or [0, 0], k2[s].get("clav") or [0, 0]
         c[s]["clav"] = [ca[0] * (1 - u) + cb[0] * u, ca[1] * (1 - u) + cb[1] * u]

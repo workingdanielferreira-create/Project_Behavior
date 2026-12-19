@@ -2040,6 +2040,13 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   (`PASS_PITCH` 14), rolling flat by the next key; pelvis / chest pitch wobble cut (`HIP_BOB` .4, `SPINE_BOB` .3), the
   head counters the body's nod (`HEAD_STEADY` / `HEAD_SHIFT`), head overshoot 6 %. Head pitch range 4.4 -> 0.9 deg.
   Reviewer 9/10.
+- Round 4 (after approval, "fix how the arms, wrist and hands flow ... not collide and clip her hips"): measured on
+  Lucia's skinned mesh (jiggle on), each hand sank into the hip ~15 frames a cycle as that hip swayed out. Now the
+  elbow is tucked in (`ELBOW_OUT`) and the forearm takes the hand around the hip: more elbow bend + the hand a little
+  forward / out only while that side's hip is out (`ARM_FLEX_HIP`, `ARM_FWD_HIP`, `ARM_HIP`, eased); the arms trail the
+  pelvis ~2.5 frames (`SWING_LAG`), swing -0.20..+0.15 m, forearm turns with the swing (`PALM_IN`), fingers trail
+  (`WRIST_LAG`) and cascade (anim3d open-hand key `cascade`, new, optional). 0 frames inside the hip, gap >= 2 cm.
+  Widening at the shoulder instead read as an A-shape (reviewer 6.5). Reviewer 8/10.
 - Approved by Doodo (2026-12-19, "approved"): `approved: true`, now in the main pack `ual_moves.glb` (77 moves). Not applied
   to any character's `walk` action.
 - Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
