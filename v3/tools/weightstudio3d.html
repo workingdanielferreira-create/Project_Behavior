@@ -155,6 +155,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <h2>Assets</h2>
       <div class="inf" id="assets" style="max-height:220px"></div>
       <div class="row"><button type="button" id="showAll" title="Show every asset again (Shift+H)">Show all</button><button type="button" id="hideAll" title="Hide every asset (then tick the ones to paint)">Hide all</button></div>
+      <div class="row"><button type="button" id="baseOff" title="Writes the assets unticked now into this body's rig file (pieces_off): Rig Forge, Rig Studio, Character Studio (new characters), the game and this studio then open the body without them. Nothing is deleted, the weights stay: tick them and press it again to bring them back">Make this the body's default</button></div>
+      <div class="note" id="offNote"></div>
       <div class="note">Untick an asset (clothes, hair, eyes, lashes ...) to take it out of the view: a hidden asset can't be hit or painted, and the brush, Flood, Smooth bone, Prune and Mirror only touch what is shown. Its weights stay as they are and are saved as they are. <kbd>H</kbd> hides the asset under the cursor. Remembered per body.</div>
     </div>
     <div class="sec">
@@ -374,7 +376,7 @@ async function openBase(path, keep) {
     o.visible = false; W.meshes.push(M); off += n; });
   W.nodes = 0; if (!W.meshes.length) { status(path + ' has no skinned mesh to paint.', true); $('loading').hidden = true; return; }
   W.plain = []; root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position) W.plain.push(o); });   // rigid parts (follow their bone): can be hidden, not painted
-  skinAll(true); buildWeld(); buildMirror(); loadHidden(); applyVis();
+  skinAll(true); buildWeld(); buildMirror(); loadHidden(); seedOff(); applyVis();
   // the rest body's size + the mirror plane (the rig's, else the middle) + which side is the character's left
   const box = new THREE.Box3(); W.meshes.forEach(M => { M.geo.computeBoundingBox(); box.union(M.geo.boundingBox); }); W.H = Math.max(.3, box.max.y - box.min.y);
   { const S = root.matrixWorld; W.mx = W.rig0 && W.rig0.mirror_x != null ? new THREE.Vector3(W.rig0.mirror_x, 0, 0).applyMatrix4(S).x : (box.min.x + box.max.x) / 2;
@@ -572,6 +574,28 @@ function falloff(t) { if (t >= 1) return 0; const k = $('fall').value; return k 
 const assetKey = o => o.isMesh ? 'r:' + (o.name || o.uuid) : 's:' + o.key;
 function loadHidden() { let L = []; try { L = JSON.parse(localStorage.getItem('pbWeightHide:' + W.path) || '[]'); } catch (e) {} W.hidden = new Set(L); }
 function saveHidden() { localStorage.setItem('pbWeightHide:' + W.path, JSON.stringify([...W.hidden])); }
+/* the body's default pieces (<Base>.rig.json pieces_off, rigfit.js rfPieceOff; Daniel 2026-12-19): hidden when they first
+   show up in the rig file (pbWeightOffSeen remembers which were applied, so ticking one back on to paint it sticks) */
+const offName = (key, o) => key.startsWith('s:') ? (o.src && o.src.name) || '' : o.name || '';
+function seedOff() { const off = W.rig0 && Array.isArray(W.rig0.pieces_off) ? W.rig0.pieces_off : []; let seen = [];
+  try { seen = JSON.parse(localStorage.getItem('pbWeightOffSeen:' + W.path) || '[]'); } catch (e) {}
+  W.meshes.forEach(M => { const n = offName(assetKey(M), M); if (off.indexOf(n) >= 0 && seen.indexOf(n) < 0) W.hidden.add(assetKey(M)); });
+  W.plain.forEach(o => { if (off.indexOf(o.name) >= 0 && seen.indexOf(o.name) < 0) W.hidden.add(assetKey(o)); });
+  localStorage.setItem('pbWeightOffSeen:' + W.path, JSON.stringify(off)); saveHidden(); }
+async function saveBaseOff() { if (!W.path || !W.meshes.length) return; const off = [];
+  W.meshes.forEach(M => { const n = offName(assetKey(M), M); if (n && W.hidden.has(assetKey(M)) && off.indexOf(n) < 0) off.push(n); });
+  W.plain.forEach(o => { if (o.name && W.hidden.has(assetKey(o)) && off.indexOf(o.name) < 0) off.push(o.name); });
+  const rr = await readRig(W.path), p = rigPath(W.path); let rig = rr && rr.rig && rr.rig.format === RF_FORMAT ? rr.rig : null;
+  if (!rig) rig = {format: RF_FORMAT, version: RF_VERSION, base: W.path, made: 'Weight Studio 3D', mirror_x: Math.round(W.mx * 1e5) / 1e5, joints: W.rawJoints};
+  if (off.length) rig.pieces_off = off; else delete rig.pieces_off;
+  const txt = JSON.stringify(rig) + '\n', nm = (W.bases.find(b => b.file === W.path) || {name: W.path}).name;
+  if (!W.dir) { download(p.split('/').pop(), txt); status('Downloaded ' + p.split('/').pop() + ' (pick the characters folder to save in place).'); return; }
+  PBSync.hold(); try { await writeFile(p, txt);
+    if (W.rig0) { W.rig0.pieces_off = rig.pieces_off; if (!off.length) delete W.rig0.pieces_off; } else if (!dirty()) { W.rig0 = rig; }
+    W.rigTxt = JSON.stringify(W.rig0 || rig); localStorage.setItem('pbWeightOffSeen:' + W.path, JSON.stringify(off));
+    status(off.length ? nm + ' now opens without ' + off.length + ' asset(s) in every studio and the game (characters/' + p + '; weights untouched' + (dirty() ? ', your unsaved painting is still here: Save weights to keep it' : '') + ').' : nm + ' opens with every asset again (characters/' + p + ').'); }
+  catch (e) { status('Could not save: ' + e.message, true); } finally { await PBSync.release(); } fillAssets(); drawFile(); }
+$('baseOff').onclick = saveBaseOff;
 const meshShown = M => !W.hidden.has(assetKey(M));
 function applyVis() { W.meshes.forEach(M => { const on = meshShown(M); M.mesh.visible = on; M.wire.visible = on && $('wire').checked; });
   W.plain.forEach(o => { o.visible = !W.hidden.has(assetKey(o)); });
@@ -580,6 +604,7 @@ function applyVis() { W.meshes.forEach(M => { const on = meshShown(M); M.mesh.vi
 const visNodes = () => { const a = []; for (let k = 0; k < W.nodes; k++) if (W.nodeVis[k]) a.push(k); return a; };
 function setHidden(key, hide) { if (hide) W.hidden.add(key); else W.hidden.delete(key); saveHidden(); applyVis(); }
 function fillAssets() { const el = $('assets'); if (!el) return; el.innerHTML = '';
+  { const off = W.rig0 && Array.isArray(W.rig0.pieces_off) ? W.rig0.pieces_off : []; $('offNote').innerHTML = off.length ? 'Off by default (every studio + the game): <b>' + off.join(', ') + '</b>' : 'Every asset is on by default. Untick some, then <b>Make this the body\'s default</b> to open the body without them everywhere.'; }
   const rows = W.meshes.map(M => ({key: assetKey(M), name: M.name, note: M.n + ' pts'})).concat(W.plain.map(o => ({key: assetKey(o), name: o.name || 'mesh', note: 'rigid'})));
   rows.forEach(r => { const d = document.createElement('div'), on = !W.hidden.has(r.key); d.className = 'a' + (on ? '' : ' off'); d.title = r.name + (r.note === 'rigid' ? ': a rigid part (follows its bone, no skin weights to paint)' : ': ' + r.note);
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on; cb.setAttribute('aria-label', 'Show ' + r.name); cb.onchange = () => setHidden(r.key, !cb.checked);
@@ -958,6 +983,9 @@ PBSync.watch({dir: () => W.dir, files: () => W.path ? [W.path, rigPath(W.path)].
   onChange: async ch => {
     if (ch.includes(W.path) || ch.includes(rigPath(W.path))) {
       const what = ch.filter(p => p === W.path || p === rigPath(W.path)).map(PBSync.name).join(' + ');
+      if (!ch.includes(W.path) && W.rig0) { const rr = await readRig(W.path), sans = r => { const o = Object.assign({}, r); delete o.pieces_off; return JSON.stringify(o); };
+        if (rr && rr.rig && sans(rr.rig) === sans(W.rig0)) {   // only the body's default pieces changed (Character Studio): no reload
+          W.rig0 = rr.rig; W.rigTxt = rr.txt; seedOff(); applyVis(); status('Picked up the body\'s default pieces from ' + what + '.'); return; } }
       if (dirty() && await PBSync.ask(what + ' was saved in another studio. Reload it here? Your unsaved painting would be lost (Keep mine: your next Save writes your weights into it and keeps its joints; its old copy goes to _backups).', ['Reload', 'Keep mine']) !== 0) {
         status('Kept your unsaved painting; ' + what + ' on disk is newer (Save keeps its joints and writes your weights).', true); return; }
       await reopenKeep(); status('Reloaded ' + what + ': saved in another studio.'); return; }
