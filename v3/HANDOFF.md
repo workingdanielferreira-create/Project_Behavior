@@ -2040,7 +2040,8 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   (`PASS_PITCH` 14), rolling flat by the next key; pelvis / chest pitch wobble cut (`HIP_BOB` .4, `SPINE_BOB` .3), the
   head counters the body's nod (`HEAD_STEADY` / `HEAD_SHIFT`), head overshoot 6 %. Head pitch range 4.4 -> 0.9 deg.
   Reviewer 9/10.
-- Not done: Doodo has not approved it for the main pack yet (`approved: false`); not applied to any character's `walk` action.
+- Approved by Doodo (2026-12-19, "approved"): `approved: true`, now in the main pack `ual_moves.glb` (77 moves). Not applied
+  to any character's `walk` action.
 - Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
   walk (the game's own mocap walk too): a skinning / toe-bone issue of that body.
 

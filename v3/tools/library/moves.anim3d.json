@@ -9343,7 +9343,7 @@
   "fm_catwalk": {
    "cat": "Feminine",
    "name": "Sultry catwalk walk",
-   "approved": false,
+   "approved": true,
    "length": 1.3333,
    "loop": true,
    "auto_lift": false,
