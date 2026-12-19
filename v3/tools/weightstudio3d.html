@@ -669,7 +669,11 @@ function dab(hit) { const S = W.stroke, fp = footprint(hit), b = W.act, str = W.
          from the other bones, never from the bone being painted (it used to take it back: Add / Replace lowered it) */
       const T = []; am.forEach((a, g) => { if (!locked(g)) T.push([g, Math.max(0, Math.min(1, opValue(wOfBone(pre, g), a)))]); });
       let room = 1; pre.ids.forEach((g, i) => { if (locked(g)) room -= pre.ws[i]; }); const sum = T.reduce((t, x) => t + x[1], 0);
-      if (T.length > 1 && sum > room) T.forEach(x => { x[1] *= Math.max(0, room) / sum; });   // both want more than the point has: they share it evenly, not first come first served
+      /* both want more than the point has: only the RISE is shared (in proportion to how much each asked for), so Add /
+         Replace never end a bone below where it started (scaling the whole targets did: 0.7 + twin 0.1 under Add 1 gave
+         0.5 / 0.5, "Add removes weight", Daniel 2026-12-19) and Subtract is never undone */
+      if (T.length > 1 && sum > room) { const rise = T.reduce((t, x) => t + Math.max(0, x[1] - wOfBone(pre, x[0])), 0), k = rise > 1e-9 ? Math.max(0, 1 - (sum - Math.max(0, room)) / rise) : 0;
+        T.forEach(x => { const x0 = wOfBone(pre, x[0]); if (x[1] > x0) x[1] = x0 + (x[1] - x0) * k; }); }
       try { T.forEach(([g, x]) => { m = setBone(m, g, x); W.hold.add(g); }); } finally { W.hold = null; } putW(k, m, touched); }); }
   touched.forEach((l, mi) => { let L = S.touched.get(mi); if (!L) S.touched.set(mi, L = new Set()); l.forEach(i => L.add(i)); recolourMesh(W.meshes[mi], l); });
   skinSome(touched); W.lastMesh = hit.mi; }
