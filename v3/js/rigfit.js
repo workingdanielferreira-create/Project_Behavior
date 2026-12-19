@@ -1071,14 +1071,35 @@ function rfJigOwn(n, parts) { let any = false; const fl = parts.map(P => !rfJigL
     for (let p = 0; p < parts.length; p++) { const P = parts[p], sc = P.wC[i] + 1e-3 * P.wB[i] + (fl[p] && P.wB[i] >= RF_JIG_FLESH ? 1 : 0); if (sc > best) { best = sc; o = p; } }
     for (let p = 0; p < parts.length; p++) if (p !== o && parts[p].wC[i] > 0) { parts[p].wC[i] = 0; parts[p].cut = any = true; } }
   return any; }
+/* a still seam between parts (Daniel 2026-12-19: "split these two weight skins from each other so that they are no
+   longer touching"): one point one part still let a point of one part share a skin triangle with a point of another
+   (Freya's glute and jiggling thigh interlocked along the outer hip, 73 triangles a side). Every mesh edge (welded
+   seams included) whose two ends follow two different parts loses the weaker end (a limb's before a flesh part's), until no triangle holds two parts:
+   a line of skin that follows neither always runs between them. x = {m (mesh), pos, n}, parts = [{wC}] (cut in place).
+   Returns null (nothing cut) or zone (per point: the part that won its seam point, else -1), which rfJigBuffer counts
+   as that part's skin, so the loser still eases to 0 before the seam instead of stepping down at it */
+function rfJigSplit(x, parts) { const g = x.m && x.m.geometry, idx = g && g.index ? g.index.array : null; if (!idx || parts.length < 2) return false;
+  const n = x.n, P = x.pos, key = i => Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4);
+  const G = new Map(), rep = new Int32Array(n); for (let i = 0; i < n; i++) { const k = key(i); let r = G.get(k); if (r == null) G.set(k, r = i); rep[i] = r; }
+  const nb = new Map(); for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const a = rep[idx[t + e]], b = rep[idx[t + (e + 1) % 3]]; if (a === b) continue;
+    let l = nb.get(a); if (!l) nb.set(a, l = new Set()); l.add(b); l = nb.get(b); if (!l) nb.set(b, l = new Set()); l.add(a); }
+  const own = new Int16Array(n).fill(-1), ow = new Float32Array(n);   // per welded point: its part and that part's weight
+  for (let i = 0; i < n; i++) { const r = rep[i]; parts.forEach((q, k) => { if (q.wC[i] > ow[r]) { ow[r] = q.wC[i]; own[r] = k; } }); }
+  const fl = parts.map(q => !rfJigLimb(q.n)), drop = new Int16Array(n).fill(-1); let any = false;   // a flesh part (breast, glute) keeps its skin against a limb, as in rfJigOwn
+  for (let pass = 0; pass < 8; pass++) { let c = 0;
+    nb.forEach((l, a) => { if (own[a] < 0 || drop[a] >= 0) return; l.forEach(b => { if (own[b] < 0 || drop[b] >= 0 || drop[a] >= 0 || own[b] === own[a]) return; const sa = ow[a] + (fl[own[a]] ? 1 : 0), sb = ow[b] + (fl[own[b]] ? 1 : 0), lo = sa < sb || (sa === sb && a < b) ? a : b; drop[lo] = own[lo === a ? b : a]; c++; }); });
+    if (!c) break; any = true; }
+  if (!any) return null; const zone = new Int16Array(n).fill(-1);
+  for (let i = 0; i < n; i++) { const z = drop[rep[i]]; if (z < 0) continue; zone[i] = z; parts.forEach(q => { if (q.wC[i] > 0) { q.wC[i] = 0; q.cut = true; } }); }
+  return zone; }
 /* still buffer between parts (Daniel 2026-12-17: nothing of one part may touch another, "even if you create layers so
    they don't interfere"): a hard step from a jiggling point to a still one tears the skin open when it shakes, so every
    part's weight eases to 0 over RF_JIG_BUF metres before any skin another part owns and before the body's middle (a part
    off to one side). The points right at the border follow neither part: the skin between two parts never moves apart.
    P = positions (n x 3), parts = [{wB, wC}] (wC cut in place). Returns true when anything changed */
 const RF_JIG_BUF = .025, RF_JIG_BUF_LIMB = .06;
-function rfJigBuffer(P, n, parts) { const own = new Int16Array(n).fill(-1); let any = false;
-  parts.forEach((q, k) => { for (let i = 0; i < n; i++) if (q.wC[i] > 1e-3) own[i] = k; });
+function rfJigBuffer(P, n, parts, zone) { const own = new Int16Array(n).fill(-1); let any = false;
+  parts.forEach((q, k) => { for (let i = 0; i < n; i++) if (q.wC[i] > 1e-3) own[i] = k; }); if (zone) for (let i = 0; i < n; i++) if (zone[i] >= 0) own[i] = zone[i];
   parts.forEach((q, k) => { let mx = 0, mw = 0; for (let i = 0; i < n; i++) if (q.wB[i] > .25) { mx += P[i * 3] * q.wB[i]; mw += q.wB[i]; }
     const cx = mw > 0 ? mx / mw : 0, sx = Math.abs(cx) > .02 ? Math.sign(cx) : 0;
     const B = []; for (let i = 0; i < n; i++) if ((own[i] >= 0 && own[i] !== k) || (sx && P[i * 3] * sx < .003)) B.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
@@ -1107,7 +1128,7 @@ function rfJigParts(M, L, memo) {
     if (mk) { if (memo.map.size > 64) memo.map.clear(); memo.map.set(mk, {wB, wC: Float32Array.from(e.wC)}); } });
   // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
   // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
-  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; if (P.length > 1) rfJigOwn(x.n, P); rfJigBuffer(x.pos, x.n, P); rfJigFade(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
+  M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; let zone = null; if (P.length > 1) { rfJigOwn(x.n, P); zone = rfJigSplit(x, P); } rfJigBuffer(x.pos, x.n, P, zone); rfJigFade(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
   return L; }
 /* fade up (Daniel 2026-12-19: "needs some weighting fading up slightly to remove that sharp angle from the upper
    chest"). fade_up (cm, 0..10, 0 = off), upper half of the part only (above its centre): still skin above its top edge

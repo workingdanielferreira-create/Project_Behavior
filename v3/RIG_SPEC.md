@@ -513,6 +513,14 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   so with 2.5 cm a thigh point at .6 sat one edge from a glute-owned point at 0 and a swinging thigh tore the side
   into a sawtooth (thigh jiggle moved 4 cm up in a forward bend: edges stretched past 1.5x 156 -> 78, weight spikes
   27 -> 3; the thigh keeps ~86 % of its jiggling weight). Flesh parts (breasts, glutes) keep 2.5 cm.
+- Still seam (Daniel 2026-12-19, "split these two weight skins from each other so that they are no longer touching";
+  `rfJigSplit`, between one-point-one-part and the still buffer): every mesh edge (welded seams included) whose two
+  ends follow two different parts loses the weaker end (a limb's before a flesh part's), so no skin triangle ever
+  holds two parts and a line of still skin always runs between them (Freya: glute / thigh shared 73 triangles a side
+  on the outer hip, now 0). The cut points count as the winner's skin for the buffer, so the loser still eases out.
+- Freya's crack (2026-12-19): LeftUpLeg's painted weight ran over the middle and down the right side of the crack
+  (1,342 points). Now each side follows only its own thigh (x < -3 mm: LeftUpLeg -> RightUpLeg) and the middle line
+  (|x| <= 3 mm) the Hips; left and right thigh weights share no triangle (Freya_Body and Freya_Under).
 - Clothes over a jiggling part take the body's share AVERAGED round them (Gaussian, 1.5 cm, zeros included), not
   their one nearest body point's, which flipped from point to point along a thong strap.
 - Freya's painted weights (2026-12-19): the hip / thigh / pelvis band (Hips, Spine, Spine1, Left/RightUpLeg,
