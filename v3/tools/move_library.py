@@ -238,9 +238,11 @@ def stock_in_pack(rig):
             tr[(ch["target"]["node"], ch["target"]["path"])] = (r.acc_array(j, b, s["input"])[:, 0],
                                                                  r.acc_array(j, b, s["output"]).astype(float))
         times = list(next(iter(tr.values()))[0].astype(float))
+        # the pack's node indices are its own (the body .glb has gained nodes since it was built): go by bone NAME
+        idx = {nd: rig.idx.get(j["nodes"][nd].get("name")) for (nd, _) in tr}
         hi = rig.i("Hips")
-        poses = [({nd: r.q2m(v[k]) for (nd, path), (_, v) in tr.items() if path == "rotation"},
-                  next(v[k] for (nd, path), (_, v) in tr.items() if path == "translation" and nd == hi))
+        poses = [({idx[nd]: r.q2m(v[k]) for (nd, path), (_, v) in tr.items() if path == "rotation" and idx[nd] is not None},
+                  next(v[k] for (nd, path), (_, v) in tr.items() if path == "translation" and idx[nd] == hi))
                  for k in range(len(times))]
         clips[an["name"]] = (times, poses, (pk.get(an["name"]) or {}).get("e"))
         meta[an["name"]] = old.get(an["name"]) or {"name": STOCK[an["name"]][1], "cat": STOCK[an["name"]][0]}

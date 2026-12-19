@@ -42,6 +42,9 @@ File format (`characters/<name>/<name>.anim3d.json`, format `pb_anim3d`):
          "fL": {...}}, ...]}}}
 Body space: +Z = forward (toward the target), +Y = up, -X = the fighter's right (near) side, origin between the feet
 on the ground, metres. Any control left out of a key is carried from the previous key (first key: rest-ish default).
+Clip `"loop": true` (walk / idle cycles): the last key must equal the first; the curves and the overlap springs run
+on through the seam, so the clip loops without a stop. Clip `"auto_lift": false`: a foot moving between keys is NOT
+lifted through an arc (every ankle height is keyed; an in-place walk's planted foot glides back along the floor).
 Clip `"overlap": {group: [lag_frames, overshoot_pct]}` (groups spine, head, R, L, Rfist, Lfist; see OVERLAP_GROUPS):
 follow-through / overlapping action, the group's controls chase their keyed path through a damped spring (hips and
 feet never filtered). The part lands lag frames late, so pull the body keys that early to keep a hit on its frame.
@@ -624,6 +627,11 @@ def interp(keys, t):
     u_foot = ease("smooth", s_raw) if phys else u
     k0 = keys[max(0, n - 2)]
     k3 = keys[min(len(keys) - 1, n + 1)]
+    if keys[0].get("_loop"):                           # looping clip (walk cycles): the curve runs on through the
+        if n - 2 < 0:                                  # seam, so the last key = the first key and the tangents there
+            k0 = keys[-2]                              # see the keys on the other side of it (no stop at the seam)
+        if n + 1 > len(keys) - 1:
+            k3 = keys[1]
     c = json.loads(json.dumps(k1))
     for path in VEC_FIELDS + OPT_FIELDS:
         if _has(k1, path) and _has(k2, path):
@@ -680,7 +688,8 @@ def interp(keys, t):
         # a foot moving to a new spot steps: it lifts through an arc instead of sliding over the floor
         a1, a2 = np.array(k1[s]["ankle"], float), np.array(k2[s]["ankle"], float)
         d = math.hypot(a2[0] - a1[0], a2[2] - a1[2])
-        if d > 0.04:
+        if d > 0.04 and not k2.get("_nolift"):        # "auto_lift": false = every foot height is keyed (in-place walk:
+                                                       # the planted foot glides back on the floor like a treadmill)
             lift = min(0.40, 0.28 * d) if phys else min(0.18, 0.35 * d)
             arc = math.sin(math.pi * u_foot)
             c[s]["ankle"][1] += lift * (arc ** 0.5 if phys else arc)      # physics: off the floor at once, no skid
@@ -758,6 +767,10 @@ def bake_clip(B, spec, notes=None, dense=False):
         k["arm_space"] = spec.get("arm_space", "body")
         if spec.get("physics"):
             k["_phys"] = True
+        if spec.get("loop"):
+            k["_loop"] = True
+        if spec.get("auto_lift") is False:
+            k["_nolift"] = True
         if spec.get("fists"):                          # unarmed clip: every hand a locked-wrist fist unless a key says not
             for sd in ("R", "L"):
                 k[sd].setdefault("fist", True)
@@ -767,7 +780,11 @@ def bake_clip(B, spec, notes=None, dense=False):
     sv = Solver(B)
     cs = [interp(keys, t) for t in times]
     if spec.get("overlap"):
-        cs = overlap_filter([json.loads(json.dumps(c)) for c in cs], spec["overlap"])
+        if spec.get("loop") and n > 2:                 # loop: run the springs over a lead-in cycle first, so the
+            pre = [json.loads(json.dumps(c)) for c in cs[:-1]]  # parts arrive at the seam already moving and the
+            cs = overlap_filter(pre + [json.loads(json.dumps(c)) for c in cs], spec["overlap"])[n - 1:]   # end = start
+        else:
+            cs = overlap_filter([json.loads(json.dumps(c)) for c in cs], spec["overlap"])
     poses = [sv.pose(c, t) for c, t in zip(cs, times)]
     if notes is not None:
         notes.extend(sorted(set(sv.notes)))

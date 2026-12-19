@@ -2022,3 +2022,15 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   look-at within 1.2 deg; 40 s Watch fight with layers on, no errors. **Not checked on Windows / Edge.**
 - Test scripts were in the session scratchpad (Playwright, `file://` works for the game page; to frame a fighter on
   the planet, place the camera with `bendP(...)` because the world bends in the vertex shader).
+
+## Sultry catwalk walk (Doodo 2026-12-19)
+- Asked: a seductive female walk cycle on the female base rig from four reference videos (ZZZ character, front / side /
+  back / 3-4). He picked: library move usable on any female (not baked into one character).
+- Done: `fm_catwalk` (Feminine) by `v3/tools/library/gen_walk.py`, in `ual_moves_drafts.glb` as a draft; README
+  "Authored feminine walk". Scored by a reviewer agent against the reference stills (4 -> 6 -> 6.5 -> 7 -> 8 / 10 over
+  passes). Open notes from the last review: arms could swing a little more forward with elbows tucked tighter, the
+  shoulder counter-roll could be stronger, hands softer on the forward swing.
+- Not done: Doodo has not seen / approved it yet (`approved: false`); not applied to any character's `walk` action.
+- Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
+  walk (the game's own mocap walk too): a skinning / toe-bone issue of that body.
+
