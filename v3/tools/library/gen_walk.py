@@ -171,7 +171,7 @@ def clip():
         k = {"t": round(phi * T, 4), "ease": "linear", "label": LABELS[i % NK]}
         k.update(pose(phi % 1.0))
         keys.append(k)
-    return {"cat": "Feminine", "name": "Sultry catwalk walk", "approved": False,
+    return {"cat": "Feminine", "name": "Sultry catwalk walk", "approved": True,
             "length": round(T, 4), "loop": True, "auto_lift": False, "arm_space": "chest",
             "overlap": {"spine": [3, 6], "head": HEAD_OVERLAP, "R": [4, 4], "L": [4, 4], "Rfist": [6, 8], "Lfist": [6, 8]},
             "notes": "Doodo 2026-12-19: a seductive, confident catwalk walk on the female base rig from four reference "

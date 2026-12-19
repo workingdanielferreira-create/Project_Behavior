@@ -482,7 +482,7 @@ preview and Apply.
 **Authored feminine walk (Doodo 2026-12-19, "use the female base rig to create this walking cycle perfectly ... all the
 seductiveness ... arcs, pivots and flow").** `fm_catwalk` "Sultry catwalk walk" (category Feminine) in
 `library/moves.anim3d.json`, written by `v3/tools/library/gen_walk.py` (edit there, then run it and
-`python v3/tools/move_library.py - characters/ual_swordsman/ual_moves_drafts.glb --drafts`). Studied (not traced) from
+`python v3/tools/move_library.py -` for the main pack (approved by Doodo 2026-12-19) plus the `--drafts` pack). Studied (not traced) from
 four turntable videos of a ZZZ character's walk: cycle 1.333 s (80 frames at 60 fps, measured), in place, looping, 8
 key poses (contact / down / passing / up per step). Catwalk line (feet 2.2 cm across the middle), hip hike roll +-13
 and yaw +-12 with the chest countering ~0.85x and trailing 3 frames, pelvis tipped 6 / back arched 18, planted knee
