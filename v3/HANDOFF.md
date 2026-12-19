@@ -2030,7 +2030,12 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   "Authored feminine walk". Scored by a reviewer agent against the reference stills (4 -> 6 -> 6.5 -> 7 -> 8 / 10 over
   passes). Open notes from the last review: arms could swing a little more forward with elbows tucked tighter, the
   shoulder counter-roll could be stronger, hands softer on the forward swing.
-- Not done: Doodo has not seen / approved it yet (`approved: false`); not applied to any character's `walk` action.
+- Doodo's notes on it (same day, "very good, just a few tweaks"): shoulders pulled back too much, hands clipping the
+  legs, leaning slightly forward, side-to-side sway too much ("only around her waist ... from her body frame"), arms
+  flailing. Fixed in gen_walk.py: clavicles no longer pulled back, lean -1.7..+1.9 deg, the pelvis shifts toward the
+  planted foot while the chest counter-rolls so the neck travels +-1.4 cm and the shoulder line +-4 deg (was +-13),
+  hands 18.5 cm off the thigh bone, hand swing +-0.15 m, less arm overshoot. Reviewer 8.5/10.
+- Not done: Doodo has not approved it for the main pack yet (`approved: false`); not applied to any character's `walk` action.
 - Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
   walk (the game's own mocap walk too): a skinning / toe-bone issue of that body.
 

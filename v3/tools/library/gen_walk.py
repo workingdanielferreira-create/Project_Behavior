@@ -39,7 +39,7 @@ Z0 = 0.40                     # contact this far ahead of ZC; toe-off the same b
 FOOT = (-0.089, 0.228)        # ankle -> toe tip at rest (y, z), shared body
 FLOOR = 0.015                 # toe tip height at rest
 ANK = 0.104                   # ankle height at rest
-HIP_PITCH = 6.0               # pelvis tipped forward (butt out) ...
+HIP_PITCH = 5.0               # pelvis tipped forward (butt out) ...
 SPINE_PITCH = -18.0           # ... and the lower back arched against it: chest up and open, the body upright
 
 
@@ -89,27 +89,28 @@ def pose(phi):
     hy = 12.0 * c                                        # pelvis turns with the swinging leg (R forward at 0)
     hr = -13.0 * math.sin(w - 0.25)                      # hip hike: planted side up, peaks just after passing
     hp = HIP_PITCH + 1.0 * math.cos(2 * w)               # tipped forward: butt out
-    hips = {"pos": [round(-0.03 * math.sin(w - 0.15), 4), 0.0, 0.0],
+    hips = {"pos": [round(-0.035 * math.sin(w - 0.15), 4), 0.0, 0.0],
             "rot": [round(hy, 2), round(hp, 2), round(hr, 2)]}
-    sy, sr = -1.85 * hy, -1.85 * hr                      # waist twists: shoulders counter the pelvis
+    # Doodo 2026-12-19: only the WAIST swings; the chest stays centred and nearly level over it
+    sy, sr = -1.25 * hy, -1.3 * hr                       # waist twists: shoulders counter the pelvis
     spine = [round(sy, 2), round(SPINE_PITCH + 0.8 * math.cos(2 * w), 2), round(sr, 2)]
     head = [round(-0.85 * (hy + sy), 2), round(14.0, 2), round(-0.75 * (hr + sr) + 4.0, 2)]
 
     def arm(side):                                       # side +1 = R (-X)
         sx = -side
-        z = (-0.23 * c) if side > 0 else (0.23 * c)     # R back when the R leg is forward (phi 0)
+        z = (-0.15 * c) if side > 0 else (0.15 * c)     # R back when the R leg is forward (phi 0)
         if z > 0:
             z *= 0.8                                     # the forward swing is shorter than the back swing
-        vz = (0.23 * s) if side > 0 else (-0.23 * s)     # which way the hand is travelling (forward +)
-        flex = 26.0 + 10.0 * max(z, 0.0) / 0.184           # elbow: soft at the back, a little more bent in front
+        vz = (0.15 * s) if side > 0 else (-0.15 * s)     # which way the hand is travelling (forward +)
+        flex = 26.0 + 10.0 * max(z, 0.0) / 0.12           # elbow: soft at the back, a little more bent in front
         ln = 2 * 0.2735 * math.cos(math.radians(flex / 2))
-        d = (sx * 0.10, -0.5, z - 0.06)
+        d = (sx * 0.145, -0.5, z - 0.03)
         m = math.sqrt(sum(v * v for v in d))
         reach = [round(v / m * ln, 4) for v in d]
-        return {"reach": reach, "elbow": [round(sx * 0.15, 3), -0.2, -1.0],
+        return {"reach": reach, "elbow": [round(sx * 0.3, 3), -0.2, -1.0],
                 "palm": True, "blade": [round(sx * 0.15, 3), -0.35, -1.0],
                 "fing": [round(sx * 0.3, 3), -0.95, round(-0.25 - 1.6 * vz, 3)], "curl": 0.4,
-                "clav": [round(-5.0 + 6.0 * max(-z, 0.0) / 0.23, 2), round(-11.0 + 30.0 * z, 2)]}
+                "clav": [round(-4.0 + 4.0 * max(-z, 0.0) / 0.15, 2), round(-1.0 + 25.0 * z, 2)]}
 
     out = {"hips": hips, "spine": spine, "head": head, "R": arm(+1), "L": arm(-1),
            "fR": leg(phi, +1), "fL": leg(phi - 0.5, -1)}
@@ -163,7 +164,7 @@ def clip():
         keys.append(k)
     return {"cat": "Feminine", "name": "Sultry catwalk walk", "approved": False,
             "length": round(T, 4), "loop": True, "auto_lift": False, "arm_space": "chest",
-            "overlap": {"spine": [3, 6], "head": [4, 12], "R": [4, 8], "L": [4, 8], "Rfist": [7, 14], "Lfist": [7, 14]},
+            "overlap": {"spine": [3, 6], "head": [4, 12], "R": [4, 4], "L": [4, 4], "Rfist": [6, 8], "Lfist": [6, 8]},
             "notes": "Doodo 2026-12-19: a seductive, confident catwalk walk on the female base rig from four reference "
                      "videos (front / side / back / 3-4). Loop, in place. Written by library/gen_walk.py.",
             "keys": keys}
