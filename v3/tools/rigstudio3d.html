@@ -302,6 +302,7 @@ async function openBase(path) {
   // a saved rig, if any
   R.rig0 = null; try { const b = await load(rigPath(path)); if (b) R.rig0 = JSON.parse(new TextDecoder().decode(b)); } catch (e) { R.rig0 = null; }
   R.wsrc = R.rig0; R.hw = null;   // its skin weighting (Weight Studio 3D's): kept as it is
+  offVis();
   // its rig base: the saved one, else Female for a body that already has all of Lucia's bones (Lucia), else Male
   R.tpl = R.rig0 && RF_TEMPLATES[R.rig0.template] ? R.rig0.template : Object.keys(RF_TEMPLATES.lucia_female.extra).every(n => R.X[n] !== undefined || RF_GLUTE.side[n]) ? 'lucia_female' : RF_TEMPLATE;
   R.T = {}; tplAdd(J0);
@@ -631,7 +632,10 @@ $('xrayBtn').onclick = () => { R.xray = !R.xray; $('xrayBtn').setAttribute('aria
    joint's skin weight coverage (RF_JIG_WKEYS). Rig Studio never edits them: R.wsrc = the rig file as last read from
    disk (on open, again right before every Save / Download, and whenever Weight Studio saves) and rigData(true) copies
    them from it unchanged. rigData(false) (the unsaved-changes check) leaves them out: they are not this studio's */
-const RF_JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up']), RIG_WKEYS = ['weights', 'soft', 'smooth', 'skin', 'painted'];
+const RF_JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up']), RIG_WKEYS = ['weights', 'soft', 'smooth', 'skin', 'painted', 'pieces_off'];   // + the body's default pieces (Character / Weight Studio's): kept as on disk
+/* the body's default pieces (<Base>.rig.json pieces_off, set in Character / Weight Studio 3D): hidden in the view. They
+   still count for snapping joints into the body (as before), only drawing changes */
+function offVis() { R.meshes.forEach(pm => { pm.visible = !(typeof rfPieceOff === 'function' && rfPieceOff(R.wsrc, pm.name)); }); }
 function rigData(withSkin) { const joints = {}; RF_BONES.forEach(([n]) => { if (R.J[n]) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5); });
   for (const n in R.X) if (R.J[n] && R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-5) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5);   // own bones: only the moved ones
   for (const n in R.T) if (R.J[n]) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5);   // the rig base's added bones: all of them
@@ -784,8 +788,8 @@ PBSync.watch({dir: () => R.dir, files: () => R.path ? [R.path, rigPath(R.path)].
     if (ch.includes(R.path) || ch.includes(rigPath(R.path))) {
       const what = ch.filter(p => p === R.path || p === rigPath(R.path)).map(PBSync.name).join(' + ');
       if (!ch.includes(R.path) && R.rig0) { const d = await diskRig(); if (d && rigSansWeights(d) === rigSansWeights(R.rig0)) {   // only the skin weighting changed (Weight Studio 3D)
-        R.rig0 = R.wsrc = d; R.hw = null; deformFace(); paintBody(); drawFile(); if (R.test) await setTest(true);
-        status('Weight Studio 3D saved new skin weights for this body: Test and the face preview use them now' + (dirty() ? ' (your unsaved joint changes are kept).' : '.')); return; } }
+        R.rig0 = R.wsrc = d; R.hw = null; offVis(); deformFace(); paintBody(); drawFile(); if (R.test) await setTest(true);
+        status('Weight Studio 3D / Character Studio 3D saved new skin weights or default pieces for this body: the view, Test and the face preview use them now' + (dirty() ? ' (your unsaved joint changes are kept).' : '.')); return; } }
       if (dirty() && await PBSync.ask(what + ' was saved in another studio. Reload it here? Your unsaved joint changes would be lost (Keep mine: your next Save writes over it, its old copy goes to _backups).', ['Reload', 'Keep mine']) !== 0) {
         status('Kept your unsaved changes; ' + what + ' on disk is newer.', true); return; }
       await reopenKeepView(); status('Reloaded ' + what + ': saved in another studio.'); return; }

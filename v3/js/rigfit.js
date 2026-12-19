@@ -290,7 +290,12 @@ function rfApply(scene, rig) {
       m.parent.add(sm); m.parent.remove(m); sm.updateMatrixWorld(true);
       rfSetSkin(sm.geometry, sk); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
   info.glutes = rfGluteScene(scene);   // glute bones with no skin yet: carved as Freya's (rfGluteCarve)
+  rfMeshes(scene).forEach(m => { if (rfPieceOff(rig, m.name)) { m.visible = false; m.userData.rfOff = true; info.off = (info.off || 0) + 1; } });
   return info; }
+/* pieces a base opens without (Daniel 2026-12-19): rig.pieces_off = mesh names as three.js names them (each material
+   of a multi-material mesh by its own name). Hidden in every studio and the game; the .glb keeps them, its weights
+   untouched, so ticking one back on brings it back. Set from Character Studio 3D (Parts tab) or Weight Studio 3D */
+function rfPieceOff(rig, name) { return !!(rig && Array.isArray(rig.pieces_off) && name && rig.pieces_off.indexOf(name) >= 0); }
 /* a model-space rotation (stored [x, y, z, w]) as a world rotation (scene matrix S) */
 function rfModelQ(S, r) { const sq = new THREE.Quaternion(); S.decompose(new THREE.Vector3(), sq, new THREE.Vector3());
   return sq.clone().multiply(new THREE.Quaternion().fromArray(r)).multiply(sq.clone().invert()); }

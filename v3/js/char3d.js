@@ -311,7 +311,7 @@ async function c3dBuild(design, load, grad) {
      every skin weight stay exactly as modelled. */
   model.traverse(o => { if (!o.isBone) return; const c = rtCanon(o.name); if (c !== o.name && !model.getObjectByName(c)) { o.userData.srcName = o.name; o.name = c; } });
   const root = new THREE.Group(); root.name = 'c3d_' + d.name; root.add(model);
-  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null, rigBase: gl.scene.userData.rfRig ? gl.scene.userData.rfRig.template || 'pb_humanoid_2' : '', faceRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.face ? gl.scene.userData.rfRig : null, jigRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.jiggle ? gl.scene.userData.rfRig : null};
+  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null, rigBase: gl.scene.userData.rfRig ? gl.scene.userData.rfRig.template || 'pb_humanoid_2' : '', faceRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.face ? gl.scene.userData.rfRig : null, jigRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.jiggle ? gl.scene.userData.rfRig : null, rig: gl.scene.userData.rfRig || null};
   model.updateMatrixWorld(true);
   model.traverse(o => { if (o.isBone) { ch.bones[o.name] = o; const c = rtCanon(o.name); if (!ch.bones[c]) ch.bones[c] = o;
     if (o.userData.srcName && !ch.bones[o.userData.srcName]) ch.bones[o.userData.srcName] = o;
@@ -770,10 +770,12 @@ function c3dLooks(ch) { const d = ch.design, ref = {}; c3dMask(ch); c3dShade(ch)
       if (c.dye && !mat.map) { if (ref[m.slot] == null) ref[m.slot] = c3dDyeRef(ch, m.slot); const k = Math.min(1.4, c3dLum(base) / ref[m.slot]);
         mat.color.set(tint).multiplyScalar(k); o.visible = true; o.userData.c3d.ink.visible = true;
         if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; return; } } }
-    else { const bm = d.base_meshes[m.name]; if (bm) { on = bm.on !== false; tint = bm.tint; }
+    else { const bm = d.base_meshes[m.name]; on = c3dPieceOn(ch, m.name); if (bm) tint = bm.tint;
       if (c3dIsSkin(ch, m)) tint = c3dMulHex(tint, d.skin_tint); }
     mat.color.copy(base).multiply(new THREE.Color(tint)); o.visible = on; o.userData.c3d.ink.visible = on;
     if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; }); }
+/* a base piece shown? the design's own choice, else the base's default (<Base>.rig.json pieces_off, rigfit.js) */
+function c3dPieceOn(ch, name) { const bm = ch.design.base_meshes[name]; return bm ? bm.on !== false : !(typeof rfPieceOff === 'function' && rfPieceOff(ch.rig, name)); }
 function c3dMulHex(a, b) { return '#' + new THREE.Color(a).multiply(new THREE.Color(b)).getHexString(); }
 function c3dWeapons(ch) { const d = ch.design; if (!ch.wmats) { const inkW = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide});
     inkW.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'transformed += normalize(objectNormal) * 0.006;\n#include <project_vertex>'); };
@@ -1406,6 +1408,7 @@ function c3dClaudeMarkdown(ch, extra) {
   const jn = Object.keys(d.bones || {}); if (jn.length) { L.push('', 'Joint edits (scale round that joint of the rig: G size, L length, T thickness):', ''); jn.forEach(n => L.push('- `' + n + '`: ' + Object.entries(d.bones[n]).map(([k, v]) => k + ' ' + v).join(', '))); }
   if (d.part_bodies && d.part_bodies.length) L.push('', 'Wardrobe parts carried onto this body by its rig from: ' + d.part_bodies.map(f => '`' + f + '`').join(', '));
   const bm = Object.keys(d.base_meshes); if (bm.length) { L.push('', 'Base meshes changed:', ''); bm.forEach(n => L.push('- `' + n + '`: ' + (d.base_meshes[n].on ? 'shown' : 'hidden') + ', tint ' + d.base_meshes[n].tint)); }
+  if (ch.rig && Array.isArray(ch.rig.pieces_off) && ch.rig.pieces_off.length) L.push('', 'Base pieces hidden by default (the base\'s rig file, pieces_off): ' + ch.rig.pieces_off.map(n => '`' + n + '`' + (d.base_meshes[n] ? ' (this character: ' + (d.base_meshes[n].on ? 'shown' : 'hidden') + ')' : '')).join(', '));
   L.push('', '## Rig', '',
     '- Skeleton of the base body, unchanged in names and bone directions: ' + rig.bones + ' bones; RIG_SPEC body bones found ' + rig.spec_found + ' / ' + rig.spec_total + (rig.missing.length ? ' (missing: ' + rig.missing.join(', ') + ')' : '') + '.',
     '- Bone names are matched to RIG_SPEC (Mixamo) names by `v3/js/retarget.js` `rtCanon` (e.g. `upperarm_l` = `LeftArm`). Clips move this body through `rtClips`, the same code the game uses.',

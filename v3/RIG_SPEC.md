@@ -567,3 +567,12 @@ every mesh to those bones with inverse binds from the joints, so moving joints i
 weights (generated ones are made again in Weight Studio after a joint move, if wanted). Rules kept by the studio: at most 4 influences, normalised, locks respected. Glute carve (section 16) only runs
 while no skin follows the glute bones, so painted glutes are used as painted.
 
+### Default pieces (`pieces_off`, Daniel 2026-12-19)
+
+`<Base>.rig.json` `pieces_off: [mesh name, ...]` = the base's own pieces (clothes, hair, shoes ...) it opens WITHOUT.
+Names are three.js mesh names (each material of a multi-material mesh by its own name, as Character Studio's Parts tab
+and Weight Studio's asset list show them). `rfApply` hides them (`rfPieceOff`, `userData.rfOff`), so Rig Forge 3D,
+Rig Studio 3D (view + Test) and the game drop them; Character Studio 3D starts them unticked (`c3dPieceOn`: a design's
+own `base_meshes[name].on` still wins); Weight Studio 3D hides them the first time it sees them. Nothing is deleted:
+the .glb and its weights are untouched. Set with "Make this the body's default" in Character Studio (Parts tab) or
+Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk.

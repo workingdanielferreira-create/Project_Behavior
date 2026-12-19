@@ -481,9 +481,12 @@ function showJoint(i) { const j = S.jointList && S.jointList[i]; if (!j || !S.ch
 /* the model's own pieces (a piece = every primitive of one mesh node), editable like parts */
 function piecePane(d) { if (!S.ch) return ''; const L = S.pieces = [], seen = new Set();
   S.ch.meshes.forEach(m => { if (m.kind !== 'base' || seen.has(m)) return; const P = c3dPrims(S.ch, m); P.forEach(x => seen.add(x)); L.push({m: P[0], list: P, name: P[0].name.replace(/_\d+$/, ''), skin: c3dIsSkin(S.ch, P[0])}); });
-  let h = '<h3>This model\'s own pieces</h3><p class="help">What ' + esc(S.ch.base.name) + ' came with. Hidden pieces stay in the file (show them again any time); offsets move a piece on the body the way a part\'s do, its skin weights untouched.</p>';
-  L.forEach((p, i) => { const bm = d.base_meshes[p.list[0].name] || {on: true, tint: '#ffffff'}, id = 'bp.' + i + '.', pos = bm.pos || [0, 0, 0], rot = bm.rot || [0, 0, 0];
-    h += '<div class="slot" data-piece="' + i + '"><div class="top"><label style="flex:1"><input type="checkbox" data-bpon="' + i + '"' + (bm.on !== false ? ' checked' : '') + '> <b style="width:auto">' + esc(p.name) + '</b>' + (p.skin ? ' (body skin)' : '') + (p.list.length > 1 ? ' · ' + p.list.length + ' materials' : '') + '</label><input type="color" data-bptint="' + i + '" value="' + (bm.tint || '#ffffff') + '" aria-label="Colour ' + esc(p.name) + '"></div>';
+  const offs = L.filter(p => p.list.some(x => typeof rfPieceOff === 'function' && rfPieceOff(S.ch.rig, x.name))).map(p => p.name);
+  let h = '<h3>This model\'s own pieces</h3><p class="help">What ' + esc(S.ch.base.name) + ' came with. Hidden pieces stay in the file (show them again any time); offsets move a piece on the body the way a part\'s do, its skin weights untouched.</p>' +
+    '<div class="row"><button type="button" id="baseOffBtn" title="Writes the pieces unticked here into this body\'s rig file (' + esc(String(S.ch.base.file || d.base_file || '').replace(/\.glb$/i, '.rig.json')) + ', pieces_off). Rig Forge, Rig Studio, Weight Studio, new characters here and the game then open ' + esc(S.ch.base.name) + ' without them. Nothing is deleted: tick them and press it again to bring them back">Make this the body\'s default</button></div>' +
+    '<p class="help">' + (offs.length ? 'Off by default on ' + esc(S.ch.base.name) + ': <b>' + offs.map(esc).join(', ') + '</b>.' : esc(S.ch.base.name) + ' opens with every piece in every studio.') + ' Untick pieces, then <b>Make this the body\'s default</b> to open it without them everywhere.</p>';
+  L.forEach((p, i) => { const bm = d.base_meshes[p.list[0].name] || {on: true, tint: '#ffffff'}, id = 'bp.' + i + '.', pos = bm.pos || [0, 0, 0], rot = bm.rot || [0, 0, 0], on = c3dPieceOn(S.ch, p.list[0].name);
+    h += '<div class="slot" data-piece="' + i + '"><div class="top"><label style="flex:1"><input type="checkbox" data-bpon="' + i + '"' + (on ? ' checked' : '') + '> <b style="width:auto">' + esc(p.name) + '</b>' + (p.skin ? ' (body skin)' : '') + (p.list.length > 1 ? ' · ' + p.list.length + ' materials' : '') + (offs.indexOf(p.name) >= 0 ? ' · off by default' : '') + '</label><input type="color" data-bptint="' + i + '" value="' + (bm.tint || '#ffffff') + '" aria-label="Colour ' + esc(p.name) + '"></div>';
     if (!p.skin) { const sw = c3dSwingOf(S.ch, p.m); h += slider(id + 'swing', 'Swing', sw.amt, 0, 1, .01, /hair|skirt|cape|tail/i.test(p.name) ? 1 : 0, 'How much its hanging bits swing (0 = rigid)');
       if (sw.amt > 0) h += slider(id + 'stiff', 'Stiffness', sw.stiff, 0, 1, .01, .5); }
     h += '<details' + (S.open && S.open['bp' + i] ? ' open' : '') + ' data-adj="bp' + i + '"><summary>Adjust position / turn / size</summary>' +
@@ -649,11 +652,28 @@ function palBlock(d) { const P = d.palette, n = Object.values(d.parts).concat(d.
   h += '<button type="button" data-palpaint="1" title="Links hair / brows / beard to Hair, torso / over the top / headwear / shoulders to Main, legs / skirt / arms / hands / knee pads to Second, everything else and the accessories to Accent">Paint all from palette</button></div><div class="chips">';
   Object.keys(C3D_PALS).forEach(k => { const c = C3D_PALS[k]; h += '<button type="button" data-palset="' + esc(k) + '">' + esc(k) + '<span class="palchip">' + C3D_PAL_ROLES.map(([r]) => '<i style="background:' + c[r] + '"></i>').join('') + '</span></button>'; });
   return h + '</div>' + myRow('pal', 'palette', 'My palettes', 'Saved palettes are shared by every character: use one to dress a whole team in the same colours.'); }
-function bmOf(n) { return S.d.base_meshes[n] || (S.d.base_meshes[n] = {on: true, tint: '#ffffff'}); }
+function bmOf(n) { return S.d.base_meshes[n] || (S.d.base_meshes[n] = {on: S.ch ? c3dPieceOn(S.ch, n) : true, tint: '#ffffff'}); }
+/* the body's default pieces (Daniel 2026-12-19): the pieces unticked here go into <Base>.rig.json pieces_off, so every
+   studio and the game open this body without them (rigfit.js rfPieceOff). The rest of the rig file stays as on disk */
+async function saveBaseOff() { const f = S.ch && (S.ch.base.file || S.d.base_file); if (!f || !S.pieces) return;
+  const off = []; S.pieces.forEach(p => p.list.forEach(x => { if (!c3dPieceOn(S.ch, x.name)) off.push(x.name); }));
+  const rp = f.replace(/\.glb$/i, '.rig.json'); let rig = null;
+  try { const b = await load(rp); if (b) rig = JSON.parse(new TextDecoder().decode(b)); } catch (e) { rig = null; }
+  if (!rig || rig.format !== RF_FORMAT) rig = {format: RF_FORMAT, version: RF_VERSION, base: f, made: 'Character Studio 3D'};
+  if (off.length) rig.pieces_off = off; else delete rig.pieces_off;
+  const txt = JSON.stringify(rig) + '\n', nm = S.ch.base.name;
+  if (!S.dir) { download(rp.split('/').pop(), txt, 'application/json'); status('Downloaded ' + rp.split('/').pop() + ': put it beside ' + f + ' (pick the characters folder to save in place).'); return; }
+  PBSync.hold(); try { const parts = rp.split('/'), file = parts.pop(); let h = S.dir; for (const q of parts) h = await h.getDirectoryHandle(q);
+    if (typeof PBSafe !== 'undefined') { try { await PBSafe.backupFile(h, file); } catch (e) {} }
+    const w = await (await h.getFileHandle(file, {create: true})).createWritable(); await w.write(txt); await w.close();
+    delete C3D_TPL[f]; await rebuild(); draw();
+    status(off.length ? nm + ' now opens without ' + off.length + ' piece(s) in every studio and the game (saved in characters/' + rp + '). A character that ticked a piece on itself keeps it.' : nm + ' opens with every piece again (characters/' + rp + ').'); }
+  catch (e) { status('Could not save ' + rp + ': ' + e.message, true); } finally { await PBSync.release(); } }
 $('pane').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = S.d;
   if (b.dataset.reset != null) { const f = b.closest('.f'); setVal(f.dataset.id, +b.dataset.reset); apply(); draw(); commit('reset ' + labelOf(b)); return; }
   if (b.id === 'linkBtn') { S.link = !S.link; draw(); return; }
   if (b.id === 'faceCam') { faceView(); return; }
+  if (b.id === 'baseOffBtn') { await saveBaseOff(); return; }
   if (b.id === 'liveBtn') { S.live = !S.live; draw(); return; }
   if (b.dataset.expr) { S.expr = b.dataset.expr; draw(); return; }
   if (b.dataset.mysave) { const kind = b.dataset.mysave, n = (prompt('Name for this ' + b.dataset.what + ':', '') || '').trim().slice(0, 40); if (!n) return;
