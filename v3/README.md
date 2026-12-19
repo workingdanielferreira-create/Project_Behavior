@@ -2432,7 +2432,7 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   buttons; for the picked one the six coverage gauges + Reset, Corner only, Limit spread, Crease stop, Clean up, Fade up
   (RIG_SPEC section 15; Mirror X sets the twin, left / right swapped; undo per change). **Jiggle** view (J, or the 4th
   View button): the skin the picked bone's jiggle bone takes, computed by `rfJigParts` = the game's bake (coverage, one
-  point one part, still buffer; checked identical); painted weights are baked exactly as shown (Daniel 2026-12-18,
+  point one part, still buffer (6 cm for a jiggling limb such as the thigh, RIG_SPEC section 15); checked identical); painted weights are baked exactly as shown (Daniel 2026-12-18,
   RIG_SPEC section 15), other weights get Amount's fall-off on top; a bone that does not jiggle shows every part.
 - **Tools**: Flood (picked bone's skin / mesh of the last stroke / whole body), Smooth bone x N, Prune below, Copy body
   weights onto a part (4 nearest body points), Revert to saved. Undo / redo every stroke (200).

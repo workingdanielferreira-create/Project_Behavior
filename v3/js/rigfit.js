@@ -1076,15 +1076,16 @@ function rfJigOwn(n, parts) { let any = false; const fl = parts.map(P => !rfJigL
    part's weight eases to 0 over RF_JIG_BUF metres before any skin another part owns and before the body's middle (a part
    off to one side). The points right at the border follow neither part: the skin between two parts never moves apart.
    P = positions (n x 3), parts = [{wB, wC}] (wC cut in place). Returns true when anything changed */
-const RF_JIG_BUF = .025;
+const RF_JIG_BUF = .025, RF_JIG_BUF_LIMB = .06;
 function rfJigBuffer(P, n, parts) { const own = new Int16Array(n).fill(-1); let any = false;
   parts.forEach((q, k) => { for (let i = 0; i < n; i++) if (q.wC[i] > 1e-3) own[i] = k; });
   parts.forEach((q, k) => { let mx = 0, mw = 0; for (let i = 0; i < n; i++) if (q.wB[i] > .25) { mx += P[i * 3] * q.wB[i]; mw += q.wB[i]; }
     const cx = mw > 0 ? mx / mw : 0, sx = Math.abs(cx) > .02 ? Math.sign(cx) : 0;
     const B = []; for (let i = 0; i < n; i++) if ((own[i] >= 0 && own[i] !== k) || (sx && P[i * 3] * sx < .003)) B.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
-    if (!B.length) return; const BP = Float32Array.from(B), near = rfJigNear(BP, BP.length / 3, RF_JIG_BUF), Q = new Float32Array(3);
+    const R = q.n && rfJigLimb(q.n) ? RF_JIG_BUF_LIMB : RF_JIG_BUF;
+    if (!B.length) return; const BP = Float32Array.from(B), near = rfJigNear(BP, BP.length / 3, R), Q = new Float32Array(3);
     for (let i = 0; i < n; i++) { if (!(q.wC[i] > 0)) continue; Q[0] = P[i * 3]; Q[1] = P[i * 3 + 1]; Q[2] = P[i * 3 + 2]; const j = near(Q, 0); if (j < 0) continue;
-      const d = Math.hypot(BP[j * 3] - Q[0], BP[j * 3 + 1] - Q[1], BP[j * 3 + 2] - Q[2]), t = Math.min(1, d / RF_JIG_BUF), f = t * t * (3 - 2 * t);
+      const d = Math.hypot(BP[j * 3] - Q[0], BP[j * 3 + 1] - Q[1], BP[j * 3 + 2] - Q[2]), t = Math.min(1, d / R), f = t * t * (3 - 2 * t);
       if (f < 1) { q.wC[i] *= f; q.cut = any = true; } } });
   return any; }
 /* every jiggling part's own skin and covered weights, then one point one part + the still buffer (rfJiggleBake's
@@ -1173,9 +1174,18 @@ function rfJiggleBake(meshes, list, find) {
     const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : e.grow ? [0, 0, 0, 0, 0, 0] : null;   // fade up = skin past the joint's own (like coverage)
     for (let i = 0; i < body.n; i++) if (wC[i] > 0) sB[i] = own(body, i, wC[i]);
     const near = rfJigNear(body.pos, body.n, .04);
+    // a cloth point takes the body's share round it (Gaussian over 1.5 cm, its zeros included), not its one nearest body
+    // point's: the nearest point flips from point to point along a strap, so a jiggling thigh tore the thong into a
+    // sawtooth (Daniel 2026-12-19, the jagged leg side on a forward bend)
+    const SH = .015, SG = new Map(), sk3 = (x, y, z) => Math.floor(x / SH) + ',' + Math.floor(y / SH) + ',' + Math.floor(z / SH);
+    for (let i = 0; i < body.n; i++) { const k = sk3(body.pos[i * 3], body.pos[i * 3 + 1], body.pos[i * 3 + 2]); let l = SG.get(k); if (!l) SG.set(k, l = []); l.push(i); }
+    const sAt = (P, i, nb) => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], cx = Math.floor(x / SH), cy = Math.floor(y / SH), cz = Math.floor(z / SH); let a = 0, t = 0;
+      for (let u = -1; u <= 1; u++) for (let o = -1; o <= 1; o++) for (let r = -1; r <= 1; r++) { const l = SG.get((cx + u) + ',' + (cy + o) + ',' + (cz + r)); if (!l) continue;
+        for (const q of l) { const d2 = ((body.pos[q * 3] - x) ** 2 + (body.pos[q * 3 + 1] - y) ** 2 + (body.pos[q * 3 + 2] - z) ** 2) / (SH * SH); if (d2 > 1) continue; const g = Math.exp(-3 * d2); a += g * sB[q]; t += g; } }
+      return t > 0 ? a / t : sB[nb]; };
     // a skin point's share: without coverage at most its weight on A (as before); with it, any skin the gauges cover
     const lim = e.spread != null || e.crease > 0 || e.floor > 0 || e.own;   // (or another part owns some of its skin: nothing reaches past the body weights there either)   // spread limit on: every share goes through the limited body weights (no spill past it)
-    const share = (x, i, w) => { if (x === body) return cov || lim ? sB[i] : own(x, i, w); const nb = near(x.pos, i); return nb < 0 ? (w > 0 && !lim ? own(x, i, w) : 0) : cov ? sB[nb] : Math.min(w, sB[nb]); };
+    const share = (x, i, w) => { if (x === body) return cov || lim ? sB[i] : own(x, i, w); const nb = near(x.pos, i); if (nb < 0) return w > 0 && !lim ? own(x, i, w) : 0; const sv = sAt(x.pos, i, nb); return cov ? sv : Math.min(w, sv); };
     // the bone: at the centroid of the share (A's frame)
     const c = new THREE.Vector3(); let cw = 0;
     for (let i = 0; i < body.n; i++) if (sB[i] > 0) { c.addScaledVector(v.fromArray(body.pos, i * 3), sB[i]); cw += sB[i]; }

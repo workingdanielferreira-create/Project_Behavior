@@ -507,6 +507,19 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   body's middle (a part off to one side). The border skin follows no jiggle bone, so two parts never meet and the skin
   between them only stretches gently (Freya glute R shaken 6 cm: edges stretched past 2x 22 -> 4). Applies to every
   jiggling part, coverage or not. The Jiggle view shows it.
+- Limb buffer (Daniel 2026-12-19, "the side of the leg gets very jagged when the model bends over from the waist
+  forward"): a jiggling LIMB (a game-skeleton bone such as LeftUpLeg, `rfJigLimb`) eases out over `RF_JIG_BUF_LIMB`
+  6 cm instead. On Freya's outer hip the thigh's painted weight and the glute's faint fringe alternate point by point,
+  so with 2.5 cm a thigh point at .6 sat one edge from a glute-owned point at 0 and a swinging thigh tore the side
+  into a sawtooth (thigh jiggle moved 4 cm up in a forward bend: edges stretched past 1.5x 156 -> 78, weight spikes
+  27 -> 3; the thigh keeps ~86 % of its jiggling weight). Flesh parts (breasts, glutes) keep 2.5 cm.
+- Clothes over a jiggling part take the body's share AVERAGED round them (Gaussian, 1.5 cm, zeros included), not
+  their one nearest body point's, which flipped from point to point along a thong strap.
+- Freya's painted weights (2026-12-19): the hip / thigh / pelvis band (Hips, Spine, Spine1, Left/RightUpLeg,
+  DEF-thigh*001, DEF-pelvis*, bind y .55 - 1.12) smoothed 6 passes along the mesh (single-point spikes 158 -> 0; glute
+  and breast weights kept exactly, 3 influences max there so the bake always has a free slot for the jiggle bone);
+  Freya_Under re-weighted from the body at its closest surface point (barycentric) and smoothed along itself (rough
+  strap points in a 55 deg hip + 25 deg spine bend 174 -> 21; strap points sunk > 2 mm into the skin 103 -> 11).
 - Middle line: a part whose centre is over 2 cm off the body's middle (x = 0, bind space) never GAINS weight on the
   other side of it, none within 3 mm of it, and keeps NO weight at all past it (the glute crack strip).
 - Plays in Rig Studio Test (Shake = K), Character Studio 3D (Base tab > Flesh jiggle: per-character `design.jiggle =
