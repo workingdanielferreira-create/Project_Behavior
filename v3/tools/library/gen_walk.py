@@ -40,6 +40,15 @@ FOOT = (-0.089, 0.228)        # ankle -> toe tip at rest (y, z), shared body
 FLOOR = 0.015                 # toe tip height at rest
 ANK = 0.104                   # ankle height at rest
 HIP_PITCH = 5.0               # pelvis tipped forward (butt out) ...
+# Doodo 2026-12-19 round 3: heel first at contact (toes up), and a steadier head
+HEEL_PITCH = -18.0            # toes up at heel contact
+HEEL_Y = 0.114                # ankle raised so the heel (not the toe) is what touches the floor
+PASS_PITCH = 14.0             # foot pitch at the passing key
+HIP_BOB = 0.4                 # pelvis pitch wobble (deg) per step
+SPINE_BOB = 0.3               # chest pitch wobble (deg) per step
+HEAD_STEADY = 1.0             # head pitch counters the body's nod per step (deg)
+HEAD_SHIFT = -1.2            # leads the nod by the head lag
+HEAD_OVERLAP = [4, 6]         # less overshoot: smoother
 SPINE_PITCH = -18.0           # ... and the lower back arched against it: chest up and open, the body upright
 
 
@@ -64,7 +73,7 @@ def leg(p, side):
     if p <= STANCE + 1e-9:                # planted: glide back at walk speed
         z = ZC + Z0 - 2 * Z0 * p / STANCE
         if p <= 0.5 + 1e-9:                # flat until the other foot lands (the back leg stays long)
-            y, pitch = ANK, (-8.0 if p == 0 else 0.0)
+            y, pitch = (HEEL_Y, HEEL_PITCH) if p == 0 else (ANK, 0.0)
         else:                             # heel peels up, the toe tip stays on the treadmill line
             u = (p - 0.5) / (STANCE - 0.5)
             pitch = 40 * u
@@ -79,7 +88,7 @@ def leg(p, side):
                 "pitch": 50.0}
     if abs(u - 2 / 3) < 1e-6:             # passing: knee through forward and low, foot coming round to the middle
         return {"ankle": [round(sx * 0.03, 4), 0.26, ZC - 0.10], "knee": [-sx * 0.06, -0.55, 1.0], "yaw": yaw * 0.7,
-                "pitch": 35.0}
+                "pitch": PASS_PITCH}
     raise ValueError(p)
 
 
@@ -88,13 +97,13 @@ def pose(phi):
     s, c = math.sin(w), math.cos(w)
     hy = 12.0 * c                                        # pelvis turns with the swinging leg (R forward at 0)
     hr = -13.0 * math.sin(w - 0.25)                      # hip hike: planted side up, peaks just after passing
-    hp = HIP_PITCH + 1.0 * math.cos(2 * w)               # tipped forward: butt out
+    hp = HIP_PITCH + HIP_BOB * math.cos(2 * w)               # tipped forward: butt out
     hips = {"pos": [round(-0.035 * math.sin(w - 0.15), 4), 0.0, 0.0],
             "rot": [round(hy, 2), round(hp, 2), round(hr, 2)]}
     # Doodo 2026-12-19: only the WAIST swings; the chest stays centred and nearly level over it
     sy, sr = -1.25 * hy, -1.3 * hr                       # waist twists: shoulders counter the pelvis
-    spine = [round(sy, 2), round(SPINE_PITCH + 0.8 * math.cos(2 * w), 2), round(sr, 2)]
-    head = [round(-0.85 * (hy + sy), 2), round(14.0, 2), round(-0.75 * (hr + sr) + 4.0, 2)]
+    spine = [round(sy, 2), round(SPINE_PITCH + SPINE_BOB * math.cos(2 * w), 2), round(sr, 2)]
+    head = [round(-0.85 * (hy + sy), 2), round(14.0 - HEAD_STEADY * math.cos(2 * w - HEAD_SHIFT), 2), round(-0.75 * (hr + sr) + 4.0, 2)]
 
     def arm(side):                                       # side +1 = R (-X)
         sx = -side
@@ -164,7 +173,7 @@ def clip():
         keys.append(k)
     return {"cat": "Feminine", "name": "Sultry catwalk walk", "approved": False,
             "length": round(T, 4), "loop": True, "auto_lift": False, "arm_space": "chest",
-            "overlap": {"spine": [3, 6], "head": [4, 12], "R": [4, 4], "L": [4, 4], "Rfist": [6, 8], "Lfist": [6, 8]},
+            "overlap": {"spine": [3, 6], "head": HEAD_OVERLAP, "R": [4, 4], "L": [4, 4], "Rfist": [6, 8], "Lfist": [6, 8]},
             "notes": "Doodo 2026-12-19: a seductive, confident catwalk walk on the female base rig from four reference "
                      "videos (front / side / back / 3-4). Loop, in place. Written by library/gen_walk.py.",
             "keys": keys}
