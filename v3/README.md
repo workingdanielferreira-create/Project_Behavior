@@ -2419,6 +2419,9 @@ the way Maya's Paint Skin Weights / Blender's Weight Paint work (Daniel: "the sk
 it's too unstable in the rig studio; I want precision and direct control"). The body is read exactly as the game reads
 it (`c3dParse` + `rfApply` with its `.rig.json`, glute carve included) and skinned on the CPU, so the brush hits and
 measures the body as shown, posed or not (checked: same points as three.js's own skinning, 0.0001 mm).
+- **Panels** (Daniel 2026-12-19): every side panel folds (click its title bar, or Enter / Space on it) and moves (drag
+  the title bar up / down, the list scrolls near its edges; Alt+Up / Alt+Down on a focused bar). Collapse all / Expand
+  all / Reset layout above them. Order and folded panels are remembered (localStorage `pbWeightPanels`).
 - **Brushes**: Replace / Add / Subtract / Scale / Smooth (keys R A X C S), Value (slider, number, colour swatches of the
   ramp), Strength, Radius in cm (`[` `]`, Shift = strength), Falloff smooth / linear / sharp / sphere / constant. Reach
   **Along the skin** (default: walking distance over the welded mesh, never jumps a gap onto the other thigh or the next
