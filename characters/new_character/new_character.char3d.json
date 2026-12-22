@@ -2,20 +2,20 @@
   "format": "pb_char3d",
   "version": 1,
   "name": "new_character",
-  "base": "freya_female",
+  "base": "lucia_female",
   "skin": "",
   "skin_tint": "#ffffff",
   "height": 1.8,
   "body": {
     "bulk": 1,
     "head": 1,
-    "neck_len": 0.74,
+    "neck_len": 1,
     "neck_thick": 1,
     "torso_len": 1,
     "chest": 1,
     "waist": 1,
     "hips": 1,
-    "bust": 0.86,
+    "bust": 1,
     "glutes": 1,
     "shoulders_L": 1,
     "shoulders_R": 1,
@@ -40,16 +40,7 @@
     "foot_L": 1,
     "foot_R": 1
   },
-  "bones": {
-    "pectoralL": {
-      "L": 1.45,
-      "G": 1.35
-    },
-    "pectoralR": {
-      "L": 1.45,
-      "G": 1.35
-    }
-  },
+  "bones": {},
   "face": {
     "head_width": 0,
     "head_height": 0,
@@ -79,24 +70,66 @@
   "hide_skin": true,
   "fit_on": true,
   "base_meshes": {
-    "Hair": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "Hair_1": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "Eyes": {
+    "CP_Lousia_Bar": {
       "on": true,
       "tint": "#ffffff"
     },
-    "Eyes_1": {
+    "CP_Lousia_Bar_1": {
       "on": true,
       "tint": "#ffffff"
     },
-    "Freya_Under": {
+    "CP_Lousia_Cloth_01_1": {
       "on": false,
+      "tint": "#ffffff",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1.03
+    },
+    "CP_Lousia_Cloth_01": {
+      "on": false,
+      "tint": "#ffffff",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1.03
+    },
+    "Lucia_Female_Genesis_8_Female_Eyelashes": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Top": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Shoes": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Bandana": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Panties": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Earrings": {
+      "on": true,
       "tint": "#ffffff"
     }
   },
@@ -134,18 +167,20 @@
   "acc": [],
   "swing_on": true,
   "jiggle": {
-    "DEF-breastL": {
-      "swing": 0.78,
-      "weight": 0.56,
-      "col": 0.4
+    "gluteL": {
+      "swing": 0.38,
+      "weight": 0.2,
+      "col": 0.89,
+      "thr": 0.3,
+      "damp": 0,
+      "rot": 0.01
     },
-    "DEF-breastR": {
-      "swing": 0.8,
-      "stiff": 0.12,
-      "weight": 0.66
-    },
-    "pectoralL": {
-      "cov_left": 0
+    "gluteR": {
+      "swing": 0.38,
+      "weight": 0.2,
+      "col": 0.89,
+      "thr": 0.3,
+      "rot": 0.01
     }
   },
   "shade": {
@@ -167,7 +202,7 @@
     "hair": "#1a1412"
   },
   "notes": "",
-  "base_file": "bases/supplied_bases/Freya_Female.glb",
+  "base_file": "bases/supplied_bases/Lucia_Female.glb",
   "skin_file": "",
   "part_bodies": []
 }

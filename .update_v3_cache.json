@@ -2845,9 +2845,9 @@
   "e0f4097f202c3a4b57e276ee90035f3f745c9ae2"
  ],
  "characters/bases/supplied_bases/Freya_Female.glb": [
-  13568004,
-  1797386572801331200,
-  "35e4ef71092fa60000645a26735eeb1830c2b260"
+  17332740,
+  1797636410452500700,
+  "e34d158442a2297d1d6e76b4520077dd8a9736f0"
  ],
  "characters/bases/supplied_bases/Mannequin_Female.glb": [
   681100,
@@ -6415,9 +6415,9 @@
   "76fa6f12f73dd5056d3b0991c16c4ec84902231e"
  ],
  "characters/new_character/new_character.char3d.json": [
-  2640,
-  1797476777502942100,
-  "fad7164f946946fad9d3fff7388f9b97cc703784"
+  2457,
+  1797647695926386800,
+  "9087fd322f36fd2e4402e776375c488a28615d85"
  ],
  "characters/new_fighter.json": [
   51885,
@@ -20170,19 +20170,19 @@
   "0ac697c9829be9d3e9dc9559d3b1b50acb9ec28e"
  ],
  "characters/ual_swordsman/ual_moves.glb": [
-  2768416,
-  1795478103537129500,
-  "5d987087d02b9f69e416942d310c2911ee8ae18c"
+  2821996,
+  1797703085633305700,
+  "8ae8b47314cbd9b7b9ff2e2242ad390ad700ba78"
  ],
  "characters/ual_swordsman/ual_moves_drafts.glb": [
-  3560244,
-  1795478103608203700,
-  "13279ad536092503666e5e701f778943ea3e64d2"
+  3610252,
+  1797703086254584700,
+  "4f38d5d30754f0b207e26e1126c99b7da305ad27"
  ],
  "characters/ual_swordsman/ual_swordsman.glb": [
-  3566016,
-  1797476709130264700,
-  "b97100e6de508c7317ac97b18b87b89f51d806d3"
+  3539716,
+  1797647639059877200,
+  "a3603dae4f987d49cd844b4794497bcade15a744"
  ],
  "characters/weapons3d/CREDITS.md": [
   1728,
@@ -20460,19 +20460,19 @@
   "f6e57b9c40db9b65a8cbd0c09b9bb4b66bc885d2"
  ],
  "v3/HANDOFF.md": [
-  186098,
-  1797386570987524100,
-  "32efac7cb5f93d76a50368259c638d4e1d729a99"
+  188956,
+  1797703085560196100,
+  "0f0b47389d60c60c95935c87aee35bddcf53da7c"
  ],
  "v3/README.md": [
-  274395,
-  1797552282338534300,
-  "440a21f95aea60535b701c0b08a00d4521055ed3"
+  278791,
+  1797709060361892600,
+  "ed984b4f9392dd60898d579aaba098a3af9deb58"
  ],
  "v3/RIG_SPEC.md": [
-  36388,
-  1797552281809747400,
-  "bf56f00270746f51b315cc036f6bbd39c7f6b549"
+  44080,
+  1797703085751606300,
+  "c74d2bbf98470c5feb8d72e5fec7d84ea01c3351"
  ],
  "v3/STYLE.md": [
   11337,
@@ -22095,9 +22095,9 @@
   "53ef92f04a76bc3ff1e32e12fd5c9c3f865088d7"
  ],
  "v3/js/char3d.js": [
-  157655,
-  1797470824891687900,
-  "d3481e7fe252fa0ac36444c57648efe4160a0ab9"
+  158751,
+  1797703085934042200,
+  "ddc9bf017c43e63b4968e8314d0399999e34c106"
  ],
  "v3/js/cinecam.js": [
   21975,
@@ -22350,9 +22350,9 @@
   "8212aa4c62d012366a6523354fe6ab5d6ac7d39f"
  ],
  "v3/js/rigfit.js": [
-  145411,
-  1797552282221291800,
-  "81ea868d4c8bf411c0a6fc692e1997b3993127ea"
+  161170,
+  1797703085836575000,
+  "acab4a4e855aa0209b767c9e4c0f7cebe4d5b577"
  ],
  "v3/js/rigpost.js": [
   20758,
@@ -22510,9 +22510,9 @@
   "939e3e5893c31d059d4a98caee2de9a72e9440fb"
  ],
  "v3/tools/anim3d.py": [
-  44991,
-  1795649673027031300,
-  "2ce9ff330d5b62fafa1a25f24ba3c13775aa5868"
+  47227,
+  1797703085798558900,
+  "b42b5da800bc7170c1be97b7c1c71b4b031ff84a"
  ],
  "v3/tools/anim_audit.py": [
   17123,
@@ -22700,9 +22700,9 @@
   "ed4ddacb7ca5821323899c63f5d0c8b5ac81f11d"
  ],
  "v3/tools/charstudio3d.html": [
-  109123,
-  1797552281887014900,
-  "9a1c5060f109a18dffb2bf64f1580f9405d20925"
+  113196,
+  1797703086082184000,
+  "9bb00a02276d93c0a8b0a55e49cb54426e01cd8a"
  ],
  "v3/tools/fxstudio3d.html": [
   255550,
@@ -22780,14 +22780,14 @@
   "d2e2bd450465e92d6b33d7b114c9df1f537e3085"
  ],
  "v3/tools/library/moves.anim3d.json": [
-  123885,
-  1795433340121843900,
-  "246c4cd38ba9a06df031a2abf0575747ad28547b"
+  138316,
+  1797703086291357400,
+  "d41d12c8be592f257db62c08c3a0e25c58d1056f"
  ],
  "v3/tools/move_library.py": [
-  15865,
-  1795478104140940100,
-  "71fa34f8472a46d4192340e9029f4fd3afb27c23"
+  16092,
+  1797692361695009800,
+  "9fa4ff7727c47440bc00645566f21609c57a8135"
  ],
  "v3/tools/paragon_library.py": [
   7775,
@@ -22845,9 +22845,9 @@
   "60b53d5b59359fc457d80fe699eba8bf5c77364f"
  ],
  "v3/tools/rigstudio3d.html": [
-  111858,
-  1797552282000242700,
-  "6e0bb8453ab50395e4461509c781a66fafae2e90"
+  98644,
+  1797703086320064700,
+  "c2c95e931370db796cb273e4e3254b5348e1a859"
  ],
  "v3/tools/sueko/gen_sueko_packs.py": [
   13159,
@@ -22925,9 +22925,9 @@
   "a1e46cd99b279396c9f625c71045811fcec7ceda"
  ],
  "characters/bases/supplied_bases/Lucia_Female.glb": [
-  28571972,
-  1797386573940010600,
-  "4af43a0ba1631daa2c179e583c2a3304e1dbc57b"
+  16713420,
+  1797695286973205200,
+  "b19fbed928142981352e2fca709db5f5d2f59ea9"
  ],
  "v3/tools/library/feminine_sources.md": [
   2691,
@@ -22960,9 +22960,9 @@
   "ae96d315f120502146097521960cdbeeca08750d"
  ],
  "v3/js/editin.js": [
-  5680,
-  1797552281847774700,
-  "2544d329668192a91ad85de579051efd363fa396"
+  5688,
+  1797635249486721200,
+  "161b509c2d3f1a0885f7f439b9d891eb8fb6e723"
  ],
  "characters/Lucia/Lucia.char3d.json": [
   2354,
@@ -23000,53 +23000,53 @@
   "c73e3b4e7fbf5f461324789cbc004d474bbed44b"
  ],
  "characters/bases/supplied_bases/Freya_Female.rig.json": [
-  4460,
-  1797473600496501900,
-  "03703c74c96575191862bf032a29236b0fb9c25d"
+  2606946,
+  1797696753003393000,
+  "648d8e4766bf3a2bd2dcde2c8fb2032b4216c327"
  ],
  "characters/bases/supplied_bases/Lucia_Female.rig.json": [
-  1995693,
-  1797555851060432200,
-  "74eeea0a76dd16758040d0495af5d8faa0145054"
+  1997904,
+  1797699260424136100,
+  "33cc7889210c55e8ad9f5b82850d5b980b33d40c"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-031135-364.json": [
   3021,
-  1797383495620320000,
+  1797703085125603400,
   "5a2550f8b16d2da9ae78f3a66d1ec8dbedca140d"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-031136-665.json": [
   3021,
-  1797383496800305500,
+  1797703085191488800,
   "5a2550f8b16d2da9ae78f3a66d1ec8dbedca140d"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-180122-444.json": [
   3021,
-  1797436882653376000,
+  1797703085273724200,
   "5a2550f8b16d2da9ae78f3a66d1ec8dbedca140d"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-180947-622.json": [
   3178,
-  1797437387832636200,
+  1797703085247438300,
   "be7696b85ad777710c6bb9322fd692dcf2782920"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-181357-302.json": [
   3267,
-  1797437637408839800,
+  1797703085221177700,
   "6a825deced82719d89f1b94279ab95e608f3eeb0"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-181651-167.json": [
   3668,
-  1797437811371517300,
+  1797703085328688900,
   "9531b01620297aa1ca330eddc3932a8c4b2dd042"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-182543-396.json": [
   3668,
-  1797438343506361800,
+  1797703085301024500,
   "2e01279d14ca6575e8a8573d7e1d6c5cf50b53ea"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-231305-181.json": [
   3669,
-  1797455585390187000,
+  1797703085164381700,
   "23013752c4f25ceba706609f3d88d74ef90f560d"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-231443-713.json": [
@@ -23086,27 +23086,27 @@
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-145246-996.json": [
   3084,
-  1797425567228862000,
+  1797703085420292700,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-145248-411.json": [
   3084,
-  1797425568610611100,
+  1797703085506065200,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-145828-192.json": [
   3084,
-  1797425908301825600,
+  1797703085450157100,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-154009-838.json": [
   3084,
-  1797428410074264100,
+  1797703085479208300,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-154619-235.json": [
   3160,
-  1797428779340362400,
+  1797703085533641800,
   "8657b1683d08701c5183882b149d0a3dff3fcac9"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-154834-233.json": [
@@ -23261,172 +23261,427 @@
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-012251-153.glb": [
   3631672,
-  1797549151176274300,
+  1797692352389941800,
   "3b973b9522665798dde4db2f4f865092365a1ab4"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-012713-208.glb": [
   3631672,
-  1797549153131608000,
+  1797692353333934600,
   "3b973b9522665798dde4db2f4f865092365a1ab4"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-012723-499.glb": [
   3548820,
-  1797549152065643500,
+  1797692352969383000,
   "5fcbc6b6770ef943d4c93e775713c470fc2c15bd"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-012746-854.glb": [
   3548820,
-  1797549151253403800,
+  1797692352739271700,
   "5fcbc6b6770ef943d4c93e775713c470fc2c15bd"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-012823-837.glb": [
   3545764,
-  1797549150410683000,
+  1797692353446427300,
   "2e26cb9b8247d09c4f120851f4d6b16a154da121"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-012941-738.glb": [
   3545916,
-  1797549151598150900,
+  1797692352111963200,
   "f940cb2013a6e848234049046696db13d4ac1f38"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-013010-987.glb": [
   3545908,
-  1797549151760571900,
+  1797692353565444600,
   "0613e22e32bfe3769a0d1b7bb291c793153dfa85"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-013412-935.glb": [
   3545912,
-  1797549151653431800,
+  1797692353504976200,
   "c57922c74c09c9d4849dfbb20edff3e8cb4e85d9"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-013519-247.glb": [
   3545972,
-  1797549151713419100,
+  1797692353263657300,
   "ce5040ef708e69c9d80223a57924f1049d5fbfeb"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014310-845.glb": [
   3545916,
-  1797549151918075900,
+  1797692353392465700,
   "f0256923a6ffb0c69d6eefe6943da15d583dad2c"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014457-444.glb": [
   3499908,
-  1797549152256058500,
+  1797692353667337700,
   "81a9ca5a166e714ef41aa04a617116b1cf1d74cd"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014612-789.glb": [
   3501572,
-  1797549153789454700,
+  1797692355427350500,
   "2a08beee7993d2286bf21c486a0a5b4f7ace3e37"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014616-304.glb": [
   3501564,
-  1797549152458105200,
+  1797692355148491900,
   "fa99641a5a1a219a970baa3939d3e0a9fd1e277c"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014623-068.glb": [
   3501564,
-  1797549153901974400,
+  1797692355354338000,
   "fa99641a5a1a219a970baa3939d3e0a9fd1e277c"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014706-711.glb": [
   3501568,
-  1797549153743309800,
+  1797692353865253000,
   "29f39d69187918676ba8c45753afa91aa352201a"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014743-660.glb": [
   3501600,
-  1797549152534764000,
+  1797692355234707400,
   "608a9f2f98d73d70ed3695ac292b26e46d24ba44"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014828-350.glb": [
   3501660,
-  1797549153337094100,
+  1797692355190615700,
   "dc1542cf37ddfef8ad9fe4031209370590fbfe96"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014828-842.glb": [
   3501660,
-  1797549154201451100,
+  1797692355604800400,
   "dc1542cf37ddfef8ad9fe4031209370590fbfe96"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014906-774.glb": [
   3501716,
-  1797549153821008000,
+  1797692355514614100,
   "7f199ff93ad065b4ea579f05ef9db5fd3ed9789a"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014928-817.glb": [
   3503444,
-  1797549154832168500,
+  1797692355562077300,
   "459f3173eed6e87d836dc53b7eaf8e623a055a33"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-014955-706.glb": [
   3503480,
-  1797549155768196200,
+  1797692357143970800,
   "bd473572728dea5778debefb9afbdeb71e3e214c"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-015324-447.glb": [
   3503476,
-  1797549154247616900,
+  1797692357466869300,
   "ebe4c554679fd0ab7cee403a6b632db650378260"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-015336-648.glb": [
   3503552,
-  1797549154787380100,
+  1797692355850927000,
   "a960c7732bed78fe7dd962e605e41208e85cdb27"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-015739-931.glb": [
   3503556,
-  1797549156108293600,
+  1797692355902856100,
   "30c4b9ba067427f4337e77604dba40bfb4ef19ed"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-015844-065.glb": [
   3482840,
-  1797549155614219800,
+  1797692357229950500,
   "0268d2464467fd909f3dbf3076381e53343f2685"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-020102-856.glb": [
   3482836,
-  1797549155931157700,
+  1797692356248950200,
   "07101457562cf7d6c0cdf5122233d389e71491bd"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-020103-382.glb": [
   3482836,
-  1797549155389232500,
+  1797692358089094000,
   "07101457562cf7d6c0cdf5122233d389e71491bd"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-020135-880.glb": [
   3482820,
-  1797549155718229700,
+  1797692357188623800,
   "58dee588098e73394a2a3d4e16f7cdfb72e3f057"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-020152-874.glb": [
   3482800,
-  1797549155969496400,
+  1797692357500579100,
   "c89a3d0756a1ea416efe7254d189d9bd2af9d479"
  ],
  "characters/ual_swordsman/_backups/ual_swordsman.20261217-020454-606.glb": [
   3482804,
-  1797549156151203800,
+  1797692357422575200,
   "945c8634e0dfd27914b94d58eb25d6a752e9ffed"
  ],
  "v3/tools/weightstudio3d.html": [
-  93719,
-  1797552282113075200,
-  "fef0f830ac43ca1a4ddacc2e0d5af4a8df14deb3"
+  132643,
+  1797709060251212200,
+  "3daa13aa4c8bc92a135667d12bd48bd85a79eeba"
  ],
  "Weight Studio 3D.bat": [
-  562,
-  1797554110833697600,
-  "549aebb17ecae975b28e9186b5be6476f2e2c7cb"
+  661,
+  1797635243668410600,
+  "687719f79e310220dcab10229f78aa79bf59b49a"
  ],
  "Rig Studio 3D.bat": [
-  574,
-  1797554111036750300,
-  "5c9265258b0091c9954d623f4802fcc3e22705f6"
+  632,
+  1797635243623103300,
+  "a1891cc77d450c7aa7e789e10f9188d112d9169a"
  ],
  "Character Studio 3D.bat": [
   555,
   1797554111090959900,
   "6beec9382580f1b0c5a8715526cf3918a20db15c"
+ ],
+ "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261217-034057-660.json": [
+  4460,
+  1797471657870640700,
+  "567b61ab3e24c4db389f88df9507787975b0006c"
+ ],
+ "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261217-041320-143.json": [
+  4460,
+  1797473600379474000,
+  "fb3edd1ce6d508552ab897e2dd5dfaaa56a4b997"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-033943-942.json": [
+  1995693,
+  1797557984348470100,
+  "74eeea0a76dd16758040d0495af5d8faa0145054"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-034311-905.json": [
+  1996325,
+  1797558192099679900,
+  "56f0365a3fa8eacede36f2a4fb927dd34eae8f8e"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-034824-524.json": [
+  1996325,
+  1797558504704425600,
+  "460731061b6986c2229faf016afad3262d192921"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-034913-276.json": [
+  1997252,
+  1797558553572126300,
+  "fcc09b98dab5573c7ac25790a8cd273df5148bd1"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035017-954.json": [
+  1997252,
+  1797558618122453800,
+  "959e2e82a562a0721db0f318dbec2e60a9904b91"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035047-476.json": [
+  1997252,
+  1797558647680998200,
+  "c597e898347f9ad00f4185803c60f3adc3694f74"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035047-658.json": [
+  1997252,
+  1797558647925061100,
+  "c597e898347f9ad00f4185803c60f3adc3694f74"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035048-069.json": [
+  1997252,
+  1797558648381061100,
+  "c597e898347f9ad00f4185803c60f3adc3694f74"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035159-298.json": [
+  1997252,
+  1797558719477965400,
+  "d623dd665beb9c11b89da3a271f1d4f15ea08e9d"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035459-622.json": [
+  1997385,
+  1797558899808934500,
+  "21a43763c207678ef230943006ddf26a4114a0b8"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035700-192.json": [
+  1997385,
+  1797559020459791500,
+  "fe60f7d436ad5e59541b844c7e63e1234484a638"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035714-295.json": [
+  1997385,
+  1797559034611716300,
+  "5b8eb8d0ed05be7d5aed28afa2ef77166f17336f"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-040032-386.json": [
+  1997385,
+  1797559232575226600,
+  "537564d26a320bf4c96a2f144098488e1b92da3b"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-040047-948.json": [
+  1997385,
+  1797559248127658100,
+  "9281068751a554ab5671762e527adb86df084207"
+ ],
+ "characters/new_character/_backups/new_character.char3d.20261217-050122-924.json": [
+  3142,
+  1797476483053896500,
+  "aa7f52e6d2a6533faac264dd6519c261c76c105a"
+ ],
+ "characters/new_character/_backups/new_character.char3d.20261217-050616-974.json": [
+  2620,
+  1797476777094751800,
+  "18df4ea1dc936ce91ab29669a64949b34e22f182"
+ ],
+ "characters/new_character/_backups/new_character.char3d.20261217-050617-186.json": [
+  2640,
+  1797476777349706500,
+  "fad7164f946946fad9d3fff7388f9b97cc703784"
+ ],
+ "characters/new_character/_backups/new_character.char3d.20261218-040401-623.json": [
+  2640,
+  1797559441934015000,
+  "fad7164f946946fad9d3fff7388f9b97cc703784"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042232-872.glb": [
+  3482804,
+  1797692357960715300,
+  "c0d6d4d3d83d7920efda10c693193e6a37e86896"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042305-261.glb": [
+  3482800,
+  1797692358752864900,
+  "05eb78c9feeeb4cfe52b0b71767d15edef61f3ef"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042324-746.glb": [
+  3482796,
+  1797692359080895400,
+  "c9f4b33eadae3c33468d8ff149de155bc1584e1f"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042333-045.glb": [
+  3482792,
+  1797692358364397100,
+  "f5af8c9c6b71282a169190cb6c92e1d281263c27"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042340-529.glb": [
+  3482792,
+  1797692359036501400,
+  "838b708b734836b56072a28c3e080f3642d7fa71"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042347-264.glb": [
+  3482796,
+  1797692359373809200,
+  "56d1bdb294b56f02a89b1c1ffc3e0df9eaf384b2"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042354-095.glb": [
+  3482796,
+  1797692358993896200,
+  "7afcbbfa495de6218d58e2467333034f6adc2fb7"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042412-052.glb": [
+  3482788,
+  1797692359426025500,
+  "60b9231123ff149d32e0a8188aac559c1c7d61aa"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042419-660.glb": [
+  3482792,
+  1797692359483124700,
+  "1ee52f475d902ca659a0d9fa482ce59abb618ace"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042431-087.glb": [
+  3482788,
+  1797692359532241600,
+  "60b9231123ff149d32e0a8188aac559c1c7d61aa"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042442-015.glb": [
+  3482784,
+  1797692360955917600,
+  "7232b16e1ddee8f315c625c13b9b76c7d44c6bde"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042458-913.glb": [
+  3482784,
+  1797692360527639300,
+  "caf5dbba8bc8fd13d6a686a4a2f07bf3ce3dc386"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-042510-842.glb": [
+  3482788,
+  1797692360770813900,
+  "56489153972cd78c20b3d397b5a0d291fddf3b27"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-043019-982.glb": [
+  3482788,
+  1797692360817207200,
+  "4dc39d1cc5e9fefbed7872863ea1c6468a958d12"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-043223-564.glb": [
+  3493612,
+  1797692360916097800,
+  "7973f1f7fe4ba9206c4c4bef8cc28a7bbcafd705"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-043426-623.glb": [
+  3493228,
+  1797692361181055900,
+  "519254fa30086e963afbb2d84690bc44e1a8aa81"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-043449-191.glb": [
+  3493112,
+  1797692361089450500,
+  "3e65161ce40389016889681db8a0dbf4804895fc"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-043635-794.glb": [
+  3493116,
+  1797692361135438300,
+  "8e67bfcde87a961336ced546cc693abdbb6a4fb0"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-044042-861.glb": [
+  3493656,
+  1797692361583217700,
+  "f44f13ad6703eb836e86286e41a03dc2e9fe3ddf"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-044331-750.glb": [
+  3500616,
+  1797692361725116900,
+  "81996428026c8d933223a5a55c4383f188aa4473"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-044509-491.glb": [
+  3500396,
+  1797475510042473100,
+  "10924f1b7c9c3c3c17f27347336771d8adbbe28c"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-045140-316.glb": [
+  3500396,
+  1797475900879271400,
+  "10924f1b7c9c3c3c17f27347336771d8adbbe28c"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-045357-596.glb": [
+  3564264,
+  1797476038199831200,
+  "9bca54376ec4dc11cc96debed0c6c51fc4aa3336"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-045523-779.glb": [
+  3564260,
+  1797476124360835000,
+  "09b34130a57bcdbda06280ae83fb85ee2d95d2c6"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-050059-979.glb": [
+  3564260,
+  1797476460544381800,
+  "2586d53fb2cf6c4d53290e658df5c124f1343cf3"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-050108-138.glb": [
+  3564292,
+  1797476468532009200,
+  "bd1dc8ca4cdbacbd6180c8916b22233ca068b540"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-050244-461.glb": [
+  3564292,
+  1797476565166963500,
+  "bd1dc8ca4cdbacbd6180c8916b22233ca068b540"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-050302-928.glb": [
+  3564340,
+  1797476583310902700,
+  "eef2c579c76cfcad8b104eed052f95bc75eba582"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-050411-734.glb": [
+  3564344,
+  1797476652647934900,
+  "a5496f728c7d3366183b2d7fa26498e7e960b534"
+ ],
+ "characters/ual_swordsman/_backups/ual_swordsman.20261217-050508-185.glb": [
+  3566024,
+  1797476708730281400,
+  "753a8140ad5b85468b5fbcdab5d5d3a3c640c823"
+ ],
+ "v3/tools/library/gen_walk.py": [
+  13128,
+  1797703086199986200,
+  "790ee3df4d6d64f0a128ed7e13e8008eb1c6fb81"
  ]
 }
