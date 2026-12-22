@@ -435,6 +435,13 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   `rfJigPose` turns the spring's offset into the bone's pose. Rig Studio: Damping, Up/down x, Side x, Swing, Angle
   limit, Stretch sliders; Character Studio: per character. Freya breast, 10 cm landing: saved 2.1 Hz / settles 0.8 s,
   Stiffness .55 + Damping .3 = 3.1 Hz / 0.4 s.
+- `inward` 0..10 cm (Daniel 2026-12-22, "a limit to how far into itself it can move ... filled with fat, not hollow"):
+  the spring's offset may reach at most this far along the body's rest down (-y) and back (-z), carried by A (soft stop
+  past 60 %, `rfJigInward`); up, forward and sideways stay free; 0 = no limit (as before). Rig Studio "Inward limit".
+  Lucia's breasts 2 cm (her gravity sag was 3.9 cm, the lower pole folded over the fold).
+- The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
+  (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
+  they were taken as the skin and the body past their edges never jiggled (the sharp edge on her upper chest).
 - Painted weights are used AS PAINTED (Daniel 2026-12-18, "the applied weights are completely fucked"): with
   `weights: 'painted'` the jiggle bone takes each point's painted weight on A as it is (Amount then only sets the
   reach); before, the bake took Amount x weight x a fall-off (Freya's .86 breast peak became .43, the base a quarter).
