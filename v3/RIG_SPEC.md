@@ -567,6 +567,16 @@ every mesh to those bones with inverse binds from the joints, so moving joints i
 weights (generated ones are made again in Weight Studio after a joint move, if wanted). Rules kept by the studio: at most 4 influences, normalised, locks respected. Glute carve (section 16) only runs
 while no skin follows the glute bones, so painted glutes are used as painted.
 
+**Mannequin_Female painted end to end** (Daniel 2026-12-22: "review the female mannequin's updated rig, complete a proper
+end-to-end skin weight painting"). Rig review: both index fingers had stacked joints (Left Index2 = Index3, Right Index3 =
+Index4, zero-length bones); Index2 / Index3 now follow the middle finger's curl scaled onto the index (right = mirror of
+left). Weights (`weights: 'painted'`, every point): each point belongs to the nearest bone it can see (bone = its joint to
+the child joint; Hips spans to Spine and both thighs, Spine2 to both clavicles), stray patches merged into their
+neighbours; then every border between two bones is feathered over the skin (0.5 / 0.5 on the border, smootherstep out to
+a radius per joint: spine 10-12 cm, hip 12, knee 8, shoulder cap 9, clavicle 9, elbow 6.5, wrist 4, finger knuckles
+~1 cm), smoothed where bones mix, at most 4 per point. On all 34 game clips (8 frames each) folded triangles went from
+72,489 to about 46,000 (fewer in every body area: wrist / forearm, knee, hip, belly, chest, clavicle); rest pose moves 0.0006 mm.
+
 ### Default pieces (`pieces_off`, Daniel 2026-12-19)
 
 `<Base>.rig.json` `pieces_off: [mesh name, ...]` = the base's own pieces (clothes, hair, shoes ...) it opens WITHOUT.
