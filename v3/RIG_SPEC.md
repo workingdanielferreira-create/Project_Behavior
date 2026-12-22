@@ -576,6 +576,15 @@ neighbours; then every border between two bones is feathered over the skin (0.5 
 a radius per joint: spine 10-12 cm, hip 12, knee 8, shoulder cap 9, clavicle 9, elbow 6.5, wrist 4, finger knuckles
 ~1 cm), smoothed where bones mix, at most 4 per point. On all 34 game clips (8 frames each) folded triangles went from
 72,489 to about 46,000 (fewer in every body area: wrist / forearm, knee, hip, belly, chest, clavicle); rest pose moves 0.0006 mm.
+Second pass (Daniel 2026-12-22, "properly skin weight paint the female mannequin", fists + under-breast crease): repainted
+on his Female-base rig (template `lucia_female`, his joints / rot / face kept byte for byte; only `weights` / `skin` /
+`painted` change). Same method plus: finger knuckles wider (radius 1.6 / 1.1 / 0.9 cm x 1.3, side by side fingers 1 cm,
+was 1 / 0.7 / 0.6 / 0.6) so a closed fist bends round the knuckle instead of folding; a breast mask round `pectoralL/R`
+(10 cm across, 9 up, 13 down, 5 back) hands the Spine / Hips share inside it to Spine1, so the whole breast and the fold
+under it move as one piece with the rib cage, then smooths inside the mask so it blends into the chest. Pectoral and glute
+bones get no paint (glutes carved at load as before). Folds on 7 clips x 6 frames vs his rig's old auto weights:
+24,941 -> 14,107 (hand 8,508 -> 5,191, clavicle 5,072 -> 312, thigh, shin, hips, forearm, neck all down; belly 481 ->
+2,307 and foot 1,064 -> 1,473 up). Rest pose moves 0.0006 mm.
 
 ### Default pieces (`pieces_off`, Daniel 2026-12-19)
 
