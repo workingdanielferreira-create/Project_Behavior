@@ -175,7 +175,7 @@ function rfTransferSource(scene, id) { const tpl = rfTpl(id), pos = [], si = [],
   const keep = b => { let x = b; while (x && x.isBone) { const c = rtCanon(x.name); if (tpl.deform[c]) return c; x = x.parent; } return 'Hips'; };
   const main = b => { let x = b; while (x && x.isBone) { const c = rtCanon(x.name); if (RF_PARENT[c] !== undefined) return c; x = x.parent; } return 'Hips'; };
   // her body: the skinned mesh with the most points (not hair / clothes / lashes), all of its primitives (a multi-material mesh loads as a group of them)
-  const NOT_SKIN = /hair|lash|brow|bandana|earring|shoe|boot|bra\b|_bra|top|short|pant|skirt|dress|sock|glove|cloth|jacket/i;
+  const NOT_SKIN = RF_NOT_SKIN;
   const groups = new Map(); scene.traverse(m => { if (!m.isSkinnedMesh || !m.geometry.attributes.skinIndex || NOT_SKIN.test(m.name) || m.parent && NOT_SKIN.test(m.parent.name)) return; const k = m.parent && !m.parent.isBone && m.parent !== scene && m.parent.children.every(c => c.isMesh) ? m.parent : m;
     const e = groups.get(k) || {n: 0, list: []}; e.n += m.geometry.attributes.position.count; e.list.push(m); groups.set(k, e); });
   let body = null; groups.forEach(e => { if (!body || e.n > body.n) body = e; });
@@ -309,6 +309,8 @@ function rfSkinData(sk) { const n = sk.n, j8 = rfUnB64(sk.j), J = Uint16Array.fr
   for (let i = 0; i < n; i++) { let t = W[i * 4] + W[i * 4 + 1] + W[i * 4 + 2] + W[i * 4 + 3]; if (t <= 0) { W[i * 4] = 1; t = 1; } for (let k = 0; k < 4; k++) W[i * 4 + k] /= t; }
   return {n, bones: (sk.bones || []).slice(), si: J, sw: W}; }
 
+/* mesh names that are not the body's own skin (hair, lashes, clothes: Lucia's bra is CP_Lousia_Bar) */
+const RF_NOT_SKIN = /hair|lash|brow|bandana|earring|shoe|boot|bra\b|_bra|(^|_)bar(_|\d|$)|top|short|pant|skirt|dress|sock|glove|cloth|jacket|bikini|lingerie|underwear/i;
 /* ---- glute bones (Daniel 2026-12-17: "add glute bones to the Lucia model and the general female base rig, the skin
    weighting applied automatically in the same fashion as Freya"). Freya's own rig (Rigify) has DEF-glute.L / .R hanging
    from the pelvis with the artist's weights; Lucia (DAZ) has none, so gluteL / gluteR are added (Female rig base +
@@ -897,13 +899,16 @@ function rfFaceBaker(rig, move) { const f = rig && rig.face; if (!f || !f.joints
    The spring settings ride on the bone's userData.rfJig (plain data), so a clone of the body (the game's glbClone)
    carries them. Used by Character Studio + the game (char3d.js c3dJiggleBake / c3dSwingTick), Rig Studio's Test and
    Rig Forge 3D (rfJiggleScene + rfJiggleTick). */
-const RF_JIG_DEF = {amt: .5, stiff: .5, weight: 0, col: 0, thr: 1, damp: 0, k_up: 1, k_side: 1, rot: 0, lim: 30, stretch: 0}, RF_JIG_DT = 1 / 60, RF_JIG_FREE = .06;
+const RF_JIG_DEF = {amt: .5, stiff: .5, weight: 0, col: 0, thr: 1, damp: 0, k_up: 1, k_side: 1, rot: 0, lim: 30, stretch: 0, inward: 0}, RF_JIG_DT = 1 / 60, RF_JIG_FREE = .06;
 /* motion keys (Daniel 2026-12-18, jiggle research: the spring was slow and bouncy and could only slide). Missing = as before:
    damp 0..1 = damping ratio (0 = tied to stiffness as before, ~0.15; 0.25-0.35 = one big bounce, one small, settled),
    k_up / k_side .2..3 = stiffness x for up-down (world vertical) / for front-back + side to side (1 = same as before),
    rot 0..1 = how much the flesh SWINGS about its joint instead of sliding (0 = slides, as before), lim 5..90 = the
-   swing's angle limit (deg, soft), stretch 0..1 = squash and stretch along the joint -> flesh line (volume kept) */
-const RF_JIG_RANGE = {damp: [0, 1], k_up: [.2, 3], k_side: [.2, 3], rot: [0, 1], lim: [5, 90], stretch: [0, 1]};
+   swing's angle limit (deg, soft), stretch 0..1 = squash and stretch along the joint -> flesh line (volume kept);
+   inward 0..10 cm (Daniel 2026-12-22: "place a limit to how far into itself it can move ... filled with fat, not
+   hollow") = how far the flesh may sink down or back into the body (the body's own down and back at rest, carried by
+   the joint), a soft stop; up, forward and sideways stay free (0 = no limit, as before) */
+const RF_JIG_RANGE = {damp: [0, 1], k_up: [.2, 3], k_side: [.2, 3], rot: [0, 1], lim: [5, 90], stretch: [0, 1], inward: [0, 10]};
 const rfJigVal = (r, o, k) => { const v = +(o[k] != null ? o[k] : r[k]), m = RF_JIG_RANGE[k]; return isFinite(v) ? Math.max(m[0], Math.min(m[1], v)) : RF_JIG_DEF[k]; };
 /* skin weight coverage (Daniel 2026-12-16): one gauge per direction, cm, + = the jiggling skin reaches that much further
    that way, - = pulls in (a + on one side and - on the other shifts it). Keys in the rig / design: cov_<dir>. Directions
@@ -1123,7 +1128,12 @@ function rfJigParts(M, L, memo) {
   // first every part's own skin (the mesh with most of its weight) and its covered weights, from the weights as they
   // came (before any part moves skin to its jiggle bone), so one part never sees another's jiggle bone as free skin
   L.forEach(e => { const A = e.A;
-    let best = null; M.forEach(x => { const j = (x.bones || x.m.skeleton.bones).indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++; if (!best || c > best.c) best = {x, j, c}; });
+    // the body's own skin, never a piece of clothing over it (Daniel 2026-12-22: Lucia's bra has more points on her
+    // pectorals than her low-res body, so the bra was taken as the skin and the chest above the cups never jiggled =
+    // a sharp edge); clothes only when no skin mesh carries the joint
+    const skin = x => !RF_NOT_SKIN.test(x.m.name || '') && !(x.m.parent && !x.m.parent.isBone && RF_NOT_SKIN.test(x.m.parent.name || ''));
+    let best = null; M.forEach(x => { const j = (x.bones || x.m.skeleton.bones).indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++;
+      const s = c > 0 && skin(x); if (!best || (s && !best.s) || (s === best.s && c > best.c)) best = {x, j, c, s}; });
     if (!best || !best.c) return; e.best = best; const mk = memo && memo.key(e) + '|' + M.indexOf(best.x), hit = mk && memo.map.get(mk);
     if (hit) { e.wB = hit.wB; e.wC = Float32Array.from(hit.wC); return; }
     const body = best.x, wB = new Float32Array(body.n);
@@ -1232,7 +1242,8 @@ function rfJiggleBake(meshes, list, find) {
     b.position.copy(lc); b.quaternion.copy(F); b.scale.set(1, 1, 1); b.updateMatrixWorld(true);
     const sp = rfJigSpring(e.stiff, e.damp, e.k_up, e.k_side);
     b.userData.rfJig = {n: e.n, amt: e.amt, stiff: e.stiff, weight: e.weight || 0, col: cd ? e.col : 0, thr: e.thr != null ? e.thr : 1, coll: cd, k: sp.k, drag: sp.drag, kv: sp.kv, kh: sp.kh, dv: sp.dv, dh: sp.dh,
-      rot: swg ? e.rot : 0, lim: e.lim || 30, stretch: swg ? e.stretch : 0, F: swg ? F.toArray() : null, lc: lc.toArray(), reach: (.015 + .05 * e.amt) / sA, sa: sA};
+      rot: swg ? e.rot : 0, lim: e.lim || 30, stretch: swg ? e.stretch : 0, F: swg ? F.toArray() : null, lc: lc.toArray(), reach: (.015 + .05 * e.amt) / sA, sa: sA,
+      inward: e.inward > 0 ? e.inward : 0, idir: e.inward > 0 ? rfJigInDirs(best.x.m.skeleton.boneInverses[best.j]) : null};
     // every mesh skinned to A: the bone in its skeleton (bound as A), the share moved over
     M.forEach(x => { const sk = x.m.skeleton, I = x.W.si, Wt = x.W.sw; let j = sk.bones.indexOf(A);
       // with coverage a mesh not skinned to A (a top over the chest) can take a share too: A's bind from the body
@@ -1327,6 +1338,12 @@ function rfJigPose(j) { const d = j.d, T = RF_JT;
   j.sc.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
   j.pos.copy(j.lc).multiplyScalar(s).applyQuaternion(j.q).addScaledVector(ol, 1 - d.rot);   // P + R (s arm) + the slid part (P = A's origin)
   j.q.multiply(j.F); }
+/* the body's down and back at rest (bind space -y, -z) in the joint's own frame, for the inward limit */
+function rfJigInDirs(binv) { const m = new THREE.Matrix4().extractRotation(binv); return [[0, -1, 0], [0, 0, -1]].map(a => new THREE.Vector3().fromArray(a).applyMatrix4(m).normalize().toArray()); }
+/* inward limit: the offset n (world) may reach at most `lim` (world units) along each inward direction of A (soft) */
+function rfJigInward(j, n, A, lim) { const T = RF_JT; T.m3 = T.m3 || new THREE.Matrix4(); T.m3.extractRotation(A.matrixWorld); const kn = .6 * lim;
+  j.d.idir.forEach(a => { const w = T.x.fromArray(a).applyMatrix4(T.m3).normalize(), c = n.dot(w); if (!(c > kn)) return;
+    n.addScaledVector(w, kn + (lim - kn) * Math.tanh((c - kn) / (lim - kn)) - c); }); }
 function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) return; const T = RF_JT;
   if (on === false) { st.list.forEach(j => { j.b.position.copy(j.lc); j.off.copy(j.lc); j.o = null; if (j.F) { j.b.quaternion.copy(j.F); j.b.scale.set(1, 1, 1); } }); return; }
   st.list = st.list.filter(j => j.b.parent);
@@ -1348,6 +1365,7 @@ function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) re
       if (d.weight > 0) T.n.y -= d.weight * 9.81 * RF_JIG_DT * RF_JIG_DT * wpu;   // gravity (world down, 9.81 m/s^2 x weight): heavy flesh sags and bounces on landings
       const dl = T.n.length(), kn = .6 * reach;   // soft limit: eases into the reach instead of hitting a wall
       if (dl > kn) T.n.multiplyScalar((kn + (reach - kn) * Math.tanh((dl - kn) / (reach - kn))) / dl);
+      if (d.inward > 0 && d.idir) rfJigInward(j, T.n, A, d.inward / 100 * wpu);   // filled with fat: it never sinks further into itself than this
       j.op.copy(j.o); j.o.copy(T.n); j.t2.copy(j.t1); j.t1.copy(T.t); j.tt.copy(T.t); });
     if (st.col) { if (st.wb.length) rfJigWeapons(st); rfJigCollide(st); }   // collision (off unless a joint has it)
     if (s === steps) st.list.forEach(j => { if (j.o) j.off.copy(j.tt).add(j.o).applyMatrix4(T.i.copy(j.b.parent.matrixWorld).invert()); });
