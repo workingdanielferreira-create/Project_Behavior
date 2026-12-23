@@ -940,13 +940,14 @@ const rfJigName = n => 'Swing_Jiggle_' + String(n).replace(/\W+/g, '_');
    is now, against how down was when she stood upright (so standing it is exactly as modelled): grav_turn % of the
    angle between the two, soft-limited to grav_lim; upside down it turns over her front toward the collarbone. Eased on
    the part's own spring (a flip swings it over, no snap). Rides the jiggle bone, so the spring's jiggle stays on top */
-const RF_GRAV_PIVOT = .6, RF_GRAV_SPIN = .25, RF_SAG_MAX_CM = 5, RF_SAG_PUSH_CM = 6, RF_SAG_BANDS = [.2, .4, .6, .8, 1];
+const RF_HANG_BONES = .8, RF_HANG_SIDEB = .6, RF_GRAV_PIVOT = .6, RF_GRAV_SPIN = .25, RF_SAG_MAX_CM = 5, RF_SAG_PUSH_CM = 6, RF_SAG_BANDS = [.2, .4, .6, .8, 1];
 const rfSagName = n => 'Swing_Sag_' + String(n).replace(/\W+/g, '_');
 const rfJigSag = (r, o) => { const g = k => o[k] != null ? o[k] : r[k], v = +g('sag'), sag = isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
   const b = Array.isArray(g('sag_b')) ? g('sag_b') : [], sag_b = RF_SAG_BANDS.map((_, i) => { const x = +b[i]; return isFinite(x) ? Math.max(0, Math.min(100, x)) : 100; });
   const l = +g('sag_lift'), sag_lift = isFinite(l) ? Math.max(0, Math.min(100, l)) : 0, u = +g('sag_push'), sag_push = isFinite(u) ? Math.max(0, Math.min(100, u)) : 0;
+  const tr = +g('tear'), tear = isFinite(tr) ? Math.max(0, Math.min(100, tr)) : 0;
   const gt = +g('grav_turn'), grav_turn = isFinite(gt) ? Math.max(0, Math.min(100, gt)) : 0, gl = +g('grav_lim'), grav_lim = isFinite(gl) ? Math.max(5, Math.min(90, gl)) : 40;
-  return {sag, sag_b, sag_mode: g('sag_mode') === 'tilt' ? 'tilt' : 'always', sag_lift, sag_push, grav_turn, grav_lim}; };
+  return {sag, sag_b, sag_mode: g('sag_mode') === 'tilt' ? 'tilt' : 'always', sag_lift, sag_push, tear, grav_turn, grav_lim}; };
 /* the share (0..1) of a point of colour w that hangs: the band % at w, blended between the bands */
 function rfSagPct(b, w) { const B = RF_SAG_BANDS; if (w <= B[0]) return b[0] / 100; for (let i = 1; i < B.length; i++) if (w <= B[i]) { const t = (w - B[i - 1]) / (B[i] - B[i - 1]); return (b[i - 1] + (b[i] - b[i - 1]) * t) / 100; } return b[B.length - 1] / 100; }
 const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : d; };
@@ -968,7 +969,8 @@ function rfJigList(rig, over) { const J = rig && rig.jiggle, out = []; if (!J ||
     const cm = (k, hi) => { const v = +(o[k] != null ? o[k] : r[k]); return isFinite(v) ? Math.max(0, Math.min(hi, v)) : 0; }, fade_up = cm('fade_up', 10);
     const mo = {}; Object.keys(RF_JIG_RANGE).forEach(k => { mo[k] = rfJigVal(r, o, k); });
     const sg = rfJigSag(r, o);
-    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, painted: rig.weights === 'painted'}, mo, sg)); }
+    const shape = r.shape && typeof r.shape === 'object' ? r.shape : null;   // hang settings + hand sculpting (Weight Studio 3D), base only
+    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, painted: rig.weights === 'painted', shape}, mo, sg)); }
   return out; }
 /* the spring of a joint: per 60 Hz step, k = pull back, drag = damping (stiffness 0..1 as Character Studio's swing) */
 const rfJigSpring = (st, damp, kup, kside) => { const k = .02 + .28 * st * st, drag = .03 + .12 * st, kv = k * (kup || 1), kh = k * (kside || 1);
@@ -1288,15 +1290,16 @@ function rfJiggleBake(meshes, list, find) {
     b.userData.rfJig = {n: e.n, amt: e.amt, stiff: e.stiff, weight: e.weight || 0, col: cd ? e.col : 0, thr: e.thr != null ? e.thr : 1, coll: cd, k: sp.k, drag: sp.drag, kv: sp.kv, kh: sp.kh, dv: sp.dv, dh: sp.dh,
       rot: swg ? e.rot : 0, lim: e.lim || 30, stretch: swg ? e.stretch : 0, F: swg ? F.toArray() : null, lc: lc.toArray(), reach: (.015 + .05 * e.amt) / sA, sa: sA,
       inward: e.inward > 0 ? e.inward : 0, idir: e.inward > 0 ? rfJigInDirs(best.x.m.skeleton.boneInverses[best.j]) : null,
-      gturn: e.grav_turn > 0 ? e.grav_turn / 100 : 0, glim: e.grav_lim || 40, gdir: e.grav_turn > 0 ? rfJigGravDirs(best.x.m.skeleton.boneInverses[best.j]) : null};
+      gturn: e.grav_turn > 0 ? e.grav_turn / 100 : 0, glim: e.grav_lim || 40, gdir: e.grav_turn > 0 ? rfJigGravDirs(best.x.m.skeleton.boneInverses[best.j]) : null,
+      tear: e.tear > 0 ? e.tear / 100 : 0, sagk: (e.sag || 0) / 100, hdir: e.tear > 0 ? rfJigInDirs(best.x.m.skeleton.boneInverses[best.j]) : null, shape: e.tear > 0 ? e.shape : null};
     // sag (sag > 0): a bone right under the jiggle bone (at rest = it exactly), userData.rfSag; rd = world down at rest
     // in the jiggle bone's frame (the bind pose stands upright), for 'tilt'
     let gb = null; const sgn = rfSagName(e.n);
     if (e.sag > 0 || e.sag_push > 0) { gb = b.children.find(o => o.isBone && o.name === sgn); if (!gb) { gb = new THREE.Bone(); gb.name = sgn; gb.userData.rtOwn = true; b.add(gb); }
       gb.position.set(0, 0, 0); gb.quaternion.set(0, 0, 0, 1); gb.scale.set(1, 1, 1); gb.updateMatrixWorld(true);
       const rinv = new THREE.Matrix4().makeTranslation(-lc.x, -lc.y, -lc.z).multiply(best.x.m.skeleton.boneInverses[best.j]); if (swg) rinv.premultiply(new THREE.Matrix4().makeRotationFromQuaternion(F.clone().invert()));
-      const rd = new THREE.Vector3(0, -1, 0).transformDirection(rinv);
-      gb.userData.rfSag = {n: e.n, sag: e.sag, b: e.sag_b.slice(), mode: e.sag_mode, rd: rd.toArray(), sa: sA};
+      const rd = new THREE.Vector3(0, -1, 0).transformDirection(rinv), rf = new THREE.Vector3(0, 0, 1).transformDirection(rinv);
+      gb.userData.rfSag = {n: e.n, sag: e.sag, b: e.sag_b.slice(), mode: e.sag_mode, rd: rd.toArray(), rf: rf.toArray(), sa: sA};
       if ((e.sag_lift > 0 || e.sag_push > 0) && A.parent) { const sk = best.x.m.skeleton, bw = o => { const k = sk.bones.indexOf(o); return k < 0 ? null : new THREE.Matrix4().copy(sk.boneInverses[k]).invert(); };
         const pa0 = new THREE.Vector3().setFromMatrixPosition(RA); let lb = null, ld = 1e9;
         A.parent.children.forEach(o => { if (!o.isBone || o === A || /^Swing_/.test(o.name) || !o.children.some(c => c.isBone && !/^Swing_/.test(c.name))) return; const M = bw(o); if (!M) return; const dd = new THREE.Vector3().setFromMatrixPosition(M).distanceTo(pa0); if (dd < ld) { ld = dd; lb = o; } });
@@ -1357,13 +1360,13 @@ function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], w
     const d = o.isBone && o.userData.rfJig; if (d && o.parent) out.list.push({b: o, d, lc: new THREE.Vector3().fromArray(d.lc), off: new THREE.Vector3().fromArray(d.lc), o: null, op: null, t1: null, t2: null, tt: new THREE.Vector3(),
       F: d.F ? new THREE.Quaternion().fromArray(d.F) : null, q: d.F ? new THREE.Quaternion().fromArray(d.F) : null, sc: new THREE.Vector3(1, 1, 1), pos: new THREE.Vector3().fromArray(d.lc)}); });
   out.list.forEach(j => { const g = j.b.children.find(o => o.isBone && o.userData.rfSag); if (!g) return; const d = g.userData.rfSag;
-    j.sag = {b: g, d, rd: new THREE.Vector3().fromArray(d.rd), p: new THREE.Vector3(), v: new THREE.Vector3(), on: false};
+    j.sag = {b: g, d, rd: new THREE.Vector3().fromArray(d.rd), rf: d.rf ? new THREE.Vector3().fromArray(d.rf) : null, p: new THREE.Vector3(), v: new THREE.Vector3(), on: false};
     if ((d.lift > 0 || d.push > 0) && by[d.lb] && by[d.lc]) Object.assign(j.sag, {lb: by[d.lb], lc: by[d.lc], ld: new THREE.Vector3().fromArray(d.ld), lf: new THREE.Vector3().fromArray(d.lf)}); });
   out.list.forEach(j => { const c = j.d.col > 0 && j.d.coll; if (!c) return; j.cb = new THREE.Vector3().fromArray(c.cb);
     j.cols = c.cols.map(k => ({b: by[k.b], tl: k.tl ? new THREE.Vector3().fromArray(k.tl) : null, r: k.r, base: k.base})).filter(k => k.b); });
   const C = out.list.filter(j => j.cols);
   C.forEach((a, i) => C.slice(i + 1).forEach(b => out.pairs.push({a, b, base: Math.max(0, a.d.coll.rad + b.d.coll.rad - a.cb.distanceTo(b.cb))})));
-  out.col = C.length > 0; return out; }
+  out.col = C.length > 0; rfHangSetup(out); return out; }
 /* the weapons in the hands as capsules (each mesh's box in the Weapon_ bone's frame: its long axis, as thick as its
    second side), read again every 30 steps (weapons change) */
 function rfJigWeapons(st) { if (st.wn-- > 0) return; st.wn = 30; const T = RF_JC;
@@ -1420,7 +1423,7 @@ function rfJigInward(j, n, A, lim) { const T = RF_JT; T.m3 = T.m3 || new THREE.M
   j.d.idir.forEach(a => { const w = T.x.fromArray(a).applyMatrix4(T.m3).normalize(), c = n.dot(w); if (!(c > kn)) return;
     n.addScaledVector(w, kn + (lim - kn) * Math.tanh((c - kn) / (lim - kn)) - c); }); }
 function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) return; const T = RF_JT;
-  if (on === false) { st.list.forEach(j => { j.b.position.copy(j.lc); j.off.copy(j.lc); j.o = null; if (j.F) { j.b.quaternion.copy(j.F); j.b.scale.set(1, 1, 1); } if (j.sag) { j.sag.b.position.set(0, 0, 0); j.sag.on = false; } j.gon = false; j.gq = null; j.b.quaternion.copy(j.F || new THREE.Quaternion()); }); return; }
+  if (on === false) { if (st.hang) { st.hang.on = false; st.list.forEach(j => { j.hs = 0; }); st.hang.ms.forEach(m => { m.arr[m.idx] = 0; }); } st.list.forEach(j => { j.b.position.copy(j.lc); j.off.copy(j.lc); j.o = null; if (j.F) { j.b.quaternion.copy(j.F); j.b.scale.set(1, 1, 1); } if (j.sag) { j.sag.b.position.set(0, 0, 0); j.sag.on = false; } j.gon = false; j.gq = null; j.hk = 0; j.b.quaternion.copy(j.F || new THREE.Quaternion()); }); return; }
   st.list = st.list.filter(j => j.b.parent);
   if (kick && kick !== st.lastKick) { st.kick = kick; st.lastKick = kick; }   // the same push object is passed again until the swing uses it: once here
   st.root.updateWorldMatrix(true, true);   // parents too: the fighter's group may have moved since the last render
@@ -1439,7 +1442,12 @@ function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) re
       if (st.kick) T.n.addScaledVector(st.kick, wpu * RF_JIG_DT);
       if (d.weight > 0) { const gm = d.weight * 9.81 * RF_JIG_DT * RF_JIG_DT * wpu;   // gravity (world down, 9.81 m/s^2 x weight): heavy flesh sags and bounces on landings
         if (d.gdir) { T.m3 = T.m3 || new THREE.Matrix4(); T.m3.extractRotation(A.matrixWorld); T.gi = (T.gi || new THREE.Matrix4()).copy(T.m3).invert();   // weight shift on: felt down (rolls off the ribs, not into them)
-          T.n.addScaledVector(rfJigFeltDown(d, T.g.set(0, -1, 0).applyMatrix4(T.gi)).applyMatrix4(T.m3), gm); }
+          const fd = rfJigFeltDown(d, T.g.set(0, -1, 0).applyMatrix4(T.gi));
+          if (j.hk > 0) { const fw = T.hf = (T.hf || new THREE.Vector3()).fromArray(d.gdir[1]).negate(), c = fd.dot(fw); if (c > 0) fd.addScaledVector(fw, -c * RF_HANG_BONES * j.hk); }
+          if (j.hs > 0) fd.multiplyScalar(1 - RF_HANG_SIDEB * j.hs);   // hanging out of the chest: the hang shape carries it
+          T.n.addScaledVector(fd.applyMatrix4(T.m3), gm); }
+        else if (j.hk > 0 && d.hdir) { T.m3 = T.m3 || new THREE.Matrix4(); T.m3.extractRotation(A.matrixWorld); const fw = T.hf = (T.hf || new THREE.Vector3()).fromArray(d.hdir[1]).applyMatrix4(T.m3).normalize().negate();   // out of the chest
+          T.g.set(0, -1, 0); const c = T.g.dot(fw); if (c > 0) T.g.addScaledVector(fw, -c * RF_HANG_BONES * j.hk); T.n.addScaledVector(T.g, gm); }
         else T.n.y -= gm; }
       const dl = T.n.length(), kn = .6 * reach;   // soft limit: eases into the reach instead of hitting a wall
       if (dl > kn) T.n.multiplyScalar((kn + (reach - kn) * Math.tanh((dl - kn) / (reach - kn))) / dl);
@@ -1448,7 +1456,7 @@ function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) re
     if (st.col) { if (st.wb.length) rfJigWeapons(st); rfJigCollide(st); }   // collision (off unless a joint has it)
     if (s === steps) st.list.forEach(j => { if (j.o) j.off.copy(j.tt).add(j.o).applyMatrix4(T.i.copy(j.b.parent.matrixWorld).invert()); });
     st.kick = null; }
-  st.list.forEach(j => { rfJigPose(j); if (j.d.gturn > 0 && j.d.gdir) rfJigGrav(j, steps); j.b.position.copy(j.pos); if (j.F) { j.b.quaternion.copy(j.q); j.b.scale.copy(j.sc); } else if (j.gq) j.b.quaternion.copy(j.gq); j.b.updateMatrixWorld(true); if (j.sag) rfSagStep(j, steps); }); }
+  st.list.forEach(j => { rfJigPose(j); if (j.d.gturn > 0 && j.d.gdir) rfJigGrav(j, steps); j.b.position.copy(j.pos); if (j.F) { j.b.quaternion.copy(j.q); j.b.scale.copy(j.sc); } else if (j.gq) j.b.quaternion.copy(j.gq); j.b.updateMatrixWorld(true); if (j.sag) rfSagStep(j, steps); }); if (st.hang) rfHangTick(st, steps); }
 /* gravity turn: a pendulum about its joint A. The part (A -> its flesh, lc) feels gravity's turning pull m x down; standing
    upright (down = gdir[0], the body's rest down in A's frame) that pull is what the modelled shape already holds, so
    only the CHANGE m x (down now - down upright) turns it: upside down it swings over toward the collarbone, on its back
@@ -1463,7 +1471,9 @@ function rfJigGrav(j, steps) { const d = j.d, T = RF_JT, A = j.b.parent; T.i.cop
   if (!j.gon) { j.gv.copy(tgt); j.gw.set(0, 0, 0); j.gon = true; }
   else { const k = Math.max(.02, d.k || .05), dm = Math.min(.95, 2 * Math.sqrt(k)); for (let s = 0; s < steps; s++) { j.gw.addScaledVector(T.v.subVectors(tgt, j.gv), k).multiplyScalar(1 - dm); j.gv.add(j.gw); } }
   const a = j.gv.length(); if (a < 1e-6) { j.gq = null; return; }
-  const q = T.q.setFromAxisAngle(T.v.copy(j.gv).divideScalar(a), a), pv = T.ol.copy(j.lc).multiplyScalar(RF_GRAV_PIVOT);   // about the part's base, not deep in the joint
+  const pv = j.sock ? T.ol.copy(j.sock) : T.ol.copy(j.lc).multiplyScalar(RF_GRAV_PIVOT);
+  // about the top of the socket the flesh is further from the pivot: the same angle would carry it much further, so the angle shrinks to keep the travel
+  const ar = (1 - RF_HANG_SIDEB * (j.hs || 0)) * (j.sock ? a * Math.min(1, j.lc.length() * (1 - RF_GRAV_PIVOT) / Math.max(1e-6, j.lc.distanceTo(j.sock))) : a), q = T.q.setFromAxisAngle(T.v.copy(j.gv).divideScalar(a), ar);   // about the top of the socket (hang shape on), else the part's base
   j.pos.sub(pv).applyQuaternion(q).add(pv);
   if (j.F) j.q.premultiply(q); else j.gq = (j.gq || new THREE.Quaternion()).copy(q); }
 /* the sag bone (in the jiggle bone's frame): world down read in that frame now (the compass), x the hang; 'tilt' = only
@@ -1473,6 +1483,8 @@ function rfSagStep(j, steps) { const S = j.sag, d = S.d, T = RF_JT, b = j.b;
   T.m3 = T.m3 || new THREE.Matrix4(); T.i.copy(b.matrixWorld).invert();
   const sw = rfJigScale(b.matrixWorld), len = d.sag / 100 * RF_SAG_MAX_CM / 100 / (d.sa || 1);   // bind units (the bone's frame carries the body's scale)
   const dn = T.g.set(0, -1, 0).transformDirection(T.i); if (d.mode === 'tilt') dn.sub(S.rd);
+  if (j.hk > 0 && S.rf) { const c = dn.dot(S.rf); if (c > 0) dn.addScaledVector(S.rf, -c * RF_HANG_BONES * j.hk); }
+  if (j.hs > 0) dn.multiplyScalar(1 - RF_HANG_SIDEB * j.hs);   // hanging out of the chest: the hang shape carries it
   let k = 1, push = null; if (S.lb) { const P = j.b.parent.parent; T.m3.copy(P.matrixWorld).invert();   // the limb beside it swinging forward lifts it
     const a = T.a.setFromMatrixPosition(S.lc.matrixWorld).sub(T.v.setFromMatrixPosition(S.lb.matrixWorld)).transformDirection(T.m3), ang = Math.acos(Math.max(-1, Math.min(1, a.dot(S.ld))));
     const fw = T.v.subVectors(a, S.ld).dot(S.lf) > 0, lift = fw ? Math.min(1, ang / (70 * Math.PI / 180)) : .5 * Math.min(1, ang / (40 * Math.PI / 180));
@@ -1484,3 +1496,190 @@ function rfSagStep(j, steps) { const S = j.sag, d = S.d, T = RF_JT, b = j.b;
   if (!S.on) { S.p.copy(T.x); S.v.set(0, 0, 0); S.on = true; }
   else { const k = Math.max(.02, j.d.k || .05), dmp = 2 * Math.sqrt(k); for (let s = 0; s < steps; s++) { S.v.addScaledVector(T.n.subVectors(T.x, S.p), k).multiplyScalar(1 - Math.min(.95, dmp)); S.p.add(S.v); } }
   S.b.position.copy(S.p); S.b.updateMatrixWorld(true); }
+
+/* ---- hang shape (tear drop), Daniel 2026-12-23: "a breast is a sack of skin with the fat inside it moving about";
+   "the more it sags x the more weight it has, the tear drop; leaning over 90 more pronounced". Bones alone move each
+   skin point by its weight (peaking at the nipple), so a breast hanging out of the chest came out as a cone. Instead a
+   shape is built from the body itself at load (a morph target, applied before the bones): the footprint on the chest
+   stays, the part near it stretches into a narrower neck, the far half moves out together as one round bulb (it keeps
+   its curve, no point at the nipple), a little fuller. Its strength = how much down points out of the chest (0
+   standing, 1 leaning over 90) x tear x (sag + weight). While it shows, the bones' own pull out of the chest is cut
+   (RF_HANG_BONES), so the hang is not counted twice; the spring still bounces on top. ---- */
+// one shape per way gravity can point in the body (bind: +x her left, +y up, +z out of the chest), blended by where it points now
+const RF_HANG_MORPHS = [{n: 'PB_hang', g: [0, 0, 1], kind: 'hang'}, {n: 'PB_hang_down', g: [0, -1, 0], kind: 'stand'}, {n: 'PB_hang45', g: [0, -Math.SQRT1_2, Math.SQRT1_2], kind: 'hang'},
+  {n: 'PB_hang_up', g: [0, 1, 0], kind: 'side'}, {n: 'PB_hang_px', g: [1, 0, 0], kind: 'side'}, {n: 'PB_hang_nx', g: [-1, 0, 0], kind: 'side'}, {n: 'PB_hang_back', g: [0, 0, -1], kind: 'back'}];
+function rfHangSetup(st) { const H = st.list.filter(j => j.d.tear > 0 && j.d.hdir); if (!H.length) return;
+  const meshes = []; st.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) meshes.push(o); });
+  const geo = new Map(); let any = false;
+  H.forEach(j => { const names = [j.b.name].concat(j.sag ? [j.sag.b.name] : []);
+    const per = meshes.map(m => { const ix = names.map(nm => m.skeleton.bones.findIndex(b => b.name === nm)).filter(k => k >= 0); if (!ix.length) return null;
+      const g = m.geometry, Pa = g.attributes.position, n = Pa.count, I = g.attributes.skinIndex, W = g.attributes.skinWeight, P = new Float32Array(n * 3), sh = new Float32Array(n), v = new THREE.Vector3();
+      let has = false; for (let i = 0; i < n; i++) { let s = 0; for (let q = 0; q < 4; q++) if (ix.includes(I.getX ? [I.getX(i), I.getY(i), I.getZ(i), I.getW(i)][q] : I.array[i * 4 + q])) s += [W.getX(i), W.getY(i), W.getZ(i), W.getW(i)][q];
+        sh[i] = s; if (s > 0) has = true; v.fromBufferAttribute(Pa, i).applyMatrix4(m.bindMatrix); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+      return has ? {m, P, sh, n, body: !RF_NOT_SKIN.test(m.name)} : null; }).filter(Boolean);
+    // one shape from all the body skin on it (welded submeshes together), clothes take the nearest skin point's move
+    const B = per.filter(x => x.body); if (!B.length) return; const HS = rfHangHS(j.d); j.hsp = HS; const N = B.reduce((a, x) => a + x.n, 0), P = new Float32Array(N * 3), sh = new Float32Array(N), bd = new Uint8Array(N).fill(1), DS = RF_HANG_MORPHS.map(() => new Float32Array(N * 3));
+    let o = 0; const TR = []; B.forEach(x => { P.set(x.P, o * 3); sh.set(x.sh, o); x.o = o; const ix = x.m.geometry.index; if (ix) for (let t = 0; t < ix.count; t++) TR.push(ix.getX(t) + o); o += x.n; });
+    if (!TR.length || !RF_HANG_MORPHS.every((hm, k) => rfHangSim(P, N, sh, TR, DS[k], hm.g, hm.kind, HS))) return; j.hang = true; any = true;
+    // hand sculpting (Weight Studio 3D Hang shapes): bind-space moves per shape, per mesh point, added on top
+    const sc = j.d.shape && j.d.shape.s; if (sc && typeof sc === 'object') RF_HANG_MORPHS.forEach((hm, k) => { const per_ = sc[hm.n]; if (!per_ || typeof per_ !== 'object') return;
+      B.forEach(x => { const L = per_[x.m.name]; if (!Array.isArray(L)) return; for (let q = 0; q + 3 < L.length; q += 4) { const i = L[q] | 0; if (i < 0 || i >= x.n) continue; const o_ = (x.o + i) * 3; DS[k][o_] += +L[q + 1] || 0; DS[k][o_ + 1] += +L[q + 2] || 0; DS[k][o_ + 2] += +L[q + 3] || 0; } }); });
+    // the skin socket stems from the top of the pec: the fat swings about the top of the footprint (the highest skin it
+    // holds, in line with the mound), not about its middle. Kept in the joint's parent frame for the gravity turn
+    { let tx = 0, ty = -1e9, tz = -1e9, hx = 0, hy = -1e9, hz = 0; for (let i = 0; i < N; i++) if (sh[i] > .3 && P[i * 3 + 2] > tz) { tz = P[i * 3 + 2]; tx = P[i * 3]; ty = P[i * 3 + 1]; }
+      const R = Math.abs(tz) > 1e8 ? 0 : .04; for (let i = 0; i < N; i++) if (sh[i] > .02 && sh[i] < .15 && Math.abs(P[i * 3] - tx) < R && P[i * 3 + 1] > hy) { hx = P[i * 3]; hy = P[i * 3 + 1]; hz = P[i * 3 + 2]; }
+      const sk = B[0].m.skeleton, ai = sk.bones.indexOf(j.b.parent); if (hy > -1e8 && ai >= 0) j.sock = new THREE.Vector3(hx, hy, hz).applyMatrix4(sk.boneInverses[ai]); }
+    const G = new Map(), cs = .02, key = (x, y, z) => Math.floor(x / cs) + ',' + Math.floor(y / cs) + ',' + Math.floor(z / cs);
+    for (let i = 0; i < N; i++) if (sh[i] > 0) { const k = key(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); (G.get(k) || G.set(k, []).get(k)).push(i); }
+    per.forEach(x => { let e = geo.get(x.m.geometry); if (!e) { e = {d: RF_HANG_MORPHS.map(() => new Float32Array(x.n * 3)), ms: []}; geo.set(x.m.geometry, e); } if (!e.ms.includes(x.m)) e.ms.push(x.m);
+      for (let i = 0; i < x.n; i++) { if (!x.body && !(x.sh[i] > 0)) continue; let src = -1;
+        if (x.body) src = x.o + i; else { let bd2 = 1e9; const fx = Math.floor(x.P[i * 3] / cs), fy = Math.floor(x.P[i * 3 + 1] / cs), fz = Math.floor(x.P[i * 3 + 2] / cs);
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const l = G.get((fx + a) + ',' + (fy + b) + ',' + (fz + c)); if (l) for (const k of l) { const q = (P[k * 3] - x.P[i * 3]) ** 2 + (P[k * 3 + 1] - x.P[i * 3 + 1]) ** 2 + (P[k * 3 + 2] - x.P[i * 3 + 2]) ** 2; if (q < bd2) { bd2 = q; src = k; } } } }
+        if (src < 0) continue; DS.forEach((D, k) => { e.d[k][i * 3] += D[src * 3]; e.d[k][i * 3 + 1] += D[src * 3 + 1]; e.d[k][i * 3 + 2] += D[src * 3 + 2]; }); } }); });
+  if (!any) return; st.hang = {ms: [], a: RF_HANG_MORPHS.map(() => 0), v: RF_HANG_MORPHS.map(() => 0)};
+  geo.forEach((e, g) => RF_HANG_MORPHS.forEach((hm, mk) => { const ma = g.morphAttributes.position; if (ma && ma.length && !g.morphTargetsRelative) return;   // absolute morphs: leave that mesh alone
+    // bind-space deltas -> the mesh's own space (the inverse bind matrix's linear part)
+    const m0 = e.ms[0], Mi = new THREE.Matrix3().setFromMatrix4(m0.bindMatrixInverse), v = new THREE.Vector3(), ed = e.d[mk], out = new Float32Array(ed.length);
+    for (let i = 0; i < ed.length; i += 3) { v.set(ed[i], ed[i + 1], ed[i + 2]).applyMatrix3(Mi); out[i] = v.x; out[i + 1] = v.y; out[i + 2] = v.z; }
+    const at = new THREE.Float32BufferAttribute(out, 3); at.name = hm.n; if (!ma) { g.morphAttributes.position = []; g.morphTargetsRelative = true; } g.morphAttributes.position.push(at);
+    // its normals too (else the shading keeps the old shape: a ring where it starts): the change of the computed normals
+    let mn = null; if (g.attributes.normal && (!ma || (g.morphAttributes.normal && g.morphAttributes.normal.length === ma.length))) {
+      const a = new THREE.BufferGeometry(), b = new THREE.BufferGeometry(), pa = g.attributes.position, pb = new Float32Array(pa.count * 3);
+      for (let i = 0; i < pa.count; i++) { pb[i * 3] = pa.getX(i) + out[i * 3]; pb[i * 3 + 1] = pa.getY(i) + out[i * 3 + 1]; pb[i * 3 + 2] = pa.getZ(i) + out[i * 3 + 2]; }
+      a.setAttribute('position', pa.clone()); b.setAttribute('position', new THREE.Float32BufferAttribute(pb, 3)); if (g.index) { a.setIndex(g.index); b.setIndex(g.index); }
+      a.computeVertexNormals(); b.computeVertexNormals(); const na = a.attributes.normal.array, nb = b.attributes.normal.array; mn = new Float32Array(na.length);
+      for (let i = 0; i < na.length; i++) mn[i] = Math.abs(out[i - i % 3] ) + Math.abs(out[i - i % 3 + 1]) + Math.abs(out[i - i % 3 + 2]) > 0 ? nb[i] - na[i] : 0;
+      if (!g.morphAttributes.normal) g.morphAttributes.normal = []; g.morphAttributes.normal.push(new THREE.Float32BufferAttribute(mn, 3)); }
+    const idx = g.morphAttributes.position.length - 1, users = []; st.root.traverse(o => { if (o.isMesh && o.geometry === g) users.push(o); });
+    let arr = users.map(u => u.morphTargetInfluences).find(a => a) || null; if (!arr) arr = [];
+    while (arr.length <= idx) arr.push(0);
+    users.forEach(u => { u.morphTargetInfluences = arr; u.morphTargetDictionary = Object.assign(u.morphTargetDictionary || {}, {[hm.n]: idx});
+      (Array.isArray(u.material) ? u.material : [u.material]).forEach(mt => { if (!mt || !('morphTargets' in mt)) return; let ch = false; if (!mt.morphTargets) { mt.morphTargets = true; ch = true; } if (mn && 'morphNormals' in mt && !mt.morphNormals) { mt.morphNormals = true; ch = true; } if (ch) mt.needsUpdate = true; }); });
+    st.hang.ms.push({arr, idx, mk}); })); }
+/* per frame: how much down points out of the chest (leaning over) and along the body's own down (standing), each
+   part's rest frame now; eased on the spring */
+function rfHangTick(st, steps) { const T = RF_JT, H = st.hang, a = RF_HANG_MORPHS.map(() => 0); let k = 0, n = 0;
+  st.list.forEach(j => { if (!j.hang) { j.hk = 0; return; } const d = j.d; T.m3 = T.m3 || new THREE.Matrix4(); T.m3.extractRotation(j.b.parent.matrixWorld);
+    const fw = T.hf = (T.hf || new THREE.Vector3()).fromArray(d.hdir[1]).applyMatrix4(T.m3).normalize().negate(), cf = Math.max(0, -fw.y);   // world down . out of the chest
+    const dw = T.hd = (T.hd || new THREE.Vector3()).fromArray(d.hdir[0]).applyMatrix4(T.m3).normalize(), cd = Math.max(0, -dw.y);   // world down . the body's down
+    const heavy = Math.min(1.6, .35 + 1.3 * d.sagk + .7 * d.weight), soft = d.sagk + d.weight;
+    // gravity in the body's own frame (bind: +x her left, +y up, +z out of the chest); each shape weighs in by how close gravity is to its own
+    const xw = T.hx = (T.hx || new THREE.Vector3()).crossVectors(fw, dw), gb = [-xw.y, dw.y, -fw.y];   // x = down x back = out x down
+    let ws = RF_HANG_MORPHS.map(hm => Math.pow(Math.max(0, gb[0] * hm.g[0] + gb[1] * hm.g[1] + gb[2] * hm.g[2]), 6)); const sw = ws.reduce((p, v) => p + v, 0) || 1; ws = ws.map(v => v / sw);
+    const HS = j.hsp || RF_HS, amp = {hang: heavy, stand: HS.stand * soft, side: HS.side * heavy, back: soft}, up = HS.up;   // upside down the fat bunches against the top of the socket: a short fall, no cone
+    RF_HANG_MORPHS.forEach((hm, m) => { a[m] += d.tear * ws[m] * amp[hm.kind] * (hm.n === 'PB_hang45' ? HS.k45 : hm.n === 'PB_hang_up' ? up : 1); });
+    // on her side / upside down the shapes carry the fall too: the bones' share of it eases off by as much (no doubled sag, no box-shaped end)
+    j.hs = RF_HANG_MORPHS.reduce((p, hm, m) => p + (hm.kind === 'side' ? ws[m] : 0), 0);
+    k = Math.max(k, d.k || .05); n++; j.hk = Math.min(1, cf); });
+  if (!n) return; const kk = Math.max(.02, k * .5), dm = Math.min(.95, 2 * Math.sqrt(kk));
+  a.forEach((v, m) => { v /= n; if (!H.on) { H.a[m] = v; H.v[m] = 0; } else for (let s = 0; s < steps; s++) { H.v[m] = (H.v[m] + (v - H.a[m]) * kk) * (1 - dm); H.a[m] += H.v[m]; } }); H.on = true;
+  // three.js draws at most 4 morph targets with normals, picked among the non-zero ones BY INDEX: a tiny leftover on a low index
+  // pushes a strong one out. Only the 4 strongest count, the rest are exactly 0
+  const top = H.a.map((v, m) => [v, m]).sort((p, q) => q[0] - p[0]).slice(0, 4).filter(e => e[0] > 1e-3).map(e => e[1]);
+  H.ms.forEach(m => { m.arr[m.idx] = top.includes(m.mk) ? H.a[m.mk] : 0; }); }
+
+/* the hang shape by simulation (a sack of skin with soft fat inside, under gravity out of the chest), run once at load:
+   position-based dynamics on the breast's own skin. Footprint (no share) pinned; skin edges keep their length softly
+   (skin stretches a little), each point keeps its rest curvature (Laplacian: no wrinkles, no points), the enclosed
+   volume is kept (the fat inside does not compress: it pools at the bottom and widens it while the top pulls taut).
+   The settled shift = the shape, scaled so the far end moves len (the joint's hang settings, RF_HS) x the breast's depth. Bind space, +z out */
+const RF_HS = {skin: .1, lap: .8, pr: 60, it: 800, er: 8, h0: .45, wf: .65, edge: .6, swing: .08, tip: .01,
+  len: .35, neck: .06, pool: .35, taper: .3, arm: .05, lower: .8, lpk: .65, deflate: .08, tail: .04, round: .12, flat: .42, spread: .12, drift: .3, rin: .06, rout: .1,
+  stand: .6, side: .9, k45: .6, up: .35};
+/* the hang settings Weight Studio 3D shows (rig.jiggle.<joint>.shape.p): key -> [label, min, max, step, what it does] */
+const RF_HS_UI = {len: ['Hang length', 0, 1, .01, 'how far the breast falls out of the chest leaning over, x its depth'], neck: ['Upper slope thin', 0, .3, .01, 'the part near the chest narrows (leaning over)'],
+  pool: ['Bulb fullness', 0, 1, .01, 'the fat pooling wide in the low end (leaning over)'], taper: ['Taper', 0, 1, .01, 'the hanging breast narrows toward the tip across the body'],
+  arm: ['Toward armpit', 0, .3, .01, 'the outer half falls toward the arm'], lower: ['Standing fill', 0, 2, .01, 'standing: the lower pole fills out, down and forward'],
+  lpk: ['Fill height', .2, 1.2, .01, 'standing: where that fill peaks, from the nipple (0) down toward the fold'], deflate: ['Upper pole thins', 0, .3, .01, 'standing: the top slope flattens'],
+  tail: ['Outer fill', 0, .3, .01, 'standing: the outer upper part fills toward the armpit'], round: ['Outer round', 0, .4, .01, 'standing: the lower outer quarter rounds forward'],
+  flat: ['Lying flatten', 0, 1, .01, 'lying on her back: how much it settles onto the ribs'], spread: ['Lying spread', 0, 1, .01, 'lying on her back: how much it widens to the sides'],
+  drift: ['Lying drift', 0, 1, .01, 'lying on her back: the crest slides toward the armpit'], rin: ['Rim blend in', 0, .2, .005, 'metres of skin inside the edge over which the shape eases in'],
+  rout: ['Rim blend out', 0, .2, .005, 'metres of skin past the edge the shape fades over (no hard ring)'], stand: ['Standing amount', 0, 2, .01, 'strength of the standing shape'],
+  side: ['On-side amount', 0, 2, .01, 'strength of the shapes on her side'], k45: ['Lean 45 amount', 0, 2, .01, 'strength of the half-way lean shape'], up: ['Upside-down amount', 0, 2, .01, 'strength of the upside-down shape']};
+const rfHangHS = d => { const p = d && d.shape && d.shape.p, o = Object.assign({}, RF_HS); if (p && typeof p === 'object') for (const k in RF_HS_UI) { const v = +p[k]; if (isFinite(v)) o[k] = v; } return o; };
+function rfHangSim(P, N, sh, TR, D, G0, kind, HS) { const back = kind === 'back', shape = kind === 'hang' || kind === 'side', side = kind === 'side', stand = kind === 'stand', G = back ? [0, 0, 1] : G0, gx = G[0], gy = G[1], gz = G[2];   // lying back: measured out of the chest, not simulated (the ribs hold it)
+  const key = i => Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4);
+  const id = new Int32Array(N), W = new Map(), X = [], S = []; for (let i = 0; i < N; i++) { const k = key(i); let q = W.get(k); if (q == null) { q = X.length / 3; W.set(k, q); X.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); S.push(0); } id[i] = q; S[q] = Math.max(S[q], sh[i]); }
+  const n = S.length, free = S.map(v => v > .03), x0 = Float64Array.from(X);
+  const T = []; for (let t = 0; t < TR.length; t += 3) { const a = id[TR[t]], b = id[TR[t + 1]], c = id[TR[t + 2]]; if (a === b || b === c || a === c) continue; if (free[a] || free[b] || free[c]) T.push(a, b, c); }
+  if (T.length < 30) return false;
+  const nb = new Map(), E = new Map(); const add = (a, b) => { (nb.get(a) || nb.set(a, new Set()).get(a)).add(b); const k = a < b ? a + ',' + b : b + ',' + a; if (!E.has(k)) E.set(k, [a, b]); };
+  for (let t = 0; t < T.length; t += 3) { add(T[t], T[t + 1]); add(T[t + 1], T[t]); add(T[t + 1], T[t + 2]); add(T[t + 2], T[t + 1]); add(T[t + 2], T[t]); add(T[t], T[t + 2]); }
+  const ed = [...E.values()], L0 = ed.map(([a, b]) => Math.hypot(x0[a * 3] - x0[b * 3], x0[a * 3 + 1] - x0[b * 3 + 1], x0[a * 3 + 2] - x0[b * 3 + 2]));
+  const act = [...nb.keys()].filter(i => free[i]); if (act.length < 10) return false;
+  const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const wf = new Float64Array(n); act.forEach(i => { wf[i] = sm(.03, HS.wf, S[i]); });   // the open edge of the sack (low share) barely feels the inside: no ruck at the footprint
+  const lap0 = new Map(); act.forEach(i => { const ns = [...nb.get(i)]; let ax = 0, ay = 0, az = 0; ns.forEach(j => { ax += x0[j * 3]; ay += x0[j * 3 + 1]; az += x0[j * 3 + 2]; }); lap0.set(i, [x0[i * 3] - ax / ns.length, x0[i * 3 + 1] - ay / ns.length, x0[i * 3 + 2] - az / ns.length, ns]); });
+  let ox = 0, oy = 0, oz = 0, on = 0; nb.forEach((_, i) => { if (!free[i]) { ox += x0[i * 3]; oy += x0[i * 3 + 1]; oz += x0[i * 3 + 2]; on++; } }); ox /= on; oy /= on; oz /= on;
+  const hof = (a, i) => (a[i * 3] - ox) * gx + (a[i * 3 + 1] - oy) * gy + (a[i * 3 + 2] - oz) * gz;   // how far along the hang (from the footprint's middle)
+  let Dm = 0, tip = -1; act.forEach(i => { const h = hof(x0, i); if (h > Dm) { Dm = h; tip = i; } }); if (Dm < 1e-3) return false;
+  const x = Float64Array.from(x0), xp = Float64Array.from(x0), gv = new Float64Array(n), g = 4e-5;
+  for (let it = 0, ni = back ? 0 : HS.it; it < ni; it++) {
+    act.forEach(i => { for (let c = 0; c < 3; c++) { const k = i * 3 + c, v = (x[k] - xp[k]) * .9; xp[k] = x[k]; x[k] += v; } const f = g * HS.skin * wf[i]; x[i * 3] += f * gx; x[i * 3 + 1] += f * gy; x[i * 3 + 2] += f * gz; });
+    for (let r = 0; r < HS.er; r++) ed.forEach(([a, b], e) => { const dx = x[b * 3] - x[a * 3], dy = x[b * 3 + 1] - x[a * 3 + 1], dz = x[b * 3 + 2] - x[a * 3 + 2], l = Math.hypot(dx, dy, dz) || 1e-9, d = (l - L0[e]) / l * .22;
+      const fa = free[a], fb = free[b], wa = fa ? (fb ? .5 : 1) : 0, wb = fb ? (fa ? .5 : 1) : 0;
+      x[a * 3] += dx * d * wa; x[a * 3 + 1] += dy * d * wa; x[a * 3 + 2] += dz * d * wa; x[b * 3] -= dx * d * wb; x[b * 3 + 1] -= dy * d * wb; x[b * 3 + 2] -= dz * d * wb; });
+    act.forEach(i => { const [lx, ly, lz, ns] = lap0.get(i); let ax = 0, ay = 0, az = 0; ns.forEach(j => { ax += x[j * 3]; ay += x[j * 3 + 1]; az += x[j * 3 + 2]; }); const m = ns.length, bl = HS.lap;
+      x[i * 3] += bl * (ax / m + lx - x[i * 3]); x[i * 3 + 1] += bl * (ay / m + ly - x[i * 3 + 1]); x[i * 3 + 2] += bl * (az / m + lz - x[i * 3 + 2]); });
+    // the fat presses on the skin harder the lower it sits along the hang (hydrostatic), only below a level: the bottom swells round, the top stays taut
+    gv.fill(0); for (let t = 0; t < T.length; t += 3) { const p = [T[t], T[t + 1], T[t + 2]];
+      for (let q = 0; q < 3; q++) { const a = p[q], b = p[(q + 1) % 3] * 3, c = p[(q + 2) % 3] * 3; const bx = x[b] - ox, by = x[b + 1] - oy, bz = x[b + 2] - oz, cx = x[c] - ox, cy = x[c + 1] - oy, cz = x[c + 2] - oz;
+        gv[a * 3] += (by * cz - bz * cy) / 6; gv[a * 3 + 1] += (bz * cx - bx * cz) / 6; gv[a * 3 + 2] += (bx * cy - by * cx) / 6; } }
+    act.forEach(i => { let h = Math.max(0, hof(x, i) - HS.h0 * Dm) * HS.pr * wf[i]; const gl = Math.hypot(gv[i * 3], gv[i * 3 + 1], gv[i * 3 + 2]); if (!(gl > 0)) return; h = Math.min(h, 1e-4 / gl);   // a capped push per step: never blows up
+      x[i * 3] += gv[i * 3] * h; x[i * 3 + 1] += gv[i * 3 + 1] * h; x[i * 3 + 2] += gv[i * 3 + 2] * h; }); }
+  const mags = act.map(i => Math.hypot(x[i * 3] - x0[i * 3], x[i * 3 + 1] - x0[i * 3 + 1], x[i * 3 + 2] - x0[i * 3 + 2])).sort((a, b) => a - b), tipd = mags[Math.floor(mags.length * .97)];   // the far part's move (not one point's)
+  const sc = back ? 0 : tipd > 1e-6 ? HS.len * Dm / tipd : 0; if (!sc && !back) return false;
+  const U = new Float64Array(n * 3); act.forEach(i => { for (let c = 0; c < 3; c++) U[i * 3 + c] = (x[i * 3 + c] - x0[i * 3 + c]) * sc; });
+  // shaping on top: a slimmer, slightly concave upper part (toward the hang's axis through the tip), and the very tip
+  // pulled back a little so the bottom is one round arc, not a point at the nipple
+  const tx = x0[tip * 3], ty = x0[tip * 3 + 1], tz = x0[tip * 3 + 2], R = .15 * Dm * 2;
+  const lat = Math.sign(tx) || 1;
+  if (!shape && !back) for (let r = 0; r < 12; r++) { const V = Float64Array.from(U); act.forEach(i => { const ns = lap0.get(i)[3]; for (let c = 0; c < 3; c++) { let a = 0; ns.forEach(j => { a += V[j * 3 + c]; }); U[i * 3 + c] = .5 * V[i * 3 + c] + .5 * a / ns.length; } }); }   // the standing sim's own move is small and noisy: smooth it before the (already smooth) shaping
+  // standing (gravity along the body): the lower pole fills out, down and forward, between the nipple and the crease (no flat shelf)
+  const nr = new Float64Array(n * 3); for (let t = 0; t < T.length; t += 3) { const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3, ux = x0[b] - x0[a], uy = x0[b + 1] - x0[a + 1], uz = x0[b + 2] - x0[a + 2], vx = x0[c] - x0[a], vy = x0[c + 1] - x0[a + 1], vz = x0[c + 2] - x0[a + 2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx; [a, b, c].forEach(k => { nr[k] += cx; nr[k + 1] += cy; nr[k + 2] += cz; }); }
+  act.forEach(i => { const l = Math.hypot(nr[i * 3], nr[i * 3 + 1], nr[i * 3 + 2]) || 1; let x_ = nr[i * 3] / l, y_ = nr[i * 3 + 1] / l, z_ = nr[i * 3 + 2] / l; if (x_ * (x0[i * 3] - ox) + y_ * (x0[i * 3 + 1] - oy) + z_ * (x0[i * 3 + 2] - oz + .04) < 0) { x_ = -x_; y_ = -y_; z_ = -z_; } nr[i * 3] = x_; nr[i * 3 + 1] = y_; nr[i * 3 + 2] = z_; });   // outward: away from a point inside the chest behind the footprint
+  let nip = -1, nz = -1e9; if (stand) act.forEach(i => { if (x0[i * 3 + 2] > nz) { nz = x0[i * 3 + 2]; nip = i; } });
+  if (stand) act.forEach(i => { const u = (x0[nip * 3 + 1] - x0[i * 3 + 1]) / (.6 * Dm); if (u <= 0) return; const ddx = x0[i * 3] - x0[nip * 3], dx = ddx / ((ddx * lat > 0 ? .6 : .75) * Dm), b = HS.lower * Dm * Math.exp(-Math.pow((u - HS.lpk) / .45, 2) - dx * dx) * sm(.005, .25, S[i]);   // Daniel: most of the fat sits at the bottom. Strongest low under the nipple (reaching down to the fold, so it overhangs it), tapering to the inner / outer ends (a U)
+    U[i * 3] += nr[i * 3] * b * .6; U[i * 3 + 1] += nr[i * 3 + 1] * b * .6 - b * .4; U[i * 3 + 2] += nr[i * 3 + 2] * b * .6; });   // mostly out along the skin's normal (a fuller silhouette, not skin sliding along itself), some down
+  // ...and it comes from the top: the upper pole thins (a straight / slightly hollow slope from the chest to the nipple)
+  if (stand) act.forEach(i => { const up = (x0[i * 3 + 1] - x0[nip * 3 + 1]) / Dm; if (up <= 0) return; const b = HS.deflate * Dm * sm(0, .5, up) * wf[i];
+    U[i * 3] -= nr[i * 3] * b; U[i * 3 + 1] -= nr[i * 3 + 1] * b + .5 * b; U[i * 3 + 2] -= nr[i * 3 + 2] * b; });
+  if (stand) act.forEach(i => { const rx = (x0[i * 3] - tx) * lat, up = (x0[i * 3 + 1] - ty) / Dm; if (rx <= 0) return;   // standing: the outer upper part (toward the armpit) fills out, the outer half falls a little toward the arm
+    U[i * 3] += lat * Dm * Math.min(1, rx / (.3 * Dm)) * (HS.arm * .5 + HS.tail * sm(0, .5, up)) * wf[i];
+    if (up < 0) U[i * 3 + 2] += HS.round * Dm * Math.min(1, rx / (.3 * Dm)) * sm(0, .3, -up) * wf[i]; });   // the lower-outer quarter rounds forward (no flat disc seen from the side)
+  // lying back: the fat settles toward the ribs and spreads out round its base, crests toward the armpit
+  if (back) act.forEach(i => { const hf = Math.max(0, hof(x0, i)), w = wf[i], rx = x0[i * 3] - tx, ry = x0[i * 3 + 1] - ty, rl = Math.hypot(rx, ry) || 1, sp = HS.spread * hf * w * Math.min(1, rl / (.3 * Dm));
+    U[i * 3 + 2] -= HS.flat * hf * w; U[i * 3] += (rx * lat > 0 ? rx / rl * sp : 0) + lat * HS.drift * hf * w; U[i * 3 + 1] += ry / rl * sp - .25 * HS.drift * hf * w; });   // never toward the sternum (the cleavage opens); the crest settles a little toward the feet, at the nipple
+  // on her side the upper breast falls across toward the middle (nothing under it), the lower one is held by the ribs and arm
+  if (kind === 'side' && gx) { const f = gx * lat > 0 ? .8 : 1.7; for (let q = 0; q < U.length; q++) U[q] *= f; }
+  // Daniel: the fat sits in whatever part of the breast faces the ground. On her side / upside down too: the low end fills out round, the high side pulls taut
+  if (side) act.forEach(i => { const t = hof(x0, i) / Dm; if (t <= 0) return; const b = .6 * HS.lower * Dm * Math.exp(-Math.pow((t - .8) / .3, 2)) * sm(.005, .25, S[i]) - HS.deflate * Dm * sm(.5, .1, t) * wf[i];
+    U[i * 3] += nr[i * 3] * b; U[i * 3 + 1] += nr[i * 3 + 1] * b; U[i * 3 + 2] += nr[i * 3 + 2] * b; });
+  if (kind === 'side') act.forEach(i => { const dt = Math.hypot(x0[i * 3] - tx, x0[i * 3 + 1] - ty, x0[i * 3 + 2] - tz), tp = .06 * Dm * sm(.3 * Dm * 2, 0, dt) * wf[i];   // a round end, not a cone
+    U[i * 3] -= gx * tp; U[i * 3 + 1] -= gy * tp; U[i * 3 + 2] -= gz * tp; });
+  if (shape) act.forEach(i => { const t = hof(x0, i) / Dm; let rx = x0[i * 3] - tx, ry = x0[i * 3 + 1] - ty, rz = x0[i * 3 + 2] - tz; const along = rx * gx + ry * gy + rz * gz; rx -= along * gx; ry -= along * gy; rz -= along * gz;
+    const rl = Math.hypot(rx, ry, rz), nk = (HS.neck * Math.exp(-Math.pow((t - .3) / .22, 2)) - HS.pool * (Math.abs(ry * gz - rz * gy) / (rl || 1)) * Math.max(0, Math.min(1, (t - .5) / .47)) * Math.exp(-Math.pow(Math.max(0, t - .97) / .2, 2)) * Math.min(1, rl / (.3 * Dm))) * Dm * wf[i];   // slimmer upper part; the fat pools wide down to the nipple, growing from half way
+    if (rl > 1e-6) { U[i * 3] -= rx / rl * nk; U[i * 3 + 1] -= ry / rl * nk; U[i * 3 + 2] -= rz / rl * nk; }
+    const dt = Math.hypot(x0[i * 3] - tx, x0[i * 3 + 1] - ty, x0[i * 3 + 2] - tz), tp = HS.tip * Dm * Math.pow(Math.max(0, 1 - dt / R), 2) * (3 - 2 * Math.max(0, 1 - dt / R)) * 0 + HS.tip * Dm * sm(R, 0, dt);
+    // seen along the hang the sack is no circle: it narrows toward the tip across the body and its outer half falls toward the armpit
+    const ox_ = rx * lat > 0 ? 1 : 0; if (!side || gy > 0) U[i * 3] += (-rx * HS.taper * (side ? 1.5 : 1) * t * t + (side ? 0 : 1) * lat * HS.arm * Dm * t * ox_ * Math.min(1, rx * lat / (.3 * Dm))) * wf[i];
+    const sw = HS.swing * Dm * t * t * wf[i] - tp;   // the far part swings further down than the base (the nipple turns to point down)
+    U[i * 3] += gx * sw; U[i * 3 + 1] += gy * sw; U[i * 3 + 2] += gz * sw; });
+  // smooth the shaped field a little (the extra terms must not leave edges)
+  for (let r = 0, nr = 4; r < nr; r++) { const V = Float64Array.from(U); act.forEach(i => { const ns = lap0.get(i)[3]; for (let c = 0; c < 3; c++) { let a = 0; ns.forEach(j => { a += V[j * 3 + c]; }); U[i * 3 + c] = .5 * V[i * 3 + c] + .5 * a / ns.length; } }); }
+  // soft rim (Daniel 2026-12-23 chose a soft fold): the move eases in along the skin from ROUT past the footprint's edge to RIN
+  // inside it (one smoothstep over the signed geodesic distance), so the breast never meets the chest at a hard ring or shelf
+  { const adj = new Map(); const ad = (a, b) => { const l = Math.hypot(x0[a * 3] - x0[b * 3], x0[a * 3 + 1] - x0[b * 3 + 1], x0[a * 3 + 2] - x0[b * 3 + 2]); (adj.get(a) || adj.set(a, new Map()).get(a)).set(b, l); };
+    for (let t = 0; t < TR.length; t += 3) { const a = id[TR[t]], b = id[TR[t + 1]], c = id[TR[t + 2]]; if (a === b || b === c || a === c) continue; ad(a, b); ad(b, a); ad(b, c); ad(c, b); ad(c, a); ad(a, c); }
+    const isA = new Uint8Array(n); act.forEach(i => { isA[i] = 1; });
+    const geo = (src, lim, ok) => { const d = new Float64Array(n).fill(1e9), from = new Int32Array(n).fill(-1), Q = []; src.forEach(i => { d[i] = 0; from[i] = i; Q.push(i); });
+      for (let qi = 0; qi < Q.length; qi++) { const i = Q[qi]; (adj.get(i) || new Map()).forEach((l, j) => { if (!ok(j)) return; const v = d[i] + l; if (v < d[j] - 1e-9 && v < lim) { d[j] = v; from[j] = from[i]; Q.push(j); } }); } return [d, from]; };
+    const rin = HS.rin, rout = HS.rout;
+    const edgeIn = act.filter(i => [...(adj.get(i) || new Map()).keys()].some(j => !isA[j]));
+    const [din] = geo(edgeIn, rin * 1.01, j => isA[j]);
+    const U0 = Float64Array.from(U); act.forEach(i => { const f = sm(-rout, rin, din[i]); U[i * 3] *= f; U[i * 3 + 1] *= f; U[i * 3 + 2] *= f; });
+    const [dout, src] = geo(act, rout, j => !isA[j]);
+    for (let j = 0; j < n; j++) { if (isA[j] || !(dout[j] < rout) || src[j] < 0) continue; const k = sm(-rout, rin, -dout[j]), s0 = src[j]; U[j * 3] = k * U0[s0 * 3]; U[j * 3 + 1] = k * U0[s0 * 3 + 1]; U[j * 3 + 2] = k * U0[s0 * 3 + 2]; } }
+  for (let i = 0; i < N; i++) { const q = id[i]; D[i * 3] = U[q * 3]; D[i * 3 + 1] = U[q * 3 + 1]; D[i * 3 + 2] = U[q * 3 + 2]; }
+  return true; }

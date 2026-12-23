@@ -2436,6 +2436,12 @@ measures the body as shown, posed or not (checked: same points as three.js's own
 - **Show**: Picked bone on a ramp (Heat, Thermal, Skin tones pale -> deep, Grey), threshold lines every 0.1 (per pixel,
   the 0.5 line stronger), zero = grey; All bones (each bone its own colour, mixed by weight); Model (own textures);
   wireframe; bones (picked one yellow). HUD lists the weights under the brush.
+- **Hang shapes** (Daniel 2026-12-23, in Jiggle coverage when a joint's **Tear drop** is above 0): pose buttons
+  (Standing, Lean 45 / 90, On her back, Right / Left side, Upside down) turn Live physics to that pose; **Sculpt** (G)
+  edits the breast shape that pose shows (Move / Inflate / Deflate / Smooth, Radius, Strength, Mirror X = both
+  breasts; the move is divided by how much that shape shows there); Clear this pose / Clear all sculpting; a slider per
+  hang setting (double-click = default; each rebuilds the shapes, ~5 s). Saved in `rig.jiggle.<joint>.shape`
+  (RIG_SPEC section 15).
 - **Pose test**: bend the picked bone (X / Y / Z, +-150 deg) and / or any clip (game clips, weapon moves, packs, Paragon,
   retargeted as in Rig Studio), play or scrub; painting works on the bent body and shows at once.
 - **Assets** (Daniel 2026-12-18 "remove individual assets through visibility toggles"): one tick box per mesh of the

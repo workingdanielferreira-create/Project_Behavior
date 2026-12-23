@@ -466,6 +466,17 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   rises faster than 12 per metre along the skin (hard 0 -> .9 steps at the fold / cleavage tore into spikes and
   jagged edges), and it fades out where the arm / shoulder hold the skin (armpit crease). Bad triangles over 8 body
   angles 501 -> 33; standing shape kept (the fold under the breast is a little softer).
+- Tear drop + hang shapes (Daniel 2026-12-23: "a breast is a sack of skin with the fat inside it moving about"; the
+  fat sits in whatever part of the breast faces the ground; the skin socket stems from the top of the pec): `tear`
+  0..100 (0 = off). At load `rfHangSetup` builds 7 morph targets on the body (`RF_HANG_MORPHS`, one per way down in
+  the body: leaning over, lean 45, standing, upside down, on each side, on her back) by a small soft-body run on the
+  breast's own skin (footprint pinned, edges / curvature / volume kept, gravity), then shaping terms; `rfHangTick`
+  blends them each frame by where down points (eased on the spring; only the 4 strongest are non-zero: three.js draws
+  4 with normals). The weight shift turns about the top of the footprint (`j.sock`). Per joint
+  `shape: {p: {...}, s: {...}}` (Weight Studio 3D Hang shapes, Daniel chose pose views + sculpt + sliders):
+  `p` = hang settings (`RF_HS_UI` keys, missing = `RF_HS` default), `s[shape][mesh] = [point, dx, dy, dz, ...]` =
+  hand-sculpted bind-space moves added after the run (so a sculpt survives setting changes). Rig Studio keeps both
+  keys as saved (`RF_JIG_WKEYS`).
 - The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
   (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
   they were taken as the skin and the body past their edges never jiggled (the sharp edge on her upper chest).
