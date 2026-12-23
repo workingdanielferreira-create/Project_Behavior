@@ -86,6 +86,9 @@ input.num { width: 72px; font-family: var(--mono); }
 .jl { display: flex; flex-wrap: wrap; gap: 4px; }
 .jl button { min-height: 26px; padding: 2px 7px; font-size: 12px; font-family: var(--mono); }
 .jl button.sel { background: var(--accent); color: #0b1020; border-color: var(--accent); }
+.hs { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line, #2a3350); padding-top: 6px; }
+.hsPoses { flex-wrap: wrap; gap: 4px; }
+.hsPoses button { min-height: 26px; padding: 2px 7px; font-size: 12px; }
 .note { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 7px; padding: 8px 10px; line-height: 1.45; }
 kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 /* collapsible, draggable panels (Daniel 2026-12-19: "make each section collapsable and able to adjust their placement by
@@ -240,6 +243,19 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
         <div class="row" title="How far (degrees) the weight shift may turn the part at most (soft limit)"><span class="lab">Shift limit</span><input id="jGravLim" type="range" min="5" max="90" step="1"><span id="jGravLimV" class="note" style="padding:2px 6px"></span></div>
         <div class="row" title="How much of the pull each painted colour gets, % (blended between the bands, no steps). 100 each = the hang follows the colour (red hangs most). Lower a band to hold that colour up; e.g. 20 % band at 0 keeps the base on the body"><span class="lab">Per colour %</span>
           <span id="jSagB" style="display:flex;gap:3px"></span></div>
+        <div class="row" title="Tear drop (Daniel 2026-12-23): the breast's own shape changes with gravity, as a sack of skin with the fat inside it settling to whichever part faces the ground (standing: the lower pole fills; leaning over: it hangs as a tear drop; on her back / side / upside down: it settles that way). 0 = off (the bones alone). Strength also grows with Sag and the weight. Shaped further in Hang shapes below"><span class="lab">Tear drop</span>
+          <input id="jTear" type="range" min="0" max="100" step="1" aria-label="Tear drop 0 to 100"><span id="jTearV" class="note" style="padding:2px 6px"></span></div>
+        <div id="hsBox" class="hs" hidden>
+          <div class="row"><b>Hang shapes</b><span class="note" style="padding:2px 6px">one shape per way down; the game blends them by where down points</span></div>
+          <div class="row hsPoses" id="hsPoses" title="Turn on Live physics and turn the body to that pose (Lean / Tilt). Sculpting then edits the shape of that pose"></div>
+          <div class="row"><button type="button" id="hsSculpt" aria-pressed="false" title="Sculpt (G) the breast's shape for the pose shown (Live physics on). Drag on the breast: Move pulls the skin with the mouse, Inflate / Deflate push it out / in, Smooth evens it. Mirror X sculpts both breasts. Drag off the body to orbit as usual">Sculpt</button>
+            <span class="seg" id="hsOpSeg"><button type="button" data-op="move" aria-pressed="true">Move</button><button type="button" data-op="inflate" aria-pressed="false">Inflate</button><button type="button" data-op="deflate" aria-pressed="false">Deflate</button><button type="button" data-op="smooth" aria-pressed="false">Smooth</button></span></div>
+          <div class="row"><span class="lab">Radius</span><input id="hsRad" type="range" min="0.5" max="15" step="0.5" value="4" title="Sculpt brush radius, cm"><span id="hsRadV" class="note" style="padding:2px 6px"></span></div>
+          <div class="row"><span class="lab">Strength</span><input id="hsStr" type="range" min="0.05" max="1" step="0.05" value="0.5" title="Sculpt brush strength (Inflate / Deflate / Smooth per dab; Move follows the mouse at full strength)"><span id="hsStrV" class="note" style="padding:2px 6px"></span></div>
+          <div class="row"><button type="button" id="hsClear" title="Take the sculpting off the shape of the pose shown (both breasts)">Clear this pose</button><button type="button" id="hsClearAll" title="Take every sculpt off (all poses, both breasts)">Clear all sculpting</button><button type="button" id="hsDef" title="Every hang setting below back to its default">Settings to default</button></div>
+          <div class="note" id="hsNote"></div>
+          <div id="hsSliders" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
       </div>
       <div class="note" id="jgNote"></div>
     </div>
@@ -418,7 +434,7 @@ async function openBase(path, keep) {
   { const S = root.matrixWorld; W.mx = W.rig0 && W.rig0.mirror_x != null ? new THREE.Vector3(W.rig0.mirror_x, 0, 0).applyMatrix4(S).x : (box.min.x + box.max.x) / 2;
     const la = B.LeftArm || B.LeftUpLeg; W.leftSign = la ? Math.sign(la.getWorldPosition(new THREE.Vector3()).x - W.mx) || 1 : 1; }
   W.hist = keep && keep.hist ? keep.hist : []; W.fut = []; W.at = 0; W.savedAt = 0; W.stroke = null; W.lastMesh = -1; W.own = null;
-  W.jig = JSON.parse(JSON.stringify(W.rig0 && W.rig0.jiggle || {})); W.jigPre = null; W.jigMemo.map.clear(); W.wver++; W.wverSaved = W.wver;
+  W.jig = JSON.parse(JSON.stringify(W.rig0 && W.rig0.jiggle || {})); W.jigV = (W.jigV || 0) + 1; W.jigPre = null; W.jigMemo.map.clear(); W.wver++; W.wverSaved = W.wver;
   W.soft = W.rig0 && W.rig0.soft || .8; W.smooth = W.rig0 && W.rig0.smooth != null ? W.rig0.smooth : 6; syncMake();
   W.lock = new Set(); if (keep && keep.lock) keep.lock.forEach(n => { const i = W.bname.indexOf(n); if (i >= 0) W.lock.add(i); });
   W.bones.forEach((b, i) => { if (!b.userData.wsOk) W.lock.add(i); });   // a bone the rig file could not find again by name stays as it is
@@ -724,7 +740,7 @@ function strokeEnd() { const S = W.stroke; W.stroke = null; if (!S || !S.nodes.s
 /* history: each step = [[node, before, after], ...] */
 function pushHist(rec, label, jg) { W.hist.length = W.at; W.hist.push(jg ? {rec, label, jg} : {rec, label}); W.at = W.hist.length; if (W.hist.length > 200) { W.hist.shift(); W.at--; W.savedAt--; } W.fut = []; drawHud(); drawFile(); }
 function replay(step, which) { const touched = new Map(); step.rec.forEach(r => putW(r[0], r[which], touched)); touched.forEach((l, mi) => recolourMesh(W.meshes[mi], l)); skinSome(touched);
-  if (step.jg) { W.jig = JSON.parse(JSON.stringify(step.jg[which - 1])); fillJig(); W.jigDirty = true; } fillInf(); drawHud(); drawFile(); }
+  if (step.jg) { W.jig = JSON.parse(JSON.stringify(step.jg[which - 1])); W.jigV = (W.jigV || 0) + 1; fillJig(); W.jigDirty = true; } fillInf(); drawHud(); drawFile(); }
 function undo() { if (!W.at) return; const s = W.hist[--W.at]; replay(s, 1); status('Undid: ' + s.label + '.'); }
 function redo() { if (W.at >= W.hist.length) return; const s = W.hist[W.at++]; replay(s, 2); status('Redid: ' + s.label + '.'); }
 $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
@@ -814,7 +830,7 @@ $('luciaBtn').onclick = async () => { if (!W.lsrc) { const ref = RF_TEMPLATES.lu
    crease / floor (RIG_SPEC section 15). The physics (amount, stiffness, weight, collision) stays Rig Studio's. The
    Jiggle view runs rigfit.js rfJigParts on the weights as painted now: coverage, one point one part and the still
    buffer exactly as rfJiggleBake does at load (before Amount's fall-off) */
-const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'grav_turn', 'grav_lim']);
+const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'grav_turn', 'grav_lim', 'tear', 'shape']);
 const jigKey = g => { if (g < 0) return null; const a = W.bname[g], b = W.bones[g] && W.bones[g].name; return W.jig[a] ? a : W.jig[b] ? b : null; };
 const jigOn = n => !!(n && W.jig[n] && rfJigNum(W.jig[n].amt, RF_JIG_DEF.amt) > 0);
 function jigBoneOf(n) { let i = W.bname.indexOf(n); if (i < 0) i = W.bones.findIndex(b => b.name === n); return i; }
@@ -826,14 +842,16 @@ function fillJig() { const el = $('jgList'); if (!el) return; el.innerHTML = '';
     const sp = d.spread != null && d.spread >= 0; $('jSpOn').checked = sp; $('jSpread').disabled = !sp; $('jSpread').value = sp ? d.spread : 3; $('jSpreadV').textContent = sp ? (+d.spread).toFixed(1) + ' cm' + (+d.spread === 0 ? ' (hard cut)' : '') : 'off';
     $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; $('jFade').value = d.fade_up || 0; $('jFadeV').textContent = d.fade_up > 0 ? (+d.fade_up).toFixed(1) + ' cm' : 'off';
     const sg = rfJigSag(d, {}); $('jSag').value = sg.sag; $('jSagV').textContent = sg.sag > 0 ? sg.sag + ' (' + (sg.sag / 100 * RF_SAG_MAX_CM).toFixed(1) + ' cm on red)' : 'off'; $('jSagMode').value = sg.sag_mode; $('jSagLift').value = sg.sag_lift; $('jSagLiftV').textContent = sg.sag_lift > 0 ? sg.sag_lift + ' %' : 'off'; $('jGrav').value = sg.grav_turn; $('jGravV').textContent = sg.grav_turn > 0 ? sg.grav_turn + ' %' : 'off'; $('jGravLim').value = sg.grav_lim; $('jGravLimV').textContent = sg.grav_lim + '°'; $('jSagPush').value = sg.sag_push; $('jSagPushV').textContent = sg.sag_push > 0 ? sg.sag_push + ' %' : 'off';
-    sg.sag_b.forEach((v, i) => { const el = $('jSagB' + i); if (el && document.activeElement !== el) el.value = v; }); }
+    sg.sag_b.forEach((v, i) => { const el = $('jSagB' + i); if (el && document.activeElement !== el) el.value = v; });
+    $('jTear').value = sg.tear; $('jTearV').textContent = sg.tear > 0 ? sg.tear + '' : 'off'; }
+  hsFill(on ? n : null);
   $('jgNote').textContent = !names.length ? 'No joint of this body jiggles (Rig Studio 3D: pick a joint, tick Jiggle). Its coverage is set here once it does.' :
     on ? 'Coverage of ' + n + ($('mirror').checked && jigTwin(n) ? ' (Mirror X: ' + jigTwin(n) + ' too, left / right swapped)' : '') + '. The Jiggle view (J) shows the skin its jiggle bone takes.' : 'Pick a jiggling bone above to set which skin its jiggle takes.'; }
 function jigTwin(n) { const g = jigBoneOf(n), t = g >= 0 ? W.twin[g] : -1, k = t >= 0 && t !== g ? jigKey(t) : null; return jigOn(k) ? k : null; }
 /* change the picked jiggle joint's coverage (and its twin's with Mirror X: left / right swap); one undo step per change */
 function jigEdit(f) { const n = jigKey(W.act); if (!jigOn(n)) return; if (!W.jigPre) W.jigPre = JSON.parse(JSON.stringify(W.jig));
   const t = $('mirror').checked ? jigTwin(n) : null; f(n, k => k); if (t) f(t, k => k === 'cov_left' ? 'cov_right' : k === 'cov_right' ? 'cov_left' : k);
-  fillJig(); W.jigDirty = true; drawFile(); }
+  W.jigV = (W.jigV || 0) + 1; fillJig(); W.jigDirty = true; drawFile(); }
 function jigCommit(label) { const pre = W.jigPre; W.jigPre = null; if (!pre || JSON.stringify(pre) === JSON.stringify(W.jig)) return; pushHist([], label, [pre, JSON.parse(JSON.stringify(W.jig))]); status(label + '. Undo (Ctrl+Z) takes it back; Save keeps it.'); }
 RF_JIG_COV.forEach(k => { const el = $('jCov_' + k), key = 'cov_' + k;
   el.oninput = () => { const v = +el.value; jigEdit((m, ck) => { if (v) W.jig[m][ck(key)] = v; else delete W.jig[m][ck(key)]; }); };
@@ -894,7 +912,7 @@ $('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.
   painting = true; cvs.setPointerCapture(ev.pointerId); strokeStart(); dab(h); lastP = h.p.clone(); }, true);
 let moveEv = null;   // one hit test per frame (a big body has ~240k triangles)
 cvs.addEventListener('pointermove', ev => { moveEv = {clientX: ev.clientX, clientY: ev.clientY}; });
-function moveTick() { const ev = moveEv; moveEv = null; if (!ev || !W.meshes.length) return; if (PH.on) { if (W.hover) { W.hover = null; syncBrush(); } return; } const h = hitAt(ev); W.hover = h; syncBrush(); drawHud();
+function moveTick() { const ev = moveEv; moveEv = null; if (!ev || !W.meshes.length) return; if (PH.on) { if (W.hover) { W.hover = null; if (!HSC.on) syncBrush(); } return; } const h = hitAt(ev); W.hover = h; syncBrush(); drawHud();
   if (painting && h) { const step = Math.max(.0015, W.rad / 100 * .2); if (!lastP || h.p.distanceTo(lastP) >= step || W.op === 'smooth') { dab(h); lastP = h.p.clone(); } } }
 const endPaint = () => { if (!painting) return; moveTick(); painting = false; strokeEnd(); };
 cvs.addEventListener('pointerup', endPaint); cvs.addEventListener('pointercancel', endPaint); cvs.addEventListener('pointerleave', () => { W.hover = null; syncBrush(); drawHud(); });
@@ -967,7 +985,8 @@ async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.ri
   if (out.jiggle) for (const n in out.jiggle) { const o = out.jiggle[n], g = W.jig[n]; if (!o || !g) continue; JIG_WKEYS.forEach(k => delete o[k]);   // coverage = this studio's, physics = Rig Studio's
     RF_JIG_COV.forEach(k => { const v = Math.round((+g['cov_' + k] || 0) * 10) / 10; if (v) o['cov_' + k] = v; }); if (g.cov_corner > 0) o.cov_corner = 1;
     if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; if (g.fade_up > 0) o.fade_up = Math.round(g.fade_up * 10) / 10;
-    const sg = rfJigSag(g, {}); if (sg.sag_push > 0) o.sag_push = sg.sag_push; if (sg.grav_turn > 0) { o.grav_turn = sg.grav_turn; if (sg.grav_lim !== 40) o.grav_lim = sg.grav_lim; } if (sg.sag > 0) { o.sag = sg.sag; if (sg.sag_b.some(v => v !== 100)) o.sag_b = sg.sag_b.slice(); if (sg.sag_mode === 'tilt') o.sag_mode = 'tilt'; if (sg.sag_lift > 0) o.sag_lift = sg.sag_lift; } }
+    const sg = rfJigSag(g, {}); if (sg.sag_push > 0) o.sag_push = sg.sag_push; if (sg.grav_turn > 0) { o.grav_turn = sg.grav_turn; if (sg.grav_lim !== 40) o.grav_lim = sg.grav_lim; } if (sg.sag > 0) { o.sag = sg.sag; if (sg.sag_b.some(v => v !== 100)) o.sag_b = sg.sag_b.slice(); if (sg.sag_mode === 'tilt') o.sag_mode = 'tilt'; if (sg.sag_lift > 0) o.sag_lift = sg.sag_lift; }
+    if (sg.tear > 0) o.tear = sg.tear; const sh = hsClean(g.shape); if (sh) o.shape = sh; }
   return out; }
 async function save() { if (!W.path || !W.meshes.length) return; const lockedBad = W.bones.filter((b, g) => !b.userData.wsOk && counts[g]).length;
   const data = await rigToSave(), txt = JSON.stringify(data) + '\n', p = rigPath(W.path);
@@ -1002,6 +1021,7 @@ window.addEventListener('keydown', e => { const typing = /input|select|textarea/
   else if (k === 'b') { $('bands').checked = !$('bands').checked; $('bands').onchange(); }
   else if (k === 'v') { W.mode = (W.mode + 1) % 4; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
   else if (k === 'p') setPhys(!PH.on);
+  else if (k === 'g') $('hsSculpt').click();
   else if (k === 'o') setCamLock(!CL.on);
   else if (k === 'k' && PH.on) $('physShake').onclick();
   else if (k === 'j') { W.mode = W.mode === 3 ? 0 : 3; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
@@ -1019,7 +1039,7 @@ window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault()
    sag + Rig Studio's physics), posed like the painted body every frame, jiggle + sag ticking, Shake = a jolt */
 const physGroup = new THREE.Group(); scene.add(physGroup);
 const PH = {on: false, st: null, root: null, key: '', kick: null, n: 0, build: 0, at: 0};
-const physKey = () => W.wver + '|' + JSON.stringify(W.jig);
+const physKey = () => W.wver + '|' + (W.jigV || 0);   // jigV: bumped by every jiggle edit (not by a live sculpt stroke: it edits the shown shape in place)
 async function physBuild() { const tk = ++PH.build; PH.key = physKey(); PH.at = performance.now();
   try { const rig = await rigToSave(), gl = await c3dParse(W.buf.slice(0)); rfApply(gl.scene, rig); rfJiggleScene(gl.scene, rig);
     if (tk !== PH.build || !PH.on) return; gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
@@ -1044,11 +1064,135 @@ function physLean() { const la = +$('physLean').value * Math.PI / 180, ti = +$('
 function physTick(dt) { if (!PH.on || !PH.root) return;
   if (physKey() !== PH.key && performance.now() - PH.at > 400) { physBuild(); }
   W.root.traverse(o => { if (!o.isBone) return; const b = PH.bones[o.name]; if (b) { b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale); } });
-  physLean();
-  rfJiggleTick(PH.st, dt, true, 0, PH.kick); PH.kick = null; }
+  physLean(); if (HSC.stroke) return;   // a sculpt stroke works on the body as it stands: no physics under the brush
+  rfJiggleTick(PH.st, dt, true, 0, PH.kick); PH.kick = null; hsNote(); }
 $('physBtn').onclick = () => setPhys(!PH.on);
 $('physShake').onclick = () => { PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); };
 ['physLean', 'physTilt'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = el.value + '°'; }; el.ondblclick = () => { el.value = 0; el.oninput(); }; el.oninput(); });
+/* ---- Hang shapes (Daniel 2026-12-23: "build all the features within the studios you need to achieve the outcome":
+   pose views + sculpting + sliders). The game's tear drop = one shape per way down (rigfit.js RF_HANG_MORPHS), blended
+   by where down points in her body. Here: jump Live physics to a pose, tune the joint's hang settings (shape.p, every
+   slider rebuilds the shapes) and sculpt the shape the pose shows with a brush. A sculpt is stored as bind-space moves
+   per mesh point on the shape (rig.jiggle.<joint>.shape.s[shape][mesh] = [point, dx, dy, dz, ...]), added after the
+   simulation, so it rides every later setting change. The brush works on the body as the game draws it (shapes +
+   bones), the move is divided by how much the shape shows in that pose, so what you drag is what you get there ---- */
+const HS_POSES = [['Standing', 0, 0], ['Lean 45', 45, 0], ['Lean 90', 90, 0], ['On her back', -90, 0], ['Right side', 0, 90], ['Left side', 0, -90], ['Upside down', 180, 0]];
+const HS_NAMES = {PB_hang: 'leaning over', PB_hang_down: 'standing', PB_hang45: 'leaning 45', PB_hang_up: 'upside down', PB_hang_px: 'on her left side', PB_hang_nx: 'on her right side', PB_hang_back: 'lying on her back'};
+const HSC = {on: false, op: 'move', stroke: null, reg: null, regFor: null, hover: null};
+/* a shape object as saved: settings that differ from the defaults, sculpts with their zero moves dropped */
+function hsClean(sh) { if (!sh || typeof sh !== 'object') return null; const o = {};
+  if (sh.p) { const p = {}; for (const k in RF_HS_UI) { const v = +sh.p[k]; if (isFinite(v) && Math.abs(v - RF_HS[k]) > 1e-6) p[k] = Math.round(v * 1e4) / 1e4; } if (Object.keys(p).length) o.p = p; }
+  if (sh.s) { const S = {}; for (const mn in sh.s) { const per = {}; for (const mk in sh.s[mn]) { const L = sh.s[mn][mk], out = []; for (let q = 0; q + 3 < L.length; q += 4) if (Math.abs(L[q + 1]) + Math.abs(L[q + 2]) + Math.abs(L[q + 3]) > 2e-5) out.push(L[q], Math.round(L[q + 1] * 1e5) / 1e5, Math.round(L[q + 2] * 1e5) / 1e5, Math.round(L[q + 3] * 1e5) / 1e5);
+        if (out.length) per[mk] = out; } if (Object.keys(per).length) S[mn] = per; } if (Object.keys(S).length) o.s = S; }
+  return Object.keys(o).length ? o : null; }
+function hsFill(n) { const d = n ? W.jig[n] : null, on = !!(d && rfJigSag(d, {}).tear > 0); $('hsBox').hidden = !on; if (!on) { if (HSC.on) hsSet(false); return; }
+  const P = d.shape && d.shape.p || {}, box = $('hsSliders');
+  if (!box.children.length) for (const k in RF_HS_UI) { const [lab, lo, hi, st, tip] = RF_HS_UI[k], r = document.createElement('div'); r.className = 'row'; r.title = lab + ': ' + tip + ' (double-click = default ' + RF_HS[k] + ')';
+    r.innerHTML = '<span class="lab">' + lab + '</span><input id="hs_' + k + '" type="range" min="' + lo + '" max="' + hi + '" step="' + st + '"><span id="hs_' + k + 'V" class="note" style="padding:2px 6px"></span>'; box.appendChild(r);
+    const el = r.querySelector('input'), set = v => jigEdit(m => { const sh = W.jig[m].shape || (W.jig[m].shape = {}), p = sh.p || (sh.p = {}); if (Math.abs(v - RF_HS[k]) < 1e-9) delete p[k]; else p[k] = v; });
+    el.oninput = () => set(+el.value); el.onchange = () => jigCommit(lab + ' ' + el.value); el.ondblclick = () => { set(RF_HS[k]); jigCommit(lab + ' to default'); }; }
+  for (const k in RF_HS_UI) { const v = isFinite(+P[k]) ? +P[k] : RF_HS[k], el = $('hs_' + k); if (document.activeElement !== el) el.value = v; $('hs_' + k + 'V').textContent = (+v).toFixed(RF_HS_UI[k][3] < .01 ? 3 : 2) + (Math.abs(v - RF_HS[k]) > 1e-9 ? ' *' : ''); }
+  if (!$('hsPoses').children.length) HS_POSES.forEach(([lab, la, ti]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.title = 'Live physics, Lean ' + la + '°, Tilt ' + ti + '°';
+    b.onclick = () => { if (!PH.on) setPhys(true); $('physLean').value = la; $('physTilt').value = ti; $('physLean').oninput(); $('physTilt').oninput(); }; $('hsPoses').appendChild(b); });
+  hsNote(); }
+/* the shape the pose shown is mostly made of (and how much of it shows) */
+function hsTarget() { const H = PH.st && PH.st.hang; if (!H) return null; let m = 0; H.a.forEach((v, k) => { if (v > H.a[m]) m = k; }); return {mk: m, n: RF_HANG_MORPHS[m].n, a: H.a[m]}; }
+let hsNoteAt = 0;
+function hsNote() { if ($('hsBox').hidden || performance.now() - hsNoteAt < 250) return; hsNoteAt = performance.now(); const t = hsTarget(), el = $('hsNote');
+  const n = jigKey(W.act), sh = n && W.jig[n] && W.jig[n].shape, cnt = sh && sh.s ? Object.keys(sh.s).filter(k => Object.values(sh.s[k]).some(L => L.length)).map(k => HS_NAMES[k] || k) : [];
+  el.textContent = !PH.on ? 'Pick a pose (or Live physics, P) to see and sculpt the shapes.' : !t ? 'No hang shape on this body yet (Tear drop above 0, then wait for the rebuild).'
+    : 'Shown: the ' + (HS_NAMES[t.n] || t.n) + ' shape (' + Math.round(t.a * 100) + ' %)' + (HSC.on ? '. Sculpting edits it' + (t.a < .25 ? ': it barely shows in this pose, so a little drag moves it a lot' : '') : '') + '.' + (cnt.length ? ' Sculpted: ' + cnt.join(', ') + '.' : ''); }
+function hsSet(on) { HSC.on = on && PH.on; $('hsSculpt').setAttribute('aria-pressed', HSC.on); if (on && !PH.on) { setPhys(true); HSC.on = true; $('hsSculpt').setAttribute('aria-pressed', true); }
+  if (!HSC.on) { HSC.hover = null; brush.visible = false; } status(HSC.on ? 'Sculpt (G): drag on a breast. ' + {move: 'Move pulls the skin with the mouse', inflate: 'Inflate pushes it out', deflate: 'Deflate pulls it in', smooth: 'Smooth evens it'}[HSC.op] + '; the shape of the pose shown changes. Off the body = orbit.' : 'Sculpt off.'); hsNoteAt = 0; hsNote(); }
+$('hsSculpt').onclick = () => hsSet(!HSC.on);
+document.querySelectorAll('#hsOpSeg button').forEach(b => b.onclick = () => { HSC.op = b.dataset.op; document.querySelectorAll('#hsOpSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (HSC.on) hsSet(true); });
+['hsRad', 'hsStr'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = k === 'hsRad' ? el.value + ' cm' : (+el.value).toFixed(2); }; el.oninput(); });
+$('jTear').oninput = () => { const v = +$('jTear').value; jigEdit(m => { if (v > 0) W.jig[m].tear = v; else delete W.jig[m].tear; }); };
+$('jTear').onchange = () => jigCommit('Tear drop ' + $('jTear').value);
+const hsShapes = () => Object.keys(W.jig).filter(m => W.jig[m] && rfJigSag(W.jig[m], {}).tear > 0);
+$('hsClear').onclick = () => { const t = hsTarget(); if (!t) return; jigEdit(() => {}); hsShapes().forEach(m => { const sh = W.jig[m].shape; if (sh && sh.s) delete sh.s[t.n]; }); W.jigV++; jigCommit('Cleared the ' + (HS_NAMES[t.n] || t.n) + ' sculpt'); fillJig(); };
+$('hsClearAll').onclick = () => { jigEdit(() => {}); hsShapes().forEach(m => { const sh = W.jig[m].shape; if (sh) delete sh.s; }); W.jigV++; jigCommit('Cleared all hang sculpting'); fillJig(); };
+$('hsDef').onclick = () => { jigEdit(m => { const sh = W.jig[m].shape; if (sh) delete sh.p; }); jigCommit('Hang settings to default'); };
+/* the region a brush can touch: body points any hang shape moves, per mesh of the live body; posed positions each frame
+   it is needed. T(i) = the full skinning of point i (as the GPU does it): world = T(i) (rest + shapes) */
+function hsRegion() { if (HSC.regFor === PH.root && HSC.reg) return HSC.reg; const R = []; HSC.regFor = PH.root; HSC.reg = R; if (!PH.root) return R;
+  PH.root.traverse(m => { if (!m.isSkinnedMesh || !m.visible || RF_NOT_SKIN.test(m.name || '') || !m.morphTargetDictionary || m.morphTargetDictionary.PB_hang == null) return;
+    const g = m.geometry, MA = g.morphAttributes.position, ids = RF_HANG_MORPHS.map(h => m.morphTargetDictionary[h.n]), n = g.attributes.position.count, on = new Uint8Array(n);
+    ids.forEach(k => { if (k == null) return; const a = MA[k].array; for (let i = 0; i < n; i++) if (a[i * 3] || a[i * 3 + 1] || a[i * 3 + 2]) on[i] = 1; });
+    const vs = []; for (let i = 0; i < n; i++) if (on[i]) vs.push(i); if (!vs.length) return; const ix = g.index, tri = [], nb = new Map();
+    for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); if (!(on[a] || on[b] || on[c])) continue; tri.push(a, b, c);
+      [[a, b], [b, c], [c, a]].forEach(([p, q]) => { (nb.get(p) || nb.set(p, new Set()).get(p)).add(q); (nb.get(q) || nb.set(q, new Set()).get(q)).add(p); }); }
+    const bp = new Float32Array(n * 3), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m.bindMatrix); v.toArray(bp, i * 3); }
+    R.push({m, g, ids, vs, tri, nb, bp, wp: new Float32Array(n * 3), T: new Map()}); });
+  // each tear-drop joint's bind spot (which breast a point belongs to) and the middle between them (the mirror plane)
+  const sk = R.length ? R[0].m.skeleton : null; R.side = hsShapes().map(n => { const b = sk && sk.bones.findIndex(x => x.name === n || x.name === 'Swing_Jiggle_' + n.replace(/\W+/g, '_')); return [n, b >= 0 ? new THREE.Matrix4().copy(sk.boneInverses[b]).invert().elements[12] : 0]; });
+  R.mid = R.side.length > 1 ? R.side.reduce((a, q) => a + q[1], 0) / R.side.length : (W.mx || 0);
+  // mirror twins (bind space, about the body's middle): nearest point within 1 cm of the reflection, over all region meshes
+  const G = new Map(), cs = .01, key = (x, y, z) => Math.floor(x / cs) + ',' + Math.floor(y / cs) + ',' + Math.floor(z / cs);
+  R.forEach((E, e) => E.vs.forEach(i => { const k = key(E.bp[i * 3], E.bp[i * 3 + 1], E.bp[i * 3 + 2]); (G.get(k) || G.set(k, []).get(k)).push([e, i]); }));
+  R.twin = (e, i) => { const E = R[e], x = 2 * R.mid - E.bp[i * 3], y = E.bp[i * 3 + 1], z = E.bp[i * 3 + 2], fx = Math.floor(x / cs), fy = Math.floor(y / cs), fz = Math.floor(z / cs); let best = null, bd = 1e-4;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const l = G.get((fx + a) + ',' + (fy + b) + ',' + (fz + c)); if (l) for (const [e2, i2] of l) { const F = R[e2], q = (F.bp[i2 * 3] - x) ** 2 + (F.bp[i2 * 3 + 1] - y) ** 2 + (F.bp[i2 * 3 + 2] - z) ** 2; if (q < bd) { bd = q; best = [e2, i2]; } } }
+    return best; };
+  return R; }
+const _hm = new THREE.Matrix4(), _hs = new THREE.Matrix4(), _hv = new THREE.Vector3(), _hw = new THREE.Vector3();
+function hsT(E, i) { const m = E.m, sk = m.skeleton, I = m.geometry.attributes.skinIndex, Wt = m.geometry.attributes.skinWeight; _hs.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  for (let k = 0; k < 4; k++) { const w = rfComp(Wt, i, k); if (!w) continue; const b = rfComp(I, i, k); _hm.multiplyMatrices(sk.bones[b].matrixWorld, sk.boneInverses[b]); for (let q = 0; q < 16; q++) _hs.elements[q] += w * _hm.elements[q]; }
+  return new THREE.Matrix4().multiplyMatrices(m.matrixWorld, m.bindMatrixInverse).multiply(_hs).multiply(m.bindMatrix); }
+function hsPose(R) { R.forEach(E => { const g = E.g, P = g.attributes.position, MA = g.morphAttributes.position, inf = E.m.morphTargetInfluences || [];
+  E.T.clear(); E.vs.forEach(i => { _hv.fromBufferAttribute(P, i); for (let k = 0; k < MA.length; k++) if (inf[k]) _hv.addScaledVector(_hw.fromBufferAttribute(MA[k], i), inf[k]);
+    const T = hsT(E, i); E.T.set(i, T); _hv.applyMatrix4(T).toArray(E.wp, i * 3); }); }); }
+function hsHit(ev) { const R = hsRegion(); if (!R.length) return null; hsPose(R); const r = cvs.getBoundingClientRect(); mouse.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), hit = new THREE.Vector3(); let best = null;
+  R.forEach((E, e) => { const p = E.wp; for (let t = 0; t < E.tri.length; t += 3) { a.fromArray(p, E.tri[t] * 3); b.fromArray(p, E.tri[t + 1] * 3); c.fromArray(p, E.tri[t + 2] * 3); if (!ray.ray.intersectTriangle(a, b, c, false, hit)) continue;
+    const d = hit.distanceTo(ray.ray.origin); if (!best || d < best.d) best = {d, e, p: hit.clone(), n: new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize()}; } });
+  if (best && best.n.dot(ray.ray.direction) > 0) best.n.negate(); return best; }
+/* one dab: Δ (bind space, of the shape shown) for each point under the brush */
+function hsDab(h, S) { const R = S.R, rad = +$('hsRad').value / 100, str = +$('hsStr').value, fall = t => t >= 1 ? 0 : (1 - t * t) * (1 - t * t);
+  const fp = []; R.forEach((E, e) => E.vs.forEach(i => { const d = Math.hypot(E.wp[i * 3] - S.c.x, E.wp[i * 3 + 1] - S.c.y, E.wp[i * 3 + 2] - S.c.z); if (d < rad) fp.push([e, i, fall(d / rad)]); }));
+  const toBind = (E, i, dw) => { const T = E.T.get(i), L = new THREE.Matrix3().setFromMatrix4(T).invert(), B = new THREE.Matrix3().setFromMatrix4(E.m.bindMatrix); return dw.clone().applyMatrix3(L).applyMatrix3(B).divideScalar(S.a); };
+  const key = (e, i) => e * 1e7 + i, get = k => S.d.get(k) || S.d.set(k, new THREE.Vector3()).get(k);
+  if (HSC.op === 'move') { if (!S.fp) S.fp = fp; const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(new THREE.Vector3()), S.c0), q = new THREE.Vector3(); if (!ray.ray.intersectPlane(pl, q)) return; const D = q.sub(S.c0);
+    S.fp.forEach(([e, i, f]) => { S.d.set(key(e, i), toBind(R[e], i, D.clone().multiplyScalar(f))); }); }
+  else if (HSC.op === 'smooth') { fp.forEach(([e, i, f]) => { const E = R[e], ns = E.nb.get(i); if (!ns || !ns.size) return; const me = hsBindNow(S, e, i), avg = new THREE.Vector3(); ns.forEach(j => avg.add(hsBindNow(S, e, j))); avg.divideScalar(ns.size); get(key(e, i)).addScaledVector(avg.sub(me), str * f * .5); }); }
+  else { const sg = HSC.op === 'inflate' ? 1 : -1; fp.forEach(([e, i, f]) => { const E = R[e], T = E.T.get(i), nl = new THREE.Vector3().fromBufferAttribute(E.g.attributes.normal, i).applyMatrix3(new THREE.Matrix3().getNormalMatrix(T)).normalize();
+      get(key(e, i)).add(toBind(E, i, nl.multiplyScalar(sg * str * f * rad * .08))); }); }
+  hsWrite(S); }
+/* the shape's bind-space move at a point now (stroke start + this stroke's Δ) */
+function hsBindNow(S, e, i) { const E = S.R[e], A = E.g.morphAttributes.position[E.ids[S.mk]], v = S.start.get(e * 1e7 + i); const b = v ? v.clone() : new THREE.Vector3().fromBufferAttribute(A, i).applyMatrix3(new THREE.Matrix3().setFromMatrix4(E.m.bindMatrix)); const d = S.d.get(e * 1e7 + i); return d ? b.add(d) : b; }
+/* write start + Δ (+ Mirror X: the twin gets the reflected Δ) into the shape the GPU draws */
+function hsWrite(S) { const R = S.R, mir = $('mirror').checked, all = new Map(S.d);
+  if (mir) S.d.forEach((d, k) => { const e = Math.floor(k / 1e7), i = k % 1e7, t = R.twin(e, i); if (!t) return; const tk = t[0] * 1e7 + t[1]; if (S.d.has(tk) && tk !== k) { const o = S.d.get(tk); all.set(tk, new THREE.Vector3(-d.x, d.y, d.z).add(o).multiplyScalar(.5)); all.set(k, new THREE.Vector3(-o.x, o.y, o.z).add(d).multiplyScalar(.5)); } else if (tk !== k) all.set(tk, new THREE.Vector3(-d.x, d.y, d.z)); });
+  S.all = all; const touched = new Set();
+  all.forEach((d, k) => { const e = Math.floor(k / 1e7), i = k % 1e7, E = R[e], A = E.g.morphAttributes.position[E.ids[S.mk]], Bi = new THREE.Matrix3().setFromMatrix4(E.m.bindMatrix).invert();   // not bindMatrixInverse: three keeps that one = the live mesh's inverse world (it turns with Lean)
+    if (!S.start.has(k)) S.start.set(k, new THREE.Vector3().fromBufferAttribute(A, i).applyMatrix3(new THREE.Matrix3().setFromMatrix4(E.m.bindMatrix)));
+    const v = S.start.get(k).clone().add(d).applyMatrix3(Bi); A.setXYZ(i, v.x, v.y, v.z); touched.add(A); });
+  touched.forEach(A => { A.needsUpdate = true; }); }
+/* morph normals of the sculpted shape again (else the shading keeps the old shape) */
+function hsNormals(E, k) { const g = E.g, pa = g.attributes.position, d = g.morphAttributes.position[k].array, NA = g.morphAttributes.normal && g.morphAttributes.normal[k]; if (!NA) return;
+  const a = new THREE.BufferGeometry(), b = new THREE.BufferGeometry(), pb = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) { pb[i * 3] = pa.getX(i) + d[i * 3]; pb[i * 3 + 1] = pa.getY(i) + d[i * 3 + 1]; pb[i * 3 + 2] = pa.getZ(i) + d[i * 3 + 2]; }
+  a.setAttribute('position', pa.clone()); b.setAttribute('position', new THREE.Float32BufferAttribute(pb, 3)); a.setIndex(g.index); b.setIndex(g.index); a.computeVertexNormals(); b.computeVertexNormals();
+  const na = a.attributes.normal.array, nb = b.attributes.normal.array, mn = NA.array; for (let i = 0; i < mn.length; i++) mn[i] = Math.abs(d[i - i % 3]) + Math.abs(d[i - i % 3 + 1]) + Math.abs(d[i - i % 3 + 2]) > 0 ? nb[i] - na[i] : 0; NA.needsUpdate = true; }
+/* stroke end: Δ into the joints' saved sculpt (each point to the breast on its side), one undo step */
+function hsEnd() { const S = HSC.stroke; HSC.stroke = null; ctl.enabled = true; if (!S || !S.all || !S.all.size) return; const R = S.R, n = RF_HANG_MORPHS[S.mk].n, J = hsShapes(); if (!J.length) return;
+  const side = R.side && R.side.length ? R.side : J.map(m => [m, 0]);   // which breast: the one on the point's side of the middle
+  const pre = JSON.parse(JSON.stringify(W.jig)), acc = {};
+  S.all.forEach((d, k) => { const e = Math.floor(k / 1e7), i = k % 1e7, E = R[e], x = E.bp[i * 3]; let own = side[0][0]; if (side.length > 1) own = side.reduce((b, s) => Math.sign(s[1] - R.mid) === Math.sign(x - R.mid) ? s : b, side[0])[0];
+    const per = acc[own] || (acc[own] = {}), mk = E.m.name, L = per[mk] || (per[mk] = new Map()); L.set(i, d); });
+  for (const own in acc) { const sh = W.jig[own].shape || (W.jig[own].shape = {}), S2 = sh.s || (sh.s = {}), per = S2[n] || (S2[n] = {});
+    for (const mk in acc[own]) { const L = per[mk] || [], M = new Map(); for (let q = 0; q + 3 < L.length; q += 4) M.set(L[q], [L[q + 1], L[q + 2], L[q + 3]]);
+      acc[own][mk].forEach((d, i) => { const o = M.get(i) || [0, 0, 0]; M.set(i, [o[0] + d.x, o[1] + d.y, o[2] + d.z]); });
+      const out = []; [...M.keys()].sort((a, b) => a - b).forEach(i => { const v = M.get(i); out.push(i, v[0], v[1], v[2]); }); per[mk] = out; } }
+  R.forEach(E => hsNormals(E, E.ids[S.mk]));
+  pushHist([], 'Sculpt (' + (HS_NAMES[n] || n) + ', ' + HSC.op + ')', [pre, JSON.parse(JSON.stringify(W.jig))]); drawFile(); hsNoteAt = 0; hsNote();
+  status('Sculpted the ' + (HS_NAMES[n] || n) + ' shape. Undo (Ctrl+Z) takes it back; Save keeps it.'); }
+$('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.altKey || !HSC.on || !PH.on || !PH.root) return; const t = hsTarget(); if (!t) return; const h = hsHit(ev); if (!h) return;   // off the breasts: the camera orbits
+  ev.stopPropagation(); ev.preventDefault(); ctl.enabled = false; cvs.setPointerCapture(ev.pointerId);
+  HSC.stroke = {R: hsRegion(), mk: t.mk, a: Math.max(.15, t.a), c: h.p, c0: h.p.clone(), d: new Map(), start: new Map(), fp: null, all: null}; hsDab(h, HSC.stroke); }, true);
+cvs.addEventListener('pointermove', ev => { if (!HSC.on || !PH.on) return; const S = HSC.stroke;
+  if (S) { const r = cvs.getBoundingClientRect(); mouse.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
+    if (HSC.op === 'move') hsDab(null, S); else { const h = hsHit(ev); if (h) { S.c = h.p; hsDab(h, S); } } }
+  else { const h = hsHit(ev); HSC.hover = h; brush.visible = !!h; if (h) { brush.position.copy(h.p).addScaledVector(h.n, .0008); brush.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.n); brush.scale.setScalar(+$('hsRad').value / 100); } } });
+['pointerup', 'pointercancel'].forEach(k => cvs.addEventListener(k, () => { if (HSC.stroke) hsEnd(); }));
 /* Lock camera (Daniel 2026-12-23: "lock the camera where it faces the character; whichever way she moves, the camera
    moves with her, same frame and same angle"). The camera rides in HER frame: the live middle of her body (where she
    is), turned by Lean / Tilt (Live physics) and by the way her hips face (turns in a clip, eased a little so the hip
