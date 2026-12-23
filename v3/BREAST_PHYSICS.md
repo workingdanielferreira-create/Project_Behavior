@@ -274,10 +274,14 @@ not a measurement of breast skin.*
   geometry** by a fixed-point iteration: simulate gravity on a guess, compare with the real shape, move the guess by
   the difference, repeat until within 1 mm (arXiv 1811.10221, "stress-free geometry"; that paper also notes the
   fixed-point approach is the best trade-off of cost and accuracy).
-- *For us: the body as modelled (standing, T- or A-pose) is the loaded shape. The asset must solve its own unloaded
-  rest shape once at setup, so that standing upright reproduces the model exactly, and only a CHANGE of posture or
-  motion changes it. This is also the guarantee for Daniel's top rule (never break how the rig moves the model as
-  set up): with no motion and the setup pose, the sim adds nothing.*
+- *For us: the body as modelled (standing, T- or A-pose) is the loaded shape.*
+- **What the build does instead (2026-12-23):** the fixed-point solve was tried first and failed on our soft
+  tissue: with a filling of about 0.25 kPa the guess diverged (errors up to 2.3 m) instead of settling. The cage now
+  uses **gravity compensation**: the modelled shape IS the rest shape, and the standing pull the chest frame carries
+  (straight down in the body's own bind frame) is subtracted from gravity every step. Standing upright the sim
+  therefore adds nothing (the model exactly as made, which is Daniel's top rule), and only a CHANGE of where down
+  points, or motion, moves it. *This is an approximation: the skin's rest lengths are the loaded (stretched) ones, so
+  a part that is unloaded (the lower pole when lying back) does not shorten the way real stretched skin would.*
 
 ---
 
@@ -349,12 +353,66 @@ every slider names a real structure, so "wrong at this angle" points to which on
 
 ## 9. Open points (not decided by research)
 
-- *Whether the asset drives the body's own breast mesh through the cage (no seam, the body's own texture) or
-  replaces it with an asset mesh (better topology, but a seam to blend into each body). Recommended: drive the
-  body's own mesh; add render subdivision where its mesh is too coarse (`rfJigSurface` already does this).*
-- *Per-quadrant skin thickness and a breast Langer-line map: not found; start isotropic.*
-- *Collision with arms and the other breast: the existing jiggle collision (RIG_SPEC 15) is per bone; the cage would
-  need its own surface contact.*
+- Decided by Daniel 2026-12-23 (card): the cage drives the **body's own** breast mesh (no seam, its own texture).
+  He also asked for a standalone **base set** for bodies without breasts of their own: built, see 10.3.
+- *Per-quadrant skin thickness and a breast Langer-line map: not found; isotropic for now.*
+- *Collision with arms and the other breast: the existing jiggle collision (RIG_SPEC 15) is per bone; the cage has
+  only the chest-wall plane. Not built.*
+
+---
+
+## 10. What was built (2026-12-23) and how it measures
+
+### 10.1 The simulation (`v3/js/rigfit.js`, section "physics-based flesh")
+
+- Turned on per jiggle joint: `rig.jiggle.<joint>.flesh = {on: 1, ...}` (Weight Studio 3D: tick **Physical flesh**
+  on the pectoral joint). While on, that joint's bone spring, Sag, Weight shift, Tear drop and Hang shapes are not used.
+- At load: the skin the joint carries (skin weight share > 0.15) is filled with a lattice of cubes (`cell`, default
+  1.7 cm), each split into 6 tetrahedra (Kuhn split, so neighbours share faces). The layer behind the chest plane is
+  pinned to the chest; the next layer is the base (held by side: `med` / `inf` / `lat` / `sup`, stronger toward the
+  edge) on loose "slide" edges; the outside layer is the skin (edges soft until stretched past `slack`, then
+  `TIGHT` x stiffer); everything inside is the filling (soft, volume kept per tetrahedron, compliance 1e-12).
+- XPBD, `sub` substeps (default 8) per 60 Hz step, damping relative to how the chest carries it (a steady run adds
+  no drag). Mass = the real volume inside the skin (not the slightly bigger cage) x 980 kg/m³ x `mass`.
+- The body's own skin follows the cage through one live shape key (`PB_flesh`, influence 1) with normals, so the
+  rig and every other morph are untouched. Smoothing: 4 passes over the cage, 3 along the skin, 4 on the normals
+  (the cage moves the skin by a flat piece per tetrahedron, which otherwise shows as ridges in the shading). A skin
+  point the arm mostly carries is not moved (that made fins at the armpit).
+- Shake / jolts in the studios reach it (`RF_FLESH.KICK`).
+
+### 10.2 Measured on Lucia (headless test page, both breasts)
+
+| What | Result | Reference | Verdict |
+|---|---|---|---|
+| Standing, no motion | identical to the model | model as made | right (by construction) |
+| Volume (tissue inside the skin) | 843 ml / 1054 ml (L / R) | *large breast, roughly 700-1000 ml* | *plausible; the 25 % L/R difference comes from where the painted weights put each footprint, not from the mesh. Not checked further* |
+| Lean 90 (on all fours) | teardrop with a neck, nipple at the bottom, tip moves ~4 cm | Daniel's reference: narrow neck, round bulb | right look |
+| Lying back | slides ~1.4-2 cm toward the head, ~0.8 cm back, **almost no outward spread** | ~28 mm, mostly outward (prone vs supine, 5.1) | **too small, wrong direction: open** |
+| Bounce after a drop | ~3.8 Hz, settles in ~1.5 s | ~5-6 Hz (5.2) | a little soft |
+| Up vs down stiffness | not measured yet | 73.5 vs 658 N/m (Cai 2017) | open |
+| Frame cost | ~8-10 ms per tick for both breasts **on this test machine** (headless, software rendering, slow CPU) | the estimate in 6 said "well under 1 ms" | **the estimate was too low**; must be measured in the game on Windows |
+| Build at load | ~0.4-0.7 s for both | | fine |
+
+*Why lying back hardly spreads: the cage stands on a flat chest-wall plane, while the real outward slide comes from
+the curved rib cage sloping away toward the armpit (5.1, 3.3). Next step: a curved wall (the chest surface itself)
+instead of the plane.*
+
+### 10.3 The breast base set (any body)
+
+- `rig.breast_base = {on: 1, width, height, proj, droop, spacing, lift, out_deg, nipple, flesh: {...}}` on a body's
+  `<Base>.rig.json` (Weight Studio 3D: **Breast base set**, "add to this body"). `rfApply` builds it at load as two
+  skinned meshes (`PB_BreastBase_L/R`), each on a pectoral joint (the body's own, or one made under the chest), and
+  that joint gets Physical flesh automatically.
+- Shape from the anatomy (3.1, 3.4): footprint wider toward the armpit than toward the sternum, upper slope close to
+  straight, lower pole fuller and rounder over the fold, the fill settling low (`droop`), the nipple a little below
+  and outside the middle. Placed from the body itself: spacing is % of the chest's half width at nipple height, the
+  side stops where the chest has turned 6 cm back, every point stands on the chest smoothed over 2 cm (so a man's
+  pectoral edge does not show through), the rim is tucked 2-5 mm under the skin, and each point takes the texture
+  spot of the skin under it, with the body's own material (Character Studio skins carry over).
+- *Checked on the male mannequin (standing shape, lean 45 / 90, lying back, upside down) and in Character Studio's
+  build path (toon + ink). On a body with its own breasts it would sit on top of them: use Physical flesh there.*
+- The painted body in Weight Studio never carries the base set (its points and its joint are made at load; painting
+  them would save weights onto a bone the .glb does not have).
 
 ## Sources
 

@@ -2436,6 +2436,12 @@ measures the body as shown, posed or not (checked: same points as three.js's own
 - **Show**: Picked bone on a ramp (Heat, Thermal, Skin tones pale -> deep, Grey), threshold lines every 0.1 (per pixel,
   the 0.5 line stronger), zero = grey; All bones (each bone its own colour, mixed by weight); Model (own textures);
   wireframe; bones (picked one yellow). HUD lists the weights under the brush.
+- **Physical flesh** + **Breast base set** (Daniel 2026-12-23, `v3/BREAST_PHYSICS.md`): in Jiggle coverage, tick
+  **Physical flesh** on a joint (pectorals) to simulate it as fat inside skin (11 sliders named by the anatomy: tissue
+  softness, skin firmness, skin slack, slide on the chest, hold inner / fold / outer / top, damping, weight, cage cell);
+  **Breast base set** (above the joint list) gives a body without breasts a pair of its own (8 shape sliders + the
+  same 11). Both show in Live physics (P) with Lean / Tilt / Shake, and are saved in the rig for the game, Character
+  Studio and Rig Forge. Double-click a slider = its default.
 - **Hang shapes** (Daniel 2026-12-23, in Jiggle coverage when a joint's **Tear drop** is above 0): pose buttons
   (Standing, Lean 45 / 90, On her back, Right / Left side, Upside down) turn Live physics to that pose; **Sculpt** (G)
   edits the breast shape that pose shows (Move / Inflate / Deflate / Smooth, Radius, Strength, Mirror X = both

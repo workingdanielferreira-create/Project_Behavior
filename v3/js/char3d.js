@@ -296,6 +296,7 @@ function c3dWrap(mesh, bones, grad, info) {
   const ink = new THREE.SkinnedMesh(g, M.ink); ink.name = mesh.name + '_ink'; ink.frustumCulled = false; ink.bind(out.skeleton, out.bindMatrix);
   if (out.morphTargetInfluences) { ink.morphTargetDictionary = out.morphTargetDictionary; ink.morphTargetInfluences = out.morphTargetInfluences; }
   out.userData.c3d = Object.assign({src, inv0, ink, n0: map.length}, info || {});
+  if (mesh.userData && mesh.userData.rfBaseMesh) out.userData.rfBaseMesh = true;   // the breast base set (rigfit.js rfBaseScene)
   const U = out.userData.c3d; U.hw = c3dHeadWeights(out); if (U.hw) c3dAddExprMorphs(out, U);   // on the head: face edits + expressions
   return out;}
 
@@ -311,7 +312,7 @@ async function c3dBuild(design, load, grad) {
      every skin weight stay exactly as modelled. */
   model.traverse(o => { if (!o.isBone) return; const c = rtCanon(o.name); if (c !== o.name && !model.getObjectByName(c)) { o.userData.srcName = o.name; o.name = c; } });
   const root = new THREE.Group(); root.name = 'c3d_' + d.name; root.add(model);
-  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null, rigBase: gl.scene.userData.rfRig ? gl.scene.userData.rfRig.template || 'pb_humanoid_2' : '', faceRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.face ? gl.scene.userData.rfRig : null, jigRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.jiggle ? gl.scene.userData.rfRig : null, rig: gl.scene.userData.rfRig || null};
+  const ch = {root, model, design: d, base: B, bones: {}, meshes: [], problems, grad, rest: new Map(), load, rigFix: gl.scene.userData.rfFix || null, rigBase: gl.scene.userData.rfRig ? gl.scene.userData.rfRig.template || 'pb_humanoid_2' : '', faceRig: gl.scene.userData.rfRig && gl.scene.userData.rfRig.face ? gl.scene.userData.rfRig : null, jigRig: gl.scene.userData.rfRig && (gl.scene.userData.rfRig.jiggle || gl.scene.userData.rfRig.breast_base) ? gl.scene.userData.rfRig : null, rig: gl.scene.userData.rfRig || null};
   model.updateMatrixWorld(true);
   model.traverse(o => { if (o.isBone) { ch.bones[o.name] = o; const c = rtCanon(o.name); if (!ch.bones[c]) ch.bones[c] = o;
     if (o.userData.srcName && !ch.bones[o.userData.srcName]) ch.bones[o.userData.srcName] = o;
@@ -355,7 +356,8 @@ async function c3dSetSkin(ch, id) { const s = (ch.base.skins || []).find(x => x.
   if (!body) return; const mat = body.mesh.material; if (!mat.userData.map0) mat.userData.map0 = mat.map || 'none';
   let tex = mat.userData.map0 === 'none' ? null : mat.userData.map0;
   if (s) { try { tex = await c3dTexture(ch.load, s.file); } catch (e) { ch.problems.push('skin: ' + e.message); } }
-  mat.map = tex; mat.needsUpdate = true;}
+  mat.map = tex; mat.needsUpdate = true;
+  ch.meshes.forEach(m => { if (m && m.mesh && m.mesh.userData && m.mesh.userData.rfBaseMesh) { const bm = m.mesh.material; if (bm && bm !== mat) { bm.map = tex; bm.needsUpdate = true; } } }); }   // the breast base set (rigfit.js rfBaseScene) wears the body's skin
 /* put a part on (cfg = {file, tint, fit, pos, rot, scale}) or take it off (cfg null) */
 async function c3dSetPart(ch, slot, cfg) {
   const old = ch.meshes.filter(m => m.kind === 'part' && m.slot === slot);
@@ -1148,7 +1150,7 @@ const C3D_SW_DT = 1 / 60, C3D_SW_MAX_DEG = 75;
    points ride along with, so a dash, a blink-short snap or a fast turn doesn't fling it to its limit; sway of the
    body inside the model (hips, chest, head) still swings it. 0 = world space, exactly as before. */
 function c3dSwingTick(st, dt, on, follow) { if (!st) return;
-  if (st.jig && st.jig.list.length) rfJiggleTick(st.jig, dt, on, follow, st.kick);
+  if (st.jig && (st.jig.list.length || (st.jig.flesh && st.jig.flesh.length))) rfJiggleTick(st.jig, dt, on, follow, st.kick);
   if (!st.chains.length) { st.kick = null; return; }
   if (on === false) { st.chains.forEach(c => { c.bones.forEach(b => b.quaternion.set(0, 0, 0, 1)); c.pc = []; c.pp = []; }); st.rm = null; return; }
   if (st.chains.some(c => !c.bones[0].parent)) st.chains = st.chains.filter(c => c.bones[0].parent);   // a part taken off since setup

@@ -590,6 +590,19 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   {joint: {swing, stiff, weight, col, thr}}`, the swing switch turns it on / off), the game (`c3dSwingSetup` / `c3dSwingTick`, with the
   hair swing, holds in hit-stop) and Rig Forge 3D (while the clip plays; paused / posing = at rest, not keyed).
 
+- **Physical flesh** (Daniel 2026-12-23, `v3/BREAST_PHYSICS.md` section 10): `rig.jiggle.<joint>.flesh = {on: 1,
+  cell, soft, skin, slack, slide, med, inf, lat, sup, damp, mass, sub}` (defaults `RF_FLESH_DEF`, ranges
+  `RF_FLESH_RANGE`, labels `RF_FLESH_UI`; only values that differ from the defaults are saved). The joint's skin is
+  simulated as a tetrahedral XPBD cage (soft incompressible filling, skin shell slack then tight, base sliding on the
+  chest, held by side) that moves the body's own mesh through one live shape key `PB_flesh`; that joint's bone spring /
+  sag / weight shift / tear drop / hang shapes are skipped (`rfFleshSplit`). Standing still it adds nothing (gravity
+  compensation). Character override `design.jiggle.<joint>.flesh` works the same way (`rfFleshCfg(r, o)`).
+- **Breast base set** (Daniel 2026-12-23): `rig.breast_base = {on: 1, width, height, proj, droop, spacing, lift,
+  out_deg, nipple, flesh: {...}}` (`RF_BASE_DEF` / `_RANGE` / `_UI`). `rfApply` builds `PB_BreastBase_L/R` skinned
+  meshes at load (`rfBaseScene`, last step) on joints `pectoralL/R` (made under Spine2 if the body has none, marked
+  `rfBaseBone`), and `rfJigList` gives those joints Physical flesh. Weight Studio paints the body without it
+  (`rfNoBase`).
+
 ## 16. Glute bones (Lucia + the Female rig base, Daniel 2026-12-17)
 - Daniel: "add glute bones to the Lucia model and the general female base rig too; the skin weighting applies
   automatically in the same fashion as Freya". Freya's own (Rigify) rig has `DEF-glute.L / .R` under the pelvis with
