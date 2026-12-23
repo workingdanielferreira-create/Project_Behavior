@@ -1797,13 +1797,13 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   const on = b && b.on != null ? b.on : a && a.on; if (!(+on > 0)) return null; const out = {on: 1};
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
-const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, };
+const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1};
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
 const RF_KUHN = (() => { const out = [], P = [[1, 2, 4], [1, 4, 2], [2, 1, 4], [2, 4, 1], [4, 1, 2], [4, 2, 1]]; P.forEach(p => out.push([0, p[0], p[0] | p[1], 7])); return out; })();
 /* the flesh parts leave the bone-spring list (and its collisions / hang shapes) before those are set up */
 function rfFleshSplit(st) { const F = st.list.filter(j => j.d.flesh); if (F.length) { st.list = st.list.filter(j => !j.d.flesh); st.pairs = st.pairs.filter(p => !p.a.d.flesh && !p.b.d.flesh); st.col = st.list.some(j => j.cols); } return F; }
-function rfFleshSetup(st, F) { rfFleshUndo(st.root); st.flesh = []; st.fsm = null; st.fnr = null; if (!F || !F.length) return;
+function rfFleshSetup(st, F) { rfFleshUndo(st.root); st.flesh = []; st.fsm = null; st.fnr = null; st.fop = null; if (!F || !F.length) return;
   const meshes = []; st.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) meshes.push(o); });
   F.forEach(j => { try { const fl = rfFleshBuild(j, meshes, st.root); if (fl) st.flesh.push(fl); } catch (e) { j.fleshWhy = e.message; console.warn('flesh: could not build', j.d.n, e); } });
   st.fleshWhy = F.filter(j => j.fleshWhy).map(j => j.d.n + ': ' + j.fleshWhy).join('; ') || null; }
@@ -1893,10 +1893,13 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
   const hold = new Float64Array(np); for (let p = 0; p < np; p++) if (base[p]) { const f = toF(Xr[p * 3], Xr[p * 3 + 1], Xr[p * 3 + 2]), dx = f[0] - fc[0], dy = f[1] - fc[1], l = Math.hypot(dx, dy) || 1, ex = dx / l, ey = dy / l;
     const S = [[mu, mv, cfg.med], [-mu, -mv, cfg.lat], [0, -1, cfg.inf], [0, 1, cfg.sup]]; let a = 0, w = 0; S.forEach(s => { const c = Math.max(0, ex * s[0] + ey * s[1]); a += c * c * s[2]; w += c * c; });
     hold[p] = (w > 0 ? a / w : .5) * rfFleshSm(.35, 1, rr[p] / (rmax || 1)); }
+  // the hold as a stiffness: a decade per RF_FLESH.HOLD_DEC-th of the setting, so a loose side (outer 0.3) lets the base slide
+  // centimetres over the ribs (lying back the breast falls toward the armpit) while a firm one (inner 0.9) barely moves
+  const hk = new Float64Array(np); for (let p = 0; p < np; p++) if (hold[p] > 0) hk[p] = Math.pow(10, RF_FLESH.HOLD_DEC * (hold[p] - 1));
   // material: edge stiffness from the tissues' moduli (N/m ~ E x size), the skin as a membrane (E x thickness), stiff past its slack
   const kF = RF_FLESH.KSF * RF_FLESH.E_FILL * h * Math.pow(10, 1.5 * (.5 - cfg.soft)), kS = RF_FLESH.KSC * RF_FLESH.E_SKIN * RF_FLESH.T_SKIN * Math.pow(10, 1.2 * (cfg.skin - .5)), kL = RF_FLESH.LSC * kF * Math.pow(10, 2 * (.5 - cfg.slide)) * .3;
   const fl = {j, A, cfg, vol, np, nt, ne, Xr, X0: Float64Array.from(Xr), mass, winv, pin, base, surf, hold, Ei, Et, Ti, L0: new Float64Array(ne), V0: new Float64Array(nt),
-    aF: 1 / kF, aS: 1 / kS, aT: 1 / (kS * RF_FLESH.TIGHT), aL: 1 / kL, aV: RF_FLESH.AV, aH: 1 / (kS * RF_FLESH.TIGHT), p0b: p0.clone(), nb: nO.clone(), x: new Float64Array(np * 3), v: new Float64Array(np * 3), xp: new Float64Array(np * 3),
+    aF: 1 / kF, aS: 1 / kS, aT: 1 / (kS * RF_FLESH.TIGHT), aL: 1 / kL, aV: RF_FLESH.AV, aH: 1 / (kS * RF_FLESH.TIGHT), p0b: p0.clone(), nb: nO.clone(), hk, ...rfFleshRibs(p0, nO, uL, Xr, np, pin), x: new Float64Array(np * 3), v: new Float64Array(np * 3), xp: new Float64Array(np * 3),
     on: false, K0: new THREE.Matrix4(), K1: new THREE.Matrix4(), meshes: [], ms: 0, n: 0, h, frame: {p0, uL, vU, nO, ox, oy, NX, NY, NZ}};
   fl.bi = new THREE.Matrix4().copy(B[0].m.skeleton.boneInverses[B[0].ai]);   // bind -> the joint's own frame
   rfFleshRest(fl); rfFleshEmbed(fl, M, toF, cubeAt, cid, cubes, Ti); rfFleshMorph(fl, root); return fl; }
@@ -1915,10 +1918,21 @@ function rfFleshRest(fl) { fl.X0.set(fl.Xr); fl.pre = 0; fl.restErr = 0; rfFlesh
 /* one XPBD substep (world space). T0 / T1 = where the body carries each point (start / end of the substep, null = Xr: the
    bind pose); f = the substep's share of the way from T0 to T1; dmp = extra damping per substep (setup only). Constraints:
    tet edges (filling / skin / the floor's loose layer), tet volume, ring hold on the base, the ribs as a wall, held floor */
+/* the ribs under the breast (Daniel 2026-12-23, lying back must spread outward). The cage stands on a flat floor; the
+   rib cage under it is round (axis on the body's middle, radius from how far the chest faces outward at the breast).
+   The floor is taken as the ribs rolled flat, so each cage point feels the load turned by the angle the ribs have
+   turned at its spot: lying back, the outer part is pressed round the curve toward the armpit, the way the loose outer
+   ring lets real tissue go. th = per point, radians (0 = straight on). Flat (no turn) when the radius cannot be read */
+function rfFleshRibs(p0, nO, uL, Xr, np, pin) { const R = Math.abs(nO.x) > .05 && p0.x * nO.x > 0 ? p0.x / nO.x : 0, th = new Float32Array(np);
+  if (!(R >= RF_FLESH.RIB_MIN && R <= RF_FLESH.RIB_MAX)) return {rR: 0, th}; const out = Math.sign(p0.x * uL.x) || 1;   // uL toward the armpit
+  for (let p = 0; p < np; p++) { if (pin[p]) continue; const s = ((Xr[p * 3] - p0.x) * uL.x + (Xr[p * 3 + 1] - p0.y) * uL.y + (Xr[p * 3 + 2] - p0.z) * uL.z) * out; th[p] = Math.max(-1, Math.min(1, s / R)); }
+  return {rR: R, th, ru: uL.clone().multiplyScalar(out)}; }
 function rfFleshStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x = fl.x, v = fl.v, xp = fl.xp, w = fl.winv, E = fl.Ei, Et = fl.Et, T = fl.Ti, L0 = fl.L0, V0 = fl.V0, s = sc || 1, s3 = s * s * s, h2 = dt * dt;
-  const tg = (p, c) => T1 ? T0[p * 3 + c] + (T1[p * 3 + c] - T0[p * 3 + c]) * f : fl.Xr[p * 3 + c];
+  const G = wall && wall.G; const tg = (p, c) => T1 ? T0[p * 3 + c] + (T1[p * 3 + c] - T0[p * 3 + c]) * f : fl.Xr[p * 3 + c];
   for (let p = 0; p < np; p++) { const i = p * 3; if (fl.pin[p]) { xp[i] = x[i]; xp[i + 1] = x[i + 1]; xp[i + 2] = x[i + 2]; x[i] = tg(p, 0); x[i + 1] = tg(p, 1); x[i + 2] = tg(p, 2); continue; }
-    v[i] += g[0] * dt; v[i + 1] += g[1] * dt; v[i + 2] += g[2] * dt; xp[i] = x[i]; xp[i + 1] = x[i + 1]; xp[i + 2] = x[i + 2]; x[i] += v[i] * dt; x[i + 1] += v[i + 1] * dt; x[i + 2] += v[i + 2] * dt; }
+    if (G) { const t = fl.th[p] * RF_FLESH.RIB, c = Math.cos(t) - 1, sn = Math.sin(t), du = G[3] * c - G[4] * sn, dn = G[4] * c + G[3] * sn;   // the load turned with the ribs at this point
+      v[i] += (g[0] + du * G[5] + dn * G[8]) * dt; v[i + 1] += (g[1] + du * G[6] + dn * G[9]) * dt; v[i + 2] += (g[2] + du * G[7] + dn * G[10]) * dt; }
+    else { v[i] += g[0] * dt; v[i + 1] += g[1] * dt; v[i + 2] += g[2] * dt; } xp[i] = x[i]; xp[i + 1] = x[i + 1]; xp[i + 2] = x[i + 2]; x[i] += v[i] * dt; x[i + 1] += v[i + 1] * dt; x[i + 2] += v[i + 2] * dt; }
   // edges
   for (let q = 0; q < fl.ne; q++) { const a = E[q * 2], b = E[q * 2 + 1], wa = w[a], wb = w[b], ws = wa + wb; if (ws <= 0) continue; const ia = a * 3, ib = b * 3;
     const dx = x[ia] - x[ib], dy = x[ia + 1] - x[ib + 1], dz = x[ia + 2] - x[ib + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-12) continue; const L = L0[q] * s; let C, al;
@@ -1936,7 +1950,7 @@ function rfFleshStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x 
   // the ring holds the base (a soft pull home, by side), the ribs are a wall (nothing goes behind the plane)
   const wp = wall ? wall.p : fl.p0b, wn = wall ? wall.n : fl.nb;
   for (let p = 0; p < np; p++) { if (fl.pin[p]) continue; const i = p * 3;
-    if (fl.base[p] && fl.hold[p] > 0) { const al = fl.aH / fl.hold[p] / s / h2, k = w[p] / (w[p] + al); x[i] += (tg(p, 0) - x[i]) * k; x[i + 1] += (tg(p, 1) - x[i + 1]) * k; x[i + 2] += (tg(p, 2) - x[i + 2]) * k; }
+    if (fl.base[p] && fl.hold[p] > 0) { const al = fl.aH / fl.hk[p] / s / h2, k = w[p] / (w[p] + al); x[i] += (tg(p, 0) - x[i]) * k; x[i + 1] += (tg(p, 1) - x[i + 1]) * k; x[i + 2] += (tg(p, 2) - x[i + 2]) * k; }
     const c = (x[i] - wp.x) * wn.x + (x[i + 1] - wp.y) * wn.y + (x[i + 2] - wp.z) * wn.z; if (c < 0) { x[i] -= c * wn.x; x[i + 1] -= c * wn.y; x[i + 2] -= c * wn.z; } }
   // velocities; damping against the body's own motion (a body moving steadily carries its flesh with it)
   const kd = Math.exp(-(.5 + 30 * fl.cfg.damp * fl.cfg.damp) * dt) * (1 - (dmp || 0));
@@ -2009,6 +2023,8 @@ function rfFleshTick(st, steps, off) { if (!st.flesh || !st.flesh.length) return
     const sub = fl.cfg.sub, dt = 1 / 60 / sub, g = [0, -RF_FLESH.G * sc, 0]; fl.sub = 1;
     if (fl.pre < 1) { const k = (1 - fl.pre) * RF_FLESH.G * sc, gr = T.v.set(0, -1, 0).transformDirection(T.m); g[0] -= k * gr.x; g[1] -= k * gr.y; g[2] -= k * gr.z; }   // the standing load the rest shape does not hold
     fl.wall.p.copy(fl.p0b).applyMatrix4(T.m); fl.wall.n.copy(fl.nb).transformDirection(T.m);
+    if (fl.rR) { const u = T.v.copy(fl.ru).transformDirection(T.m), n = fl.wall.n, G = fl.wall.G || (fl.wall.G = new Float64Array(11));   // load across (out, normal) + both axes, world
+      G[3] = g[0] * u.x + g[1] * u.y + g[2] * u.z; G[4] = g[0] * n.x + g[1] * n.y + g[2] * n.z; G[5] = u.x; G[6] = u.y; G[7] = u.z; G[8] = n.x; G[9] = n.y; G[10] = n.z; }
     const t0 = performance.now(), N = Math.max(1, steps) * sub;
     if (steps > 0) for (let s = 0; s < N; s++) { const f0 = s / N, f1 = (s + 1) / N;
       for (let i = 0; i < np * 3; i++) { fl.Ta[i] = fl.T0[i] + (fl.T1[i] - fl.T0[i]) * f0; fl.Tb[i] = fl.T0[i] + (fl.T1[i] - fl.T0[i]) * f1; }
@@ -2020,14 +2036,7 @@ function rfFleshTick(st, steps, off) { if (!st.flesh || !st.flesh.length) return
     rfFleshSmooth(fl, D); });
   // the skin: every part adds its move (a point near the middle of the chest can feel both breasts), then the normals
   const ALL = []; st.flesh.forEach(fl => fl.meshes.forEach(m => { if (!m.dead) ALL.push([fl, m]); }));
-  ALL.forEach(([fl, m]) => { const O = m.at.array; for (let k = 0; k < m.idx.length; k++) { const o = m.idx[k] * 3; O[o] = O[o + 1] = O[o + 2] = 0; } });
-  if (st.fsm) st.fsm.parts.forEach(pt => { const O = pt.at.array, I = pt.I; for (let k = 0; k < I.length; k++) { const o = I[k]; O[o] = O[o + 1] = O[o + 2] = 0; } });
-  ALL.forEach(([fl, m]) => { const O = m.at.array, Q = m.Q.elements, Ti = fl.Ti, D = fl.D;
-      for (let k = 0; k < m.idx.length; k++) { const q = m.tq[k] * 4, w0 = m.bw[k * 4], w1 = m.bw[k * 4 + 1], w2 = m.bw[k * 4 + 2], w3 = m.bw[k * 4 + 3], a = Ti[q] * 3, b = Ti[q + 1] * 3, c = Ti[q + 2] * 3, d = Ti[q + 3] * 3, f = m.fade[k];
-        const dx = (w0 * D[a] + w1 * D[b] + w2 * D[c] + w3 * D[d]) * f, dy = (w0 * D[a + 1] + w1 * D[b + 1] + w2 * D[c + 1] + w3 * D[d + 1]) * f, dz = (w0 * D[a + 2] + w1 * D[b + 2] + w2 * D[c + 2] + w3 * D[d + 2]) * f, o = m.idx[k] * 3;
-        O[o] += Q[0] * dx + Q[3] * dy + Q[6] * dz; O[o + 1] += Q[1] * dx + Q[4] * dy + Q[7] * dz; O[o + 2] += Q[2] * dx + Q[5] * dy + Q[8] * dz; }
-      m.at.needsUpdate = true; });
-  rfFleshSkinSmooth(st, ALL);
+  rfFleshSkinOp(st, ALL);
   if (!st.fnr) { st.fnr = new Map(); ALL.forEach(([fl, m]) => { if (!m.an || !m.g.index) return; let e = st.fnr.get(m.an); if (!e) st.fnr.set(m.an, e = {g: m.g, m: m.m, at: m.at, mv: new Uint8Array(m.g.attributes.position.count)}); m.idx.forEach(i => { e.mv[i] = 1; }); });
     st.fnr.forEach(e => { const ix = e.g.index, tr = []; for (let q = 0; q < ix.count; q += 3) { const a = ix.getX(q), b = ix.getX(q + 1), c = ix.getX(q + 2); if (e.mv[a] || e.mv[b] || e.mv[c]) tr.push(a, b, c); }
       e.tr = Int32Array.from(tr); const u = new Set(tr); e.vi = Int32Array.from(u, i => i * 3); e.nr = new Float32Array(e.mv.length * 3); e.nn = new Float32Array(e.mv.length * 3); delete e.mv; rfFleshNormals(e.g.attributes.position.array, null, e.tr, e.nr); }); }
@@ -2038,20 +2047,20 @@ function rfFleshTick(st, steps, off) { if (!st.flesh || !st.flesh.length) return
 /* the moves smoothed along the skin itself (RF_FLESH.SKIN_SM passes): the cage moves each point by a flat piece per
    tetrahedron, which shows as faint ridges in the shading. Points at one spot (seams, the parts of a split body) are one
    point here, so no seam opens; a moved point's unmoved neighbours count as 0, so the move still fades out */
-function rfFleshSkinSmooth(st, ALL, nrm) { const N = nrm ? RF_FLESH.NRM_SM : RF_FLESH.SKIN_SM; if (!N) return; let S = st.fsm;
-  if (!S) { const key = new Map(), at = new Map(); let ng = 0;
+function rfFleshGroups(st, ALL) { const key = new Map(), at = new Map(); let ng = 0;
     ALL.forEach(([fl, m]) => { if (!at.has(m.at)) at.set(m.at, {m, pts: new Set()}); const e = at.get(m.at); m.idx.forEach(i => e.pts.add(i)); if (m.tr) m.tr.forEach(i => e.pts.add(i)); });
     const parts = []; at.forEach((e, a) => { const P = e.m.g.attributes.position, gm = new Map(), I = [], G = [];
       e.pts.forEach(i => { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); let g = key.get(k); if (g == null) key.set(k, g = ng++);
         gm.set(i, g); I.push(i * 3); G.push(g * 3); });
-      parts.push({at: a, an: e.m.an, m: e.m.m, ix: e.m.g.index, gm, I: Int32Array.from(I), G: Int32Array.from(G)}); });
+      parts.push({at: a, an: e.m.an, m: e.m.m, Q: e.m.Q.elements, ix: e.m.g.index, gm, I: Int32Array.from(I), G: Int32Array.from(G)}); });
     const nb = Array.from({length: ng}, () => new Set()), out = new Uint8Array(ng);
     parts.forEach(pt => { const ix = pt.ix, gm = pt.gm; if (!ix) return; for (let q = 0; q < ix.count; q += 3) { const v = [ix.getX(q), ix.getX(q + 1), ix.getX(q + 2)];
       for (let u = 0; u < 3; u++) { const ga = gm.get(v[u]); if (ga == null) continue; for (let w = 1; w < 3; w++) { const gb = gm.get(v[(u + w) % 3]); if (gb == null) out[ga] = Math.min(2, out[ga] + 1); else if (gb !== ga) nb[ga].add(gb); } } } });
     parts.forEach(pt => { delete pt.gm; delete pt.ix; });
     const off = new Int32Array(ng + 1); nb.forEach((s, g) => { off[g + 1] = off[g] + s.size; }); const L = new Int32Array(off[ng]); nb.forEach((s, g) => { let k = off[g]; s.forEach(b => { L[k++] = b * 3; }); });
     const iv = new Float32Array(ng); for (let g = 0; g < ng; g++) { const n = off[g + 1] - off[g] + out[g]; iv[g] = n > 0 ? .5 / n : 0; }
-    S = st.fsm = {ng, parts, off, L, iv, V: new Float32Array(ng * 3), W: new Float32Array(ng * 3), C: new Uint8Array(ng)}; }
+    return st.fsm = {ng, parts, off, L, iv, V: new Float32Array(ng * 3), W: new Float32Array(ng * 3), C: new Uint8Array(ng)}; }
+function rfFleshSkinSmooth(st, ALL, nrm) { const N = nrm ? RF_FLESH.NRM_SM : RF_FLESH.SKIN_SM; if (!N) return; let S = st.fsm || rfFleshGroups(st, ALL);
   const {ng, parts, off, L, iv, C} = S; let V = S.V, W = S.W; V.fill(0); C.fill(0);
   parts.forEach(pt => { const at = nrm ? pt.an : pt.at; if (!at || !pt.m.visible) return; const O = at.array, I = pt.I, G = pt.G; for (let k = 0; k < I.length; k++) { const o = I[k], g = G[k]; V[g] += O[o]; V[g + 1] += O[o + 1]; V[g + 2] += O[o + 2]; C[(g / 3) | 0]++; } });
   for (let g = 0; g < ng; g++) if (C[g] > 1) { const o = g * 3, c = C[g]; V[o] /= c; V[o + 1] /= c; V[o + 2] /= c; }
@@ -2133,12 +2142,12 @@ function rfBaseScene(scene, rig) { rfBaseUndo(scene); const cfg = rfBaseCfg(rig 
     const put = (u, w, z, tuck, sh, sr) => { const q = new THREE.Vector3(cx, cy, 0).addScaledVector(uL, u).addScaledVector(vU, w), S3 = samp(q.x, q.y), k = rfFleshSm(.7, 1, sr);
       const p = new THREE.Vector3(q.x, q.y, S3[0] * k + S3[1] * (1 - k) - tuck).addScaledVector(n, z); pos.push(p.x, p.y, p.z); uvs.push(S3[2], S3[3]); shr.push(sh); };   // [skin z, smoothed z, u, v]
     // apex (nipple) first, then rings out to the edge, then a skirt tucked under the body's skin (no edge shows)
-    const prof = (sr, th) => { const dn = .5 - .5 * Math.sin(th), lo = rfFleshSm(0, 1, dn), a = 1.45 + .55 * lo, b = 1.05 - .25 * lo; return P * Math.pow(Math.max(0, 1 - Math.pow(sr, a)), b); };   // upper slope near straight, lower pole round and full
+    const prof = (sr, th) => { const dn = .5 - .5 * Math.sin(th), lo = rfFleshSm(0, 1, dn), a = 1.25 + .5 * lo, b = 1.5 - .45 * lo; return P * Math.pow(Math.max(0, 1 - Math.pow(sr, a)), b); };   // upper and side slopes run out into the chest (b > 1: no wall at the rim), the lower pole round and full
     const nip = (d) => cfg.nipple * (.55 * cm * Math.exp(-Math.pow(d / (.55 * cm), 2)) + .12 * cm * Math.exp(-Math.pow(d / (1.9 * cm), 2)));
     put(ax, ay - cfg.droop * P * .55, prof(0, 0) + nip(0), 0, 1, 0);
     for (let r = 1; r <= NR + 1; r++) for (let q = 0; q < NS; q++) { const th = q / NS * Math.PI * 2, co = Math.cos(th), sn = Math.sin(th), sr = Math.min(1, r / NR), ex = r > NR ? 1.04 : 1;
       const bx = co * (co > 0 ? al : am) * ex, by = sn * (sn > 0 ? bu : bd) * ex; const u = ax + sr * (bx - ax); let w = ay + sr * (by - ay); const z = r > NR ? 0 : prof(sr, th), d = Math.hypot(u - ax, w - ay);
-      w -= cfg.droop * P * .55 * Math.pow(z / P, 1.6) * (1 - .6 * rfFleshSm(0, 1, sn) * rfFleshSm(0, .5, sr));   // the fill settles low: the lower pole rounds out over the fold
+      w -= cfg.droop * P * .55 * Math.pow(z / P, 1.6) * (1 - rfFleshSm(-.3, .5, sn) * rfFleshSm(0, .5, sr));   // the fill settles low: the lower pole rounds out over the fold
       // the share of the joint: whole inside, fading at the rim (the physics finds its edge there), none on the skirt
       put(u, w, z + (r > NR ? 0 : nip(d)), r > NR ? .5 * cm : r === NR ? .2 * cm : 0, r > NR ? 0 : .15 + .85 * rfFleshSm(1, .8, sr), r > NR ? 1 : sr); }
     const ring = (r, q) => 1 + (r - 1) * NS + (q % NS);
@@ -2157,3 +2166,22 @@ function rfBaseScene(scene, rig) { rfBaseUndo(scene); const cfg = rfBaseCfg(rig 
     const mat = mat0.clone(); mat.skinning = true; const sm = new THREE.SkinnedMesh(g, mat); sm.name = 'PB_BreastBase_' + (s > 0 ? 'L' : 'R'); sm.userData.rfBaseMesh = true; sm.frustumCulled = false;
     par.add(sm); sm.updateMatrixWorld(true); const bones = [jb, chest]; sm.bind(new THREE.Skeleton(bones, bones.map(b => new THREE.Matrix4().copy(b.matrixWorld).invert())), sm.matrixWorld.clone()); made++; });
   return made; }
+
+/* the skin's move as ONE precomputed linear map from the cage (Daniel 2026-12-23, frame cost): embedding (each point
+   by its tetrahedron's corners x its fade) and the RF_FLESH.SKIN_SM smoothing passes along the skin are both linear,
+   so at setup each skin spot gets its final weights over the cage points; a frame is then one weighted sum per spot */
+function rfFleshSkinOp(st, ALL) { const S = st.fsm || rfFleshGroups(st, ALL), FL = st.flesh; let O = st.fop;
+  if (!O) { const t0 = performance.now(), base = []; let tot = 0; FL.forEach(fl => { base.push(tot); tot += fl.np; });
+    const ent = new Map(); ALL.forEach(([fl, m]) => { const fi = FL.indexOf(fl); let e = ent.get(m.at); if (!e) ent.set(m.at, e = new Map());
+      for (let k = 0; k < m.idx.length; k++) { const q = m.tq[k] * 4, f = m.fade[k], v = m.idx[k]; let l = e.get(v); if (!l) e.set(v, l = []); for (let c = 0; c < 4; c++) { const w = m.bw[k * 4 + c] * f; if (w) l.push(base[fi] + fl.Ti[q + c], w); } } });
+    const ng = S.ng, cnt = new Uint16Array(ng); let W = Array.from({length: ng}, () => new Map());
+    S.parts.forEach(pt => { const e = ent.get(pt.at); for (let k = 0; k < pt.I.length; k++) { const g = pt.G[k] / 3; cnt[g]++; const l = e && e.get(pt.I[k] / 3); if (l) for (let a = 0; a < l.length; a += 2) W[g].set(l[a], (W[g].get(l[a]) || 0) + l[a + 1]); } });
+    W.forEach((M, g) => { if (cnt[g] > 1) M.forEach((w, k) => M.set(k, w / cnt[g])); });
+    for (let p = 0; p < RF_FLESH.SKIN_SM; p++) { const W2 = W.map((M, g) => { const s = S.iv[g], R = new Map(); if (!s) { M.forEach((w, k) => R.set(k, w)); return R; } M.forEach((w, k) => R.set(k, .5 * w));
+        for (let q = S.off[g]; q < S.off[g + 1]; q++) W[S.L[q] / 3].forEach((w, k) => R.set(k, (R.get(k) || 0) + s * w)); return R; }); W = W2; }
+    const off = new Int32Array(ng + 1), I = [], Wt = []; W.forEach((M, g) => { M.forEach((w, k) => { if (w > 2e-4) { I.push(k * 3); Wt.push(w); } }); off[g + 1] = I.length; });
+    O = st.fop = {off, I: Int32Array.from(I), W: Float32Array.from(Wt), D: new Float32Array(tot * 3), base, V: new Float32Array(ng * 3), ms: performance.now() - t0}; }
+  const D = O.D; FL.forEach((fl, fi) => D.set(fl.D, O.base[fi] * 3));
+  const V = O.V, off = O.off, I = O.I, Wt = O.W; for (let g = 0, ng = S.ng; g < ng; g++) { let x = 0, y = 0, z = 0; for (let q = off[g], e = off[g + 1]; q < e; q++) { const i = I[q], w = Wt[q]; x += w * D[i]; y += w * D[i + 1]; z += w * D[i + 2]; } V[g * 3] = x; V[g * 3 + 1] = y; V[g * 3 + 2] = z; }
+  S.parts.forEach(pt => { const A = pt.at.array, Q = pt.Q, PI = pt.I, G = pt.G; for (let k = 0; k < PI.length; k++) { const o = PI[k], g = G[k], dx = V[g], dy = V[g + 1], dz = V[g + 2];
+      A[o] = Q[0] * dx + Q[3] * dy + Q[6] * dz; A[o + 1] = Q[1] * dx + Q[4] * dy + Q[7] * dz; A[o + 2] = Q[2] * dx + Q[5] * dy + Q[8] * dz; } pt.at.needsUpdate = true; }); }
