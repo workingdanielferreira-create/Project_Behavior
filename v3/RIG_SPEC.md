@@ -466,12 +466,6 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   rises faster than 12 per metre along the skin (hard 0 -> .9 steps at the fold / cleavage tore into spikes and
   jagged edges), and it fades out where the arm / shoulder hold the skin (armpit crease). Bad triangles over 8 body
   angles 501 -> 33; standing shape kept (the fold under the breast is a little softer).
-- Tear drop (Daniel 2026-12-23: "the more the breast sags x the more weight it has should determine the tear drop";
-  "a sack of skin with the fat inside moving about"): `tear` 0..100 (Weight Studio "Tear drop", beside Sag). The sag
-  bone also scales across the way it hangs (1 + .5 x amt; its matrix is set directly, an arbitrary-axis scale is not a
-  bone TRS), amt = tear x min(1.5, 2 x hang/5 cm x (.5 + weight) x lean), lean = 1 + 1.5 x (down . out of the chest)
-  (leaning over 90 = 2.5) or less on her back. Only the Sag share fills out, so the per-colour bands place the bulb:
-  Lucia breasts tear 100, sag_b 10/25/50/80/100 (narrow root, round full bottom).
 - The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
   (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
   they were taken as the skin and the body past their edges never jiggled (the sharp edge on her upper chest).
