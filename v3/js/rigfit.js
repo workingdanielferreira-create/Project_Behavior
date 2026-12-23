@@ -934,13 +934,19 @@ const rfJigName = n => 'Swing_Jiggle_' + String(n).replace(/\W+/g, '_');
    and then the cheek rises a little (up to 40 % of the hang the other way); swinging back eases it half as much.
    sag_push 0..100 (Daniel 2026-12-23, "soften the ledge": swung back past ~25 deg the thigh's skin slid up through
    the cheek's, a hard ledge no weights can stop) = that limb swinging BACK pushes the part up and out of its way:
-   100 = RF_SAG_PUSH_CM at 45 deg back, along the limb's own backward swing and up. Works with sag 0 too */
-const RF_SAG_MAX_CM = 5, RF_SAG_PUSH_CM = 6, RF_SAG_BANDS = [.2, .4, .6, .8, 1];
+   100 = RF_SAG_PUSH_CM at 45 deg back, along the limb's own backward swing and up. Works with sag 0 too.
+   grav_turn 0..100 + grav_lim 5..90 deg (Daniel 2026-12-23: "shift the weight of the breast through the physics: if
+   she were upside down, they lie the way breasts would") = the whole part TURNS about its joint toward wherever down
+   is now, against how down was when she stood upright (so standing it is exactly as modelled): grav_turn % of the
+   angle between the two, soft-limited to grav_lim; upside down it turns over her front toward the collarbone. Eased on
+   the part's own spring (a flip swings it over, no snap). Rides the jiggle bone, so the spring's jiggle stays on top */
+const RF_GRAV_PIVOT = .6, RF_SAG_MAX_CM = 5, RF_SAG_PUSH_CM = 6, RF_SAG_BANDS = [.2, .4, .6, .8, 1];
 const rfSagName = n => 'Swing_Sag_' + String(n).replace(/\W+/g, '_');
 const rfJigSag = (r, o) => { const g = k => o[k] != null ? o[k] : r[k], v = +g('sag'), sag = isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
   const b = Array.isArray(g('sag_b')) ? g('sag_b') : [], sag_b = RF_SAG_BANDS.map((_, i) => { const x = +b[i]; return isFinite(x) ? Math.max(0, Math.min(100, x)) : 100; });
   const l = +g('sag_lift'), sag_lift = isFinite(l) ? Math.max(0, Math.min(100, l)) : 0, u = +g('sag_push'), sag_push = isFinite(u) ? Math.max(0, Math.min(100, u)) : 0;
-  return {sag, sag_b, sag_mode: g('sag_mode') === 'tilt' ? 'tilt' : 'always', sag_lift, sag_push}; };
+  const gt = +g('grav_turn'), grav_turn = isFinite(gt) ? Math.max(0, Math.min(100, gt)) : 0, gl = +g('grav_lim'), grav_lim = isFinite(gl) ? Math.max(5, Math.min(90, gl)) : 40;
+  return {sag, sag_b, sag_mode: g('sag_mode') === 'tilt' ? 'tilt' : 'always', sag_lift, sag_push, grav_turn, grav_lim}; };
 /* the share (0..1) of a point of colour w that hangs: the band % at w, blended between the bands */
 function rfSagPct(b, w) { const B = RF_SAG_BANDS; if (w <= B[0]) return b[0] / 100; for (let i = 1; i < B.length; i++) if (w <= B[i]) { const t = (w - B[i - 1]) / (B[i] - B[i - 1]); return (b[i - 1] + (b[i] - b[i - 1]) * t) / 100; } return b[B.length - 1] / 100; }
 const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : d; };
@@ -1281,7 +1287,8 @@ function rfJiggleBake(meshes, list, find) {
     const sp = rfJigSpring(e.stiff, e.damp, e.k_up, e.k_side);
     b.userData.rfJig = {n: e.n, amt: e.amt, stiff: e.stiff, weight: e.weight || 0, col: cd ? e.col : 0, thr: e.thr != null ? e.thr : 1, coll: cd, k: sp.k, drag: sp.drag, kv: sp.kv, kh: sp.kh, dv: sp.dv, dh: sp.dh,
       rot: swg ? e.rot : 0, lim: e.lim || 30, stretch: swg ? e.stretch : 0, F: swg ? F.toArray() : null, lc: lc.toArray(), reach: (.015 + .05 * e.amt) / sA, sa: sA,
-      inward: e.inward > 0 ? e.inward : 0, idir: e.inward > 0 ? rfJigInDirs(best.x.m.skeleton.boneInverses[best.j]) : null};
+      inward: e.inward > 0 ? e.inward : 0, idir: e.inward > 0 ? rfJigInDirs(best.x.m.skeleton.boneInverses[best.j]) : null,
+      gturn: e.grav_turn > 0 ? e.grav_turn / 100 : 0, glim: e.grav_lim || 40, gdir: e.grav_turn > 0 ? rfJigGravDirs(best.x.m.skeleton.boneInverses[best.j]) : null};
     // sag (sag > 0): a bone right under the jiggle bone (at rest = it exactly), userData.rfSag; rd = world down at rest
     // in the jiggle bone's frame (the bind pose stands upright), for 'tilt'
     let gb = null; const sgn = rfSagName(e.n);
@@ -1401,12 +1408,19 @@ function rfJigPose(j) { const d = j.d, T = RF_JT;
   j.q.multiply(j.F); }
 /* the body's down and back at rest (bind space -y, -z) in the joint's own frame, for the inward limit */
 function rfJigInDirs(binv) { const m = new THREE.Matrix4().extractRotation(binv); return [[0, -1, 0], [0, 0, -1]].map(a => new THREE.Vector3().fromArray(a).applyMatrix4(m).normalize().toArray()); }
+/* gravity turn's frame (A's own): rest down, rest back, and the part's OUTER side (away from the body's middle) */
+function rfJigGravDirs(binv) { const D = rfJigInDirs(binv), x = new THREE.Matrix4().copy(binv).invert().elements[12];
+  return D.concat([new THREE.Vector3(x < 0 ? -1 : 1, 0, 0).applyMatrix4(new THREE.Matrix4().extractRotation(binv)).normalize().toArray()]); }
+/* down as the part feels it (A's frame): lying on its back a full breast doesn't sink into the ribs, it rolls off to
+   the outer side. The share of down that points into the body (rest back) is turned toward the outer side */
+function rfJigFeltDown(d, v) { const b = RF_JT.y = (RF_JT.y || new THREE.Vector3()).fromArray(d.gdir[1]), c = v.dot(b); if (c <= 0) return v;
+  return v.addScaledVector(b, -c).addScaledVector(RF_JT.ys = (RF_JT.ys || new THREE.Vector3()).fromArray(d.gdir[2]), c); }
 /* inward limit: the offset n (world) may reach at most `lim` (world units) along each inward direction of A (soft) */
 function rfJigInward(j, n, A, lim) { const T = RF_JT; T.m3 = T.m3 || new THREE.Matrix4(); T.m3.extractRotation(A.matrixWorld); const kn = .6 * lim;
   j.d.idir.forEach(a => { const w = T.x.fromArray(a).applyMatrix4(T.m3).normalize(), c = n.dot(w); if (!(c > kn)) return;
     n.addScaledVector(w, kn + (lim - kn) * Math.tanh((c - kn) / (lim - kn)) - c); }); }
 function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) return; const T = RF_JT;
-  if (on === false) { st.list.forEach(j => { j.b.position.copy(j.lc); j.off.copy(j.lc); j.o = null; if (j.F) { j.b.quaternion.copy(j.F); j.b.scale.set(1, 1, 1); } if (j.sag) { j.sag.b.position.set(0, 0, 0); j.sag.on = false; } }); return; }
+  if (on === false) { st.list.forEach(j => { j.b.position.copy(j.lc); j.off.copy(j.lc); j.o = null; if (j.F) { j.b.quaternion.copy(j.F); j.b.scale.set(1, 1, 1); } if (j.sag) { j.sag.b.position.set(0, 0, 0); j.sag.on = false; } j.gon = false; j.gq = null; j.b.quaternion.copy(j.F || new THREE.Quaternion()); }); return; }
   st.list = st.list.filter(j => j.b.parent);
   if (kick && kick !== st.lastKick) { st.kick = kick; st.lastKick = kick; }   // the same push object is passed again until the swing uses it: once here
   st.root.updateWorldMatrix(true, true);   // parents too: the fighter's group may have moved since the last render
@@ -1423,7 +1437,10 @@ function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) re
       T.v.subVectors(j.o, j.op); T.v.x *= 1 - dh; T.v.y *= 1 - dv; T.v.z *= 1 - dh; if (T.v.length() > reach) T.v.setLength(reach);
       T.n.copy(j.o).add(T.v); T.n.x -= kh * j.o.x; T.n.y -= kv * j.o.y; T.n.z -= kh * j.o.z; T.n.sub(T.a);   // inertia: the flesh resists the joint's acceleration
       if (st.kick) T.n.addScaledVector(st.kick, wpu * RF_JIG_DT);
-      if (d.weight > 0) T.n.y -= d.weight * 9.81 * RF_JIG_DT * RF_JIG_DT * wpu;   // gravity (world down, 9.81 m/s^2 x weight): heavy flesh sags and bounces on landings
+      if (d.weight > 0) { const gm = d.weight * 9.81 * RF_JIG_DT * RF_JIG_DT * wpu;   // gravity (world down, 9.81 m/s^2 x weight): heavy flesh sags and bounces on landings
+        if (d.gdir) { T.m3 = T.m3 || new THREE.Matrix4(); T.m3.extractRotation(A.matrixWorld); T.gi = (T.gi || new THREE.Matrix4()).copy(T.m3).invert();   // weight shift on: felt down (rolls off the ribs, not into them)
+          T.n.addScaledVector(rfJigFeltDown(d, T.g.set(0, -1, 0).applyMatrix4(T.gi)).applyMatrix4(T.m3), gm); }
+        else T.n.y -= gm; }
       const dl = T.n.length(), kn = .6 * reach;   // soft limit: eases into the reach instead of hitting a wall
       if (dl > kn) T.n.multiplyScalar((kn + (reach - kn) * Math.tanh((dl - kn) / (reach - kn))) / dl);
       if (d.inward > 0 && d.idir) rfJigInward(j, T.n, A, d.inward / 100 * wpu);   // filled with fat: it never sinks further into itself than this
@@ -1431,7 +1448,22 @@ function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) re
     if (st.col) { if (st.wb.length) rfJigWeapons(st); rfJigCollide(st); }   // collision (off unless a joint has it)
     if (s === steps) st.list.forEach(j => { if (j.o) j.off.copy(j.tt).add(j.o).applyMatrix4(T.i.copy(j.b.parent.matrixWorld).invert()); });
     st.kick = null; }
-  st.list.forEach(j => { rfJigPose(j); j.b.position.copy(j.pos); if (j.F) { j.b.quaternion.copy(j.q); j.b.scale.copy(j.sc); } j.b.updateMatrixWorld(true); if (j.sag) rfSagStep(j, steps); }); }
+  st.list.forEach(j => { rfJigPose(j); if (j.d.gturn > 0 && j.d.gdir) rfJigGrav(j, steps); j.b.position.copy(j.pos); if (j.F) { j.b.quaternion.copy(j.q); j.b.scale.copy(j.sc); } else if (j.gq) j.b.quaternion.copy(j.gq); j.b.updateMatrixWorld(true); if (j.sag) rfSagStep(j, steps); }); }
+/* gravity turn: a pendulum about its joint A. The part (A -> its flesh, lc) feels gravity's turning pull m x down; standing
+   upright (down = gdir[0], the body's rest down in A's frame) that pull is what the modelled shape already holds, so
+   only the CHANGE m x (down now - down upright) turns it: upside down it swings over toward the collarbone, on its back
+   it rolls up, leaning forward it barely turns (it hangs straight out: the spring + sag do that). The turn vector eases
+   on the part's spring; applied on top of the spring's own pose */
+function rfJigGrav(j, steps) { const d = j.d, T = RF_JT, A = j.b.parent; T.i.copy(A.matrixWorld).invert();
+  const dn = rfJigFeltDown(d, T.g.set(0, -1, 0).transformDirection(T.i)).sub(T.a.fromArray(d.gdir[0])), m = T.x.copy(j.lc).normalize();
+  const c = T.n.crossVectors(m, dn), cl = c.length(), lim = d.glim * Math.PI / 180, ph = cl > 1e-6 ? lim * Math.tanh(d.gturn * cl * Math.PI / 2 / lim) : 0;
+  const tgt = cl > 1e-6 ? c.multiplyScalar(ph / cl) : c.set(0, 0, 0); j.gv = j.gv || new THREE.Vector3(); j.gw = j.gw || new THREE.Vector3();
+  if (!j.gon) { j.gv.copy(tgt); j.gw.set(0, 0, 0); j.gon = true; }
+  else { const k = Math.max(.02, d.k || .05), dm = Math.min(.95, 2 * Math.sqrt(k)); for (let s = 0; s < steps; s++) { j.gw.addScaledVector(T.v.subVectors(tgt, j.gv), k).multiplyScalar(1 - dm); j.gv.add(j.gw); } }
+  const a = j.gv.length(); if (a < 1e-6) { j.gq = null; return; }
+  const q = T.q.setFromAxisAngle(T.v.copy(j.gv).divideScalar(a), a), pv = T.ol.copy(j.lc).multiplyScalar(RF_GRAV_PIVOT);   // about the part's base, not deep in the joint
+  j.pos.sub(pv).applyQuaternion(q).add(pv);
+  if (j.F) j.q.premultiply(q); else j.gq = (j.gq || new THREE.Quaternion()).copy(q); }
 /* the sag bone (in the jiggle bone's frame): world down read in that frame now (the compass), x the hang; 'tilt' = only
    the change from upright. It follows that target on the part's own spring (critically damped), so a turn or a whip
    swings it over instead of snapping */
