@@ -387,15 +387,30 @@ every slider names a real structure, so "wrong at this angle" points to which on
 | Standing, no motion | identical to the model | model as made | right (by construction) |
 | Volume (tissue inside the skin) | 843 ml / 1054 ml (L / R) | *large breast, roughly 700-1000 ml* | *plausible; the 25 % L/R difference comes from where the painted weights put each footprint, not from the mesh. Not checked further* |
 | Lean 90 (on all fours) | teardrop with a neck, nipple at the bottom, tip moves ~4 cm | Daniel's reference: narrow neck, round bulb | right look |
-| Lying back | slides ~1.4-2 cm toward the head, ~0.8 cm back, **almost no outward spread** | ~28 mm, mostly outward (prone vs supine, 5.1) | **too small, wrong direction: open** |
-| Bounce after a drop | ~3.8 Hz, settles in ~1.5 s | ~5-6 Hz (5.2) | a little soft |
-| Up vs down stiffness | not measured yet | 73.5 vs 658 N/m (Cai 2017) | open |
-| Frame cost | ~8-10 ms per tick for both breasts **on this test machine** (headless, software rendering, slow CPU) | the estimate in 6 said "well under 1 ms" | **the estimate was too low**; must be measured in the game on Windows |
-| Build at load | ~0.4-0.7 s for both | | fine |
+| Lying back | slides ~1.3-2.1 cm toward the head, ~0.9 cm back, ~0.2-0.5 cm outward (pass 2) | **no upright-to-supine figure found yet.** The ~28 mm in 5.1 is prone vs supine (gravity fully reversed), a bigger change than standing to lying back, so it was the wrong yardstick | outward drift now there and in the right direction; size unconfirmed |
+| Bounce after a drop | ~3.7 Hz, settles in ~0.4 s; downward travel 4.5 cm vs upward 1.6 cm after a jump | ~5-6 Hz (5.2) | a little soft (see 10.4) |
+| Frame cost | ~7.5-8 ms per tick for both breasts on this test machine (pass 1: 8.4-8.5 ms) | the estimate in 6 said "well under 1 ms" | **the estimate was too low**; must be measured in the game on Windows |
+| Build at load | ~0.4-0.7 s for both, + ~0.2 s for the skin map (pass 2) | | fine |
 
-*Why lying back hardly spreads: the cage stands on a flat chest-wall plane, while the real outward slide comes from
-the curved rib cage sloping away toward the armpit (5.1, 3.3). Next step: a curved wall (the chest surface itself)
-instead of the plane.*
+### 10.4 Pass 2 (2026-12-23 evening): what changed and what it showed
+- **Frame cost.** The skin's move (cage -> each skin point by its tetrahedron, then 3 smoothing passes along the
+  skin) is linear, so it is now precomputed at setup as one weighted sum per skin point over the cage points
+  (`rfFleshSkinOp`, ~200 k weights on Lucia). Rendered views are the same as before to within JPEG noise. Gain
+  ~10 % here: most of the time is the XPBD solve (~3 ms) and the normals (~2 ms), which are not linear. *A cheaper
+  solver would change the physics settings, so it was not swapped.*
+- **Lying back.** Two causes, both fixed: (1) the ring's hold was so stiff at any setting (150x the skin) that
+  "outer 0.3" held as hard as "inner 0.9"; the hold is now a stiffness that drops a decade per quarter of the setting
+  (`RF_FLESH.HOLD_DEC` 4). (2) The flat floor had no rib curve: the floor is now read as the ribs rolled flat (axis
+  on the body's middle, radius from how far the chest faces outward at the breast, 15-20 cm on Lucia) and each cage
+  point feels the load turned by the angle the ribs have turned under it (`rfFleshRibs`, `RF_FLESH.RIB`). A first
+  try with a cylinder wall did nothing: the cage's base never pressed into it because the loose layer carries it.
+- **Bounce.** *A linear spring at 5 Hz can only hang g / (2 pi 5)^2 = 1 cm, so a cage tuned to 5 Hz hangs far less
+  leaning forward. Real tissue gets both from its non-linear stiffness (5.2: soft at first, then the skin takes it).*
+  Measured: Skin 0.7 + Softness 0.3 gives 4.7 Hz but the lean-90 tip moves ~30 % less (1.1 vs 1.5 cm). The
+  defaults were left as they are (look first); both sliders are in Weight Studio.
+- **Base set boxy.** The profile had a vertical wall at the rim and a flat front. The rim now runs out into the
+  chest (exponent b > 1 on the upper and side slopes) and the front is more conical (smaller a). The base set still
+  hangs very little leaning forward: its cage is small (~0.45 kg, 6 cm tall, ~3-4 cells), so it is stiff. *Open.*
 
 ### 10.3 The breast base set (any body)
 
