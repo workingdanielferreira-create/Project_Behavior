@@ -198,6 +198,13 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
         <label title="The mesh's edges, to see each point"><input id="wire" type="checkbox"> Wireframe</label>
         <label title="The skeleton over the body (the picked bone in yellow)"><input id="bonesOn" type="checkbox" checked> Bones</label>
       </div>
+      <div class="row" title="Light: on = the light rides with the camera (a key light just above and to the left of your eye, a soft fill from the other side), so whatever you look at, front, back, under the arm or between the legs, is lit the same way. Off = the old fixed studio light (lights the front only)"><span class="lab">Light</span>
+        <label><input id="litCam" type="checkbox" checked> Follows the camera</label>
+        <button type="button" id="litReset" title="Light back to the default">Reset</button></div>
+      <div class="row" title="How strong the main (key) light is: it gives the body its shape"><span class="lab">Brightness</span><input id="litKey" type="range" min="0" max="3" step="0.05"><span id="litKeyV" class="note" style="padding:2px 6px"></span></div>
+      <div class="row" title="Soft light from everywhere: lifts the shadows (0 = hard, black shadow sides)"><span class="lab">Fill</span><input id="litFill" type="range" min="0" max="2" step="0.05"><span id="litFillV" class="note" style="padding:2px 6px"></span></div>
+      <div class="row"><span class="lab">Background</span><select id="litBg" aria-label="Background">
+        <option value="0b0f1c">Dark</option><option value="2a3040">Slate</option><option value="5a5f6a">Grey</option><option value="b9bec8">Light</option></select></div>
     </div>
     <div class="sec">
       <h2>Pose test</h2>
@@ -334,9 +341,18 @@ async function scanBases() { const L = C3D_BASES.map(b => ({file: b.file, name: 
 const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true, preserveDrawingBuffer: true});
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0f1c);
-scene.add(new THREE.HemisphereLight(0xc8d2ff, 0x2a1a24, .85)); const sun = new THREE.DirectionalLight(0xffffff, .75); sun.position.set(-3, 6, 5); scene.add(sun);
+/* Lighting (Daniel 2026-12-23: "everything's so dark; connect the light to the camera view so whatever is being looked at
+   is lit correctly"). Follows the camera (default): a key light above-left of the eye + a soft fill from the other side,
+   both children of the camera, so the side you look at is always the lit side (back, under the arm ...). Off = the old
+   fixed studio sun. The painted-weight shader reads the same key direction (LT.dir, view space) and strengths. */
+const hemi = new THREE.HemisphereLight(0xc8d2ff, 0x2a1a24, .85); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, .75); sun.position.set(-3, 6, 5); scene.add(sun);
+const LT = {cam: true, key: 1, fill: 1, bg: '0b0f1c', dir: new THREE.Vector3(), KEY: new THREE.Vector3(-.45, .55, 1).normalize(), FILL: new THREE.Vector3(.7, -.1, .6).normalize()};
+const camKey = new THREE.DirectionalLight(0xfff6ee, 1), camFill = new THREE.DirectionalLight(0xdfe6ff, .3);
 const grid = new THREE.GridHelper(3, 15, 0x2b3557, 0x1e2540); scene.add(grid);
 const cam = new THREE.PerspectiveCamera(24, 1, .01, 100), ctl = new THREE.OrbitControls(cam, cvs); ctl.enableDamping = true;
+scene.add(cam); [camKey, camFill].forEach(l => { cam.add(l); cam.add(l.target); l.target.position.set(0, 0, -1); });
+camKey.position.copy(LT.KEY).add(camKey.target.position); camFill.position.copy(LT.FILL).add(camFill.target.position);
 ctl.mouseButtons = {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN};
 function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(cvs); resize();
@@ -362,17 +378,17 @@ function drawRamp() { const id = $('ramp').value, stops = RAMPS[id] || RAMPS.hea
 /* the painted look: the weight per pixel (interpolated, not per-vertex colours), the ramp, threshold lines every 0.1 and
    a head-light so the shape stays readable */
 const wMat = new THREE.ShaderMaterial({side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, extensions: {derivatives: true},
-  uniforms: {ramp: {value: rampTex}, mode: {value: 0}, bands: {value: 1}, zero: {value: 1}},
+  uniforms: {ramp: {value: rampTex}, mode: {value: 0}, bands: {value: 1}, zero: {value: 1}, lDir: {value: LT.dir}, lKey: {value: .6}, lFill: {value: .45}},
   vertexShader: `attribute float wv; attribute vec3 wc; varying float vW; varying vec3 vC; varying vec3 vN;
     void main() { vW = wv; vC = wc; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D ramp; uniform float mode; uniform float bands; uniform float zero; varying float vW; varying vec3 vC; varying vec3 vN;
+  fragmentShader: `uniform sampler2D ramp; uniform float mode; uniform float bands; uniform float zero; uniform vec3 lDir; uniform float lKey; uniform float lFill; varying float vW; varying vec3 vC; varying vec3 vN;
     void main() { vec3 c;
       if (mode < .5) { float w = clamp(vW, 0.0, 1.0); c = texture2D(ramp, vec2(w * .996 + .002, .5)).rgb;
         if (zero > .5 && vW < .0005) c = vec3(.34, .36, .42);
         if (bands > .5 && vW > .0005) { float t = w * 10.0, fw = max(fwidth(t), 1e-4), d = abs(fract(t + .5) - .5) / fw; float ln = 1.0 - clamp(d - .6, 0.0, 1.0);
           float major = 1.0 - step(.01, abs(t - 5.0)) ; c = mix(c, vec3(.03, .03, .05), ln * (.4 + .35 * major)); } }
       else c = vC;
-      float l = .5 + .5 * abs(dot(normalize(vN), normalize(vec3(.25, .45, 1.0))));
+      float l = lFill + lKey * abs(dot(normalize(vN), lDir));
       gl_FragColor = vec4(c * l, 1.0); }`});
 const wireMat = new THREE.LineBasicMaterial({color: 0x000000, transparent: true, opacity: .28});
 
@@ -1218,8 +1234,26 @@ function camLockTick() { if (!CL.on || !W.root || !W.meshes || !W.meshes.length)
   new THREE.Matrix4().multiplyMatrices(CL.last, CL.v.matrix).decompose(cam.position, cam.quaternion, cam.scale); cam.updateMatrixWorld(true); }
 function camFree(fn) { const on = CL.on; if (on) setCamLock(false); fn(); if (on) setCamLock(true); }   // a set view (Front, Frame bone ...) is taken as the new locked view
 $('camLock').onclick = () => setCamLock(!CL.on);
+/* lighting: the settings -> the lights + the weight shader (kept between sessions, pbWeightLight) */
+function applyLight(save) { const on = LT.cam;
+  camKey.visible = camFill.visible = on; sun.visible = !on;
+  camKey.intensity = .8 * LT.key; camFill.intensity = .3 * LT.fill; hemi.intensity = (on ? .5 : .85) * LT.fill; if (!on) sun.intensity = .75 * LT.key;
+  wMat.uniforms.lKey.value = .6 * LT.key; wMat.uniforms.lFill.value = .5 * LT.fill;
+  scene.background = new THREE.Color('#' + LT.bg);
+  $('litCam').checked = on; $('litKey').value = LT.key; $('litFill').value = LT.fill; $('litBg').value = LT.bg;
+  $('litKeyV').textContent = LT.key.toFixed(2); $('litFillV').textContent = LT.fill.toFixed(2);
+  if (save !== false) localStorage.setItem('pbWeightLight', JSON.stringify({cam: on, key: LT.key, fill: LT.fill, bg: LT.bg})); }
+function lightTick() { if (LT.cam) LT.dir.copy(LT.KEY);   // view space: rides with the camera
+  else { cam.updateMatrixWorld(); LT.dir.copy(sun.position).normalize().transformDirection(cam.matrixWorldInverse); } }
+$('litCam').onchange = () => { LT.cam = $('litCam').checked; applyLight(); };
+$('litKey').oninput = () => { LT.key = +$('litKey').value; applyLight(); };
+$('litFill').oninput = () => { LT.fill = +$('litFill').value; applyLight(); };
+$('litBg').onchange = () => { LT.bg = $('litBg').value; applyLight(); };
+$('litReset').onclick = () => { Object.assign(LT, {cam: true, key: 1, fill: 1, bg: '0b0f1c'}); applyLight(); };
+try { const j = JSON.parse(localStorage.getItem('pbWeightLight') || 'null'); if (j) { LT.cam = j.cam !== false; LT.key = +j.key >= 0 ? +j.key : 1; LT.fill = +j.fill >= 0 ? +j.fill : 1; if ([...$('litBg').options].some(o => o.value === j.bg)) LT.bg = j.bg; } } catch (e) {}
+applyLight(false);
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt); physTick(dt);
-  if (W.jigDirty && !painting && performance.now() - W.jigAt > 90) jigView(); ctl.update(); camLockTick(); renderer.render(scene, cam); }
+  if (W.jigDirty && !painting && performance.now() - W.jigAt > 90) jigView(); ctl.update(); camLockTick(); lightTick(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 async function useDir(h) { W.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); await fillClips(); }
 $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
