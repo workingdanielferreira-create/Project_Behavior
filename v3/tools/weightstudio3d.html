@@ -224,6 +224,9 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
       </div>
       <div class="row" id="physLeanR" hidden><span class="lab">Lean</span><input id="physLean" type="range" min="-180" max="180" step="1" value="0" title="Lean the whole body forward (+) / back (-), degrees, all the way round (180 = upside down), turned about the body's own middle so it stays in view: the sag and the weight shift follow down. Double-click = upright"><span id="physLeanV" class="note" style="padding:2px 6px"></span></div>
       <div class="row" id="physTiltR" hidden><span class="lab">Tilt</span><input id="physTilt" type="range" min="-180" max="180" step="1" value="0" title="Tilt the whole body sideways, to her right (+) / left (-), degrees, all the way round (180 = upside down), about the body's own middle like Lean (the two add up): the sag and the weight shift follow down. Double-click = upright"><span id="physTiltV" class="note" style="padding:2px 6px"></span></div>
+      <div class="row" title="Breast base set (Daniel 2026-12-23, v3/BREAST_PHYSICS.md): this body gets a pair of breasts of its own, shaped from the anatomy (wider toward the armpit, a straighter upper slope, a fuller lower pole over the fold, the nipple a little low and outward), laid onto its chest with its own skin texture and tucked under its skin at the edge, moving with Physical flesh. For a body that has no breasts of its own (a body that has them: tick Physical flesh on its pectoral joints instead). Saved in the rig; the game, Character Studio and Rig Forge build it at load. Shows in Live physics"><span class="lab">Breast base set</span>
+        <label><input id="bsOn" type="checkbox"> add to this body</label></div>
+      <div id="bsBox" class="sec" style="gap:6px" hidden></div>
       <div class="jl" id="jgList"></div>
       <div id="jgBox" class="sec" style="gap:6px">
         <div class="row" title="Skin weight coverage: how far the jiggling skin reaches in each direction, in cm. 0 = the bone's own skin weights; + = it takes in that much more skin that way (from the neighbouring bones: that skin then follows the jiggle), - = pulls in. A + on one side and a - on the other shifts it. Left / right = the character's own; Mirror X sets the twin too (left / right swapped). The Jiggle view shows the result. Character Studio 3D can change it per character"><b style="font-size:12px">Coverage (cm)</b>
@@ -254,6 +257,9 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
           <input id="jTear" type="range" min="0" max="100" step="1" aria-label="Tear drop 0 to 100"><span id="jTearV" class="note" style="padding:2px 6px"></span></div>
         <div class="row" title="Smooth surface (Daniel 2026-12-23: smooth the edge at the bottom of the breast): when the body loads, this part's skin gets finer triangles that follow its curve, so the outline is round instead of a few straight segments. It is added after the physics is set up, so the part moves exactly as without it. The .glb and the weights are unchanged. Shows in Live physics (P) and the game"><span class="lab">Smooth surface</span>
           <label><input id="jSurf" type="checkbox"> finer, curved skin</label></div>
+        <div class="row" title="Physical flesh (Daniel 2026-12-23, v3/BREAST_PHYSICS.md): the part is simulated the way the real thing is built: a soft, nearly incompressible fat filling inside a stiffer skin that is slack until it stretches, on a loose layer that slides over the chest, held round its edge strongest at the sternum and the fold. Hang, lean, lying back, upside down and the bounce all come out of that one simulation and move the body's own skin. While it is on, this part's bone spring, Sag, Weight shift, Tear drop and Hang shapes are not used. Try it with Live physics + Lean / Shake"><span class="lab">Physical flesh</span>
+          <label><input id="jFlesh" type="checkbox"> simulate fat + skin</label></div>
+        <div id="flBox" hidden></div>
         <div id="hsBox" class="hs" hidden>
           <div class="row"><b>Hang shapes</b><span class="note" style="padding:2px 6px">one shape per way down; the game blends them by where down points</span></div>
           <div class="row hsPoses" id="hsPoses" title="Turn on Live physics and turn the body to that pose (Lean / Tilt). Sculpting then edits the shape of that pose"></div>
@@ -408,7 +414,8 @@ async function openBase(path, keep) {
   const gl = await c3dParse(buf.slice(0)), root = gl.scene; root.updateMatrixWorld(true);
   W.rawJoints = rfJointsOf(root);
   const keyOf = new Map(), list = rfMeshes(root); list.forEach((m, mi) => keyOf.set(m.geometry, list.filter(o => o.name === m.name).length > 1 || !m.name ? '#' + mi : m.name));
-  let info = null; if (W.rig0) { try { info = rfApply(root, W.rig0); } catch (e) { console.error(e); status('The rig file could not be applied: ' + e.message, true); } }
+  W.bs = W.rig0 && W.rig0.breast_base ? JSON.parse(JSON.stringify(W.rig0.breast_base)) : null; bsFill();
+  let info = null; if (W.rig0) { try { info = rfApply(root, rfNoBase(W.rig0)); } catch (e) { console.error(e); status('The rig file could not be applied: ' + e.message, true); } }
   root.updateMatrixWorld(true);
   bodyGroup.clear(); overGroup.clear(); scene.remove(W.root || new THREE.Object3D()); W.root = root; scene.add(root);
   mixer = null; clipAct = null; W.bendUndo = null;
@@ -801,7 +808,7 @@ $('xferBtn').onclick = () => { const t = +$('xferTo').value, b = bodyMesh(); if 
 /* the body read again from its .glb, every skinned mesh paired with the painted copy it matches: [[mesh, M], ...].
    rig: apply the rig file without its stored skin (the model's own weights on the rig's joints) */
 async function freshPairs(rig) { const gl = await c3dParse(W.buf.slice(0)), keyOf = new Map(), list = rfMeshes(gl.scene); list.forEach((m, mi) => keyOf.set(m.geometry, list.filter(o => o.name === m.name).length > 1 || !m.name ? '#' + mi : m.name));
-  if (rig && W.rig0) { const r = Object.assign({}, W.rig0); delete r.skin; rfApply(gl.scene, r); }
+  if (rig && W.rig0) { const r = Object.assign({}, W.rig0); delete r.skin; delete r.breast_base; rfApply(gl.scene, r); }
   gl.scene.updateMatrixWorld(true); const L = []; gl.scene.traverse(o => { if (o.isSkinnedMesh && o.geometry.attributes.skinIndex) L.push(o); });
   return {scene: gl.scene, pairs: L.map(o => [o, W.meshes.find(M => M.key === keyOf.get(o.geometry) && M.n === o.geometry.attributes.position.count)]).filter(x => x[1])}; }
 $('ownBtn').onclick = async () => { if (!W.buf) return; status('Reading the model\'s own weights…');
@@ -848,7 +855,7 @@ $('luciaBtn').onclick = async () => { if (!W.lsrc) { const ref = RF_TEMPLATES.lu
    crease / floor (RIG_SPEC section 15). The physics (amount, stiffness, weight, collision) stays Rig Studio's. The
    Jiggle view runs rigfit.js rfJigParts on the weights as painted now: coverage, one point one part and the still
    buffer exactly as rfJiggleBake does at load (before Amount's fall-off) */
-const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'grav_turn', 'grav_lim', 'tear', 'shape', 'surf']);
+const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'grav_turn', 'grav_lim', 'tear', 'shape', 'surf', 'flesh']);
 const jigKey = g => { if (g < 0) return null; const a = W.bname[g], b = W.bones[g] && W.bones[g].name; return W.jig[a] ? a : W.jig[b] ? b : null; };
 const jigOn = n => !!(n && W.jig[n] && rfJigNum(W.jig[n].amt, RF_JIG_DEF.amt) > 0);
 function jigBoneOf(n) { let i = W.bname.indexOf(n); if (i < 0) i = W.bones.findIndex(b => b.name === n); return i; }
@@ -861,7 +868,7 @@ function fillJig() { const el = $('jgList'); if (!el) return; el.innerHTML = '';
     $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; $('jFade').value = d.fade_up || 0; $('jFadeV').textContent = d.fade_up > 0 ? (+d.fade_up).toFixed(1) + ' cm' : 'off';
     const sg = rfJigSag(d, {}); $('jSag').value = sg.sag; $('jSagV').textContent = sg.sag > 0 ? sg.sag + ' (' + (sg.sag / 100 * RF_SAG_MAX_CM).toFixed(1) + ' cm on red)' : 'off'; $('jSagMode').value = sg.sag_mode; $('jSagLift').value = sg.sag_lift; $('jSagLiftV').textContent = sg.sag_lift > 0 ? sg.sag_lift + ' %' : 'off'; $('jGrav').value = sg.grav_turn; $('jGravV').textContent = sg.grav_turn > 0 ? sg.grav_turn + ' %' : 'off'; $('jGravLim').value = sg.grav_lim; $('jGravLimV').textContent = sg.grav_lim + '°'; $('jSagPush').value = sg.sag_push; $('jSagPushV').textContent = sg.sag_push > 0 ? sg.sag_push + ' %' : 'off';
     sg.sag_b.forEach((v, i) => { const el = $('jSagB' + i); if (el && document.activeElement !== el) el.value = v; });
-    $('jTear').value = sg.tear; $('jTearV').textContent = sg.tear > 0 ? sg.tear + '' : 'off'; $('jSurf').checked = d.surf > 0; }
+    $('jTear').value = sg.tear; $('jTearV').textContent = sg.tear > 0 ? sg.tear + '' : 'off'; $('jSurf').checked = d.surf > 0; flFill(d); }
   hsFill(on ? n : null);
   $('jgNote').textContent = !names.length ? 'No joint of this body jiggles (Rig Studio 3D: pick a joint, tick Jiggle). Its coverage is set here once it does.' :
     on ? 'Coverage of ' + n + ($('mirror').checked && jigTwin(n) ? ' (Mirror X: ' + jigTwin(n) + ' too, left / right swapped)' : '') + '. The Jiggle view (J) shows the skin its jiggle bone takes.' : 'Pick a jiggling bone above to set which skin its jiggle takes.'; }
@@ -1000,11 +1007,14 @@ async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.ri
   if (W.wver !== W.wverSaved || !(base && base.format === RF_FORMAT)) { out.weights = 'painted'; out.skin = Object.assign({}, out.skin || {}, skinEntries());
     out.painted = {by: 'Weight Studio 3D', at: new Date().toISOString(), meshes: W.meshes.length, points: W.meshes.reduce((a, M) => a + M.n, 0)}; }
   out.soft = Math.round(W.soft * 100) / 100; out.smooth = W.smooth;   // Auto from joints' settings
+  { const c = rfBaseCfg(W.bs); delete out.breast_base; if (c) { const o = {on: 1}; for (const k in RF_BASE_DEF) if (W.bs[k] != null && Math.abs(c[k] - RF_BASE_DEF[k]) > 1e-9) o[k] = c[k];
+      const f = {}; for (const k in RF_FLESH_DEF) if (W.bs.flesh && W.bs.flesh[k] != null && Math.abs(c.flesh[k] - RF_FLESH_DEF[k]) > 1e-9) f[k] = c.flesh[k]; if (Object.keys(f).length) o.flesh = f; out.breast_base = o; } }   // breast base set (whole body)
   if (out.jiggle) for (const n in out.jiggle) { const o = out.jiggle[n], g = W.jig[n]; if (!o || !g) continue; JIG_WKEYS.forEach(k => delete o[k]);   // coverage = this studio's, physics = Rig Studio's
     RF_JIG_COV.forEach(k => { const v = Math.round((+g['cov_' + k] || 0) * 10) / 10; if (v) o['cov_' + k] = v; }); if (g.cov_corner > 0) o.cov_corner = 1;
     if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; if (g.fade_up > 0) o.fade_up = Math.round(g.fade_up * 10) / 10;
     const sg = rfJigSag(g, {}); if (sg.sag_push > 0) o.sag_push = sg.sag_push; if (sg.grav_turn > 0) { o.grav_turn = sg.grav_turn; if (sg.grav_lim !== 40) o.grav_lim = sg.grav_lim; } if (sg.sag > 0) { o.sag = sg.sag; if (sg.sag_b.some(v => v !== 100)) o.sag_b = sg.sag_b.slice(); if (sg.sag_mode === 'tilt') o.sag_mode = 'tilt'; if (sg.sag_lift > 0) o.sag_lift = sg.sag_lift; }
-    if (sg.tear > 0) o.tear = sg.tear; const sh = hsClean(g.shape); if (sh) o.shape = sh; if (g.surf > 0) o.surf = 1; }
+    if (sg.tear > 0) o.tear = sg.tear; const sh = hsClean(g.shape); if (sh) o.shape = sh; if (g.surf > 0) o.surf = 1;
+    const fc = rfFleshCfg(g.flesh); if (fc) { o.flesh = {on: 1}; for (const k in RF_FLESH_DEF) if (Math.abs(fc[k] - RF_FLESH_DEF[k]) > 1e-9) o.flesh[k] = Math.round(fc[k] * 1000) / 1000; } }
   return out; }
 async function save() { if (!W.path || !W.meshes.length) return; const lockedBad = W.bones.filter((b, g) => !b.userData.wsOk && counts[g]).length;
   const data = await rigToSave(), txt = JSON.stringify(data) + '\n', p = rigPath(W.path);
@@ -1062,7 +1072,7 @@ async function physBuild() { const tk = ++PH.build; PH.key = physKey(); PH.at = 
   try { const rig = await rigToSave(), gl = await c3dParse(W.buf.slice(0)); rfApply(gl.scene, rig); rfJiggleScene(gl.scene, rig);
     if (tk !== PH.build || !PH.on) return; gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
     physGroup.clear(); physGroup.add(gl.scene); PH.root = gl.scene; PH.st = rfJiggleSetup(gl.scene); PH.bones = {}; gl.scene.traverse(o => { if (o.isBone && !/^Swing_/.test(o.name)) PH.bones[o.name] = o; });
-    status('Live physics: ' + PH.st.list.length + ' jiggling part(s)' + (PH.st.list.some(j => j.sag) ? ', ' + PH.st.list.filter(j => j.sag).length + ' with sag' : '') + '. Shake (K) to jolt it; Lean / Tilt to turn it.'); }
+    const nf = (PH.st.flesh || []).length, bad = PH.st.fleshWhy; status('Live physics: ' + PH.st.list.length + ' jiggling part(s)' + (nf ? ', ' + nf + ' with physical flesh' : '') + (bad ? ' (physical flesh not built: ' + bad + ')' : '') + (PH.st.list.some(j => j.sag) ? ', ' + PH.st.list.filter(j => j.sag).length + ' with sag' : '') + '. Shake (K) to jolt it; Lean / Tilt to turn it.'); }
   catch (e) { console.error(e); status('Live physics failed: ' + e.message, true); } }
 function setPhys(on) { PH.on = on; $('physBtn').setAttribute('aria-pressed', on); ['physShake', 'physLeanR', 'physTiltR'].forEach(k => $(k).hidden = !on);
   bodyGroup.visible = overGroup.visible = !on; physGroup.visible = on; if (!on) { PH.build++; physGroup.clear(); PH.st = PH.root = null; } else if (W.buf) physBuild(); }
@@ -1083,7 +1093,7 @@ function physTick(dt) { if (!PH.on || !PH.root) return;
   if (physKey() !== PH.key && performance.now() - PH.at > 400) { physBuild(); }
   W.root.traverse(o => { if (!o.isBone) return; const b = PH.bones[o.name]; if (b) { b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale); } });
   physLean(); if (HSC.stroke) return;   // a sculpt stroke works on the body as it stands: no physics under the brush
-  rfJiggleTick(PH.st, dt, true, 0, PH.kick); PH.kick = null; hsNote(); }
+  rfJiggleTick(PH.st, dt, true, 0, PH.kick); PH.kick = null; hsNote(); if ((PH.n2 = (PH.n2 || 0) + 1) % 30 === 0) { if (W.bs && !$('bsBox').hidden) bsFill(); if (!$('flBox').hidden) { const n = jigKey(W.act); if (n && W.jig[n]) flFill(W.jig[n]); } } }
 $('physBtn').onclick = () => setPhys(!PH.on);
 $('physShake').onclick = () => { PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); };
 ['physLean', 'physTilt'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = el.value + '°'; }; el.ondblclick = () => { el.value = 0; el.oninput(); }; el.oninput(); });
@@ -1127,6 +1137,35 @@ document.querySelectorAll('#hsOpSeg button').forEach(b => b.onclick = () => { HS
 ['hsRad', 'hsStr'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = k === 'hsRad' ? el.value + ' cm' : (+el.value).toFixed(2); }; el.oninput(); });
 $('jTear').oninput = () => { const v = +$('jTear').value; jigEdit(m => { if (v > 0) W.jig[m].tear = v; else delete W.jig[m].tear; }); };
 $('jTear').onchange = () => jigCommit('Tear drop ' + $('jTear').value);
+/* Physical flesh (rigfit.js RF_FLESH_UI): one slider per setting, named by the anatomy it stands for */
+(function flUi() { const box = $('flBox'); Object.keys(RF_FLESH_UI).forEach(k => { const [lab, step, tip] = RF_FLESH_UI[k], R = RF_FLESH_RANGE[k], row = document.createElement('div'); row.className = 'row'; row.title = lab + ': ' + tip;
+    row.innerHTML = '<span class="lab">' + lab + '</span><input id="fl_' + k + '" type="range" min="' + R[0] + '" max="' + R[1] + '" step="' + step + '" aria-label="' + lab + '"><span id="fl_' + k + 'V" class="note" style="padding:2px 6px"></span>'; box.appendChild(row);
+    const el = row.querySelector('input'); el.oninput = () => { const v = +el.value; jigEdit(m => { const f = W.jig[m].flesh || (W.jig[m].flesh = {on: 1}); f[k] = v; }); };
+    el.ondblclick = () => { el.value = RF_FLESH_DEF[k]; el.oninput(); jigCommit(lab + ' back to default'); }; el.onchange = () => jigCommit(lab + ' ' + el.value); });
+  const n = document.createElement('div'); n.className = 'row'; n.innerHTML = '<span class="note" id="flNote" style="padding:2px 6px"></span>'; box.appendChild(n); })();
+function flFill(d) { const c = rfFleshCfg(d.flesh); $('jFlesh').checked = !!c; $('flBox').hidden = !c; if (!c) return;
+  Object.keys(RF_FLESH_UI).forEach(k => { const el = $('fl_' + k); if (document.activeElement !== el) el.value = c[k]; $('fl_' + k + 'V').textContent = (+c[k]).toFixed(RF_FLESH_UI[k][1] < .1 ? 2 : 1); });
+  const fl = PH.st && PH.st.flesh && PH.st.flesh.find(f => f.j.d.n === jigKey(W.act));
+  $('flNote').textContent = fl ? 'Live: ' + fl.np + ' cage points, ' + Math.round(fl.vol * 1e6) + ' ml (' + Math.round(fl.vol * RF_FLESH.RHO * fl.cfg.mass * 1000) + ' g), ' + fl.ms.toFixed(1) + ' ms a frame. Double-click a slider: default.' : (PH.st && PH.st.fleshWhy ? 'Not built: ' + PH.st.fleshWhy : 'Turn on Live physics (P) to see it move. Double-click a slider: default.'); }
+/* Breast base set (rigfit.js rfBaseScene): rig.breast_base = {on, shape settings, flesh: {...}}, a whole-body setting */
+function bsEdit(f) { if (!W.bsPre) W.bsPre = JSON.parse(JSON.stringify(W.bs || null)); f(); W.jigV = (W.jigV || 0) + 1; W.jigDirty = true; bsFill(); drawFile(); }
+function bsCommit(label) { const pre = W.bsPre; W.bsPre = null; if (JSON.stringify(pre) === JSON.stringify(W.bs || null)) return; status(label + '. Save keeps it.'); }
+(function bsUi() { const box = $('bsBox'), add = (pre, UI, R, get) => Object.keys(UI).forEach(k => { const [lab, step, tip] = UI[k], row = document.createElement('div'); row.className = 'row'; row.title = lab + ': ' + tip;
+      row.innerHTML = '<span class="lab">' + lab + '</span><input id="' + pre + k + '" type="range" min="' + R[k][0] + '" max="' + R[k][1] + '" step="' + step + '" aria-label="' + lab + '"><span id="' + pre + k + 'V" class="note" style="padding:2px 6px"></span>'; box.appendChild(row);
+      const el = row.querySelector('input'); el.oninput = () => { const v = +el.value; bsEdit(() => { const o = get(); o[k] = v; }); }; el.onchange = () => bsCommit(lab + ' ' + el.value);
+      el.ondblclick = () => { bsEdit(() => { delete get()[k]; }); bsCommit(lab + ' back to default'); }; });
+  add('bs_', RF_BASE_UI, RF_BASE_RANGE, () => W.bs);
+  const h = document.createElement('div'); h.className = 'row'; h.innerHTML = '<b>How it moves</b><span class="note" style="padding:2px 6px">Physical flesh of the base set</span>'; box.appendChild(h);
+  add('bsf_', RF_FLESH_UI, RF_FLESH_RANGE, () => W.bs.flesh || (W.bs.flesh = {}));
+  const n = document.createElement('div'); n.className = 'row'; n.innerHTML = '<span class="note" id="bsNote" style="padding:2px 6px"></span>'; box.appendChild(n); })();
+function bsFill() { const c = rfBaseCfg(W.bs); $('bsOn').checked = !!c; $('bsBox').hidden = !c; if (!c) return;
+  const fmt = (k, v, st) => (+v).toFixed(st < .1 ? 2 : st < 1 ? 1 : 0);
+  Object.keys(RF_BASE_UI).forEach(k => { const el = $('bs_' + k); if (document.activeElement !== el) el.value = c[k]; $('bs_' + k + 'V').textContent = fmt(k, c[k], RF_BASE_UI[k][1]); });
+  Object.keys(RF_FLESH_UI).forEach(k => { const el = $('bsf_' + k); if (document.activeElement !== el) el.value = c.flesh[k]; $('bsf_' + k + 'V').textContent = fmt(k, c.flesh[k], RF_FLESH_UI[k][1]); });
+  const fl = PH.st && PH.st.flesh ? PH.st.flesh.filter(f => f.meshes.some(e => e.m.userData.rfBaseMesh)) : [];
+  $('bsNote').textContent = fl.length ? 'Live: ' + fl.map(f => Math.round(f.vol * 1e6) + ' ml').join(' + ') + ', ' + fl.reduce((a, f) => a + f.ms, 0).toFixed(1) + ' ms a frame. Double-click a slider: default.' : 'Turn on Live physics (P) to see it on the body. Double-click a slider: default.'; }
+$('bsOn').onchange = () => { const on = $('bsOn').checked; bsEdit(() => { if (on) W.bs = Object.assign({}, W.bs || {}, {on: 1}); else if (W.bs) W.bs.on = 0; }); bsCommit('Breast base set ' + (on ? 'on' : 'off')); if (on && !PH.on) status('Breast base set on: turn on Live physics (P) to see it.'); };
+$('jFlesh').onchange = () => { const on = $('jFlesh').checked; jigEdit(m => { if (on) W.jig[m].flesh = Object.assign({}, W.jig[m].flesh || {}, {on: 1}); else delete W.jig[m].flesh; }); jigCommit('Physical flesh ' + (on ? 'on' : 'off')); };
 $('jSurf').onchange = () => { const on = $('jSurf').checked; jigEdit(m => { if (on) W.jig[m].surf = 1; else delete W.jig[m].surf; }); jigCommit('Smooth surface ' + (on ? 'on' : 'off')); };
 const hsShapes = () => Object.keys(W.jig).filter(m => W.jig[m] && rfJigSag(W.jig[m], {}).tear > 0);
 $('hsClear').onclick = () => { const t = hsTarget(); if (!t) return; jigEdit(() => {}); hsShapes().forEach(m => { const sh = W.jig[m].shape; if (sh && sh.s) delete sh.s[t.n]; }); W.jigV++; jigCommit('Cleared the ' + (HS_NAMES[t.n] || t.n) + ' sculpt'); fillJig(); };
