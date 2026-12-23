@@ -439,6 +439,17 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   the spring's offset may reach at most this far along the body's rest down (-y) and back (-z), carried by A (soft stop
   past 60 %, `rfJigInward`); up, forward and sideways stay free; 0 = no limit (as before). Rig Studio "Inward limit".
   Lucia's breasts 2 cm (her gravity sag was 3.9 cm, the lower pole folded over the fold).
+- Sag by paint colour (Daniel 2026-12-23, set in Weight Studio 3D beside the colours): `sag` 0..100 (100 = 5 cm,
+  `RF_SAG_MAX_CM`, on a full-colour point), `sag_b` = 5 percentages for the 20 / 40 / 60 / 80 / 100 % weight bands
+  (blended between bands; default 100 each = the hang follows the colour), `sag_mode` `always` (hangs at rest too: the
+  overhang that makes a fold) / `tilt` (only the change from upright). A bone `Swing_Sag_<joint>` under the jiggle
+  bone takes colour x band % of each point's jiggle share (`rfSagSplit`, one more influence: the smallest other gives
+  way as in the bake), so the jiggle still moves all of it. Each frame (`rfSagStep`) world down is read in the jiggle
+  bone's frame (the compass: leaning, turning, whips) and the bone follows it on the part's own spring. 0 = off.
+  `sag_lift` 0..100 = the limb beside the part (same parent, nearest: a glute's thigh) swinging forward takes the hang
+  away (all of it at 70 deg, then the cheek rises up to 40 % the other way; back swing eases it half as much).
+  Lucia: glutes 30 + sag_lift 100 (cheek ~1 cm over the fold standing), breasts 25. Weight Studio's Live physics (P) + Shake (K) +
+  Lean preview it.
 - The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
   (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
   they were taken as the skin and the body past their edges never jiggled (the sharp edge on her upper chest).
