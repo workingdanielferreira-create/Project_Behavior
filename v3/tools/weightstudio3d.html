@@ -130,7 +130,7 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
       <button type="button" id="vBack" title="Back view (3)">Back</button>
       <button type="button" id="vTop" title="Top view (4)">Top</button>
       <button type="button" id="vFocus" title="Frame the picked bone's skin (F)">Frame bone</button>
-      <button type="button" id="camLock" aria-pressed="false" title="Lock camera (O): the camera rides along with the body's middle, so the angle and distance you set stay the same however she moves (clip, Lean, Tilt). Orbit / zoom / pan still work and are kept">Lock camera</button>
+      <button type="button" id="camLock" aria-pressed="false" title="Lock camera (O): locks the camera on her as it faces her now; wherever she moves, turns, leans or tilts, the camera moves with her, so she stays in the same frame at the same angle. Orbit / zoom / pan still work round her; Front / Side / Frame bone set a new locked view">Lock camera</button>
     </div>
     <div class="tip"><b>Paint</b>: left drag on the body · <kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit · right drag = pan · wheel = zoom · <kbd>Ctrl</kbd>+click = pick the bone under the cursor · <kbd>Shift</kbd>+click = take the weight there as Value · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength · <kbd>R</kbd> <kbd>A</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>S</kbd> brushes · <kbd>M</kbd> mirror · <kbd>H</kbd> hide asset · <kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines · <kbd>V</kbd> view · <kbd>J</kbd> jiggle view · <kbd>Space</kbd> play pose · <kbd>O</kbd> lock camera</div>
     <div class="legend" id="legend"><canvas id="legendCvs" width="512" height="12"></canvas><div class="ticks"><span>0</span><span>.1</span><span>.2</span><span>.3</span><span>.4</span><span>.5</span><span>.6</span><span>.7</span><span>.8</span><span>.9</span><span>1</span></div></div>
@@ -324,7 +324,7 @@ const cam = new THREE.PerspectiveCamera(24, 1, .01, 100), ctl = new THREE.OrbitC
 ctl.mouseButtons = {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN};
 function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(cvs); resize();
-function view(k) { const H = W.H, d = H * 3.3, t = new THREE.Vector3(W.mx, H * .55, 0);
+function view(k) { if (typeof CL !== 'undefined' && CL.on) return camFree(() => view(k)); const H = W.H, d = H * 3.3, t = new THREE.Vector3(W.mx, H * .55, 0);
   const at = {front: [0, 0, d], side: [d, 0, 0], back: [0, 0, -d], top: [0, d, .001]}[k]; ctl.target.copy(t); cam.position.set(t.x + at[0], t.y + at[1], t.z + at[2]); ctl.update(); }
 ['Front', 'Side', 'Back', 'Top'].forEach(k => { $('v' + k).onclick = () => view(k.toLowerCase()); });
 const bodyGroup = new THREE.Group(); scene.add(bodyGroup);   // the painted copies (CPU-skinned, so what you see is what you paint)
@@ -1010,7 +1010,7 @@ window.addEventListener('keydown', e => { const typing = /input|select|textarea/
   else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
   else if (k === '[' || k === ']') { const up = k === ']'; if (e.shiftKey) setNum('str', W.str + (up ? .05 : -.05)); else setNum('rad', W.rad * (up ? 1.15 : 1 / 1.15)); }
   else if (k === '{' || k === '}') setNum('str', W.str + (k === '}' ? .05 : -.05)); });
-$('vFocus').onclick = () => { const g = W.act; if (g < 0) return; const box = new THREE.Box3(), v = new THREE.Vector3(); let any = false;
+$('vFocus').onclick = () => { if (CL.on) return camFree(() => $('vFocus').onclick()); const g = W.act; if (g < 0) return; const box = new THREE.Box3(), v = new THREE.Vector3(); let any = false;
   for (let k = 0; k < W.nodes; k++) if (W.nodeVis[k] && wOfBone(getW(k), g) > .05) { box.expandByPoint(npos(k, v)); any = true; } if (!any) W.bones[g].getWorldPosition(v), box.expandByPoint(v), box.expandByScalar(.05);
   const c = box.getCenter(new THREE.Vector3()), r = Math.max(.08, box.getSize(new THREE.Vector3()).length()); const dir = cam.position.clone().sub(ctl.target).normalize(); ctl.target.copy(c); cam.position.copy(c).addScaledVector(dir, r * 2.6); ctl.update(); };
 window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
@@ -1049,17 +1049,33 @@ function physTick(dt) { if (!PH.on || !PH.root) return;
 $('physBtn').onclick = () => setPhys(!PH.on);
 $('physShake').onclick = () => { PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); };
 ['physLean', 'physTilt'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = el.value + '°'; }; el.ondblclick = () => { el.value = 0; el.oninput(); }; el.oninput(); });
-/* Lock camera (Daniel 2026-12-23: "keep the same camera angle on the character regardless of how they move around"):
-   the camera and its orbit target move by however much the body's middle moved since last frame (the painted body's
-   middle; with Live physics on, the physics body's: the Lean / Tilt pivot keeps that still), so the view you set
-   stays on her. Orbit / zoom / pan work as usual and are kept */
-const CL = {on: false, c: null};
-function setCamLock(on) { CL.on = on; CL.c = null; $('camLock').setAttribute('aria-pressed', on); localStorage.setItem('pbWeightCamLock', on ? 1 : 0); }
-function camLockTick() { if (!CL.on || !W.meshes || !W.meshes.length) return; const c = physPivot(new THREE.Vector3());
-  if (CL.c) { const d = c.clone().sub(CL.c); if (d.lengthSq() > 1e-12 && d.lengthSq() < .25) { cam.position.add(d); ctl.target.add(d); } } CL.c = c; }
+/* Lock camera (Daniel 2026-12-23: "lock the camera where it faces the character; whichever way she moves, the camera
+   moves with her, same frame and same angle"). The camera rides in HER frame: the live middle of her body (where she
+   is), turned by Lean / Tilt (Live physics) and by the way her hips face (turns in a clip, eased a little so the hip
+   sway of a stride doesn't rock the view). While locked the orbit controls drive a stand-in camera that sits in her
+   frame as it was at the moment of locking; the real camera = her move since then x that stand-in, every frame. So
+   orbit / zoom / pan still work (round her), and the view buttons / Frame bone re-lock on the view they set */
+const CL = {on: false, F0i: null, root: null, yaw: 0, v: new THREE.PerspectiveCamera()};
+const _cq = new THREE.Quaternion(), _cq0 = new THREE.Quaternion(), _cf = new THREE.Vector3(), _cy = new THREE.Matrix4(), _cr = new THREE.Matrix4();
+function bodyYaw() { const h = rfBoneMap(W.root).Hips, i = h ? W.bones.indexOf(h) : -1; if (i < 0) return 0;
+  h.getWorldQuaternion(_cq); _cq0.setFromRotationMatrix(W.restW[i]); _cf.set(0, 0, 1).applyQuaternion(_cq.multiply(_cq0.invert())); return Math.atan2(_cf.x, _cf.z); }
+function bodyFrame(m, snap) { W.root.updateMatrixWorld(true); const c = physPivot(new THREE.Vector3()), y = bodyYaw();
+  let d = y - CL.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CL.yaw = snap ? y : CL.yaw + d * .2;
+  m.makeTranslation(c.x, c.y, c.z); if (PH.on && PH.root) { const la = +$('physLean').value * Math.PI / 180, ti = +$('physTilt').value * Math.PI / 180; m.multiply(_cr.makeRotationFromEuler(_pe.set(la, 0, ti, 'XZY'))); }
+  return m.multiply(_cy.makeRotationY(CL.yaw)); }
+function setCamLock(on) { if (CL.on && CL.F0i && ctl.object !== cam) { ctl.object = cam; ctl.target.applyMatrix4(CL.last || new THREE.Matrix4()); cam.up.set(0, 1, 0); ctl.update(); }
+  CL.on = on; CL.F0i = null; $('camLock').setAttribute('aria-pressed', on); localStorage.setItem('pbWeightCamLock', on ? 1 : 0); camLockTick(); }
+function camLockTick() { if (!CL.on || !W.root || !W.meshes || !W.meshes.length) return;
+  if (!CL.F0i || CL.root !== W.root) {   // (re)lock: the stand-in takes the camera as it is now, in her frame as she is now
+    if (CL.F0i) { ctl.object = cam; ctl.target.applyMatrix4(CL.last); }
+    CL.root = W.root; CL.F0i = bodyFrame(new THREE.Matrix4(), true).invert(); CL.last = new THREE.Matrix4();
+    const v = CL.v; v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far; v.position.copy(cam.position); v.quaternion.copy(cam.quaternion); v.up.set(0, 1, 0); v.updateMatrix(); ctl.object = v; return; }
+  CL.v.aspect = cam.aspect; CL.v.updateMatrix(); CL.last = bodyFrame(new THREE.Matrix4()).multiply(CL.F0i);
+  new THREE.Matrix4().multiplyMatrices(CL.last, CL.v.matrix).decompose(cam.position, cam.quaternion, cam.scale); cam.updateMatrixWorld(true); }
+function camFree(fn) { const on = CL.on; if (on) setCamLock(false); fn(); if (on) setCamLock(true); }   // a set view (Front, Frame bone ...) is taken as the new locked view
 $('camLock').onclick = () => setCamLock(!CL.on);
-function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt); physTick(dt); camLockTick();
-  if (W.jigDirty && !painting && performance.now() - W.jigAt > 90) jigView(); ctl.update(); renderer.render(scene, cam); }
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt); physTick(dt);
+  if (W.jigDirty && !painting && performance.now() - W.jigAt > 90) jigView(); ctl.update(); camLockTick(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 async function useDir(h) { W.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); await fillClips(); }
 $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })
@@ -1084,8 +1100,8 @@ $('baseSel').onchange = async () => { if (dirty() && await PBSync.ask('Open anot
    .rig.json (Rig Studio moving joints, another Weight Studio window, Rig Forge saving into the base) are watched; saved
    elsewhere -> reloaded here keeping the camera, the picked bone, the locks and the pose. Unsaved painting is never
    thrown away without asking. */
-async function reopenKeep(keepHist) { const p = cam.position.clone(), t = ctl.target.clone(), keep = {act: W.bname[W.act], lock: [...W.lock].map(g => W.bname[g])}; const clip = $('clipSel').value;
-  await openBase(W.path, keep); cam.position.copy(p); ctl.target.copy(t); ctl.update(); if (clip) await pickClip(clip); }
+async function reopenKeep(keepHist) { const lk = CL.on; if (lk) setCamLock(false); const p = cam.position.clone(), t = ctl.target.clone(), keep = {act: W.bname[W.act], lock: [...W.lock].map(g => W.bname[g])}; const clip = $('clipSel').value;
+  await openBase(W.path, keep); cam.position.copy(p); ctl.target.copy(t); ctl.update(); if (lk) setCamLock(true); if (clip) await pickClip(clip); }
 PBSync.watch({dir: () => W.dir, files: () => W.path ? [W.path, rigPath(W.path)].concat(clipAct && $('srcSel').value ? [$('srcSel').value] : []) : [],
   onChange: async ch => {
     if (ch.includes(W.path) || ch.includes(rigPath(W.path))) {
