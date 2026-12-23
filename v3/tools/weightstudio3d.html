@@ -208,6 +208,9 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
     </div>
     <div class="sec">
       <h2>Jiggle coverage</h2>
+      <div class="row" title="Live physics (P): the body as the game plays it (jiggle + sag on the weights as painted now, not yet saved), with the clip / bend above. Painting is off while it runs; every change here rebuilds it"><button type="button" id="physBtn" aria-pressed="false">Live physics</button>
+        <button type="button" id="physShake" title="Shake (K): a sideways jolt, to see the jiggle and the sag swing" hidden>Shake</button>
+        <span class="lab" id="physLeanL" hidden>Lean</span><input id="physLean" type="range" min="-90" max="90" step="1" value="0" title="Lean the whole body forward (+) / back (-), degrees: the sag follows down" hidden><span id="physLeanV" class="note" style="padding:2px 6px" hidden></span></div>
       <div class="jl" id="jgList"></div>
       <div id="jgBox" class="sec" style="gap:6px">
         <div class="row" title="Skin weight coverage: how far the jiggling skin reaches in each direction, in cm. 0 = the bone's own skin weights; + = it takes in that much more skin that way (from the neighbouring bones: that skin then follows the jiggle), - = pulls in. A + on one side and a - on the other shifts it. Left / right = the character's own; Mirror X sets the twin too (left / right swapped). The Jiggle view shows the result. Character Studio 3D can change it per character"><b style="font-size:12px">Coverage (cm)</b>
@@ -224,6 +227,12 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
         <div class="row" title="Crease stop: finds the folds / crevices in the skin (where this part meets the next one, e.g. under the chest, the hip crease) and lets the jiggle weight fill up to and into the fold but not climb out the other side. 0 = off, higher = even shallow folds stop it. Character Studio 3D can change it per character"><span class="lab">Crease stop</span><input id="jCrease" type="range" min="0" max="1" step="0.05"><span id="jCreaseV" class="note" style="padding:2px 6px"></span></div>
         <div class="row" title="Clean up: drops the faint weight round the part (the soft spill onto the skin next to it: the cleavage, the ribs, the back of the thigh) while its own strong weight stays as it is. 0 = off; 0.3 drops what shows cyan / green-blue on the Heat ramp, 0.5 also the green. Character Studio 3D can change it per character"><span class="lab">Clean up</span><input id="jFloor" type="range" min="0" max="0.9" step="0.05"><span id="jFloorV" class="note" style="padding:2px 6px"></span></div>
         <div class="row" title="Fade up: the top of the part (above its centre) fades smoothly onto the skin above it over this many cm instead of stopping on a line, so a dropping breast bends onto the upper chest without a sharp angle. Only upward: the cleavage, the sides and the fold below stay as they are; never onto another jiggling part or across the middle. 0 = off"><span class="lab">Fade up</span><input id="jFade" type="range" min="0" max="10" step="0.5"><span id="jFadeV" class="note" style="padding:2px 6px"></span></div>
+        <div class="row" title="Sag (Daniel 2026-12-23): how far this part's skin hangs under gravity, by the colours painted on it. 100 = 5 cm on full colour (red), less on lower colours; 0 = off. Down is read every frame in the part's own frame, so it hangs the right way when she leans, turns or is whipped round, and follows on the part's own spring. Mirror X sets the twin too"><b style="font-size:12px">Sag</b>
+          <input id="jSag" type="range" min="0" max="100" step="1" aria-label="Sag 0 to 100"><span id="jSagV" class="note" style="padding:2px 6px"></span></div>
+        <div class="row" title="Always: it hangs even standing still (the cheek sits over the fold: the line comes from the overhang). Only when tilted: upright the body is as modelled, the sag shows only as the part turns away from upright (leaning over)"><span class="lab">Hangs</span>
+          <select id="jSagMode"><option value="always">Always</option><option value="tilt">Only when tilted</option></select></div>
+        <div class="row" title="How much of the pull each painted colour gets, % (blended between the bands, no steps). 100 each = the hang follows the colour (red hangs most). Lower a band to hold that colour up; e.g. 20 % band at 0 keeps the base on the body"><span class="lab">Per colour %</span>
+          <span id="jSagB" style="display:flex;gap:3px"></span></div>
       </div>
       <div class="note" id="jgNote"></div>
     </div>
@@ -798,7 +807,7 @@ $('luciaBtn').onclick = async () => { if (!W.lsrc) { const ref = RF_TEMPLATES.lu
    crease / floor (RIG_SPEC section 15). The physics (amount, stiffness, weight, collision) stays Rig Studio's. The
    Jiggle view runs rigfit.js rfJigParts on the weights as painted now: coverage, one point one part and the still
    buffer exactly as rfJiggleBake does at load (before Amount's fall-off) */
-const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up']);
+const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode']);
 const jigKey = g => { if (g < 0) return null; const a = W.bname[g], b = W.bones[g] && W.bones[g].name; return W.jig[a] ? a : W.jig[b] ? b : null; };
 const jigOn = n => !!(n && W.jig[n] && rfJigNum(W.jig[n].amt, RF_JIG_DEF.amt) > 0);
 function jigBoneOf(n) { let i = W.bname.indexOf(n); if (i < 0) i = W.bones.findIndex(b => b.name === n); return i; }
@@ -808,7 +817,9 @@ function fillJig() { const el = $('jgList'); if (!el) return; el.innerHTML = '';
   $('jgBox').hidden = !on;
   if (on) { RF_JIG_COV.forEach(k => { const v = +(d['cov_' + k] || 0); $('jCov_' + k).value = v; $('jCov_' + k + 'V').textContent = (v > 0 ? '+' : '') + v.toFixed(1); });
     const sp = d.spread != null && d.spread >= 0; $('jSpOn').checked = sp; $('jSpread').disabled = !sp; $('jSpread').value = sp ? d.spread : 3; $('jSpreadV').textContent = sp ? (+d.spread).toFixed(1) + ' cm' + (+d.spread === 0 ? ' (hard cut)' : '') : 'off';
-    $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; $('jFade').value = d.fade_up || 0; $('jFadeV').textContent = d.fade_up > 0 ? (+d.fade_up).toFixed(1) + ' cm' : 'off'; }
+    $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; $('jFade').value = d.fade_up || 0; $('jFadeV').textContent = d.fade_up > 0 ? (+d.fade_up).toFixed(1) + ' cm' : 'off';
+    const sg = rfJigSag(d, {}); $('jSag').value = sg.sag; $('jSagV').textContent = sg.sag > 0 ? sg.sag + ' (' + (sg.sag / 100 * RF_SAG_MAX_CM).toFixed(1) + ' cm on red)' : 'off'; $('jSagMode').value = sg.sag_mode;
+    sg.sag_b.forEach((v, i) => { const el = $('jSagB' + i); if (el && document.activeElement !== el) el.value = v; }); }
   $('jgNote').textContent = !names.length ? 'No joint of this body jiggles (Rig Studio 3D: pick a joint, tick Jiggle). Its coverage is set here once it does.' :
     on ? 'Coverage of ' + n + ($('mirror').checked && jigTwin(n) ? ' (Mirror X: ' + jigTwin(n) + ' too, left / right swapped)' : '') + '. The Jiggle view (J) shows the skin its jiggle bone takes.' : 'Pick a jiggling bone above to set which skin its jiggle takes.'; }
 function jigTwin(n) { const g = jigBoneOf(n), t = g >= 0 ? W.twin[g] : -1, k = t >= 0 && t !== g ? jigKey(t) : null; return jigOn(k) ? k : null; }
@@ -830,6 +841,14 @@ $('jFloor').onchange = () => jigCommit('Clean up ' + $('jFloor').value);
 $('jFade').oninput = () => { const v = +$('jFade').value; jigEdit(m => { if (v > 0) W.jig[m].fade_up = v; else delete W.jig[m].fade_up; }); };
 $('jFade').onchange = () => jigCommit('Fade up ' + $('jFade').value + ' cm');
 $('jCorner').onchange = () => { const on = $('jCorner').checked; jigEdit(m => { if (on) W.jig[m].cov_corner = 1; else delete W.jig[m].cov_corner; }); jigCommit('Corner only ' + (on ? 'on' : 'off')); };
+const SAG_COL = ['#2f6bff', '#19c3c3', '#3fd34a', '#f2c230', '#ff3a2a'];
+RF_SAG_BANDS.forEach((b, i) => { const el = document.createElement('input'); el.type = 'number'; el.min = 0; el.max = 100; el.step = 5; el.id = 'jSagB' + i; el.style.cssText = 'width:42px;border-bottom:3px solid ' + SAG_COL[i];
+  el.title = Math.round(b * 100) + ' % weight colour: % of its pull'; $('jSagB').appendChild(el);
+  el.oninput = () => { const v = Math.max(0, Math.min(100, +el.value || 0)); jigEdit(m => { const a = rfJigSag(W.jig[m], {}).sag_b; a[i] = v; if (a.every(x => x === 100)) delete W.jig[m].sag_b; else W.jig[m].sag_b = a; }); };
+  el.onchange = () => jigCommit('Sag ' + Math.round(b * 100) + ' % colour ' + el.value + ' %'); });
+$('jSag').oninput = () => { const v = +$('jSag').value; jigEdit(m => { if (v > 0) W.jig[m].sag = v; else delete W.jig[m].sag; }); };
+$('jSag').onchange = () => jigCommit('Sag ' + $('jSag').value);
+$('jSagMode').onchange = () => { const v = $('jSagMode').value; jigEdit(m => { if (v === 'tilt') W.jig[m].sag_mode = 'tilt'; else delete W.jig[m].sag_mode; }); jigCommit('Sag hangs ' + (v === 'tilt' ? 'only when tilted' : 'always')); };
 $('jCovReset').onclick = () => { jigEdit((m, ck) => { RF_JIG_COV.forEach(k => delete W.jig[m]['cov_' + k]); }); jigCommit('Coverage reset'); };
 /* the Jiggle view: per mesh the weight that follows the picked bone's jiggle bone (its own mesh exactly as the bake;
    clothes / hair as the skin right under them); a bone that does not jiggle shows every part at once */
@@ -853,14 +872,14 @@ function jigView() { W.jigDirty = false; W.jigAt = performance.now(); if (!W.mes
 
 /* ---------------------------------------------------------------- mouse */
 let painting = false, lastP = null;
-$('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.altKey || !W.meshes.length) return; const h = hitAt(ev); if (!h) return;   // off the body: the camera orbits
+$('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.altKey || !W.meshes.length || PH.on) return; const h = hitAt(ev); if (!h) return;   // off the body: the camera orbits
   ev.stopPropagation(); ev.preventDefault();
   if (ev.ctrlKey || ev.metaKey) { const m = getW(h.node); if (m.ids.length) { pickBone(m.ids[0]); status('Picked ' + W.bname[m.ids[0]] + ' (the strongest bone there, ' + m.ws[0].toFixed(3) + ').'); } return; }
   if (ev.shiftKey) { const w = wOfBone(getW(h.node), W.act); setNum('val', Math.round(w * 1000) / 1000); status('Value = ' + w.toFixed(3) + ' (' + W.bname[W.act] + ' there).'); return; }
   painting = true; cvs.setPointerCapture(ev.pointerId); strokeStart(); dab(h); lastP = h.p.clone(); }, true);
 let moveEv = null;   // one hit test per frame (a big body has ~240k triangles)
 cvs.addEventListener('pointermove', ev => { moveEv = {clientX: ev.clientX, clientY: ev.clientY}; });
-function moveTick() { const ev = moveEv; moveEv = null; if (!ev || !W.meshes.length) return; const h = hitAt(ev); W.hover = h; syncBrush(); drawHud();
+function moveTick() { const ev = moveEv; moveEv = null; if (!ev || !W.meshes.length) return; if (PH.on) { if (W.hover) { W.hover = null; syncBrush(); } return; } const h = hitAt(ev); W.hover = h; syncBrush(); drawHud();
   if (painting && h) { const step = Math.max(.0015, W.rad / 100 * .2); if (!lastP || h.p.distanceTo(lastP) >= step || W.op === 'smooth') { dab(h); lastP = h.p.clone(); } } }
 const endPaint = () => { if (!painting) return; moveTick(); painting = false; strokeEnd(); };
 cvs.addEventListener('pointerup', endPaint); cvs.addEventListener('pointercancel', endPaint); cvs.addEventListener('pointerleave', () => { W.hover = null; syncBrush(); drawHud(); });
@@ -932,7 +951,8 @@ async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.ri
   out.soft = Math.round(W.soft * 100) / 100; out.smooth = W.smooth;   // Auto from joints' settings
   if (out.jiggle) for (const n in out.jiggle) { const o = out.jiggle[n], g = W.jig[n]; if (!o || !g) continue; JIG_WKEYS.forEach(k => delete o[k]);   // coverage = this studio's, physics = Rig Studio's
     RF_JIG_COV.forEach(k => { const v = Math.round((+g['cov_' + k] || 0) * 10) / 10; if (v) o['cov_' + k] = v; }); if (g.cov_corner > 0) o.cov_corner = 1;
-    if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; if (g.fade_up > 0) o.fade_up = Math.round(g.fade_up * 10) / 10; }
+    if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; if (g.fade_up > 0) o.fade_up = Math.round(g.fade_up * 10) / 10;
+    const sg = rfJigSag(g, {}); if (sg.sag > 0) { o.sag = sg.sag; if (sg.sag_b.some(v => v !== 100)) o.sag_b = sg.sag_b.slice(); if (sg.sag_mode === 'tilt') o.sag_mode = 'tilt'; } }
   return out; }
 async function save() { if (!W.path || !W.meshes.length) return; const lockedBad = W.bones.filter((b, g) => !b.userData.wsOk && counts[g]).length;
   const data = await rigToSave(), txt = JSON.stringify(data) + '\n', p = rigPath(W.path);
@@ -966,6 +986,8 @@ window.addEventListener('keydown', e => { const typing = /input|select|textarea/
   else if (k === 'l' && W.act >= 0) toggleLock(W.act);
   else if (k === 'b') { $('bands').checked = !$('bands').checked; $('bands').onchange(); }
   else if (k === 'v') { W.mode = (W.mode + 1) % 4; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
+  else if (k === 'p') setPhys(!PH.on);
+  else if (k === 'k' && PH.on) $('physShake').onclick();
   else if (k === 'j') { W.mode = W.mode === 3 ? 0 : 3; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
   else if (k === 'h') { if (e.shiftKey) $('showAll').click(); else if (W.hover) { const M = W.meshes[W.hover.mi]; setHidden(assetKey(M), true); status('Hid ' + M.name + ' (Shift+H shows every asset again).'); } }
   else if (k === 'f') $('vFocus').click();
@@ -976,7 +998,29 @@ $('vFocus').onclick = () => { const g = W.act; if (g < 0) return; const box = ne
   for (let k = 0; k < W.nodes; k++) if (W.nodeVis[k] && wOfBone(getW(k), g) > .05) { box.expandByPoint(npos(k, v)); any = true; } if (!any) W.bones[g].getWorldPosition(v), box.expandByPoint(v), box.expandByScalar(.05);
   const c = box.getCenter(new THREE.Vector3()), r = Math.max(.08, box.getSize(new THREE.Vector3()).length()); const dir = cam.position.clone().sub(ctl.target).normalize(); ctl.target.copy(c); cam.position.copy(c).addScaledVector(dir, r * 2.6); ctl.update(); };
 window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
-function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt);
+/* ---- live physics (Daniel 2026-12-23: "add a shake trigger to Weight Studio too so I can trial it in real time"):
+   a copy of the body built as the game builds it from the rig as it would be saved now (rigToSave: weights, coverage,
+   sag + Rig Studio's physics), posed like the painted body every frame, jiggle + sag ticking, Shake = a jolt */
+const physGroup = new THREE.Group(); scene.add(physGroup);
+const PH = {on: false, st: null, root: null, key: '', kick: null, n: 0, build: 0, at: 0};
+const physKey = () => W.wver + '|' + JSON.stringify(W.jig);
+async function physBuild() { const tk = ++PH.build; PH.key = physKey(); PH.at = performance.now();
+  try { const rig = await rigToSave(), gl = await c3dParse(W.buf.slice(0)); rfApply(gl.scene, rig); rfJiggleScene(gl.scene, rig);
+    if (tk !== PH.build || !PH.on) return; gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+    physGroup.clear(); physGroup.add(gl.scene); PH.root = gl.scene; PH.st = rfJiggleSetup(gl.scene); PH.bones = {}; gl.scene.traverse(o => { if (o.isBone && !/^Swing_/.test(o.name)) PH.bones[o.name] = o; });
+    status('Live physics: ' + PH.st.list.length + ' jiggling part(s)' + (PH.st.list.some(j => j.sag) ? ', ' + PH.st.list.filter(j => j.sag).length + ' with sag' : '') + '. Shake (K) to jolt it; Lean to tilt it.'); }
+  catch (e) { console.error(e); status('Live physics failed: ' + e.message, true); } }
+function setPhys(on) { PH.on = on; $('physBtn').setAttribute('aria-pressed', on); ['physShake', 'physLean', 'physLeanL', 'physLeanV'].forEach(k => $(k).hidden = !on);
+  bodyGroup.visible = overGroup.visible = !on; physGroup.visible = on; if (!on) { PH.build++; physGroup.clear(); PH.st = PH.root = null; } else if (W.buf) physBuild(); }
+function physTick(dt) { if (!PH.on || !PH.root) return;
+  if (physKey() !== PH.key && performance.now() - PH.at > 400) { physBuild(); }
+  W.root.traverse(o => { if (!o.isBone) return; const b = PH.bones[o.name]; if (b) { b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale); } });
+  PH.root.rotation.set(+$('physLean').value * Math.PI / 180, 0, 0); PH.root.position.copy(W.root.position);
+  rfJiggleTick(PH.st, dt, true, 0, PH.kick); PH.kick = null; }
+$('physBtn').onclick = () => setPhys(!PH.on);
+$('physShake').onclick = () => { PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); };
+$('physLean').oninput = () => { $('physLeanV').textContent = $('physLean').value + '°'; }; $('physLean').oninput();
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt); physTick(dt);
   if (W.jigDirty && !painting && performance.now() - W.jigAt > 90) jigView(); ctl.update(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 async function useDir(h) { W.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); await fillClips(); }

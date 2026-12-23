@@ -1214,7 +1214,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     var xnames = {}; S.data.xbones.forEach(function (x) { xnames[x.id] = 1; });
     root.traverse(function (o) {
-      if (o.isBone && /^Swing_Jiggle_/.test(o.name)) return;   /* Rig Studio jiggle bones (rigfit.js): springs, never posed or keyed here */
+      if (o.isBone && /^Swing_(Jiggle|Sag)_/.test(o.name)) return;   /* Rig Studio jiggle + sag bones (rigfit.js): springs, never posed or keyed here */
       if (o.isBone) {
         S.bones[o.name] = o;
         o.userData.restQ = o.quaternion.clone(); o.userData.restP = o.position.clone();
