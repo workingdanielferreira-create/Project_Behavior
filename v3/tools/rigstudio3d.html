@@ -633,7 +633,7 @@ $('xrayBtn').onclick = () => { R.xray = !R.xray; $('xrayBtn').setAttribute('aria
    joint's skin weight coverage (RF_JIG_WKEYS). Rig Studio never edits them: R.wsrc = the rig file as last read from
    disk (on open, again right before every Save / Download, and whenever Weight Studio saves) and rigData(true) copies
    them from it unchanged. rigData(false) (the unsaved-changes check) leaves them out: they are not this studio's */
-const RF_JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'grav_turn', 'grav_lim']), RIG_WKEYS = ['weights', 'soft', 'smooth', 'skin', 'painted', 'pieces_off'];   // + the body's default pieces (Character / Weight Studio's): kept as on disk
+const RF_JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'tear', 'grav_turn', 'grav_lim']), RIG_WKEYS = ['weights', 'soft', 'smooth', 'skin', 'painted', 'pieces_off'];   // + the body's default pieces (Character / Weight Studio's): kept as on disk
 /* the body's default pieces (<Base>.rig.json pieces_off, set in Character / Weight Studio 3D): hidden in the view. They
    still count for snapping joints into the body (as before), only drawing changes */
 function offVis() { R.meshes.forEach(pm => { pm.visible = !(typeof rfPieceOff === 'function' && rfPieceOff(R.wsrc, pm.name)); }); }
