@@ -453,6 +453,13 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   Lucia: glutes 30 + sag_lift 100 + sag_push 100 (cheek ~1 cm over the fold standing), breasts 25; glute-to-thigh
   blend widened to 9 cm inner / 20 cm outer (the sag makes the fold line now, the weights no longer have to). Weight Studio's Live physics (P) + Shake (K) +
   Lean preview it.
+- Weight shift (Daniel 2026-12-23: "upside down, their breasts follow the physics"): `grav_turn` 0..100 + `grav_lim`
+  5..90 deg (default 40). The part turns like a pendulum about its base (60 % out along joint -> flesh) by the CHANGE
+  of gravity's pull from standing upright (m x (down now - down upright)): upright = unchanged, upside down it swings
+  over toward the collarbone, leaning forward it hangs straight out. Lying on its back it does not sink into the ribs:
+  the share of down pointing into the body is turned toward the part's outer side (the spring's `weight` pull too, only
+  when grav_turn is on), so it rolls off to the side. Eases on the part's own spring. Weight Studio "Weight shifts" /
+  "Shift limit" beside Sag; Live physics Lean now turns her a full +-180 deg about her middle. Lucia breasts 60 / 30.
 - The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
   (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
   they were taken as the skin and the body past their edges never jiggled (the sharp edge on her upper chest).
