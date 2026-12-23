@@ -477,6 +477,17 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   `p` = hang settings (`RF_HS_UI` keys, missing = `RF_HS` default), `s[shape][mesh] = [point, dx, dy, dz, ...]` =
   hand-sculpted bind-space moves added after the run (so a sculpt survives setting changes). Rig Studio keeps both
   keys as saved (`RF_JIG_WKEYS`).
+  Each setup first takes the last hang shapes off (`rfHangUndo`; Character Studio rebuilds the body after every change
+  and stacked 7 more each time, then its mesh bake crashed on morphs it never had).
+- Smooth surface (Daniel 2026-12-23, "smooth out this edge at the bottom of the breast"): `surf` 0 / 1 per joint. The
+  bake notes the points the joint moves (`userData.rfSurfOn`); at the END of `rfJiggleSetup` (after the bake and the
+  hang shapes) `rfJigSurface` splits every triangle touching them twice (each in 4, shared edges split in every
+  submesh, matched by bind-space position: no cracks), new points on the curved surface the normals describe (Phong,
+  `RF_SURF_PHONG` .75, not across a real crease). New points take the mean of their edge's baked skin, attributes and
+  hang shapes, so the original points move exactly as without it (checked: 0 mm) and only the outline gets round.
+  Each bake / Character Studio apply takes the split off first (`rfJigSurfUndo`, `geometry.userData.rfSub`). Lucia:
+  +25k points with both breasts on. Splitting BEFORE the bake / hang run was tried first: the finer mesh moved and
+  shaped the breast differently (hung ~2 cm lower). Weight Studio sculpting saves original points only.
 - The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
   (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
   they were taken as the skin and the body past their edges never jiggled (the sharp edge on her upper chest).

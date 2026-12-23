@@ -2442,6 +2442,10 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   breasts; the move is divided by how much that shape shows there); Clear this pose / Clear all sculpting; a slider per
   hang setting (double-click = default; each rebuilds the shapes, ~5 s). Saved in `rig.jiggle.<joint>.shape`
   (RIG_SPEC section 15).
+- **Smooth surface** (Daniel 2026-12-23, under Tear drop): tick it on a jiggle joint and its skin gets finer triangles
+  that follow its curve when the body loads (game, Character Studio, Live physics), so the outline is round instead of
+  a few straight segments (Lucia's breast bottom). How the part moves is unchanged; the .glb and weights are unchanged.
+  Saved as `rig.jiggle.<joint>.surf: 1` (RIG_SPEC section 15).
 - **Pose test**: bend the picked bone (X / Y / Z, +-150 deg) and / or any clip (game clips, weapon moves, packs, Paragon,
   retargeted as in Rig Studio), play or scrub; painting works on the bent body and shows at once.
 - **Assets** (Daniel 2026-12-18 "remove individual assets through visibility toggles"): one tick box per mesh of the

@@ -970,7 +970,8 @@ function rfJigList(rig, over) { const J = rig && rig.jiggle, out = []; if (!J ||
     const mo = {}; Object.keys(RF_JIG_RANGE).forEach(k => { mo[k] = rfJigVal(r, o, k); });
     const sg = rfJigSag(r, o);
     const shape = r.shape && typeof r.shape === 'object' ? r.shape : null;   // hang settings + hand sculpting (Weight Studio 3D), base only
-    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, painted: rig.weights === 'painted', shape}, mo, sg)); }
+    const surf = +(o.surf != null ? o.surf : r.surf) > 0 ? 1 : 0;   // smooth surface (finer, curved skin round the part: rfJigSurface)
+    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, painted: rig.weights === 'painted', shape, surf}, mo, sg)); }
   return out; }
 /* the spring of a joint: per 60 Hz step, k = pull back, drag = damping (stiffness 0..1 as Character Studio's swing) */
 const rfJigSpring = (st, damp, kup, kside) => { const k = .02 + .28 * st * st, drag = .03 + .12 * st, kv = k * (kup || 1), kh = k * (kside || 1);
@@ -1226,9 +1227,77 @@ function rfSagSplit(I, Wt, i, js, keep, gj, g) { const t = Wt[i * 4 + js]; g = M
     else { let to = keep; if (to < 0) for (let k = 0; k < 4; k++) if (k !== lo && k !== js && (to < 0 || Wt[i * 4 + k] > Wt[i * 4 + to])) to = k; if (to < 0) to = js; Wt[i * 4 + to] += wl; }
     Wt[i * 4 + lo] = 0; free = lo; }
   Wt[i * 4 + js] -= g; I[i * 4 + free] = gj; Wt[i * 4 + free] = g; }
+/* smooth surface (Daniel 2026-12-23: "smooth out this edge at the bottom of the breast"): Lucia has one row of
+   triangles, ~3.5 cm, across the fold, so the breast's lower outline is a few long straight segments and shows their
+   corners. A joint with surf on gets its skin's triangles split (RF_SURF_LEVELS times, each in 4) at every bake; the new
+   points sit on the CURVED surface the vertex normals describe (Phong tessellation), so the outline is a round curve.
+   Neighbours split the shared edges too (no cracks, also across the body's submeshes: edges matched by bind-space
+   position). Original points and their weights are never changed (they move exactly as before); new points take the
+   mean of their edge's attributes, skin and hang shapes. The split comes LAST (end of rfJiggleSetup, after the bake and
+   the hang shapes' sim): a finer mesh fed to the bake / sim moved and shaped the breast differently (tried first). Each
+   bake takes the last split off (geometry.userData.rfSub) and notes the points to split (userData.rfSurfOn), so body
+   edits (Character Studio) stay in step. The .glb and the saved weights are unchanged */
+const RF_SURF_LEVELS = 2, RF_SURF_PHONG = .75;
+function rfJigSurfUndo(g) { const u = g.userData.rfSub; if (!u) return; const n0 = u.n0, cut = A => { const k = A.itemSize, out = new THREE.BufferAttribute(A.array.slice(0, n0 * k), k, A.normalized); out.name = A.name; return out; };
+  for (const nm in g.attributes) g.setAttribute(nm, cut(g.attributes[nm])); for (const nm in g.morphAttributes) g.morphAttributes[nm] = g.morphAttributes[nm].map(cut);
+  g.setIndex(new THREE.BufferAttribute(u.idx0.slice(), 1)); g.clearGroups(); u.groups0.forEach(gr => g.addGroup(gr.start, gr.count, gr.materialIndex)); g.userData.rfSub = null; }
+function rfJigSurface(meshes, ON) {
+  const all = meshes.filter(m => m.isSkinnedMesh && m.skeleton && m.geometry.index && m.geometry.attributes.skinIndex && !RF_NOT_SKIN.test(m.name || '') && !(m.parent && !m.parent.isBone && RF_NOT_SKIN.test(m.parent.name || '')));
+  const B = all.filter(m => ON.has(m)); if (!B.length) return;
+  B.forEach(m => { const g = m.geometry; g.userData.rfSub = {n0: g.attributes.position.count, idx0: g.index.array.slice(), groups0: g.groups.map(gr => Object.assign({}, gr))}; });
+  const v = new THREE.Vector3(), key = (x, i) => { v.fromBufferAttribute(x.geometry.attributes.position, i).applyMatrix4(x.bindMatrix); return Math.round(v.x * 1e4) + ',' + Math.round(v.y * 1e4) + ',' + Math.round(v.z * 1e4); };
+  for (let lv = 0; lv < RF_SURF_LEVELS; lv++) {
+    const lvOn = new Map(); if (lv > 0) B.forEach(m => { const n = m.geometry.attributes.position.count, o0 = ON.get(m), a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = i < o0.length ? o0[i] : 1; lvOn.set(m, a); });
+    // 1) the edges to split: every edge of a triangle touching the joints' skin (position keys, shared by every mesh)
+    const cut = new Set(), K = new Map();
+    B.forEach(m => { const g = m.geometry, I = g.attributes.skinIndex, Wt = g.attributes.skinWeight, n = g.attributes.position.count, ks = new Array(n), on = new Uint8Array(n);
+      const o0 = ON.get(m); for (let i = 0; i < n; i++) { ks[i] = key(m, i); if (lv === 0 ? o0[i] : lvOn.get(m)[i]) on[i] = 1; }
+      K.set(m, ks); const ix = g.index;
+      for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); if (!(on[a] || on[b] || on[c])) continue;
+        [[a, b], [b, c], [c, a]].forEach(([p, q]) => { if (ks[p] !== ks[q]) cut.add(ks[p] < ks[q] ? ks[p] + '|' + ks[q] : ks[q] + '|' + ks[p]); }); } });
+    // 2) split them in every mesh
+    B.forEach(m => { const g = m.geometry, ks = K.get(m), n0 = g.attributes.position.count, ix = g.index, mid = new Map(), add = [];
+      const isCut = (p, q) => ks[p] !== ks[q] && cut.has(ks[p] < ks[q] ? ks[p] + '|' + ks[q] : ks[q] + '|' + ks[p]);
+      const M = (p, q) => { const k = p < q ? p + ',' + q : q + ',' + p; let r = mid.get(k); if (r == null) { r = n0 + add.length; add.push(p < q ? [p, q] : [q, p]); mid.set(k, r); } return r; };
+      const had = g.groups.length > 0, groups = had ? g.groups.map(gr => Object.assign({}, gr)) : [{start: 0, count: ix.count, materialIndex: 0}], out = [], ng = [];
+      groups.forEach(gr => { const s0 = out.length;
+        for (let t = gr.start; t < gr.start + gr.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2), cab = isCut(a, b), cbc = isCut(b, c), cca = isCut(c, a), nc = cab + cbc + cca;
+          if (!nc) { out.push(a, b, c); continue; }
+          if (nc === 3) { const ab = M(a, b), bc = M(b, c), ca = M(c, a); out.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca); continue; }
+          const [x, y, z, c2] = cab ? [a, b, c, cbc] : cbc ? [b, c, a, cca] : [c, a, b, cab], xy = M(x, y);   // the first cut edge is (x, y)
+          if (nc === 1) { out.push(x, xy, z, xy, y, z); continue; }
+          if (c2) { const yz = M(y, z); out.push(x, xy, z, xy, y, yz, xy, yz, z); } else { const zx = M(z, x); out.push(x, xy, zx, xy, y, z, xy, z, zx); } }
+        ng.push({start: s0, count: out.length - s0, materialIndex: gr.materialIndex}); });
+      if (!add.length) return;
+      const N = n0 + add.length, grow = (A, norm) => { const k = A.itemSize, src = A.array, dst = new src.constructor(N * k); dst.set(src.subarray(0, n0 * k));
+        add.forEach(([p, q], j) => { const o = (n0 + j) * k; let l = 0; for (let c = 0; c < k; c++) { dst[o + c] = (src[p * k + c] + src[q * k + c]) / 2; l += dst[o + c] * dst[o + c]; } if (norm && l > 1e-12) { l = Math.sqrt(l); for (let c = 0; c < k; c++) dst[o + c] /= l; } });
+        const r = new THREE.BufferAttribute(dst, k, A.normalized); r.name = A.name; return r; };
+      const P0 = g.attributes.position.array, N0 = g.attributes.normal ? g.attributes.normal.array : null;
+      for (const nm in g.attributes) { if (nm === 'skinIndex' || nm === 'skinWeight') continue; g.setAttribute(nm, grow(g.attributes[nm], nm === 'normal')); }
+      // Phong: the midpoint pulled toward both ends' tangent planes (the surface the normals describe), not left on the flat edge
+      if (N0) { const P = g.attributes.position.array; add.forEach(([p, q], j) => { const o = (n0 + j) * 3; let dx = 0, dy = 0, dz = 0;
+        [p, q].forEach(u => { const d = (P[o] - P0[u * 3]) * N0[u * 3] + (P[o + 1] - P0[u * 3 + 1]) * N0[u * 3 + 1] + (P[o + 2] - P0[u * 3 + 2]) * N0[u * 3 + 2]; dx -= d * N0[u * 3] / 2; dy -= d * N0[u * 3 + 1] / 2; dz -= d * N0[u * 3 + 2] / 2; });
+        const c = N0[p * 3] * N0[q * 3] + N0[p * 3 + 1] * N0[q * 3 + 1] + N0[p * 3 + 2] * N0[q * 3 + 2], t = Math.max(0, Math.min(1, (c - .35) / .45)), k = RF_SURF_PHONG * t * t * (3 - 2 * t);   // a real crease (the fold: ends facing far apart) is left as it is, no lip
+        P[o] += k * dx; P[o + 1] += k * dy; P[o + 2] += k * dz; }); }
+      for (const nm in g.morphAttributes) g.morphAttributes[nm] = g.morphAttributes[nm].map(A => grow(A, false));
+      { const I = g.attributes.skinIndex, Wt = g.attributes.skinWeight, si = new Float32Array(N * 4), sw = new Float32Array(N * 4);
+        for (let i = 0; i < n0; i++) for (let k = 0; k < 4; k++) { si[i * 4 + k] = rfComp(I, i, k); sw[i * 4 + k] = rfComp(Wt, i, k); }
+        add.forEach(([p, q], j) => { const acc = new Map(); [p, q].forEach(u => { for (let k = 0; k < 4; k++) { const w = sw[u * 4 + k]; if (w > 0) acc.set(si[u * 4 + k], (acc.get(si[u * 4 + k]) || 0) + w / 2); } });
+          const top = [...acc].sort((x, y) => y[1] - x[1]).slice(0, 4), tot = top.reduce((a_, e) => a_ + e[1], 0) || 1, o = (n0 + j) * 4; top.forEach(([b, w], k) => { si[o + k] = b; sw[o + k] = w / tot; }); });
+        const SI = new (I.array.constructor)(N * 4); for (let i = 0; i < N * 4; i++) SI[i] = si[i];
+        g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1)); g.clearGroups(); if (had) ng.forEach(gr => g.addGroup(gr.start, gr.count, gr.materialIndex));
+      g.computeBoundingBox(); g.computeBoundingSphere(); }); } }
 function rfJiggleBake(meshes, list, find) {
   const bm = new THREE.Matrix4(), v = new THREE.Vector3(), seg = new THREE.Vector3(), q = new THREE.Vector3(); let moved = 0;
   const L = list.map(e => { const A = find(e.n); return A && A.isBone ? Object.assign({A}, e) : null; }).filter(Boolean);
+  // smooth surface: the last split comes off first; the points the joints move are noted now (plain weights), the split
+  // itself comes AFTER the bake, so the bake (and how the flesh moves) is exactly as without it
+  meshes.forEach(m => m.geometry && rfJigSurfUndo(m.geometry));
+  const SB = L.filter(e => e.surf > 0).map(e => e.A); meshes.forEach(m => { if (m.geometry) m.geometry.userData.rfSurfOn = null; });
+  if (SB.length) meshes.forEach(m => { if (!m.isSkinnedMesh || !m.skeleton || !m.geometry.index || !m.geometry.attributes.skinIndex) return; const js = SB.map(b => m.skeleton.bones.indexOf(b)).filter(j => j >= 0); if (!js.length) return;
+    const g = m.geometry, I = g.attributes.skinIndex, Wt = g.attributes.skinWeight, n = g.attributes.position.count, on = new Uint8Array(n);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (rfComp(Wt, i, k) > 0 && js.includes(rfComp(I, i, k))) on[i] = 1; g.userData.rfSurfOn = on; });
   // every jiggle bone made so far goes idle first (back at its centroid, no physics), the listed ones are set again
   meshes.forEach(m => m.skeleton && m.skeleton.bones.forEach(b => { if (b && b.userData.rfJig) { b.position.fromArray(b.userData.rfJig.lc); b.quaternion.set(0, 0, 0, 1); b.scale.set(1, 1, 1); b.userData.rfJig = null; } if (b && b.userData.rfSag) { b.position.set(0, 0, 0); b.userData.rfSag = null; } }));
   // per mesh: plain weights, bind-space positions
@@ -1366,7 +1435,12 @@ function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], w
     j.cols = c.cols.map(k => ({b: by[k.b], tl: k.tl ? new THREE.Vector3().fromArray(k.tl) : null, r: k.r, base: k.base})).filter(k => k.b); });
   const C = out.list.filter(j => j.cols);
   C.forEach((a, i) => C.slice(i + 1).forEach(b => out.pairs.push({a, b, base: Math.max(0, a.d.coll.rad + b.d.coll.rad - a.cb.distanceTo(b.cb))})));
-  out.col = C.length > 0; rfHangSetup(out); return out; }
+  out.col = C.length > 0; rfHangSetup(out);
+  // smooth surface last: the bake, the hang shapes' sim and so how the flesh moves are exactly as without it; the new points
+  // take the mean of their edge's baked skin and hang shapes
+  const SM = new Map(); root.traverse(o => { if (o.isSkinnedMesh && o.geometry.userData.rfSurfOn && !o.geometry.userData.rfSub) SM.set(o, o.geometry.userData.rfSurfOn); });
+  if (SM.size) { const ms = []; root.traverse(o => { if (o.isSkinnedMesh) ms.push(o); }); rfJigSurface(ms, SM); }
+  return out; }
 /* the weapons in the hands as capsules (each mesh's box in the Weapon_ bone's frame: its long axis, as thick as its
    second side), read again every 30 steps (weapons change) */
 function rfJigWeapons(st) { if (st.wn-- > 0) return; st.wn = 30; const T = RF_JC;
@@ -1508,7 +1582,15 @@ function rfSagStep(j, steps) { const S = j.sag, d = S.d, T = RF_JT, b = j.b;
 // one shape per way gravity can point in the body (bind: +x her left, +y up, +z out of the chest), blended by where it points now
 const RF_HANG_MORPHS = [{n: 'PB_hang', g: [0, 0, 1], kind: 'hang'}, {n: 'PB_hang_down', g: [0, -1, 0], kind: 'stand'}, {n: 'PB_hang45', g: [0, -Math.SQRT1_2, Math.SQRT1_2], kind: 'hang'},
   {n: 'PB_hang_up', g: [0, 1, 0], kind: 'side'}, {n: 'PB_hang_px', g: [1, 0, 0], kind: 'side'}, {n: 'PB_hang_nx', g: [-1, 0, 0], kind: 'side'}, {n: 'PB_hang_back', g: [0, 0, -1], kind: 'back'}];
-function rfHangSetup(st) { const H = st.list.filter(j => j.d.tear > 0 && j.d.hdir); if (!H.length) return;
+/* the hang shapes come off (each setup adds them again; Character Studio rebuilds the body after every change and its
+   mesh bake keeps only the model's own morphs) */
+function rfHangUndo(root) { const G = new Map(); root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.morphAttributes.position) (G.get(o.geometry) || G.set(o.geometry, []).get(o.geometry)).push(o); });
+  G.forEach((users, g) => { const P = g.morphAttributes.position, N = g.morphAttributes.normal, keep = P.map(a => !RF_HANG_MORPHS.some(h => h.n === a.name)); if (keep.every(Boolean)) return;
+    g.morphAttributes.position = P.filter((a, i) => keep[i]); if (N && N.length === P.length) g.morphAttributes.normal = N.filter((a, i) => keep[i]); else if (N) g.morphAttributes.normal = N.slice(0, g.morphAttributes.position.length);
+    if (!g.morphAttributes.position.length) { delete g.morphAttributes.position; delete g.morphAttributes.normal; }
+    users.forEach(u => { const old = u.morphTargetInfluences, dict = u.morphTargetDictionary || {}; u.morphTargetInfluences = undefined; u.morphTargetDictionary = undefined; u.updateMorphTargets();
+      if (old && u.morphTargetDictionary) for (const nm in u.morphTargetDictionary) if (dict[nm] != null) u.morphTargetInfluences[u.morphTargetDictionary[nm]] = old[dict[nm]] || 0; }); }); }
+function rfHangSetup(st) { rfHangUndo(st.root); const H = st.list.filter(j => j.d.tear > 0 && j.d.hdir); if (!H.length) return;
   const meshes = []; st.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) meshes.push(o); });
   const geo = new Map(); let any = false;
   H.forEach(j => { const names = [j.b.name].concat(j.sag ? [j.sag.b.name] : []);
