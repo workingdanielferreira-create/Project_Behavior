@@ -1,5 +1,5 @@
 {
- "sha": "842b9abd09f71b975a31ab4759a0cb64479e7ca4",
- "message": "Weight Studio 3D: lighting setting that follows the camera (#634)",
- "date": "2026-12-23T17:22:56Z"
+ "sha": "f07bdb573a8bb62e4dae86707551b70c505a5804",
+ "message": "V3 breast flesh pass 2: precomputed skin map, rib curve + real hold stiffness (lying back spreads outward), base set profile runs out into the chest (#638)",
+ "date": "2026-12-23T21:19:10Z"
 }
