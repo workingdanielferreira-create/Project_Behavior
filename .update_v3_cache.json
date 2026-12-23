@@ -20470,9 +20470,9 @@
   "ed984b4f9392dd60898d579aaba098a3af9deb58"
  ],
  "v3/RIG_SPEC.md": [
-  46188,
-  1797974081094818200,
-  "5e26d46e25d4b9e46335eb562c7a93d4b1c6ffb7"
+  46980,
+  1797984193854335500,
+  "05824de599c0de9674babb22081c1427ba9f08c8"
  ],
  "v3/STYLE.md": [
   11337,
@@ -22350,9 +22350,9 @@
   "8212aa4c62d012366a6523354fe6ab5d6ac7d39f"
  ],
  "v3/js/rigfit.js": [
-  161170,
-  1797703085836575000,
-  "acab4a4e855aa0209b767c9e4c0f7cebe4d5b577"
+  163270,
+  1797984193909444700,
+  "adec7b8d2fabdc5dffc2dab2b43afb1dac5bd074"
  ],
  "v3/js/rigpost.js": [
   20758,
@@ -22845,9 +22845,9 @@
   "60b53d5b59359fc457d80fe699eba8bf5c77364f"
  ],
  "v3/tools/rigstudio3d.html": [
-  98644,
-  1797703086320064700,
-  "c2c95e931370db796cb273e4e3254b5348e1a859"
+  99206,
+  1797984194049136700,
+  "1b381d2a935a4e16b891bfd89edcbd705d8ae21c"
  ],
  "v3/tools/sueko/gen_sueko_packs.py": [
   13159,
@@ -23005,9 +23005,9 @@
   "648d8e4766bf3a2bd2dcde2c8fb2032b4216c327"
  ],
  "characters/bases/supplied_bases/Lucia_Female.rig.json": [
-  1998163,
-  1797974763566471900,
-  "9f817e01aec27f18e184532bc7635e763994b051"
+  1998198,
+  1797984189752754600,
+  "204dcfb76830587b6e013f5a501ca017392b6f70"
  ],
  "characters/bases/supplied_bases/_backups/Freya_Female.rig.20261216-031135-364.json": [
   3021,
@@ -23086,72 +23086,72 @@
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-145246-996.json": [
   3084,
-  1797974078389526400,
+  1797984189333418200,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-145248-411.json": [
   3084,
-  1797974078484810300,
+  1797984189392524500,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-145828-192.json": [
   3084,
-  1797974078506064400,
+  1797984189365682000,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-154009-838.json": [
   3084,
-  1797974078377004100,
+  1797984189418344700,
   "ac57beb6be0fb747ba6762d053ef5f58aed9fc0a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-154619-235.json": [
   3160,
-  1797974078462420000,
+  1797984189287527200,
   "8657b1683d08701c5183882b149d0a3dff3fcac9"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-154834-233.json": [
   3234,
-  1797974078525567400,
+  1797984189474387500,
   "3dea95a5bf761b68bd8323a226dab6c89b06463b"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-161633-780.json": [
   3234,
-  1797974078421470100,
+  1797984189442841700,
   "3dea95a5bf761b68bd8323a226dab6c89b06463b"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-232651-572.json": [
   3234,
-  1797974078442054500,
+  1797984189624715300,
   "3dea95a5bf761b68bd8323a226dab6c89b06463b"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-234019-310.json": [
   3401,
-  1797974078699630600,
+  1797984189708395700,
   "33704eb91dbfbf17853769b4d404e3c222736be3"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-234132-226.json": [
   3764,
-  1797974078757305700,
+  1797984189675222500,
   "049fc8807a853eb73b27c833718c5cb09a1642f4"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261216-234222-859.json": [
   3764,
-  1797974078819593300,
+  1797984189845512600,
   "b2796eeda057941024f04e60522eeb67abd2143d"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261217-002920-494.json": [
   3764,
-  1797974078729673300,
+  1797984189870120800,
   "58c55eefd4d905f28a5d35dcef6e84666af3f575"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261217-004809-254.json": [
   3833,
-  1797974078780509200,
+  1797984189895635400,
   "a97fec643f722766e480f00ba3cc23ae7356101b"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261217-004830-615.json": [
   3992,
-  1797974078799529900,
+  1797984189920984900,
   "a64a65381ca3f7c1553499e4c2bc2cc6e0051a15"
  ],
  "characters/bases/supplied_bases/_backups/Mannequin_Male.rig.20261215-113426-069.json": [
@@ -23441,72 +23441,72 @@
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-033943-942.json": [
   1995693,
-  1797974078972940700,
+  1797984190977399300,
   "74eeea0a76dd16758040d0495af5d8faa0145054"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-034311-905.json": [
   1996325,
-  1797974079079722600,
+  1797984191057531000,
   "56f0365a3fa8eacede36f2a4fb927dd34eae8f8e"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-034824-524.json": [
   1996325,
-  1797974079472987500,
+  1797984190323519700,
   "460731061b6986c2229faf016afad3262d192921"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-034913-276.json": [
   1997252,
-  1797974079201717400,
+  1797984190218871000,
   "fcc09b98dab5573c7ac25790a8cd273df5148bd1"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035017-954.json": [
   1997252,
-  1797974079289294900,
+  1797984190498226000,
   "959e2e82a562a0721db0f318dbec2e60a9904b91"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035047-476.json": [
   1997252,
-  1797974081117570900,
+  1797984190106153200,
   "c597e898347f9ad00f4185803c60f3adc3694f74"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035047-658.json": [
   1997252,
-  1797974079730477000,
+  1797984190692583700,
   "c597e898347f9ad00f4185803c60f3adc3694f74"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035048-069.json": [
   1997252,
-  1797974079378723800,
+  1797984190410086900,
   "c597e898347f9ad00f4185803c60f3adc3694f74"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035159-298.json": [
   1997252,
-  1797974079941737200,
+  1797984191137626800,
   "d623dd665beb9c11b89da3a271f1d4f15ea08e9d"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035459-622.json": [
   1997385,
-  1797974079601793200,
+  1797984191242574400,
   "21a43763c207678ef230943006ddf26a4114a0b8"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035700-192.json": [
   1997385,
-  1797974079804736600,
+  1797984190914405900,
   "fe60f7d436ad5e59541b844c7e63e1234484a638"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-035714-295.json": [
   1997385,
-  1797974080130903400,
+  1797984191435107400,
   "5b8eb8d0ed05be7d5aed28afa2ef77166f17336f"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-040032-386.json": [
   1997385,
-  1797974080026159600,
+  1797984192255543600,
   "537564d26a320bf4c96a2f144098488e1b92da3b"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-040047-948.json": [
   1997385,
-  1797974080233677200,
+  1797984191327927900,
   "9281068751a554ab5671762e527adb86df084207"
  ],
  "characters/new_character/_backups/new_character.char3d.20261217-050122-924.json": [
@@ -23921,77 +23921,77 @@
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261218-041913-858.json": [
   1997516,
-  1797974080383848700,
+  1797984191495471600,
   "550a30773b8d99b4017939100f7e2f43d98f1719"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-035447-089.json": [
   1997432,
-  1797974080439881800,
+  1797984192180064200,
   "72fb46eeacd8baefae375bcf86a3838140c11813"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-172652-989.json": [
   1997432,
-  1797974080567028900,
+  1797984191596295100,
   "6f417ffa480caa789859dfa738e87ad30e7ade24"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-172653-825.json": [
   1997791,
-  1797974081022886900,
+  1797984192015063100,
   "37c95adc24d4cd8c91c226871df98f59a8b550f7"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-172717-806.json": [
   1997791,
-  1797974080816966600,
+  1797984192360164700,
   "37c95adc24d4cd8c91c226871df98f59a8b550f7"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-184454-825.json": [
   1997903,
-  1797974080889715000,
+  1797984192826186400,
   "f0cb91da1e4d8f676314cd383ac1778f37c2695a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-185419-991.json": [
   1997913,
-  1797974081687650800,
+  1797984192103491100,
   "53e9dc46562ae1bfd831094a36aec4f0fc3eff02"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-222220-023.json": [
   1997904,
-  1797711740191768900,
+  1797984192485087500,
   "33cc7889210c55e8ad9f5b82850d5b980b33d40c"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-222241-638.json": [
   1998051,
-  1797711761800922900,
+  1797984192426514100,
   "cfe99d210f8220e2020e523c577d94690024f176"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-223847-464.json": [
   1998051,
-  1797712727679294000,
+  1797984192733221100,
   "1e8ea3721fb720ace88237d8cfde1e2dbd358604"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-230728-491.json": [
   1998051,
-  1797714448703411700,
+  1797984192662288900,
   "0f79549f7371fa71a1795350b6f2f29a056cca50"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-230845-090.json": [
   1998136,
-  1797714525264031300,
+  1797984193508905100,
   "7af456f8a6ff226c2921d97e9baab6bb4133037e"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-231151-839.json": [
   1998166,
-  1797714712027084000,
+  1797984193048378100,
   "608c2a2aa6a3182f7d72bcdfdf5b5c4d8bb6a0b5"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-231849-305.json": [
   1998151,
-  1797715129573840400,
+  1797984193310370200,
   "e96874d4671fe122d949642c45b91c31123430d3"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261219-235141-620.json": [
   1998151,
-  1797717101780639700,
+  1797984192948606700,
   "3a072624a9d64c8b99831055c1b27e709c9d864d"
  ],
  "characters/bases/supplied_bases/_backups/Mannequin_Female.rig.20261222-173133-193.json": [
@@ -24151,47 +24151,47 @@
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-214949-466.json": [
   1998151,
-  1797968989639072700,
+  1797984194333230300,
   "40dffceb8cfba4c1a6744ee24e53b27e939d309a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-215117-844.json": [
   1998166,
-  1797969078088301500,
+  1797984193226485200,
   "ca09db239db372bda9d5948d83dac967fd3e37a3"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-215445-793.json": [
   1998166,
-  1797969285958591000,
+  1797984193568649500,
   "ca09db239db372bda9d5948d83dac967fd3e37a3"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-215906-998.json": [
   1998166,
-  1797969547247182300,
+  1797984194590390900,
   "1fe8c49f17e824cc4701995a9a7ce550971a2d55"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-220531-686.json": [
   1998166,
-  1797969931937293600,
+  1797984193405263400,
   "9dd8f40245169f0b8e72af5eea5044f575851b77"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-221342-078.json": [
   1998166,
-  1797970422350511600,
+  1797984193695577800,
   "1872ddd48ac12dea1fcbda705d1b60ebb3c971c1"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-222406-551.json": [
   1998166,
-  1797971046834541100,
+  1797984194244455600,
   "a41ee8dbc77f085aeb2395be37b514293cbbb045"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-222600-669.json": [
   1998166,
-  1797971160833535900,
+  1797984194133297700,
   "a034bdd5cde2e21d77671925dc294d100a1fb70a"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-222646-705.json": [
   1998166,
-  1797971206861937400,
+  1797984194471200700,
   "0af7cb2c5216e187d8a9598713ff12703a9a6908"
  ],
  "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-222917-181.json": [
@@ -24398,5 +24398,100 @@
   208127,
   1797967219761743600,
   "ca7dffe0a307585b2d9ed67decbccf0deab37df4"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-233134-332.json": [
+  1998163,
+  1797975094483575700,
+  "9f817e01aec27f18e184532bc7635e763994b051"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-233535-650.json": [
+  1998164,
+  1797975335798042500,
+  "319c247b0b14430335cd2b579ddde06010ee84ab"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234137-771.json": [
+  1998164,
+  1797975697910477600,
+  "36b86aaf76c9f241237f410e2995a7db1fbcdaa6"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234355-804.json": [
+  1998176,
+  1797975835971257300,
+  "08bae6066b3c1d646fd5d9364693df005ea8469d"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234429-211.json": [
+  1998176,
+  1797975869370262800,
+  "1617c75706d9ec87f983f4e61f706fddccc632d5"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234451-058.json": [
+  1998176,
+  1797975891220773200,
+  "9b6bfa25f196d3f3d85b43483997a80a2c14f11e"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234527-440.json": [
+  1998176,
+  1797975927609299700,
+  "be908582ce1e87bcfb48b8bf06db5a566ce6d3dd"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234637-513.json": [
+  1998176,
+  1797975997668844500,
+  "1fe5f38c18f24f0b2923e160d3969632b41753ac"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234739-596.json": [
+  1998176,
+  1797976059763143500,
+  "0d2fefd525386e9a1136d7714193f5edea1c0e3e"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234809-564.json": [
+  1998176,
+  1797976089724689500,
+  "965be50648a2c8d993722572d743343bda4807f1"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-234840-280.json": [
+  1998176,
+  1797976120440245200,
+  "6f3c167b025c18bf419ba82787ab07d58c22f2ea"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-235038-122.json": [
+  1998176,
+  1797976238275280700,
+  "6f12824f0da11e03d2eee234460b165a1e323bc5"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-235038-275.json": [
+  1998176,
+  1797976238433669300,
+  "6f12824f0da11e03d2eee234460b165a1e323bc5"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-235038-533.json": [
+  1998176,
+  1797976238761712300,
+  "6f12824f0da11e03d2eee234460b165a1e323bc5"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-235121-929.json": [
+  1998176,
+  1797976282102228000,
+  "7dccfd36b6595478624a2d6c7c5427bfd735ec9c"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-235130-207.json": [
+  1998176,
+  1797976290361731400,
+  "f65bca33d29b492cc3eda72ed7972605519d2395"
+ ],
+ "characters/bases/supplied_bases/_backups/Lucia_Female.rig.20261222-235307-109.json": [
+  1998176,
+  1797976387272230900,
+  "9fe339b78685ee5d40cb606bce8025a1d79050c9"
+ ],
+ "characters/bases/supplied_bases/_backups/Mannequin_Female.rig.20261222-232257-143.json": [
+  208128,
+  1797974577252933000,
+  "348d340c71a85eb300532d686a67190447aa4174"
+ ],
+ "characters/bases/supplied_bases/_backups/Mannequin_Female.rig.20261222-232340-690.json": [
+  272233,
+  1797974620791962900,
+  "0d1898f9f8fa052f63dd6fa81b0b28569c4d8252"
  ]
 }
