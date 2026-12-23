@@ -940,7 +940,7 @@ const rfJigName = n => 'Swing_Jiggle_' + String(n).replace(/\W+/g, '_');
    is now, against how down was when she stood upright (so standing it is exactly as modelled): grav_turn % of the
    angle between the two, soft-limited to grav_lim; upside down it turns over her front toward the collarbone. Eased on
    the part's own spring (a flip swings it over, no snap). Rides the jiggle bone, so the spring's jiggle stays on top */
-const RF_GRAV_PIVOT = .6, RF_SAG_MAX_CM = 5, RF_SAG_PUSH_CM = 6, RF_SAG_BANDS = [.2, .4, .6, .8, 1];
+const RF_GRAV_PIVOT = .6, RF_GRAV_SPIN = .25, RF_SAG_MAX_CM = 5, RF_SAG_PUSH_CM = 6, RF_SAG_BANDS = [.2, .4, .6, .8, 1];
 const rfSagName = n => 'Swing_Sag_' + String(n).replace(/\W+/g, '_');
 const rfJigSag = (r, o) => { const g = k => o[k] != null ? o[k] : r[k], v = +g('sag'), sag = isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
   const b = Array.isArray(g('sag_b')) ? g('sag_b') : [], sag_b = RF_SAG_BANDS.map((_, i) => { const x = +b[i]; return isFinite(x) ? Math.max(0, Math.min(100, x)) : 100; });
@@ -1457,7 +1457,9 @@ function rfJiggleTick(st, dt, on, follow, kick) { if (!st || !st.list.length) re
 function rfJigGrav(j, steps) { const d = j.d, T = RF_JT, A = j.b.parent; T.i.copy(A.matrixWorld).invert();
   const dn = rfJigFeltDown(d, T.g.set(0, -1, 0).transformDirection(T.i)).sub(T.a.fromArray(d.gdir[0])), m = T.x.copy(j.lc).normalize();
   const c = T.n.crossVectors(m, dn), cl = c.length(), lim = d.glim * Math.PI / 180, ph = cl > 1e-6 ? lim * Math.tanh(d.gturn * cl * Math.PI / 2 / lim) : 0;
-  const tgt = cl > 1e-6 ? c.multiplyScalar(ph / cl) : c.set(0, 0, 0); j.gv = j.gv || new THREE.Vector3(); j.gw = j.gw || new THREE.Vector3();
+  const tgt = cl > 1e-6 ? c.multiplyScalar(ph / cl) : c.set(0, 0, 0);
+  { const ax = T.a.fromArray(d.gdir[1]), sp = tgt.dot(ax); tgt.addScaledVector(ax, (RF_GRAV_SPIN - 1) * sp); }   // a turn about the chest's own normal would spin the mound in the plane of the chest (its base is held all round, it shears the skin there and slides as a block when she lies on her side): mostly kept out
+  j.gv = j.gv || new THREE.Vector3(); j.gw = j.gw || new THREE.Vector3();
   if (!j.gon) { j.gv.copy(tgt); j.gw.set(0, 0, 0); j.gon = true; }
   else { const k = Math.max(.02, d.k || .05), dm = Math.min(.95, 2 * Math.sqrt(k)); for (let s = 0; s < steps; s++) { j.gw.addScaledVector(T.v.subVectors(tgt, j.gv), k).multiplyScalar(1 - dm); j.gv.add(j.gw); } }
   const a = j.gv.length(); if (a < 1e-6) { j.gq = null; return; }

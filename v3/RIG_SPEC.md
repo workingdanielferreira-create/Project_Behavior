@@ -460,6 +460,12 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   the share of down pointing into the body is turned toward the part's outer side (the spring's `weight` pull too, only
   when grav_turn is on), so it rolls off to the side. Eases on the part's own spring. Weight Studio "Weight shifts" /
   "Shift limit" beside Sag; Live physics Lean now turns her a full +-180 deg about her middle. Lucia breasts 60 / 30.
+  The turn's part about the chest's own normal is cut to 25 % (`RF_GRAV_SPIN`): spinning the mound in the plane of
+  the chest sheared the skin round its base and slid it as a block when she lay on her side.
+  Lucia's breast weights (2026-12-23, Daniel: "distortion when the breast hangs off the side"): no pectoral share
+  rises faster than 12 per metre along the skin (hard 0 -> .9 steps at the fold / cleavage tore into spikes and
+  jagged edges), and it fades out where the arm / shoulder hold the skin (armpit crease). Bad triangles over 8 body
+  angles 501 -> 33; standing shape kept (the fold under the breast is a little softer).
 - The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
   (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
   they were taken as the skin and the body past their edges never jiggled (the sharp edge on her upper chest).
