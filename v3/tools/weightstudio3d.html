@@ -232,6 +232,7 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
         <div class="row" title="Always: it hangs even standing still (the cheek sits over the fold: the line comes from the overhang). Only when tilted: upright the body is as modelled, the sag shows only as the part turns away from upright (leaning over)"><span class="lab">Hangs</span>
           <select id="jSagMode"><option value="always">Always</option><option value="tilt">Only when tilted</option></select></div>
         <div class="row" title="Leg lift tightens: the limb next to this part (a glute's thigh) swinging forward takes the hang away, so the cheek rises and the fold's shadow fades: 0 = off, 100 = gone at 70 degrees forward and the cheek lifts a little past that. Swinging back eases it half as much"><span class="lab">Leg lift tightens</span><input id="jSagLift" type="range" min="0" max="100" step="5"><span id="jSagLiftV" class="note" style="padding:2px 6px"></span></div>
+        <div class="row" title="Leg back pushes: the limb next to this part swinging BACK pushes it up and out of the way (a glute rides up over the thigh instead of the thigh's skin cutting a ledge through it). 100 = 6 cm at 45 degrees back; 0 = off. Works with Sag 0 too"><span class="lab">Leg back pushes</span><input id="jSagPush" type="range" min="0" max="100" step="5"><span id="jSagPushV" class="note" style="padding:2px 6px"></span></div>
         <div class="row" title="How much of the pull each painted colour gets, % (blended between the bands, no steps). 100 each = the hang follows the colour (red hangs most). Lower a band to hold that colour up; e.g. 20 % band at 0 keeps the base on the body"><span class="lab">Per colour %</span>
           <span id="jSagB" style="display:flex;gap:3px"></span></div>
       </div>
@@ -808,7 +809,7 @@ $('luciaBtn').onclick = async () => { if (!W.lsrc) { const ref = RF_TEMPLATES.lu
    crease / floor (RIG_SPEC section 15). The physics (amount, stiffness, weight, collision) stays Rig Studio's. The
    Jiggle view runs rigfit.js rfJigParts on the weights as painted now: coverage, one point one part and the still
    buffer exactly as rfJiggleBake does at load (before Amount's fall-off) */
-const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift']);
+const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push']);
 const jigKey = g => { if (g < 0) return null; const a = W.bname[g], b = W.bones[g] && W.bones[g].name; return W.jig[a] ? a : W.jig[b] ? b : null; };
 const jigOn = n => !!(n && W.jig[n] && rfJigNum(W.jig[n].amt, RF_JIG_DEF.amt) > 0);
 function jigBoneOf(n) { let i = W.bname.indexOf(n); if (i < 0) i = W.bones.findIndex(b => b.name === n); return i; }
@@ -819,7 +820,7 @@ function fillJig() { const el = $('jgList'); if (!el) return; el.innerHTML = '';
   if (on) { RF_JIG_COV.forEach(k => { const v = +(d['cov_' + k] || 0); $('jCov_' + k).value = v; $('jCov_' + k + 'V').textContent = (v > 0 ? '+' : '') + v.toFixed(1); });
     const sp = d.spread != null && d.spread >= 0; $('jSpOn').checked = sp; $('jSpread').disabled = !sp; $('jSpread').value = sp ? d.spread : 3; $('jSpreadV').textContent = sp ? (+d.spread).toFixed(1) + ' cm' + (+d.spread === 0 ? ' (hard cut)' : '') : 'off';
     $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; $('jFade').value = d.fade_up || 0; $('jFadeV').textContent = d.fade_up > 0 ? (+d.fade_up).toFixed(1) + ' cm' : 'off';
-    const sg = rfJigSag(d, {}); $('jSag').value = sg.sag; $('jSagV').textContent = sg.sag > 0 ? sg.sag + ' (' + (sg.sag / 100 * RF_SAG_MAX_CM).toFixed(1) + ' cm on red)' : 'off'; $('jSagMode').value = sg.sag_mode; $('jSagLift').value = sg.sag_lift; $('jSagLiftV').textContent = sg.sag_lift > 0 ? sg.sag_lift + ' %' : 'off';
+    const sg = rfJigSag(d, {}); $('jSag').value = sg.sag; $('jSagV').textContent = sg.sag > 0 ? sg.sag + ' (' + (sg.sag / 100 * RF_SAG_MAX_CM).toFixed(1) + ' cm on red)' : 'off'; $('jSagMode').value = sg.sag_mode; $('jSagLift').value = sg.sag_lift; $('jSagLiftV').textContent = sg.sag_lift > 0 ? sg.sag_lift + ' %' : 'off'; $('jSagPush').value = sg.sag_push; $('jSagPushV').textContent = sg.sag_push > 0 ? sg.sag_push + ' %' : 'off';
     sg.sag_b.forEach((v, i) => { const el = $('jSagB' + i); if (el && document.activeElement !== el) el.value = v; }); }
   $('jgNote').textContent = !names.length ? 'No joint of this body jiggles (Rig Studio 3D: pick a joint, tick Jiggle). Its coverage is set here once it does.' :
     on ? 'Coverage of ' + n + ($('mirror').checked && jigTwin(n) ? ' (Mirror X: ' + jigTwin(n) + ' too, left / right swapped)' : '') + '. The Jiggle view (J) shows the skin its jiggle bone takes.' : 'Pick a jiggling bone above to set which skin its jiggle takes.'; }
@@ -850,6 +851,8 @@ RF_SAG_BANDS.forEach((b, i) => { const el = document.createElement('input'); el.
 $('jSag').oninput = () => { const v = +$('jSag').value; jigEdit(m => { if (v > 0) W.jig[m].sag = v; else delete W.jig[m].sag; }); };
 $('jSag').onchange = () => jigCommit('Sag ' + $('jSag').value);
 $('jSagLift').oninput = () => { const v = +$('jSagLift').value; jigEdit(m => { if (v > 0) W.jig[m].sag_lift = v; else delete W.jig[m].sag_lift; }); };
+$('jSagPush').oninput = () => { const v = +$('jSagPush').value; jigEdit(m => { if (v > 0) W.jig[m].sag_push = v; else delete W.jig[m].sag_push; }); };
+$('jSagPush').onchange = () => jigCommit('Leg back pushes ' + $('jSagPush').value + ' %');
 $('jSagLift').onchange = () => jigCommit('Leg lift tightens ' + $('jSagLift').value + ' %');
 $('jSagMode').onchange = () => { const v = $('jSagMode').value; jigEdit(m => { if (v === 'tilt') W.jig[m].sag_mode = 'tilt'; else delete W.jig[m].sag_mode; }); jigCommit('Sag hangs ' + (v === 'tilt' ? 'only when tilted' : 'always')); };
 $('jCovReset').onclick = () => { jigEdit((m, ck) => { RF_JIG_COV.forEach(k => delete W.jig[m]['cov_' + k]); }); jigCommit('Coverage reset'); };
@@ -955,7 +958,7 @@ async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.ri
   if (out.jiggle) for (const n in out.jiggle) { const o = out.jiggle[n], g = W.jig[n]; if (!o || !g) continue; JIG_WKEYS.forEach(k => delete o[k]);   // coverage = this studio's, physics = Rig Studio's
     RF_JIG_COV.forEach(k => { const v = Math.round((+g['cov_' + k] || 0) * 10) / 10; if (v) o['cov_' + k] = v; }); if (g.cov_corner > 0) o.cov_corner = 1;
     if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; if (g.fade_up > 0) o.fade_up = Math.round(g.fade_up * 10) / 10;
-    const sg = rfJigSag(g, {}); if (sg.sag > 0) { o.sag = sg.sag; if (sg.sag_b.some(v => v !== 100)) o.sag_b = sg.sag_b.slice(); if (sg.sag_mode === 'tilt') o.sag_mode = 'tilt'; if (sg.sag_lift > 0) o.sag_lift = sg.sag_lift; } }
+    const sg = rfJigSag(g, {}); if (sg.sag_push > 0) o.sag_push = sg.sag_push; if (sg.sag > 0) { o.sag = sg.sag; if (sg.sag_b.some(v => v !== 100)) o.sag_b = sg.sag_b.slice(); if (sg.sag_mode === 'tilt') o.sag_mode = 'tilt'; if (sg.sag_lift > 0) o.sag_lift = sg.sag_lift; } }
   return out; }
 async function save() { if (!W.path || !W.meshes.length) return; const lockedBad = W.bones.filter((b, g) => !b.userData.wsOk && counts[g]).length;
   const data = await rigToSave(), txt = JSON.stringify(data) + '\n', p = rigPath(W.path);
