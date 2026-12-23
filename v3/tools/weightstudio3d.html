@@ -252,6 +252,8 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
           <span id="jSagB" style="display:flex;gap:3px"></span></div>
         <div class="row" title="Tear drop (Daniel 2026-12-23): the breast's own shape changes with gravity, as a sack of skin with the fat inside it settling to whichever part faces the ground (standing: the lower pole fills; leaning over: it hangs as a tear drop; on her back / side / upside down: it settles that way). 0 = off (the bones alone). Strength also grows with Sag and the weight. Shaped further in Hang shapes below"><span class="lab">Tear drop</span>
           <input id="jTear" type="range" min="0" max="100" step="1" aria-label="Tear drop 0 to 100"><span id="jTearV" class="note" style="padding:2px 6px"></span></div>
+        <div class="row" title="Smooth surface (Daniel 2026-12-23: smooth the edge at the bottom of the breast): when the body loads, this part's skin gets finer triangles that follow its curve, so the outline is round instead of a few straight segments. It is added after the physics is set up, so the part moves exactly as without it. The .glb and the weights are unchanged. Shows in Live physics (P) and the game"><span class="lab">Smooth surface</span>
+          <label><input id="jSurf" type="checkbox"> finer, curved skin</label></div>
         <div id="hsBox" class="hs" hidden>
           <div class="row"><b>Hang shapes</b><span class="note" style="padding:2px 6px">one shape per way down; the game blends them by where down points</span></div>
           <div class="row hsPoses" id="hsPoses" title="Turn on Live physics and turn the body to that pose (Lean / Tilt). Sculpting then edits the shape of that pose"></div>
@@ -846,7 +848,7 @@ $('luciaBtn').onclick = async () => { if (!W.lsrc) { const ref = RF_TEMPLATES.lu
    crease / floor (RIG_SPEC section 15). The physics (amount, stiffness, weight, collision) stays Rig Studio's. The
    Jiggle view runs rigfit.js rfJigParts on the weights as painted now: coverage, one point one part and the still
    buffer exactly as rfJiggleBake does at load (before Amount's fall-off) */
-const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'grav_turn', 'grav_lim', 'tear', 'shape']);
+const JIG_WKEYS = RF_JIG_COV.map(k => 'cov_' + k).concat(['cov_corner', 'spread', 'crease', 'floor', 'fade_up', 'sag', 'sag_b', 'sag_mode', 'sag_lift', 'sag_push', 'grav_turn', 'grav_lim', 'tear', 'shape', 'surf']);
 const jigKey = g => { if (g < 0) return null; const a = W.bname[g], b = W.bones[g] && W.bones[g].name; return W.jig[a] ? a : W.jig[b] ? b : null; };
 const jigOn = n => !!(n && W.jig[n] && rfJigNum(W.jig[n].amt, RF_JIG_DEF.amt) > 0);
 function jigBoneOf(n) { let i = W.bname.indexOf(n); if (i < 0) i = W.bones.findIndex(b => b.name === n); return i; }
@@ -859,7 +861,7 @@ function fillJig() { const el = $('jgList'); if (!el) return; el.innerHTML = '';
     $('jCorner').checked = d.cov_corner > 0; $('jCrease').value = d.crease || 0; $('jCreaseV').textContent = d.crease > 0 ? (+d.crease).toFixed(2) : 'off'; $('jFloor').value = d.floor || 0; $('jFloorV').textContent = d.floor > 0 ? (+d.floor).toFixed(2) : 'off'; $('jFade').value = d.fade_up || 0; $('jFadeV').textContent = d.fade_up > 0 ? (+d.fade_up).toFixed(1) + ' cm' : 'off';
     const sg = rfJigSag(d, {}); $('jSag').value = sg.sag; $('jSagV').textContent = sg.sag > 0 ? sg.sag + ' (' + (sg.sag / 100 * RF_SAG_MAX_CM).toFixed(1) + ' cm on red)' : 'off'; $('jSagMode').value = sg.sag_mode; $('jSagLift').value = sg.sag_lift; $('jSagLiftV').textContent = sg.sag_lift > 0 ? sg.sag_lift + ' %' : 'off'; $('jGrav').value = sg.grav_turn; $('jGravV').textContent = sg.grav_turn > 0 ? sg.grav_turn + ' %' : 'off'; $('jGravLim').value = sg.grav_lim; $('jGravLimV').textContent = sg.grav_lim + '°'; $('jSagPush').value = sg.sag_push; $('jSagPushV').textContent = sg.sag_push > 0 ? sg.sag_push + ' %' : 'off';
     sg.sag_b.forEach((v, i) => { const el = $('jSagB' + i); if (el && document.activeElement !== el) el.value = v; });
-    $('jTear').value = sg.tear; $('jTearV').textContent = sg.tear > 0 ? sg.tear + '' : 'off'; }
+    $('jTear').value = sg.tear; $('jTearV').textContent = sg.tear > 0 ? sg.tear + '' : 'off'; $('jSurf').checked = d.surf > 0; }
   hsFill(on ? n : null);
   $('jgNote').textContent = !names.length ? 'No joint of this body jiggles (Rig Studio 3D: pick a joint, tick Jiggle). Its coverage is set here once it does.' :
     on ? 'Coverage of ' + n + ($('mirror').checked && jigTwin(n) ? ' (Mirror X: ' + jigTwin(n) + ' too, left / right swapped)' : '') + '. The Jiggle view (J) shows the skin its jiggle bone takes.' : 'Pick a jiggling bone above to set which skin its jiggle takes.'; }
@@ -1002,7 +1004,7 @@ async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.ri
     RF_JIG_COV.forEach(k => { const v = Math.round((+g['cov_' + k] || 0) * 10) / 10; if (v) o['cov_' + k] = v; }); if (g.cov_corner > 0) o.cov_corner = 1;
     if (g.spread != null && g.spread >= 0) o.spread = Math.round(g.spread * 10) / 10; if (g.crease > 0) o.crease = Math.round(g.crease * 100) / 100; if (g.floor > 0) o.floor = Math.round(g.floor * 100) / 100; if (g.fade_up > 0) o.fade_up = Math.round(g.fade_up * 10) / 10;
     const sg = rfJigSag(g, {}); if (sg.sag_push > 0) o.sag_push = sg.sag_push; if (sg.grav_turn > 0) { o.grav_turn = sg.grav_turn; if (sg.grav_lim !== 40) o.grav_lim = sg.grav_lim; } if (sg.sag > 0) { o.sag = sg.sag; if (sg.sag_b.some(v => v !== 100)) o.sag_b = sg.sag_b.slice(); if (sg.sag_mode === 'tilt') o.sag_mode = 'tilt'; if (sg.sag_lift > 0) o.sag_lift = sg.sag_lift; }
-    if (sg.tear > 0) o.tear = sg.tear; const sh = hsClean(g.shape); if (sh) o.shape = sh; }
+    if (sg.tear > 0) o.tear = sg.tear; const sh = hsClean(g.shape); if (sh) o.shape = sh; if (g.surf > 0) o.surf = 1; }
   return out; }
 async function save() { if (!W.path || !W.meshes.length) return; const lockedBad = W.bones.filter((b, g) => !b.userData.wsOk && counts[g]).length;
   const data = await rigToSave(), txt = JSON.stringify(data) + '\n', p = rigPath(W.path);
@@ -1125,6 +1127,7 @@ document.querySelectorAll('#hsOpSeg button').forEach(b => b.onclick = () => { HS
 ['hsRad', 'hsStr'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = k === 'hsRad' ? el.value + ' cm' : (+el.value).toFixed(2); }; el.oninput(); });
 $('jTear').oninput = () => { const v = +$('jTear').value; jigEdit(m => { if (v > 0) W.jig[m].tear = v; else delete W.jig[m].tear; }); };
 $('jTear').onchange = () => jigCommit('Tear drop ' + $('jTear').value);
+$('jSurf').onchange = () => { const on = $('jSurf').checked; jigEdit(m => { if (on) W.jig[m].surf = 1; else delete W.jig[m].surf; }); jigCommit('Smooth surface ' + (on ? 'on' : 'off')); };
 const hsShapes = () => Object.keys(W.jig).filter(m => W.jig[m] && rfJigSag(W.jig[m], {}).tear > 0);
 $('hsClear').onclick = () => { const t = hsTarget(); if (!t) return; jigEdit(() => {}); hsShapes().forEach(m => { const sh = W.jig[m].shape; if (sh && sh.s) delete sh.s[t.n]; }); W.jigV++; jigCommit('Cleared the ' + (HS_NAMES[t.n] || t.n) + ' sculpt'); fillJig(); };
 $('hsClearAll').onclick = () => { jigEdit(() => {}); hsShapes().forEach(m => { const sh = W.jig[m].shape; if (sh) delete sh.s; }); W.jigV++; jigCommit('Cleared all hang sculpting'); fillJig(); };
@@ -1192,7 +1195,7 @@ function hsNormals(E, k) { const g = E.g, pa = g.attributes.position, d = g.morp
 function hsEnd() { const S = HSC.stroke; HSC.stroke = null; ctl.enabled = true; if (!S || !S.all || !S.all.size) return; const R = S.R, n = RF_HANG_MORPHS[S.mk].n, J = hsShapes(); if (!J.length) return;
   const side = R.side && R.side.length ? R.side : J.map(m => [m, 0]);   // which breast: the one on the point's side of the middle
   const pre = JSON.parse(JSON.stringify(W.jig)), acc = {};
-  S.all.forEach((d, k) => { const e = Math.floor(k / 1e7), i = k % 1e7, E = R[e], x = E.bp[i * 3]; let own = side[0][0]; if (side.length > 1) own = side.reduce((b, s) => Math.sign(s[1] - R.mid) === Math.sign(x - R.mid) ? s : b, side[0])[0];
+  S.all.forEach((d, k) => { const e = Math.floor(k / 1e7), i = k % 1e7, E = R[e], x = E.bp[i * 3], sub = E.m.geometry.userData.rfSub; if (sub && i >= sub.n0) return;   // smooth surface points: they follow the body's own let own = side[0][0]; if (side.length > 1) own = side.reduce((b, s) => Math.sign(s[1] - R.mid) === Math.sign(x - R.mid) ? s : b, side[0])[0];
     const per = acc[own] || (acc[own] = {}), mk = E.m.name, L = per[mk] || (per[mk] = new Map()); L.set(i, d); });
   for (const own in acc) { const sh = W.jig[own].shape || (W.jig[own].shape = {}), S2 = sh.s || (sh.s = {}), per = S2[n] || (S2[n] = {});
     for (const mk in acc[own]) { const L = per[mk] || [], M = new Map(); for (let q = 0; q + 3 < L.length; q += 4) M.set(L[q], [L[q + 1], L[q + 2], L[q + 3]]);

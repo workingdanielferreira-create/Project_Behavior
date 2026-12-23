@@ -565,6 +565,8 @@ function c3dScaleMat(ax, L, T) { const m = new THREE.Matrix4();
 /* apply the design: rest skeleton (bone lengths, feet kept on the ground), every mesh reshaped + re-bound, part
    colours / fit, weapons. Bones are left in their NEW rest pose; a playing clip poses them again next frame. */
 function c3dApply(ch) {
+  if (typeof rfJigSurfUndo === 'function') ch.meshes.forEach(m => rfJigSurfUndo(m.mesh.geometry));   // rigfit's smooth surface + hang shapes off first (made again by the jiggle setup): every step here reads the body's own points and morphs
+  if (typeof rfHangUndo === 'function') rfHangUndo(ch.model);
   const d = ch.design, model = ch.model, sc = c3dBoneScales(ch);
   // 1. rest pose with the new lengths (child offset = parent's scale applied to its rest offset)
   ch.rest.forEach((r, b) => { b.quaternion.copy(r.q); b.scale.copy(r.s);
