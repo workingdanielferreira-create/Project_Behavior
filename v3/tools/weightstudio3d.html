@@ -130,8 +130,9 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
       <button type="button" id="vBack" title="Back view (3)">Back</button>
       <button type="button" id="vTop" title="Top view (4)">Top</button>
       <button type="button" id="vFocus" title="Frame the picked bone's skin (F)">Frame bone</button>
+      <button type="button" id="camLock" aria-pressed="false" title="Lock camera (O): the camera rides along with the body's middle, so the angle and distance you set stay the same however she moves (clip, Lean, Tilt). Orbit / zoom / pan still work and are kept">Lock camera</button>
     </div>
-    <div class="tip"><b>Paint</b>: left drag on the body · <kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit · right drag = pan · wheel = zoom · <kbd>Ctrl</kbd>+click = pick the bone under the cursor · <kbd>Shift</kbd>+click = take the weight there as Value · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength · <kbd>R</kbd> <kbd>A</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>S</kbd> brushes · <kbd>M</kbd> mirror · <kbd>H</kbd> hide asset · <kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines · <kbd>V</kbd> view · <kbd>J</kbd> jiggle view · <kbd>Space</kbd> play pose</div>
+    <div class="tip"><b>Paint</b>: left drag on the body · <kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit · right drag = pan · wheel = zoom · <kbd>Ctrl</kbd>+click = pick the bone under the cursor · <kbd>Shift</kbd>+click = take the weight there as Value · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength · <kbd>R</kbd> <kbd>A</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>S</kbd> brushes · <kbd>M</kbd> mirror · <kbd>H</kbd> hide asset · <kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines · <kbd>V</kbd> view · <kbd>J</kbd> jiggle view · <kbd>Space</kbd> play pose · <kbd>O</kbd> lock camera</div>
     <div class="legend" id="legend"><canvas id="legendCvs" width="512" height="12"></canvas><div class="ticks"><span>0</span><span>.1</span><span>.2</span><span>.3</span><span>.4</span><span>.5</span><span>.6</span><span>.7</span><span>.8</span><span>.9</span><span>1</span></div></div>
     <div id="loading">Loading…</div>
   </div>
@@ -210,7 +211,9 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
       <h2>Jiggle coverage</h2>
       <div class="row" title="Live physics (P): the body as the game plays it (jiggle + sag on the weights as painted now, not yet saved), with the clip / bend above. Painting is off while it runs; every change here rebuilds it"><button type="button" id="physBtn" aria-pressed="false">Live physics</button>
         <button type="button" id="physShake" title="Shake (K): a sideways jolt, to see the jiggle and the sag swing" hidden>Shake</button>
-        <span class="lab" id="physLeanL" hidden>Lean</span><input id="physLean" type="range" min="-180" max="180" step="1" value="0" title="Lean the whole body forward (+) / back (-), degrees, all the way round (180 = upside down): the sag and the weight shift follow down" hidden><span id="physLeanV" class="note" style="padding:2px 6px" hidden></span></div>
+      </div>
+      <div class="row" id="physLeanR" hidden><span class="lab">Lean</span><input id="physLean" type="range" min="-180" max="180" step="1" value="0" title="Lean the whole body forward (+) / back (-), degrees, all the way round (180 = upside down), turned about the body's own middle so it stays in view: the sag and the weight shift follow down. Double-click = upright"><span id="physLeanV" class="note" style="padding:2px 6px"></span></div>
+      <div class="row" id="physTiltR" hidden><span class="lab">Tilt</span><input id="physTilt" type="range" min="-180" max="180" step="1" value="0" title="Tilt the whole body sideways, to her right (+) / left (-), degrees, all the way round (180 = upside down), about the body's own middle like Lean (the two add up): the sag and the weight shift follow down. Double-click = upright"><span id="physTiltV" class="note" style="padding:2px 6px"></span></div>
       <div class="jl" id="jgList"></div>
       <div id="jgBox" class="sec" style="gap:6px">
         <div class="row" title="Skin weight coverage: how far the jiggling skin reaches in each direction, in cm. 0 = the bone's own skin weights; + = it takes in that much more skin that way (from the neighbouring bones: that skin then follows the jiggle), - = pulls in. A + on one side and a - on the other shifts it. Left / right = the character's own; Mirror X sets the twin too (left / right swapped). The Jiggle view shows the result. Character Studio 3D can change it per character"><b style="font-size:12px">Coverage (cm)</b>
@@ -999,6 +1002,7 @@ window.addEventListener('keydown', e => { const typing = /input|select|textarea/
   else if (k === 'b') { $('bands').checked = !$('bands').checked; $('bands').onchange(); }
   else if (k === 'v') { W.mode = (W.mode + 1) % 4; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
   else if (k === 'p') setPhys(!PH.on);
+  else if (k === 'o') setCamLock(!CL.on);
   else if (k === 'k' && PH.on) $('physShake').onclick();
   else if (k === 'j') { W.mode = W.mode === 3 ? 0 : 3; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
   else if (k === 'h') { if (e.shiftKey) $('showAll').click(); else if (W.hover) { const M = W.meshes[W.hover.mi]; setHidden(assetKey(M), true); status('Hid ' + M.name + ' (Shift+H shows every asset again).'); } }
@@ -1020,20 +1024,41 @@ async function physBuild() { const tk = ++PH.build; PH.key = physKey(); PH.at = 
   try { const rig = await rigToSave(), gl = await c3dParse(W.buf.slice(0)); rfApply(gl.scene, rig); rfJiggleScene(gl.scene, rig);
     if (tk !== PH.build || !PH.on) return; gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
     physGroup.clear(); physGroup.add(gl.scene); PH.root = gl.scene; PH.st = rfJiggleSetup(gl.scene); PH.bones = {}; gl.scene.traverse(o => { if (o.isBone && !/^Swing_/.test(o.name)) PH.bones[o.name] = o; });
-    status('Live physics: ' + PH.st.list.length + ' jiggling part(s)' + (PH.st.list.some(j => j.sag) ? ', ' + PH.st.list.filter(j => j.sag).length + ' with sag' : '') + '. Shake (K) to jolt it; Lean to tilt it.'); }
+    status('Live physics: ' + PH.st.list.length + ' jiggling part(s)' + (PH.st.list.some(j => j.sag) ? ', ' + PH.st.list.filter(j => j.sag).length + ' with sag' : '') + '. Shake (K) to jolt it; Lean / Tilt to turn it.'); }
   catch (e) { console.error(e); status('Live physics failed: ' + e.message, true); } }
-function setPhys(on) { PH.on = on; $('physBtn').setAttribute('aria-pressed', on); ['physShake', 'physLean', 'physLeanL', 'physLeanV'].forEach(k => $(k).hidden = !on);
+function setPhys(on) { PH.on = on; $('physBtn').setAttribute('aria-pressed', on); ['physShake', 'physLeanR', 'physTiltR'].forEach(k => $(k).hidden = !on);
   bodyGroup.visible = overGroup.visible = !on; physGroup.visible = on; if (!on) { PH.build++; physGroup.clear(); PH.st = PH.root = null; } else if (W.buf) physBuild(); }
+/* Lean (Daniel 2026-12-23: "rotate off a central pivot so it stays in the camera frame"): the body turns about its
+   OWN live middle = the centre of the painted body's box as posed this frame (clip motion included; bones are not used:
+   some bodies' hips bone sits far from their skin), on top of the body's own placement (its root rotation / scale
+   kept), so the body's middle never leaves its spot on screen, at any lean */
+const _pe = new THREE.Euler(), _pv = new THREE.Vector3(), _pm = new THREE.Matrix4(), _pr = new THREE.Matrix4(), _pt = new THREE.Matrix4();
+function physPivot(v) { let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+  W.meshes.forEach(M => { if (M.mesh && !M.mesh.visible) return; const P = M.geo.attributes.position.array, st = 3 * Math.max(1, Math.floor(M.n / 4000));
+    for (let i = 0; i < P.length; i += st) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } });
+  if (x0 > x1) return v.set(W.mx || 0, .5 * (W.H || 1.7), 0); bodyGroup.updateMatrixWorld(); return v.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).applyMatrix4(bodyGroup.matrixWorld); }
+function physLean() { const la = +$('physLean').value * Math.PI / 180, ti = +$('physTilt').value * Math.PI / 180; W.root.updateMatrix();
+  if (!la && !ti) { PH.root.position.copy(W.root.position); PH.root.quaternion.copy(W.root.quaternion); PH.root.scale.copy(W.root.scale); return; }
+  const P = physPivot(_pv); _pm.makeTranslation(P.x, P.y, P.z).multiply(_pr.makeRotationFromEuler(_pe.set(la, 0, ti, 'XZY'))).multiply(_pt.makeTranslation(-P.x, -P.y, -P.z)).multiply(W.root.matrix);
+  _pm.decompose(PH.root.position, PH.root.quaternion, PH.root.scale); }
 function physTick(dt) { if (!PH.on || !PH.root) return;
   if (physKey() !== PH.key && performance.now() - PH.at > 400) { physBuild(); }
   W.root.traverse(o => { if (!o.isBone) return; const b = PH.bones[o.name]; if (b) { b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale); } });
-  const la = +$('physLean').value * Math.PI / 180, ch = .5 * (W.H || 1.7);   // turned about her middle, so she stays in view upside down
-  PH.root.rotation.set(la, 0, 0); PH.root.position.copy(W.root.position).add(new THREE.Vector3(0, ch - ch * Math.cos(la), -ch * Math.sin(la)));
+  physLean();
   rfJiggleTick(PH.st, dt, true, 0, PH.kick); PH.kick = null; }
 $('physBtn').onclick = () => setPhys(!PH.on);
 $('physShake').onclick = () => { PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); };
-$('physLean').oninput = () => { $('physLeanV').textContent = $('physLean').value + '°'; }; $('physLean').oninput();
-function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt); physTick(dt);
+['physLean', 'physTilt'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = el.value + '°'; }; el.ondblclick = () => { el.value = 0; el.oninput(); }; el.oninput(); });
+/* Lock camera (Daniel 2026-12-23: "keep the same camera angle on the character regardless of how they move around"):
+   the camera and its orbit target move by however much the body's middle moved since last frame (the painted body's
+   middle; with Live physics on, the physics body's: the Lean / Tilt pivot keeps that still), so the view you set
+   stays on her. Orbit / zoom / pan work as usual and are kept */
+const CL = {on: false, c: null};
+function setCamLock(on) { CL.on = on; CL.c = null; $('camLock').setAttribute('aria-pressed', on); localStorage.setItem('pbWeightCamLock', on ? 1 : 0); }
+function camLockTick() { if (!CL.on || !W.meshes || !W.meshes.length) return; const c = physPivot(new THREE.Vector3());
+  if (CL.c) { const d = c.clone().sub(CL.c); if (d.lengthSq() > 1e-12 && d.lengthSq() < .25) { cam.position.add(d); ctl.target.add(d); } } CL.c = c; }
+$('camLock').onclick = () => setCamLock(!CL.on);
+function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); moveTick(); poseTick(dt); physTick(dt); camLockTick();
   if (W.jigDirty && !painting && performance.now() - W.jigAt > 90) jigView(); ctl.update(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 async function useDir(h) { W.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); await fillClips(); }
@@ -1043,6 +1068,7 @@ $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) wind
 $('baseSel').onchange = async () => { if (dirty() && await PBSync.ask('Open another body? The unsaved painting here is lost.', ['Open it', 'Cancel']) !== 0) { $('baseSel').value = W.path; return; } openBase($('baseSel').value); };
 // settings kept between sessions
 (function restore() { const g = (k, d) => { const v = localStorage.getItem(k); return v == null ? d : v; };
+  setCamLock(g('pbWeightCamLock', '0') === '1');
   $('ramp').value = g('pbWeightRamp', 'heat'); if (!$('ramp').value) $('ramp').value = 'heat'; drawRamp();
   setNum('val', +g('pbWeight_val', 1), false); setNum('str', +g('pbWeight_str', 1), false); setNum('rad', +g('pbWeight_rad', 4), false); setOp(g('pbWeightOp', 'replace'));
   $('fall').value = g('pbWeightFall', 'smooth'); $('reach').value = g('pbWeightReach', 'surface'); $('reach').onchange(); W.mode = Math.min(3, +g('pbWeightMode', 0) || 0);
