@@ -448,7 +448,10 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   bone's frame (the compass: leaning, turning, whips) and the bone follows it on the part's own spring. 0 = off.
   `sag_lift` 0..100 = the limb beside the part (same parent, nearest: a glute's thigh) swinging forward takes the hang
   away (all of it at 70 deg, then the cheek rises up to 40 % the other way; back swing eases it half as much).
-  Lucia: glutes 30 + sag_lift 100 (cheek ~1 cm over the fold standing), breasts 25. Weight Studio's Live physics (P) + Shake (K) +
+  `sag_push` 0..100 = that limb swinging BACK pushes the part up and out of its way (100 = 6 cm at 45 deg, along the
+  limb's backward swing + up; works with sag 0): stops the thigh's skin cutting a ledge through the cheek.
+  Lucia: glutes 30 + sag_lift 100 + sag_push 100 (cheek ~1 cm over the fold standing), breasts 25; glute-to-thigh
+  blend widened to 9 cm inner / 20 cm outer (the sag makes the fold line now, the weights no longer have to). Weight Studio's Live physics (P) + Shake (K) +
   Lean preview it.
 - The jiggle's reference skin is the body's own mesh, never clothing (`RF_NOT_SKIN`, Daniel 2026-12-22): Lucia's bra
   (CP_Lousia_Bar, 7.6k points) and shorts outnumber her low-res body's points on the pectorals / glutes / thighs, so
