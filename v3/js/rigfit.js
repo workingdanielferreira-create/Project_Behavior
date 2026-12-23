@@ -927,12 +927,17 @@ const rfJigName = n => 'Swing_Jiggle_' + String(n).replace(/\W+/g, '_');
    'always' (hangs at rest too: the overhang that makes a fold) or 'tilt' (the body as modelled when upright, the sag
    only as the part turns away from upright). A bone Swing_Sag_<joint> under the jiggle bone takes the share
    colour x band % of each point's jiggle skin (so the jiggle still moves all of it) and is moved along world down,
-   read in the part's own frame every frame (the compass), eased by the part's own spring. 0 = off, as before */
+   read in the part's own frame every frame (the compass), eased by the part's own spring. 0 = off, as before.
+   sag_lift 0..100 (Daniel 2026-12-23: "the further forward the foot is raised, the glutes begin to raise and tighten,
+   the under-glute shadow less as the cheek tightens") = how much the limb next to the part (the joint beside it under
+   the same parent: a glute's thigh) swinging forward takes the hang away: none at rest, all of it at 70 deg forward
+   and then the cheek rises a little (up to 40 % of the hang the other way); swinging back eases it half as much */
 const RF_SAG_MAX_CM = 5, RF_SAG_BANDS = [.2, .4, .6, .8, 1];
 const rfSagName = n => 'Swing_Sag_' + String(n).replace(/\W+/g, '_');
 const rfJigSag = (r, o) => { const g = k => o[k] != null ? o[k] : r[k], v = +g('sag'), sag = isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
   const b = Array.isArray(g('sag_b')) ? g('sag_b') : [], sag_b = RF_SAG_BANDS.map((_, i) => { const x = +b[i]; return isFinite(x) ? Math.max(0, Math.min(100, x)) : 100; });
-  return {sag, sag_b, sag_mode: g('sag_mode') === 'tilt' ? 'tilt' : 'always'}; };
+  const l = +g('sag_lift'), sag_lift = isFinite(l) ? Math.max(0, Math.min(100, l)) : 0;
+  return {sag, sag_b, sag_mode: g('sag_mode') === 'tilt' ? 'tilt' : 'always', sag_lift}; };
 /* the share (0..1) of a point of colour w that hangs: the band % at w, blended between the bands */
 function rfSagPct(b, w) { const B = RF_SAG_BANDS; if (w <= B[0]) return b[0] / 100; for (let i = 1; i < B.length; i++) if (w <= B[i]) { const t = (w - B[i - 1]) / (B[i] - B[i - 1]); return (b[i - 1] + (b[i] - b[i - 1]) * t) / 100; } return b[B.length - 1] / 100; }
 const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : d; };
@@ -1281,7 +1286,14 @@ function rfJiggleBake(meshes, list, find) {
       gb.position.set(0, 0, 0); gb.quaternion.set(0, 0, 0, 1); gb.scale.set(1, 1, 1); gb.updateMatrixWorld(true);
       const rinv = new THREE.Matrix4().makeTranslation(-lc.x, -lc.y, -lc.z).multiply(best.x.m.skeleton.boneInverses[best.j]); if (swg) rinv.premultiply(new THREE.Matrix4().makeRotationFromQuaternion(F.clone().invert()));
       const rd = new THREE.Vector3(0, -1, 0).transformDirection(rinv);
-      gb.userData.rfSag = {n: e.n, sag: e.sag, b: e.sag_b.slice(), mode: e.sag_mode, rd: rd.toArray(), sa: sA}; }
+      gb.userData.rfSag = {n: e.n, sag: e.sag, b: e.sag_b.slice(), mode: e.sag_mode, rd: rd.toArray(), sa: sA};
+      if (e.sag_lift > 0 && A.parent) { const sk = best.x.m.skeleton, bw = o => { const k = sk.bones.indexOf(o); return k < 0 ? null : new THREE.Matrix4().copy(sk.boneInverses[k]).invert(); };
+        const pa0 = new THREE.Vector3().setFromMatrixPosition(RA); let lb = null, ld = 1e9;
+        A.parent.children.forEach(o => { if (!o.isBone || o === A || /^Swing_/.test(o.name) || !o.children.some(c => c.isBone && !/^Swing_/.test(c.name))) return; const M = bw(o); if (!M) return; const dd = new THREE.Vector3().setFromMatrixPosition(M).distanceTo(pa0); if (dd < ld) { ld = dd; lb = o; } });
+        const lc2 = lb && lb.children.filter(c => c.isBone && !/^Swing_/.test(c.name)).sort((a, b) => b.position.lengthSq() - a.position.lengthSq())[0], MP = bw(A.parent), ML = lb && bw(lb);
+        // the limb's line (its joint -> its child, the child's own offset carried by the limb's bind) in the parent's frame
+        if (lb && lc2 && MP && ML) { const ip = MP.clone().invert(), rel = ip.clone().multiply(ML), dir = lc2.position.clone().applyMatrix4(rel).sub(new THREE.Vector3().setFromMatrixPosition(rel)).normalize(), front = new THREE.Vector3(0, 0, 1).transformDirection(ip);
+          Object.assign(gb.userData.rfSag, {lift: e.sag_lift, lb: lb.name, lc: lc2.name, ld: dir.toArray(), lf: front.toArray()}); } } }
     else { const old = b.children.find(o => o.isBone && o.name === sgn); if (old) { old.position.set(0, 0, 0); old.userData.rfSag = null; } }
     // every mesh skinned to A: the bone in its skeleton (bound as A), the share moved over
     M.forEach(x => { const sk = x.m.skeleton, I = x.W.si, Wt = x.W.sw; let j = sk.bones.indexOf(A);
@@ -1334,7 +1346,9 @@ function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], w
   root.traverse(o => { if (o.isBone && !by[o.name]) by[o.name] = o; if (o.isBone && /^Weapon_[RL]$/.test(o.name)) out.wb.push({b: o, caps: []});
     const d = o.isBone && o.userData.rfJig; if (d && o.parent) out.list.push({b: o, d, lc: new THREE.Vector3().fromArray(d.lc), off: new THREE.Vector3().fromArray(d.lc), o: null, op: null, t1: null, t2: null, tt: new THREE.Vector3(),
       F: d.F ? new THREE.Quaternion().fromArray(d.F) : null, q: d.F ? new THREE.Quaternion().fromArray(d.F) : null, sc: new THREE.Vector3(1, 1, 1), pos: new THREE.Vector3().fromArray(d.lc)}); });
-  out.list.forEach(j => { const g = j.b.children.find(o => o.isBone && o.userData.rfSag); if (g) j.sag = {b: g, d: g.userData.rfSag, rd: new THREE.Vector3().fromArray(g.userData.rfSag.rd), p: new THREE.Vector3(), v: new THREE.Vector3(), on: false}; });
+  out.list.forEach(j => { const g = j.b.children.find(o => o.isBone && o.userData.rfSag); if (!g) return; const d = g.userData.rfSag;
+    j.sag = {b: g, d, rd: new THREE.Vector3().fromArray(d.rd), p: new THREE.Vector3(), v: new THREE.Vector3(), on: false};
+    if (d.lift > 0 && by[d.lb] && by[d.lc]) Object.assign(j.sag, {lb: by[d.lb], lc: by[d.lc], ld: new THREE.Vector3().fromArray(d.ld), lf: new THREE.Vector3().fromArray(d.lf)}); });
   out.list.forEach(j => { const c = j.d.col > 0 && j.d.coll; if (!c) return; j.cb = new THREE.Vector3().fromArray(c.cb);
     j.cols = c.cols.map(k => ({b: by[k.b], tl: k.tl ? new THREE.Vector3().fromArray(k.tl) : null, r: k.r, base: k.base})).filter(k => k.b); });
   const C = out.list.filter(j => j.cols);
@@ -1422,7 +1436,11 @@ function rfSagStep(j, steps) { const S = j.sag, d = S.d, T = RF_JT, b = j.b;
   T.m3 = T.m3 || new THREE.Matrix4(); T.i.copy(b.matrixWorld).invert();
   const sw = rfJigScale(b.matrixWorld), len = d.sag / 100 * RF_SAG_MAX_CM / 100 / (d.sa || 1);   // bind units (the bone's frame carries the body's scale)
   const dn = T.g.set(0, -1, 0).transformDirection(T.i); if (d.mode === 'tilt') dn.sub(S.rd);
-  T.x.copy(dn).multiplyScalar(len);
+  let k = 1; if (S.lb) { const P = j.b.parent.parent; T.m3.copy(P.matrixWorld).invert();   // the limb beside it swinging forward lifts it
+    const a = T.a.setFromMatrixPosition(S.lc.matrixWorld).sub(T.v.setFromMatrixPosition(S.lb.matrixWorld)).transformDirection(T.m3), ang = Math.acos(Math.max(-1, Math.min(1, a.dot(S.ld))));
+    const fw = T.v.subVectors(a, S.ld).dot(S.lf) > 0, lift = fw ? Math.min(1, ang / (70 * Math.PI / 180)) : .5 * Math.min(1, ang / (40 * Math.PI / 180));
+    k = Math.max(-.4, 1 - 1.4 * lift * d.lift / 100); }
+  T.x.copy(dn).multiplyScalar(len * k);
   if (!S.on) { S.p.copy(T.x); S.v.set(0, 0, 0); S.on = true; }
   else { const k = Math.max(.02, j.d.k || .05), dmp = 2 * Math.sqrt(k); for (let s = 0; s < steps; s++) { S.v.addScaledVector(T.n.subVectors(T.x, S.p), k).multiplyScalar(1 - Math.min(.95, dmp)); S.p.add(S.v); } }
   S.b.position.copy(S.p); S.b.updateMatrixWorld(true); }
