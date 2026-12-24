@@ -207,7 +207,8 @@ function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.o
   r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
 /* bases: Character Studio's list, plus any other .glb in characters/bases/<folder>/ (not parts) */
 /* opened from another studio ("Edit in", js/editin.js): its base, else the base of the character it had open */
-async function paramBase() { const base = PBEditIn.take('base'), file = PBEditIn.take('file'), ch = PBEditIn.take('char');
+async function paramBase() { const base = PBEditIn.take('base'), file = PBEditIn.take('file'), ch = PBEditIn.take('char'), act = PBEditIn.take('action');
+  if (/^scenes\//i.test(file)) { localStorage.setItem('pbRigSrc', file); if (act) localStorage.setItem('pbRigClip:' + file, act); }   // Test plays that scene
   if (base) return base; if (/\.glb$/i.test(file) && /^bases\//i.test(file)) return file;
   if (ch) { try { const b = await load(ch + '/' + ch + '.char3d.json'); if (b) { const j = c3dMerge(JSON.parse(new TextDecoder().decode(b))); if (j.base_file) return j.base_file; } } catch (e) {}
     R.pnote = '(' + ch + ' has no Character Studio body yet, so its base could not be picked: this is the last body you rigged.)'; }
@@ -684,9 +685,9 @@ let mixer = null; const clock = new THREE.Clock(), SRC = {list: [], cache: {}};
 const PLAY = {paused: false, speed: +localStorage.getItem('pbRigSpeed') || 1};
 function setPause(p) { PLAY.paused = p; const b = $('pauseBtn'); b.textContent = p ? 'Play' : 'Pause'; b.setAttribute('aria-pressed', p); }
 const GAME_SRC = 'ual_swordsman/ual_swordsman.glb';
-function srcLabel(rel) { const u = /\/packs\/([^\/]+)\.glb$/i.exec(rel), m = /\/paragon\/([^\/]+)\.glb$/i.exec(rel);
+function srcLabel(rel) { const u = /(?:\/packs|^scenes)\/([^\/]+)\.glb$/i.exec(rel), m = /\/paragon\/([^\/]+)\.glb$/i.exec(rel);
   return rel === GAME_SRC ? 'Game clips' : u ? u[1].replace(/_/g, ' ') : m ? m[1].replace(/_/g, ' ') : /_drafts/i.test(rel) ? 'Weapon moves (with drafts)' : 'Weapon moves'; }
-function srcGroup(rel) { return /\/packs\//i.test(rel) ? 'Move packs' : /\/paragon\//i.test(rel) ? 'Paragon heroes' : 'Game'; }
+function srcGroup(rel) { return /\/packs\//i.test(rel) ? 'Move packs' : /\/paragon\//i.test(rel) ? 'Paragon heroes' : /^scenes\//i.test(rel) ? 'Scenes' : 'Game'; }
 async function listDir(path) {   // .glb names in characters/<path>/: the connected folder, else a served folder listing
   const out = [];
   if (R.dir) { try { let h = R.dir; for (const p of path.split('/')) h = await h.getDirectoryHandle(p);
@@ -697,6 +698,7 @@ async function listDir(path) {   // .glb names in characters/<path>/: the connec
 async function scanSrc() { const top = await listDir('ual_swordsman'), L = [GAME_SRC];
   L.push(top.some(n => /^ual_moves_drafts\.glb$/i.test(n)) ? 'ual_swordsman/ual_moves_drafts.glb' : 'ual_swordsman/ual_moves.glb');
   for (const d of ['packs', 'paragon']) (await listDir('ual_swordsman/' + d)).sort().forEach(n => L.push('ual_swordsman/' + d + '/' + n));
+  (await listDir('scenes')).sort().forEach(n => L.push('scenes/' + n));   // Interaction Studio 3D
   SRC.list = L; const sel = $('srcSel'), keep = sel.value || localStorage.getItem('pbRigSrc') || GAME_SRC; sel.innerHTML = ''; let g = null, gn = '';
   L.forEach(rel => { if (srcGroup(rel) !== gn) { gn = srcGroup(rel); g = document.createElement('optgroup'); g.label = gn; sel.appendChild(g); }
     const o = document.createElement('option'); o.value = rel; o.textContent = srcLabel(rel); o.title = 'characters/' + rel; g.appendChild(o); });

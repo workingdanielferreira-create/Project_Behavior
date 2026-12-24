@@ -2052,3 +2052,10 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
   walk (the game's own mocap walk too): a skinning / toe-bone issue of that body.
 
+## Interaction Studio 3D (Daniel 2026-12-24)
+
+- Built: `v3/tools/interactionstudio3d.html` + `v3/js/interactstudio.js` + physics `v3/js/interact3d.js`; scenes saved in
+  `characters/scenes/` and listed under "Scenes" in every studio. How it works: README "Interaction Studio 3D".
+- Checked headless on rendered frames: punch, hook, sword blow, a sprint into two people, get-up, the same body twice,
+  VRoid / UBC / YW / QueChan / Freya / Lucia bodies, save -> edit in Rig Forge 3D -> back in the scene. Not on Windows.
+- Ideas, not built: grabs / holds (hands that attach), scenes played by the game itself.
