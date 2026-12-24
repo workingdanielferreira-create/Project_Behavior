@@ -12,7 +12,7 @@ const WU_SETS = {
   'Sport': {torso: 'Sport_Crop_Top', legs: 'Sport_Trousers', feet: 'Trail_Sneakers', hair: 'Ponytail'},
   'Office': {outer: 'Suit_Jacket_and_Shirt', legs: 'Suit_Trousers', feet: 'Black_Dress_Shoes'},
   'Summer dress': {torso: 'Full_Skirt_Dress', feet: 'Mary_Jane_Shoes', hair: 'Long_Straight'},
-  'Evening': {torso: 'Fluted_Evening_Dress', feet: 'Mary_Jane_Shoes', hair: 'Long_Loose', hands: 'Long_Gloves'},
+  'Evening': {torso: 'Fluted_Evening_Dress', feet: 'Mary_Jane_Shoes', hair: 'Long_Straight', hands: 'Long_Gloves'},
   'Ronin': {outer: 'Kimono', feet: 'Leather_Shoes', hair: 'Ponytail'},
   'Monk': {outer: 'Monk_Robe', head: 'Monk_Hood', feet: 'Leather_Shoes'},
   'Wizard': {outer: 'Wizard_Robe', head: 'Wizard_Hood', feet: 'Leather_Shoes'},

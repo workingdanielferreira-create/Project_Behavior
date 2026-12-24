@@ -451,17 +451,6 @@
    "swing": 0.5
   },
   {
-   "file": "bases/wardrobe/hair/Long_Loose.glb",
-   "name": "Long Loose",
-   "slot": "hair",
-   "body": "Female",
-   "layer": 9,
-   "tris": 836,
-   "author": "unknown",
-   "licence": "CC0",
-   "swing": 0.8
-  },
-  {
    "file": "bases/wardrobe/hair/Long_Straight.glb",
    "name": "Long Straight",
    "slot": "hair",
@@ -542,17 +531,6 @@
    "tris": 3678,
    "author": "MakeHuman team",
    "licence": "CC0"
-  },
-  {
-   "file": "bases/wardrobe/hair/Straight_with_Bangs.glb",
-   "name": "Straight with Bangs",
-   "slot": "hair",
-   "body": "Female",
-   "layer": 9,
-   "tris": 1128,
-   "author": "Cortu Johnstone",
-   "licence": "CC0",
-   "swing": 0.7
   },
   {
    "file": "bases/wardrobe/hands/Fingerless_Gloves.glb",
@@ -1074,16 +1052,6 @@
    "body": "Male",
    "layer": 4,
    "tris": 5000,
-   "author": "MakeHuman team",
-   "licence": "CC0"
-  },
-  {
-   "file": "bases/wardrobe/torso/Dungarees.glb",
-   "name": "Dungarees",
-   "slot": "torso",
-   "body": "Male",
-   "layer": 4,
-   "tris": 6986,
    "author": "MakeHuman team",
    "licence": "CC0"
   },

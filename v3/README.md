@@ -2486,7 +2486,7 @@ measures the body as shown, posed or not (checked: same points as three.js's own
 One piece of clothing on any character, and the body under it is never changed. Runtime `js/garment3d.js` (prefix `gf`,
 shared by Character Studio 3D and the game), panel `js/wardrobeui.js` (prefix `wu`), pieces
 `characters/bases/wardrobe/<slot>/<Item>.glb` (textured CC0 pieces from the MakeHuman community, plus gloves, socks, bands and belts
-cut from its body's own surface), and the masks, hats and scarves of the older CC0 set that sit well: 134 in all, listed
+cut from its body's own surface), and the masks, hats and scarves of the older CC0 set that sit well: 132 in all, listed
 with author in `wardrobe.json`, pictures `wardrobe/thumbs/`. This replaces the old way: `c3dMask` deleted the body triangles under a
 part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clothes). Both are gone.
 

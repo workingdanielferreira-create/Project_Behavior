@@ -42,7 +42,6 @@ T = {
   "female_casualsuit02": [("torso", "Soft T-Shirt", "F", {"split": "top"}), ("legs", "Jean Shorts", "F", {"split": "bottom"})],
   "female_sportsuit01": [("torso", "Sport Crop Top", "F", {"split": "top"}), ("legs", "Sport Trousers", "F", {"split": "bottom"})],
   "male_casualsuit02": [("torso", "Long Sleeve Shirt", "M", {"split": "top"}), ],
-  "male_worksuit01": [("torso", "Dungarees", "M", {})],
   "female_elegantsuit01": [("torso", "Striped Blouse", "F", {"split": "top"}), ("skirt", "Pencil Skirt", "F", {"split": "bottom", "cloth": .25})],
   # whole suits, robes, dresses (torso slot)
   "thegreatengineer_galactic_warrior_uniform": [("torso", "Galactic Uniform", "M", {})],
@@ -90,7 +89,6 @@ T = {
   "toigo_blunt_bob": [("hair", "Blunt Bob", "F", {"swing": .5})], "toigo_blunt_bob_with_bangs": [("hair", "Blunt Bob with Bangs", "F", {"swing": .5})],
   "toigo_curled_under_bob": [("hair", "Curled Bob", "F", {"swing": .5})], "toigo_curled_under_bob_with_bangs": [("hair", "Curled Bob with Bangs", "F", {"swing": .5})],
   "toigo_inverted_bob": [("hair", "Inverted Bob", "F", {"swing": .5})], "toigo_inverted_bob_with_bangs": [("hair", "Inverted Bob with Bangs", "F", {"swing": .5})],
-  "cortu_straight_bangs": [("hair", "Straight with Bangs", "F", {"swing": .7})], "faydaen_hair_1": [("hair", "Long Loose", "F", {"swing": .8})],
   "long01": [("hair", "Long Straight", "F", {"swing": 1})], "ponytail01": [("hair", "Ponytail", "F", {"swing": 1})], "braid01": [("hair", "Braid", "F", {"swing": .8})],
   "rehmanpolanski_moustache_viking": [("beard", "Moustache", "M", {})], "beard_goatee": [("beard", "Goatee", "M", {})],
   "beard_short": [("beard", "Jawline Beard", "M", {})], "rehmanpolanski_beard_viking": [("beard", "Long Beard", "M", {})],
