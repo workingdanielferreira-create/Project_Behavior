@@ -2491,7 +2491,12 @@ timeline, meeting each other through their meshes.
   strike passes above / below that part). Environment: studio floor, or World Studio's planet with a flat ring on top.
 - **Timeline**: any clip of the move library, game moves, packs, Paragon heroes, fighters or other scenes; per clip start,
   speed, repeats, ground speed (`go`, guessed for walks / runs made on the spot), direction, skip / stop. Every change
-  solves the scene again from frame 0, so scrubbing always shows the same result. Impacts are dots on the ruler + a list.
+  solves the scene again from frame 0, so scrubbing always shows the same result; until that has reached the moment on
+  screen the picture and the time hold still (`hold` / `keepPose`), so a change never plays the scene by itself. Impacts
+  are dots on the ruler + a list.
+- **Own moves**: a body whose .glb carries animations (Freya, Lucia: 36 each; found by reading the file, so a base saved
+  with clips later shows up too) lists them under "Its own moves", which opens when that character is added, also for a
+  Character Studio character on that base. Other characters can use them under "Base bodies".
 - **Physics** (`IX.Sim`, 60 fps x 12 substeps, XPBD): what is solved is the DEVIATION from the clip, so with no contact a
   character plays its clip exactly as made. Collision shape = the skinned skin (closed fists, bent toes, weapons as
   animated). Mass per part: measured volume, pulled toward an average build because clothes and hair inflate it, or the
