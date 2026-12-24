@@ -1797,7 +1797,7 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   const on = b && b.on != null ? b.on : a && a.on; if (!(+on > 0)) return null; const out = {on: 1};
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
-const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98,
+const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
   WRINKLE: .3, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .05, MEM_IT: 2, MEM_PRE: .15, MEM_KS: 35, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .001, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
@@ -2094,6 +2094,38 @@ function rfFleshStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x 
   for (let p = 0; p < np; p++) { if (fl.pin[p]) continue; const i = p * 3; for (let c = 0; c < 3; c++) { const vn = (x[i + c] - xp[i + c]) / dt; let vc = 0;
       if (T1) vc = (T1[i + c] - T0[i + c]) / (dt * (fl.sub || 1)); v[i + c] = vc + (vn - vc) * kd; } }
   if (RF_FLESH.FORM > 0) rfFleshForm(fl, x, v); }
+/* how the breast feels the chest move (Daniel 2026-12-24, "physics go crazy in normal animations"): a clip's chest path
+   is keyed and made for show, not by a body: its speed jumps at keys (a hard stop in attack_normal changes 4-7 m/s
+   within one frame, 200-400 m/s^2), the 0.5 s idle jumps at its loop seam (100 m/s^2), the ultimate spins the chest
+   at 600-1000 m/s^2 for a third of a second. A chest moved by muscle cannot do that (the run, the most violent real
+   motion in the set, peaks near 46 m/s^2). The flesh took each jump as a blow and shot out into a point, and was flung
+   into a flap in the spin. The breast is not bolted to the bone: it lies on the chest through the fascia and the soft
+   layer behind it, which pass the chest's motion on smoothly. So the cage is simulated in the chest frame as the
+   tissue FEELS it: a critically damped follower of the real frame (RF_FLESH.FELT rad/s, about 6 Hz, position and
+   turn), whose acceleration is at most FELT_ACC m/s^2 and turn speed at most FELT_SPIN rad/s; whatever is beyond
+   (it never falls more than FELT_LAG m / FELT_TURN rad behind) carries the flesh along rigidly, as the 0-step frames do.
+   Game engines' cloth does the same (inherited movement / rotation speed limits). The shape is then laid back on the
+   REAL chest, so steady or smooth motion, the run's bounce and every posture are as before */
+function rfFleshFelt(fl, M, steps, sc) { const T = RF_FT, F = fl.felt || (fl.felt = {p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), on: false, P: new THREE.Vector3(), Q: new THREE.Quaternion(), S: new THREE.Vector3(), e: new THREE.Quaternion(), d: new THREE.Quaternion(), a: new THREE.Vector3(), t: new THREE.Vector3(), R: new THREE.Vector3()});
+  M.decompose(F.P, F.Q, F.S); const jump = F.on && F.R.distanceTo(F.P) > sc * .5; F.R.copy(F.P);
+  if (!fl.on || !F.on || jump) { F.p.copy(F.P); F.v.set(0, 0, 0); F.q.copy(F.Q); F.w.set(0, 0, 0); F.on = true; fl.jump = jump; return; }   // start / a teleport (the real chest jumped): at the chest, the flesh at rest
+  const W = RF_FLESH.FELT, n = Math.max(0, steps) * 4, h = 1 / 240, AM = RF_FLESH.FELT_ACC * sc, SP = RF_FLESH.FELT_SPIN;
+  const turnLeft = () => { F.e.copy(F.q).invert().premultiply(F.Q); if (F.e.w < 0) { F.e.x = -F.e.x; F.e.y = -F.e.y; F.e.z = -F.e.z; F.e.w = -F.e.w; }   // turn still to go, as axis x angle
+    const sn = Math.hypot(F.e.x, F.e.y, F.e.z), th = 2 * Math.atan2(sn, F.e.w), r = sn > 1e-9 ? th / sn : 2; F.t.set(F.e.x * r, F.e.y * r, F.e.z * r); return th; };
+  for (let k = 0; k < n; k++) {
+    F.a.subVectors(F.P, F.p).multiplyScalar(W * W).addScaledVector(F.v, -2 * W); const al = F.a.length(); if (al > AM) F.a.multiplyScalar(AM / al);
+    F.v.addScaledVector(F.a, h); F.p.addScaledVector(F.v, h);
+    turnLeft(); F.a.copy(F.t).multiplyScalar(W * W).addScaledVector(F.w, -2 * W); F.w.addScaledVector(F.a, h); const wl = F.w.length(); if (wl > SP) F.w.multiplyScalar(SP / wl);
+    const ang = F.w.length() * h; if (ang > 1e-12) { F.d.setFromAxisAngle(T.v.copy(F.w).divideScalar(F.w.length()), ang); F.q.premultiply(F.d).normalize(); } }
+  // beyond what the tissue can feel: carried along rigidly
+  // (the flesh and where the chest held it last frame, so the carry is not felt as a speed either)
+  const x = fl.x, v = fl.v, np = fl.np, P1 = fl.T1, LG = RF_FLESH.FELT_LAG * sc; F.a.subVectors(F.P, F.p); const lg = F.a.length();
+  if (lg > LG) { F.a.multiplyScalar(1 - LG / lg); F.p.add(F.a); for (const X of P1 ? [x, P1] : [x]) for (let i = 0; i < np * 3; i += 3) { X[i] += F.a.x; X[i + 1] += F.a.y; X[i + 2] += F.a.z; } }
+  const th = turnLeft(), TL = RF_FLESH.FELT_TURN;
+  if (th > TL) { F.d.setFromAxisAngle(F.t.divideScalar(th), th - TL); F.q.premultiply(F.d).normalize(); const R = new THREE.Matrix4().makeRotationFromQuaternion(F.d).elements;
+    for (const X of P1 ? [x, P1] : [x]) for (let i = 0; i < np * 3; i += 3) { const a = X[i] - F.p.x, b = X[i + 1] - F.p.y, c = X[i + 2] - F.p.z; X[i] = F.p.x + R[0] * a + R[4] * b + R[8] * c; X[i + 1] = F.p.y + R[1] * a + R[5] * b + R[9] * c; X[i + 2] = F.p.z + R[2] * a + R[6] * b + R[10] * c; }
+    for (let i = 0; i < np * 3; i += 3) { const va = v[i], vb = v[i + 1], vc = v[i + 2]; v[i] = R[0] * va + R[4] * vb + R[8] * vc; v[i + 1] = R[1] * va + R[5] * vb + R[9] * vc; v[i + 2] = R[2] * va + R[6] * vb + R[10] * vc; } }
+  M.compose(F.p, F.q, F.S); }
 /* the breast keeps its form as it moves (Daniel 2026-12-24, "goes crazy in normal animations"): the fibrous network
    through the tissue (Cooper's ligaments, the fascia) and the fat's own thickness make the whole breast swing, lag and
    turn as one filled body instead of crumpling into lumps and creases under a hard jolt. Each substep RF_FLESH.FORM of
@@ -2200,6 +2232,7 @@ function rfFleshTick(st, steps, off) { if (!st.flesh || !st.flesh.length) return
   st.flesh.forEach(fl => {
     const A = fl.A, np = fl.np, Xr = fl.Xr; T.m.multiplyMatrices(A.matrixWorld, fl.bi);   // bind -> world now (as the joint carries it)
     fl.K1.copy(T.m); const sc = new THREE.Vector3().setFromMatrixColumn(T.m, 0).length() || 1;
+    if (!fl.mem && RF_FLESH.FELT > 0) rfFleshFelt(fl, T.m, steps, sc);   // the cage lives in the chest as the tissue feels it (below)
     if (!fl.T1) { fl.T0 = new Float64Array(np * 3); fl.T1 = new Float64Array(np * 3); fl.Ta = new Float64Array(np * 3); fl.Tb = new Float64Array(np * 3); }
     const e = T.m.elements, put = (O) => { for (let p = 0; p < np; p++) { const i = p * 3, x = Xr[i], y = Xr[i + 1], z = Xr[i + 2]; O[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; O[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; O[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } };
     if (!fl.on) { put(fl.T1); fl.x.set(fl.T1); fl.v.fill(0); fl.T0.set(fl.T1); fl.on = true; fl.wall = {p: new THREE.Vector3(), n: new THREE.Vector3()}; }
@@ -2210,7 +2243,7 @@ function rfFleshTick(st, steps, off) { if (!st.flesh || !st.flesh.length) return
         for (let p = 0; p < np; p++) { const i = p * 3, a = x[i], b = x[i + 1], c = x[i + 2]; x[i] = de[0] * a + de[4] * b + de[8] * c + de[12]; x[i + 1] = de[1] * a + de[5] * b + de[9] * c + de[13]; x[i + 2] = de[2] * a + de[6] * b + de[10] * c + de[14]; } } }
     (fl.Kp || (fl.Kp = new THREE.Matrix4())).copy(T.m);
     // a teleport (a new round, a blink): start again at rest
-    { let far = 0; for (let p = 0; p < np; p += 7) far = Math.max(far, Math.abs(fl.T1[p * 3] - fl.T0[p * 3]) + Math.abs(fl.T1[p * 3 + 1] - fl.T0[p * 3 + 1]) + Math.abs(fl.T1[p * 3 + 2] - fl.T0[p * 3 + 2])); if (far > sc * .5) { fl.x.set(fl.T1); fl.v.fill(0); fl.T0.set(fl.T1); } }
+    { let far = 0; for (let p = 0; p < np; p += 7) far = Math.max(far, Math.abs(fl.T1[p * 3] - fl.T0[p * 3]) + Math.abs(fl.T1[p * 3 + 1] - fl.T0[p * 3 + 1]) + Math.abs(fl.T1[p * 3 + 2] - fl.T0[p * 3 + 2])); if (far > sc * .5 || fl.jump) { fl.jump = false; fl.x.set(fl.T1); fl.v.fill(0); fl.T0.set(fl.T1); } }
     if (st.kick && steps > 0) { const k = st.kick, f = RF_FLESH.KICK * sc, v = fl.v; for (let p = 0; p < np; p++) if (!fl.pin[p]) { v[p * 3] += k.x * f; v[p * 3 + 1] += k.y * f; v[p * 3 + 2] += k.z * f; } }   // Shake (studios): a jolt
     const sub = fl.cfg.sub, dt = 1 / 60 / sub, g = [0, -RF_FLESH.G * sc, 0]; fl.sub = 1;
     if (fl.pre < 1) { const k = (1 - fl.pre) * RF_FLESH.G * sc, gr = T.v.set(0, -1, 0).transformDirection(T.m); g[0] -= k * gr.x; g[1] -= k * gr.y; g[2] -= k * gr.z; }   // the standing load the rest shape does not hold
