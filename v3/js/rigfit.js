@@ -1852,7 +1852,7 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   const on = b && b.on != null ? b.on : a && a.on; if (!(+on > 0)) return null; const out = {on: 1};
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
-const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
+const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, AV_CELL: 1e-10, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, VOL_ALL: 1, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
   BASE_HIDE: 2, WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .2, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_BODY: .45, MEM_SECT: 8, MEM_SECT_P: 2, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
@@ -1963,7 +1963,7 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
   // material: edge stiffness from the tissues' moduli (N/m ~ E x size), the skin as a membrane (E x thickness), stiff past its slack
   const kF = RF_FLESH.KSF * RF_FLESH.E_FILL * h * Math.pow(10, 1.5 * (.5 - cfg.soft)), kS = RF_FLESH.KSC * RF_FLESH.E_SKIN * RF_FLESH.T_SKIN * Math.pow(10, 1.2 * (cfg.skin - .5)), kL = RF_FLESH.LSC * kF * Math.pow(10, 2 * (.5 - cfg.slide)) * .3;
   const fl = {j, A, cfg, vol, np, nt, ne, Xr, X0: Float64Array.from(Xr), mass, winv, pin, base, surf, hold, Ei, Et, Ti, L0: new Float64Array(ne), V0: new Float64Array(nt),
-    aF: 1 / kF, aS: 1 / kS, aT: 1 / (kS * RF_FLESH.TIGHT), aL: 1 / kL, aV: RF_FLESH.AV, aH: 1 / (kS * RF_FLESH.TIGHT), p0b: p0.clone(), nb: nO.clone(), hk, ...rfFleshRibs(p0, nO, uL, Xr, np, pin), x: new Float64Array(np * 3), v: new Float64Array(np * 3), xp: new Float64Array(np * 3),
+    aF: 1 / kF, aS: 1 / kS, aT: 1 / (kS * RF_FLESH.TIGHT), aL: 1 / kL, aV: RF_FLESH.AV_CELL, aH: 1 / (kS * RF_FLESH.TIGHT), p0b: p0.clone(), nb: nO.clone(), hk, ...rfFleshRibs(p0, nO, uL, Xr, np, pin), x: new Float64Array(np * 3), v: new Float64Array(np * 3), xp: new Float64Array(np * 3),
     on: false, K0: new THREE.Matrix4(), K1: new THREE.Matrix4(), meshes: [], ms: 0, n: 0, h, frame: {p0, uL, vU, nO, ox, oy, NX, NY, NZ}};
   fl.bi = new THREE.Matrix4().copy(B[0].m.skeleton.boneInverses[B[0].ai]);   // bind -> the joint's own frame
   rfFleshRest(fl); rfFleshEmbed(fl, M, toF, cubeAt, cid, cubes, Ti); rfFleshEdge(fl, M); rfFleshMorph(fl, root); return fl; }
@@ -2195,6 +2195,20 @@ function rfFleshStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x 
     if (den < 1e-30) continue; const dl = -C / (den + fl.aV / s3 / h2);
     x[a] += wa * dl * gax; x[a + 1] += wa * dl * gay; x[a + 2] += wa * dl * gaz; x[b] += wb * dl * gbx; x[b + 1] += wb * dl * gby; x[b + 2] += wb * dl * gbz;
     x[c] += wc * dl * gcx; x[c + 1] += wc * dl * gcy; x[c + 2] += wc * dl * gcz; x[d] += wd * dl * gdx; x[d + 1] += wd * dl * gdy; x[d + 2] += wd * dl * gdz; }
+  // the fat flows (Daniel 2026-12-24, "the upper skin should be pulled downwards, so it should have become thinner"):
+  // with every small cell holding its own volume hard (1e-12) the cage locked, the classic volume locking
+  // of near-incompressible tetrahedra, so leaning over the fat could not move out of the upper slope into the bulb: the
+  // breast hung out only ~0.5 cm and slid up toward the collarbone instead. Now each cell keeps its volume loosely
+  // (RF_FLESH.AV_CELL 1e-10) and the WHOLE breast keeps its volume exactly (fat does not compress, it flows), so leaning over the
+  // upper slope empties into the hanging bulb (outward hang about 1.5-2x). Standing is still the model's own shape
+  if (RF_FLESH.VOL_ALL > 0) { const gr = fl.gA || (fl.gA = new Float64Array(np * 3)); gr.fill(0); let V = 0;
+    for (let q = 0; q < fl.nt; q++) { const i = q * 4, a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3, d = T[i + 3] * 3;
+      const x1 = x[b] - x[a], y1 = x[b + 1] - x[a + 1], z1 = x[b + 2] - x[a + 2], x2 = x[c] - x[a], y2 = x[c + 1] - x[a + 1], z2 = x[c + 2] - x[a + 2], x3 = x[d] - x[a], y3 = x[d + 1] - x[a + 1], z3 = x[d + 2] - x[a + 2];
+      const gbx = (y2 * z3 - z2 * y3) / 6, gby = (z2 * x3 - x2 * z3) / 6, gbz = (x2 * y3 - y2 * x3) / 6, gcx = (y3 * z1 - z3 * y1) / 6, gcy = (z3 * x1 - x3 * z1) / 6, gcz = (x3 * y1 - y3 * x1) / 6, gdx = (y1 * z2 - z1 * y2) / 6, gdy = (z1 * x2 - x1 * z2) / 6, gdz = (x1 * y2 - y1 * x2) / 6;
+      V += x1 * gbx + y1 * gby + z1 * gbz; gr[b] += gbx; gr[b + 1] += gby; gr[b + 2] += gbz; gr[c] += gcx; gr[c + 1] += gcy; gr[c + 2] += gcz; gr[d] += gdx; gr[d + 1] += gdy; gr[d + 2] += gdz; gr[a] -= gbx + gcx + gdx; gr[a + 1] -= gby + gcy + gdy; gr[a + 2] -= gbz + gcz + gdz; }
+    if (!(fl.VT > 0)) { let t = 0; for (let q = 0; q < fl.nt; q++) t += V0[q]; fl.VT = t; }
+    let den = 0; for (let p = 0; p < np; p++) { const i = p * 3; den += w[p] * (gr[i] * gr[i] + gr[i + 1] * gr[i + 1] + gr[i + 2] * gr[i + 2]); }
+    if (den > 1e-30) { const dl = -(V - fl.VT * s3) / den; for (let p = 0; p < np; p++) { const i = p * 3, k = w[p] * dl; x[i] += k * gr[i]; x[i + 1] += k * gr[i + 1]; x[i + 2] += k * gr[i + 2]; } } }
   // the ring holds the base (a soft pull home, by side), the ribs are a wall (nothing goes behind the plane)
   const wp = wall ? wall.p : fl.p0b, wn = wall ? wall.n : fl.nb;
   for (let p = 0; p < np; p++) { if (fl.pin[p]) continue; const i = p * 3;
