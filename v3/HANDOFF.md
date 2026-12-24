@@ -2083,6 +2083,10 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   `GF_LAYER.socks` now); hair was never pushed off the clothes; face pieces followed the skull, not the eyes. `gfOver` took hems
   of the same sheet for a second layer (torn sleeve edges): pairs within 6 rings no longer count. A heel below a tilted shoe's
   sole counts as inside the shoe. A kimono's front slit does open over the leg in a run: that is the garment, not a leak.
+- Seventh review: legs thin as sticks beside the hem (the slimming under free cloth), the Kimono tearing the shoe under it (the robe's
+  far side won over a shoe drawn 8 cm deeper), Tiered_Dress opening at the waist (skirt top was free cloth on other bones).
+  Known, left: in one or two frames of the crouching run a short hem slips behind a sharply raised knee (Keyhole_Dress on
+  vroid_female t0.6), and an extreme lounging idle folds Monk_Robe hard.
 - A knee drawn up high (floating idle) came through long robes: the body's skinning laid the cloth on the knee, gravity then
   dropped it past the knee and the capsule pushed it out underneath. `gfClothStep` now lets cloth whose skinned spot is on a
   knee swing but not fall below it. (Extra collision passes and triangle collision did nothing: the cloth was already past it.)

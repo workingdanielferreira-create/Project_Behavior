@@ -2504,6 +2504,10 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
 - **Waist.** Pieces come from many authors, so `gfWaist` slides every trouser waistband to the natural waist (`GF_WAIST`)
   and lets a hem that stops right at it down over it (crop tops stay short). Band and hem follow the hips as one, so a
   long stride never opens a gap between them.
+- **Bare legs under a skirt, dress or robe** are drawn deeper, never slimmer (`c3dX.w` below -9.5): in a stride they come out into
+  view. The far side of a moving skirt is drawn behind the legs in it (`GF_UNDER.away`, by the cloth's own direction; inner walls
+  are marked by `inn`), and a shoe under a long hem is only drawn a little deeper (`GF_UNDER.hem`). A dress whose skirt is a separate
+  sheet (`gfWaistSeam`, e.g. Tiered_Dress) has both sides of that seam on the hips and the skirt pinned there.
 - **Eyes, shoes, long hair.** Glasses and masks are set by the model's own eye meshes (`gfEyes`), so they also sit right on anime
   faces. `gfShoeRoom` measures the room inside a shoe centimetre by centimetre; foot and sock are drawn in to fit it (shader
   only, the slimming never applies to a foot). Long hair is pushed outside whatever is worn on the upper body, and in motion
@@ -2518,7 +2522,7 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
   (`gfOwnHair`), its mesh stays as it is.
 - **Parts tab.** Pictures by kind, search, ready outfits (`WU_SETS`), My outfits (any character). Each worn piece has a
   card: colour / Dye (a textured piece keeps its folds and pattern), **Move on the character** (handle: G move, T turn, S size, Esc
-  done), **Automatic fit** (puts every fit setting back), Fit (tighter / looser, space to the skin in mm, push out, smooth, layer, tuck), Position /
+  done), **Automatic fit** (puts fit, place and size back; Movement stays), Fit (tighter / looser, space to the skin in mm, push out, smooth, layer, tuck), Position /
   turn / size (width, length, depth apart), Movement (amount, stiffness, weight, calm down, reach, wind). Settings are
   saved per part in the `.char3d.json` only when they differ from the default (`GF_DEF`, `GF_RANGE`).
 - **Old wardrobe.** Hidden, not deleted: "Show the old wardrobe too". Saved characters that wear it still open, fitted

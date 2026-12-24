@@ -83,7 +83,7 @@ async function wuWear(file) { const i = c3dPartInfo(file), it = WU.by[file] || {
   await wuSync(old, 'wear ' + i.name); if (off.length) status(i.name + ' on, ' + off.join(' and ') + ' off.'); else status(i.name + ' on.'); }
 async function wuSync(old, why) { wuStop(); await busy(syncFiles(old)); await busy(new Promise(r => setTimeout(r, 20))); apply(); draw(); commit(why); }
 async function wuSet(k) { const d = S.d, old = JSON.parse(JSON.stringify(d)), O = WU_SETS[k]; C3D_SLOTS.forEach(([s]) => { if (!/^(hair|eyebrows|beard)$/.test(s) && !S.locks.has(s)) delete d.parts[s]; });
-  for (const s in O || {}) if (!S.locks.has(s)) d.parts[s] = c3dPartDef(wuFile(s, O[s])); await wuSync(old, O ? 'outfit ' + k : 'take everything off'); }
+  for (const s in O || {}) if (!S.locks.has(s)) d.parts[s] = c3dPartDef(wuFile(s, O[s])); await wuSync(old, O ? 'outfit ' + k : 'take everything off'); status(O ? 'Outfit ' + k + ' on.' : 'Everything off.'); }
 function wuRandom(d) { const pickOf = c => { const L = WU.items.filter(i => wuCat(i) === c); return L.length ? pick(L) : null; }, sex = (c3dBase(d.base) || {}).sex, put = (c, p) => { const i = Math.random() < p ? pickOf(c) : null; if (i) d.parts[i.slot] = c3dPartDef(i.file); };
   const r = Math.random(); if (r < .25) { const O = WU_SETS[pick(Object.keys(WU_SETS))]; for (const s in O) d.parts[s] = c3dPartDef(wuFile(s, O[s])); }
   else if (r < .4 && sex !== 'male') { put('dress', 1); put('feet', 1); } else if (r < .5) { put('suit', 1); if (!/Space|Cyborg/.test((d.parts.torso || {}).file)) put('feet', .8); } else { put(Math.random() < .25 ? 'outer' : 'torso', 1); put(sex !== 'male' && Math.random() < .35 ? 'skirt' : 'legs', 1); put('feet', 1); }
