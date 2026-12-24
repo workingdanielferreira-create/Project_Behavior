@@ -969,13 +969,13 @@ function rfJigList(rig, over) { let J = rig && rig.jiggle; const out = [], bs = 
     const col = rfJigNum(o.col != null ? o.col : r.col, RF_JIG_DEF.col), t = +(o.thr != null ? o.thr : r.thr), thr = isFinite(t) ? Math.max(0, Math.min(5, t)) : RF_JIG_DEF.thr;
     const cov = rfJigCov(r, o), sp = +(o.spread != null ? o.spread : r.spread), spread = isFinite(sp) && sp >= 0 ? Math.min(RF_JIG_COV_MAX, sp) : null;
     const crease = rfJigNum(o.crease != null ? o.crease : r.crease, 0), floor = Math.min(.9, rfJigNum(o.floor != null ? o.floor : r.floor, 0));
-    const cm = (k, hi) => { const v = +(o[k] != null ? o[k] : r[k]); return isFinite(v) ? Math.max(0, Math.min(hi, v)) : 0; }, fade_up = cm('fade_up', 10);
+    const cm = (k, hi) => { const v = +(o[k] != null ? o[k] : r[k]); return isFinite(v) ? Math.max(0, Math.min(hi, v)) : 0; }, fade_up = cm('fade_up', 10), len = cm('len', 100);
     const mo = {}; Object.keys(RF_JIG_RANGE).forEach(k => { mo[k] = rfJigVal(r, o, k); });
     const sg = rfJigSag(r, o);
     const shape = r.shape && typeof r.shape === 'object' ? r.shape : null;   // hang settings + hand sculpting (Weight Studio 3D), base only
     const surf = +(o.surf != null ? o.surf : r.surf) > 0 ? 1 : 0;   // smooth surface (finer, curved skin round the part: rfJigSurface)
     const flesh = rfFleshCfg(r.flesh, o.flesh);   // physics-based flesh (BREAST_PHYSICS.md): replaces the bone spring / sag / hang for this part
-    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, painted: rig.weights === 'painted', shape, surf, flesh}, mo, sg)); }
+    if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, len, painted: rig.weights === 'painted', shape, surf, flesh}, mo, sg)); }
   return out; }
 /* the spring of a joint: per 60 Hz step, k = pull back, drag = damping (stiffness 0..1 as Character Studio's swing) */
 const rfJigSpring = (st, damp, kup, kside) => { const k = .02 + .28 * st * st, drag = .03 + .12 * st, kv = k * (kup || 1), kh = k * (kside || 1);
@@ -1118,7 +1118,7 @@ function rfJigFolds(x, wB, s0 = .25) { const m = x.m, g = m.geometry, Na = g.att
 /* a dedicated flesh bone (a breast / glute bone, not one of the game skeleton's limbs) keeps its own painted skin
    (own weight >= RF_JIG_FLESH) against a jiggling limb (Daniel 2026-12-18: Freya's jiggling thigh took ~60 % of the
    painted glute, whose upper 40 % was all that still jiggled) */
-const RF_JIG_FLESH = .1, rfJigLimb = n => RF_BONES.some(b => b[0] === n);
+const RF_JIG_SEAM = .04, RF_JIG_FLESH = .1, rfJigLimb = n => RF_BONES.some(b => b[0] === n);
 function rfJigOwn(n, parts) { let any = false; const fl = parts.map(P => !rfJigLimb(P.n));
   for (let i = 0; i < n; i++) { let o = -1, best = 0;
     for (let p = 0; p < parts.length; p++) { const P = parts[p], sc = P.wC[i] + 1e-3 * P.wB[i] + (fl[p] && P.wB[i] >= RF_JIG_FLESH ? 1 : 0); if (sc > best) { best = sc; o = p; } }
@@ -1174,20 +1174,42 @@ function rfJigParts(M, L, memo) {
     // the body's own skin, never a piece of clothing over it (Daniel 2026-12-22: Lucia's bra has more points on her
     // pectorals than her low-res body, so the bra was taken as the skin and the chest above the cups never jiggled =
     // a sharp edge); clothes only when no skin mesh carries the joint
-    const skin = x => !RF_NOT_SKIN.test(x.m.name || '') && !(x.m.parent && !x.m.parent.isBone && RF_NOT_SKIN.test(x.m.parent.name || ''));
+    const skin = rfJigIsSkin;
     let best = null; M.forEach(x => { const j = (x.bones || x.m.skeleton.bones).indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++;
       const s = c > 0 && skin(x); if (!best || (s && !best.s) || (s === best.s && c > best.c)) best = {x, j, c, s}; });
     if (!best || !best.c) return; e.best = best; const mk = memo && memo.key(e) + '|' + M.indexOf(best.x), hit = mk && memo.map.get(mk);
-    if (hit) { e.wB = hit.wB; e.wC = Float32Array.from(hit.wC); return; }
+    if (hit) { e.wB = hit.wB; e.wC = Float32Array.from(hit.wC); rfJigAlong(e, best.x); return; }
     const body = best.x, wB = new Float32Array(body.n);
     for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === best.j && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
     const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
     e.wB = wB; e.wC = Float32Array.from(cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor, e.painted) : wB);
-    if (mk) { if (memo.map.size > 64) memo.map.clear(); memo.map.set(mk, {wB, wC: Float32Array.from(e.wC)}); } });
+    if (mk) { if (memo.map.size > 64) memo.map.clear(); memo.map.set(mk, {wB, wC: Float32Array.from(e.wC)}); }
+    rfJigAlong(e, body); });
   // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
   // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
   M.forEach(x => { const P = L.filter(e => e.best && e.best.x === x); if (!P.length) return; let zone = null; if (P.length > 1) { rfJigOwn(x.n, P); zone = rfJigSplit(x, P); } rfJigBuffer(x.pos, x.n, P, zone); rfJigFade(x.pos, x.n, P); P.forEach(e => { if (e.cut) e.own = true; }); });
   return L; }
+/* down the limb (Daniel 2026-12-24: "Lucia's whole upper leg is shaking ... it should only be her glutes, with a
+   secondary shake to the upper half of the thigh, it shouldn't be shaking by her knees"). len 0..100 (%, 0 / missing =
+   off, as before) = how far down the limb the jiggling skin reaches, measured from the limb's top joint toward the next
+   joint down (a thigh: hip -> knee). Full weight over the first half of that, then an S-curve to none at len %, so the
+   skin by the next joint (the knee) never shakes. A joint with no child bone of its own (Lucia's thigh twist) measures
+   along its parent's limb. Scales the part's covered weights e.wC in place (x = the part's skin mesh); clothes follow
+   the skin under them (the bake's limit on: nothing past the body's share) */
+/* (x.boneOf: Weight Studio 3D's parts name their joint by its bone number; it turns that into the bone) */
+function rfJigAlongF(e, x) { const L = (e.len || 0) / 100; if (!(L > 0) || !x || !x.m || !x.m.skeleton) return null;
+  const sk = x.m.skeleton, A = e.A && e.A.isBone ? e.A : x.boneOf ? x.boneOf(e.A) : null; if (!A) return null; const bind = b => { const k = sk.bones.indexOf(b); return k >= 0 ? new THREE.Matrix4().copy(sk.boneInverses[k]).invert() : null; };
+  const kid = b => b.children.filter(c => c.isBone && !/^(Swing_|Weapon)/.test(c.name)).sort((a, b) => b.position.lengthSq() - a.position.lengthSq())[0];
+  let RT = bind(A), c = kid(A);
+  if (!c) { const P = A.parent; if (!P || !P.isBone) return null; RT = bind(P) || (RT && RT.clone().multiply(new THREE.Matrix4().compose(A.position, A.quaternion, A.scale).invert())); c = kid(P); }
+  if (!RT || !c) return null; const p0 = new THREE.Vector3().setFromMatrixPosition(RT), seg = c.position.clone().applyMatrix4(RT).sub(p0), l2 = seg.lengthSq(); if (!(l2 > 1e-10)) return null;
+  return (P, i) => { const t = Math.max(0, ((P[i * 3] - p0.x) * seg.x + (P[i * 3 + 1] - p0.y) * seg.y + (P[i * 3 + 2] - p0.z) * seg.z) / l2) / L;
+    if (t <= .5) return 1; if (t >= 1) return 0; const u = (1 - t) / .5; return u * u * (3 - 2 * u); }; }
+function rfJigAlong(e, x) { if (!e.wC) return; const f = rfJigAlongF(e, x); if (!f) return; const w = e.wC;
+  for (let i = 0; i < x.n; i++) if (w[i] > 0) w[i] *= f(x.pos, i);
+  e.cut = true; }
+/* a mesh of the body's own skin (not clothes, hair, lashes ...): Lucia's body comes as several submeshes (hips, legs ...) */
+const rfJigIsSkin = x => !!x && !!x.m && !RF_NOT_SKIN.test(x.m.name || '') && !(x.m.parent && !x.m.parent.isBone && RF_NOT_SKIN.test(x.m.parent.name || ''));
 /* fade up (Daniel 2026-12-19: "needs some weighting fading up slightly to remove that sharp angle from the upper
    chest"). fade_up (cm, 0..10, 0 = off), upper half of the part only (above its centre): still skin above its top edge
    (mostly upward from its nearest weighted point, a real edge under .3) takes that edge's weight easing to 0 over
@@ -1343,8 +1365,15 @@ function rfJiggleBake(meshes, list, find) {
         for (const q of l) { const d2 = ((body.pos[q * 3] - x) ** 2 + (body.pos[q * 3 + 1] - y) ** 2 + (body.pos[q * 3 + 2] - z) ** 2) / (SH * SH); if (d2 > 1) continue; const g = Math.exp(-3 * d2); a += g * sB[q]; t += g; } }
       return t > 0 ? a / t : sB[nb]; };
     // a skin point's share: without coverage at most its weight on A (as before); with it, any skin the gauges cover
-    const lim = e.spread != null || e.crease > 0 || e.floor > 0 || e.own;   // (or another part owns some of its skin: nothing reaches past the body weights there either)   // spread limit on: every share goes through the limited body weights (no spill past it)
-    const share = (x, i, w) => { if (x === body) return cov || lim ? sB[i] : own(x, i, w); const nb = near(x.pos, i); if (nb < 0) return w > 0 && !lim ? own(x, i, w) : 0; const sv = sAt(x.pos, i, nb); return cov ? sv : Math.min(w, sv); };
+    const lim = e.spread != null || e.crease > 0 || e.floor > 0 || e.own || e.len > 0;   // (or another part owns some of its skin: nothing reaches past the body weights there either)   // spread limit on: every share goes through the limited body weights (no spill past it)
+    // down the limb (len): the body's other skin submeshes (Lucia's legs under her hips mesh) take their OWN weights, faded
+    // the same way down the limb, not only the hips mesh's share near their seam (that stopped the thigh dead at the seam).
+    // On the seam itself a point takes its twin's share exactly (no tear), easing into its own over RF_JIG_SEAM
+    const AF = new Map(), along = x => { if (!AF.has(x)) AF.set(x, e.len > 0 && rfJigIsSkin(x) ? rfJigAlongF(e, x) || (() => 1) : null); return AF.get(x); };
+    const seam = (x, i, w, fx) => { const o = w > 0 ? own(x, i, w) * fx(x.pos, i) : 0, nb = near(x.pos, i); if (nb < 0) return o;
+      const d = Math.hypot(x.pos[i * 3] - body.pos[nb * 3], x.pos[i * 3 + 1] - body.pos[nb * 3 + 1], x.pos[i * 3 + 2] - body.pos[nb * 3 + 2]);
+      if (d < 1e-3) return Math.min(w, sB[nb]); const t = Math.min(1, d / RF_JIG_SEAM), k = t * t * (3 - 2 * t); return (1 - k) * Math.min(w, sAt(x.pos, i, nb)) + k * o; };
+    const share = (x, i, w) => { if (x === body) return cov || lim ? sB[i] : own(x, i, w); const fx = !cov && along(x); if (fx) return seam(x, i, w, fx); const nb = near(x.pos, i); if (nb < 0) return w > 0 && !lim ? own(x, i, w) : 0; const sv = sAt(x.pos, i, nb); return cov ? sv : Math.min(w, sv); };
     // the bone: at the centroid of the share (A's frame)
     const c = new THREE.Vector3(); let cw = 0;
     for (let i = 0; i < body.n; i++) if (sB[i] > 0) { c.addScaledVector(v.fromArray(body.pos, i * 3), sB[i]); cw += sB[i]; }
