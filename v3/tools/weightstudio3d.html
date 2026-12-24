@@ -133,9 +133,10 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
       <button type="button" id="vBack" title="Back view (3)">Back</button>
       <button type="button" id="vTop" title="Top view (4)">Top</button>
       <button type="button" id="vFocus" title="Frame the picked bone's skin (F)">Frame bone</button>
+      <button type="button" id="vShake" title="Shake (K): a sideways jolt, to see the jiggle and the sag swing. Turns Live physics on first if it is off">Shake</button>
       <button type="button" id="camLock" aria-pressed="false" title="Lock camera (O): locks the camera on her as it faces her now; wherever she moves, turns, leans or tilts, the camera moves with her, so she stays in the same frame at the same angle. Orbit / zoom / pan still work round her; Front / Side / Frame bone set a new locked view">Lock camera</button>
     </div>
-    <div class="tip"><b>Paint</b>: left drag on the body · <kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit · right drag = pan · wheel = zoom · <kbd>Ctrl</kbd>+click = pick the bone under the cursor · <kbd>Shift</kbd>+click = take the weight there as Value · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength · <kbd>R</kbd> <kbd>A</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>S</kbd> brushes · <kbd>M</kbd> mirror · <kbd>H</kbd> hide asset · <kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines · <kbd>V</kbd> view · <kbd>J</kbd> jiggle view · <kbd>Space</kbd> play pose · <kbd>O</kbd> lock camera</div>
+    <div class="tip"><b>Paint</b>: left drag on the body · <kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit · right drag = pan · wheel = zoom · <kbd>Ctrl</kbd>+click = pick the bone under the cursor · <kbd>Shift</kbd>+click = take the weight there as Value · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength · <kbd>R</kbd> <kbd>A</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>S</kbd> brushes · <kbd>M</kbd> mirror · <kbd>H</kbd> hide asset · <kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines · <kbd>V</kbd> view · <kbd>J</kbd> jiggle view · <kbd>Space</kbd> play pose · <kbd>O</kbd> lock camera · <kbd>K</kbd> shake</div>
     <div class="legend" id="legend"><canvas id="legendCvs" width="512" height="12"></canvas><div class="ticks"><span>0</span><span>.1</span><span>.2</span><span>.3</span><span>.4</span><span>.5</span><span>.6</span><span>.7</span><span>.8</span><span>.9</span><span>1</span></div></div>
     <div id="loading">Loading…</div>
   </div>
@@ -1051,7 +1052,7 @@ window.addEventListener('keydown', e => { const typing = /input|select|textarea/
   else if (k === 'p') setPhys(!PH.on);
   else if (k === 'g') $('hsSculpt').click();
   else if (k === 'o') setCamLock(!CL.on);
-  else if (k === 'k' && PH.on) $('physShake').onclick();
+  else if (k === 'k') physShake();
   else if (k === 'j') { W.mode = W.mode === 3 ? 0 : 3; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
   else if (k === 'h') { if (e.shiftKey) $('showAll').click(); else if (W.hover) { const M = W.meshes[W.hover.mi]; setHidden(assetKey(M), true); status('Hid ' + M.name + ' (Shift+H shows every asset again).'); } }
   else if (k === 'f') $('vFocus').click();
@@ -1095,7 +1096,9 @@ function physTick(dt) { if (!PH.on || !PH.root) return;
   physLean(); if (HSC.stroke) return;   // a sculpt stroke works on the body as it stands: no physics under the brush
   rfJiggleTick(PH.st, dt, true, 0, PH.kick); PH.kick = null; hsNote(); if ((PH.n2 = (PH.n2 || 0) + 1) % 30 === 0) { if (W.bs && !$('bsBox').hidden) bsFill(); if (!$('flBox').hidden) { const n = jigKey(W.act); if (n && W.jig[n]) flFill(W.jig[n]); } } }
 $('physBtn').onclick = () => setPhys(!PH.on);
-$('physShake').onclick = () => { PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); };
+function physShake() { if (!W.buf) { status('Open a body first, then Shake.'); return; } if (!PH.on) setPhys(true);   // the view bar's Shake (Daniel 2026-12-24): one click from any screen, Live physics comes on with it
+  PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); }   // held until the physics is built, then given on its first tick
+$('physShake').onclick = $('vShake').onclick = physShake;
 ['physLean', 'physTilt'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = el.value + '°'; }; el.ondblclick = () => { el.value = 0; el.oninput(); }; el.oninput(); });
 /* ---- Hang shapes (Daniel 2026-12-23: "build all the features within the studios you need to achieve the outcome":
    pose views + sculpting + sliders). The game's tear drop = one shape per way down (rigfit.js RF_HANG_MORPHS), blended
