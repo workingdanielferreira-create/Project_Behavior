@@ -1,0 +1,229 @@
+{
+  "format": "pb_char3d",
+  "version": 1,
+  "name": "new_character",
+  "base": "lucia_female",
+  "skin": "",
+  "skin_tint": "#ffffff",
+  "height": 1.8,
+  "body": {
+    "bulk": 1,
+    "head": 1,
+    "neck_len": 1,
+    "neck_thick": 1,
+    "torso_len": 1,
+    "chest": 1,
+    "waist": 1,
+    "hips": 1,
+    "bust": 1,
+    "glutes": 1,
+    "shoulders_L": 1,
+    "shoulders_R": 1,
+    "upper_arm_len_L": 1,
+    "upper_arm_len_R": 1,
+    "upper_arm_thick_L": 1,
+    "upper_arm_thick_R": 1,
+    "forearm_len_L": 1,
+    "forearm_len_R": 1,
+    "forearm_thick_L": 1,
+    "forearm_thick_R": 1,
+    "hand_L": 1,
+    "hand_R": 1,
+    "thigh_len_L": 1,
+    "thigh_len_R": 1,
+    "thigh_thick_L": 1,
+    "thigh_thick_R": 1,
+    "shin_len_L": 1,
+    "shin_len_R": 1,
+    "shin_thick_L": 1,
+    "shin_thick_R": 1,
+    "foot_L": 1,
+    "foot_R": 1
+  },
+  "bones": {},
+  "face": {
+    "head_width": 0,
+    "head_height": 0,
+    "head_depth": 0,
+    "eye_size": 0,
+    "eye_spacing": 0,
+    "eye_height": 0,
+    "eye_tilt": 0,
+    "brow_height": 0,
+    "brow_tilt": 0,
+    "brow_depth": 0,
+    "nose_size": 0,
+    "nose_length": 0,
+    "nose_height": 0,
+    "nose_width": 0,
+    "mouth_width": 0,
+    "mouth_height": 0,
+    "lips": 0,
+    "jaw_width": 0,
+    "chin_length": 0,
+    "chin_forward": 0,
+    "chin_width": 0,
+    "cheeks": 0,
+    "ear_size": 0,
+    "ear_out": 0
+  },
+  "hide_skin": true,
+  "fit_on": true,
+  "base_meshes": {
+    "CP_Lousia_Bar": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Bar_1": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "geometry-2_10": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_4": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_7": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_1": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_5": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_2": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_3": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_8": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_6": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_9": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Top": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Panties": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Cloth_01_1": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Cloth_01": {
+      "on": false,
+      "tint": "#ffffff"
+    }
+  },
+  "parts": {
+    "hair": {
+      "file": "bases/quaternius_ubc/Hair_SimpleParted.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 1,
+      "stiff": 0.5
+    }
+  },
+  "weapons": {
+    "R": false,
+    "L": false
+  },
+  "grip": {
+    "R": {
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    "L": {
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "acc": [],
+  "swing_on": true,
+  "jiggle": {
+    "pectoralL": {
+      "swing": 0.52,
+      "stiff": 0.04,
+      "weight": 0.64,
+      "rot": 1
+    },
+    "pectoralR": {
+      "rot": 1
+    }
+  },
+  "shade": {
+    "style": "anime",
+    "shadow": "#c79a90",
+    "split": 0.54,
+    "soft": 0.19,
+    "rim": 0.13,
+    "rim_col": "#ffe1c2",
+    "spec": 0,
+    "face": 1,
+    "ink_w": 0,
+    "ink_col": "#2a1612"
+  },
+  "palette": {
+    "main": "#2a2f5a",
+    "second": "#f2ecf7",
+    "accent": "#ff4f9a",
+    "hair": "#1a1412"
+  },
+  "notes": "",
+  "base_file": "bases/supplied_bases/Lucia_Female.glb",
+  "skin_file": "",
+  "part_bodies": [
+    "bases/quaternius_ubc/Superhero_Female.glb"
+  ]
+}

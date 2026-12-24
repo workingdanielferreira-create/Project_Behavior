@@ -2,7 +2,7 @@
   "format": "pb_char3d",
   "version": 1,
   "name": "new_character",
-  "base": "lucia_female",
+  "base": "quechan_female",
   "skin": "",
   "skin_tint": "#ffffff",
   "height": 1.8,
@@ -70,95 +70,36 @@
   "hide_skin": true,
   "fit_on": true,
   "base_meshes": {
-    "CP_Lousia_Bar": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Bar_1": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "geometry-2_10": {
+    "QueChan_Female_hairback-04001": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2": {
+    "Cube001": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_4": {
+    "Cube001_1": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_7": {
+    "Cube001_2": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_1": {
+    "Cube001_3": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_5": {
+    "Cube001_4": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_2": {
+    "QueChan_Female_hairfront-05_v4": {
       "on": true,
-      "tint": "#ffffff"
-    },
-    "geometry-2_3": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "geometry-2_8": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "geometry-2_6": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "geometry-2_9": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "Lucia_Female_Top": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "Lucia_Female_Panties": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Cloth_01_1": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Cloth_01": {
-      "on": false,
       "tint": "#ffffff"
     }
   },
-  "parts": {
-    "hair": {
-      "file": "bases/quaternius_ubc/Hair_SimpleParted.glb",
-      "tint": "#ffffff",
-      "fit": 0,
-      "pos": [
-        0,
-        0,
-        0
-      ],
-      "rot": [
-        0,
-        0,
-        0
-      ],
-      "scale": 1,
-      "swing": 1,
-      "stiff": 0.5
-    }
-  },
+  "parts": {},
   "weapons": {
     "R": false,
     "L": false
@@ -189,17 +130,29 @@
       ]
     }
   },
-  "acc": [],
+  "acc": [
+    {
+      "kind": "w:kk_greatsword",
+      "bone": "LeftHand",
+      "pos": [
+        0.054,
+        -0.062,
+        0
+      ],
+      "rot": [
+        -180,
+        -121,
+        -105
+      ],
+      "scale": 0.54,
+      "tint": "#ffffff"
+    }
+  ],
   "swing_on": true,
   "jiggle": {
-    "pectoralL": {
-      "swing": 0.52,
-      "stiff": 0.04,
-      "weight": 0.64,
-      "rot": 1
-    },
     "pectoralR": {
-      "rot": 1
+      "rot": 0,
+      "lim": 30
     }
   },
   "shade": {
@@ -221,9 +174,7 @@
     "hair": "#1a1412"
   },
   "notes": "",
-  "base_file": "bases/supplied_bases/Lucia_Female.glb",
+  "base_file": "bases/oga_bases/QueChan_Female.glb",
   "skin_file": "",
-  "part_bodies": [
-    "bases/quaternius_ubc/Superhero_Female.glb"
-  ]
+  "part_bodies": []
 }
