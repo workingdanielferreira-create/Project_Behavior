@@ -49,7 +49,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 70%; }
 .hud { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: #c4cbe0; line-height: 1.55; pointer-events: none; text-shadow: 0 1px 2px #000; max-width: 42%; }
 .hud b { color: #fff; font-weight: 500; }
-.tip { position: absolute; left: 12px; bottom: 44px; right: 12px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#vShake { position: absolute; right: 12px; bottom: 44px; }
+#helpBtn { position: absolute; left: 12px; bottom: 44px; opacity: .75; }
+#helpBtn:hover, #helpBtn[aria-pressed="true"] { opacity: 1; }
+#helpWin { position: absolute; left: 12px; bottom: 80px; width: min(440px, calc(100% - 24px)); max-height: calc(100% - 130px); overflow: auto; background: rgba(14, 18, 30, .94); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 12px; font-size: 12px; color: #c4cbe0; line-height: 1.6; box-shadow: 0 8px 28px rgba(0, 0, 0, .45); }
+#helpWin[hidden] { display: none; }
+#helpWin .hwHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+#helpWin .hwHead b { color: #fff; font-weight: 600; }
+#helpWin #helpX { padding: 0 7px; min-height: 0; line-height: 1.6; }
+#helpWin h4 { margin: 8px 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8f9bbb; font-weight: 600; }
+#helpWin ul { margin: 0; padding-left: 16px; }
 .legend { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 26px; pointer-events: none; }
 .legend canvas { width: 100%; height: 12px; border-radius: 3px; display: block; }
 .legend .ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: #a9b3cc; }
@@ -133,10 +142,23 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
       <button type="button" id="vBack" title="Back view (3)">Back</button>
       <button type="button" id="vTop" title="Top view (4)">Top</button>
       <button type="button" id="vFocus" title="Frame the picked bone's skin (F)">Frame bone</button>
-      <button type="button" id="vShake" title="Shake (K): a sideways jolt, to see the jiggle and the sag swing. Turns Live physics on first if it is off">Shake</button>
       <button type="button" id="camLock" aria-pressed="false" title="Lock camera (O): locks the camera on her as it faces her now; wherever she moves, turns, leans or tilts, the camera moves with her, so she stays in the same frame at the same angle. Orbit / zoom / pan still work round her; Front / Side / Frame bone set a new locked view">Lock camera</button>
     </div>
-    <div class="tip"><b>Paint</b>: left drag on the body · <kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit · right drag = pan · wheel = zoom · <kbd>Ctrl</kbd>+click = pick the bone under the cursor · <kbd>Shift</kbd>+click = take the weight there as Value · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength · <kbd>R</kbd> <kbd>A</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>S</kbd> brushes · <kbd>M</kbd> mirror · <kbd>H</kbd> hide asset · <kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines · <kbd>V</kbd> view · <kbd>J</kbd> jiggle view · <kbd>Space</kbd> play pose · <kbd>O</kbd> lock camera · <kbd>K</kbd> shake</div>
+    <button type="button" id="vShake" title="Shake (K): a sideways jolt, to see the jiggle and the sag swing. Turns Live physics on first if it is off">Shake</button>
+    <button type="button" id="helpBtn" aria-pressed="false" title="Keys and mouse (H)">Help (H)</button>
+    <div id="helpWin" role="dialog" aria-label="Keys and mouse" hidden><div class="hwHead"><b>Keys and mouse</b><button type="button" id="helpX" title="Close (H)">✕</button></div>
+      <h4>Paint and view</h4><ul>
+        <li>Left drag on the body = paint</li><li><kbd>Alt</kbd>+drag, middle drag or drag off the body = orbit</li><li>Right drag = pan · wheel = zoom</li>
+        <li><kbd>Ctrl</kbd>+click = pick the bone under the cursor</li><li><kbd>Shift</kbd>+click = take the weight there as Value</li>
+        <li><kbd>1</kbd>-<kbd>4</kbd> Front / Side / Back / Top · <kbd>F</kbd> frame bone · <kbd>O</kbd> lock camera</li></ul>
+      <h4>Brush</h4><ul>
+        <li><kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd>+<kbd>[</kbd> <kbd>]</kbd> strength</li>
+        <li><kbd>R</kbd> replace · <kbd>A</kbd> add · <kbd>X</kbd> subtract · <kbd>C</kbd> scale · <kbd>S</kbd> smooth</li><li><kbd>M</kbd> mirror</li></ul>
+      <h4>Body and bones</h4><ul>
+        <li><kbd>I</kbd> hide the asset under the cursor · <kbd>Shift</kbd>+<kbd>I</kbd> show every asset</li><li><kbd>L</kbd> lock bone · <kbd>B</kbd> threshold lines</li>
+        <li><kbd>V</kbd> view · <kbd>J</kbd> jiggle view · <kbd>Space</kbd> play pose</li></ul>
+      <h4>Physics</h4><ul><li><kbd>P</kbd> Live physics · <kbd>K</kbd> shake · <kbd>G</kbd> sculpt</li></ul>
+      <h4>Edit</h4><ul><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save</li><li><kbd>H</kbd> this window</li></ul></div>
     <div class="legend" id="legend"><canvas id="legendCvs" width="512" height="12"></canvas><div class="ticks"><span>0</span><span>.1</span><span>.2</span><span>.3</span><span>.4</span><span>.5</span><span>.6</span><span>.7</span><span>.8</span><span>.9</span><span>1</span></div></div>
     <div id="loading">Loading…</div>
   </div>
@@ -179,10 +201,10 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
     <div class="sec">
       <h2>Assets</h2>
       <div class="inf" id="assets" style="max-height:220px"></div>
-      <div class="row"><button type="button" id="showAll" title="Show every asset again (Shift+H)">Show all</button><button type="button" id="hideAll" title="Hide every asset (then tick the ones to paint)">Hide all</button></div>
+      <div class="row"><button type="button" id="showAll" title="Show every asset again (Shift+I)">Show all</button><button type="button" id="hideAll" title="Hide every asset (then tick the ones to paint)">Hide all</button></div>
       <div class="row"><button type="button" id="baseOff" title="Writes the assets unticked now into this body's rig file (pieces_off): Rig Forge, Rig Studio, Character Studio (new characters), the game and this studio then open the body without them. Nothing is deleted, the weights stay: tick them and press it again to bring them back">Make this the body's default</button></div>
       <div class="note" id="offNote"></div>
-      <div class="note">Untick an asset (clothes, hair, eyes, lashes ...) to take it out of the view: a hidden asset can't be hit or painted, and the brush, Flood, Smooth bone, Prune and Mirror only touch what is shown. Its weights stay as they are and are saved as they are. <kbd>H</kbd> hides the asset under the cursor. Remembered per body.</div>
+      <div class="note">Untick an asset (clothes, hair, eyes, lashes ...) to take it out of the view: a hidden asset can't be hit or painted, and the brush, Flood, Smooth bone, Prune and Mirror only touch what is shown. Its weights stay as they are and are saved as they are. <kbd>I</kbd> hides the asset under the cursor. Remembered per body.</div>
     </div>
     <div class="sec">
       <h2>Show</h2>
@@ -1054,7 +1076,8 @@ window.addEventListener('keydown', e => { const typing = /input|select|textarea/
   else if (k === 'o') setCamLock(!CL.on);
   else if (k === 'k') physShake();
   else if (k === 'j') { W.mode = W.mode === 3 ? 0 : 3; localStorage.setItem('pbWeightMode', W.mode); applyLook(); }
-  else if (k === 'h') { if (e.shiftKey) $('showAll').click(); else if (W.hover) { const M = W.meshes[W.hover.mi]; setHidden(assetKey(M), true); status('Hid ' + M.name + ' (Shift+H shows every asset again).'); } }
+  else if (k === 'h') setHelp($('helpWin').hidden);
+  else if (k === 'i') { if (e.shiftKey) $('showAll').click(); else if (W.hover) { const M = W.meshes[W.hover.mi]; setHidden(assetKey(M), true); status('Hid ' + M.name + ' (Shift+I shows every asset again).'); } }
   else if (k === 'f') $('vFocus').click();
   else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
   else if (k === '[' || k === ']') { const up = k === ']'; if (e.shiftKey) setNum('str', W.str + (up ? .05 : -.05)); else setNum('rad', W.rad * (up ? 1.15 : 1 / 1.15)); }
@@ -1099,6 +1122,9 @@ $('physBtn').onclick = () => setPhys(!PH.on);
 function physShake() { if (!W.buf) { status('Open a body first, then Shake.'); return; } if (!PH.on) setPhys(true);   // the view bar's Shake (Daniel 2026-12-24): one click from any screen, Live physics comes on with it
   PH.n++; PH.kick = new THREE.Vector3((PH.n % 2 ? 1 : -1) * 3, 1.2, 0); }   // held until the physics is built, then given on its first tick
 $('physShake').onclick = $('vShake').onclick = physShake;
+/* help window (Daniel 2026-12-24: the key tips off the view, in a window H opens and closes) */
+function setHelp(on) { $('helpWin').hidden = !on; $('helpBtn').setAttribute('aria-pressed', on); }
+$('helpBtn').onclick = () => setHelp($('helpWin').hidden); $('helpX').onclick = () => setHelp(false);
 ['physLean', 'physTilt'].forEach(k => { const el = $(k); el.oninput = () => { $(k + 'V').textContent = el.value + '°'; }; el.ondblclick = () => { el.value = 0; el.oninput(); }; el.oninput(); });
 /* ---- Hang shapes (Daniel 2026-12-23: "build all the features within the studios you need to achieve the outcome":
    pose views + sculpting + sliders). The game's tear drop = one shape per way down (rigfit.js RF_HANG_MORPHS), blended
