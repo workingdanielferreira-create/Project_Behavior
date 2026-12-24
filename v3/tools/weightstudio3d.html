@@ -1156,12 +1156,12 @@ function bsCommit(label) { const pre = W.bsPre; W.bsPre = null; if (JSON.stringi
       el.ondblclick = () => { bsEdit(() => { delete get()[k]; }); bsCommit(lab + ' back to default'); }; });
   add('bs_', RF_BASE_UI, RF_BASE_RANGE, () => W.bs);
   const h = document.createElement('div'); h.className = 'row'; h.innerHTML = '<b>How it moves</b><span class="note" style="padding:2px 6px">Physical flesh of the base set</span>'; box.appendChild(h);
-  add('bsf_', RF_FLESH_UI, RF_FLESH_RANGE, () => W.bs.flesh || (W.bs.flesh = {}));
+  add('bsf_', RF_MEM_UI, RF_FLESH_RANGE, () => W.bs.flesh || (W.bs.flesh = {}));
   const n = document.createElement('div'); n.className = 'row'; n.innerHTML = '<span class="note" id="bsNote" style="padding:2px 6px"></span>'; box.appendChild(n); })();
 function bsFill() { const c = rfBaseCfg(W.bs); $('bsOn').checked = !!c; $('bsBox').hidden = !c; if (!c) return;
   const fmt = (k, v, st) => (+v).toFixed(st < .1 ? 2 : st < 1 ? 1 : 0);
   Object.keys(RF_BASE_UI).forEach(k => { const el = $('bs_' + k); if (document.activeElement !== el) el.value = c[k]; $('bs_' + k + 'V').textContent = fmt(k, c[k], RF_BASE_UI[k][1]); });
-  Object.keys(RF_FLESH_UI).forEach(k => { const el = $('bsf_' + k); if (document.activeElement !== el) el.value = c.flesh[k]; $('bsf_' + k + 'V').textContent = fmt(k, c.flesh[k], RF_FLESH_UI[k][1]); });
+  Object.keys(RF_MEM_UI).forEach(k => { const el = $('bsf_' + k); if (document.activeElement !== el) el.value = c.flesh[k]; $('bsf_' + k + 'V').textContent = fmt(k, c.flesh[k], RF_FLESH_UI[k][1]); });
   const fl = PH.st && PH.st.flesh ? PH.st.flesh.filter(f => f.meshes.some(e => e.m.userData.rfBaseMesh)) : [];
   $('bsNote').textContent = fl.length ? 'Live: ' + fl.map(f => Math.round(f.vol * 1e6) + ' ml').join(' + ') + ', ' + fl.reduce((a, f) => a + f.ms, 0).toFixed(1) + ' ms a frame. Double-click a slider: default.' : 'Turn on Live physics (P) to see it on the body. Double-click a slider: default.'; }
 $('bsOn').onchange = () => { const on = $('bsOn').checked; bsEdit(() => { if (on) W.bs = Object.assign({}, W.bs || {}, {on: 1}); else if (W.bs) W.bs.on = 0; }); bsCommit('Breast base set ' + (on ? 'on' : 'off')); if (on && !PH.on) status('Breast base set on: turn on Live physics (P) to see it.'); };
