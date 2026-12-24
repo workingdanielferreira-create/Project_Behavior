@@ -1798,7 +1798,7 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
 const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
-  BASE_HIDE: 2, WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .05, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
+  BASE_HIDE: 2, WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .2, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
 const RF_KUHN = (() => { const out = [], P = [[1, 2, 4], [1, 4, 2], [2, 1, 4], [2, 4, 1], [4, 1, 2], [4, 2, 1]]; P.forEach(p => out.push([0, p[0], p[0] | p[1], 7])); return out; })();
@@ -2337,7 +2337,7 @@ function rfFleshSkinSmooth(st, ALL, nrm) { const N = nrm ? RF_FLESH.NRM_SM : RF_
    skin texture (each point takes the texture spot of the skin under it) and the body's own material. Each breast is
    its own skinned mesh on a joint (pectoralL / R: the body's own if it has one, else made under the chest) and that
    joint gets Physical flesh, so it moves with the same simulation as a body's own breasts. Off = the body as before */
-const RF_BASE_DEF = {width: 14, height: 13, proj: 6, droop: .35, spacing: 55, lift: 0, out_deg: 12, nipple: .5};
+const RF_BASE_DEF = {width: 14, height: 13, proj: 10, droop: .35, spacing: 55, lift: 0, out_deg: 12, nipple: .5};
 const RF_BASE_RANGE = {width: [6, 24], height: [6, 22], proj: [1, 16], droop: [0, 1], spacing: [30, 80], lift: [-10, 10], out_deg: [0, 35], nipple: [0, 1]};
 const RF_BASE_UI = {width: ['Footprint width (cm)', .5, 'across the chest, sternum edge to the armpit side (real: about 12 to 17 cm)'],
   height: ['Footprint height (cm)', .5, 'top slope to the fold underneath (real: from the 2nd to the 6th rib)'],
@@ -2347,7 +2347,7 @@ const RF_BASE_UI = {width: ['Footprint width (cm)', .5, 'across the chest, stern
   out_deg: ['Points outward (°)', 1, 'real breasts point a little outward, not straight ahead'], nipple: ['Nipple', .01, 'nipple size (0 = none)']};
 const RF_BASE_JOINTS = ['pectoralL', 'pectoralR'];
 /* the base set's own flesh defaults (over RF_FLESH_DEF): a finer cage (a small breast needs cells through its depth to round out) */
-const RF_BASE_FLESH = {slack: .5};
+const RF_BASE_FLESH = {slack: .5, skin: .3, mass: 1.2};
 /* the flesh settings the base set's sack uses (rfMemBuild; Weight Studio shows only these: it has no cage, so no cell / softness / slide) */
 const RF_MEM_UI = {}; ['skin', 'slack', 'med', 'inf', 'lat', 'sup', 'damp', 'mass'].forEach(k => { RF_MEM_UI[k] = RF_FLESH_UI[k]; });
 const rfNoBase = r => { if (!r || !r.breast_base) return r; const o = Object.assign({}, r); delete o.breast_base; return o; };   // a rig without its base set (Weight Studio paints the body as modelled)
@@ -2420,7 +2420,7 @@ function rfBaseScene(scene, rig) { rfBaseUndo(scene); const cfg = rfBaseCfg(rig 
       const bx = co * (co > 0 ? al : am), by = sn * (sn > 0 ? bu : bd); const u = ax + sr * (bx - ax), w = ay + sr * (by - ay), z = sk ? 0 : prof(sr), d = Math.hypot(u - ax, w - ay);
       // the share of the joint: whole inside, fading over the outer fifth (the cage itself, held at its edge, runs the move
       // out into the chest), the faintest on the rim (the physics finds the edge there), none on the skirt
-      put(u, w, z + (sk ? 0 : nip(d)), sk ? .04 * cm : 0, r > NR ? 0 : .15 + .85 * rfFleshSm(1, .8, sr), sr); }
+      put(u, w, z + (sk ? 0 : nip(d)), sk ? cm * (.06 - .1 * (r - NR) / NK) : 0, r > NR ? rfFleshSm(NR + NK, NR, r) : 1, sr); }
     const ring = (r, q) => r0[r] + (q % nsR(r));
     for (let q = 0; q < nsR(1); q++) idx.push(0, ring(1, q), ring(1, q + 1));
     for (let r = 1; r < NR + NK; r++) { const n1 = nsR(r), n2 = nsR(r + 1); let a = 0, b = 0;   // stitch two rings by angle
@@ -2469,7 +2469,7 @@ function rfBaseScene(scene, rig) { rfBaseUndo(scene); const cfg = rfBaseCfg(rig 
       if (nq3[i * 3] >= 0) for (let k = 0; k < 3; k++) add(nq3[i * 3 + k], Math.max(0, nb3[i * 3 + k])); else if (q >= 0) add(q, 1); else W.set(ci, (W.get(ci) || 0) + 1 - shr[i]);
       const top = [...W].sort((a, b) => b[1] - a[1]).slice(0, 4), t = top.reduce((a, e) => a + e[1], 0) || 1; top.forEach((e, k) => { si[i * 4 + k] = e[0]; sw[i * 4 + k] = e[1] / t; }); }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    const mat = mat0.clone(); mat.skinning = true; mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -24;   /* the skirt lies on the body's skin: drawn over it */ const sm = new THREE.SkinnedMesh(g, mat); sm.name = 'PB_BreastBase_' + (s > 0 ? 'L' : 'R'); sm.userData.rfBaseMesh = true; sm.userData.rfSR = Float32Array.from(SR); sm.userData.rfBody = {x0, yb, c, NX, Z: Float32Array.from(Z)}; sm.userData.rfUnder = {host, q: nq3, b: nb3, dz: Float32Array.from({length: nq3.length / 3}, (_, i) => nq3[i * 3] < 0 ? 0 : hide[nq3[i * 3]] * nb3[i * 3] + hide[nq3[i * 3 + 1]] * nb3[i * 3 + 1] + hide[nq3[i * 3 + 2]] * nb3[i * 3 + 2])}; sm.frustumCulled = false;
+    const mat = mat0.clone(); mat.skinning = true; mat.side = THREE.FrontSide; mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -24;   /* the skirt lies on the body's skin: drawn over it */ const sm = new THREE.SkinnedMesh(g, mat); sm.name = 'PB_BreastBase_' + (s > 0 ? 'L' : 'R'); sm.userData.rfBaseMesh = true; sm.userData.rfSR = Float32Array.from(SR); sm.userData.rfBody = {x0, yb, c, NX, Z: Float32Array.from(Z)}; sm.userData.rfUnder = {host, q: nq3, b: nb3, dz: Float32Array.from({length: nq3.length / 3}, (_, i) => nq3[i * 3] < 0 ? 0 : hide[nq3[i * 3]] * nb3[i * 3] + hide[nq3[i * 3 + 1]] * nb3[i * 3 + 1] + hide[nq3[i * 3 + 2]] * nb3[i * 3 + 2])}; sm.frustumCulled = false;
     par.add(sm); sm.updateMatrixWorld(true); const bones = HB; sm.bind(new THREE.Skeleton(bones, bones.map(b => new THREE.Matrix4().copy(b.matrixWorld).invert())), sm.matrixWorld.clone()); made++; });
   return made; }
 
