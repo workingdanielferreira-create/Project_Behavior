@@ -625,8 +625,8 @@ function c3dBakeMesh(ch, m, W, sc) {
     if (P) M.multiply(P); M.multiply(bind); M.toArray(J, j * 16);
     sk.boneInverses[j].copy(Wn).invert(); }
   const si = {array: U.src.si}, sw = {array: U.src.sw}, pa = g.attributes.position, na = g.attributes.normal;   // baked by the mesh's own weights
-  const A = new Float32Array(16), mp = g.morphAttributes.position || [], mn = g.morphAttributes.normal || [];
-  const pos = pa.array, nor = na ? na.array : null, src = U.src, fp = c3dFaceBake(ch, o);   // fp = rest positions with the face edit
+  const src = U.src, A = new Float32Array(16), mp = (g.morphAttributes.position || []).slice(0, src.morph.length), mn = (g.morphAttributes.normal || []).slice(0, src.morphN.length);   // the mesh's own shape keys (+ expressions); live ones the jiggle adds after them (Physical flesh, hang shapes) are not baked: the swing setup after each bake makes them again
+  const pos = pa.array, nor = na ? na.array : null, fp = c3dFaceBake(ch, o);   // fp = rest positions with the face edit
   for (let i = 0, cnt = pa.count; i < cnt; i++) {
     A.fill(0);
     for (let k = 0; k < 4; k++) { const w = sw.array[i * 4 + k]; if (!w) continue;
@@ -707,8 +707,7 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
         nn.normalize(); c = v.clone().sub(q).dot(nn); if (c < -.002 && !(X && isFinite(X.gap[i]))) continue;   // modelled inside the skin on purpose: left alone
         if (X && isFinite(X.gap[i])) for (let k = 0; k < K; k++) F.c0[i * K + k] = Math.max(.002, X.gap[i]);   // carried: the gap it had to the UBC skin (never inside)
         F.k[i] = 1 - Math.max(0, Math.min(1, (d - C3D_FIT_REACH * .6) / (C3D_FIT_REACH * .4))); }
-      if (X) c3dXferCover(ch, R, U, src);
-      U.fit = F; }
+      U.fit = F; F.src = X ? src : null; }
     const F = U.fit, A = pa.array; let moved = 0; U.fitBad = 0;
     for (let i = 0; i < n; i++) { const k = F.k[i]; if (!k) continue; nn.set(0, 0, 0); v.fromArray(A, i * 3).applyMatrix4(bind); let need = 0, ws = 0, avg = 0;
       for (let e = 0; e < K; e++) { const j = F.i[i * K + e], w = F.w[i * K + e]; nn.x += BN[j * 3] * w; nn.y += BN[j * 3 + 1] * w; nn.z += BN[j * 3 + 2] * w;
@@ -719,15 +718,39 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
       nn.normalize(); const dc = need * k; if (dc < 1e-5) continue;   // only ever pushed out
       if (dc > .003) U.fitBad = (U.fitBad || 0) + 1;
       v.addScaledVector(nn, dc).applyMatrix4(bindI).toArray(A, i * 3); moved++; }
-    if (moved) { pa.needsUpdate = true; g.computeBoundingSphere(); } U.fitMoved = moved; }); }
+    if (moved) { pa.needsUpdate = true; g.computeBoundingSphere(); } U.fitMoved = moved;
+    if (F.src) { const fp = new Float32Array(n * 3); for (let i = 0; i < n; i++) v.fromArray(A, i * 3).applyMatrix4(bind).toArray(fp, i * 3);   // once per binding: after the push, on the cloth as it now sits
+      c3dXferCover(ch, R, U, F.src, o, {P: fp, BP, BN}); F.src = null; } }); }
 /* skin under a carried part (it has no mask made for this body): each body vertex a part vertex lies within 3.5 cm
    of (outside the skin) is under it; a body triangle with all three under it is hidden (c3dMaskOne), per primitive */
-function c3dXferCover(ch, R, U, src) { const hit = new Uint8Array(R.n), t = {i: [], w: []}, n = src.length / 3;
+function c3dXferCover(ch, R, U, src, o, fit) { const hit = new Uint8Array(R.n), t = {i: [], w: []}, n = src.length / 3;
   for (let i = 0; i < n; i++) { const x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2], d = c3dFitNear(R, x, y, z, t); if (d < 0 || d > .035) continue;
     for (let k = 0; k < C3D_FIT_K; k++) { const j = t.i[k]; const dx = R.P[j * 3] - x, dy = R.P[j * 3 + 1] - y, dz = R.P[j * 3 + 2] - z; if (dx * dx + dy * dy + dz * dz < .035 * .035) hit[j] = 1; } }
+  if (o && fit) c3dXferCoverRay(fit.BP, fit.BN, R.n, fit.P, o.geometry.index, hit);
   const cov = new Map(); let at = 0; R.skin.forEach(o => { const k = o.geometry.attributes.position.count, b = new Uint8Array((k + 7) >> 3);
     for (let i = 0; i < k; i++) if (hit[at + i]) b[i >> 3] |= 1 << (i & 7); cov.set(o, b); at += k; });
   U.tcover = cov; U.tcoverN = (U.tcoverN || 0) + 1; }
+/* skin the cloth's SURFACE lies on (Daniel 2026-12-24, Lucia's nipple showed through a carried top standing still): the
+   cover above only reaches the body points nearest each cloth vertex, and a low-poly top has its vertices a few cm
+   apart, so a small sharp shape between them (a nipple, the tip of a full breast) was left showing through. Now every
+   body point whose own normal line crosses one of the cloth's triangles within C3D_COVER_RAY (in or out) is under the
+   cloth and hidden too. Past a hem the line misses the cloth, so no hole opens beside it */
+const C3D_COVER_RAY = .05;
+function c3dXferCoverRay(BP, BN, nb, src, index, hit) { const nt = index ? index.count / 3 : src.length / 9, I = index ? index.array : null, cell = .03, G = new Map(), key = (x, y, z) => x + ',' + y + ',' + z, f = Math.floor;
+  for (let t = 0; t < nt; t++) { let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let e = 0; e < 3; e++) { const v = (I ? I[t * 3 + e] : t * 3 + e) * 3; for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], src[v + a]); hi[a] = Math.max(hi[a], src[v + a]); } }
+    if (hi[0] - lo[0] > .3 || hi[1] - lo[1] > .3 || hi[2] - lo[2] > .3) continue;   // a huge triangle (a cape's sheet): not skin cover
+    for (let x = f(lo[0] / cell); x <= f(hi[0] / cell); x++) for (let y = f(lo[1] / cell); y <= f(hi[1] / cell); y++) for (let z = f(lo[2] / cell); z <= f(hi[2] / cell); z++) { const k = key(x, y, z); let l = G.get(k); if (!l) G.set(k, l = []); l.push(t); } }
+  const D = C3D_COVER_RAY, seen = new Set(), vtx = (t, e) => (I ? I[t * 3 + e] : t * 3 + e) * 3;
+  for (let j = 0; j < nb; j++) { if (hit[j]) continue; const px = BP[j * 3], py = BP[j * 3 + 1], pz = BP[j * 3 + 2]; let nx = BN[j * 3], ny = BN[j * 3 + 1], nz = BN[j * 3 + 2]; const nl = Math.hypot(nx, ny, nz); if (!(nl > 0)) continue; nx /= nl; ny /= nl; nz /= nl;
+    const ox = px - nx * D, oy = py - ny * D, oz = pz - nz * D; seen.clear(); let found = false;
+    for (let s = 0; s <= 4 && !found; s++) { const u = s / 4 * 2 * D, l = G.get(key(f((ox + nx * u) / cell), f((oy + ny * u) / cell), f((oz + nz * u) / cell))); if (!l) continue;
+      for (const t of l) { if (seen.has(t)) continue; seen.add(t); const a = vtx(t, 0), b = vtx(t, 1), c = vtx(t, 2);   // segment o -> o + 2D n against the triangle (Moller-Trumbore)
+        const e1x = src[b] - src[a], e1y = src[b + 1] - src[a + 1], e1z = src[b + 2] - src[a + 2], e2x = src[c] - src[a], e2y = src[c + 1] - src[a + 1], e2z = src[c + 2] - src[a + 2];
+        const hx = ny * e2z - nz * e2y, hy = nz * e2x - nx * e2z, hz = nx * e2y - ny * e2x, det = e1x * hx + e1y * hy + e1z * hz; if (Math.abs(det) < 1e-12) continue;
+        const sx = ox - src[a], sy = oy - src[a + 1], sz = oz - src[a + 2], w = (sx * hx + sy * hy + sz * hz) / det; if (w < 0 || w > 1) continue;
+        const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (nx * qx + ny * qy + nz * qz) / det; if (v < 0 || w + v > 1) continue;
+        const d = (e2x * qx + e2y * qy + e2z * qz) / det; if (d >= 0 && d <= 2 * D) { found = true; break; } } }
+    if (found) hit[j] = 1; } }
 /* the part's own offset (pos / rot / scale), model space, about its middle (as c3dBakeMesh applies it) */
 function c3dPartMatrix(o, cfg) { const U = o.userData.c3d;
   if (!U.mid) { const b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < U.src.pos.length; i += 3) b.expandByPoint(v.set(U.src.pos[i], U.src.pos[i + 1], U.src.pos[i + 2]).applyMatrix4(o.bindMatrix)); U.mid = b.getCenter(new THREE.Vector3()); }
@@ -750,7 +773,7 @@ function c3dMaskOne(ch, body) { const o = body.mesh, g = o.geometry, U = o.userD
     const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(rtRole(b).name).replace(/^(Left|Right)/, ''));
     const top = v => { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > w) { w = sw[v * 4 + k]; b = si[v * 4 + k]; } return names[b]; };
     const reg = []; for (let t = 0; t < idx.length; t += 3) { const a = top(idx[t]), b = top(idx[t + 1]), c = top(idx[t + 2]); reg.push(a === b || a === c ? a : b === c ? b : a); }
-    U.tri = {idx, reg}; U.maskKey = null; }
+    U.tri = {idx, reg}; U.maskKey = null; g.userData.rfAllIndex = new THREE.BufferAttribute(Uint32Array.from(idx), 1); }   // every triangle, for the flesh (rigfit.js rfIx)
   const hide = new Set(), masks = [], nv = g.attributes.position.count, on = ch.design.hide_skin !== false;
   if (on) ch.meshes.forEach(m => { const Um = m.mesh.userData.c3d, c = m.kind === 'part' && (Um.tcover ? Um.tcover.get(o) : Um.cover); if (c && c.length === (nv + 7) >> 3) masks.push([m.slot, c, Um.tcoverN || 0]);
     else if (m.kind === 'part' && Um.tcover) masks.push([m.slot, new Uint8Array((nv + 7) >> 3), 0]); });   // carried part: its own cover (none on this primitive), never whole regions
