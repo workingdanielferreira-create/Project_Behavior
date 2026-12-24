@@ -2,7 +2,7 @@
   "format": "pb_char3d",
   "version": 1,
   "name": "new_character",
-  "base": "quechan_female",
+  "base": "lucia_female",
   "skin": "",
   "skin_tint": "#ffffff",
   "height": 1.8,
@@ -15,7 +15,7 @@
     "chest": 1,
     "waist": 1,
     "hips": 1,
-    "bust": 1,
+    "bust": 1.27,
     "glutes": 1,
     "shoulders_L": 1,
     "shoulders_R": 1,
@@ -69,36 +69,7 @@
   },
   "hide_skin": true,
   "fit_on": true,
-  "base_meshes": {
-    "QueChan_Female_hairback-04001": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "Cube001": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "Cube001_1": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "Cube001_2": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "Cube001_3": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "Cube001_4": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "QueChan_Female_hairfront-05_v4": {
-      "on": true,
-      "tint": "#ffffff"
-    }
-  },
+  "base_meshes": {},
   "parts": {},
   "weapons": {
     "R": false,
@@ -174,7 +145,7 @@
     "hair": "#1a1412"
   },
   "notes": "",
-  "base_file": "bases/oga_bases/QueChan_Female.glb",
+  "base_file": "bases/supplied_bases/Lucia_Female.glb",
   "skin_file": "",
   "part_bodies": []
 }
