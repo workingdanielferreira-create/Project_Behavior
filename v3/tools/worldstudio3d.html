@@ -120,6 +120,14 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../js/regions.js"></script>   <!-- regions: towns, farms, swamps, deserts, caves (before world3d.js) -->   <!-- landscape composer (before world3d.js) -->
 <script src="../js/world3d.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- scenes of Interaction Studio 3D on the planet: skin dents, bodies, clips -->
+<script src="../js/retarget.js"></script>
+<script src="../js/keytween.js"></script>
+<script src="../js/fxsafe.js"></script>
+<script src="../js/weapons3d.js"></script>
+<script src="../js/rigfit.js"></script>
+<script src="../js/char3d.js"></script>
+<script src="../js/sceneplay.js"></script>
 <script src="../js/envkits.js"></script>
 <script src="../js/planetpresets.js"></script>   <!-- ready-made tiny-planet worlds for the "Planet preset…" menu -->   <!-- environment kits: one theme of CC0 art per planet (section "Environment kits") -->
 <script src="../js/impact3d.js"></script>   <!-- Impact FX (10 anime ground impacts): its sections join the panel, click-to-test -->
@@ -163,6 +171,7 @@ function rebuild(keepCam) {
   scene.fog = new THREE.Fog(world.pal.fog, fr ? fr[0] : 1e5, fr ? fr[1] : 2e5); S.fog = fr;
   figs = standIns(); scene.add(figs.g);
   if (!keepCam) setView(S.view);
+  if (window.WScene) WScene.placed();   // the open scene stands on the new world
   drawHud();
   if (world.kitWait) EnvKits.load([world.theme], () => drawHud());   // the HUD says when the art is missing
 }
@@ -221,6 +230,7 @@ cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - d
     drawHud(); return; }
   if (!hit) return;
   const u = world.root.worldToLocal(hit.point.clone()).normalize();
+  if (window.WScene && WScene.click(u)) return;   // "Click to place"
   if (String($('clickFx').value).startsWith('cv:')) { testCleave(u, hit.point); return; }
   if ($('clickFx').value !== 'blast') { fireFx(u); return; }
   const broke = world.blastU(u, 6, 80); world.crater(u, 2.4); world.scorch(u, 3.2);
@@ -256,7 +266,7 @@ function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !w
    and the picked FX Studio 3D preset plays there at full size, cutting the world through world.cleaveOp. */
 const CV = window.CLEAVE3D, CVT = {u: null, p: null}; let cleaves = [];
 function testCleave(u, point) {
-  if (!CV) return; const P = CV.PRESETS[+String($('clickFx').value).slice(3)]; CVT.u = u.clone(); CVT.p = point.clone(); if (!P) return; const fx = JSON.parse(JSON.stringify(P.effects[0]));
+  if (!CV) return; if (window.WScene && WScene.on()) { status('Close the scene first: a test cleave turns the planet under it.', true); return; } const P = CV.PRESETS[+String($('clickFx').value).slice(3)]; CVT.u = u.clone(); CVT.p = point.clone(); if (!P) return; const fx = JSON.parse(JSON.stringify(P.effects[0]));
   // heading: away from the camera, along the ground at the clicked spot
   const look = point.clone().sub(cam.position); look.y = 0; if (look.lengthSq() < 1e-6) look.set(0, 0, -1); look.normalize();
   S.spin = false; $('vSpin').setAttribute('aria-pressed', false);
@@ -280,7 +290,7 @@ function stepCleaves(dt) { if (!cleaves.length) return; World3D.BEND.w = world.R
 
 let last = performance.now(), t0 = last;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!world) return;
-  if (S.spin && S.view === 'orbit') world.root.rotateY(dt * .06);
+  if (S.spin && S.view === 'orbit' && !(window.WScene && WScene.on())) world.root.rotateY(dt * .06);
   const t = (now - t0) / 1000, R = world.R;
   // stand-in a runs a little circle on top; b jumps with this world's gravity
   if (figs) { const a = t * .6; figs.a.position.set(Math.cos(a) * 4, 0, Math.sin(a) * 4); figs.a.rotation.y = -a;
@@ -294,7 +304,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
   stepCleaves(dt); world.update(dt, cam.position); ctl.update();
   if (IMP.sys) IMP.sys.step(dt);
   if (IMP.shake > .01) { const k = IMP.shake * .12; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; IMP.shake *= Math.pow(.02, dt); }
-  renderer.render(scene, cam); }
+  if (window.WScene && WScene.on()) WScene.frame(dt, () => renderer.render(scene, cam)); else renderer.render(scene, cam); }
 
 /* ---------------------------------------------------------------- settings panel (built from World3D.SECTIONS) */
 const DEF = World3D.defaults();
@@ -318,7 +328,7 @@ function buildPanel() {
       h += '</div>'; }
     h += '</div></details>'; }
   h += '<div class="foot"><button type="button" id="resetAll">All back to defaults</button></div>';
-  $('side').innerHTML = h;
+  $('side').innerHTML = h; if (window.WScene) WScene.mount();
   $('resetAll').onclick = () => { if (!confirm('Put every setting back to its default?')) return; S.cfg = World3D.defaults(); changed(true); };
 }
 let rbT = 0;
@@ -355,7 +365,7 @@ function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.o
   r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
   r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
-async function loadFromDir() { if (!S.dir) return;
+async function loadFromDir() { if (!S.dir) return; if (window.WScene) WScene.scan();
   try { const f = await (await S.dir.getFileHandle('world3d.json')).getFile(); const j = JSON.parse(await f.text());
     if (S.dirty && !confirm('Load world3d.json from “' + S.dir.name + '”? Your unsaved changes here are replaced.')) { status('Folder: ' + S.dir.name + ' (kept your unsaved changes).'); return; }
     S.cfg = World3D.merge(j); S.dirty = false; buildPanel(); rebuild(true); status('Loaded ' + S.dir.name + '/world3d.json.'); }
@@ -383,14 +393,15 @@ PLANET_PRESETS.forEach(p => { const o = document.createElement('option'); o.valu
 $('presetSel').onchange = function () { const p = PLANET_PRESETS.find(q => q.id === this.value); this.value = ''; if (!p) return;
   S.cfg = World3D.merge(applyPlanetPreset(S.cfg, p)); S.dirty = true; buildPanel(); rebuild(true); status('Preset ' + p.name + ': ' + p.note + ' (Save to keep it.)'); if (autoOn() && S.dir) autoSave(); };
 /* "Edit in" (js/editin.js, Daniel 2026-12-16): the planet is every fighter's, so the other studio opens on its own last work */
-PBEditIn.mount({self: 'worldstudio', at: document.querySelector('.bar h1'), status: t => status(t), context: () => ({}),
-  dirty: () => !!S.dirty, save: async () => { if (!S.dir) return false; await $('saveBtn').onclick(); return !S.dirty; }});
-window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+PBEditIn.mount({self: 'worldstudio', at: document.querySelector('.bar h1'), status: t => status(t), context: () => ({file: window.WScene ? WScene.file() : ''}),
+  dirty: () => !!S.dirty || !!(window.WScene && WScene.dirty()), save: async () => { if (!S.dir) return false; if (window.WScene && WScene.dirty() && !await WScene.save()) return false; if (!S.dirty) return true; await $('saveBtn').onclick(); return !S.dirty; }});
+window.addEventListener('beforeunload', e => { if (S.dirty || window.WScene && WScene.dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 // the art folder picked before (remembered): read the kits through it when the disk can't be read directly
 if (window.showDirectoryPicker && window.indexedDB && !inFrame()) db('readonly', st => st.get('art')).then(h => { if (!h || !h.queryPermission) return;
   return h.queryPermission({mode: 'read'}).then(p => { if (p === 'granted') { artSource(h); if (world && world.theme && !world.kitsOn && !EnvKits.wanted(world.theme)) { EnvKits.retry(); rebuild(true); } } }); }).catch(() => {});
 buildPanel(); rebuild(); requestAnimationFrame(frame);
 </script>
+<script src="../js/worldscene.js"></script>   <!-- section "Scenes": play a scene here, pick its place -->
 </body>
 </html>

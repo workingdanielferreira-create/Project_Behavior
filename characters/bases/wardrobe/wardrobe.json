@@ -533,6 +533,17 @@
    "licence": "CC0"
   },
   {
+   "file": "bases/wardrobe/hair/Straight_with_Bangs.glb",
+   "name": "Straight with Bangs",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 1128,
+   "author": "Cortu Johnstone",
+   "licence": "CC0",
+   "swing": 0.7
+  },
+  {
    "file": "bases/wardrobe/hands/Fingerless_Gloves.glb",
    "name": "Fingerless Gloves",
    "slot": "hands",

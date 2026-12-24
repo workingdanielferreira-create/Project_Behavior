@@ -216,6 +216,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 
     <section id="secActs"><h2>Actions <small id="actOut"></small></h2>
       <div class="list" id="acts"></div>
+      <div class="row" id="sceneRow" hidden><label for="sceneSel" title="Scenes saved in Interaction Studio 3D: puts the animation of one of its characters on this fighter as an action, so you can lay FX on it">Scenes</label><select id="sceneSel"></select></div>
       <div class="row"><label>Length</label><div class="pair"><input id="aFrames" type="number" min="1" step="1" title="frames"> × <input id="aFms" type="number" min="1" step="1" title="ms per frame"> ms</div></div>
       <div class="row"><label for="aCool">Cooldown (ms)</label><input id="aCool" type="number" min="0" step="50"></div>
       <div class="row"><label for="aDesc" title="What the game's character select shows for this move (hover its icon). Empty = written automatically from the move's FX, movement and conditions (shown greyed here)">Description</label><textarea id="aDesc" rows="3" style="min-height:52px"></textarea></div>
@@ -352,6 +353,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/keytween.js"></script>
@@ -512,6 +514,7 @@ async function scan() {
   if (S.dir) {
     for await (const h of S.dir.values()) {
       if (h.kind !== 'directory' || h.name.charAt(0) === '.') continue;
+      if (h.name.toLowerCase() === 'scenes') { S.scenes = []; for await (const f of h.values()) if (f.kind === 'file' && /\.glb$/i.test(f.name)) S.scenes.push(f.name.replace(/\.glb$/i, '')); S.scenes.sort(); continue; }   // Interaction Studio 3D
       if (h.name.toLowerCase() === 'weapons3d') {   // modelled weapons: the 3D blade list (bsShapeOpts)
         S.weaponIds = []; for await (const f of h.values()) if (f.kind === 'file' && /\.glb$/i.test(f.name)) S.weaponIds.push(f.name.replace(/\.glb$/i, ''));
         continue; }
@@ -528,7 +531,7 @@ async function scan() {
       if (fx) list.push({name: d, fx, glb: names.find(n => n.toLowerCase() === d.toLowerCase() + '.glb') || false, ch: !!by[d]['character.json'], files: by[d]}); }
   }
   list.sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
-  S.chars = list;
+  S.chars = list; fillScenes();
   const sel = $('charSel'); sel.disabled = !list.length;
   sel.innerHTML = '<option value="">— choose a character (' + list.length + ') —</option>' + list.map((c, i) => '<option value="' + i + '">' + esc(c.name) + '</option>').join('');
   status(list.length ? 'Characters folder: ' + list.length + ' characters with an FX file.' + (S.dir ? '' : ' (read-only: Save downloads the file)') : 'No character folders with a .fxkit.json found here.', !list.length);
@@ -591,12 +594,26 @@ async function openChar(i) {
     $('charOut').textContent = c.name; $('flight').checked = !!(F.flight && F.flight.enabled); syncSprint();
     $('bodyOut').textContent = 'Body: ' + BODY_NAME + (own ? (skinned(own) ? ' → its own ' + c.glb : ' + its clips from ' + c.glb) : ' (no ' + c.name + '.glb: the body\'s stock clips play)') +
       ' · ' + (melee ? 'melee' : 'ranged') + (S.anchors3d ? ' · ' + Object.keys(S.anchors3d).length + ' Rig Forge 3D anchors' : '');
+    for (const n of Object.keys(F.timing || {})) if (/^scene_/.test(n)) await sceneClip(n).catch(e => console.error(e));   // FX already laid on a scene
+    const asked = PBEditIn.take('file'); if (/^scenes\//i.test(asked) && PBEditIn.params().action) { const n = 'scene_' + PBEditIn.take('action'); await addScene(n); PBEditIn.params().action = n; }
     const acts = actions(), pa = PBEditIn.take('action');   // ?action= : opened from another studio ("Edit in") on that action
     selAction(pa && acts.indexOf(pa) >= 0 ? pa : acts.indexOf('attack_normal') >= 0 ? 'attack_normal' : acts[0] || 'idle');
     status('Opened ' + c.name + ' (' + (F.effects || []).length + ' effects).' + (fromClip.length ? ' Added ' + fromClip.length + ' action' + (fromClip.length > 1 ? 's' : '') +
       ' from its Rig Forge 3D clips (' + fromClip.join(', ') + '), timed to the clip length: Save to keep them, the game uses them once saved.' : '')); syncUndo();
   } catch (e) { console.error(e); status('Could not open ' + c.name + ': ' + e.message, true); }
 }
+/* scenes (Interaction Studio 3D, characters/scenes/<Scene>.glb): the animation of any character in a scene can be put on
+   the open fighter as an action, scene_<Scene>__<Character>, to lay FX on it. The clip stays in the scene file (edited
+   there or in Rig Forge 3D); the FX file gets the action's timing + effects. */
+async function sceneFile(scene) { const g = await parseGlb(await getBuf(await S.dir.getDirectoryHandle('scenes'), scene + '.glb')); return g; }
+async function sceneClip(act) { const clip = act.slice(6), g = await sceneFile(clip.split('__')[0]), src = g.animations.find(c => c.name === clip); if (!src) throw new Error('no ' + clip + ' in that scene');
+  const own = S.own && skinned(S.own) ? await readEntryBuf(S.entry, S.entry.glb) : S.bodyBuf, rest = await parseGlb(own), c = rtClips([src], g.scene, rest.scene)[clip]; c.name = act;   // fitted on a fresh copy: the one on stage is posed
+  glbPrepRM({[act]: c}, S.fighter.model, S.fighter.h, null); S.fighter.clips[act] = c; return c; }
+async function addScene(act) { if (!S.F || !S.fighter) return; try { const c = await sceneClip(act), T = S.F.timing || (S.F.timing = {}), N = Math.max(1, Math.round(c.duration * 60)); if (!T[act]) { pushUndo(); T[act] = {frames: N, frame_ms: 16.667}; changed(true); } selAction(act); status('Added ' + act + ' (' + c.duration.toFixed(1) + ' s): lay FX on it, Save keeps it.'); }
+  catch (e) { status('Could not read the scene: ' + e.message, true); } }
+async function fillScenes() { const sel = $('sceneSel'); sel.innerHTML = '<option value="">Add a scene…</option>'; $('sceneRow').hidden = !S.dir || !(S.scenes || []).length; if ($('sceneRow').hidden) return;
+  for (const s of S.scenes) { try { const og = document.createElement('optgroup'), g = await sceneFile(s), M = (g.scene.userData || {}).pb_moves || {}; og.label = s.replace(/_/g, ' '); g.animations.forEach(c => { const o = document.createElement('option'); o.value = 'scene_' + c.name; o.textContent = ((M[c.name] || {}).name || c.name).split(' · ').pop(); og.appendChild(o); }); sel.appendChild(og); } catch (e) { console.error(e); } } }
+$('sceneSel').onchange = async () => { const v = $('sceneSel').value; $('sceneSel').value = ''; if (!v) return; if (!S.F) { status('Open a character first.', true); return; } await addScene(v); };
 function clearScene() {
   if (S.runner) S.runner.clear(); S.runner = null; tc.detach();
   [S.fighter, S.dummy].forEach(B => { if (B) scene.remove(B.root); }); S.fighter = S.dummy = null;
@@ -2358,7 +2375,7 @@ function frame(now) {
     }
     gndTick();   // ground check strip + readout (Daniel 2026-12-05)
   } catch (err) { console.error(err); status('Preview error: ' + err.message, true); }
-  renderer.render(scene, cam);
+  const B = S.fighter, a = B && B.act; SkinDent.draw(a && B.root, a && B.cur, a ? a.time : 0, () => renderer.render(scene, cam));   // a scene's skin dents
 }
 requestAnimationFrame(frame);
 window.__fx3d = S;   // console / tests

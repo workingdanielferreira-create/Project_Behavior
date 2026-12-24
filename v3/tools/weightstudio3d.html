@@ -326,6 +326,7 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
 </div>
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/retarget.js"></script>
 <script src="../js/keytween.js"></script>
@@ -357,6 +358,7 @@ function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.o
 async function readRig(path) { try { const b = await load(rigPath(path)); if (!b) return null; const t = new TextDecoder().decode(b); return {txt: t, rig: JSON.parse(t)}; } catch (e) { return null; } }
 /* opened from another studio ("Edit in", js/editin.js): its base, else the base of the character it had open */
 async function paramBase() { const base = PBEditIn.take('base'), file = PBEditIn.take('file'), ch = PBEditIn.take('char'); PBEditIn.take('action');
+  if (/^scenes\//i.test(file)) localStorage.setItem('pbWeightSrc', file);   // the pose test plays that scene
   if (base) return base; if (/\.glb$/i.test(file) && /^bases\//i.test(file)) return file;
   if (ch) { try { const b = await load(ch + '/' + ch + '.char3d.json'); if (b) { const j = c3dMerge(JSON.parse(new TextDecoder().decode(b))); if (j.base_file) return j.base_file; } } catch (e) {}
     W.pnote = '(' + ch + ' has no Character Studio body yet: this is the last body you painted.)'; }
@@ -493,7 +495,7 @@ async function openBase(path, keep) {
   $('loading').hidden = true; drawFile(); drawHud();
   const skinned = W.meshes.reduce((a, M) => a + M.n, 0);
   status('Loaded ' + path + ' · ' + W.meshes.length + ' skinned mesh' + (W.meshes.length > 1 ? 'es' : '') + ', ' + skinned + ' points, ' + W.nodes + ' painted spots · weights: ' + weightsLabel() + (info && info.glutes ? ' (glute skin carved as the game does)' : '') + '.' + (W.pnote ? ' ' + W.pnote : '')); W.pnote = '';
-  if (W.clipPending) { const c = W.clipPending; W.clipPending = ''; await pickClip(c); } }
+  if (W.clipPending) { const c = W.clipPending; W.clipPending = ''; if (!SRC.list.length) await scanSrc(); await pickClip(c); } }
 function weightsLabel() { const w = W.rig0 && W.rig0.weights; return w === 'painted' ? 'painted here before' : w === 'auto' ? 'auto from joints' : w === 'lucia' ? 'from Lucia' : 'the model\'s own'; }
 function pickDefault() { const c = countAll(); for (const n of ['LeftArm', 'Spine', 'Hips']) { const i = W.bname.indexOf(n); if (i >= 0 && c[i] > 0) return i; } let best = 0; c.forEach((x, i) => { if (x > c[best]) best = i; }); return best; }
 /* the unique edges of a mesh (for the wireframe), sharing the shown positions */
@@ -512,7 +514,7 @@ function twinName(n) { if (/^Left|^Right/.test(n)) return rfMirrorName(n);
    sum w (bone.matrixWorld * boneInverse) * bindMatrix * p, then the mesh's world matrix) */
 function boneMats(M) { const o = M.src; o.updateMatrixWorld(true); const L = M.bones.length, out = M.mk && M.mk.length === L * 16 ? M.mk : new Float32Array(L * 16), T = new THREE.Matrix4(), BM = o.bindMatrix, BI = o.bindMatrixInverse;
   for (let j = 0; j < L; j++) { T.multiplyMatrices(W.bones[M.bones[j]].matrixWorld, M.inv[j]); T.premultiply(BI).premultiply(o.matrixWorld).multiply(BM); T.toArray(out, j * 16); } M.mk = out; return out; }
-function skinVert(M, i, P, N) { const mk = M.mk, si = M.si, sw = M.sw, p0 = M.p0, n0 = M.n0, o = i * 3; const x = p0[o], y = p0[o + 1], z = p0[o + 2], a = n0[o], b = n0[o + 1], c = n0[o + 2];
+function skinVert(M, i, P, N) { const mk = M.mk, si = M.si, sw = M.sw, p0 = M.pd || M.p0, n0 = M.nd || M.n0, o = i * 3; const x = p0[o], y = p0[o + 1], z = p0[o + 2], a = n0[o], b = n0[o + 1], c = n0[o + 2];
   let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
   for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!(w > 0)) continue; const e = si[i * 4 + k] * 16;
     px += w * (mk[e] * x + mk[e + 4] * y + mk[e + 8] * z + mk[e + 12]); py += w * (mk[e + 1] * x + mk[e + 5] * y + mk[e + 9] * z + mk[e + 13]); pz += w * (mk[e + 2] * x + mk[e + 6] * y + mk[e + 10] * z + mk[e + 14]);
@@ -975,9 +977,9 @@ cvs.addEventListener('pointerup', endPaint); cvs.addEventListener('pointercancel
 /* ---------------------------------------------------------------- pose test: a bend of the picked bone, or any clip
    (the same sources as Rig Studio 3D: game clips, weapon moves, move packs, Paragon heroes; fitted with rtClips) */
 const clock = new THREE.Clock(), SRC = {list: [], cache: {}}, GAME_SRC = 'ual_swordsman/ual_swordsman.glb'; let playing = false;
-function srcLabel(rel) { const u = /\/packs\/([^\/]+)\.glb$/i.exec(rel), m = /\/paragon\/([^\/]+)\.glb$/i.exec(rel);
+function srcLabel(rel) { const u = /(?:\/packs|^scenes)\/([^\/]+)\.glb$/i.exec(rel), m = /\/paragon\/([^\/]+)\.glb$/i.exec(rel);
   return rel === GAME_SRC ? 'Game clips' : u ? u[1].replace(/_/g, ' ') : m ? m[1].replace(/_/g, ' ') : /_drafts/i.test(rel) ? 'Weapon moves (with drafts)' : 'Weapon moves'; }
-function srcGroup(rel) { return /\/packs\//i.test(rel) ? 'Move packs' : /\/paragon\//i.test(rel) ? 'Paragon heroes' : 'Game'; }
+function srcGroup(rel) { return /\/packs\//i.test(rel) ? 'Move packs' : /\/paragon\//i.test(rel) ? 'Paragon heroes' : /^scenes\//i.test(rel) ? 'Scenes' : 'Game'; }
 async function listDir(path) { const out = [];
   if (W.dir) { try { let h = W.dir; for (const p of path.split('/')) h = await h.getDirectoryHandle(p); for await (const [n, e] of h.entries()) if (e.kind === 'file' && /\.glb$/i.test(n)) out.push(n); } catch (e) {} return out; }
   for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path + '/'); if (!r.ok) continue; const t = await r.text(); for (const m of t.matchAll(/href="([^"?#\/]+\.glb)"/gi)) out.push(decodeURIComponent(m[1])); if (out.length) break; } catch (e) {} }
@@ -985,6 +987,7 @@ async function listDir(path) { const out = [];
 async function scanSrc() { const top = await listDir('ual_swordsman'), L = [GAME_SRC];
   L.push(top.some(n => /^ual_moves_drafts\.glb$/i.test(n)) ? 'ual_swordsman/ual_moves_drafts.glb' : 'ual_swordsman/ual_moves.glb');
   for (const d of ['packs', 'paragon']) (await listDir('ual_swordsman/' + d)).sort().forEach(n => L.push('ual_swordsman/' + d + '/' + n));
+  (await listDir('scenes')).sort().forEach(n => L.push('scenes/' + n));   // Interaction Studio 3D
   SRC.list = L; const sel = $('srcSel'), keep = sel.value || localStorage.getItem('pbWeightSrc') || GAME_SRC; sel.innerHTML = ''; let g = null, gn = '';
   L.forEach(rel => { if (srcGroup(rel) !== gn) { gn = srcGroup(rel); g = document.createElement('optgroup'); g.label = gn; sel.appendChild(g); } const o = document.createElement('option'); o.value = rel; o.textContent = srcLabel(rel); g.appendChild(o); });
   sel.value = L.includes(keep) ? keep : GAME_SRC; }
@@ -994,7 +997,7 @@ async function loadSrc(rel) { if (SRC.cache[rel]) return SRC.cache[rel]; const b
 async function fillClips() { if (!SRC.list.length) await scanSrc(); const rel = $('srcSel').value || GAME_SRC, src = await loadSrc(rel), sel = $('clipSel'); sel.innerHTML = '<option value="">(no clip)</option>';
   if (!src) return; const groups = {}; src.list.forEach(c => { const m = src.meta[c.name] || {}, cat = m.cat || ''; (groups[cat] = groups[cat] || []).push({v: c.name, t: m.name || c.name}); });
   Object.keys(groups).sort().forEach(cat => { const box = cat ? document.createElement('optgroup') : sel; if (cat) { box.label = cat; sel.appendChild(box); }
-    groups[cat].sort((x, y) => x.t.localeCompare(y.t)).forEach(it => { const o = document.createElement('option'); o.value = it.v; o.textContent = it.t; box.appendChild(o); }); }); }
+    groups[cat].sort((x, y) => x.t.localeCompare(y.t)).forEach(it => { const o = document.createElement('option'); o.value = it.v; o.textContent = it.t; box.appendChild(o); }); }); if (clipAct) sel.value = clipAct.getClip().name; }
 async function pickClip(name) { if (mixer) mixer.stopAllAction(); mixer = null; clipAct = null; W.bendUndo = null; resetRest(); const rel = $('srcSel').value || GAME_SRC; if (!name || !W.root) { poseDirty(); return; }
   const src = await loadSrc(rel); if (!src) { status('Clips need characters/' + rel + ' (connect the characters folder, or run Update V3).', true); return; }
   if ($('clipSel').value !== name) { if (![...$('clipSel').options].some(o => o.value === name)) await fillClips(); $('clipSel').value = name; }
@@ -1018,7 +1021,10 @@ function poseTick(dt) { if (!W.root) return; if (clipAct && playing) { mixer.upd
   if (W.bendUndo) { W.bendUndo.b.quaternion.copy(W.bendUndo.q); W.bendUndo = null; }
   if (clipAct) mixer.setTime(mixer.time); else resetRest();
   const b = W.bones[W.act]; if (b && bend) { const ax = {x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1)}[$('bendAx').value]; W.bendUndo = {b, q: b.quaternion.clone()}; b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, bend * Math.PI / 180)); }
-  W.posed = !!(clipAct || bend); W.root.updateMatrixWorld(true); skinAll(true); syncBones(); }
+  W.posed = !!(clipAct || bend); W.root.updateMatrixWorld(true); dentIn(); skinAll(true); syncBones(); }
+/* a scene's skin dents (js/skindent.js): the shown copy is skinned from the pressed-in points; the resting ones (M.p0) stay as they are */
+function dentIn() { const E = clipAct ? SkinDent.of(clipAct.getClip().name) : null; W.meshes.forEach(M => { M.pd = M.nd = null; const e = E && E.find(x => x.name === M.src.name && x.n === M.n); if (!e) return; if (!M.dent) M.dent = SkinDent.skin(M.src.geometry); const m = M.dent;
+    if (!SkinDent.sample(e, clipAct.time, m)) return; m.P0 = M.p0; m.N0 = M.n0; M.pd = Float32Array.from(M.p0); M.nd = Float32Array.from(M.n0); SkinDent.write(m, M.pd, M.nd); }); }
 
 /* ---------------------------------------------------------------- save: skin{} + weights 'painted' into <Base>.rig.json
    The file on disk is read again first and only its skin weighting changes: weights / skin / painted / soft / smooth

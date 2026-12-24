@@ -90,6 +90,7 @@ T = {
   "toigo_curled_under_bob": [("hair", "Curled Bob", "F", {"swing": .5})], "toigo_curled_under_bob_with_bangs": [("hair", "Curled Bob with Bangs", "F", {"swing": .5})],
   "toigo_inverted_bob": [("hair", "Inverted Bob", "F", {"swing": .5})], "toigo_inverted_bob_with_bangs": [("hair", "Inverted Bob with Bangs", "F", {"swing": .5})],
   "long01": [("hair", "Long Straight", "F", {"swing": 1})], "ponytail01": [("hair", "Ponytail", "F", {"swing": 1})], "braid01": [("hair", "Braid", "F", {"swing": .8})],
+  "cortu_straight_bangs": [("hair", "Straight with Bangs", "F", {"swing": .7})],
   "rehmanpolanski_moustache_viking": [("beard", "Moustache", "M", {})], "beard_goatee": [("beard", "Goatee", "M", {})],
   "beard_short": [("beard", "Jawline Beard", "M", {})], "rehmanpolanski_beard_viking": [("beard", "Long Beard", "M", {})],
   # face + head

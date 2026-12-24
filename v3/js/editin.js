@@ -8,12 +8,14 @@
           ?char=<fighter / character folder>  ?base=<base body .glb under characters/>  ?file=<the .glb open>
           ?action=<the action / clip being worked on>
         Each studio reads what applies to it (PBEditIn.params()) and opens that instead of its last item:
+        A scene as ?file= is picked as the animation source in the Rig, Weight, Character and FX Studios (Rig Forge edits it).
           Rig Studio 3D: the base (base / file, else the character's .char3d.json base_file);
           Weight Studio 3D: the same base, its pose test on that action (clip) when the game clips have it;
           Character Studio 3D: the character's .char3d.json (else a new character on that base), the action as pose;
           Rig Forge 3D: the .glb (file, else <char>/<char>.glb, else the base), on that action;
           FX Studio 3D: the character, on that action;
-          World Studio 3D: the planet (shared by every fighter, nothing to pick).
+          Interaction Studio 3D: a scene (characters/scenes/<Scene>.glb), else the character / base steps into the scene;
+          World Studio 3D: a scene plays on the planet, where its place is picked; anything else = just the planet (every fighter's).
    Plain script: global PBEditIn. Uses PBSync.ask (js/livesync.js) for its questions when loaded, else confirm(). */
 var PBEditIn = (function () {
   var STUDIOS = [
@@ -22,7 +24,8 @@ var PBEditIn = (function () {
     {id: 'charstudio', name: 'Character Studio 3D', file: 'charstudio3d.html', note: 'body, face, parts, weapons, look'},
     {id: 'rigforge', name: 'Rig Forge 3D', file: 'rigforge3d.html', note: 'clips: key poses, timing, anchors'},
     {id: 'fxstudio', name: 'FX Studio 3D', file: 'fxstudio3d.html', note: 'FX, action settings, conditions'},
-    {id: 'worldstudio', name: 'World Studio 3D', file: 'worldstudio3d.html', note: 'the planet, environment, destructibles'}
+    {id: 'interactionstudio', name: 'Interaction Studio 3D', file: 'interactionstudio3d.html', note: 'scenes: characters meeting, colliding, reacting'},
+    {id: 'worldstudio', name: 'World Studio 3D', file: 'worldstudio3d.html', note: 'the planet, environment, destructibles; where a scene stands'}
   ];
   var KEYS = ['char', 'base', 'file', 'action'];
   var P = (function () { var q = new URLSearchParams(location.search), o = {}; KEYS.forEach(function (k) { o[k] = q.get(k) || ''; }); return o; })();
