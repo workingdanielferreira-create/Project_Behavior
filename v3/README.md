@@ -2486,7 +2486,7 @@ measures the body as shown, posed or not (checked: same points as three.js's own
 One piece of clothing on any character, and the body under it is never changed. Runtime `js/garment3d.js` (prefix `gf`,
 shared by Character Studio 3D and the game), panel `js/wardrobeui.js` (prefix `wu`), pieces
 `characters/bases/wardrobe/<slot>/<Item>.glb` (textured CC0 pieces from the MakeHuman community, plus gloves, socks, bands and belts
-cut from its body's own surface), and the masks, hats and scarves of the older CC0 set that sit well: 132 in all, listed
+cut from its body's own surface), and the masks, hats and scarves of the older CC0 set that sit well: 130 in all, listed
 with author in `wardrobe.json`, pictures `wardrobe/thumbs/`. This replaces the old way: `c3dMask` deleted the body triangles under a
 part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clothes). Both are gone.
 
@@ -2497,11 +2497,14 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
   out of the body and of the layers under it.
 - **The body stays whole.** No triangle, point or weight changes. `gfUnder` marks skin that lies under cloth and the
   vertex shader draws it deeper (1.8 cm, up to 11 cm under a skirt or a second layer), so cloth wins where the two nearly
-  touch. A layer under another layer is drawn deeper too (`gfDeeper`), and skin always deeper than the layer right over it. The model's own hair / top / shoes are
+  touch. A layer under another layer is drawn deeper too (`gfDeeper`), and skin always deeper than the layer right over it. Skin well inside
+  trousers, robes and sleeves is also drawn 1 to 3 cm slimmer (`GF_UNDER.slim`), so a sharply bent knee or elbow stays inside; all of
+  this is in the shader, never in the mesh. The model's own hair / top / shoes are
   hidden while a new piece takes their place and return after (`auto_own`; tick the piece on to keep both).
 - **Moving cloth.** Skirts, dresses, robes and loose bits are simulated on their own points (`gfCloth*`: stretch, bend,
   legs pushed out to the side of the leg the cloth lies on at rest, also when a fast knee went through (`gfCapPts` `hug`), tiers kept in order, a limit on how far a thread
-  stretches: `gfTaut`). Below the crotch a skirt swings with the thighs only, never with a knee or foot. Hair keeps the swing bones. Many clothed fighters at once = fewer
+  stretches: `gfTaut`). Below the crotch a skirt swings with the thighs only, never with a knee or foot. Below the knee it hangs down
+  from the knee (`GF_DROP`), and a fast knee cannot throw it up. Hair keeps the swing bones. Many clothed fighters at once = fewer
   passes each (`gfPasses`).
 - **Hats.** `gfHatMap` / `gfInside` draw hair in under a hat or hood; the model's own hair is moved in the shader only
   (`gfOwnHair`), its mesh stays as it is.

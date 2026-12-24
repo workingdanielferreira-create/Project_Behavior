@@ -2072,6 +2072,8 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Third review: skin through tall boots under a robe, a jagged light patch on trousers in idle (normals averaged over the
   fold in `gfWrite`), robe sleeves sliding out of the armhole (`gfSew`), skirts thrown up by the knee (limit in
   `gfClothStep`). Long Loose, Dungarees, Tiered Skirts and Baseball Cap dropped as too weak.
+- Fourth review: knees through trousers in a sprint (skin slimmer inside fitted trousers), skirts standing out level (they
+  now hang from the knee), Shift Dress and Harem Trousers dropped (they fight the fitting).
 - Every page that loads `char3d.js` must load `garment3d.js` just before it (Interaction / World Studio now do).
 - Gloves / socks: fingers and toes only follow, they are never pushed off the skin.
 

@@ -57,7 +57,6 @@ T = {
   "toigo_halter_dress_midi": [("torso", "Halter Midi Dress", "F", {"cloth": .8})],
   "toigo_halter_dress_with_fluted_skirt": [("torso", "Fluted Evening Dress", "F", {"cloth": .9})],
   "toigo_cut_out_dress": [("torso", "Cut Out Dress", "F", {"cloth": .3})],
-  "toigo_shift_dress": [("torso", "Shift Dress", "F", {"cloth": .6})],
   "toigo_camisole_dress_with_full_skirt": [("torso", "Full Skirt Dress", "F", {"cloth": 1})],
   "toigo_strapless_ruffle_top_dress": [("torso", "Strapless Dress", "F", {"cloth": 1})],
   "toigo_bodice_dress_with_lace_ruffle_skirt": [("torso", "Lace Bodice Dress", "F", {"cloth": 1})],
@@ -66,7 +65,6 @@ T = {
   # bottoms
   "toigo_wool_pants": [("legs", "Wool Trousers", "M", {})],
   "cortu_cargo_pants": [("legs", "Cargo Trousers", "M", {})],
-  "toigo_harem_pants": [("legs", "Harem Trousers", "F", {"cloth": .25})],
   "cortu_jeans_shorts": [("legs", "Denim Shorts", "F", {})],
   "rehmanpolanski_viking_pants": [("legs", "Leather Trousers", "M", {})],
   "toigo_long_full_skirt": [("skirt", "Long Full Skirt", "F", {"cloth": 1})],

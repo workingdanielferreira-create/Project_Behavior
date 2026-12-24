@@ -763,17 +763,6 @@
    "licence": "CC0"
   },
   {
-   "file": "bases/wardrobe/legs/Harem_Trousers.glb",
-   "name": "Harem Trousers",
-   "slot": "legs",
-   "body": "Female",
-   "layer": 3,
-   "tris": 4364,
-   "author": "MRT",
-   "licence": "CC0",
-   "cloth": 0.25
-  },
-  {
    "file": "bases/wardrobe/legs/Jean_Shorts.glb",
    "name": "Jean Shorts",
    "slot": "legs",
@@ -1201,17 +1190,6 @@
    "tris": 4106,
    "author": "Namuhekam",
    "licence": "CC0"
-  },
-  {
-   "file": "bases/wardrobe/torso/Shift_Dress.glb",
-   "name": "Shift Dress",
-   "slot": "torso",
-   "body": "Female",
-   "layer": 4,
-   "tris": 5426,
-   "author": "MRT",
-   "licence": "CC0",
-   "cloth": 0.6
   },
   {
    "file": "bases/wardrobe/torso/Slim_T-Shirt.glb",
