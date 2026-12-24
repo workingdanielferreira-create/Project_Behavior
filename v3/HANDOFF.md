@@ -2068,7 +2068,12 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   25 cm for a moment, seen as a taut panel, no spikes).
 - Jiggle: `rfJiggleBake` once took a long robe for Lucia's thigh skin and re-shared her weights while it was worn; worn
   pieces are now never the body (`rfJigWorn`). Checked: 9 pieces x 6 bodies (Lucia and Freya with jiggle) leave the
-  body's points, faces, weights and jiggle bones identical. Gloves / socks: fingers and toes only follow, they are never pushed off the skin.
+  body's points, faces, weights and jiggle bones identical.
+- Third review: skin through tall boots under a robe, a jagged light patch on trousers in idle (normals averaged over the
+  fold in `gfWrite`), robe sleeves sliding out of the armhole (`gfSew`), skirts thrown up by the knee (limit in
+  `gfClothStep`). Long Loose, Dungarees, Tiered Skirts and Baseball Cap dropped as too weak.
+- Every page that loads `char3d.js` must load `garment3d.js` just before it (Interaction / World Studio now do).
+- Gloves / socks: fingers and toes only follow, they are never pushed off the skin.
 
 ## Interaction Studio 3D (Daniel 2026-12-24)
 
