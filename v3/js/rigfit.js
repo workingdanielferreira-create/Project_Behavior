@@ -1021,8 +1021,11 @@ function rfJigColBones(M, find) { const out = [], seen = new Map();
    a front / back gauge on a torso) the point keeps its own weight if it is inside the new edge, else 0. Gauges that
    reach out add (max), gauges that pull in cut (min). spread (cm, null = off; Daniel 2026-12-17: "precisely set the
    weighting without it spilling over"): past each side's edge (E + its gauge) the weight fades to 0 over spread cm
-   (smooth), and nothing reaches past edge + spread; 0 = a hard cut at the edge. 0 everywhere and no spread = wB */
-function rfJigCoverage(x, wB, cov, spread, crease, floor) { const n = x.n, P = x.pos, c = [0, 0, 0]; let cw = 0;
+   (smooth), and nothing reaches past edge + spread; 0 = a hard cut at the edge. 0 everywhere and no spread = wB.
+   painted (rig.weights 'painted', Daniel 2026-12-24: "I cannot skin weight higher up Freya's chest than this"): the
+   painted weights ARE the coverage, so the spread limit only stops what the gauges add past the edge, never the
+   joint's own painted weight (the box is measured from the weight over a quarter, so lighter paint above it was cut) */
+function rfJigCoverage(x, wB, cov, spread, crease, floor, painted) { const n = x.n, P = x.pos, c = [0, 0, 0]; let cw = 0;
   for (let i = 0; i < n; i++) if (wB[i] > .25) { for (let a = 0; a < 3; a++) c[a] += P[i * 3 + a] * wB[i]; cw += wB[i]; }
   if (!(cw > 0)) return floor > 0 ? rfJigFloor(Float32Array.from(wB), floor) : wB; for (let a = 0; a < 3; a++) c[a] /= cw;
   const near = rfJigNear(P, n, .04), Q = new Float32Array(3), up = Float32Array.from(wB), dn = new Float32Array(n).fill(1); let cut = false;   // dn = the cap inward gauges put on a point (1 = none): only points on a pulled-in side are capped, so a + on another side still adds
@@ -1054,7 +1057,8 @@ function rfJigCoverage(x, wB, cov, spread, crease, floor) { const n = x.n, P = x
     RF_JIG_COV.forEach((k, m) => { const [a, sg] = RF_JIG_COV_AX[k], d = []; for (let i = 0; i < n; i++) if (wB[i] > .25) { const o = (P[i * 3 + a] - c[a]) * sg; if (o > 0) d.push(o); }
       d.sort((p, q) => p - q); const edge = Math.max(.01, d.length ? d[Math.floor(d.length * .95)] : .01) + (cov[m] || 0) / 100;
       for (let i = 0; i < n; i++) { if (!(up[i] > 0)) continue; const o = (P[i * 3 + a] - c[a]) * sg - edge; if (o <= 0) continue;
-        if (F <= 1e-4 || o >= F) { up[i] = 0; continue; } const t = o / F; up[i] *= 1 - t * t * (3 - 2 * t); } }); }
+        const keep = painted ? Math.min(up[i], wB[i]) : 0;   // painted: its own weight stays, only the gauges' spill fades
+        if (F <= 1e-4 || o >= F) { up[i] = keep; continue; } const t = o / F; up[i] = Math.max(keep, up[i] * (1 - t * t * (3 - 2 * t))); } }); }
   if (crease > 0 && x.m) { let mx = 0; for (let i = 0; i < n; i++) if (wB[i] > mx) mx = wB[i];
     const T = rfJigFolds(x, wB, Math.min(.25, .5 * mx) + .35 * Math.min(1, crease) * mx); if (T) {   // higher crease = only the part's strong weight counts as its own side of the fold, so its own faint weight past the fold goes too
     const lim = .3 / crease;   // crease stop: the fold the weight has to climb over
@@ -1178,7 +1182,7 @@ function rfJigParts(M, L, memo) {
     const body = best.x, wB = new Float32Array(body.n);
     for (let i = 0; i < body.n; i++) for (let k = 0; k < 4; k++) if (body.W.si[i * 4 + k] === best.j && body.W.sw[i * 4 + k] > 0) wB[i] = body.W.sw[i * 4 + k];
     const cov = e.cov && e.cov.some(x => Math.abs(x) > 1e-3) ? e.cov : null;
-    e.wB = wB; e.wC = Float32Array.from(cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor) : wB);
+    e.wB = wB; e.wC = Float32Array.from(cov || e.spread != null || e.crease > 0 || e.floor > 0 ? rfJigCoverage(body, wB, e.cov || [0, 0, 0, 0, 0, 0], e.spread, e.crease, e.floor, e.painted) : wB);
     if (mk) { if (memo.map.size > 64) memo.map.clear(); memo.map.set(mk, {wB, wC: Float32Array.from(e.wC)}); } });
   // one skin point, one part (Daniel 2026-12-17: "under no circumstance should a part's weighting touch one of the
   // other parts"): a point goes to the jiggling part with most of its own weight there, else the one covering it most
