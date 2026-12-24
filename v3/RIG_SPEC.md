@@ -529,6 +529,9 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   (95th-percentile reach + that side's gauge) the jiggle weight fades to 0 over `spread` cm (smoothstep) and nothing
   reaches further; 0 = a hard cut at the edge. With it on, clothes far from the skin take no share either. Weight Studio:
   Limit spread + Spread under the gauges (the Jiggle view shows it); Character Studio: per character (-1 = off).
+  Painted weights (`weights: 'painted'`, Daniel 2026-12-24): the spread limit only fades what the gauges add past the
+  edge, never the joint's own painted weight (the box comes from the weight over a quarter, so lighter paint above it
+  was cut and could not be painted higher). The Jiggle view reads the weights as painted, as the game does.
 - Crease stop (`crease` 0..1, default 0 = off; Daniel 2026-12-17): `rfJigFolds` welds the body mesh across UV seams and
   runs Dijkstra from the joint's own skin (weight > min(.25, half its max) + .35 x crease x its max: a high crease counts only
   the part's strong weight as its own side, so its own faint weight past the fold goes too, e.g. under a breast): each vertex's sharpest INWARD bend in any direction (1/m, a
