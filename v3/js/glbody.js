@@ -94,11 +94,12 @@ function glbBuild(k,g){const body=glbBodyOf(k);if(body.c3d)return glbBuildC3D(k,
 /* a Character Studio body: its own toon + ink meshes and colours (per-fighter material copies, so one fighter's hit
    flash lights only it). mat = a stand-in the game can tint / flash: its colour is ignored, its emissive is shared by
    every copied material. */
-function glbBuildC3D(k,g,body){const model=glbClone(body.scene);model.scale.setScalar(1.8/body.h*(body.c3dScale||1));g.add(model);
+function glbBuildC3D(k,g,body){const model=glbClone(body.scene);if(typeof gfOwnCloth==='function')gfOwnCloth(model);   // each fighter's cloth moves on its own
+  model.scale.setScalar(1.8/body.h*(body.c3dScale||1));g.add(model);
   const pl=body.placement;if(pl){model.scale.multiplyScalar(+pl.scale||1);model.position.y=+pl.height||0;model.rotation.y=(+pl.yaw||0)*Math.PI/180;}
   const em=new THREE.Color(0),mats=[];
   model.traverse(o=>{if(!o.isSkinnedMesh)return;o.frustumCulled=false;if(/_ink$/.test(o.name))return;
-    const m=o.material.clone();if(m.userData.c3dShade&&typeof c3dShadeHook==='function')c3dShadeHook(m);m.emissive=em;mats.push(m);o.material=m;});   // anime shading (Character Studio 3D) rides on the material's userData
+    const m=o.material.clone();if(typeof c3dShadeHook==='function')c3dShadeHook(m);m.emissive=em;mats.push(m);o.material=m;});   // anime shading (Character Studio 3D) rides on the material's userData
   /* live face (Character Studio 3D shape keys): a clone gets its own influence list, so each ink shell is pointed back
      at its mesh's list again; glbAnim drives them (blinks, mood of the clip playing) */
   const byName={};model.traverse(o=>{if(o.isSkinnedMesh&&!/_ink$/.test(o.name))byName[o.name]=o;});
