@@ -1456,14 +1456,19 @@ function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], w
    properties of undefined") and the studio drew nothing past it (Character Studio showed only Lucia's legs, Daniel
    2026-12-24). So a mesh that ends up with MORE shape keys than it ever had gets a fresh geometry object sharing the
    very same buffers (nothing is copied or uploaded again); a re-setup that only puts the same keys back changes nothing */
+/* the mesh's triangles for the flesh: ALL of them, also those Character Studio hides under clothes (its skin masking
+   swaps the index; the full one is kept in userData.rfAllIndex), so a top over the breast never turns the flesh off */
+function rfIx(g) { return g.userData.rfAllIndex || g.index; }
 function rfMorphN(g) { const p = g.morphAttributes.position; return p ? p.length : 0; }
-function rfMorphMark(root) { root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.userData.rfMorphMax == null) o.geometry.userData.rfMorphMax = rfMorphN(o.geometry); }); }
+const RF_MORPH_MAX = new WeakMap();   // per geometry OBJECT (never userData: a copied geometry copies its userData too, and a rebuilt character's copy was then never swapped)
+function rfMorphMark(root) { root.traverse(o => { if (o.isMesh && o.geometry && !RF_MORPH_MAX.has(o.geometry)) RF_MORPH_MAX.set(o.geometry, rfMorphN(o.geometry)); }); }
 function rfMorphFresh(st) { const swap = new Map();
   st.root.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; let n = swap.get(g);
     if (n === undefined) { n = null; const k = rfMorphN(g);
-      if (k > (g.userData.rfMorphMax || 0)) { n = new THREE.BufferGeometry(); n.name = g.name; n.index = g.index; n.attributes = g.attributes; n.morphAttributes = g.morphAttributes;
+      if (!RF_MORPH_MAX.has(g)) RF_MORPH_MAX.set(g, k);   // made during this setup (rfFleshOwn): never drawn yet
+      else if (k > RF_MORPH_MAX.get(g)) { n = new THREE.BufferGeometry(); n.name = g.name; n.index = g.index; n.attributes = g.attributes; n.morphAttributes = g.morphAttributes;
         n.morphTargetsRelative = g.morphTargetsRelative; n.groups = g.groups; n.drawRange = g.drawRange; n.boundingBox = g.boundingBox; n.boundingSphere = g.boundingSphere;
-        n.userData = g.userData; g.userData.rfMorphMax = k; }
+        n.userData = g.userData; RF_MORPH_MAX.set(n, k); }
       swap.set(g, n); }
     if (n) o.geometry = n; });
   (st.flesh || []).forEach(fl => fl.meshes.forEach(e => { const n = swap.get(e.g); if (n) e.g = n; })); }
@@ -1844,12 +1849,14 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
   // collarbones, which turn only a little against it. Leaving them out stopped the moved skin ~1.5 cm above the breast,
   // so the breast's slide toward the head bunched the skin there into a crease. The arms (the armpit side) stay out
   for (let k = 0; k < 2; k++) for (const r of [...ride]) { const b = root.getObjectByName(r); if (b) b.children.forEach(c => { if (c.isBone && RF_FLESH.CHEST.test(c.name)) ride.add(c.name); }); }
-  const M = []; meshes.forEach(m => { const bones = m.skeleton.bones, ai = bones.indexOf(A); if (ai < 0) return; const ix = names.map(n => bones.findIndex(b => b.name === n)).filter(k => k >= 0);
+  // clothes carried onto the body from another one (Character Studio's wardrobe) have a skeleton of their own without the
+  // breast bones, but ride the same chest bones: they are moved with the skin under them, so the breast never pokes through
+  const M = []; meshes.forEach(m => { const bones = m.skeleton.bones, ai = bones.indexOf(A), own = bones.map(b => ride.has(b.name) && (ai >= 0 || root.getObjectByName(b.name) === b)); if (ai < 0 && !own.some(Boolean)) return; const ix = names.map(n => bones.findIndex(b => b.name === n)).filter(k => k >= 0);
     const g = m.geometry, Pa = g.attributes.position, n = Pa.count, I = g.attributes.skinIndex, W = g.attributes.skinWeight; if (!I || !W) return;
-    const P = new Float32Array(n * 3), sh = new Float32Array(n), rw = new Float32Array(n), v = new THREE.Vector3(), rb = bones.map(b => ride.has(b.name));
+    const P = new Float32Array(n * 3), sh = new Float32Array(n), rw = new Float32Array(n), v = new THREE.Vector3(), rb = own;
     for (let i = 0; i < n; i++) { for (let q = 0; q < 4; q++) { const bi = rfFleshGc(I, i, q), w = rfFleshGc(W, i, q); if (ix.includes(bi)) sh[i] += w; if (rb[bi]) rw[i] += w; }
       v.fromBufferAttribute(Pa, i).applyMatrix4(m.bindMatrix); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
-    M.push({m, P, sh, rw, n, ai, body: !RF_NOT_SKIN.test(m.name)}); });
+    M.push({m, P, sh, rw, n, ai, body: ai >= 0 && !RF_NOT_SKIN.test(m.name)}); });
   { const Bm = M.filter(x => x.m.userData.rfBaseMesh); if (Bm.length) return rfMemBuild(j, cfg, A, Bm, root); }   // a base set: a skin sack filled with fluid fat
   const B = M.filter(x => x.body && x.sh.some(v => v > .02)); if (!B.length) return rfFleshNo(j, 'no body skin on the part');
   // the footprint's frame (bind space): n = out of the chest (share-weighted skin normal), v = the body's up across it, u = v x n
@@ -1871,7 +1878,7 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
   const h = cfg.cell / 100;
   // skin triangles of the part (any corner with share), in the frame
   const TRI = []; let lo = [1e9, 1e9], hi = [-1e9, -1e9], top = 0;
-  B.forEach(x => { const ix = x.m.geometry.index; if (!ix) return; for (let q = 0; q < ix.count; q += 3) { const a = ix.getX(q), b = ix.getX(q + 1), c = ix.getX(q + 2); if (!(x.sh[a] > RF_FLESH.SH0 && x.sh[b] > RF_FLESH.SH0 && x.sh[c] > RF_FLESH.SH0)) continue;
+  B.forEach(x => { const ix = rfIx(x.m.geometry); if (!ix) return; for (let q = 0; q < ix.count; q += 3) { const a = ix.getX(q), b = ix.getX(q + 1), c = ix.getX(q + 2); if (!(x.sh[a] > RF_FLESH.SH0 && x.sh[b] > RF_FLESH.SH0 && x.sh[c] > RF_FLESH.SH0)) continue;
     const T3 = [a, b, c].map(i => toF(x.P[i * 3], x.P[i * 3 + 1], x.P[i * 3 + 2])); TRI.push(T3); T3.forEach(p => { lo[0] = Math.min(lo[0], p[0]); lo[1] = Math.min(lo[1], p[1]); hi[0] = Math.max(hi[0], p[0]); hi[1] = Math.max(hi[1], p[1]); top = Math.max(top, p[2]); }); } });
   if (TRI.length < 20 || top < 2 * h) return rfFleshNo(j, 'too few skin triangles / too flat');
   const ox = lo[0] - h, oy = lo[1] - h, NX = Math.ceil((hi[0] - lo[0]) / h) + 3, NY = Math.ceil((hi[1] - lo[1]) / h) + 3, NZ = Math.ceil(top / h) + 2;
@@ -1939,7 +1946,7 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
    empties into a neck: the bulb and the teardrop come out of the physics. The fat's mass rides the skin points (its
    inertia: sway, bounce). The chest carries what lies on it (the pressure on the chest wall is not on the skin) and is
    a wall. The rim and the skirt past it are held on the body. Built unloaded (a round dome), settled under gravity */
-function rfMemBuild(j, cfg, A, Bm, root) { const x0 = Bm[0], m = x0.m, g = m.geometry, ix = g.index, n = x0.n; if (!ix) return rfFleshNo(j, 'base mesh has no index');
+function rfMemBuild(j, cfg, A, Bm, root) { const x0 = Bm[0], m = x0.m, g = m.geometry, ix = rfIx(g), n = x0.n; if (!ix) return rfFleshNo(j, 'base mesh has no index');
   // the sack (sr <= 1, its rim on the chest, held there softly by side) and the skin past it (the skirt, sr > 1): the
   // skirt lies on the body and rides the body's own skinning (rfBaseScene), so it is fixed here
   const P = x0.P, sh = x0.sh, np = n, SR = m.userData.rfSR, pin = new Uint8Array(np); if (!SR || SR.length !== np) return rfFleshNo(j, 'base mesh rings missing');
@@ -2227,9 +2234,9 @@ function rfFleshEmbed(fl, M, toF, cubeAt, cid, cubes, Ti) { const h = fl.h, Fr =
    from all to nothing over RF_FLESH.EDGE, eased (smoothstep). Only ever lowered, so no point the arm carries starts
    to move. Clothes take the share of the body skin under them, so they keep lying on it */
 function rfFleshEdge(fl, M) { const R = RF_FLESH.EDGE, body = [];
-  fl.meshes.forEach(e => { const x = M.find(o => o.m === e.m); if (!x || !x.body || !e.g.index) return;
+  fl.meshes.forEach(e => { const x = M.find(o => o.m === e.m); if (!x || !x.body || !rfIx(e.g)) return;
     const n = x.n, P = x.P, wk = new Int32Array(n), key = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(P[i * 3] * 2e4) + ',' + Math.round(P[i * 3 + 1] * 2e4) + ',' + Math.round(P[i * 3 + 2] * 2e4); let g = key.get(k); if (g == null) key.set(k, g = key.size); wk[i] = g; }
-    const ng = key.size, f = new Float32Array(ng), nb = Array.from({length: ng}, () => []), ix = e.g.index;
+    const ng = key.size, f = new Float32Array(ng), nb = Array.from({length: ng}, () => []), ix = rfIx(e.g);
     for (let q = 0; q < e.idx.length; q++) f[wk[e.idx[q]]] = Math.max(f[wk[e.idx[q]]], e.fade[q]);
     const gp = new Float32Array(ng * 3); for (let i = 0; i < n; i++) { const g = wk[i] * 3; gp[g] = P[i * 3]; gp[g + 1] = P[i * 3 + 1]; gp[g + 2] = P[i * 3 + 2]; }
     for (let q = 0; q < ix.count; q += 3) for (let u = 0; u < 3; u++) { const a = wk[ix.getX(q + u)], b = wk[ix.getX(q + (u + 1) % 3)]; if (a !== b) { nb[a].push(b); nb[b].push(a); } }
@@ -2248,7 +2255,17 @@ function rfFleshEdge(fl, M) { const R = RF_FLESH.EDGE, body = [];
   fl.meshes.forEach(e => { const x = M.find(o => o.m === e.m); if (!x || x.body) return; for (let q = 0; q < e.idx.length; q++) { const j = near(x.P, e.idx[q]); if (j >= 0) e.fade[q] = Math.min(e.fade[q], BK[j]); } }); }
 /* one live shape key per mesh ('PB_flesh', influence 1, relative): its points are rewritten every frame. Normals too
    (the change of the computed normals round the moved points), so the shading follows the new shape */
-function rfFleshMorph(fl, root) { fl.meshes.forEach(e => { const g = e.g, n = g.attributes.position.count, ma = g.morphAttributes.position;
+/* the live flesh shape key goes on a geometry of THIS body's own (Daniel 2026-12-24): the game's fighters are clones
+   sharing one geometry, so two of the same character (a mirror match) put their flesh on one shared key: the second
+   one's setup took the first one's key away and both drew the second one's breasts. The copy shares every buffer;
+   only the list of shape keys is its own */
+const RF_FLESH_OWN = new WeakMap();   // root -> Map(shared geometry -> this root's copy)
+function rfFleshOwn(g, root) { let M = RF_FLESH_OWN.get(root); if (!M) RF_FLESH_OWN.set(root, M = new Map());
+  if (M.has(g)) return M.get(g); for (const c of M.values()) if (c === g) return g;
+  const n = new THREE.BufferGeometry(); n.name = g.name; n.index = g.index; n.attributes = g.attributes; n.morphAttributes = {}; for (const k in g.morphAttributes) n.morphAttributes[k] = g.morphAttributes[k].slice();
+  n.morphTargetsRelative = g.morphTargetsRelative; n.groups = g.groups; n.drawRange = g.drawRange; n.boundingBox = g.boundingBox; n.boundingSphere = g.boundingSphere; n.userData = g.userData;
+  M.set(g, n); root.traverse(o => { if (o.isMesh && o.geometry === g) o.geometry = n; }); return n; }
+function rfFleshMorph(fl, root) { fl.meshes.forEach(e => { const g = e.g = rfFleshOwn(e.g, root), n = g.attributes.position.count, ma = g.morphAttributes.position;
   if (ma && ma.length && !g.morphTargetsRelative) { e.dead = true; return; }
   let at = ma && ma.find(a => a.name === 'PB_flesh'); if (!at) { at = new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3); at.name = 'PB_flesh'; at.usage = THREE.DynamicDrawUsage;
     if (!ma) { g.morphAttributes.position = []; g.morphTargetsRelative = true; } g.morphAttributes.position.push(at);
@@ -2256,7 +2273,7 @@ function rfFleshMorph(fl, root) { fl.meshes.forEach(e => { const g = e.g, n = g.
     if (nrm) { if (!g.morphAttributes.normal) g.morphAttributes.normal = []; const an = new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3); an.usage = THREE.DynamicDrawUsage; g.morphAttributes.normal.push(an); } }
   e.at = at; e.k = g.morphAttributes.position.indexOf(at); e.an = g.morphAttributes.normal && g.morphAttributes.normal.length === g.morphAttributes.position.length ? g.morphAttributes.normal[e.k] : null;
   // the triangles round the moved points (for their normals), and the rest normals computed the same way
-  const ix = g.index; if (e.an && ix) { const mv = new Uint8Array(n); e.idx.forEach(i => { mv[i] = 1; }); const tr = []; for (let q = 0; q < ix.count; q += 3) { const a = ix.getX(q), b = ix.getX(q + 1), c = ix.getX(q + 2); if (mv[a] || mv[b] || mv[c]) tr.push(a, b, c); }
+  const ix = rfIx(g); if (e.an && ix) { const mv = new Uint8Array(n); e.idx.forEach(i => { mv[i] = 1; }); const tr = []; for (let q = 0; q < ix.count; q += 3) { const a = ix.getX(q), b = ix.getX(q + 1), c = ix.getX(q + 2); if (mv[a] || mv[b] || mv[c]) tr.push(a, b, c); }
     e.tr = Int32Array.from(tr); e.nr = new Float32Array(n * 3); rfFleshNormals(g.attributes.position.array, null, e.tr, e.nr); }
   const users = []; root.traverse(o => { if (o.isMesh && o.geometry === g) users.push(o); });
   users.forEach(u => { u.updateMorphTargets(); if (u.morphTargetInfluences) u.morphTargetInfluences[e.k] = 1;
