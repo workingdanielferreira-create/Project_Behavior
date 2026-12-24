@@ -326,6 +326,7 @@ body.panelDrag, body.panelDrag * { cursor: grabbing !important; }
 </div>
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/retarget.js"></script>
 <script src="../js/keytween.js"></script>
@@ -513,7 +514,7 @@ function twinName(n) { if (/^Left|^Right/.test(n)) return rfMirrorName(n);
    sum w (bone.matrixWorld * boneInverse) * bindMatrix * p, then the mesh's world matrix) */
 function boneMats(M) { const o = M.src; o.updateMatrixWorld(true); const L = M.bones.length, out = M.mk && M.mk.length === L * 16 ? M.mk : new Float32Array(L * 16), T = new THREE.Matrix4(), BM = o.bindMatrix, BI = o.bindMatrixInverse;
   for (let j = 0; j < L; j++) { T.multiplyMatrices(W.bones[M.bones[j]].matrixWorld, M.inv[j]); T.premultiply(BI).premultiply(o.matrixWorld).multiply(BM); T.toArray(out, j * 16); } M.mk = out; return out; }
-function skinVert(M, i, P, N) { const mk = M.mk, si = M.si, sw = M.sw, p0 = M.p0, n0 = M.n0, o = i * 3; const x = p0[o], y = p0[o + 1], z = p0[o + 2], a = n0[o], b = n0[o + 1], c = n0[o + 2];
+function skinVert(M, i, P, N) { const mk = M.mk, si = M.si, sw = M.sw, p0 = M.pd || M.p0, n0 = M.nd || M.n0, o = i * 3; const x = p0[o], y = p0[o + 1], z = p0[o + 2], a = n0[o], b = n0[o + 1], c = n0[o + 2];
   let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
   for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!(w > 0)) continue; const e = si[i * 4 + k] * 16;
     px += w * (mk[e] * x + mk[e + 4] * y + mk[e + 8] * z + mk[e + 12]); py += w * (mk[e + 1] * x + mk[e + 5] * y + mk[e + 9] * z + mk[e + 13]); pz += w * (mk[e + 2] * x + mk[e + 6] * y + mk[e + 10] * z + mk[e + 14]);
@@ -1020,7 +1021,10 @@ function poseTick(dt) { if (!W.root) return; if (clipAct && playing) { mixer.upd
   if (W.bendUndo) { W.bendUndo.b.quaternion.copy(W.bendUndo.q); W.bendUndo = null; }
   if (clipAct) mixer.setTime(mixer.time); else resetRest();
   const b = W.bones[W.act]; if (b && bend) { const ax = {x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1)}[$('bendAx').value]; W.bendUndo = {b, q: b.quaternion.clone()}; b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, bend * Math.PI / 180)); }
-  W.posed = !!(clipAct || bend); W.root.updateMatrixWorld(true); skinAll(true); syncBones(); }
+  W.posed = !!(clipAct || bend); W.root.updateMatrixWorld(true); dentIn(); skinAll(true); syncBones(); }
+/* a scene's skin dents (js/skindent.js): the shown copy is skinned from the pressed-in points; the resting ones (M.p0) stay as they are */
+function dentIn() { const E = clipAct ? SkinDent.of(clipAct.getClip().name) : null; W.meshes.forEach(M => { M.pd = M.nd = null; const e = E && E.find(x => x.name === M.src.name && x.n === M.n); if (!e) return; if (!M.dent) M.dent = SkinDent.skin(M.src.geometry); const m = M.dent;
+    if (!SkinDent.sample(e, clipAct.time, m)) return; m.P0 = M.p0; m.N0 = M.n0; M.pd = Float32Array.from(M.p0); M.nd = Float32Array.from(M.n0); SkinDent.write(m, M.pd, M.nd); }); }
 
 /* ---------------------------------------------------------------- save: skin{} + weights 'painted' into <Base>.rig.json
    The file on disk is read again first and only its skin weighting changes: weights / skin / painted / soft / smooth

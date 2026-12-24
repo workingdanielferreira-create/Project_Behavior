@@ -148,6 +148,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 </div>
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/retarget.js"></script>
 <script src="../js/keytween.js"></script>
@@ -797,7 +798,7 @@ function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.o
   r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
   r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
-async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); await myLoad(); fillOpen(); await rebuild(); draw(); fillSrc().then(() => fillPoses());
+async function useDir(h) { S.dir = h; $('reconnect').hidden = true; status('Reading ' + h.name + '…'); await scan(); await myLoad(); fillOpen(); await rebuild(); draw(); S.filling = fillSrc().then(() => fillPoses());
   status('Folder: ' + h.name + ' · ' + S.files.parts.length + ' parts · ' + S.files.clips.length + ' clip files · ' + S.files.saved.length + ' saved characters.'); }
 $('dirBtn').onclick = () => {
   if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h).then(applyParams); })
@@ -906,7 +907,8 @@ async function applyParams() { if (!S.dir) return; const ch = PBEditIn.take('cha
   if (!opened && (ch || base)) { const B = C3D_BASES.find(b => b.file === base); const d = c3dDefault(); if (ch) d.name = ch; if (B) d.base = B.id;
     S.d = c3dMerge(d); opened = 'New character' + (ch ? ' ' + S.d.name : '') + (B ? ' on ' + B.name : '') + ' (nothing saved for it yet)'; }
   if (opened) { $('name').value = S.d.name; await rebuild(); S.saved = fromFile ? JSON.stringify(S.d) : ''; draw(); view(0); commit('from another studio'); }
-  if (act) { const sc = /^scenes\//i.test(file); if (sc) await fillSrc(); $('srcSel').value = sc ? file : ''; await fillPoses();
+  if (act) { await S.filling;   // the start-up list first, or it would set its own idle over this pose
+    const sc = /^scenes\//i.test(file); if (sc) await fillSrc(); $('srcSel').value = sc ? file : ''; await fillPoses();
     const opts = [...$('poseSel').options].filter(o => o.value.endsWith('|' + act)), o = opts.find(x => x.value.indexOf(S.d.name + '/') === 0) || opts[0];
     if (o) { $('poseSel').value = o.value; await setPose(o.value); } }
   if (opened || act) status((opened || 'Opened') + (act ? ' · pose ' + act : '') + ': carried over from another studio.'); }
@@ -921,14 +923,14 @@ function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.
   if (S.ch) { const fk = S.ch.meshes.map(m => m.mesh.id).join(); if (S.faceKey !== fk) { S.faceKey = fk; S.faceList = c3dFaceMeshes(S.ch.root); }   // re-listed when parts change
     const look = S.expr !== 'Neutral' ? C3D_EXPR_LOOKS[S.expr] : S.live && S.pose ? c3dMood(S.pose.split('|')[1]) : {};
     c3dFaceTick(S.faceSt, S.faceList, look, dt, S.live && S.expr === 'Neutral'); }
-  ctl.update(); render(); }
+  ctl.update(); SkinDent.draw(action && S.ch && S.ch.root, action && action.getClip().name, action ? action.time : 0, render); }
 (async function start() {
   try { const dft = JSON.parse(localStorage.getItem('pbChar3dDraft') || 'null'); if (dft) S.d = c3dMerge(dft); } catch (e) {}
   $('name').value = S.d.name; view(0); draw(); requestAnimationFrame(frame);
   let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
   if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') { await useDir(h); commit('start'); await applyParams(); return; }
   if (h) { S.dir = null; const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h).then(() => commit('start')).then(applyParams); }); }
-  await scan(); await rebuild(); draw(); fillSrc().then(() => fillPoses()); commit('start');
+  await scan(); await rebuild(); draw(); S.filling = fillSrc().then(() => fillPoses()); commit('start');
   if (!S.ch) status('Pick the characters folder (Characters folder…) to load the bodies.', true);
   else status(h ? 'Click Reconnect to use “' + h.name + '” again.' : 'Pick the characters folder to save and to list every part and clip.'); })();
 </script>

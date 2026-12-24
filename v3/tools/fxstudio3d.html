@@ -353,6 +353,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/keytween.js"></script>
@@ -2374,7 +2375,7 @@ function frame(now) {
     }
     gndTick();   // ground check strip + readout (Daniel 2026-12-05)
   } catch (err) { console.error(err); status('Preview error: ' + err.message, true); }
-  renderer.render(scene, cam);
+  const B = S.fighter, a = B && B.act; SkinDent.draw(a && B.root, a && B.cur, a ? a.time : 0, () => renderer.render(scene, cam));   // a scene's skin dents
 }
 requestAnimationFrame(frame);
 window.__fx3d = S;   // console / tests

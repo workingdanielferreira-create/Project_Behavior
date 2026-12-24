@@ -177,6 +177,7 @@ input[type=range] { width: 150px; }
 </div>
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/retarget.js"></script>
@@ -727,7 +728,7 @@ async function setTest(on) { if (on && R.fm) setFace(false); R.test = on; syncGi
   if (!src || !src.list.length) { status('Test needs characters/' + rel + ' (' + srcLabel(rel) + '). Connect the characters folder, or run Update V3.', true); return; }
   const sel = $('clipSel'); if (sel.dataset.src !== rel) fillClips(src, rel);
   let c = null; try { c = rtClips(src.list.filter(k => k.name === sel.value), src.scene, gl.scene)[sel.value]; } catch (e) { status('Could not fit ' + sel.value + ' to this body: ' + e.message, true); return; }
-  mixer = new THREE.AnimationMixer(gl.scene); if (c) mixer.clipAction(c).play();
+  mixer = new THREE.AnimationMixer(gl.scene); PLAY.act = c ? mixer.clipAction(c).play() : null; PLAY.root = gl.scene;
   const shown = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : sel.value;
   status('Test: ' + srcLabel(rel) + ' · ' + shown + ' · ' + (info ? info.moved + ' joints moved, ' + info.added + ' bones added, ' + 'skin weights: ' + weightsLabel(rig.weights) + (info.skinned ? '' : ' (the model\'s own)') + ', ' + rfTpl(R.tpl).short.toLowerCase() + ' rig base' : '') + (R.jst.list.length ? ', jiggle on ' + R.jst.list.map(j => j.d.n).join(', ') + ' (' + jpts + ' skin points; K = shake)' : '') + '. T = back to editing.'); }
 $('testBtn').onclick = () => setTest(!R.test);
@@ -769,7 +770,7 @@ function drawCols() { const C = R.test && R.jst && $('jShowCol').checked ? rfJig
   colLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); }
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (mixer && !PLAY.paused) mixer.update(dt * PLAY.speed);
   if (R.jst) rfJiggleTick(R.jst, PLAY.paused ? 0 : dt * PLAY.speed, true, 0, R.kick); R.kick = null;   // jiggle after the clip posed the body
-  drawCols(); ctl.update(); renderer.render(scene, cam); }
+  drawCols(); ctl.update(); const act = mixer && PLAY.act; SkinDent.draw(act && PLAY.root, act && act.getClip().name, act ? act.time : 0, () => renderer.render(scene, cam)); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
 async function useDir(h) { R.dir = h; $('reconnect').hidden = true; SRC.list = []; await scanBases(); await openBase($('baseSel').value); }
 $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); useDir(h); })

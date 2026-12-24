@@ -2500,8 +2500,13 @@ timeline, meeting each other through their meshes.
   Checked on one hook punch: an 87 kg body is driven back 26 cm, 45 kg 40 cm, 150 kg 18 cm; balance .2 falls; softness 2
   lets the fist 13 cm in instead of 8.
 - **Skin** (`IX.Dents`): live dents where another body presses in, with a raised rim and a wobble back, shared between the
-  two skins by softness. Drawn at playback only: they are not in the saved animation. Flesh jiggle, hair and cloth run
-  as everywhere else (`c3dSwingTick`); no rig file is read differently or written.
+  two skins by softness, never deeper than the flesh of that part allows (forearm ~2 cm, belly ~8 at softness 1). They
+  are saved with the scene (`pb_dents` in the .glb, 30 fps, only the points that move, ~160 KB or less for one punch;
+  `v3/js/skindent.js`, global `SkinDent`) and every studio presses them in while it draws the scene's animation
+  (`SkinDent.draw`; the body's own geometry is put back after each picture, so nothing edited or saved ever holds a dent).
+  They belong to the skin they were made on: another body plays the move without them, and so does a clip edited since.
+  Flesh jiggle, hair and cloth run as everywhere else (`c3dSwingTick`); no rig file is read differently or written.
+- **Neck**: at most .8 rad (~46 deg) past the clip against the chest (`neckStop`); the rest of a head blow turns the chest.
 - **Settings per character**: weight, softness (also by part), muscle tension, balance, falls / stays up, stays down /
   gets up, cannot be moved, weapons, weapon stops / cuts through. Scene: impact strength, friction, bounce.
 - **Save** writes `characters/scenes/<Scene>.glb`: a clips-only file on the game skeleton, one animation per character
@@ -2514,7 +2519,15 @@ timeline, meeting each other through their meshes.
   - Rig Studio / Weight Studio (test clip) and Character Studio (pose): play a scene's animation on the body open there.
   - FX Studio 3D: Actions > Scenes puts one on the open fighter as the action `scene_<Scene>__<Character>` to lay FX on.
     The clip stays in the scene file; the game does not play scenes by themselves.
+  - World Studio 3D: section **Scenes** (`v3/js/worldscene.js`) plays the whole cast on the planet (`v3/js/sceneplay.js`,
+    global `ScenePlay`, shared with this studio). "Click to place", Turn and "Save place" write where it stands into the
+    scene (`pb_scene.spot`, nothing else in the file changes); this studio then shows it on that same spot. World seed 0
+    = another planet every time, so set a seed to keep the same surroundings.
   - "Edit in" passes the scene, the selected character and its animation along.
+- **What saves back into a scene**: Rig Forge 3D (the moves) and World Studio 3D (the place). Rig, Weight and Character
+  Studio save the BODY (`.rig.json` / `.char3d.json`), which every open scene picks up by live sync; they only play the
+  move itself. FX Studio 3D saves its effects on the fighter. After a body changed, save the scene here again to renew
+  its impacts and dents.
 - Not checked on Windows yet.
 
 ## Character Studio 3D (Daniel 2026-12-13)
