@@ -585,14 +585,6 @@
    "licence": "CC0"
   },
   {
-   "file": "bases/proxy_parts/head/Female_Baseball_Cap.glb",
-   "name": "Baseball Cap",
-   "slot": "head",
-   "body": "Female",
-   "author": "overscore_media",
-   "licence": "CC0"
-  },
-  {
    "file": "bases/proxy_parts/head/Female_Beret.glb",
    "name": "Beret",
    "slot": "head",
@@ -992,28 +984,6 @@
    "author": "MakeHuman team",
    "licence": "CC0",
    "cloth": 0.25
-  },
-  {
-   "file": "bases/wardrobe/skirt/Tiered_Mini_Skirt.glb",
-   "name": "Tiered Mini Skirt",
-   "slot": "skirt",
-   "body": "Female",
-   "layer": 5,
-   "tris": 5327,
-   "author": "MRT",
-   "licence": "CC0",
-   "cloth": 0.8
-  },
-  {
-   "file": "bases/wardrobe/skirt/Tiered_Skirt.glb",
-   "name": "Tiered Skirt",
-   "slot": "skirt",
-   "body": "Female",
-   "layer": 5,
-   "tris": 5184,
-   "author": "MRT",
-   "licence": "CC0",
-   "cloth": 0.9
   },
   {
    "file": "bases/wardrobe/socks/Ankle_Socks.glb",

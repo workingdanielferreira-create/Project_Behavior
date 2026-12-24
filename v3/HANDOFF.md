@@ -2063,4 +2063,9 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Freya dressed: 42 s -> 14 s to build on the test machine (`c3dFit` is skipped while the body is as modelled).
 - First review found cloth spikes at bent knees (62 cm worst stretch), hair through hats, low shirts on Mannequin Male
   (its shoulder joint sits 13 cm low: `gfCarry` now reads the flesh too), two pieces left on by fast clicks. All fixed;
-  worst stretch now 11 to 14 cm in the run. Gloves / socks: fingers and toes only follow, they are never pushed off the skin.
+  Second review: knees through long robes, a pinched jeans crotch, skin through trousers worn under a skirt.
+  Robes now follow the lifted thigh; the price is more stretch at the front of a long skirt in the run (worst thread 19 to
+  25 cm for a moment, seen as a taut panel, no spikes).
+- Jiggle: `rfJiggleBake` once took a long robe for Lucia's thigh skin and re-shared her weights while it was worn; worn
+  pieces are now never the body (`rfJigWorn`). Checked: 9 pieces x 6 bodies (Lucia and Freya with jiggle) leave the
+  body's points, faces, weights and jiggle bones identical. Gloves / socks: fingers and toes only follow, they are never pushed off the skin.

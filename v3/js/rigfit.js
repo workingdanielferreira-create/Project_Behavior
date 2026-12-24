@@ -1175,7 +1175,7 @@ function rfJigParts(M, L, memo) {
     // pectorals than her low-res body, so the bra was taken as the skin and the chest above the cups never jiggled =
     // a sharp edge); clothes only when no skin mesh carries the joint
     const skin = rfJigIsSkin;
-    let best = null; M.forEach(x => { const j = (x.bones || x.m.skeleton.bones).indexOf(A); if (j < 0) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++;
+    let best = null; M.forEach(x => { const j = (x.bones || x.m.skeleton.bones).indexOf(A); if (j < 0 || rfJigWorn(x)) return; let c = 0; for (let i = 0; i < x.n * 4; i++) if (x.W.si[i] === j && x.W.sw[i] > 0) c++;
       const s = c > 0 && skin(x); if (!best || (s && !best.s) || (s === best.s && c > best.c)) best = {x, j, c, s}; });
     if (!best || !best.c) return; e.best = best; const mk = memo && memo.key(e) + '|' + M.indexOf(best.x), hit = mk && memo.map.get(mk);
     if (hit) { e.wB = hit.wB; e.wC = Float32Array.from(hit.wC); rfJigAlong(e, best.x); return; }
@@ -1209,6 +1209,8 @@ function rfJigAlong(e, x) { if (!e.wC) return; const f = rfJigAlongF(e, x); if (
   for (let i = 0; i < x.n; i++) if (w[i] > 0) w[i] *= f(x.pos, i);
   e.cut = true; }
 /* a mesh of the body's own skin (not clothes, hair, lashes ...): Lucia's body comes as several submeshes (hips, legs ...) */
+// a worn wardrobe piece (garment3d.js) is never the body: a long robe carries more thigh weight than some legs do
+const rfJigWorn = x => !!(x && x.m && x.m.userData.c3d && x.m.userData.c3d.gar);
 const rfJigIsSkin = x => !!x && !!x.m && !RF_NOT_SKIN.test(x.m.name || '') && !(x.m.parent && !x.m.parent.isBone && RF_NOT_SKIN.test(x.m.parent.name || ''));
 /* fade up (Daniel 2026-12-19: "needs some weighting fading up slightly to remove that sharp angle from the upper
    chest"). fade_up (cm, 0..10, 0 = off), upper half of the part only (above its centre): still skin above its top edge
@@ -1334,7 +1336,7 @@ function rfJiggleBake(meshes, list, find) {
   const M = meshes.filter(m => m.isSkinnedMesh && m.skeleton && m.geometry.attributes.skinIndex).map(m => { const W = rfJigPlain(m.geometry), P = m.geometry.attributes.position, n = P.count, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); v.toArray(pos, i * 3); }
     return {m, W, pos, n, M: m.bindMatrix}; });
-  const C = L.some(e => e.col > 0) ? rfJigColBones(M, find) : [];
+  const C = L.some(e => e.col > 0) ? rfJigColBones(M.filter(x => !rfJigWorn(x)), find) : [];
   rfJigParts(M, L);
   L.forEach(e => { const A = e.A, best = e.best; if (!best) return;
     // A's segment (bind space), from the mesh with most of A's skin
@@ -1343,7 +1345,7 @@ function rfJiggleBake(meshes, list, find) {
     const pt = tb ? tb.position.clone().applyMatrix4(RA) : pa.clone(); seg.subVectors(pt, pa); const l2 = seg.lengthSq();
     const dist = p => { const t = l2 > 1e-12 ? Math.max(0, Math.min(1, q.subVectors(p, pa).dot(seg) / l2)) : 0; return p.distanceTo(q.copy(pa).addScaledVector(seg, t)); };
     // fall-off scale: 90th percentile distance of the skin that mostly follows A
-    const ds = []; M.forEach(x => { const j = x.m.skeleton.bones.indexOf(A); if (j < 0) return;
+    const ds = []; M.forEach(x => { if (rfJigWorn(x)) return; const j = x.m.skeleton.bones.indexOf(A); if (j < 0) return;
       for (let i = 0; i < x.n; i++) for (let k = 0; k < 4; k++) if (x.W.si[i * 4 + k] === j && x.W.sw[i * 4 + k] > .5) { ds.push(dist(v.fromArray(x.pos, i * 3))); break; } });
     ds.sort((a, b) => a - b); const dmax = Math.max(1e-4, ds.length ? ds[Math.floor(ds.length * .9)] : .05);
     // painted weights (Weight Studio 3D) are used AS PAINTED (Daniel 2026-12-18: the bake halved them with Amount and

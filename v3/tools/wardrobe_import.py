@@ -72,8 +72,6 @@ T = {
   "rehmanpolanski_viking_pants": [("legs", "Leather Trousers", "M", {})],
   "toigo_long_full_skirt": [("skirt", "Long Full Skirt", "F", {"cloth": 1})],
   "toigo_skirt_with_lace_ruffle": [("skirt", "Lace Ruffle Skirt", "F", {"cloth": 1})],
-  "toigo_tiered_mini_skirt": [("skirt", "Tiered Mini Skirt", "F", {"cloth": .8})],
-  "toigo_tiered_skirt": [("skirt", "Tiered Skirt", "F", {"cloth": .9})],
   # shoes
   "shoes02": [("feet", "Trail Sneakers", "M", {})], "shoes01": [("feet", "Leather Shoes", "M", {})],
   "shoes03": [("feet", "Black Ankle Boots", "M", {})], "shoes04": [("feet", "Black Dress Shoes", "M", {})],
@@ -411,7 +409,7 @@ def skintight(S, chars, items):
 # accessories of the older CC0 set (overscore_media, OpenGameArt) that sit well with the new fitting: listed, not copied
 OLDER = {"neck": "Neck_Warmer Neckerchief Oversized_Scarf",
          "face": "Eyepatch Kitsune_Mask Scouter Cartridge_Respirator Ski_Goggles Sunglasses Half_Rim_Glasses",
-         "head": "Baseball_Cap Beret Cat_Ears Cowboy_Hat Headband Top_Hat Witch_Hat"}
+         "head": "Beret Cat_Ears Cowboy_Hat Headband Top_Hat Witch_Hat"}
 
 
 def main():
