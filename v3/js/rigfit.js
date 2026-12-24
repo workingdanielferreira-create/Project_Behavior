@@ -1852,7 +1852,7 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   const on = b && b.on != null ? b.on : a && a.on; if (!(+on > 0)) return null; const out = {on: 1};
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
-const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, AV_CELL: 2e-9, SKIN_BEND: 30, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, VOL_ALL: 1, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
+const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, AV_CELL: 2e-9, SKIN_BEND: 30, SLIDE_T: 1, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, VOL_ALL: 1, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
   BASE_HIDE: 2, WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .2, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_BODY: .45, MEM_SECT: 8, MEM_SECT_P: 2, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
@@ -1954,15 +1954,16 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
   const fc = [0, 0]; let fn = 0; for (let p = 0; p < np; p++) if (base[p]) { const f = toF(Xr[p * 3], Xr[p * 3 + 1], Xr[p * 3 + 2]); fc[0] += f[0]; fc[1] += f[1]; fn++; } fc[0] /= fn || 1; fc[1] /= fn || 1;
   const medS = p0.x > 0 ? -1 : 1, medU = medS * uL.x, medV = medS * vU.x, ml = Math.hypot(medU, medV) || 1, mu = medU / ml, mv = medV / ml;   // toward the body's middle, in the frame
   let rmax = 0; const rr = new Float64Array(np); for (let p = 0; p < np; p++) if (base[p]) { const f = toF(Xr[p * 3], Xr[p * 3 + 1], Xr[p * 3 + 2]); rr[p] = Math.hypot(f[0] - fc[0], f[1] - fc[1]); rmax = Math.max(rmax, rr[p]); }
-  const hold = new Float64Array(np); for (let p = 0; p < np; p++) if (base[p]) { const f = toF(Xr[p * 3], Xr[p * 3 + 1], Xr[p * 3 + 2]), dx = f[0] - fc[0], dy = f[1] - fc[1], l = Math.hypot(dx, dy) || 1, ex = dx / l, ey = dy / l;
+  const hold = new Float64Array(np), anc = new Float64Array(np); for (let p = 0; p < np; p++) if (base[p]) { const f = toF(Xr[p * 3], Xr[p * 3 + 1], Xr[p * 3 + 2]), dx = f[0] - fc[0], dy = f[1] - fc[1], l = Math.hypot(dx, dy) || 1, ex = dx / l, ey = dy / l;
     const S = [[mu, mv, cfg.med], [-mu, -mv, cfg.lat], [0, -1, cfg.inf], [0, 1, cfg.sup]]; let a = 0, w = 0; S.forEach(s => { const c = Math.max(0, ex * s[0] + ey * s[1]); a += c * c * s[2]; w += c * c; });
-    hold[p] = (w > 0 ? a / w : .5) * rfFleshSm(.35, 1, rr[p] / (rmax || 1)); }
+    hold[p] = (w > 0 ? a / w : .5) * rfFleshSm(.35, 1, rr[p] / (rmax || 1));
+    { const cm = Math.max(0, ex * mu + ey * mv), ci = Math.max(0, -ey); anc[p] = w > 0 ? (cm * cm + ci * ci) / w : .5; } }
   // the hold as a stiffness: a decade per RF_FLESH.HOLD_DEC-th of the setting, so a loose side (outer 0.3) lets the base slide
   // centimetres over the ribs (lying back the breast falls toward the armpit) while a firm one (inner 0.9) barely moves
   const hk = new Float64Array(np); for (let p = 0; p < np; p++) if (hold[p] > 0) hk[p] = Math.pow(10, RF_FLESH.HOLD_DEC * (hold[p] - 1));
   // material: edge stiffness from the tissues' moduli (N/m ~ E x size), the skin as a membrane (E x thickness), stiff past its slack
   const kF = RF_FLESH.KSF * RF_FLESH.E_FILL * h * Math.pow(10, 1.5 * (.5 - cfg.soft)), kS = RF_FLESH.KSC * RF_FLESH.E_SKIN * RF_FLESH.T_SKIN * Math.pow(10, 1.2 * (cfg.skin - .5)), kL = RF_FLESH.LSC * kF * Math.pow(10, 2 * (.5 - cfg.slide)) * .3;
-  const fl = {j, A, cfg, vol, np, nt, ne, Xr, X0: Float64Array.from(Xr), mass, winv, pin, base, surf, hold, Ei, Et, Ti, L0: new Float64Array(ne), V0: new Float64Array(nt),
+  const fl = {j, A, cfg, vol, np, nt, ne, Xr, X0: Float64Array.from(Xr), mass, winv, pin, base, surf, hold, anc, Ei, Et, Ti, L0: new Float64Array(ne), V0: new Float64Array(nt),
     aF: 1 / kF, aS: 1 / kS, aT: 1 / (kS * RF_FLESH.TIGHT), aL: 1 / kL, aV: RF_FLESH.AV_CELL, aH: 1 / (kS * RF_FLESH.TIGHT), p0b: p0.clone(), nb: nO.clone(), hk, ...rfFleshRibs(p0, nO, uL, Xr, np, pin), x: new Float64Array(np * 3), v: new Float64Array(np * 3), xp: new Float64Array(np * 3),
     on: false, K0: new THREE.Matrix4(), K1: new THREE.Matrix4(), meshes: [], ms: 0, n: 0, h, frame: {p0, uL, vU, nO, ox, oy, NX, NY, NZ}};
   fl.bi = new THREE.Matrix4().copy(B[0].m.skeleton.boneInverses[B[0].ai]);   // bind -> the joint's own frame
@@ -2220,7 +2221,10 @@ function rfFleshStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x 
   // the ring holds the base (a soft pull home, by side), the ribs are a wall (nothing goes behind the plane)
   const wp = wall ? wall.p : fl.p0b, wn = wall ? wall.n : fl.nb;
   for (let p = 0; p < np; p++) { if (fl.pin[p]) continue; const i = p * 3;
-    if (fl.base[p] && fl.hold[p] > 0) { const al = fl.aH / fl.hk[p] / s / h2, k = w[p] / (w[p] + al); x[i] += (tg(p, 0) - x[i]) * k; x[i + 1] += (tg(p, 1) - x[i + 1]) * k; x[i + 2] += (tg(p, 2) - x[i + 2]) * k; }
+    if (fl.base[p] && fl.hold[p] > 0) { const al = fl.aH / fl.hk[p] / s / h2, k = w[p] / (w[p] + al); let dx = tg(p, 0) - x[i], dy = tg(p, 1) - x[i + 1], dz = tg(p, 2) - x[i + 2];
+      if (RF_FLESH.SLIDE_T < 1 && fl.anc) { const dn = dx * wn.x + dy * wn.y + dz * wn.z, t = RF_FLESH.SLIDE_T + (1 - RF_FLESH.SLIDE_T) * fl.anc[p];   // slides along the chest wall, held to it
+        dx = dn * wn.x + (dx - dn * wn.x) * t; dy = dn * wn.y + (dy - dn * wn.y) * t; dz = dn * wn.z + (dz - dn * wn.z) * t; }
+      x[i] += dx * k; x[i + 1] += dy * k; x[i + 2] += dz * k; }
     const c = (x[i] - wp.x) * wn.x + (x[i + 1] - wp.y) * wn.y + (x[i + 2] - wp.z) * wn.z; if (c < 0) { x[i] -= c * wn.x; x[i + 1] -= c * wn.y; x[i + 2] -= c * wn.z; } }
   // the limits real tissue has (BREAST_PHYSICS 4.2, 5.2): skin and fat stretch at most STR_MAX x and squeeze to STR_MIN x
   // their length, and the ligaments let no point travel further than REACH from where the chest carries it (soft: eases
