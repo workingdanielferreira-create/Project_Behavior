@@ -470,6 +470,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/GLTFExporter.js"></script>
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
@@ -1119,7 +1120,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
   }
   /* what a pack / scene file says about itself stays in it when it is saved here (names + categories, the scene) */
-  function slimKeep(g) { var u = g.scene.userData || {}, o = {}; ["pb_moves", "pb_scene", "pb_pack"].forEach(function (k) { if (u[k]) o[k] = u[k]; }); return o; }
+  function slimKeep(g) { var u = g.scene.userData || {}, o = {}; ["pb_moves", "pb_scene", "pb_dents", "pb_pack"].forEach(function (k) { if (u[k]) o[k] = u[k]; }); return o; }
   /* the shared body: picked once, its file handle remembered (IndexedDB) so later opens reuse it */
   var BODY = {buf: null, name: "", pending: null};
   function idb(fn) {
@@ -5667,7 +5668,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     else hud.textContent = "";
     gndTick();
     if (S.root && GND.now && GND.now.state !== "ground") hud.innerHTML += ' · feet: <b style="color:' + GroundCheck.STATES[GND.now.state].col + '">' + GroundCheck.STATES[GND.now.state].label + "</b>";
-    renderer.render(scene, camera);
+    SkinDent.draw(S.action && S.root, S.clip, S.action ? S.action.time : 0, function () { renderer.render(scene, camera); });
     drawOverlay();
     var sg = dopeSig(); if (sg !== DOPE.sig) { DOPE.sig = sg; drawDope(); }
     filmTick(); refLayout();

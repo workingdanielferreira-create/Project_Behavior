@@ -2058,4 +2058,6 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   `characters/scenes/` and listed under "Scenes" in every studio. How it works: README "Interaction Studio 3D".
 - Checked headless on rendered frames: punch, hook, sword blow, a sprint into two people, get-up, the same body twice,
   VRoid / UBC / YW / QueChan / Freya / Lucia bodies, save -> edit in Rig Forge 3D -> back in the scene. Not on Windows.
+- Second pass: neck limit, dents saved with the scene (`js/skindent.js`), World Studio plays + places scenes
+  (`js/worldscene.js`, `js/sceneplay.js`). Dents need the same skin; the game plays no scenes.
 - Ideas, not built: grabs / holds (hands that attach), scenes played by the game itself.
