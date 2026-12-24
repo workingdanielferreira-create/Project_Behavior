@@ -2501,6 +2501,9 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
   trousers, robes and sleeves is also drawn 1 to 3 cm slimmer (`GF_UNDER.slim`), so a sharply bent knee or elbow stays inside; all of
   this is in the shader, never in the mesh. The model's own hair / top / shoes are
   hidden while a new piece takes their place and return after (`auto_own`; tick the piece on to keep both).
+- **Waist.** Pieces come from many authors, so `gfWaist` slides every trouser waistband to the natural waist (`GF_WAIST`)
+  and lets a hem that stops right at it down over it (crop tops stay short). Band and hem follow the hips as one, so a
+  long stride never opens a gap between them.
 - **Moving cloth.** Skirts, dresses, robes and loose bits are simulated on their own points (`gfCloth*`: stretch, bend,
   legs pushed out to the side of the leg the cloth lies on at rest, also when a fast knee went through (`gfCapPts` `hug`), tiers kept in order, a limit on how far a thread
   stretches: `gfTaut`). Below the crotch a skirt swings with the thighs only, never with a knee or foot. Below the knee it hangs down

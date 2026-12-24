@@ -2074,6 +2074,13 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   `gfClothStep`). Long Loose, Dungarees, Tiered Skirts and Baseball Cap dropped as too weak.
 - Fourth review: knees through trousers in a sprint (skin slimmer inside fitted trousers), skirts standing out level (they
   now hang from the knee), Shift Dress and Harem Trousers dropped (they fight the fitting).
+- Fifth review: bare strips at the belly / hip crease in the run seen from the front. Cause: low waistbands, short hems, and
+  the band following the thigh. Fixed (`gfWaist`, hip hold, covered islands in `gfUnder`). Checked by counting: paint
+  covered skin red (c3dUnder > .95 in the shader), everything else flat, count red pixels round the hips over tops x
+  trousers x run frames x 3 views; only crop tops show any. Do that count after every change to the fitting.
+- A knee drawn up high (floating idle) came through long robes: the body's skinning laid the cloth on the knee, gravity then
+  dropped it past the knee and the capsule pushed it out underneath. `gfClothStep` now lets cloth whose skinned spot is on a
+  knee swing but not fall below it. (Extra collision passes and triangle collision did nothing: the cloth was already past it.)
 - Every page that loads `char3d.js` must load `garment3d.js` just before it (Interaction / World Studio now do).
 - Gloves / socks: fingers and toes only follow, they are never pushed off the skin.
 
