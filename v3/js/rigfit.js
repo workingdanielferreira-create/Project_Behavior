@@ -1852,7 +1852,7 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   const on = b && b.on != null ? b.on : a && a.on; if (!(+on > 0)) return null; const out = {on: 1};
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
-const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, AV_CELL: 1e-10, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, VOL_ALL: 1, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
+const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, AV_CELL: 2e-9, SKIN_BEND: 30, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, VOL_ALL: 1, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
   BASE_HIDE: 2, WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .2, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_BODY: .45, MEM_SECT: 8, MEM_SECT_P: 2, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
@@ -2186,6 +2186,12 @@ function rfFleshStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x 
     const dx = x[ia] - x[ib], dy = x[ia + 1] - x[ib + 1], dz = x[ia + 2] - x[ib + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-12) continue; const L = L0[q] * s; let C, al;
     if (Et[q] === 1) { const Ls = L * (1 + fl.cfg.slack); if (l > Ls) { C = l - Ls; al = fl.aT; } else { C = l - L; al = fl.aS; } } else if (Et[q] === 2) { C = l - L; al = fl.aL; } else { C = l - L; al = fl.aF; }
     const dl = -C / (ws + al / s / h2), nx = dx / l, ny = dy / l, nz = dz / l; x[ia] += wa * dl * nx; x[ia + 1] += wa * dl * ny; x[ia + 2] += wa * dl * nz; x[ib] -= wb * dl * nx; x[ib + 1] -= wb * dl * ny; x[ib + 2] -= wb * dl * nz; }
+  // the skin bends smoothly: across each surface point a spring between two neighbours on opposite sides (its rest span),
+  // so a flowing fat cannot crumple the skin into creases (cloth without bending wrinkles the same way)
+  if (RF_FLESH.SKIN_BEND > 0) { const B = fl.Bp || rfFleshBendPairs(fl), al = fl.aS / RF_FLESH.SKIN_BEND;
+    for (let q = 0; q < B.n; q++) { const a = B.i[q * 2], b = B.i[q * 2 + 1], wa = w[a], wb = w[b], ws = wa + wb; if (ws <= 0) continue; const ia = a * 3, ib = b * 3;
+      const dx = x[ia] - x[ib], dy = x[ia + 1] - x[ib + 1], dz = x[ia + 2] - x[ib + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-12) continue;
+      const dl = -(l - B.L[q] * s) / (ws + al / s / h2), nx = dx / l, ny = dy / l, nz = dz / l; x[ia] += wa * dl * nx; x[ia + 1] += wa * dl * ny; x[ia + 2] += wa * dl * nz; x[ib] -= wb * dl * nx; x[ib + 1] -= wb * dl * ny; x[ib + 2] -= wb * dl * nz; } }
   // volume (the tissue does not compress)
   for (let q = 0; q < fl.nt; q++) { const i = q * 4, a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3, d = T[i + 3] * 3;
     const x1 = x[b] - x[a], y1 = x[b + 1] - x[a + 1], z1 = x[b + 2] - x[a + 2], x2 = x[c] - x[a], y2 = x[c + 1] - x[a + 1], z2 = x[c + 2] - x[a + 2], x3 = x[d] - x[a], y3 = x[d + 1] - x[a + 1], z3 = x[d + 2] - x[a + 2];
@@ -2199,8 +2205,10 @@ function rfFleshStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x 
   // with every small cell holding its own volume hard (1e-12) the cage locked, the classic volume locking
   // of near-incompressible tetrahedra, so leaning over the fat could not move out of the upper slope into the bulb: the
   // breast hung out only ~0.5 cm and slid up toward the collarbone instead. Now each cell keeps its volume loosely
-  // (RF_FLESH.AV_CELL 1e-10) and the WHOLE breast keeps its volume exactly (fat does not compress, it flows), so leaning over the
-  // upper slope empties into the hanging bulb (outward hang about 1.5-2x). Standing is still the model's own shape
+  // (RF_FLESH.AV_CELL 2e-9) and the WHOLE breast keeps its volume exactly (fat does not compress, it flows), so leaning over the
+  // upper slope empties into the hanging bulb (outward hang about 2x, upper slope slides up half as far). A fat that
+  // flows crumples a skin that only resists stretch, so the skin also resists bending (RF_FLESH.SKIN_BEND, rfFleshBendPairs).
+  // Standing is still the model's own shape
   if (RF_FLESH.VOL_ALL > 0) { const gr = fl.gA || (fl.gA = new Float64Array(np * 3)); gr.fill(0); let V = 0;
     for (let q = 0; q < fl.nt; q++) { const i = q * 4, a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3, d = T[i + 3] * 3;
       const x1 = x[b] - x[a], y1 = x[b + 1] - x[a + 1], z1 = x[b + 2] - x[a + 2], x2 = x[c] - x[a], y2 = x[c + 1] - x[a + 1], z2 = x[c + 2] - x[a + 2], x3 = x[d] - x[a], y3 = x[d + 1] - x[a + 1], z3 = x[d + 2] - x[a + 2];
@@ -2255,6 +2263,14 @@ function rfFleshFelt(fl, M, steps, sc) { const T = RF_FT, F = fl.felt || (fl.fel
     for (const X of P1 ? [x, P1] : [x]) for (let i = 0; i < np * 3; i += 3) { const a = X[i] - F.p.x, b = X[i + 1] - F.p.y, c = X[i + 2] - F.p.z; X[i] = F.p.x + R[0] * a + R[4] * b + R[8] * c; X[i + 1] = F.p.y + R[1] * a + R[5] * b + R[9] * c; X[i + 2] = F.p.z + R[2] * a + R[6] * b + R[10] * c; }
     for (let i = 0; i < np * 3; i += 3) { const va = v[i], vb = v[i + 1], vc = v[i + 2]; v[i] = R[0] * va + R[4] * vb + R[8] * vc; v[i + 1] = R[1] * va + R[5] * vb + R[9] * vc; v[i + 2] = R[2] * va + R[6] * vb + R[10] * vc; } }
   M.compose(F.p, F.q, F.S); }
+function rfFleshBendPairs(fl) { const np = fl.np, X = fl.Xr, nb = Array.from({length: np}, () => []);
+  for (let q = 0; q < fl.ne; q++) if (fl.Et[q] === 1) { const a = fl.Ei[q * 2], b = fl.Ei[q * 2 + 1]; nb[a].push(b); nb[b].push(a); }
+  const I = [], L = [];
+  for (let b = 0; b < np; b++) { const N = nb[b]; for (let u = 0; u < N.length; u++) for (let v = u + 1; v < N.length; v++) { const a = N[u], c = N[v];
+      const ax = X[a * 3] - X[b * 3], ay = X[a * 3 + 1] - X[b * 3 + 1], az = X[a * 3 + 2] - X[b * 3 + 2], cx = X[c * 3] - X[b * 3], cy = X[c * 3 + 1] - X[b * 3 + 1], cz = X[c * 3 + 2] - X[b * 3 + 2];
+      const co = (ax * cx + ay * cy + az * cz) / (Math.hypot(ax, ay, az) * Math.hypot(cx, cy, cz) || 1); if (co > -.85) continue;   // about opposite each other
+      I.push(a, c); L.push(Math.hypot(X[a * 3] - X[c * 3], X[a * 3 + 1] - X[c * 3 + 1], X[a * 3 + 2] - X[c * 3 + 2])); } }
+  return (fl.Bp = {i: Int32Array.from(I), L: Float64Array.from(L), n: L.length}); }
 /* the breast keeps its form as it moves (Daniel 2026-12-24, "goes crazy in normal animations"): the fibrous network
    through the tissue (Cooper's ligaments, the fascia) and the fat's own thickness make the whole breast swing, lag and
    turn as one filled body instead of crumpling into lumps and creases under a hard jolt. Each substep RF_FLESH.FORM of
