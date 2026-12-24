@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Interaction Studio 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Interaction Studio 3D (V3, Daniel 2026-12-24): several characters in one environment, each playing its own
+   animations, meeting each other through js/interact3d.js (mesh collision, weight, softness, balance, skin dents).
+   Save writes characters/scenes/<Scene>.glb: one ordinary animation per character on the game skeleton (category
+   "Scene" in the other studios) + the whole scene, so it opens here again exactly as it was. README "Interaction Studio 3D". */
+:root {
+  --bg: #0d1120; --panel: #151b2e; --line: #29314a; --fg: #e6e9f2; --muted: #98a1b8;
+  --accent: #8aa6ff; --accent-soft: #1e2847; --stage: #0a0e1a; --ok: #5fd39a; --warn: #ff9a6b; --on: #5fd39a;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #eef0f5; --panel: #ffffff; --line: #d5d9e4; --fg: #141a2b; --muted: #5b6479;
+  --accent: #1d3f9a; --accent-soft: #e2e8f8; --stage: #dfe3ec; --ok: #1f7a4d; --warn: #a2461c; --on: #1f7a4d; color-scheme: light;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #eef0f5; --panel: #ffffff; --line: #d5d9e4; --fg: #141a2b; --muted: #5b6479;
+  --accent: #1d3f9a; --accent-soft: #e2e8f8; --stage: #dfe3ec; --ok: #1f7a4d; --warn: #a2461c; --on: #1f7a4d; color-scheme: light } }
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
+.app { box-sizing: border-box; height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 12px 16px; }
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); height: auto; } .stage { height: 56vh; } }
+.bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar h1 { font-family: var(--display); font-size: 20px; margin: 0 8px 0 0; letter-spacing: -.01em; }
+#status { font-family: var(--mono); font-size: 12px; color: var(--ok); margin-left: auto; min-width: 0; overflow-wrap: anywhere; }
+#status.warn { color: var(--warn); }
+button, select, input[type=text], input[type=search] { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 11px; min-height: 32px; box-sizing: border-box; }
+button, select { cursor: pointer; } button:hover, select:hover { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#name { width: 150px; font-family: var(--mono); }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 260px; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 80%; }
+.tip { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 36px); background: rgba(13,17,32,.72); border-radius: 7px; padding: 4px 8px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.hud { position: absolute; left: 12px; top: 12px; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: #c4cbe0; text-shadow: 0 1px 2px #000; pointer-events: none; max-width: 46%; }
+.hud b { color: #fff; font-weight: 500; }
+#empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #c4cbe0; pointer-events: none; padding: 24px; }
+.side { grid-row: 2 / 4; grid-column: 2; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; min-width: 0; padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 980px) { .side { grid-row: auto; grid-column: 1; } }
+.side h3 { font-family: var(--display); font-size: 14px; margin: 8px 0 0; } .side h3:first-child { margin-top: 0; }
+.side details > summary { cursor: pointer; font-family: var(--display); font-size: 14px; font-weight: 500; padding: 4px 0; }
+.side details[open] { display: flex; flex-direction: column; gap: 8px; }
+.help { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .row > select { flex: 1; min-width: 0; } .row > label { font-size: 13px; color: var(--muted); }
+.f { display: grid; grid-template-columns: 1fr minmax(80px, 130px) 62px 26px; align-items: center; gap: 6px; } .f label { font-size: 13px; }
+.f input[type=range] { width: 100%; accent-color: var(--accent); }
+.f input[type=number], .num { width: 62px; font-family: var(--mono); font-size: 12px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 5px; box-sizing: border-box; }
+.f .reset { min-height: 24px; padding: 0; font-size: 12px; color: var(--muted); width: 26px; } .f.changed label { color: var(--accent); }
+.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; } .chk input { accent-color: var(--accent); margin-top: 2px; }
+.who { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer; } .who[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.who i { width: 11px; height: 11px; border-radius: 50%; flex: none; } .who b { font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .who small { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.who button { min-height: 24px; padding: 0 7px; }
+#clips { height: 170px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 12.5px; flex: none; }
+#clips .g { position: sticky; top: 0; background: var(--panel); color: var(--muted); padding: 3px 8px; font-size: 11.5px; border-bottom: 1px solid var(--line); }
+#clips button { display: flex; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; min-height: 26px; padding: 2px 8px; font-size: 12.5px; justify-content: space-between; gap: 8px; } #clips button:hover { background: var(--accent-soft); }
+#clips button small { color: var(--muted); font-family: var(--mono); flex: none; }
+#hits button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 6px 4px; font-size: 12.5px; line-height: 1.4; } #hits button:hover { background: var(--accent-soft); } #hits small { color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
+.time { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.time .ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; } #clock { font-family: var(--mono); font-size: 13px; min-width: 104px; }
+#lanes { position: relative; user-select: none; touch-action: none; max-height: 200px; overflow: auto; }
+.lane, .ruler { position: relative; height: 30px; margin-left: 110px; background: var(--bg); border-top: 1px solid var(--line); } .ruler { height: 20px; background: none; border: 0; cursor: ew-resize; }
+.lane > span { position: absolute; left: -110px; width: 104px; top: 6px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .lane.sel > span { color: var(--accent); font-weight: 600; }
+.blk { position: absolute; top: 3px; height: 24px; border-radius: 5px; box-sizing: border-box; border: 1px solid rgba(0,0,0,.4); color: #0b1020; font-size: 11.5px; padding: 3px 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; } .blk.on { outline: 2px solid var(--fg); }
+.ruler i { position: absolute; top: 0; font: 10.5px var(--mono); color: var(--muted); border-left: 1px solid var(--line); padding-left: 3px; height: 20px; pointer-events: none; } .ruler s { position: absolute; bottom: 0; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: #ff6b5a; cursor: pointer; } .ruler s.fall { background: #ffd35a; }
+#head { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; mix-blend-mode: difference; } #solved { position: absolute; left: 110px; bottom: 0; height: 2px; background: var(--ok); pointer-events: none; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <h1>Interaction Studio 3D</h1>
+    <button id="dirBtn" type="button" title="Pick the game's characters folder once (remembered)">Characters folder…</button>
+    <button id="reconnect" type="button" hidden>Reconnect</button>
+    <select id="openSel" aria-label="Open a scene" title="Saved scenes (characters/scenes/)"><option value="">Open scene…</option></select>
+    <button id="newBtn" type="button">New</button>
+    <input id="name" type="text" aria-label="Scene name" spellcheck="false" title="The scene's name = its file in characters/scenes/">
+    <button id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redoBtn" type="button" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="saveBtn" type="button" class="primary" title="Save (Ctrl+S): characters/scenes/&lt;name&gt;.glb, one animation per character, listed under Scenes in the other studios">Save scene</button>
+    <span id="status">Pick the characters folder to start.</span>
+  </div>
+  <div class="stage">
+    <canvas id="view" aria-label="Scene"></canvas>
+    <div class="hud" id="hud"></div>
+    <div id="empty">Add a character on the right, then a second one.</div>
+    <div class="vbar">
+      <select id="envSel" aria-label="Environment" title="Where the scene stands. The planet is the one from World Studio 3D, with a flat stone ring to fight on"><option value="studio">Studio floor</option><option value="planet">Planet</option></select>
+      <button type="button" id="vFront">Front</button><button type="button" id="vSide">Side</button><button type="button" id="vTop">Top</button>
+      <button type="button" id="vHit" title="Close on the impact nearest to the playhead (F)">Impact</button>
+      <button type="button" id="followBtn" aria-pressed="false" title="Keep the characters in the middle of the view while they move">Follow</button>
+      <button type="button" id="colBtn" aria-pressed="false" title="Show the skin points each body collides with (C)">Colliders</button>
+      <button type="button" id="inkBtn" aria-pressed="true" title="Line art on / off (O). View only">Outline</button>
+    </div>
+    <div class="tip">Drag a character = move it · drag its ring = turn it · drag the ground = orbit · right drag = pan · wheel = zoom · <kbd>Space</kbd> play · <kbd>,</kbd> <kbd>.</kbd> one frame · <kbd>I</kbd> next impact</div>
+  </div>
+  <div class="side" id="side"></div>
+  <div class="time">
+    <div class="ctl">
+      <button type="button" id="playBtn" class="primary">Play</button>
+      <button type="button" id="startBtn" title="To the start (Home)">⏮</button>
+      <button type="button" id="hitPrev" title="Impact before">◀ Impact</button><button type="button" id="hitNext" title="Next impact (I)">Impact ▶</button>
+      <span id="clock">0.00 / 0.00 s</span>
+      <select id="speedSel" aria-label="Playback speed"><option value="1">1x</option><option value=".5">0.5x</option><option value=".25">0.25x</option><option value=".1">0.1x</option></select>
+      <button type="button" id="loopBtn" aria-pressed="true">Loop</button>
+      <label class="row" style="margin-left:auto"><span class="help">Scene length</span> <input class="num" id="durIn" type="number" min=".5" max="60" step=".1"> <span class="help">s</span></label>
+    </div>
+    <div id="lanes"></div>
+  </div>
+</div>
+<script src="../lib/three.min.js"></script>
+<script src="../lib/GLTFLoader.js"></script>
+<script src="../lib/GLTFExporter.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script src="../js/retarget.js"></script>
+<script src="../js/keytween.js"></script>
+<script src="../js/fxsafe.js"></script>
+<script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->
+<script src="../js/editin.js"></script>
+<script src="../js/weapons3d.js"></script>
+<script src="../js/rigfit.js"></script>
+<script src="../js/char3d.js"></script>
+<script src="../js/interact3d.js"></script>   <!-- the collision physics + skin dents -->
+<script src="../js/landscape.js"></script>
+<script src="../js/regions.js"></script>
+<script src="../js/world3d.js"></script>
+<script src="../js/envkits.js"></script>
+<script src="../js/interactstudio.js"></script>
+</body>
+</html>
