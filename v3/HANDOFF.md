@@ -2102,3 +2102,5 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Second pass: neck limit, dents saved with the scene (`js/skindent.js`), World Studio plays + places scenes
   (`js/worldscene.js`, `js/sceneplay.js`). Dents need the same skin; the game plays no scenes.
 - Ideas, not built: grabs / holds (hands that attach), scenes played by the game itself.
+- Anchors (2026-12-24): a joint locked to a spot, the body works around it (README). Only a quick physics run with a
+  punch was done, Daniel asked to skip the testing; not checked on Windows.

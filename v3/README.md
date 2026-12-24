@@ -2549,6 +2549,12 @@ timeline, meeting each other through their meshes.
   solves the scene again from frame 0, so scrubbing always shows the same result; until that has reached the moment on
   screen the picture and the time hold still (`hold` / `keepPose`), so a change never plays the scene by itself. Impacts
   are dots on the ruler + a list.
+- **Anchors** (Daniel 2026-12-24, `actor.pins`, `opt.pins` in `IX.Sim`): lock any joint to a spot in the scene ("Lock it
+  here", or "Pick in the view" and click a joint). It stays there whatever hits the body and the rest works around it;
+  drag the yellow marker or type the place, keep its direction or not, from when to when, any number per character. In the
+  solver the locked part can only turn about its spot (`S.pv`), so the joints pull the rest along; a clip that walks away
+  is held within reach (`tether`); a body held by the trunk cannot fall, one held by a limb hangs from it. No anchors =
+  nothing changes.
 - **Own moves**: a body whose .glb carries animations (Freya, Lucia: 36 each; found by reading the file, so a base saved
   with clips later shows up too) lists them under "Its own moves", which opens when that character is added, also for a
   Character Studio character on that base. Other characters can use them under "Base bodies".
