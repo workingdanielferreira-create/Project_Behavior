@@ -14,3 +14,4 @@ Credits removed (Daniel 2026-12-16): the source, author and licence of every ass
 | supplied_parts/ | unknown | unknown | unknown |
 | vroid_bases/ | unknown | unknown | unknown |
 | vroid_hair/ | unknown | unknown | unknown |
+| wardrobe/ | MakeHuman community assets, via github.com/ffunch/vrm-avatar-maker | per item in `wardrobe/wardrobe.json` | CC0 (as stated by the source) |

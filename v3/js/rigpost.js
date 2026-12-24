@@ -150,8 +150,8 @@ const RIG_TWIST_U=[1/3,2/3,1];
 /* once per loaded body scene (before any copy is made): add the twist bones and share the forearm's skin weight out
    to them. Bind data only; returns how many vertices were re-weighted */
 function rigTwistPrep(scene){if(!scene||scene.userData.rigTwist)return 0;scene.userData.rigTwist=true;let moved=0;
-  const done=new WeakSet();
-  scene.traverse(o=>{if(!o.isSkinnedMesh||!o.skeleton||done.has(o.geometry))return;const S=o.skeleton,g=o.geometry;
+  const done=new Map();   // geometry -> its new skeleton: a mesh's outline shares the geometry, so it needs the same bones (else its forearm points shoot off to the ground)
+  scene.traverse(o=>{if(!o.isSkinnedMesh||!o.skeleton)return;if(done.has(o.geometry)){o.bind(done.get(o.geometry),o.bindMatrix);return;}const S=o.skeleton,g=o.geometry;
     if(!g.attributes.skinIndex||!g.attributes.skinWeight||!g.attributes.position)return;
     if(S.bones.some(b=>b&&/ForeArmTwist\d$/.test(b.name)))return;
     const bones=S.bones.slice(),inv=S.boneInverses.map(m=>m.clone());const arms=[];
@@ -177,8 +177,8 @@ function rigTwistPrep(scene){if(!scene||scene.userData.rigTwist)return 0;scene.u
       const free=[0,1,2,3].find(j=>j!==slot&&Wt[i*4+j]<=0);
       if(free===undefined){I[i*4+slot]=f<.5?lo:hi;moved++;continue;}   // no free influence: the nearer bone takes it all
       I[i*4+slot]=lo;Wt[i*4+slot]=w*(1-f);I[i*4+free]=hi;Wt[i*4+free]=w*f;moved++;}}
-    si.needsUpdate=sw.needsUpdate=true;done.add(g);
-    o.bind(new THREE.Skeleton(bones,inv),o.bindMatrix);});
+    si.needsUpdate=sw.needsUpdate=true;
+    o.bind(new THREE.Skeleton(bones,inv),o.bindMatrix);done.set(g,o.skeleton);});
   return moved;}
 /* each frame: the hand's roll about the forearm (its swing-twist twist part), shared out to the twist bones */
 function rigTwist(G){const R=G.rig;R.twist.forEach(a=>{const q=_rq.copy(a.h.quaternion).multiply(_rq2.copy(a.qb).invert()),ax=_rv.copy(a.h.position);if(ax.lengthSq()<1e-12)return;ax.normalize();   // the hand's turn away from its bind pose

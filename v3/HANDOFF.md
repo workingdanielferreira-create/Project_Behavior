@@ -2052,6 +2052,47 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
   walk (the game's own mocap walk too): a skinning / toe-bone issue of that body.
 
+## Fitted wardrobe (2026-12-24)
+- Doodo: clothes / hair must never destroy the mesh they go on, must fit any character, need real placement settings, and
+  the old assets were to be replaced. Done: `v3/js/garment3d.js` + `v3/js/wardrobeui.js` + `characters/bases/wardrobe`
+  (README "Fitted wardrobe"). Old parts are hidden behind a tick box, not deleted.
+- Checked: body index / points / weights identical with clothes on and off (Lucia, VRoid); 0 triangles removed on every
+  base; run and attack in studio and game.
+- Fixed on the way: `rigpost.js rigTwistPrep` left a studio character's outline on the old skeleton, so dark spikes ran
+  from its forearms to the ground in the game.
+- Freya dressed: 42 s -> 14 s to build on the test machine (`c3dFit` is skipped while the body is as modelled).
+- First review found cloth spikes at bent knees (62 cm worst stretch), hair through hats, low shirts on Mannequin Male
+  (its shoulder joint sits 13 cm low: `gfCarry` now reads the flesh too), two pieces left on by fast clicks. All fixed;
+  Second review: knees through long robes, a pinched jeans crotch, skin through trousers worn under a skirt.
+  Robes now follow the lifted thigh; the price is more stretch at the front of a long skirt in the run (worst thread 19 to
+  25 cm for a moment, seen as a taut panel, no spikes).
+- Jiggle: `rfJiggleBake` once took a long robe for Lucia's thigh skin and re-shared her weights while it was worn; worn
+  pieces are now never the body (`rfJigWorn`). Checked: 9 pieces x 6 bodies (Lucia and Freya with jiggle) leave the
+  body's points, faces, weights and jiggle bones identical.
+- Third review: skin through tall boots under a robe, a jagged light patch on trousers in idle (normals averaged over the
+  fold in `gfWrite`), robe sleeves sliding out of the armhole (`gfSew`), skirts thrown up by the knee (limit in
+  `gfClothStep`). Long Loose, Dungarees, Tiered Skirts and Baseball Cap dropped as too weak.
+- Fourth review: knees through trousers in a sprint (skin slimmer inside fitted trousers), skirts standing out level (they
+  now hang from the knee), Shift Dress and Harem Trousers dropped (they fight the fitting).
+- Fifth review: bare strips at the belly / hip crease in the run seen from the front. Cause: low waistbands, short hems, and
+  the band following the thigh. Fixed (`gfWaist`, hip hold, covered islands in `gfUnder`). Checked by counting: paint
+  covered skin red (c3dUnder > .95 in the shader), everything else flat, count red pixels round the hips over tops x
+  trousers x run frames x 3 views; only crop tops show any. Do that count after every change to the fitting.
+- Sixth review: toes through shoes, socks through trousers, long hair swallowed by tops, glasses too high on anime faces. Causes: the
+  "slimming" (3.5 cm) turned thin toes inside out, so it fades out above the ankle; the sock files carry a wrong layer (always
+  `GF_LAYER.socks` now); hair was never pushed off the clothes; face pieces followed the skull, not the eyes. `gfOver` took hems
+  of the same sheet for a second layer (torn sleeve edges): pairs within 6 rings no longer count. A heel below a tilted shoe's
+  sole counts as inside the shoe. A kimono's front slit does open over the leg in a run: that is the garment, not a leak.
+- Seventh review: legs thin as sticks beside the hem (the slimming under free cloth), the Kimono tearing the shoe under it (the robe's
+  far side won over a shoe drawn 8 cm deeper), Tiered_Dress opening at the waist (skirt top was free cloth on other bones).
+  Known, left: in one or two frames of the crouching run a short hem slips behind a sharply raised knee (Keyhole_Dress on
+  vroid_female t0.6), and an extreme lounging idle folds Monk_Robe hard.
+- A knee drawn up high (floating idle) came through long robes: the body's skinning laid the cloth on the knee, gravity then
+  dropped it past the knee and the capsule pushed it out underneath. `gfClothStep` now lets cloth whose skinned spot is on a
+  knee swing but not fall below it. (Extra collision passes and triangle collision did nothing: the cloth was already past it.)
+- Every page that loads `char3d.js` must load `garment3d.js` just before it (Interaction / World Studio now do).
+- Gloves / socks: fingers and toes only follow, they are never pushed off the skin.
+
 ## Interaction Studio 3D (Daniel 2026-12-24)
 
 - Built: `v3/tools/interactionstudio3d.html` + `v3/js/interactstudio.js` + physics `v3/js/interact3d.js`; scenes saved in

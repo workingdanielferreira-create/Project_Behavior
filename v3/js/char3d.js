@@ -34,7 +34,8 @@ const C3D_SRC = {
   supplied: {name: 'unknown', lic: 'unknown', url: ''},
   anime: {name: 'unknown', lic: 'unknown', url: ''},
   girush: {name: 'unknown', lic: 'unknown', url: ''},
-  weapons: {name: 'unknown', lic: 'unknown', url: ''}};
+  weapons: {name: 'unknown', lic: 'unknown', url: ''},
+  wardrobe: {name: 'MakeHuman community', lic: 'CC0', url: 'https://static.makehumancommunity.org/assets/assetpacks.html'}};
 const C3D_BASES = [
   {id: 'ubc_male', name: 'Base male', file: 'bases/quaternius_ubc/Superhero_Male.glb', src: 'ubc', sex: 'male',
    skins: [{id: 'light', name: 'Light', file: 'bases/quaternius_ubc/skins/T_Superhero_Male_Light.jpg'},
@@ -75,6 +76,8 @@ const C3D_PART_FILES = ['quaternius_ubc/Hair_Long.glb', 'quaternius_ubc/Hair_Bun
    'Female_Peasant_Legs', 'Male_Ranger_Feet_KneePads', 'Female_Ranger_Feet_Kneepads', 'Male_Ranger_Feet_Boots',
    'Female_Ranger_Feet_Boots', 'Male_Peasant_Feet', 'Female_Peasant_Feet'].map(n => 'quaternius_outfits/parts/' + n + '.glb')).map(f => 'bases/' + f);
 function c3dPartInfo(file) {
+  const wd = String(file).match(/bases\/wardrobe\/(\w+)\/([^/]+)\.glb$/i);   // the fitted wardrobe: wardrobe/<slot>/<Item>.glb
+  if (wd) return {file, id: wd[2], slot: wd[1], name: wd[2].replace(/_/g, ' '), sex: '', src: 'wardrobe'};
   const base = String(file).split('/').pop().replace(/\.glb$/i, ''), vr = /vroid_hair\//.test(file),
     sp = /supplied_parts\//.test(file),
     px = vr ? [0, 'hair'] : String(file).match(/(?:proxy|supplied)_parts\/(\w+)\//);   // proxy_parts|supplied_parts/<slot>/<Sex>_<Item>.glb, vroid_hair/<Sex>_<Style>.glb
@@ -164,10 +167,11 @@ function c3dPalMerge(o) { const p = {}; C3D_PAL_ROLES.forEach(([k]) => { p[k] = 
 function c3dDefault() {
   const body = {}; c3dBodyKeys().forEach(k => { body[k] = 1; });
   return {format: C3D_FORMAT, version: C3D_VERSION, name: 'new_character', base: 'ubc_male', skin: 'light', skin_tint: '#ffffff',
-    height: 1.8, body, bones: {}, face: c3dFaceDefault(), hide_skin: true, fit_on: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
+    height: 1.8, body, bones: {}, face: c3dFaceDefault(), hide_skin: true, fit_on: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/wardrobe/hair/Short_Side_Part.glb'), torso: c3dPartDef('bases/wardrobe/torso/Fitted_T-Shirt.glb'), legs: c3dPartDef('bases/wardrobe/legs/Straight_Jeans.glb'), feet: c3dPartDef('bases/wardrobe/feet/White_Trainers.glb')},
     weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, acc: [], swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), palette: Object.assign({}, C3D_PAL_DEF), notes: ''};}
 /* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
-function c3dPartDef(file) { return {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[c3dPartInfo(file).slot] || 0, stiff: .5}; }
+function c3dPartDef(file) { const i = c3dPartInfo(file), d = {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[i.slot] || 0, stiff: .5};
+  if (i.src === 'wardrobe') delete d.swing; return d; }   // a wardrobe piece knows how much it moves itself (garment3d.js gfSwing) until the user sets it
 /* design.jiggle = {joint: {swing, stiff, weight, col, thr, damp, k_up, k_side, rot, lim, stretch}}: this character's own amount / stiffness / gravity weight /
    damping / up-down + side stiffness x / swing about the joint + its angle limit + squash and stretch (rigfit.js RF_JIG_RANGE) /
    collision / collision threshold (cm) / skin weight coverage (cov_up / down / left / right / front / back, cm -20..20) /
@@ -186,7 +190,7 @@ function c3dMerge(j) {
   const D = c3dDefault(), o = j && typeof j === 'object' ? j : {};
   const out = {format: C3D_FORMAT, version: C3D_VERSION, name: String(o.name || D.name).replace(/[^\w\- ]/g, '').trim().replace(/\s+/g, '_') || D.name,
     base: typeof o.base === 'string' && o.base ? o.base : D.base, skin: typeof o.skin === 'string' ? o.skin : D.skin,
-    skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, bones: c3dJointMerge(o.bones), face: {}, hide_skin: o.hide_skin !== false, fit_on: o.fit_on !== false, base_meshes: {}, parts: {},
+    skin_tint: c3dCol(o.skin_tint, D.skin_tint), height: c3dNum(o.height, D.height, .5, 4), body: {}, bones: c3dJointMerge(o.bones), face: {}, hide_skin: o.hide_skin !== false, auto_own: o.auto_own !== false, fit_on: o.fit_on !== false, base_meshes: {}, parts: {},
     weapons: {R: false, L: false}, grip: {}, acc: c3dAccMerge(o.acc), swing_on: o.swing_on !== false, jiggle: c3dJigMerge(o.jiggle), shade: c3dShadeMerge(o.shade), palette: c3dPalMerge(o.palette), notes: typeof o.notes === 'string' ? o.notes : ''};
   /* the files the base + skin come from, written into the file too, so a reader (build_kits.py packs them for the
      game) needs no copy of the catalogue */
@@ -198,6 +202,7 @@ function c3dMerge(j) {
   const fc = o.face || {}; C3D_FACE.forEach(s => { out.face[s.k] = c3dNum(fc[s.k], 0, -2, 2); });
   const bm = o.base_meshes || {};
   for (const n in bm) { const m = bm[n] || {}; out.base_meshes[n] = {on: m.on !== false, tint: c3dCol(m.tint, '#ffffff')};
+    if (m.keep) out.base_meshes[n].keep = true;
     if (m.swing != null) out.base_meshes[n].swing = c3dNum(m.swing, 0, 0, 1); if (m.stiff != null) out.base_meshes[n].stiff = c3dNum(m.stiff, .5, 0, 1);
     if (m.pos || m.rot || m.scale != null) { const P = {pos: c3dVec(m.pos, 0, -1, 1), rot: c3dVec(m.rot, 0, -180, 180), scale: c3dNum(m.scale, 1, .2, 3)};   // the model's own piece moved / turned / sized (Parts tab)
       if (P.scale !== 1 || P.pos.some(v => v) || P.rot.some(v => v)) Object.assign(out.base_meshes[n], P); } }
@@ -206,9 +211,12 @@ function c3dMerge(j) {
     out.parts[slot] = {file: p.file, tint: c3dCol(p.tint, '#ffffff'), fit: c3dNum(p.fit, 0, 0, 1),
       pos: c3dVec(p.pos, 0, -1, 1), rot: c3dVec(p.rot, 0, -180, 180), scale: c3dNum(p.scale, 1, .2, 3),
       swing: c3dNum(p.swing, C3D_SW_SLOTS[slot] || 0, 0, 1), stiff: c3dNum(p.stiff, .5, 0, 1)};
-    if (c3dPalRole(p.pal)) out.parts[slot].pal = p.pal; if (p.dye) out.parts[slot].dye = true; });
-  { const fb = new Set(); if (!/^ubc_/.test(out.base)) for (const k in out.parts) if (C3D_XFER_SRC.indexOf(c3dPartInfo(out.parts[k].file).src) >= 0) fb.add(c3dXferBody({base: B || {sex: ''}}, out.parts[k].file));
-    out.part_bodies = [...fb].sort(); }   // the UBC bodies the parts are carried from (read by the game, packed by build_kits.py)
+    if (p.swing == null && c3dPartInfo(p.file).src === 'wardrobe') delete out.parts[slot].swing;
+    if (c3dPalRole(p.pal)) out.parts[slot].pal = p.pal; if (p.dye) out.parts[slot].dye = true;
+    for (const k in GF_RANGE) if (p[k] != null) { const v = c3dNum(p[k], GF_DEF[k], GF_RANGE[k][0], GF_RANGE[k][1]); if (v !== GF_DEF[k]) out.parts[slot][k] = v; }   // fit + cloth settings (garment3d.js), only when set
+    if (Array.isArray(p.stretch)) { const v = c3dVec(p.stretch, 1, .3, 3); if (v.some(x => x !== 1)) out.parts[slot].stretch = v; } });
+  { const fb = new Set(); for (const k in out.parts) { const f = out.parts[k].file, src = c3dPartInfo(f).src; if (src === 'wardrobe') fb.add(GF_BODY.Female).add(GF_BODY.Male); else if (C3D_XFER_SRC.indexOf(src) >= 0) fb.add(c3dXferBody({base: B || {sex: ''}}, f)); }
+    out.part_bodies = [...fb].sort(); }   // the bodies the parts were cut on (read by the game, packed by build_kits.py)
   ['R', 'L'].forEach(s => { const w = o.weapons && o.weapons[s]; out.weapons[s] = w && typeof w === 'object' ? JSON.parse(JSON.stringify(w)) : false;
     const g = o.grip && o.grip[s] || {}; out.grip[s] = {pos: c3dVec(g.pos, 0, -.3, .3), rot: c3dVec(g.rot, 0, -180, 180)}; });
   return out;}
@@ -252,7 +260,7 @@ function c3dClone(src) { const out = src.clone(true), bones = {}; out.traverse(o
   return out;}
 
 /* toon + ink look (the game's), keeping the model's own texture and vertex colours */
-function c3dMaterials(mesh, grad) {
+function c3dMaterials(mesh, grad, gar) {
   const src = mesh.material || {};
   /* colours as stored (the game renders without sRGB output, like Rig Forge 3D's weapons in it): the studio and the
      game then show the same colours */
@@ -261,10 +269,11 @@ function c3dMaterials(mesh, grad) {
   const mat = new THREE.MeshToonMaterial({map: src.map || null, color: 0xffffff, gradientMap: grad || null, skinning: true, morphTargets: morph,
     vertexColors: !!src.vertexColors, transparent: !!src.transparent, alphaTest: src.alphaTest || 0, side: src.side != null ? src.side : THREE.FrontSide});
   mat.userData.baseColor = (src.color || new THREE.Color(1, 1, 1)).clone();   // the model's own colour (tint multiplies it)
-  mat.name = src.name || '';
-  const ink = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide, skinning: true, morphTargets: morph});
+  mat.name = src.name || ''; c3dShadeHook(mat);
+  /* cut-out cloth and hair (strands, lace): the outline is cut out the same way */
+  const ink = new THREE.MeshToonMaterial({color: 0x05070d, side: THREE.BackSide, skinning: true, morphTargets: morph, map: src.alphaTest ? src.map || null : null, alphaTest: src.alphaTest || 0});
   const iw = {value: .006}; Object.defineProperty(ink.userData, 'iw', {value: iw, enumerable: false});   // outline width (shading ink_w)
-  ink.onBeforeCompile = sh => { sh.uniforms.c3dInkW = iw; sh.vertexShader = 'uniform float c3dInkW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'transformed += normalize(objectNormal) * c3dInkW;\n#include <project_vertex>'); };
+  ink.onBeforeCompile = sh => { sh.uniforms.c3dInkW = iw; sh.uniforms.c3dInkD = {value: gar ? GF_UNDER.ink : 0}; sh.vertexShader = 'uniform float c3dInkW;\nuniform float c3dInkD;\n' + gfShader(sh.vertexShader, true).replace('#include <project_vertex>', 'transformed += normalize(objectNormal) * c3dInkW * max( 0.0, 1.0 - c3dUnder );\n#include <project_vertex>'); };
   return {mat, ink};}
 
 /* a part (or the base's own mesh) = one SkinnedMesh with its untouched rest data kept for re-baking */
@@ -290,14 +299,15 @@ function c3dWrap(mesh, bones, grad, info) {
      (rigfit.js rfFix), so it stays where it was modelled */
   if (info && info.kind === 'part' && info.fix) sk.bones.forEach((b, j) => { const F = info.fix[rtCanon(b.name)]; if (F) inv0[j].premultiply(F); });
   const out = new THREE.SkinnedMesh(g, null); out.name = mesh.name;
-  const M = c3dMaterials(mesh, grad); out.material = M.mat; out.frustumCulled = false;
+  const M = c3dMaterials(mesh, grad, !!(info && info.gar)); out.material = M.mat; out.frustumCulled = false;
   out.bind(new THREE.Skeleton(map, inv0.map(m => m.clone())), mesh.bindMatrix.clone());
   if (mesh.morphTargetInfluences) { out.morphTargetDictionary = mesh.morphTargetDictionary; out.morphTargetInfluences = mesh.morphTargetInfluences.slice(); }
   const ink = new THREE.SkinnedMesh(g, M.ink); ink.name = mesh.name + '_ink'; ink.frustumCulled = false; ink.bind(out.skeleton, out.bindMatrix);
   if (out.morphTargetInfluences) { ink.morphTargetDictionary = out.morphTargetDictionary; ink.morphTargetInfluences = out.morphTargetInfluences; }
-  out.userData.c3d = Object.assign({src, inv0, ink, n0: map.length}, info || {});
+  out.userData.c3d = Object.assign({src, inv0, ink, n0: map.length}, info || {}); if (info && info.gar) delete out.userData.c3d.gar;
   if (mesh.userData && mesh.userData.rfBaseMesh) out.userData.rfBaseMesh = true;   // the breast base set (rigfit.js rfBaseScene)
-  const U = out.userData.c3d; U.hw = c3dHeadWeights(out); if (U.hw) c3dAddExprMorphs(out, U);   // on the head: face edits + expressions
+  if (info && info.gar) Object.defineProperty(out.userData.c3d, 'gar', {value: info.gar, enumerable: false});   // a fitted garment (garment3d.js), kept out of JSON copies
+  const U = out.userData.c3d; U.hw = info && info.gar ? null : c3dHeadWeights(out); if (U.hw) c3dAddExprMorphs(out, U);   // on the head: face edits + expressions
   return out;}
 
 /* Build a character. Returns {root (Group: add to the scene), model (the base body scene: bones + meshes; give it to
@@ -364,6 +374,7 @@ async function c3dSetSkin(ch, id) { const s = (ch.base.skins || []).find(x => x.
   ch.meshes.forEach(m => { if (m && m.mesh && m.mesh.userData && m.mesh.userData.rfBaseMesh) { const bm = m.mesh.material; if (bm && bm !== mat) { bm.map = tex; bm.needsUpdate = true; } } }); }   // the breast base set (rigfit.js rfBaseScene) wears the body's skin
 /* put a part on (cfg = {file, tint, fit, pos, rot, scale}) or take it off (cfg null) */
 async function c3dSetPart(ch, slot, cfg) {
+  const T = ch.partTurn || (ch.partTurn = {}), turn = T[slot] = (T[slot] || 0) + 1;   // two picks in a row: only the last one goes on
   const old = ch.meshes.filter(m => m.kind === 'part' && m.slot === slot);
   old.forEach(m => { const o = m.mesh; c3dSwingDrop(o); o.parent && o.parent.remove(o); const ink = o.userData.c3d.ink; ink.parent && ink.parent.remove(ink); });
   ch.meshes = ch.meshes.filter(m => old.indexOf(m) < 0);
@@ -371,86 +382,21 @@ async function c3dSetPart(ch, slot, cfg) {
   const gl = await c3dGltf(ch.load, cfg.file), found = [];
   gl.scene.updateMatrixWorld(true); gl.scene.traverse(o => { if (o.isSkinnedMesh) found.push(o); });
   const host = c3dSkinMesh(ch); const parent = host ? host.mesh.parent : ch.model;
-  const X = c3dNeedsXfer(ch, cfg.file) ? await c3dXferSrc(ch, cfg.file) : null;
-  let n = 0; found.forEach(o0 => { const xf = X && host ? c3dXferMesh(ch, X, o0, host.mesh) : null, o = xf ? xf.mesh : o0;
-    const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, cover: xf ? null : c3dCoverOf(o0), fix: xf ? null : ch.rigFix, xfer: xf ? xf.U : null});
+  /* every wardrobe piece is fitted onto this body from the body it was cut on (garment3d.js); a part of any other kind
+     needs this base's own bones */
+  const gi = host ? gfInfo(ch, cfg.file, gl.scene) : null, R = gi ? await gfRef(ch.load, gi.ref) : null;
+  if (T[slot] !== turn) return false;
+  let n = 0; found.forEach(o0 => { const gf = R ? gfGarment(ch, R, o0, host.mesh, Object.assign({}, gi, {slot})) : null, o = gf ? gf.mesh : o0;
+    const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, fix: gf ? null : ch.rigFix, gar: gf ? gf.G : null});
     if (!w) return; parent.add(w); ch.meshes.push({mesh: w, kind: 'part', slot, name: o.name}); n++; });
   if (!n) throw new Error(String(cfg.file).split('/').pop() + ' is made for another skeleton (bones do not match this base)');
   ch.design.parts[slot] = cfg; return true;}
 
-/* ---- wardrobe on every body (Daniel 2026-12-16: "most characters don't even have assigned parts"). The wardrobe
-   parts are modelled on the two UBC bodies. On any other base a part is carried over BY THE RIG: each of its bones'
-   piece moves from that bone's joint on the UBC body to the same joint on this body, turned onto this body's bone
-   direction and stretched to its bone length (blended by the part's own skin weights), then fitted to this body's
-   surface keeping the gap it had to the UBC skin (c3dFit, xfer). Its weights stay its own (mapped by RIG_SPEC name;
-   a bone this rig lacks = its nearest parent), so it moves with the clips like the body. ---- */
-const C3D_XFER_SRC = ['ubc', 'outfits', 'anime', 'vroid', 'supplied', 'proxy'];
-function c3dNeedsXfer(ch, file) { return !/^ubc_/.test(ch.base.id) && C3D_XFER_SRC.indexOf(c3dPartInfo(file).src) >= 0; }
+/* the older wardrobe was cut on the two UBC bodies; garment3d.js fits it from there like the new one */
+const C3D_XFER_SRC = ['ubc', 'outfits', 'anime', 'vroid', 'supplied', 'proxy', 'wardrobe'];
 /* the UBC body a part was made on */
 function c3dXferBody(ch, file) { const i = c3dPartInfo(file), sex = i.sex || ch.base.sex || 'male';
   return 'bases/quaternius_ubc/Superhero_' + (sex === 'female' ? 'Female' : 'Male') + '.glb'; }
-/* the source body (rest joints by RIG_SPEC name, surface grid) and the joint-to-joint moves onto this body; once per body */
-async function c3dXferSrc(ch, file) { const path = c3dXferBody(ch, file); ch.xsrc = ch.xsrc || {}; if (ch.xsrc[path]) return ch.xsrc[path];
-  const gl = await c3dGltf(ch.load, path), sc = gl.scene; sc.updateMatrixWorld(true);
-  const J = {}; sc.traverse(o => { if (o.isBone) { const c = rtCanon(o.name); if (!J[c]) J[c] = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); } });
-  let body = null; sc.traverse(o => { if (o.isSkinnedMesh && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
-  const n = body.geometry.attributes.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(body.bindMatrix);
-  const pa = body.geometry.attributes.position, na = body.geometry.attributes.normal;
-  for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(body.bindMatrix).toArray(P, i * 3); if (na) v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize().toArray(N, i * 3); }
-  const cell = .04, grid = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
-  for (let i = 0; i < n; i++) { const k = key(Math.floor(P[i * 3] / cell), Math.floor(P[i * 3 + 1] / cell), Math.floor(P[i * 3 + 2] / cell)); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
-  // this body's joints (as modelled), model space
-  const T = {}; ch.W0.forEach((m, b) => { const c = rtCanon(b.name); if (!T[c] && !b.userData.rtOwn) T[c] = new THREE.Vector3().setFromMatrixPosition(m); });
-  const hs = (J.Head || v.set(0, 1.6, 0)).y - (J.LeftFoot ? J.LeftFoot.y : 0), ht = (T.Head ? T.Head.y : 1.6) - (T.LeftFoot ? T.LeftFoot.y : 0), kAll = hs > 1e-3 ? ht / hs : 1;
-  /* how thick the flesh is round each bone (mean distance of the skin it moves from the bone line), on both bodies:
-     a part also widens / narrows across a bone by that ratio (a broad mannequin chest vs the slim UBC one) */
-  const thick = (list, J0) => { const sum = {}, cnt = {}, v2 = new THREE.Vector3(), a = new THREE.Vector3();
-    list.forEach(([o, names]) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pa2 = g.attributes.position, n2 = pa2.count;
-      for (let i = 0; i < n2; i += 2) { let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = [sw.getX, sw.getY, sw.getZ, sw.getW][k].call(sw, i); if (w > bw) { bw = w; bi = [si.getX, si.getY, si.getZ, si.getW][k].call(si, i); } }
-        const c = names[bi], pr = RT_CHAIN.find(p => p[0] === c); if (!c || !J0[c] || !pr || !J0[pr[1]]) continue;
-        v2.fromBufferAttribute(pa2, i).applyMatrix4(o.bindMatrix); const d = J0[pr[1]].clone().sub(J0[c]), l2 = d.lengthSq(); if (l2 < 1e-10) continue;
-        const t2 = Math.max(0, Math.min(1, v2.clone().sub(J0[c]).dot(d) / l2)); a.copy(J0[c]).addScaledVector(d, t2); sum[c] = (sum[c] || 0) + v2.distanceTo(a); cnt[c] = (cnt[c] || 0) + 1; } });
-    const out = {}; for (const c in sum) if (cnt[c] > 20) out[c] = sum[c] / cnt[c]; return out; };
-  const thS = thick([[body, body.skeleton.bones.map(b => rtCanon(b.name))]], J), thT = thick(c3dSkinSet(ch).map(m => [m.mesh, m.mesh.skeleton.bones.map(b => rtCanon(rtRole(b).name))]), T);
-  const M = {}, rot = {};
-  const chainKid = c => { const pr = RT_CHAIN.find(p => p[0] === c); return pr && J[pr[1]] && T[pr[1]] ? pr[1] : null; };
-  const parentOf = {}; sc.traverse(o => { if (o.isBone && o.parent && o.parent.isBone) parentOf[rtCanon(o.name)] = rtCanon(o.parent.name); });
-  const order = Object.keys(J).sort((a, b) => { let da = 0, db = 0; for (let x = a; parentOf[x]; x = parentOf[x]) da++; for (let x = b; parentOf[x]; x = parentOf[x]) db++; return da - db; });
-  order.forEach(c => { if (!T[c]) return; const kid = chainKid(c); let q = new THREE.Quaternion(), k = kAll, dir = null;
-    if (kid) { const ds = J[kid].clone().sub(J[c]), dt = T[kid].clone().sub(T[c]); if (ds.lengthSq() > 1e-10 && dt.lengthSq() > 1e-10) { q.setFromUnitVectors(ds.clone().normalize(), dt.clone().normalize()); k = dt.length() / ds.length(); dir = dt.normalize(); } }
-    else { let p = parentOf[c]; while (p && !rot[p]) p = parentOf[p]; if (p) q.copy(rot[p]); }
-    rot[c] = q;
-    const tr = thS[c] && thT[c] ? Math.max(.5, Math.min(2.5, thT[c] / thS[c])) : k;   // across the bone: the flesh ratio
-    const S = new THREE.Matrix4(); if (dir) S.copy(c3dScaleMat(dir, k, tr)); else S.makeScale(k, k, k);
-    M[c] = new THREE.Matrix4().makeTranslation(T[c].x, T[c].y, T[c].z).multiply(S).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-J[c].x, -J[c].y, -J[c].z)); });
-  return ch.xsrc[path] = {path, P, N, n, grid, cell, key, M, parentOf}; }
-/* one part mesh carried onto this body: a stand-in mesh (positions in the host body's mesh space, this body's bones
-   and rest binds) for c3dWrap, and U.xfer = its gap to the UBC skin per vertex */
-function c3dXferMesh(ch, X, o, host) {
-  const sk = o.skeleton, names = sk.bones.map(b => rtCanon(b.name)), useM = [], tb = [];
-  names.forEach((c, j) => { let x = c; while (x && !(X.M[x] && ch.bones[x])) x = X.parentOf[x]; if (!x) x = 'Hips'; useM.push(X.M[x] || new THREE.Matrix4()); tb.push(ch.bones[x] || ch.bones.Hips); });
-  if (tb.some(b => !b)) return null;
-  const g = o.geometry.clone(), pa = g.attributes.position, na = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pa.count;
-  const HB = host.bindMatrix, HBi = HB.clone().invert(), bind = o.bindMatrix, A = new THREE.Matrix4(), v = new THREE.Vector3(), N3 = new THREE.Matrix3(), L = new Float32Array(16);
-  const gap = new Float32Array(n).fill(NaN), t = {i: [], w: []}, mp = g.morphAttributes.position || [], mn = g.morphAttributes.normal || [];
-  for (let i = 0; i < n; i++) { L.fill(0); let tw = 0;
-    for (let k = 0; k < 4; k++) { const w = sw.getComponent ? sw.getComponent(i, k) : [sw.getX, sw.getY, sw.getZ, sw.getW][k].call(sw, i); if (!w) continue; const j = [si.getX, si.getY, si.getZ, si.getW][k].call(si, i);
-      const e = useM[j].elements; for (let q = 0; q < 16; q++) L[q] += w * e[q]; tw += w; }
-    if (tw < 1e-6) A.identity(); else { for (let q = 0; q < 16; q++) L[q] /= tw; A.fromArray(L); }
-    v.fromBufferAttribute(pa, i).applyMatrix4(bind);   // UBC model space
-    // its gap to the UBC skin, before the move (signed, along the skin normals near it)
-    { const d = c3dFitNear(X, v.x, v.y, v.z, t); if (d >= 0 && d < C3D_FIT_REACH) { let c = 0, ws = 0; for (let k = 0; k < C3D_FIT_K; k++) { const j = t.i[k], w = t.w[k]; if (!w) continue;
-        c += ((v.x - X.P[j * 3]) * X.N[j * 3] + (v.y - X.P[j * 3 + 1]) * X.N[j * 3 + 1] + (v.z - X.P[j * 3 + 2]) * X.N[j * 3 + 2]) * w; ws += w; } if (ws) gap[i] = c / ws; } }
-    v.applyMatrix4(A).applyMatrix4(HBi); pa.setXYZ(i, v.x, v.y, v.z);
-    N3.setFromMatrix4(HBi.clone().multiply(A).multiply(bind));
-    if (na) { v.fromBufferAttribute(na, i).applyMatrix3(new THREE.Matrix3().getNormalMatrix(HBi.clone().multiply(A).multiply(bind))).normalize(); na.setXYZ(i, v.x, v.y, v.z); }
-    mp.forEach(at => { v.fromBufferAttribute(at, i).applyMatrix3(N3); at.setXYZ(i, v.x, v.y, v.z); });
-    mn.forEach(at => { v.fromBufferAttribute(at, i).applyMatrix3(N3); at.setXYZ(i, v.x, v.y, v.z); }); }
-  const inv = tb.map(b => (ch.W0.get(b) || new THREE.Matrix4()).clone().invert());
-  const mesh = {name: o.name, geometry: g, material: o.material, bindMatrix: HB.clone(), skeleton: {bones: tb, boneInverses: inv},
-    morphTargetInfluences: o.morphTargetInfluences, morphTargetDictionary: o.morphTargetDictionary};
-  return {mesh, U: {gap, from: X.path}}; }
-
 /* Weapon_R / Weapon_L (+ WeaponTip_*) under the hands, when the base has none: at the middle of the fist, the weapon
    line out of the thumb side (pinky knuckle -> index knuckle), so weapons3d.js holds a sword the way the game's body
    does. They are plain bones (no skin), placed again after every bake, and moved by the design's grip offsets. */
@@ -591,11 +537,11 @@ function c3dApply(ch) {
   // new rest world (model space) per bone
   const W = new Map(); ch.rest.forEach((r, b) => { W.set(b, ri.clone().multiply(b.matrixWorld)); });
   // 3. reshape + re-bind every mesh
-  ch.meshes.forEach(m => c3dBakeMesh(ch, m, W, sc));
+  ch.gfW = W; ch.meshes.forEach(m => { if (m.mesh.userData.c3d.gar) gfBind(m, W); else c3dBakeMesh(ch, m, W, sc); });
   // 3a. clothes / hair / gear refit to the new body surface (rest shape only: weights and bones untouched)
-  c3dFit(ch);
+  c3dFit(ch); gfPlaceAll(ch);
   // 3b. swing bones (hair / cloth), added on top of the skeleton
-  c3dSwingCols(ch, W); ch.meshes.forEach(m => c3dSwingBake(ch, m, W));
+  c3dSwingCols(ch, W); ch.meshes.forEach(m => { if (m.mesh.userData.c3d.gar) gfClothBake(ch, m); c3dSwingBake(ch, m, W); });
   try { c3dJiggleBake(ch); } catch (e) { ch.jig = []; ch.problems.push('jiggle: ' + e.message); }   // 3c. flesh jiggle on the joints the rig asks for (Rig Studio 3D, rigfit.js); a fault there never stops the body showing
   ch.swKey = ++c3dSwingSetup.n;   // runtime swing state (c3dSwingSetup) is made again after each bake
   // 4. looks
@@ -685,7 +631,8 @@ function c3dFitRef(ch) { const body = c3dSkinMesh(ch); if (!body || !ch.W0) retu
       for (let j = 0; j < nb; j++) if (hit[j]) far[j] = 1; } }
   const cell = .04, grid = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
   for (let i = 0; i < n; i++) { if (far[i]) continue; const k = key(Math.floor(P[i * 3] / cell), Math.floor(P[i * 3 + 1] / cell), Math.floor(P[i * 3 + 2] / cell)); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
-  return ch.fitRef = {o, skin, n, P, N, grid, cell, key}; }
+  const at = new Map(); { let q = 0; skin.forEach((x, k) => { at.set(x, q); q += PL[k].length / 3; }); }
+  return ch.fitRef = {o, skin, n, P, N, grid, cell, key, far, at}; }   // far + at: the skin under a breast base set, and each mesh's first point (garment3d.js)
 /* up to C3D_FIT_K nearest unedited body vertices within C3D_FIT_R (at least the 4 nearest): [indices], [weights =
    how much each counts, 1 near .. 0 at the radius], distance to the nearest */
 const C3D_FIT_K = 32, C3D_FIT_R = .035;
@@ -703,12 +650,15 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
     const bm = body.bindMatrix, b3 = new THREE.Matrix3().getNormalMatrix(bm), k = bg.length / 3;
     for (let i = 0; i < k; i++) { v.fromArray(bg, i * 3).applyMatrix4(bm).toArray(BP, (at + i) * 3); if (bn) v.fromArray(bn, i * 3).applyMatrix3(b3).normalize().toArray(BN, (at + i) * 3); } at += k; }); }
   const SK = c3dBaseFront(ch, R, BP);
-  ch.meshes.forEach(m => { if (R.skin.indexOf(m.mesh) >= 0 || m.kind === 'base' && !/hair|beard|brow/i.test(m.name)) return;   // the base's own eyes etc. ride the face field
-    const o = m.mesh, U = o.userData.c3d, g = o.geometry, pa = g.attributes.position, n = pa.count, bind = o.bindMatrix, bindI = bind.clone().invert(), X = U.xfer;
-    if (!on && !X) return;   // a part carried from the UBC body is always fitted (that is how it sits on this body)
+  let same = true; for (let i = 0; i < BP.length; i++) if (Math.abs(BP[i] - R.P[i]) > 2e-5) { same = false; break; }   // the body as modelled: nothing of its own to refit
+  if (same && !SK) return;
+  ch.meshes.forEach(m => { if (m.mesh.userData.c3d.gar || R.skin.indexOf(m.mesh) >= 0 || m.kind === 'base' && !/hair|beard|brow/i.test(m.name)) return;   // the base's own eyes etc. ride the face field
+    const o = m.mesh, U = o.userData.c3d, g = o.geometry, pa = g.attributes.position, n = pa.count, bind = o.bindMatrix, bindI = bind.clone().invert();
+    if (!on) return;
     // binding: the part as it is NOW worn (its own offsets included) against the unedited body; redone when the offsets change
     const cfg = c3dOffsetCfg(ch, m), okey = cfg ? JSON.stringify([cfg.pos, cfg.rot, cfg.scale]) : '';
     const K = C3D_FIT_K;
+    if (same) { if (c3dOverBase(SK, pa.array, bind, bindI, g.index)) { pa.needsUpdate = true; g.computeBoundingSphere(); } return; }
     if (!U.fit || U.fit.key !== okey || U.fit.R !== R) { const F = {key: okey, R, i: new Int32Array(n * K), w: new Float32Array(n * K), c0: new Float32Array(n * K), k: new Float32Array(n)}, t = {i: [], w: []};
       const P = cfg && (cfg.scale !== 1 || cfg.pos.some(x => x) || cfg.rot.some(x => x)) ? c3dPartMatrix(o, cfg) : null, src = c3dNeutral(ch, o, P);
       for (let i = 0; i < n; i++) { v.fromArray(src, i * 3);
@@ -716,24 +666,19 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
         let c = 0; q.set(0, 0, 0); nn.set(0, 0, 0);
         for (let k = 0; k < K; k++) { const j = t.i[k], w = t.w[k]; F.i[i * K + k] = j; F.w[i * K + k] = w; q.x += R.P[j * 3] * w; q.y += R.P[j * 3 + 1] * w; q.z += R.P[j * 3 + 2] * w; nn.x += R.N[j * 3] * w; nn.y += R.N[j * 3 + 1] * w; nn.z += R.N[j * 3 + 2] * w;
           F.c0[i * K + k] = (v.x - R.P[j * 3]) * R.N[j * 3] + (v.y - R.P[j * 3 + 1]) * R.N[j * 3 + 1] + (v.z - R.P[j * 3 + 2]) * R.N[j * 3 + 2]; }   // its gap to each neighbour
-        nn.normalize(); c = v.clone().sub(q).dot(nn); if (c < -.002 && !(X && isFinite(X.gap[i]))) continue;   // modelled inside the skin on purpose: left alone
-        if (X && isFinite(X.gap[i])) for (let k = 0; k < K; k++) F.c0[i * K + k] = Math.max(.002, X.gap[i]);   // carried: the gap it had to the UBC skin (never inside)
+        nn.normalize(); c = v.clone().sub(q).dot(nn); if (c < -.002) continue;   // modelled inside the skin on purpose: left alone
         F.k[i] = 1 - Math.max(0, Math.min(1, (d - C3D_FIT_REACH * .6) / (C3D_FIT_REACH * .4))); }
-      U.fit = F; F.src = X ? src : null; }
+      U.fit = F; }
     const F = U.fit, A = pa.array; let moved = 0; U.fitBad = 0;
-    for (let i = 0; i < n; i++) { const k = F.k[i]; if (!k) continue; nn.set(0, 0, 0); v.fromArray(A, i * 3).applyMatrix4(bind); let need = 0, ws = 0, avg = 0;
+    for (let i = 0; i < n; i++) { const k = F.k[i]; if (!k) continue; nn.set(0, 0, 0); v.fromArray(A, i * 3).applyMatrix4(bind); let need = 0;
       for (let e = 0; e < K; e++) { const j = F.i[i * K + e], w = F.w[i * K + e]; nn.x += BN[j * 3] * w; nn.y += BN[j * 3 + 1] * w; nn.z += BN[j * 3 + 2] * w;
         if (!w) continue; const c = (v.x - BP[j * 3]) * BN[j * 3] + (v.y - BP[j * 3 + 1]) * BN[j * 3 + 1] + (v.z - BP[j * 3 + 2]) * BN[j * 3 + 2];
-        if (X) { avg += (F.c0[i * K + e] - c) * w; ws += w; } need = Math.max(need, (F.c0[i * K + e] - c) * w); }   // the skin that grew most toward it decides (a bulge between cloth vertices too)
-      if (X) { const dc = (need > 1e-4 ? need : ws ? avg / ws : 0) * k; nn.normalize();   // carried: out where any skin comes through, else in to its own gap
-        if (Math.abs(dc) < 1e-5) continue; v.addScaledVector(nn, dc).applyMatrix4(bindI).toArray(A, i * 3); moved++; continue; }
+        need = Math.max(need, (F.c0[i * K + e] - c) * w); }   // the skin that grew most toward it decides (a bulge between cloth vertices too)
       nn.normalize(); const dc = need * k; if (dc < 1e-5) continue;   // only ever pushed out
       if (dc > .003) U.fitBad = (U.fitBad || 0) + 1;
       v.addScaledVector(nn, dc).applyMatrix4(bindI).toArray(A, i * 3); moved++; }
     if (SK) moved += c3dOverBase(SK, A, bind, bindI, g.index);
-    if (moved) { pa.needsUpdate = true; g.computeBoundingSphere(); } U.fitMoved = moved;
-    if (F.src) { const fp = new Float32Array(n * 3); for (let i = 0; i < n; i++) v.fromArray(A, i * 3).applyMatrix4(bind).toArray(fp, i * 3);   // once per binding: after the push, on the cloth as it now sits
-      c3dXferCover(ch, R, U, F.src, o, {P: fp, BP, BN}); F.src = null; } }); }
+    if (moved) { pa.needsUpdate = true; g.computeBoundingSphere(); } U.fitMoved = moved; }); }
 /* clothes over a breast base set (rigfit.js rfBaseScene): a top made for a smaller chest lay inside the breast, and the
    nearest-skin fit above can't lift it out (inside a 10 cm breast the nearest skin is its own rim). So the front of
    every part is laid over the breast's front as it is laid on the chest (model space, along z as the base set's own
@@ -768,17 +713,6 @@ function c3dOverTris(SK, A, bind, bindI, index) { if (!index) return 0; const I 
     if (!any) break; for (let i = 0; i < nv; i++) if (lift[i] > 0) { M[i * 3 + 2] += lift[i]; moved[i] = 1; } }
   let n = 0; for (let i = 0; i < nv; i++) if (moved[i]) { v.fromArray(M, i * 3).applyMatrix4(bindI).toArray(A, i * 3); n++; } return n; }
 const C3D_OVER_ROUNDS = 6;
-/* skin under a carried part (it has no mask made for this body): each body vertex a part vertex lies within 3.5 cm
-   of (outside the skin) is under it; a body triangle with all three under it is hidden (c3dMaskOne), per primitive */
-function c3dXferCover(ch, R, U, src, o, fit) { const hit = new Uint8Array(R.n), t = {i: [], w: []}, n = src.length / 3;
-  for (let i = 0; i < n; i++) { const x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2], d = c3dFitNear(R, x, y, z, t); if (d < 0 || d > .035) continue;
-    for (let k = 0; k < C3D_FIT_K; k++) { const j = t.i[k]; const dx = R.P[j * 3] - x, dy = R.P[j * 3 + 1] - y, dz = R.P[j * 3 + 2] - z; if (dx * dx + dy * dy + dz * dz < .035 * .035) hit[j] = 1; } }
-  if (o && fit) { c3dXferCoverRay(fit.BP, fit.BN, R.n, fit.P, o.geometry.index, hit);
-    // a breast base set (last in R.skin): a top stands off a full breast like a tent (below and between them), so its skin is looked for further out
-    let nb = 0; R.skin.forEach(x => { if (!x.userData.rfBaseMesh) nb += x.geometry.attributes.position.count; }); if (nb < R.n) c3dXferCoverRay(fit.BP, fit.BN, R.n, fit.P, o.geometry.index, hit, C3D_BASE_COVER, nb); }
-  const cov = new Map(); let at = 0; R.skin.forEach(o => { const k = o.geometry.attributes.position.count, b = new Uint8Array((k + 7) >> 3);
-    for (let i = 0; i < k; i++) if (hit[at + i]) b[i >> 3] |= 1 << (i & 7); cov.set(o, b); at += k; });
-  U.tcover = cov; U.tcoverN = (U.tcoverN || 0) + 1; }
 /* skin the cloth's SURFACE lies on (Daniel 2026-12-24, Lucia's nipple showed through a carried top standing still): the
    cover above only reaches the body points nearest each cloth vertex, and a low-poly top has its vertices a few cm
    apart, so a small sharp shape between them (a nipple, the tip of a full breast) was left showing through. Now every
@@ -806,47 +740,33 @@ function c3dPartMatrix(o, cfg) { const U = o.userData.c3d;
   const c = U.mid, e = new THREE.Euler(cfg.rot[0] * Math.PI / 180, cfg.rot[1] * Math.PI / 180, cfg.rot[2] * Math.PI / 180);
   return new THREE.Matrix4().makeTranslation(c.x + cfg.pos[0], c.y + cfg.pos[1], c.z + cfg.pos[2]).multiply(new THREE.Matrix4().makeRotationFromEuler(e))
     .multiply(new THREE.Matrix4().makeScale(cfg.scale, cfg.scale, cfg.scale)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)); }
-/* Skin under clothes (body masking, the usual character-creator trick against the body poking through): base body
-   triangles whose strongest bone is one a worn part covers are left out of the drawn mesh (bones, weights and the
-   triangles themselves are kept, so taking the part off brings them back). Bones by RIG_SPEC name without Left / Right. */
-const C3D_COVER = {torso: ['Spine', 'Spine1', 'Spine2'], legs: ['Hips', 'UpLeg', 'Leg'], feet: ['Foot', 'ToeBase', 'Toe_End'], arms: ['Arm', 'ForeArm']};
-/* A part can carry its own skin mask (glTF extras "c3d_cover", made by proxy_import.py: one bit per base body vertex,
-   set where the part lies right over the skin). Then exactly the skin under it is hidden instead of whole bone regions. */
-function c3dCoverOf(o) { for (let x = o; x; x = x.parent) { const c = x.userData && x.userData.c3d_cover; if (typeof c === 'string') {
-    if (!C3D_COVERS[c]) { const b = atob(c), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); C3D_COVERS[c] = a; }
-    return C3D_COVERS[c]; } } return null; }
-const C3D_COVERS = {};
-function c3dMask(ch) { c3dCoverSet(ch).forEach(m => c3dMaskOne(ch, m)); }
-function c3dMaskOne(ch, body) { const o = body.mesh, g = o.geometry, U = o.userData.c3d;
-  if (!U.tri) { const idx = g.index ? Array.from(g.index.array) : Array.from({length: g.attributes.position.count}, (_, i) => i);
-    const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(rtRole(b).name).replace(/^(Left|Right)/, ''));
-    const top = v => { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > w) { w = sw[v * 4 + k]; b = si[v * 4 + k]; } return names[b]; };
-    const reg = []; for (let t = 0; t < idx.length; t += 3) { const a = top(idx[t]), b = top(idx[t + 1]), c = top(idx[t + 2]); reg.push(a === b || a === c ? a : b === c ? b : a); }
-    U.tri = {idx, reg}; U.maskKey = null; g.userData.rfAllIndex = new THREE.BufferAttribute(Uint32Array.from(idx), 1); }   // every triangle, for the flesh (rigfit.js rfIx)
-  const hide = new Set(), masks = [], nv = g.attributes.position.count, on = ch.design.hide_skin !== false;
-  if (on) ch.meshes.forEach(m => { const Um = m.mesh.userData.c3d, c = m.kind === 'part' && (Um.tcover ? Um.tcover.get(o) : Um.cover); if (c && c.length === (nv + 7) >> 3) masks.push([m.slot, c, Um.tcoverN || 0]);
-    else if (m.kind === 'part' && Um.tcover) masks.push([m.slot, new Uint8Array((nv + 7) >> 3), 0]); });   // carried part: its own cover (none on this primitive), never whole regions
-  if (on) for (const s in ch.design.parts) if (!masks.some(x => x[0] === s)) (C3D_COVER[s] || []).forEach(n => hide.add(n));   // parts without their own mask: by bone region
-  const key = [...hide].sort().join(',') + '|' + masks.map(x => x[0] + ch.design.parts[x[0]].file + x[2]).sort().join(','); if (key === U.maskKey) return; U.maskKey = key;
-  const cov = v => { for (const [, c] of masks) if (c[v >> 3] & (1 << (v & 7))) return true; return false; }, I = U.tri.idx;
-  const keep = []; for (let t = 0; t < U.tri.reg.length; t++) if (!hide.has(U.tri.reg[t]) && !(masks.length && cov(I[t * 3]) && cov(I[t * 3 + 1]) && cov(I[t * 3 + 2]))) keep.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]);
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); }
+/* The body's own mesh is never cut, thinned or re-weighted for clothes (Daniel 2026-12-24: parts "completely remove those
+   polygons"). It used to leave out the triangles under a part; now garment3d.js gfUnder only marks the skin under cloth
+   and the shader draws it a little deeper. Every triangle stays; userData.rfAllIndex = that full list, for rigfit.js */
+function c3dFullSkin(ch) { c3dCoverSet(ch).forEach(m => { const g = m.mesh.geometry; if (!g.userData.rfAllIndex && !g.userData.rfSub) { if (!g.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from({length: g.attributes.position.count}, (_, i) => i), 1)); g.userData.rfAllIndex = new THREE.BufferAttribute(Uint32Array.from(g.index.array), 1); } }); }
 /* dye (QoL 6): the part's own colours are swapped for the tint, keeping each piece's lightness next to the part's
-   biggest piece (that one shows the tint exactly, darker trims stay darker). Plain colours only: a textured piece
-   still multiplies. Without dye the tint multiplies the modelled colour, as before. */
+   biggest piece (that one shows the tint exactly, darker trims stay darker). A textured piece keeps its folds and
+   pattern as light and dark of the tint (c3dGrey). Without dye the tint multiplies the modelled colour, as before. */
 const c3dLum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 function c3dDyeRef(ch, slot) { let best = null, n = -1;
   ch.meshes.forEach(m => { if (m.kind !== 'part' || m.slot !== slot || m.mesh.material.map) return; const g = m.mesh.geometry, k = g.index ? g.index.count : g.attributes.position.count;
     if (k > n) { n = k; best = m.mesh.material.userData.baseColor || null; } });
   return best ? Math.max(.02, c3dLum(best)) : 1; }
-function c3dLooks(ch) { const d = ch.design, ref = {}; c3dMask(ch); c3dShade(ch);
+/* a picture's light and dark only, its average made light: times a tint = the piece in that colour. Kept per picture */
+const C3D_GREY = new WeakMap();
+function c3dGrey(map) { const had = C3D_GREY.get(map); if (had) return had; const im = map.image; if (!im || !im.width || typeof document === 'undefined') return map;
+  try { const c = document.createElement('canvas'), k = Math.min(1, 1024 / Math.max(im.width, im.height)); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+    const D = x.getImageData(0, 0, c.width, c.height), a = D.data; let s = 0, n = 0; const L = i => .2126 * a[i] + .7152 * a[i + 1] + .0722 * a[i + 2]; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 127) { s += L(i); n++; }
+    const m = n ? s / n : 128; for (let i = 0; i < a.length; i += 4) { const v = Math.max(0, Math.min(255, 205 * Math.pow(Math.max(1, L(i)) / Math.max(12, m), .75))); a[i] = a[i + 1] = a[i + 2] = v; } x.putImageData(D, 0, 0);
+    const t = map.clone(); t.image = c; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.needsUpdate = true; C3D_GREY.set(map, t); return t; } catch (e) { return map; } }
+function c3dLooks(ch) { const d = ch.design, ref = {}; c3dFullSkin(ch); c3dShade(ch);
   ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, base = mat.userData.baseColor || new THREE.Color(1, 1, 1);
     let tint = '#ffffff', on = true, fit = null;
-    if (m.kind === 'part') { const c = d.parts[m.slot]; if (c) { tint = c.tint; fit = c.fit;
+    if (m.kind === 'part') { const c = d.parts[m.slot]; if (c) { tint = c.tint; fit = c.fit; const mp0 = mat.userData.map1 || mat.map; if (mp0) { Object.defineProperty(mat.userData, 'map1', {value: mp0, enumerable: false, configurable: true, writable: true}); const want = c.dye ? c3dGrey(mp0) : mp0; if (mat.map !== want) { mat.map = want; mat.needsUpdate = true; } }
       if (c.dye && !mat.map) { if (ref[m.slot] == null) ref[m.slot] = c3dDyeRef(ch, m.slot); const k = Math.min(1.4, c3dLum(base) / ref[m.slot]);
         mat.color.set(tint).multiplyScalar(k); o.visible = true; o.userData.c3d.ink.visible = true;
         if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; return; } } }
-    else { const bm = d.base_meshes[m.name]; on = c3dPieceOn(ch, m.name); if (bm) tint = bm.tint;
+    else { const bm = d.base_meshes[m.name]; on = c3dPieceOn(ch, m.name) && !gfOwnHidden(ch, m); if (bm) tint = bm.tint;
       if (c3dIsSkin(ch, m)) tint = c3dMulHex(tint, d.skin_tint); }
     mat.color.copy(base).multiply(new THREE.Color(tint)); o.visible = on; o.userData.c3d.ink.visible = on;
     if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; }); }
@@ -1104,7 +1024,7 @@ const C3D_SW_COLS = [['Head', ''], ['Neck', 'Head'], ['Spine2', 'Neck'], ['Spine
   ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']];   // [bone, capsule end bone ('' = a ball round its flesh)]
 /* swing amount + stiffness of a built mesh, from the design */
 function c3dSwingOf(ch, m) { const d = ch.design;
-  if (m.kind === 'part') { const c = d.parts[m.slot]; return c ? {amt: c.swing, stiff: c.stiff} : {amt: 0, stiff: .5}; }
+  if (m.kind === 'part') { const c = d.parts[m.slot]; if (m.mesh.userData.c3d.gar && !/^(hair|beard)$/.test(m.slot)) return {amt: 0, stiff: .5};   /* cloth: simulated (gfClothBake), not on chains */ return c ? {amt: gfSwing(ch, m), stiff: c.stiff} : {amt: 0, stiff: .5}; }
   const bm = d.base_meshes[m.name] || {};
   return {amt: bm.swing != null ? bm.swing : !c3dIsSkin(ch, m) && /hair|skirt|cape|tail/i.test(m.name) ? 1 : 0, stiff: bm.stiff != null ? bm.stiff : .5}; }
 /* the dominant bone of each vertex, by the mesh's OWN weights (index into its skeleton) */
@@ -1121,8 +1041,10 @@ function c3dSwingCols(ch, W) { ch.swCols = []; ch.swHeadTop = null;
     let a = new THREE.Vector3().setFromMatrixPosition(W.get(b)), c = e && ch.bones[e] && W.get(ch.bones[e]) ? new THREE.Vector3().setFromMatrixPosition(W.get(ch.bones[e])) : null;
     if (!c) { a = pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length); c = a.clone(); }
     const ds = pts.map(p => c3dSegDist(p, a, c)).sort((x, y) => x - y), r = ds[ds.length >> 1] * .9;
+    const cut = [[], [], []], ab = c.clone().sub(a), l2 = ab.lengthSq(); if (l2 > 1e-8) pts.forEach(p => { const t = p.clone().sub(a).dot(ab) / l2; if (t > -.05 && t < 1.05) cut[Math.max(0, Math.min(2, Math.floor(t * 3)))].push(c3dSegDist(p, a, c)); });   // how thick it is near each end and in the middle (simulated cloth, garment3d.js)
+    const rs = cut.map(l => l.length > 5 ? l.sort((x, y) => x - y)[Math.floor(l.length * .93)] : r / .9);
     const inv = W.get(b).clone().invert(), sc = c3dMatScale(W.get(b));
-    ch.swCols.push({b, n, a, c, r, al: a.clone().applyMatrix4(inv), cl: c.clone().applyMatrix4(inv), rl: r / sc}); }); }
+    ch.swCols.push({b, n, a, c, r, rs, al: a.clone().applyMatrix4(inv), cl: c.clone().applyMatrix4(inv), rl: r / sc}); }); }
 function c3dSegDist(p, a, c, out) { const ab = c.clone().sub(a), l2 = ab.lengthSq(); let t = l2 > 1e-12 ? p.clone().sub(a).dot(ab) / l2 : 0; t = Math.max(0, Math.min(1, t));
   const q = a.clone().addScaledVector(ab, t); if (out) out.copy(q); return p.distanceTo(q); }
 /* chains for one mesh (after its bake): place / make the bones, re-weight, set their bind */
@@ -1177,8 +1099,10 @@ function c3dSwingBake(ch, m, W) {
     // physics settings on the first bone (cloned with the body)
     if (!ch2.on) { ch2.bones[0].userData.c3dSwing = null; return; }
     swb.live++;
+    // worn hair: which side of the trunk each joint hangs on (in that bone's frame). It stays there: over a back leaning forward it would slide off round the ribs
+    const side = cl => { const M = W.get(cl.b).clone().invert(), a = []; for (let k = 1; k <= N; k++) { const q = new THREE.Vector3(); c3dSegDist(J[k], cl.a, cl.c, q); const e = J[k].clone().sub(q); e.y = 0; if (e.lengthSq() < 1e-8) e.set(0, 0, -1); a.push(...e.normalize().transformDirection(M).toArray()); } return a; };
     const cols = (ch.swCols || []).map(cl => { let dmin = Infinity; for (let k = 1; k <= N; k++) dmin = Math.min(dmin, c3dSegDist(J[k], cl.a, cl.c));
-      const r = Math.min(cl.r, dmin * .95); return r > cl.r * .3 ? [cl.n, cl.al.x, cl.al.y, cl.al.z, cl.cl.x, cl.cl.y, cl.cl.z, r / c3dMatScale(W.get(cl.b))] : null; }).filter(Boolean);
+      const r = Math.min(m.mesh.userData.c3d.gar ? Math.max(cl.r, ...cl.rs) + .02 : cl.r, dmin * .95); return r > cl.r * .3 ? [cl.n, cl.al.x, cl.al.y, cl.al.z, cl.cl.x, cl.cl.y, cl.cl.z, r / c3dMatScale(W.get(cl.b))].concat(m.mesh.userData.c3d.gar && /^Spine/.test(cl.n) ? [side(cl)] : []) : null; }).filter(Boolean);
     const st = S.stiff;
     ch2.bones[0].userData.c3dSwing = {names: ch2.bones.map(b => b.name), tail: ch2.tail.toArray(), k: .015 + .3 * st * st, drag: .08 + .14 * st, mpu: 1 / sc, cols}; });
   // weights: the slice's chain (two nearest slices blended), along the chain by height, mixed in by s
@@ -1218,18 +1142,20 @@ function c3dSwingSetup(root) { const by = {}, out = {chains: [], acc: 0, root}; 
   // step = jitter, the other meshes' hair never moved)
   root.traverse(o => { const d = o.isBone && o.userData.c3dSwing; if (!d) return; const bones = d.names.map((n, i) => i === 0 ? o : o.getObjectByName(n));
     if (bones.some(b => !b)) return;
-    out.chains.push({bones, d, tail: new THREE.Vector3().fromArray(d.tail), cols: d.cols.map(c => ({b: by[c[0]], a: new THREE.Vector3(c[1], c[2], c[3]), c: new THREE.Vector3(c[4], c[5], c[6]), r: c[7]})).filter(c => c.b),
+    out.chains.push({bones, d, tail: new THREE.Vector3().fromArray(d.tail), cols: d.cols.map(c => ({b: by[c[0]], a: new THREE.Vector3(c[1], c[2], c[3]), c: new THREE.Vector3(c[4], c[5], c[6]), r: c[7], s: c[8] || null})).filter(c => c.b),
       pc: [], pp: [], head: null}); });
   out.jig = typeof rfJiggleSetup === 'function' ? rfJiggleSetup(root) : null;   // flesh jiggle bones (rigfit.js), ticked with the swing
+  out.cloth = gfClothSetup(root);   // simulated cloth (garment3d.js)
   out.key = out.chains.map(c => c.bones[0].uuid + c.d.k).join(); return out; }
 c3dSwingSetup.n = 0;
-const C3D_SW_DT = 1 / 60, C3D_SW_MAX_DEG = 75;
+const C3D_SW_DT = 1 / 60, C3D_SW_MAX_DEG = 75, C3D_SW_SIDE = .8;   // SIDE: cosine of how far round the trunk worn hair may slide from where it hangs
 /* follow (0..1, the game's Settings > Rig layers > Hair follows the body; tools pass none = 0): VRM-style "center"
    space. The share of the body's own travel and turning (the model root's move since the last tick) that the hair
    points ride along with, so a dash, a blink-short snap or a fast turn doesn't fling it to its limit; sway of the
    body inside the model (hips, chest, head) still swings it. 0 = world space, exactly as before. */
 function c3dSwingTick(st, dt, on, follow) { if (!st) return;
   if (st.jig && (st.jig.list.length || (st.jig.flesh && st.jig.flesh.length))) rfJiggleTick(st.jig, dt, on, follow, st.kick);
+  gfClothTick(st, dt, on, follow, st.kick);
   if (!st.chains.length) { st.kick = null; return; }
   if (on === false) { st.chains.forEach(c => { c.bones.forEach(b => b.quaternion.set(0, 0, 0, 1)); c.pc = []; c.pp = []; }); st.rm = null; return; }
   if (st.chains.some(c => !c.bones[0].parent)) st.chains = st.chains.filter(c => c.bones[0].parent);   // a part taken off since setup
@@ -1266,6 +1192,8 @@ function c3dSwingStep(c, dt, kick) { const T = C3D_SWT, N = c.bones.length, d = 
     if (ang > lim) { T.qw.slerp(T.pq.identity(), 1 - lim / ang); T.n.copy(T.f).applyQuaternion(T.qw).multiplyScalar(len).add(T.h); }
     c.cols.forEach(cl => { T.a.copy(cl.a).applyMatrix4(cl.b.matrixWorld); T.c.copy(cl.c).applyMatrix4(cl.b.matrixWorld);
       const r = cl.r * c3dMatScale(cl.b.matrixWorld), dd = c3dSegDist(T.n, T.a, T.c, T.f);
+      if (cl.s && dd < r * 2.2 && dd > 1e-6) { T.s.set(cl.s[k * 3], cl.s[k * 3 + 1], cl.s[k * 3 + 2]).transformDirection(cl.b.matrixWorld); T.to.copy(T.n).sub(T.f).divideScalar(dd); const cs = T.to.dot(T.s), R = Math.max(r, dd);
+        if (cs < C3D_SW_SIDE) { T.to.addScaledVector(T.s, -cs); if (T.to.lengthSq() < 1e-6) T.to.set(0, 0, 0); else T.to.setLength(Math.sqrt(1 - C3D_SW_SIDE * C3D_SW_SIDE)); T.to.addScaledVector(T.s, C3D_SW_SIDE).normalize(); T.n.copy(T.f).addScaledVector(T.to, R); T.n.sub(T.h).setLength(len).add(T.h); return; } }
       if (dd < r) { if (dd > 1e-9) T.n.sub(T.f).setLength(r).add(T.f); T.n.sub(T.h).setLength(len).add(T.h); } });
     pp.copy(pc); pc.copy(T.n);
     c3dSwingAim(b, T.r, T.n); } }
@@ -1312,14 +1240,14 @@ function c3dRamp(sh) { const k = sh.shadow + sh.split + sh.soft; if (C3D_RAMPS[k
   const t = new THREE.DataTexture(d, n, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   return C3D_RAMPS[k] = t; }
 /* (re)attach the anime shader edits to a toon material from its userData.c3dShade {rim, rim_col, spec, face} */
-function c3dShadeHook(mat) { const s = mat.userData.c3dShade; if (!s) { mat.onBeforeCompile = function () {}; mat.customProgramCacheKey = () => ''; return; }
+function c3dShadeHook(mat) { const s = mat.userData.c3dShade; if (!s) { mat.onBeforeCompile = sh => { sh.vertexShader = gfShader(sh.vertexShader); }; mat.customProgramCacheKey = () => mat.skinning ? 'c3dToon' : 'c3dToonA'; mat.needsUpdate = true; return; }
   const u = mat.userData.c3dU || (mat.userData.c3dU = {});
   Object.defineProperty(mat.userData, 'c3dU', {value: u, enumerable: false, configurable: true, writable: true});   // live uniforms: kept out of JSON copies
   u.c3dRim = u.c3dRim || {value: 0}; u.c3dRimCol = u.c3dRimCol || {value: new THREE.Color()}; u.c3dSpec = u.c3dSpec || {value: 0}; u.c3dFace = u.c3dFace || {value: 0};
   u.c3dRim.value = s.rim; u.c3dRimCol.value.set(s.rim_col); u.c3dSpec.value = s.spec; u.c3dFace.value = s.face;
   mat.customProgramCacheKey = () => 'c3dAnime';
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float c3dHw;\nvarying float vC3dHw;')
+    sh.vertexShader = gfShader(sh.vertexShader).replace('#include <common>', '#include <common>\nattribute float c3dHw;\nvarying float vC3dHw;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvC3dHw = c3dHw;');
     /* cel model: the key light (first directional light) decides light / shadow through the ramp, and the WHOLE
        light (key + ambient) is tinted by it, so the shadow keeps its colour instead of being washed grey by ambient */
@@ -1350,7 +1278,7 @@ function c3dFaceAttr(ch, m) { const o = m.mesh, g = o.geometry, n = g.attributes
 function c3dShade(ch) { const sh = ch.design.shade, anime = sh.style === 'anime', ramp = anime ? c3dRamp(sh) : null;
   const key = JSON.stringify(sh); const ink = new THREE.Color(anime ? sh.ink_col : 0x05070d), iw = .006 * (anime ? sh.ink_w : 1);
   ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, U = o.userData.c3d; c3dFaceAttr(ch, m);
-    U.ink.material.color.copy(ink); U.ink.material.userData.iw.value = iw;
+    U.ink.material.color.copy(ink); U.ink.material.userData.iw.value = iw * (U.gar ? {face: .35, beard: .35, eyebrows: .3, hair: .6}[m.slot] || 1 : 1);   // thin things (glasses, strands) get a thinner line
     if (mat.userData.c3dShadeKey === key) return; mat.userData.c3dShadeKey = key;
     if (!mat.userData.grad0) Object.defineProperty(mat.userData, 'grad0', {value: mat.gradientMap || 'none', enumerable: false, configurable: true, writable: true});
     if (!anime) { delete mat.userData.c3dShade; mat.gradientMap = mat.userData.grad0 === 'none' ? null : mat.userData.grad0; c3dShadeHook(mat); return; }

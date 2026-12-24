@@ -2486,6 +2486,56 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   reloads when they save the body or the rig (asks if unsaved painting). Rig Studio keeps the saved skin exactly when
   joints move (bones are stored by name).
 
+## Fitted wardrobe (Daniel 2026-12-24)
+
+One piece of clothing on any character, and the body under it is never changed. Runtime `js/garment3d.js` (prefix `gf`,
+shared by Character Studio 3D and the game), panel `js/wardrobeui.js` (prefix `wu`), pieces
+`characters/bases/wardrobe/<slot>/<Item>.glb` (textured CC0 pieces from the MakeHuman community, plus gloves, socks, bands and belts
+cut from its body's own surface), and the masks, hats and scarves of the older CC0 set that sit well: 130 in all, listed
+with author in `wardrobe.json`, pictures `wardrobe/thumbs/`. This replaces the old way: `c3dMask` deleted the body triangles under a
+part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clothes). Both are gone.
+
+- **How a piece is fitted.** Each piece is cut on a reference body (`wardrobe/_body/Female.glb` / `Male.glb`, the UBC
+  bodies for the old parts). `gfWrap` lays that BODY onto the character (joints first, then a smooth fit to the skin; once
+  per body, kept). `gfGarment` moves the piece with the skin near it, loose parts by a wider average, and takes the skin
+  weights from the character's own skin, so it bends the same way. `gfPlace` adds the user's settings and pushes the piece
+  out of the body and of the layers under it.
+- **The body stays whole.** No triangle, point or weight changes. `gfUnder` marks skin that lies under cloth and the
+  vertex shader draws it deeper (1.8 cm, up to 11 cm under a skirt or a second layer), so cloth wins where the two nearly
+  touch. A layer under another layer is drawn deeper too (`gfDeeper`), and skin always deeper than the layer right over it. Skin well inside
+  trousers, robes and sleeves is also drawn 1 to 3 cm slimmer (`GF_UNDER.slim`), so a sharply bent knee or elbow stays inside; all of
+  this is in the shader, never in the mesh. The model's own hair / top / shoes are
+  hidden while a new piece takes their place and return after (`auto_own`; tick the piece on to keep both).
+- **Waist.** Pieces come from many authors, so `gfWaist` slides every trouser waistband to the natural waist (`GF_WAIST`)
+  and lets a hem that stops right at it down over it (crop tops stay short). Band and hem follow the hips as one, so a
+  long stride never opens a gap between them.
+- **Bare legs under a skirt, dress or robe** are drawn deeper, never slimmer (`c3dX.w` below -9.5): in a stride they come out into
+  view. The far side of a moving skirt is drawn behind the legs in it (`GF_UNDER.away`, by the cloth's own direction; inner walls
+  are marked by `inn`), and a shoe under a long hem is only drawn a little deeper (`GF_UNDER.hem`). A dress whose skirt is a separate
+  sheet (`gfWaistSeam`, e.g. Tiered_Dress) has both sides of that seam on the hips and the skirt pinned there.
+- **Eyes, shoes, long hair.** Glasses and masks are set by the model's own eye meshes (`gfEyes`), so they also sit right on anime
+  faces. `gfShoeRoom` measures the room inside a shoe centimetre by centimetre; foot and sock are drawn in to fit it (shader
+  only, the slimming never applies to a foot). Long hair is pushed outside whatever is worn on the upper body, and in motion
+  each lock stays on the side of the spine it hangs on (`C3D_SW_SIDE`). A top is first lifted softly off the trousers, then exactly
+  off the skin (`gfPush` `soft`), so pockets and seams do not press through; hem bands made as separate sheets stay joined (`gfMend`).
+- **Moving cloth.** Skirts, dresses, robes and loose bits are simulated on their own points (`gfCloth*`: stretch, bend,
+  legs pushed out to the side of the leg the cloth lies on at rest, also when a fast knee went through (`gfCapPts` `hug`), tiers kept in order, a limit on how far a thread
+  stretches: `gfTaut`). Below the crotch a skirt swings with the thighs only, never with a knee or foot. Below the knee it hangs down
+  from the knee (`GF_DROP`), and a fast knee cannot throw it up. Hair keeps the swing bones. Many clothed fighters at once = fewer
+  passes each (`gfPasses`).
+- **Hats.** `gfHatMap` / `gfInside` draw hair in under a hat or hood; the model's own hair is moved in the shader only
+  (`gfOwnHair`), its mesh stays as it is.
+- **Parts tab.** Pictures by kind, search, ready outfits (`WU_SETS`), My outfits (any character). Each worn piece has a
+  card: colour / Dye (a textured piece keeps its folds and pattern), **Move on the character** (handle: G move, T turn, S size, Esc
+  done), **Automatic fit** (puts fit, place and size back; Movement stays), Fit (tighter / looser, space to the skin in mm, push out, smooth, layer, tuck), Position /
+  turn / size (width, length, depth apart), Movement (amount, stiffness, weight, calm down, reach, wind). Settings are
+  saved per part in the `.char3d.json` only when they differ from the default (`GF_DEF`, `GF_RANGE`).
+- **Old wardrobe.** Hidden, not deleted: "Show the old wardrobe too". Saved characters that wear it still open, fitted
+  with the new code.
+- **Adding pieces.** `python3 v3/tools/wardrobe_import.py <vrm-avatar-maker folder> characters`, then
+  `node v3/tools/wardrobe_thumbs.js` with the repo served on port 8765.
+- Known: a model whose pieces are not named by what they are keeps them on: untick them under "This model's own pieces".
+
 ## Interaction Studio 3D (Daniel 2026-12-24)
 
 `Interaction Studio 3D.bat` -> `v3/tools/interactionstudio3d.html` (page code `v3/js/interactstudio.js`, physics
@@ -2681,7 +2731,7 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   proxy_import.py's body map (its own body + Rigify DEF bones as the source), its hair through vroid_hair.py's head map;
   a hair sheet .obj is cut into styles by group, each placed by its crown and band width. Weights always come from the
   UBC skin (hair: Head -> neck_01 -> spine_03), so the rig moves them exactly like every other part.
-- **Anime wardrobe** (QoL 8, Daniel 2026-12-14: "as many free outfits and hair as possible", no medieval default
+- **Anime wardrobe** (old wardrobe since 2026-12-24, see "Fitted wardrobe"; QoL 8, Daniel 2026-12-14: "as many free outfits and hair as possible", no medieval default
   look, standout anime characters, female AND male): the CC0 **Proxy** wardrobe (overscore_media, OpenGameArt; 199
   modern items) fitted to BOTH UBC bodies by `v3/tools/blender/proxy_import.py` into
   `characters/bases/proxy_parts/<slot>/<Female|Male>_<Item>.glb`: 29 hairstyles, 20 hats / hoods / headsets / cat ears,
@@ -2715,10 +2765,8 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
 - **Parts.** One per slot (hair, eyebrows, beard, headwear, face, neck, shoulders, over the top, torso, belt, skirt,
   arms, bracers, hands, legs, knee pads, socks, feet): dropdown + ◀ ▶ to flick through, colour, Fit (the part's own "Size" shape key), position / turn / size
   (moves the part on the body before the bake, so it still follows the bones). Parts made for another skeleton are not
-  listed. Switching male <-> female swaps worn outfit pieces to the matching ones. **Hide skin under clothes** (on by
-  default): a part with its own mask (`c3d_cover`, the anime wardrobe) hides exactly the body triangles under it (all
-  3 corners covered, `c3dCoverOf` / `c3dMask`); other parts hide the body triangles whose strongest bone their slot
-  covers (`C3D_COVER`).
+  listed. Switching male <-> female swaps worn outfit pieces to the matching ones. Skin under clothes is
+  drawn deeper, never cut ("Fitted wardrobe" above).
 - **Colour palette** (QoL 6, Daniel 2026-12-14): top of the Parts tab. 4 colours per character (`palette`: main /
   second / accent / hair), 12 ready palettes (chips) and My palettes (kind `pal` in presets.json, shared by every
   character, so one palette dresses a whole team). The 4 dots beside a part / accessory / weapon colour link it (`pal`

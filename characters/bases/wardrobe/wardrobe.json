@@ -1,0 +1,1328 @@
+{
+ "format": "pb_wardrobe",
+ "version": 1,
+ "source": "MakeHuman community assets (CC0), selection by github.com/ffunch/vrm-avatar-maker",
+ "bodies": {
+  "Female": "bases/wardrobe/_body/Female.glb",
+  "Male": "bases/wardrobe/_body/Male.glb"
+ },
+ "items": [
+  {
+   "file": "bases/wardrobe/beard/Goatee.glb",
+   "name": "Goatee",
+   "slot": "beard",
+   "body": "Male",
+   "layer": 3,
+   "tris": 386,
+   "author": "Rehman Polanski",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/beard/Jawline_Beard.glb",
+   "name": "Jawline Beard",
+   "slot": "beard",
+   "body": "Male",
+   "layer": 3,
+   "tris": 4368,
+   "author": "Rehman Polanski",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/beard/Long_Beard.glb",
+   "name": "Long Beard",
+   "slot": "beard",
+   "body": "Male",
+   "layer": 3,
+   "tris": 5682,
+   "author": "Rehman Polanski",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/beard/Moustache.glb",
+   "name": "Moustache",
+   "slot": "beard",
+   "body": "Male",
+   "layer": 3,
+   "tris": 1364,
+   "author": "Rehman Polanski",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/belt/Belt.glb",
+   "name": "Belt",
+   "slot": "belt",
+   "body": "Female",
+   "layer": 5,
+   "tris": 283,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/bracers/Leather_Bracers.glb",
+   "name": "Leather Bracers",
+   "slot": "bracers",
+   "body": "Female",
+   "layer": 5,
+   "tris": 748,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/bracers/Wristbands.glb",
+   "name": "Wristbands",
+   "slot": "bracers",
+   "body": "Female",
+   "layer": 5,
+   "tris": 450,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/face/Black_Frames.glb",
+   "name": "Black Frames",
+   "slot": "face",
+   "body": "Male",
+   "layer": 4,
+   "tris": 808,
+   "author": "spamrakuen",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Cartridge_Respirator.glb",
+   "name": "Cartridge Respirator",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/face/Domino_Mask.glb",
+   "name": "Domino Mask",
+   "slot": "face",
+   "body": "Male",
+   "layer": 4,
+   "tris": 2072,
+   "author": "culturalibre",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Eyepatch.glb",
+   "name": "Eyepatch",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/face/Half_Rim_Glasses.glb",
+   "name": "Half Rim Glasses",
+   "slot": "face",
+   "body": "Female",
+   "layer": 4,
+   "tris": 3284,
+   "author": "spamrakuen",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Half_Rim_Glasses.glb",
+   "name": "Half Rim Glasses",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Kitsune_Mask.glb",
+   "name": "Kitsune Mask",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/face/Narrow_Glasses.glb",
+   "name": "Narrow Glasses",
+   "slot": "face",
+   "body": "Female",
+   "layer": 4,
+   "tris": 1452,
+   "author": "spamrakuen",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/face/Red_Frames.glb",
+   "name": "Red Frames",
+   "slot": "face",
+   "body": "Female",
+   "layer": 4,
+   "tris": 1284,
+   "author": "spamrakuen",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/face/Round_Tinted_Glasses.glb",
+   "name": "Round Tinted Glasses",
+   "slot": "face",
+   "body": "Female",
+   "layer": 4,
+   "tris": 4396,
+   "author": "MRT",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Scouter.glb",
+   "name": "Scouter",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Ski_Goggles.glb",
+   "name": "Ski Goggles",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/face/Slit_Visor.glb",
+   "name": "Slit Visor",
+   "slot": "face",
+   "body": "Male",
+   "layer": 4,
+   "tris": 280,
+   "author": "made by this project (`pipeline/`)",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Sunglasses.glb",
+   "name": "Sunglasses",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/face/Visor.glb",
+   "name": "Visor",
+   "slot": "face",
+   "body": "Male",
+   "layer": 4,
+   "tris": 280,
+   "author": "made by this project (`pipeline/`)",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/feet/Black_Ankle_Boots.glb",
+   "name": "Black Ankle Boots",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 4128,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Black_Dress_Shoes.glb",
+   "name": "Black Dress Shoes",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 3320,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Black_Thigh_Boots.glb",
+   "name": "Black Thigh Boots",
+   "slot": "feet",
+   "body": "Female",
+   "layer": 2,
+   "tris": 4104,
+   "author": "culturalibre",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Blue_Knee_Boots.glb",
+   "name": "Blue Knee Boots",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 2312,
+   "author": "culturalibre",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Blue_Trainers.glb",
+   "name": "Blue Trainers",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 3064,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Combat_Boots.glb",
+   "name": "Combat Boots",
+   "slot": "feet",
+   "body": "Female",
+   "layer": 2,
+   "tris": 1712,
+   "author": "culturalibre",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Fur_Boots.glb",
+   "name": "Fur Boots",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 3792,
+   "author": "Rehman Polanski",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Green_Cuffed_Boots.glb",
+   "name": "Green Cuffed Boots",
+   "slot": "feet",
+   "body": "Female",
+   "layer": 2,
+   "tris": 2720,
+   "author": "culturalibre",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Leather_Shoes.glb",
+   "name": "Leather Shoes",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 3320,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Mary_Jane_Shoes.glb",
+   "name": "Mary Jane Shoes",
+   "slot": "feet",
+   "body": "Female",
+   "layer": 2,
+   "tris": 1004,
+   "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Red_Knee_Boots.glb",
+   "name": "Red Knee Boots",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 2888,
+   "author": "culturalibre",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/Trail_Sneakers.glb",
+   "name": "Trail Sneakers",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 3064,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/feet/White_Trainers.glb",
+   "name": "White Trainers",
+   "slot": "feet",
+   "body": "Male",
+   "layer": 2,
+   "tris": 3064,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hair/Blunt_Bob.glb",
+   "name": "Blunt Bob",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 2858,
+   "author": "MRT",
+   "licence": "CC0",
+   "swing": 0.5
+  },
+  {
+   "file": "bases/wardrobe/hair/Blunt_Bob_with_Bangs.glb",
+   "name": "Blunt Bob with Bangs",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 4976,
+   "author": "MRT",
+   "licence": "CC0",
+   "swing": 0.5
+  },
+  {
+   "file": "bases/wardrobe/hair/Bob.glb",
+   "name": "Bob",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 2248,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "swing": 0.35
+  },
+  {
+   "file": "bases/wardrobe/hair/Braid.glb",
+   "name": "Braid",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 5518,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "swing": 0.8
+  },
+  {
+   "file": "bases/wardrobe/hair/Curled_Bob.glb",
+   "name": "Curled Bob",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 2852,
+   "author": "MRT",
+   "licence": "CC0",
+   "swing": 0.5
+  },
+  {
+   "file": "bases/wardrobe/hair/Curled_Bob_with_Bangs.glb",
+   "name": "Curled Bob with Bangs",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 4976,
+   "author": "MRT",
+   "licence": "CC0",
+   "swing": 0.5
+  },
+  {
+   "file": "bases/wardrobe/hair/Inverted_Bob.glb",
+   "name": "Inverted Bob",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 2856,
+   "author": "MRT",
+   "licence": "CC0",
+   "swing": 0.5
+  },
+  {
+   "file": "bases/wardrobe/hair/Inverted_Bob_with_Bangs.glb",
+   "name": "Inverted Bob with Bangs",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 4996,
+   "author": "MRT",
+   "licence": "CC0",
+   "swing": 0.5
+  },
+  {
+   "file": "bases/wardrobe/hair/Long_Bob.glb",
+   "name": "Long Bob",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 4236,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "swing": 0.5
+  },
+  {
+   "file": "bases/wardrobe/hair/Long_Straight.glb",
+   "name": "Long Straight",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 4108,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "swing": 1
+  },
+  {
+   "file": "bases/wardrobe/hair/Ponytail.glb",
+   "name": "Ponytail",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 5352,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "swing": 1
+  },
+  {
+   "file": "bases/wardrobe/hair/Short_Cropped.glb",
+   "name": "Short Cropped",
+   "slot": "hair",
+   "body": "Male",
+   "layer": 9,
+   "tris": 1050,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hair/Short_Layered.glb",
+   "name": "Short Layered",
+   "slot": "hair",
+   "body": "Male",
+   "layer": 9,
+   "tris": 4948,
+   "author": "culturalibre",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hair/Short_Messy.glb",
+   "name": "Short Messy",
+   "slot": "hair",
+   "body": "Male",
+   "layer": 9,
+   "tris": 1092,
+   "author": "Cortu Johnstone",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hair/Short_Rounded.glb",
+   "name": "Short Rounded",
+   "slot": "hair",
+   "body": "Male",
+   "layer": 9,
+   "tris": 1922,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hair/Short_Side_Part.glb",
+   "name": "Short Side Part",
+   "slot": "hair",
+   "body": "Male",
+   "layer": 9,
+   "tris": 3344,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hair/Short_Swept.glb",
+   "name": "Short Swept",
+   "slot": "hair",
+   "body": "Male",
+   "layer": 9,
+   "tris": 3678,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hair/Straight_with_Bangs.glb",
+   "name": "Straight with Bangs",
+   "slot": "hair",
+   "body": "Female",
+   "layer": 9,
+   "tris": 1128,
+   "author": "Cortu Johnstone",
+   "licence": "CC0",
+   "swing": 0.7
+  },
+  {
+   "file": "bases/wardrobe/hands/Fingerless_Gloves.glb",
+   "name": "Fingerless Gloves",
+   "slot": "hands",
+   "body": "Female",
+   "layer": 5,
+   "tris": 2554,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hands/Long_Gloves.glb",
+   "name": "Long Gloves",
+   "slot": "hands",
+   "body": "Female",
+   "layer": 5,
+   "tris": 7304,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hands/Short_Gloves.glb",
+   "name": "Short Gloves",
+   "slot": "hands",
+   "body": "Female",
+   "layer": 5,
+   "tris": 6752,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Beret.glb",
+   "name": "Beret",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Cat_Ears.glb",
+   "name": "Cat Ears",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/head/Cloche_Hat.glb",
+   "name": "Cloche Hat",
+   "slot": "head",
+   "body": "Female",
+   "layer": 10,
+   "tris": 771,
+   "author": "AEthelraed_Unraed",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Cowboy_Hat.glb",
+   "name": "Cowboy Hat",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/head/Faun_Horns.glb",
+   "name": "Faun Horns",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 2495,
+   "author": "culturalibre",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/head/Fedora.glb",
+   "name": "Fedora",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 1244,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Headband.glb",
+   "name": "Headband",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/head/Horned_Skull_Helmet.glb",
+   "name": "Horned Skull Helmet",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 2550,
+   "author": "culturalibre",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/head/Horns.glb",
+   "name": "Horns",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 2368,
+   "author": "culturalibre",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/head/Monk_Hood.glb",
+   "name": "Monk Hood",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 3602,
+   "author": "Donitz",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/head/Motorcycle_Helmet.glb",
+   "name": "Motorcycle Helmet",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 3122,
+   "author": "culturalibre",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/head/Santa_Hat.glb",
+   "name": "Santa Hat",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 2016,
+   "author": "Joel Palmius",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/head/Sorcerer_Hood.glb",
+   "name": "Sorcerer Hood",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 3602,
+   "author": "MakeHuman community",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/head/Tilted_Fedora.glb",
+   "name": "Tilted Fedora",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 1244,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Top_Hat.glb",
+   "name": "Top Hat",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Witch_Hat.glb",
+   "name": "Witch Hat",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/head/Wizard_Hood.glb",
+   "name": "Wizard Hood",
+   "slot": "head",
+   "body": "Male",
+   "layer": 10,
+   "tris": 3602,
+   "author": "MakeHuman community",
+   "licence": "CC0",
+   "rigid": 1
+  },
+  {
+   "file": "bases/wardrobe/legs/Cargo_Trousers.glb",
+   "name": "Cargo Trousers",
+   "slot": "legs",
+   "body": "Male",
+   "layer": 3,
+   "tris": 392,
+   "author": "Cortu Johnstone",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Denim_Shorts.glb",
+   "name": "Denim Shorts",
+   "slot": "legs",
+   "body": "Female",
+   "layer": 3,
+   "tris": 500,
+   "author": "Cortu Johnstone",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Jean_Shorts.glb",
+   "name": "Jean Shorts",
+   "slot": "legs",
+   "body": "Female",
+   "layer": 3,
+   "tris": 2964,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Leather_Trousers.glb",
+   "name": "Leather Trousers",
+   "slot": "legs",
+   "body": "Male",
+   "layer": 3,
+   "tris": 2544,
+   "author": "Rehman Polanski",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Skinny_Jeans.glb",
+   "name": "Skinny Jeans",
+   "slot": "legs",
+   "body": "Female",
+   "layer": 3,
+   "tris": 1712,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Sport_Trousers.glb",
+   "name": "Sport Trousers",
+   "slot": "legs",
+   "body": "Female",
+   "layer": 3,
+   "tris": 1712,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Straight_Jeans.glb",
+   "name": "Straight Jeans",
+   "slot": "legs",
+   "body": "Male",
+   "layer": 3,
+   "tris": 1712,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Suit_Trousers.glb",
+   "name": "Suit Trousers",
+   "slot": "legs",
+   "body": "Male",
+   "layer": 3,
+   "tris": 1518,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/legs/Wool_Trousers.glb",
+   "name": "Wool Trousers",
+   "slot": "legs",
+   "body": "Male",
+   "layer": 3,
+   "tris": 2674,
+   "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/neck/Choker.glb",
+   "name": "Choker",
+   "slot": "neck",
+   "body": "Female",
+   "layer": 5,
+   "tris": 290,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/neck/Female_Neck_Warmer.glb",
+   "name": "Neck Warmer",
+   "slot": "neck",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/neck/Female_Neckerchief.glb",
+   "name": "Neckerchief",
+   "slot": "neck",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/neck/Female_Oversized_Scarf.glb",
+   "name": "Oversized Scarf",
+   "slot": "neck",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/outer/Field_Jacket_and_Shirt.glb",
+   "name": "Field Jacket and Shirt",
+   "slot": "outer",
+   "body": "Male",
+   "layer": 7,
+   "tris": 4284,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/outer/Kimono.glb",
+   "name": "Kimono",
+   "slot": "outer",
+   "body": "Female",
+   "layer": 7,
+   "tris": 5537,
+   "author": "Mindfront (Sweden)",
+   "licence": "CC0",
+   "cloth": 0.8
+  },
+  {
+   "file": "bases/wardrobe/outer/Monk_Robe.glb",
+   "name": "Monk Robe",
+   "slot": "outer",
+   "body": "Male",
+   "layer": 7,
+   "tris": 5946,
+   "author": "Donitz",
+   "licence": "CC0",
+   "cloth": 0.8
+  },
+  {
+   "file": "bases/wardrobe/outer/Sorcerer_Robe.glb",
+   "name": "Sorcerer Robe",
+   "slot": "outer",
+   "body": "Male",
+   "layer": 7,
+   "tris": 5946,
+   "author": "MakeHuman community",
+   "licence": "CC0",
+   "cloth": 0.8
+  },
+  {
+   "file": "bases/wardrobe/outer/Suit_Jacket_and_Shirt.glb",
+   "name": "Suit Jacket and Shirt",
+   "slot": "outer",
+   "body": "Male",
+   "layer": 7,
+   "tris": 3715,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/outer/Wizard_Robe.glb",
+   "name": "Wizard Robe",
+   "slot": "outer",
+   "body": "Male",
+   "layer": 7,
+   "tris": 5946,
+   "author": "MakeHuman community",
+   "licence": "CC0",
+   "cloth": 0.8
+  },
+  {
+   "file": "bases/wardrobe/skirt/Lace_Ruffle_Skirt.glb",
+   "name": "Lace Ruffle Skirt",
+   "slot": "skirt",
+   "body": "Female",
+   "layer": 5,
+   "tris": 5576,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 1
+  },
+  {
+   "file": "bases/wardrobe/skirt/Long_Full_Skirt.glb",
+   "name": "Long Full Skirt",
+   "slot": "skirt",
+   "body": "Female",
+   "layer": 5,
+   "tris": 5848,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 1
+  },
+  {
+   "file": "bases/wardrobe/skirt/Pencil_Skirt.glb",
+   "name": "Pencil Skirt",
+   "slot": "skirt",
+   "body": "Female",
+   "layer": 5,
+   "tris": 728,
+   "author": "MakeHuman team",
+   "licence": "CC0",
+   "cloth": 0.25
+  },
+  {
+   "file": "bases/wardrobe/socks/Ankle_Socks.glb",
+   "name": "Ankle Socks",
+   "slot": "socks",
+   "body": "Female",
+   "layer": 5,
+   "tris": 4408,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/socks/Knee_Socks.glb",
+   "name": "Knee Socks",
+   "slot": "socks",
+   "body": "Female",
+   "layer": 5,
+   "tris": 5264,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/socks/Thigh_Socks.glb",
+   "name": "Thigh Socks",
+   "slot": "socks",
+   "body": "Female",
+   "layer": 5,
+   "tris": 6004,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Black_Bodysuit.glb",
+   "name": "Black Bodysuit",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 1,
+   "tris": 5885,
+   "author": "MatCreator",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Blue_T-Shirt.glb",
+   "name": "Blue T-Shirt",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 1528,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Bodice.glb",
+   "name": "Bodice",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 1944,
+   "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Camisole.glb",
+   "name": "Camisole",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 4116,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 0.3
+  },
+  {
+   "file": "bases/wardrobe/torso/Cut_Out_Dress.glb",
+   "name": "Cut Out Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 6156,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 0.3
+  },
+  {
+   "file": "bases/wardrobe/torso/Denim_Shirt_and_Jeans.glb",
+   "name": "Denim Shirt and Jeans",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 5000,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Fitted_T-Shirt.glb",
+   "name": "Fitted T-Shirt",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 2068,
+   "author": "Joel Palmius",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Fluted_Evening_Dress.glb",
+   "name": "Fluted Evening Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 6432,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 0.9
+  },
+  {
+   "file": "bases/wardrobe/torso/Full_Skirt_Dress.glb",
+   "name": "Full Skirt Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 5395,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 1
+  },
+  {
+   "file": "bases/wardrobe/torso/Galactic_Uniform.glb",
+   "name": "Galactic Uniform",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 5096,
+   "author": "unknown",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Halter_Dress.glb",
+   "name": "Halter Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 3936,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 1
+  },
+  {
+   "file": "bases/wardrobe/torso/Halter_Midi_Dress.glb",
+   "name": "Halter Midi Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 5184,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 0.8
+  },
+  {
+   "file": "bases/wardrobe/torso/Halter_Top.glb",
+   "name": "Halter Top",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 5504,
+   "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Keyhole_Dress.glb",
+   "name": "Keyhole Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 5366,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 0.7
+  },
+  {
+   "file": "bases/wardrobe/torso/Knit_Sweater.glb",
+   "name": "Knit Sweater",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 4164,
+   "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Lace_Bodice_Dress.glb",
+   "name": "Lace Bodice Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 5304,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 1
+  },
+  {
+   "file": "bases/wardrobe/torso/Long_Sleeve_Shirt.glb",
+   "name": "Long Sleeve Shirt",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 2408,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Neon_Bodysuit.glb",
+   "name": "Neon Bodysuit",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 1,
+   "tris": 5885,
+   "author": "MakeHuman community",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Polo_Shirt.glb",
+   "name": "Polo Shirt",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 4106,
+   "author": "Namuhekam",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Slim_T-Shirt.glb",
+   "name": "Slim T-Shirt",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 2524,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Soft_T-Shirt.glb",
+   "name": "Soft T-Shirt",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 2524,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Space_Suit.glb",
+   "name": "Space Suit",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 1,
+   "tris": 5885,
+   "author": "MakeHuman community",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Sport_Crop_Top.glb",
+   "name": "Sport Crop Top",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 1724,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Strapless_Dress.glb",
+   "name": "Strapless Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 5167,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 1
+  },
+  {
+   "file": "bases/wardrobe/torso/Striped_Blouse.glb",
+   "name": "Striped Blouse",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 3464,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Striped_Combat_Suit.glb",
+   "name": "Striped Combat Suit",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 1,
+   "tris": 5680,
+   "author": "culturalibre",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Striped_Shirt.glb",
+   "name": "Striped Shirt",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 3088,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Tank_Top.glb",
+   "name": "Tank Top",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 1352,
+   "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Tiered_Dress.glb",
+   "name": "Tiered Dress",
+   "slot": "torso",
+   "body": "Female",
+   "layer": 4,
+   "tris": 5668,
+   "author": "MRT",
+   "licence": "CC0",
+   "cloth": 0.9
+  },
+  {
+   "file": "bases/wardrobe/torso/Tucked_T-Shirt.glb",
+   "name": "Tucked T-Shirt",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 2700,
+   "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/torso/Tunic.glb",
+   "name": "Tunic",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 3283,
+   "author": "Rehman Polanski",
+   "licence": "CC0",
+   "cloth": 0.5
+  },
+  {
+   "file": "bases/wardrobe/torso/White_T-Shirt.glb",
+   "name": "White T-Shirt",
+   "slot": "torso",
+   "body": "Male",
+   "layer": 4,
+   "tris": 5456,
+   "author": "MakeHuman team",
+   "licence": "CC0"
+  }
+ ]
+}

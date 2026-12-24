@@ -156,7 +156,7 @@ def write_c3d(f, kits):
             continue
         designs[folder] = d
         need = [d.get("base_file"), d.get("skin_file")] + [(p or {}).get("file") for p in (d.get("parts") or {}).values()]
-        need += [x for x in (d.get("part_bodies") or []) if isinstance(x, str)]   # the UBC bodies wardrobe parts are carried from (char3d.js c3dXferSrc)
+        need += [x for x in (d.get("part_bodies") or []) if isinstance(x, str)]   # the bodies the worn pieces were cut on (garment3d.js)
         base = d.get("base_file") or ""
         rig = re.sub(r"\.glb$", ".rig.json", base, flags=re.I) if base else ""
         if rig and rig != base and os.path.isfile(os.path.join(CHARS, rig)):
