@@ -552,6 +552,16 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   (the part's soft upper edge + the new slope) gets 3 Gaussian smoothing passes, zeros included, so the top bends
   onto the chest instead of kinking. Never onto another part's skin or across the middle; the cleavage, sides and fold
   below are unchanged (checked). Weight Studio slider (the Jiggle view shows it). Freya's breasts: 5.
+- Down the limb (`len` % 0..100, default 0 = off; Daniel 2026-12-24 "Lucia's whole upper leg is shaking ... it should
+  only be her glutes, with a secondary shake to the upper half of the thigh, it shouldn't be shaking by her knees";
+  `rfJigAlongF` / `rfJigAlong`): for a limb joint, how far down the limb its jiggling skin reaches, in % of the way from
+  the joint to its longest child joint (thigh: hip -> knee). Full over the first half of that, S-curve to none at `len`.
+  A joint without a child bone (a twist) measures along its parent's limb. The body's OTHER skin submeshes (Lucia's
+  legs under her hips mesh, `rfJigIsSkin`) take their own weights faded the same way (not only the main mesh's share
+  near their seam, which stopped the thigh dead there); on the seam a point takes its welded twin's share exactly,
+  easing into its own over `RF_JIG_SEAM` (4 cm). Clothes follow the skin under them. Weight Studio slider (the Jiggle
+  view shows it). Lucia: thigh twist jiggle removed (its skin is the lower thigh + knee), LeftUpLeg / RightUpLeg
+  amt .3 (was .5) + `len` 50 = a secondary shake on the upper half, glutes unchanged.
 - Corner only (`cov_corner` 1, default 0 = off; Daniel 2026-12-17 "stop the bleeding"): with 2+ outward gauges they
   reach ONLY together into the corner they all point into (Up 14 + Left 8 + Back 4 = the upper-outer-back flare of a
   breast), not each straight out on its own side (which spilled under / behind it). Weight Studio checkbox, Character
