@@ -8,7 +8,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const UAL = 'ual_swordsman/ual_swordsman.glb', LIB = 'ual_swordsman/ual_moves.glb', COLORS = ['#7aa2ff', '#ff8d7a', '#7fe0a8', '#ffcf6a', '#c79bff', '#6fd8e8'];
 const BODY0 = {weight: 0, tone: 1, balance: 1, soft: 1, softs: {}, hold: false, fall: 'auto', after: 'stay', weapon: 'solid'};
 const newDoc = () => ({format: 'pb_scene', version: 1, name: 'New_scene', dur: 4, env: 'studio', phys: {on: true, strength: 1, friction: .5, bounce: .25, jiggle: true}, actors: []});
-const S = {doc: newDoc(), cast: new Map(), sel: '', blk: '', dir: null, files: {chars: [], fighters: [], scenes: [], packs: [], paragon: []}, src: {}, sim: null, simN: 0, t: 0, play: false, hist: [], fut: [], saved: '', clipSrc: LIB, find: '', takes: null, ink: true};
+const S = {doc: newDoc(), cast: new Map(), sel: '', blk: '', dir: null, files: {chars: [], fighters: [], scenes: [], packs: [], paragon: [], bases: []}, src: {}, sim: null, simN: 0, t: 0, play: false, hist: [], fut: [], saved: '', clipSrc: LIB, find: '', takes: null, ink: true};
 S.saved = JSON.stringify(S.doc);
 function status(t, warn) { $('status').textContent = t; $('status').className = warn ? 'warn' : ''; }
 const dirty = () => JSON.stringify(S.doc) !== S.saved, actor = id => S.doc.actors.find(a => a.id === id), sel = () => actor(S.sel) || null;
@@ -19,8 +19,11 @@ async function dirFile(path) { let h = S.dir; const p = path.split('/'); for (le
 async function load(path) { if (S.dir) { try { return await (await dirFile(path)).arrayBuffer(); } catch (e) {} }
   for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path); if (r.ok) return await r.arrayBuffer(); } catch (e) {} } return null; }
 pbwMeshSource = id => load('weapons3d/' + id + '.glb');
+/* the base bodies that carry animations of their own (inside the body's .glb); only the start of each file is read */
+async function clipCount(path) { try { const f = S.dir ? await dirFile(path) : new Blob([await load(path) || new ArrayBuffer(0)]), n = new DataView(await f.slice(0, 20).arrayBuffer()).getUint32(12, true); return (JSON.parse(await f.slice(20, 20 + n).text()).animations || []).length; } catch (e) { return 0; } }
+async function listBases() { const L = C3D_BASES.map(b => b.file).filter(f => f !== UAL), n = await Promise.all(L.map(clipCount)); return L.filter((f, i) => n[i]); }
 async function listDir(path) { const out = []; if (!S.dir) return out; try { let h = S.dir; for (const p of path.split('/')) h = await h.getDirectoryHandle(p); for await (const [n, e] of h.entries()) if (e.kind === 'file' && /\.glb$/i.test(n)) out.push(path + '/' + n); } catch (e) {} return out.sort(); }
-async function scan() { const F = {chars: [], fighters: [], scenes: await listDir('scenes'), packs: await listDir('ual_swordsman/packs'), paragon: await listDir('ual_swordsman/paragon')};
+async function scan() { const F = {chars: [], fighters: [], scenes: await listDir('scenes'), packs: await listDir('ual_swordsman/packs'), paragon: await listDir('ual_swordsman/paragon'), bases: await listBases()};
   if (S.dir) { try { for await (const [n, e] of S.dir.entries()) { if (e.kind !== 'directory' || /^(_|bases$|scenes$|weapons3d$|ual_swordsman$)/.test(n)) continue;
         try { await e.getFileHandle(n + '.char3d.json'); F.chars.push(n); continue; } catch (x) {} try { await e.getFileHandle(n + '.glb'); F.fighters.push(n); } catch (x) {} } } catch (e) { status('Could not read the folder: ' + e.message, true); } }
   F.chars.sort(); F.fighters.sort(); S.files = F; fillOpen(); return F; }
@@ -28,7 +31,7 @@ function fillOpen() { $('openSel').innerHTML = '<option value="">Open scene…</
 /* a clip file, read once; big packs nobody in the scene uses are let go again */
 async function clipFile(path) { if (S.src[path]) return S.src[path]; S.src[path] = (async () => { const buf = await load(path); if (!buf) throw new Error('missing ' + path); const g = await c3dParse(buf); if (typeof ktExpandAll === 'function') ktExpandAll(g); return g; })();
   try { return await S.src[path]; } catch (e) { delete S.src[path]; throw e; } }
-function dropPacks() { const used = new Set([S.clipSrc]); S.doc.actors.forEach(a => { a.blocks.forEach(b => used.add(b.src)); if (a.idle) used.add(a.idle.src); }); Object.keys(S.src).forEach(p => { if (/\/(packs|paragon)\//.test(p) && !used.has(p)) delete S.src[p]; }); }
+function dropPacks() { const used = new Set([S.clipSrc]); S.doc.actors.forEach(a => { a.blocks.forEach(b => used.add(b.src)); if (a.idle) used.add(a.idle.src); }); Object.keys(S.src).forEach(p => { if (/\/(packs|paragon)\/|^bases\//.test(p) && !used.has(p)) delete S.src[p]; }); }
 
 /* ---------------------------------------------------------------- view */
 const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true, preserveDrawingBuffer: true}); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -64,7 +67,7 @@ async function designOf(a) { const r = await ScenePlay.designOf(a, load, clipFil
 function dropCast(id) { const c = S.cast.get(id); if (!c) return; if (c.ch) scene.remove(c.ch.root); if (c.pts) scene.remove(c.pts); S.cast.delete(id); }
 async function buildActor(a) { const key = srcKey(a), old = S.cast.get(a.id); if (old && old.key === key) return old; dropCast(a.id); const {d, own} = await designOf(a), ch = await c3dBuild(d, load, grad), w = await IX.weaponsOf(ch);
   const c = {key, ch, own, clips: new Map(), body: IX.buildBody(ch, w), sw: c3dSwingSetup(ch.model), face: c3dFaceMeshes(ch.root), faceSt: {}}; c.sw.key = ch.swKey;
-  if (ch.problems.length) status(a.label + ': ' + ch.problems.join(' · '), true); scene.add(ch.root); S.cast.set(a.id, c); return c; }
+  if (ch.problems.length) status(a.label + ': ' + ch.problems.join(' · '), true); ch.root.visible = false; scene.add(ch.root); S.cast.set(a.id, c); return c; }
 /* a clip fitted to this body by the game's own retargeting */
 async function clipFor(c, ref) { const k = ref.src + '|' + ref.clip; if (c.clips.has(k)) return c.clips.get(k); const g = await clipFile(ref.src), clip = g.animations.find(x => x.name === ref.clip); if (!clip) throw new Error('no animation ' + ref.clip + ' in ' + ref.src);
   const s = fit(c, clip, g.scene); c.clips.set(k, s); return s; }
@@ -79,10 +82,10 @@ const optOf = a => Object.assign({}, BODY0, a.body, {weight: a.body.weight || 0,
 let solving = 0; const wait = () => new Promise(r => setTimeout(r));
 /* build what is missing, lay the clips out, start the physics again from frame 0 */
 async function resolve() { const n = ++S.simN; S.solve = true; const ids = new Set(S.doc.actors.map(a => a.id)); [...S.cast.keys()].forEach(id => { if (!ids.has(id)) dropCast(id); }); $('empty').hidden = S.doc.actors.length > 0;
-  const list = []; for (const a of S.doc.actors) { try { if (!S.cast.has(a.id) || S.cast.get(a.id).key !== srcKey(a)) { status('Building ' + a.label + '…'); await wait(); } const c = await buildActor(a); if (n !== S.simN) return; c.C = await motionOf(a, c); const opt = optOf(a);
+  const list = []; for (const a of S.doc.actors) { try { if (!S.cast.has(a.id) || S.cast.get(a.id).key !== srcKey(a)) { status('Building ' + a.label + '…'); await wait(); } const c = await buildActor(a); if (n !== S.simN) return; c.C = await motionOf(a, c); if (!c.held) { place(a, c); IX.poseTarget(c.ch, c.C, Math.round(S.t * IX.FPS)); c.ch.root.updateMatrixWorld(true); keepPose(c); c.ch.root.visible = true; } const opt = optOf(a);
       if (opt.after === 'up') { const g = await clipFor(c, {src: UAL, clip: 'getup'}); opt.getup = IX.compose(c.ch, [], g, g.dur); } list.push({id: a.id, body: c.body, C: c.C, opt}); } catch (e) { console.error(e); status(a.label + ': ' + e.message, true); } if (n !== S.simN) return; }
   if (!list.length) { S.sim = null; S.solve = false; draw(); return; }
-  S.cast.forEach(c => { if (c.dents) c.dents.reset(); }); const sim = new IX.Sim(list, S.doc.phys); sim.begin(); S.sim = sim; list.forEach((l, i) => { const c = S.cast.get(l.id); c.i = i; if (!c.dents || c.dents.body !== c.body) c.dents = new IX.Dents(c.body, l.opt); c.dents.opt = l.opt; });
+  const sim = new IX.Sim(list, S.doc.phys); sim.begin(); S.sim = sim; list.forEach((l, i) => { const c = S.cast.get(l.id); c.i = i; if (!c.dents || c.dents.body !== c.body) c.dents = new IX.Dents(c.body, l.opt); c.dents.opt = l.opt; });
   S.shown = -1; S.solve = false; if (list.length > 1) status('Working out the scene…'); hitsUi(); lanes(); }
 let resolveT = 0; function soon(ms) { clearTimeout(resolveT); resolveT = setTimeout(resolve, ms === undefined ? 60 : ms); }
 /* a slice of physics per drawn frame, until the whole scene is solved */
@@ -91,7 +94,12 @@ function solveSlice(ms) { const s = S.sim; if (!s || s.f >= s.n - 1) return; con
 function report() { if (!S.sim) return; const h = meetings().map(m => m.e), over = h.find(e => e.kind === 'hit' && e.f <= 2); if (over) { status((actor(over.a) || {}).label + ' and ' + (actor(over.b) || {}).label + ' already touch at the start: they are pushed apart from the first frame. Move them apart if that is not meant.', true); return; } const n = h.filter(e => e.kind === 'hit').length; status(h.length ? n + (n === 1 ? ' impact' : ' impacts') + (h.some(e => e.kind === 'fall') ? ', ' + h.filter(e => e.kind === 'fall').map(e => (actor(e.a) || {}).label + ' goes down').join(', ') : '') + '.' : S.doc.actors.length > 1 ? 'Nobody touches anybody yet: move them closer, or use Line up the hit.' : 'Ready.'); }
 
 /* ---------------------------------------------------------------- drawing a moment of the scene */
-function showFrame(dt) { const s = S.sim; if (!s) return; const f = Math.min(S.t * IX.FPS, s.f), jump = S.shown < 0 || Math.abs(f - S.shown) > 8 || f < S.shown - .01, live = S.doc.phys.jiggle !== false; if (S.shown === f && !dt) return; const same = S.shown === f; S.shown = f;
+/* Every change solves the scene again from frame 0. Until that has reached the moment on screen, the picture and the
+   time hold still (hold / keepPose): the scene only ever plays because Play was pressed. */
+const behind = () => S.solve || !!S.sim && S.sim.f < Math.min(S.t * IX.FPS, S.sim.n - 1) - 1e-6;
+function keepPose(c) { const L = [c.ch.root]; c.ch.root.traverse(o => { if (o.isBone) L.push(o); }); c.held = L.map(o => [o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); }
+function hold() { S.cast.forEach(c => { if (!c.held) return; c.held.forEach(([o, p, q, k]) => { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(k); }); c.ch.root.updateMatrixWorld(true); }); }
+function showFrame(dt) { const s = S.sim; if (!s) return; const f = Math.min(S.t * IX.FPS, s.f), jump = S.shown < 0 || Math.abs(f - S.shown) > 8 || f < S.shown - .01, live = S.doc.phys.jiggle !== false; if (S.shown === f && !dt) { hold(); return; } const same = S.shown === f; if (S.shown < 0) S.cast.forEach(c => { if (c.dents) c.dents.reset(); }); S.shown = f;
   s.A.forEach((A, i) => { const c = S.cast.get(A.a.id); if (!c) return; c.dents.lift(); IX.applyFrame(s, i, f); if (!c.sw || c.sw.key !== c.ch.swKey) { c.sw = c3dSwingSetup(c.ch.model); c.sw.key = c.ch.swKey; }
     c3dSwingTick(c.sw, jump ? 1 / 60 : same ? 0 : dt, live && c.ch.design.swing_on !== false); c3dFaceTick(c.faceSt, c.face, c.mood || {}, dt || 0, true); c.ch.root.updateMatrixWorld(true); });
   if (S.doc.phys.on !== false) s.A.forEach((A, i) => { const c = S.cast.get(A.a.id); if (!c || !A.b) return; const near = s.A.filter((x, j) => j !== i && !x.o.ghost).map(x => ({body: x.b, opt: x.o})); c.dents.update(near, jump ? 0 : dt, jump); });
@@ -101,10 +109,10 @@ function showFrame(dt) { const s = S.sim; if (!s) return; const f = Math.min(S.t
   /* a ring at each impact for a moment: bigger = harder */
   while (marks.children.length) { const m = marks.children.pop(); m.material.dispose(); m.parent = null; } s.hits().forEach(e => { if (e.kind !== 'hit') return; const u = (f - e.f) / 14; if (u < 0 || u > 1) return; const m = new THREE.Mesh(markGeo, new THREE.MeshBasicMaterial({color: 0xffe08a, transparent: true, opacity: .9 * (1 - u), depthTest: false, side: THREE.DoubleSide})); m.position.fromArray(e.p); m.quaternion.copy(cam.quaternion); m.scale.setScalar((.03 + Math.min(.2, e.F / 12000)) * (.4 + u)); m.renderOrder = 6; marks.add(m); });
   const a = sel(), c = a && S.cast.get(a.id); ring.visible = !!c; if (c) { if (S.drag) { ring.position.x = a.x; ring.position.z = a.z; } else { ring.position.x = a.x; ring.position.z = a.z; } ring.rotation.y = a.yaw * Math.PI / 180; ring.children.forEach(m => m.material.color.set(a.color)); }
-  if (S.follow) { const m = middle(), d = m.clone().sub(S.follow); d.y = 0; ctl.target.add(d); cam.position.add(d); S.follow = m; } }
-const clock = new THREE.Clock(); function tick(dt) { if (S.busy) return; solveSlice(S.play ? 9 : 24); const s = S.sim;
-  if (S.play && s) { S.t += dt * +$('speedSel').value; const end = S.doc.dur; if (S.t >= end) { if (S.loop !== false) S.t = 0; else { S.t = end; setPlay(false); } } if (S.t * IX.FPS > s.f) S.t = s.f / IX.FPS; }
-  if (S.jig > 0) S.jig--; showFrame(S.play ? dt * +$('speedSel').value : 0); if (world) world.update(dt, cam.position); headUi(); ctl.update(); renderer.render(scene, cam); }
+  S.cast.forEach(keepPose); if (S.follow) { const m = middle(), d = m.clone().sub(S.follow); d.y = 0; ctl.target.add(d); cam.position.add(d); S.follow = m; } }
+const clock = new THREE.Clock(); function tick(dt) { if (S.busy) return; solveSlice(S.play && !behind() ? 9 : 24); const s = S.sim, wait = behind();
+  if (S.play && s && !wait) { S.t += dt * +$('speedSel').value; const end = S.doc.dur; if (S.t >= end) { if (S.loop !== false) S.t = 0; else { S.t = end; setPlay(false); } } if (S.t * IX.FPS > s.f) S.t = s.f / IX.FPS; }
+  if (S.jig > 0) S.jig--; if (wait) hold(); else showFrame(S.play ? dt * +$('speedSel').value : 0); if (world) world.update(dt, cam.position); headUi(); ctl.update(); renderer.render(scene, cam); }
 let looping = true; function loop() { if (looping) requestAnimationFrame(loop); tick(Math.min(.05, clock.getDelta())); }
 function setPlay(v) { S.play = v; if (v && S.t >= S.doc.dur - .02) S.t = 0; $('playBtn').textContent = v ? 'Pause' : 'Play'; }
 function go(t) { S.t = Math.max(0, Math.min(S.doc.dur, t)); headUi(); }
@@ -117,7 +125,7 @@ cvs.addEventListener('pointerdown', e => { if (e.button) return; aim(e); const g
   e.stopImmediatePropagation(); if (S.sel !== id) { S.sel = id; S.blk = ''; draw(); lanes(); } const b = actor(id); S.drag = {mode, id, dx: hit ? b.x - g.x : 0, dz: hit ? b.z - g.z : 0, moved: false}; ctl.enabled = false; cvs.setPointerCapture(e.pointerId); }, true);
 cvs.addEventListener('pointermove', e => { const D = S.drag; if (!D) return; aim(e); const g = new THREE.Vector3(); if (!ray.ray.intersectPlane(ground, g)) return; const a = actor(D.id), c = S.cast.get(D.id); D.moved = true; S.play && setPlay(false);
   if (D.mode === 'move') { a.x = +(g.x + D.dx).toFixed(3); a.z = +(g.z + D.dz).toFixed(3); } else a.yaw = +(Math.atan2(g.x - a.x, g.z - a.z) * 180 / Math.PI).toFixed(1); preview(a, c); });
-function preview(a, c) { if (!c || !c.C) return; S.simN++; S.sim = null; place(a, c); S.cast.forEach((k, id) => { if (k.C) { if (k.dents) k.dents.reset(); IX.poseTarget(k.ch, k.C, Math.round(S.t * IX.FPS)); k.ch.root.updateMatrixWorld(true); } }); ring.position.x = a.x; ring.position.z = a.z; ring.rotation.y = a.yaw * Math.PI / 180; }
+function preview(a, c) { if (!c || !c.C) return; S.simN++; S.sim = null; place(a, c); S.cast.forEach((k, id) => { if (k.C) { if (k.dents) k.dents.reset(); IX.poseTarget(k.ch, k.C, Math.round(S.t * IX.FPS)); k.ch.root.updateMatrixWorld(true); keepPose(k); } }); ring.position.x = a.x; ring.position.z = a.z; ring.rotation.y = a.yaw * Math.PI / 180; }
 function endDrag() { const D = S.drag; if (!D) return; S.drag = null; ctl.enabled = true; if (D.moved) { change((D.mode === 'move' ? 'move ' : 'turn ') + actor(D.id).label); draw(); } } cvs.addEventListener('pointerup', endDrag); cvs.addEventListener('pointercancel', endDrag);
 
 /* ---------------------------------------------------------------- history */
@@ -132,7 +140,7 @@ $('name').onchange = () => { S.doc.name = clean($('name').value); $('name').valu
 /* ---------------------------------------------------------------- characters */
 async function addActor(kind, id, where) { const n = S.doc.actors.length, base = C3D_BASES.find(b => b.id === id), label0 = kind === 'base' ? (base || {}).name || id : id; let label = label0, k = 2; while (S.doc.actors.some(a => a.label === label)) label = label0 + ' ' + k++;
   const a = Object.assign({id: 'a' + Math.random().toString(36).slice(2, 8), label, color: COLORS[n % COLORS.length], src: {kind, id}, weapons: null, x: 0, z: n ? +(.9 * Math.ceil(n / 2) * (n % 2 ? 1 : -1)).toFixed(2) : -.6, yaw: n % 2 ? 180 : 0, idle: {src: LIB, clip: 'u1_idle'}, blocks: [], body: JSON.parse(JSON.stringify(BODY0)), take: ''}, where || {});
-  S.doc.actors.push(a); S.sel = a.id; S.blk = ''; commit('add ' + label); draw(); lanes(); await resolve(); if (S.doc.actors.length < 3) view(across()); draw(); return a; }
+  S.doc.actors.push(a); S.sel = a.id; S.blk = ''; commit('add ' + label); draw(); lanes(); await resolve(); ownList(a, true); if (S.doc.actors.length < 3) view(across()); draw(); return a; }
 /* turn to the nearest other character / to a named one */
 function face(a, b) { a.yaw = +(Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI).toFixed(1); }
 /* put the target where the strike lands: the attacker keeps its place, the other one moves */
@@ -147,8 +155,8 @@ const HITS = [['', 'Whatever is at that height'], ['Head', 'Head'], ['Spine2', '
 /* ---------------------------------------------------------------- the panel */
 function slider(id, label, val, min, max, step, def, title) { return '<div class="f' + (Math.abs(val - def) > 1e-9 ? ' changed' : '') + '" data-id="' + id + '" title="' + esc(title || '') + '"><label>' + esc(label) + '</label><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" aria-label="' + esc(label) + '"><input type="number" step="' + step + '" value="' + +(+val).toFixed(3) + '" aria-label="' + esc(label) + ' value"><button type="button" class="reset" data-reset="' + def + '" title="Reset" aria-label="Reset ' + esc(label) + '">↺</button></div>'; }
 const chk = (id, on, label, title) => '<label class="chk" title="' + esc(title || '') + '"><input type="checkbox" data-chk="' + id + '"' + (on ? ' checked' : '') + '> <span>' + esc(label) + '</span></label>', opts = (L, v) => L.map(([k, t]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
-const srcName = p => p.split('/').pop().replace(/\.glb$/i, '').replace(/_/g, ' ');
-function draw() { const D = S.doc, a = sel(), F = S.files, P = D.phys, others = a ? D.actors.filter(b => b !== a) : [], keep = $('side').scrollTop, open = {}; $('side').querySelectorAll('details').forEach(d => { open[d.dataset.d] = d.open; }); const det = (k, t, h) => '<details data-d="' + k + '"' + (open[k] ? ' open' : '') + '><summary>' + t + '</summary>' + h + '</details>';
+const srcName = p => (C3D_BASES.find(b => b.file === p && p !== UAL) || {}).name || p.split('/').pop().replace(/\.glb$/i, '').replace(/_/g, ' ');
+function draw() { if (S.last !== S.sel) { S.last = S.sel; ownList(sel()); } const D = S.doc, a = sel(), F = S.files, P = D.phys, others = a ? D.actors.filter(b => b !== a) : [], keep = $('side').scrollTop, open = {}; $('side').querySelectorAll('details').forEach(d => { open[d.dataset.d] = d.open; }); const det = (k, t, h) => '<details data-d="' + k + '"' + (open[k] ? ' open' : '') + '><summary>' + t + '</summary>' + h + '</details>';
   let h = '<h3>Characters</h3>' + D.actors.map(b => '<div class="who" role="option" tabindex="0" data-sel="' + b.id + '" aria-selected="' + (b === a) + '"><i style="background:' + b.color + '"></i><b>' + esc(b.label) + '</b><small>' + Math.round(b.body.weight || (S.cast.get(b.id) || {body: {auto: 0}}).body.auto) + ' kg</small><button type="button" data-del="' + b.id + '" title="Take out of the scene" aria-label="Remove ' + esc(b.label) + '">✕</button></div>').join('') +
     '<select id="addSel" aria-label="Add a character"><option value="">Add a character…</option>' + (F.chars.length ? '<optgroup label="Your characters">' + F.chars.map(c => '<option value="char:' + esc(c) + '">' + esc(c) + '</option>').join('') + '</optgroup>' : '') + '<optgroup label="Base bodies">' + C3D_BASES.map(b => '<option value="base:' + b.id + '">' + esc(b.name) + '</option>').join('') + '</optgroup>' + (F.fighters.length ? '<optgroup label="Fighters">' + F.fighters.map(c => '<option value="fighter:' + esc(c) + '">' + esc(c) + '</option>').join('') + '</optgroup>' : '') + '</select>';
   if (a) { const w = a.weapons || {}, B = a.body, c = S.cast.get(a.id), kg = c ? c.body.auto : 70, W = [['*', 'As the character has it'], ['', 'Empty hand']].concat(Object.keys(PBW_MODELS).map(k => [k, PBW_MODELS[k].name])), ws = s => w[s] === undefined || w[s] === null ? '*' : w[s];
@@ -163,8 +171,12 @@ function draw() { const D = S.doc, a = sel(), F = S.files, P = D.phys, others = 
       det('place', 'Exact place', slider('a.x', 'Left / right (m)', a.x, -5, 5, .01, 0) + slider('a.z', 'Forward / back (m)', a.z, -5, 5, .01, 0) + slider('a.yaw', 'Turned (deg)', a.yaw, -180, 180, 1, 0)); }
   if (D.actors.length) h += det('phys', 'Collision settings', chk('phys.on', P.on !== false, 'Characters collide', 'Off = every animation plays exactly as made, straight through the others') + chk('phys.jiggle', P.jiggle !== false, 'Flesh, hair and cloth move') + slider('f.strength', 'Impact strength', P.strength, .1, 6, .1, 1, '1 = real. Higher throws the one being hit further (the one hitting is not thrown back more)') + slider('f.friction', 'Friction', P.friction, 0, 1.5, .05, .5) + slider('f.bounce', 'Bounce', P.bounce, 0, 1, .05, .25)) + '<h3>Impacts</h3><div id="hits"></div>';
   $('side').innerHTML = h; $('side').scrollTop = keep; if (a) fillClips(); hitsUi(); }
+/* a character's own moves: the file saved for it (fighter / Character Studio character) and the ones its base body carries */
+const ownMoves = a => { const c = a && S.cast.get(a.id), B = c && c.ch.base; return [c && c.own, B && S.files.bases.includes(B.file) && B.file].filter(Boolean); };
+/* the list opens on the picked character's own moves, and never stays on another character's */
+function ownList(a, first) { const own = ownMoves(a), other = S.doc.actors.some(x => x !== a && ownMoves(x).includes(S.clipSrc)); if (own.includes(S.clipSrc) || !first && !other) return; S.clipSrc = own[0] || LIB; dropPacks(); }
 function srcOpts() { const F = S.files, a = sel(), c = a && S.cast.get(a.id), g = (t, L) => L.length ? '<optgroup label="' + t + '">' + L.map(p => '<option value="' + esc(p) + '"' + (p === S.clipSrc ? ' selected' : '') + '>' + esc(srcName(p)) + '</option>').join('') + '</optgroup>' : '';
-  return '<option value="' + LIB + '"' + (S.clipSrc === LIB ? ' selected' : '') + '>Move library</option><option value="' + UAL + '"' + (S.clipSrc === UAL ? ' selected' : '') + '>Game moves</option>' + g('Its own moves', c && c.own ? [c.own] : []) + g('Move packs', F.packs) + g('Paragon heroes', F.paragon) + g('Fighters', F.fighters.map(n => n + '/' + n + '.glb')) + g('Scenes', F.scenes); }
+  return g('Its own moves', ownMoves(a)) + '<option value="' + LIB + '"' + (S.clipSrc === LIB ? ' selected' : '') + '>Move library</option><option value="' + UAL + '"' + (S.clipSrc === UAL ? ' selected' : '') + '>Game moves</option>' + g('Base bodies', F.bases.filter(f => !ownMoves(a).includes(f))) + g('Move packs', F.packs) + g('Paragon heroes', F.paragon) + g('Fighters', F.fighters.map(n => n + '/' + n + '.glb')) + g('Scenes', F.scenes); }
 const NAMES = {}; const nice = r => !r || !r.clip ? '' : (NAMES[r.src] || {})[r.clip] || r.clip.replace(/^u\d_/, '').replace(/__/g, ' · ').replace(/_/g, ' ');
 async function fillClips() { const box = $('clips'), src = S.clipSrc; if (!box) return; box.innerHTML = '<div class="g">Reading…</div>'; let g; try { g = await clipFile(src); } catch (e) { box.innerHTML = '<div class="g">' + esc(e.message) + '</div>'; return; } if (src !== S.clipSrc || !$('clips')) return;
   const meta = (g.scene.userData || {}).pb_moves || {}, G = {}, q = S.find.toLowerCase(), N = NAMES[src] = NAMES[src] || {}; g.animations.forEach(c => { const m = meta[c.name] || {}; if (m.name) N[c.name] = m.name; const t = nice({src, clip: c.name}); if (q && (t + ' ' + c.name + ' ' + (m.cat || '')).toLowerCase().indexOf(q) < 0) return; (G[m.cat || 'Moves'] = G[m.cat || 'Moves'] || []).push([c.name, t, c.duration]); });
