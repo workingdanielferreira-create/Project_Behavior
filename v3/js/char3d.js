@@ -374,6 +374,7 @@ async function c3dSetSkin(ch, id) { const s = (ch.base.skins || []).find(x => x.
   ch.meshes.forEach(m => { if (m && m.mesh && m.mesh.userData && m.mesh.userData.rfBaseMesh) { const bm = m.mesh.material; if (bm && bm !== mat) { bm.map = tex; bm.needsUpdate = true; } } }); }   // the breast base set (rigfit.js rfBaseScene) wears the body's skin
 /* put a part on (cfg = {file, tint, fit, pos, rot, scale}) or take it off (cfg null) */
 async function c3dSetPart(ch, slot, cfg) {
+  const T = ch.partTurn || (ch.partTurn = {}), turn = T[slot] = (T[slot] || 0) + 1;   // two picks in a row: only the last one goes on
   const old = ch.meshes.filter(m => m.kind === 'part' && m.slot === slot);
   old.forEach(m => { const o = m.mesh; c3dSwingDrop(o); o.parent && o.parent.remove(o); const ink = o.userData.c3d.ink; ink.parent && ink.parent.remove(ink); });
   ch.meshes = ch.meshes.filter(m => old.indexOf(m) < 0);
@@ -384,6 +385,7 @@ async function c3dSetPart(ch, slot, cfg) {
   /* every wardrobe piece is fitted onto this body from the body it was cut on (garment3d.js); a part of any other kind
      needs this base's own bones */
   const gi = host ? gfInfo(ch, cfg.file, gl.scene) : null, R = gi ? await gfRef(ch.load, gi.ref) : null;
+  if (T[slot] !== turn) return false;
   let n = 0; found.forEach(o0 => { const gf = R ? gfGarment(ch, R, o0, host.mesh, Object.assign({}, gi, {slot})) : null, o = gf ? gf.mesh : o0;
     const w = c3dWrap(o, ch.bones, ch.grad, {kind: 'part', slot, name: o.name, fix: gf ? null : ch.rigFix, gar: gf ? gf.G : null});
     if (!w) return; parent.add(w); ch.meshes.push({mesh: w, kind: 'part', slot, name: o.name}); n++; });

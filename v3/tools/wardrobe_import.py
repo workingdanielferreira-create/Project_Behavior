@@ -12,7 +12,7 @@ Outfits modelled as one mesh (shirt + jeans) are cut into their loose pieces, so
 
   python3 v3/tools/wardrobe_import.py <vrm-avatar-maker folder> characters     (needs numpy + pillow)
 """
-import gzip, io, json, os, struct, sys
+import gzip, io, json, os, re, struct, sys
 import numpy as np
 from PIL import Image
 
@@ -295,6 +295,125 @@ def picture(path, cut):
     return f.getvalue()
 
 
+# gloves, socks, bands: a thin layer cut straight out of the body's own surface, so they lie on any body as its skin does
+SKINTIGHT = [  # name, slot, what, colour, off the skin (m)
+    ("Short Gloves", "hands", ("arm", None, .035), [.07, .07, .08], .0025),
+    ("Long Gloves", "hands", ("arm", None, .20), [.55, .04, .06], .0025),
+    ("Fingerless Gloves", "hands", ("mitt", None, .05), [.12, .10, .09], .0025),
+    ("Wristbands", "bracers", ("arm", .015, .085), [.75, .12, .1], .005),
+    ("Leather Bracers", "bracers", ("arm", .02, .19), [.30, .17, .09], .006),
+    ("Ankle Socks", "socks", ("leg", None, .04), [.9, .9, .92], .002),
+    ("Knee Socks", "socks", ("leg", None, .36), [.08, .08, .1], .002),
+    ("Thigh Socks", "socks", ("leg", None, .56), [.1, .09, .12], .002),
+    ("Choker", "neck", ("neck", .012, .03), [.06, .05, .07], .004),
+    ("Belt", "belt", ("waist", .02, .06), [.26, .14, .07], .009),
+]
+
+
+def clip(P, F, tri, f, sign):
+    """keeps the part of the faces where sign * f >= 0 (new points on the cut line)"""
+    f = f * sign
+    P, F, val, out, cut = list(P), list(F), list(f), [], {}
+
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in cut:
+            u = val[a] / (val[a] - val[b])
+            cut[k] = len(P)
+            P.append(P[a] + (P[b] - P[a]) * u)
+            F.append(F[a] + (F[b] - F[a]) * u)
+            val.append(0.0)
+        return cut[k]
+    for t in tri:
+        poly = []
+        for e in range(3):
+            a, b = t[e], t[(e + 1) % 3]
+            if val[a] >= 0:
+                poly.append(a)
+            if (val[a] >= 0) != (val[b] >= 0) and val[a] != 0 and val[b] != 0:
+                poly.append(mid(a, b))
+        for e in range(1, len(poly) - 1):
+            out.append((poly[0], poly[e], poly[e + 1]))
+    return np.array(P), np.array(F), np.array(out, int).reshape(-1, 3)
+
+
+def skintight(S, chars, items):
+    used = np.unique(S.tri)
+    lut = np.full(len(S.rest), -1)
+    lut[used] = np.arange(len(used))
+    P0, t0 = S.body["F"][used], lut[S.tri]
+    N0 = normals(P0, t0)
+    nb = len(S.bones)
+    F0 = np.zeros((len(used), nb))
+    for e in range(4):
+        np.add.at(F0, (np.arange(len(used)), S.J[used][:, e]), S.W[used][:, e])
+    heads, _ = S.joints(S.body["F"])
+    at = {BONE[b["name"]]: (i, heads[i]) for i, b in enumerate(S.bones) if b["name"] in BONE}
+    names = [BONE.get(b["name"], "") for b in S.bones]
+    for name, slot, (kind, lo, hi), color, off in SKINTIGHT:
+        parts = []
+        for side in ("Left", "Right") if kind not in ("waist", "neck") else ("",):
+            if kind == "waist":
+                own = [k for k, b in enumerate(names) if re.match("Hips|Spine|.*UpLeg", b)]
+                f = P0[:, 1] - at["LeftUpLeg"][1][1]
+            elif kind == "neck":
+                own = [k for k, b in enumerate(names) if re.match("Neck|Head|Spine2|.*Shoulder", b)]
+                a, b = at["Neck"][1], at["Head"][1]
+                f = (P0 - a) @ ((b - a) / np.linalg.norm(b - a))
+            elif kind == "leg":
+                own = [k for k, b in enumerate(names) if re.match(side + "(UpLeg|Leg|Foot|Toe)", b)]
+                f = P0[:, 1] - at[side + "Foot"][1][1]
+            else:
+                own = [k for k, b in enumerate(names) if re.match(side + "(ForeArm|Hand)", b)]
+                w, e = at[side + "Hand"][1], at[side + "ForeArm"][1]
+                f = (P0 - w) @ ((e - w) / np.linalg.norm(e - w))
+            f = f / 10.0
+            mine = F0[:, own].sum(1) > (.5 if kind != "leg" else .35)
+            t = t0[mine[t0].all(1)]
+            Q = np.concatenate([F0, N0, f[:, None]], 1)
+            P = P0
+            P, Q, t = clip(P, Q, t, hi - Q[:, -1], 1)
+            if lo is not None:
+                P, Q, t = clip(P, Q, t, Q[:, -1] - lo, 1)
+            if kind == "mitt":      # the fingers stick out from the middle of their first joint
+                g = np.full(len(P), .02)
+                fam = [[k for k, b in enumerate(names) if b.startswith(side + "Hand" + d)] for d in ("Thumb", "Index", "Middle", "Ring", "Pinky")]
+                best = np.stack([Q[:, x].sum(1) for x in fam], 1)
+                for d, x in zip(("Thumb", "Index", "Middle", "Ring", "Pinky"), range(5)):
+                    a, b = at[side + "Hand" + d + "1"][1], at[side + "Hand" + d + "2"][1]
+                    L = np.linalg.norm(b - a)
+                    u = (P - a) @ ((b - a) / L) / L
+                    on = (best.argmax(1) == x) & (best.max(1) > .3)
+                    g[on] = np.minimum(.02, (.62 - u[on]) * L / 10)
+                P, Q, t = clip(P, Q, t, g, 1)
+            parts.append((P, Q, t))
+        P = np.concatenate([p[0] for p in parts])
+        Q = np.concatenate([p[1] for p in parts])
+        t = np.concatenate([p[2] + sum(len(q[0]) for q in parts[:k]) for k, p in enumerate(parts)])
+        use = np.unique(t)
+        l2 = np.full(len(P), -1)
+        l2[use] = np.arange(len(use))
+        P, Q, t = P[use], Q[use], l2[t]
+        n = Q[:, nb:nb + 3] / np.maximum(np.linalg.norm(Q[:, nb:nb + 3], axis=1, keepdims=True), 1e-9)
+        F = Q[:, :nb]
+        J4 = np.argsort(-F, axis=1)[:, :4]
+        W4 = np.take_along_axis(F, J4, 1)
+        W4 /= np.maximum(W4.sum(1, keepdims=True), 1e-9)
+        idn = name.replace(" ", "_")
+        rel = "bases/wardrobe/%s/%s.glb" % (slot, idn)
+        e = {"file": rel, "name": name, "slot": slot, "body": "Female", "layer": LAYER.get(slot, 5), "tris": int(len(t)), "author": "cut from the MakeHuman body", "licence": "CC0"}
+        os.makedirs(os.path.dirname(os.path.join(chars, rel)), exist_ok=True)
+        write(S, os.path.join(chars, rel), idn, "F", P + n * off * 10, n, None, t, J4, W4, None, False,
+              {"pb_garment": {k: e[k] for k in e if k not in ("file", "tris")}}, color)
+        items.append(e)
+
+
+# accessories of the older CC0 set (overscore_media, OpenGameArt) that sit well with the new fitting: listed, not copied
+OLDER = {"neck": "Neck_Warmer Neckerchief Oversized_Scarf",
+         "face": "Eyepatch Kitsune_Mask Scouter Cartridge_Respirator Ski_Goggles Sunglasses Half_Rim_Glasses",
+         "head": "Baseball_Cap Beret Cat_Ears Cowboy_Hat Headband Top_Hat Witch_Hat"}
+
+
 def main():
     src, chars = sys.argv[1:3]
     S = Src(src)
@@ -363,6 +482,10 @@ def main():
                   {"pb_garment": {k: e[k] for k in e if k not in ("file", "tris")}}, opt.get("color"))
             size += os.path.getsize(os.path.join(chars, rel))
             items.append(e)
+    skintight(S, chars, items)
+    for slot, l in OLDER.items():
+        for nm in l.split():
+            items.append({"file": "bases/proxy_parts/%s/Female_%s.glb" % (slot, nm), "name": nm.replace("_", " "), "slot": slot, "body": "Female", "author": "overscore_media", "licence": "CC0"})
     items.sort(key=lambda e: (e["slot"], e["name"]))
     json.dump({"format": "pb_wardrobe", "version": 1, "source": "MakeHuman community assets (CC0), selection by github.com/ffunch/vrm-avatar-maker",
                "bodies": {"Female": "bases/wardrobe/_body/Female.glb", "Male": "bases/wardrobe/_body/Male.glb"}, "items": items},

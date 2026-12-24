@@ -3,16 +3,16 @@
    character"). Pictures to click, one card per worn piece with its fit / place / movement settings, a move handle on the
    character, ready outfits and "My outfits". The fitting itself = garment3d.js. Uses the studio's own S, draw, commit ... */
 
-const WU_CATS = [['torso', 'Tops'], ['dress', 'Dresses'], ['suit', 'Suits'], ['outer', 'Jackets, robes'], ['legs', 'Trousers'], ['skirt', 'Skirts'], ['feet', 'Shoes'], ['hair', 'Hair'], ['head', 'Hats, hoods'], ['face', 'Glasses, masks'], ['beard', 'Beards']];
+const WU_CATS = [['torso', 'Tops'], ['dress', 'Dresses'], ['suit', 'Suits'], ['outer', 'Jackets, robes'], ['legs', 'Trousers'], ['skirt', 'Skirts'], ['feet', 'Shoes'], ['hair', 'Hair'], ['head', 'Hats, hoods'], ['face', 'Glasses, masks'], ['beard', 'Beards'], ['neck', 'Scarves, ties, necklaces'], ['hands', 'Gloves, wrists'], ['socks', 'Socks'], ['belt', 'Belts']];
 /* whole outfits (slot: item). Worn on any character, every piece can be changed after */
 const WU_SETS = {
-  'Casual': {torso: 'Fitted_T-Shirt', legs: 'Straight_Jeans', feet: 'White_Trainers'},
-  'Street': {outer: 'Field_Jacket_and_Shirt', legs: 'Cargo_Trousers', feet: 'Combat_Boots'},
+  'Casual': {torso: 'Fitted_T-Shirt', legs: 'Straight_Jeans', belt: 'Belt', feet: 'White_Trainers'},
+  'Street': {outer: 'Field_Jacket_and_Shirt', legs: 'Cargo_Trousers', feet: 'Combat_Boots', hands: 'Fingerless_Gloves'},
   'Biker': {torso: 'Tank_Top', legs: 'Leather_Trousers', feet: 'Black_Ankle_Boots', face: 'Round_Tinted_Glasses'},
   'Sport': {torso: 'Sport_Crop_Top', legs: 'Sport_Trousers', feet: 'Trail_Sneakers', hair: 'Ponytail'},
   'Office': {outer: 'Suit_Jacket_and_Shirt', legs: 'Suit_Trousers', feet: 'Black_Dress_Shoes'},
   'Summer dress': {torso: 'Full_Skirt_Dress', feet: 'Mary_Jane_Shoes', hair: 'Long_Straight'},
-  'Evening': {torso: 'Fluted_Evening_Dress', feet: 'Mary_Jane_Shoes', hair: 'Long_Loose'},
+  'Evening': {torso: 'Fluted_Evening_Dress', feet: 'Mary_Jane_Shoes', hair: 'Long_Loose', hands: 'Long_Gloves'},
   'Ronin': {outer: 'Kimono', feet: 'Leather_Shoes', hair: 'Ponytail'},
   'Monk': {outer: 'Monk_Robe', head: 'Monk_Hood', feet: 'Leather_Shoes'},
   'Wizard': {outer: 'Wizard_Robe', head: 'Wizard_Hood', feet: 'Leather_Shoes'},
@@ -23,11 +23,11 @@ const wuIs = f => /^bases\/wardrobe\//.test(f || '');
 const WU = {items: null, by: {}, cat: 'torso', find: '', thumb: {}, move: null};
 /* the list of items: bases/wardrobe/wardrobe.json */
 async function wuLoad() { try { const b = await load('bases/wardrobe/wardrobe.json'); WU.items = b ? JSON.parse(new TextDecoder().decode(b)).items : []; } catch (e) { WU.items = []; } WU.by = {}; WU.items.forEach(i => { WU.by[i.file] = i; }); return WU.items; }
-function wuCat(i) { return i.slot !== 'torso' ? i.slot : /Suit|Uniform|Dungarees|and_Jeans/i.test(i.file) ? 'suit' : /Dress/i.test(i.file) ? 'dress' : 'torso'; }
+function wuCat(i) { return i.slot === 'bracers' ? 'hands' : i.slot !== 'torso' ? i.slot : /Suit|Uniform|Dungarees|and_Jeans/i.test(i.file) ? 'suit' : /Dress/i.test(i.file) ? 'dress' : 'torso'; }
 const wuGar = slot => { const m = S.ch && S.ch.meshes.find(x => x.kind === 'part' && x.slot === slot && x.mesh.userData.c3d.gar); return m ? m.mesh.userData.c3d.gar : null; };
 
 /* ---------------------------------------------------------------- the panel (top of the Parts tab) */
-function wuThumb(f) { const m = f.match(/wardrobe\/(\w+)\/(.+)\.glb$/); return 'bases/wardrobe/thumbs/' + m[1] + '__' + m[2] + '.webp'; }
+function wuThumb(f) { const m = f.match(/(\w+)\/([^\/]+)\.glb$/); return 'bases/wardrobe/thumbs/' + m[1] + '__' + m[2] + '.webp'; }
 function wuDraw(d) { const L = WU.items || [], q = WU.find.trim().toLowerCase(), worn = f => Object.values(d.parts).some(p => p.file === f);
   let h = '<h3>Wardrobe</h3>'; if (!L.length) return h + '<p class="note">The wardrobe was not found (characters/bases/wardrobe). Run Update V3, then pick the characters folder.</p>' + wuWorn(d);
   h += '<p class="help">Click a picture to wear it, click again to take it off. Every piece fits every character: it is shaped to this body and bends with it. The body underneath is never cut or changed.</p>' +

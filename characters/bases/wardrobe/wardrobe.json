@@ -48,6 +48,36 @@
    "licence": "CC0"
   },
   {
+   "file": "bases/wardrobe/belt/Belt.glb",
+   "name": "Belt",
+   "slot": "belt",
+   "body": "Female",
+   "layer": 5,
+   "tris": 283,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/bracers/Leather_Bracers.glb",
+   "name": "Leather Bracers",
+   "slot": "bracers",
+   "body": "Female",
+   "layer": 5,
+   "tris": 748,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/bracers/Wristbands.glb",
+   "name": "Wristbands",
+   "slot": "bracers",
+   "body": "Female",
+   "layer": 5,
+   "tris": 450,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
    "file": "bases/wardrobe/face/Black_Frames.glb",
    "name": "Black Frames",
    "slot": "face",
@@ -57,6 +87,14 @@
    "author": "spamrakuen",
    "licence": "CC0",
    "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Cartridge_Respirator.glb",
+   "name": "Cartridge Respirator",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/face/Domino_Mask.glb",
@@ -70,6 +108,14 @@
    "rigid": 1
   },
   {
+   "file": "bases/proxy_parts/face/Female_Eyepatch.glb",
+   "name": "Eyepatch",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
    "file": "bases/wardrobe/face/Half_Rim_Glasses.glb",
    "name": "Half Rim Glasses",
    "slot": "face",
@@ -79,6 +125,22 @@
    "author": "spamrakuen",
    "licence": "CC0",
    "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Half_Rim_Glasses.glb",
+   "name": "Half Rim Glasses",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Kitsune_Mask.glb",
+   "name": "Kitsune Mask",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/face/Narrow_Glasses.glb",
@@ -114,6 +176,22 @@
    "rigid": 1
   },
   {
+   "file": "bases/proxy_parts/face/Female_Scouter.glb",
+   "name": "Scouter",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Ski_Goggles.glb",
+   "name": "Ski Goggles",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
    "file": "bases/wardrobe/face/Slit_Visor.glb",
    "name": "Slit Visor",
    "slot": "face",
@@ -123,6 +201,14 @@
    "author": "made by this project (`pipeline/`)",
    "licence": "CC0",
    "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/face/Female_Sunglasses.glb",
+   "name": "Sunglasses",
+   "slot": "face",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/face/Visor.glb",
@@ -469,6 +555,60 @@
    "swing": 0.7
   },
   {
+   "file": "bases/wardrobe/hands/Fingerless_Gloves.glb",
+   "name": "Fingerless Gloves",
+   "slot": "hands",
+   "body": "Female",
+   "layer": 5,
+   "tris": 2554,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hands/Long_Gloves.glb",
+   "name": "Long Gloves",
+   "slot": "hands",
+   "body": "Female",
+   "layer": 5,
+   "tris": 7304,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/hands/Short_Gloves.glb",
+   "name": "Short Gloves",
+   "slot": "hands",
+   "body": "Female",
+   "layer": 5,
+   "tris": 6752,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Baseball_Cap.glb",
+   "name": "Baseball Cap",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Beret.glb",
+   "name": "Beret",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Cat_Ears.glb",
+   "name": "Cat Ears",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
    "file": "bases/wardrobe/head/Cloche_Hat.glb",
    "name": "Cloche Hat",
    "slot": "head",
@@ -478,6 +618,14 @@
    "author": "AEthelraed_Unraed",
    "licence": "CC0",
    "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Cowboy_Hat.glb",
+   "name": "Cowboy Hat",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/head/Faun_Horns.glb",
@@ -500,6 +648,14 @@
    "author": "MakeHuman team",
    "licence": "CC0",
    "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Headband.glb",
+   "name": "Headband",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/head/Horned_Skull_Helmet.glb",
@@ -577,6 +733,22 @@
    "author": "MakeHuman team",
    "licence": "CC0",
    "rigid": 1
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Top_Hat.glb",
+   "name": "Top Hat",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/head/Female_Witch_Hat.glb",
+   "name": "Witch Hat",
+   "slot": "head",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/head/Wizard_Hood.glb",
@@ -688,6 +860,40 @@
    "layer": 3,
    "tris": 2674,
    "author": "MRT",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/neck/Choker.glb",
+   "name": "Choker",
+   "slot": "neck",
+   "body": "Female",
+   "layer": 5,
+   "tris": 290,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/neck/Female_Neck_Warmer.glb",
+   "name": "Neck Warmer",
+   "slot": "neck",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/neck/Female_Neckerchief.glb",
+   "name": "Neckerchief",
+   "slot": "neck",
+   "body": "Female",
+   "author": "overscore_media",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/proxy_parts/neck/Female_Oversized_Scarf.glb",
+   "name": "Oversized Scarf",
+   "slot": "neck",
+   "body": "Female",
+   "author": "overscore_media",
    "licence": "CC0"
   },
   {
@@ -808,6 +1014,36 @@
    "author": "MRT",
    "licence": "CC0",
    "cloth": 0.9
+  },
+  {
+   "file": "bases/wardrobe/socks/Ankle_Socks.glb",
+   "name": "Ankle Socks",
+   "slot": "socks",
+   "body": "Female",
+   "layer": 5,
+   "tris": 4408,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/socks/Knee_Socks.glb",
+   "name": "Knee Socks",
+   "slot": "socks",
+   "body": "Female",
+   "layer": 5,
+   "tris": 5264,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
+  },
+  {
+   "file": "bases/wardrobe/socks/Thigh_Socks.glb",
+   "name": "Thigh Socks",
+   "slot": "socks",
+   "body": "Female",
+   "layer": 5,
+   "tris": 6004,
+   "author": "cut from the MakeHuman body",
+   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/torso/Black_Bodysuit.glb",

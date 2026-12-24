@@ -2061,3 +2061,6 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Fixed on the way: `rigpost.js rigTwistPrep` left a studio character's outline on the old skeleton, so dark spikes ran
   from its forearms to the ground in the game.
 - Freya dressed: 42 s -> 14 s to build on the test machine (`c3dFit` is skipped while the body is as modelled).
+- First review found cloth spikes at bent knees (62 cm worst stretch), hair through hats, low shirts on Mannequin Male
+  (its shoulder joint sits 13 cm low: `gfCarry` now reads the flesh too), two pieces left on by fast clicks. All fixed;
+  worst stretch now 11 to 14 cm in the run. Gloves / socks: fingers and toes only follow, they are never pushed off the skin.

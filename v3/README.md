@@ -2485,8 +2485,9 @@ measures the body as shown, posed or not (checked: same points as three.js's own
 
 One piece of clothing on any character, and the body under it is never changed. Runtime `js/garment3d.js` (prefix `gf`,
 shared by Character Studio 3D and the game), panel `js/wardrobeui.js` (prefix `wu`), pieces
-`characters/bases/wardrobe/<slot>/<Item>.glb` (110 textured CC0 pieces from the MakeHuman community, listed with author
-in `wardrobe.json`), pictures `wardrobe/thumbs/`. This replaces the old way: `c3dMask` deleted the body triangles under a
+`characters/bases/wardrobe/<slot>/<Item>.glb` (textured CC0 pieces from the MakeHuman community, plus gloves, socks, bands and belts
+cut from its body's own surface), and the masks, hats and scarves of the older CC0 set that sit well: 137 in all, listed
+with author in `wardrobe.json`, pictures `wardrobe/thumbs/`. This replaces the old way: `c3dMask` deleted the body triangles under a
 part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clothes). Both are gone.
 
 - **How a piece is fitted.** Each piece is cut on a reference body (`wardrobe/_body/Female.glb` / `Male.glb`, the UBC
@@ -2498,8 +2499,11 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
   vertex shader draws it 1.8 cm deeper, so cloth wins where the two nearly touch. The model's own hair / top / shoes are
   hidden while a new piece takes their place and return after (`auto_own`; tick the piece on to keep both).
 - **Moving cloth.** Skirts, dresses, robes and loose bits are simulated on their own points (`gfCloth*`: stretch, bend,
-  legs pushed out, a limit on how far they may fly). Hair keeps the swing bones. Many clothed fighters at once = fewer
+  legs pushed out to the side of the leg the cloth lies on at rest, tiers kept in order, a limit on how far a thread
+  stretches: `gfTaut`). Below the crotch a skirt swings with the thighs only, never with a knee or foot. Hair keeps the swing bones. Many clothed fighters at once = fewer
   passes each (`gfPasses`).
+- **Hats.** `gfHatMap` / `gfInside` draw hair in under a hat or hood; the model's own hair is moved in the shader only
+  (`gfOwnHair`), its mesh stays as it is.
 - **Parts tab.** Pictures by kind, search, ready outfits (`WU_SETS`), My outfits (any character). Each worn piece has a
   card: colour / Dye (a textured piece keeps its folds and pattern), **Move on the character** (handle: G move, T turn, S size, Esc
   done), **Automatic fit** (puts every fit setting back), Fit (tighter / looser, space to the skin in mm, push out, smooth, layer, tuck), Position /
