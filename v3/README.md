@@ -2504,6 +2504,11 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
 - **Waist.** Pieces come from many authors, so `gfWaist` slides every trouser waistband to the natural waist (`GF_WAIST`)
   and lets a hem that stops right at it down over it (crop tops stay short). Band and hem follow the hips as one, so a
   long stride never opens a gap between them.
+- **Eyes, shoes, long hair.** Glasses and masks are set by the model's own eye meshes (`gfEyes`), so they also sit right on anime
+  faces. `gfShoeRoom` measures the room inside a shoe centimetre by centimetre; foot and sock are drawn in to fit it (shader
+  only, the slimming never applies to a foot). Long hair is pushed outside whatever is worn on the upper body, and in motion
+  each lock stays on the side of the spine it hangs on (`C3D_SW_SIDE`). A top is first lifted softly off the trousers, then exactly
+  off the skin (`gfPush` `soft`), so pockets and seams do not press through; hem bands made as separate sheets stay joined (`gfMend`).
 - **Moving cloth.** Skirts, dresses, robes and loose bits are simulated on their own points (`gfCloth*`: stretch, bend,
   legs pushed out to the side of the leg the cloth lies on at rest, also when a fast knee went through (`gfCapPts` `hug`), tiers kept in order, a limit on how far a thread
   stretches: `gfTaut`). Below the crotch a skirt swings with the thighs only, never with a knee or foot. Below the knee it hangs down

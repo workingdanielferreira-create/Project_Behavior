@@ -1099,8 +1099,10 @@ function c3dSwingBake(ch, m, W) {
     // physics settings on the first bone (cloned with the body)
     if (!ch2.on) { ch2.bones[0].userData.c3dSwing = null; return; }
     swb.live++;
+    // worn hair: which side of the trunk each joint hangs on (in that bone's frame). It stays there: over a back leaning forward it would slide off round the ribs
+    const side = cl => { const M = W.get(cl.b).clone().invert(), a = []; for (let k = 1; k <= N; k++) { const q = new THREE.Vector3(); c3dSegDist(J[k], cl.a, cl.c, q); const e = J[k].clone().sub(q); e.y = 0; if (e.lengthSq() < 1e-8) e.set(0, 0, -1); a.push(...e.normalize().transformDirection(M).toArray()); } return a; };
     const cols = (ch.swCols || []).map(cl => { let dmin = Infinity; for (let k = 1; k <= N; k++) dmin = Math.min(dmin, c3dSegDist(J[k], cl.a, cl.c));
-      const r = Math.min(cl.r, dmin * .95); return r > cl.r * .3 ? [cl.n, cl.al.x, cl.al.y, cl.al.z, cl.cl.x, cl.cl.y, cl.cl.z, r / c3dMatScale(W.get(cl.b))] : null; }).filter(Boolean);
+      const r = Math.min(m.mesh.userData.c3d.gar ? Math.max(cl.r, ...cl.rs) + .02 : cl.r, dmin * .95); return r > cl.r * .3 ? [cl.n, cl.al.x, cl.al.y, cl.al.z, cl.cl.x, cl.cl.y, cl.cl.z, r / c3dMatScale(W.get(cl.b))].concat(m.mesh.userData.c3d.gar && /^Spine/.test(cl.n) ? [side(cl)] : []) : null; }).filter(Boolean);
     const st = S.stiff;
     ch2.bones[0].userData.c3dSwing = {names: ch2.bones.map(b => b.name), tail: ch2.tail.toArray(), k: .015 + .3 * st * st, drag: .08 + .14 * st, mpu: 1 / sc, cols}; });
   // weights: the slice's chain (two nearest slices blended), along the chain by height, mixed in by s
@@ -1140,13 +1142,13 @@ function c3dSwingSetup(root) { const by = {}, out = {chains: [], acc: 0, root}; 
   // step = jitter, the other meshes' hair never moved)
   root.traverse(o => { const d = o.isBone && o.userData.c3dSwing; if (!d) return; const bones = d.names.map((n, i) => i === 0 ? o : o.getObjectByName(n));
     if (bones.some(b => !b)) return;
-    out.chains.push({bones, d, tail: new THREE.Vector3().fromArray(d.tail), cols: d.cols.map(c => ({b: by[c[0]], a: new THREE.Vector3(c[1], c[2], c[3]), c: new THREE.Vector3(c[4], c[5], c[6]), r: c[7]})).filter(c => c.b),
+    out.chains.push({bones, d, tail: new THREE.Vector3().fromArray(d.tail), cols: d.cols.map(c => ({b: by[c[0]], a: new THREE.Vector3(c[1], c[2], c[3]), c: new THREE.Vector3(c[4], c[5], c[6]), r: c[7], s: c[8] || null})).filter(c => c.b),
       pc: [], pp: [], head: null}); });
   out.jig = typeof rfJiggleSetup === 'function' ? rfJiggleSetup(root) : null;   // flesh jiggle bones (rigfit.js), ticked with the swing
   out.cloth = gfClothSetup(root);   // simulated cloth (garment3d.js)
   out.key = out.chains.map(c => c.bones[0].uuid + c.d.k).join(); return out; }
 c3dSwingSetup.n = 0;
-const C3D_SW_DT = 1 / 60, C3D_SW_MAX_DEG = 75;
+const C3D_SW_DT = 1 / 60, C3D_SW_MAX_DEG = 75, C3D_SW_SIDE = .8;   // SIDE: cosine of how far round the trunk worn hair may slide from where it hangs
 /* follow (0..1, the game's Settings > Rig layers > Hair follows the body; tools pass none = 0): VRM-style "center"
    space. The share of the body's own travel and turning (the model root's move since the last tick) that the hair
    points ride along with, so a dash, a blink-short snap or a fast turn doesn't fling it to its limit; sway of the
@@ -1190,6 +1192,8 @@ function c3dSwingStep(c, dt, kick) { const T = C3D_SWT, N = c.bones.length, d = 
     if (ang > lim) { T.qw.slerp(T.pq.identity(), 1 - lim / ang); T.n.copy(T.f).applyQuaternion(T.qw).multiplyScalar(len).add(T.h); }
     c.cols.forEach(cl => { T.a.copy(cl.a).applyMatrix4(cl.b.matrixWorld); T.c.copy(cl.c).applyMatrix4(cl.b.matrixWorld);
       const r = cl.r * c3dMatScale(cl.b.matrixWorld), dd = c3dSegDist(T.n, T.a, T.c, T.f);
+      if (cl.s && dd < r * 2.2 && dd > 1e-6) { T.s.set(cl.s[k * 3], cl.s[k * 3 + 1], cl.s[k * 3 + 2]).transformDirection(cl.b.matrixWorld); T.to.copy(T.n).sub(T.f).divideScalar(dd); const cs = T.to.dot(T.s), R = Math.max(r, dd);
+        if (cs < C3D_SW_SIDE) { T.to.addScaledVector(T.s, -cs); if (T.to.lengthSq() < 1e-6) T.to.set(0, 0, 0); else T.to.setLength(Math.sqrt(1 - C3D_SW_SIDE * C3D_SW_SIDE)); T.to.addScaledVector(T.s, C3D_SW_SIDE).normalize(); T.n.copy(T.f).addScaledVector(T.to, R); T.n.sub(T.h).setLength(len).add(T.h); return; } }
       if (dd < r) { if (dd > 1e-9) T.n.sub(T.f).setLength(r).add(T.f); T.n.sub(T.h).setLength(len).add(T.h); } });
     pp.copy(pc); pc.copy(T.n);
     c3dSwingAim(b, T.r, T.n); } }
