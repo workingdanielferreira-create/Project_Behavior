@@ -1,5 +1,44 @@
 # Breast physics: anatomy, mechanics and how V3 should simulate it
 
+## BRIEF: read and restate this to yourself BEFORE ANY breast action (Daniel 2026-12-24)
+
+Daniel's order: this brief is the first thing read before any breast shape / hang / jiggle / physics / skin
+weight action, on any character or the base set. Restate it to yourself, check the task against it, and only then
+start. Every line is backed by the section named (sources there); *italics* = reading, not a source.
+
+**What a breast is.** A sack of skin filled with soft tissue, mostly fat with a smaller fibroglandular share
+(section 2.1), sitting on the chest muscle. The back slides on a loose layer over the muscle (3.3); it is held by
+the skin and by the ring round its base (circummammary ligament, 3.2) with Cooper's ligaments running through it.
+
+**Where it sits.** 2nd-3rd rib to the fold at the 5th-6th rib, sternum edge to the anterior / mid axillary line
+(3.1). The ring is strongest at the middle (sternum) and the fold, loose at the outer side, and "very thin,
+virtually no fat" at the top (3.2). A distinct upper-outer "axillary tail" of breast fat is taught in older
+anatomy but a 2022 study found it "rarely if ever present" (Teplica et al., PRS Global Open 2022,
+[DOAJ](https://doaj.org/article/8c88af3ae5214b1eaf7da55de254904b);
+[Wikipedia: Tail of Spence](https://en.wikipedia.org/wiki/Tail_of_Spence)): don't build a full bulge there.
+
+**How it hangs (standing).** Nothing rigid holds it up: gravity pulls the soft filling down inside the skin. So
+the upper slope is thin skin and fascia drawn from the chest down to the mass, "flowing from the chest" (3.2, 3.4);
+the volume collects in the full, round lower part that sits on and overhangs the fold (3.4). Looser, heavier
+breasts sit lower (ptosis, 4.2).
+
+**How it moves.** The filling is near incompressible (Poisson ~0.49, 2.3): it changes shape, never volume. It goes
+to whatever side faces the ground: forward into a narrow neck and round bulb leaning over (3.4), outward toward
+the armpits lying back (5.1), toward the collarbone upside down. It lags and sways after the body moves (5.2).
+Skin is soft at small stretch then stiffens sharply (4.2).
+
+**What this means for any fix.**
+- Thinner upper / outer upper breast = that skin pulled DOWN and the tissue moved to the lower part, volume kept.
+  Never remove the volume or push it into the chest: PR 654 did that (shrank the breast) and Daniel rejected it.
+- One setup for every position; the shape comes from the physics; Daniel's references judge it
+  (project memory `v3-breast-hang.md`).
+- Lucia's physics holds her standing shape at exactly her model (gravity compensation, 5.4): no physics setting
+  changes how she looks standing. Changing standing = changing her start shape or that compensation.
+- Before acting on one of Daniel's pictures or marks: reproduce it (default state: standing, no lean / clip) and
+  confirm what the marks mean in his words. Don't guess, don't pass an assumption on as fact.
+
+---
+
 Reference for the physics-based breast asset (Daniel 2026-12-23). Read this before any work on breast shape,
 hang, jiggle or the breast asset. It records what the real thing is made of, how it is held on the body, how it
 moves and how the skin behaves, with sources, then what that means for the simulation.
