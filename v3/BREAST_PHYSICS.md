@@ -452,9 +452,23 @@ longer has a stored shape and no tet cage: `rfFleshBuild` hands a base-set mesh 
 - XPBD here keeps no lambda, so stiffness depends on iterations: `MEM_IT` 2 x 8 substeps is the tuned pair (1 x 6 went
   NaN upside down). About 5 ms a breast a frame headless (unmeasured on Windows).
 - Weight Studio shows the sack's settings only (skin, slack, the four holds, damping, weight).
-- **Where it still does not match the references**: leaning 90 the side view tapers toward the nipple instead of a
-  narrow neck with a round bulb; lying back it flattens only moderately and peaks; with the torso pitched forward in
-  sprint it stretches into a long tube; dark shading patches where the skirt meets the body's skin in some clips.
+- **Pass 2 (2026-12-24)**. The cone leaning 90, the peak lying back and the tube in the sprint had one cause. Measured
+  cross-sections at every setting (skin firmness 4..35, pre-stretch 0..15 %, weight x3, tethers off, compression
+  limits, a fill under 100 %, Cooper's-ligament tethers to the chest) always narrowed steadily from the chest out:
+  the unloaded sack was laid as a pointed bell ((1 - r^2)^1.35), so its far end had too little skin to round out
+  however the physics pulled. It is now laid as a near half ball (`MEM_PROF` .6) with pre-stretch .1, plus .2 more
+  toward the top (`MEM_PRE_UP`: the upper slope's skin is the tautest, so it no longer bunches into a ridge), skin
+  `MEM_KS` 25 and compression `WRINKLE` .1 (no creases on her side). Result: a round hanging bulb at lean 45 / 90,
+  round heavy bulbs in the sprint, a broad mound lying back.
+- **The body showing through** (the dark patches in clips): an arm or shoulder moves the chest's own skin, which the
+  bind-space depth map cannot see. Two fixes: the body's skin under the sack sinks `BASE_HIDE` 2 cm, fading out under
+  the skirt (`host.userData.rfBaseHide`, put back by `rfBaseUndo`), and the sack lies on the body's LIVE skin (the host
+  triangle under each point, skinned each frame: `fl.wl` / `fl.wd`). The skirt's weights now blend the host triangle
+  under each point, not one host point. Tried and backed out: drawing each point through its own blended bone matrix
+  (the held rim then moved with the arm and the skin tore).
+- **Where it still does not match**: leaning 90 the bulb is round but has no narrow neck (the rim holds the full
+  footprint width); a faint arc remains across the top standing; in catwalk a thin line shows at the skirt's outer
+  edge, and on a jump landing a thin light sliver between the breasts.
 
 ## Sources
 
