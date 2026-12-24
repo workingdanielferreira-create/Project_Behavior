@@ -347,7 +347,11 @@ function c3dSkinMesh(ch) { if (ch.skinM && ch.meshes.indexOf(ch.skinM) >= 0) ret
 function c3dPrims(ch, m) { if (!m) return []; const par = m.mesh.parent, base = m.name.replace(/_\d+$/, '');
   return ch.meshes.filter(x => x.kind === 'base' && x.mesh.parent === par && (x === m || x.name === base || x.name.replace(/_\d+$/, '') === base)); }
 function c3dSkinSet(ch) { const b = c3dSkinMesh(ch); if (ch.skinSet && ch.skinSet.m === b) return ch.skinSet.list; const list = c3dPrims(ch, b); ch.skinSet = {m: b, list}; return list; }
-const c3dIsSkin = (ch, m) => c3dSkinSet(ch).indexOf(m) >= 0;
+/* the body's skin plus a breast base set on it (rigfit.js rfBaseScene: breasts of their own, skin too): clothes fit over
+   it, it hides under them and takes the skin tint. Not in c3dSkinSet: body landmarks, thickness and the region bones
+   stay measured on the body as modelled */
+function c3dCoverSet(ch) { const s = c3dSkinSet(ch), b = ch.meshes.filter(m => m.kind === 'base' && m.mesh.userData.rfBaseMesh && s.indexOf(m) < 0); return b.length ? s.concat(b) : s; }
+const c3dIsSkin = (ch, m) => c3dCoverSet(ch).indexOf(m) >= 0;
 function c3dHeadMesh(ch) { const body = c3dSkinMesh(ch); let best = null, n = 0;
   ch.meshes.forEach(m => { if (m.kind !== 'base' || !m.mesh.userData.c3d.hw || (m !== body && /hair|brow|lash|eye|tooth|teeth|tongue|mouth/i.test(m.name))) return;
     const hw = m.mesh.userData.c3d.hw; let k = 0; for (let i = 0; i < hw.length; i++) if (hw[i] > .5) k++; if (m === body) k *= 1.5; if (k > n) { n = k; best = m; } });
@@ -669,11 +673,18 @@ function c3dNeutral(ch, o, P, nor) { const U = o.userData.c3d, sk = o.skeleton, 
   return out; }
 function c3dFitRef(ch) { const body = c3dSkinMesh(ch); if (!body || !ch.W0) return null; const o = body.mesh;
   if (ch.fitRef && ch.fitRef.o === o) return ch.fitRef;
-  const skin = c3dSkinSet(ch).map(m => m.mesh), PL = [], NL = []; let n = 0;
+  const skin = c3dCoverSet(ch).map(m => m.mesh), PL = [], NL = []; let n = 0;
   skin.forEach(x => { const U = x.userData.c3d, k = U.src.pos.length / 3; PL.push(c3dNeutral(ch, x, null)); NL.push(U.src.nor ? c3dNeutral(ch, x, null, true) : new Float32Array(k * 3)); n += k; });
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3); { let at = 0; PL.forEach((a, i) => { P.set(a, at); N.set(NL[i], at); at += a.length; }); }
+  /* a breast base set lies over the body's own chest skin: that skin is not what clothes sit on there (it is under the
+     breast), so a top's points take the breast as their skin and are pushed out over it, not held at the chest under it */
+  /* the breast itself is not in the fit's skin either (c3dOverBase lays clothes over it); it stays in the list for the
+     cover (its points under a top are hidden like the body's) */
+  const far = new Uint8Array(n); { let nb = 0; skin.forEach((x, k) => { if (!x.userData.rfBaseMesh) nb += PL[k].length / 3; });
+    if (nb < n) { const hit = new Uint8Array(nb); let at = 0; skin.forEach((x, k) => { const c = PL[k].length / 3; if (x.userData.rfBaseMesh) { const g = x.geometry; c3dXferCoverRay(P, N, nb, PL[k], g.userData.rfAllIndex || g.index, hit, C3D_BASE_UNDER); far.fill(1, at, at + c); } at += c; });
+      for (let j = 0; j < nb; j++) if (hit[j]) far[j] = 1; } }
   const cell = .04, grid = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
-  for (let i = 0; i < n; i++) { const k = key(Math.floor(P[i * 3] / cell), Math.floor(P[i * 3 + 1] / cell), Math.floor(P[i * 3 + 2] / cell)); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
+  for (let i = 0; i < n; i++) { if (far[i]) continue; const k = key(Math.floor(P[i * 3] / cell), Math.floor(P[i * 3 + 1] / cell), Math.floor(P[i * 3 + 2] / cell)); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
   return ch.fitRef = {o, skin, n, P, N, grid, cell, key}; }
 /* up to C3D_FIT_K nearest unedited body vertices within C3D_FIT_R (at least the 4 nearest): [indices], [weights =
    how much each counts, 1 near .. 0 at the radius], distance to the nearest */
@@ -691,6 +702,7 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
   { let at = 0; R.skin.forEach(body => { const bg = body.geometry.attributes.position.array, bn = body.geometry.attributes.normal ? body.geometry.attributes.normal.array : null;
     const bm = body.bindMatrix, b3 = new THREE.Matrix3().getNormalMatrix(bm), k = bg.length / 3;
     for (let i = 0; i < k; i++) { v.fromArray(bg, i * 3).applyMatrix4(bm).toArray(BP, (at + i) * 3); if (bn) v.fromArray(bn, i * 3).applyMatrix3(b3).normalize().toArray(BN, (at + i) * 3); } at += k; }); }
+  const SK = c3dBaseFront(ch, R, BP);
   ch.meshes.forEach(m => { if (R.skin.indexOf(m.mesh) >= 0 || m.kind === 'base' && !/hair|beard|brow/i.test(m.name)) return;   // the base's own eyes etc. ride the face field
     const o = m.mesh, U = o.userData.c3d, g = o.geometry, pa = g.attributes.position, n = pa.count, bind = o.bindMatrix, bindI = bind.clone().invert(), X = U.xfer;
     if (!on && !X) return;   // a part carried from the UBC body is always fitted (that is how it sits on this body)
@@ -718,15 +730,52 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
       nn.normalize(); const dc = need * k; if (dc < 1e-5) continue;   // only ever pushed out
       if (dc > .003) U.fitBad = (U.fitBad || 0) + 1;
       v.addScaledVector(nn, dc).applyMatrix4(bindI).toArray(A, i * 3); moved++; }
+    if (SK) moved += c3dOverBase(SK, A, bind, bindI, g.index);
     if (moved) { pa.needsUpdate = true; g.computeBoundingSphere(); } U.fitMoved = moved;
     if (F.src) { const fp = new Float32Array(n * 3); for (let i = 0; i < n; i++) v.fromArray(A, i * 3).applyMatrix4(bind).toArray(fp, i * 3);   // once per binding: after the push, on the cloth as it now sits
       c3dXferCover(ch, R, U, F.src, o, {P: fp, BP, BN}); F.src = null; } }); }
+/* clothes over a breast base set (rigfit.js rfBaseScene): a top made for a smaller chest lay inside the breast, and the
+   nearest-skin fit above can't lift it out (inside a 10 cm breast the nearest skin is its own rim). So the front of
+   every part is laid over the breast's front as it is laid on the chest (model space, along z as the base set's own
+   depth map), C3D_OVER_GAP off it, eased in over the first 2 cm of the breast off the chest. The flesh then carries those
+   points with the breast as it settles into its standing shape and as it moves (rigfit.js rfMemCloth). Null = no base set */
+const C3D_OVER_GAP = .004, C3D_OVER_CELL = .006;
+function c3dBaseFront(ch, R, BP) { let at = 0, G = null, Bd = null; const c = C3D_OVER_CELL, key = (x, y) => x + ',' + y, pts = [];
+  R.skin.forEach(o => { const k = o.geometry.attributes.position.count; if (o.userData.rfBaseMesh && typeof rfBaseData === 'function') { const b = rfBaseData(o).body; if (b) { Bd = Bd || b; G = G || new Map();
+      for (let i = at; i < at + k; i++) { const x = BP[i * 3], y = BP[i * 3 + 1], z = BP[i * 3 + 2], q = key(Math.floor(x / c), Math.floor(y / c)); if (z - rfBaseBodyZ(b, x, y) > .005) pts.push(x, y, z); if (!(z > (G.get(q) ?? -1e9))) continue; G.set(q, z); } } } at += k; });
+  return G && Bd ? {G, Bd, c, key, pts: Float32Array.from(pts)} : null; }
+function c3dOverBase(SK, A, bind, bindI, index) { const v = new THREE.Vector3(), {G, Bd, c, key} = SK; let n = 0;
+  for (let i = 0; i < A.length / 3; i++) { v.fromArray(A, i * 3).applyMatrix4(bind); const zb = rfBaseBodyZ(Bd, v.x, v.y); if (v.z < zb - .02) continue;   // the back of the top: not over the breast
+    const cx = Math.floor(v.x / c), cy = Math.floor(v.y / c); let zf = -1e9; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const z = G.get(key(cx + a, cy + b)); if (z != null && z > zf) zf = z; }
+    if (zf < -1e8) continue; const k = rfFleshSm(.005, .02, zf - zb), want = zf + C3D_OVER_GAP; if (k <= 0 || v.z >= want) continue;
+    v.z += (want - v.z) * k; v.applyMatrix4(bindI).toArray(A, i * 3); n++; }
+  return n + c3dOverTris(SK, A, bind, bindI, index); }
+/* a low-poly top has only a few points over each breast: its triangles span the breast and the breast came through
+   between them. Each front triangle is lifted (its three points together) as far as the breast reaches through it
+   (+ C3D_OVER_GAP), a few rounds: the top stands over the breast like real cloth does over a full bust */
+function c3dOverTris(SK, A, bind, bindI, index) { if (!index) return 0; const I = index.array, nv = A.length / 3, M = new Float32Array(nv * 3), P = SK.pts, Bd = SK.Bd, c = .02, G = new Map(), key = (x, y) => x + ',' + y, v = new THREE.Vector3();
+  for (let i = 0; i < nv; i++) v.fromArray(A, i * 3).applyMatrix4(bind).toArray(M, i * 3);
+  for (let p = 0; p < P.length / 3; p++) { const k = key(Math.floor(P[p * 3] / c), Math.floor(P[p * 3 + 1] / c)); let l = G.get(k); if (!l) G.set(k, l = []); l.push(p); }
+  const front = new Uint8Array(nv); for (let i = 0; i < nv; i++) front[i] = M[i * 3 + 2] >= rfBaseBodyZ(Bd, M[i * 3], M[i * 3 + 1]) - .02 ? 1 : 0;
+  const lift = new Float32Array(nv), moved = new Uint8Array(nv);
+  for (let round = 0; round < C3D_OVER_ROUNDS; round++) { lift.fill(0); let any = 0;
+    for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (!front[a] || !front[b] || !front[d]) continue;
+      const ax = M[a * 3], ay = M[a * 3 + 1], bx = M[b * 3], by = M[b * 3 + 1], dx = M[d * 3], dy = M[d * 3 + 1], det = (by - dy) * (ax - dx) + (dx - bx) * (ay - dy); if (Math.abs(det) < 1e-9) continue;
+      let pen = 0; for (let X = Math.floor(Math.min(ax, bx, dx) / c); X <= Math.floor(Math.max(ax, bx, dx) / c); X++) for (let Y = Math.floor(Math.min(ay, by, dy) / c); Y <= Math.floor(Math.max(ay, by, dy) / c); Y++) { const l = G.get(key(X, Y)); if (!l) continue;
+        for (const p of l) { const px = P[p * 3], py = P[p * 3 + 1], u = ((by - dy) * (px - dx) + (dx - bx) * (py - dy)) / det, w = ((dy - ay) * (px - dx) + (ax - dx) * (py - dy)) / det, z = 1 - u - w; if (u < 0 || w < 0 || z < 0) continue;
+          const cz = u * M[a * 3 + 2] + w * M[b * 3 + 2] + z * M[d * 3 + 2], need = P[p * 3 + 2] + C3D_OVER_GAP - cz; if (need > pen) pen = need; } }
+      if (pen > 1e-4) { any = 1; lift[a] = Math.max(lift[a], pen); lift[b] = Math.max(lift[b], pen); lift[d] = Math.max(lift[d], pen); } }
+    if (!any) break; for (let i = 0; i < nv; i++) if (lift[i] > 0) { M[i * 3 + 2] += lift[i]; moved[i] = 1; } }
+  let n = 0; for (let i = 0; i < nv; i++) if (moved[i]) { v.fromArray(M, i * 3).applyMatrix4(bindI).toArray(A, i * 3); n++; } return n; }
+const C3D_OVER_ROUNDS = 6;
 /* skin under a carried part (it has no mask made for this body): each body vertex a part vertex lies within 3.5 cm
    of (outside the skin) is under it; a body triangle with all three under it is hidden (c3dMaskOne), per primitive */
 function c3dXferCover(ch, R, U, src, o, fit) { const hit = new Uint8Array(R.n), t = {i: [], w: []}, n = src.length / 3;
   for (let i = 0; i < n; i++) { const x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2], d = c3dFitNear(R, x, y, z, t); if (d < 0 || d > .035) continue;
     for (let k = 0; k < C3D_FIT_K; k++) { const j = t.i[k]; const dx = R.P[j * 3] - x, dy = R.P[j * 3 + 1] - y, dz = R.P[j * 3 + 2] - z; if (dx * dx + dy * dy + dz * dz < .035 * .035) hit[j] = 1; } }
-  if (o && fit) c3dXferCoverRay(fit.BP, fit.BN, R.n, fit.P, o.geometry.index, hit);
+  if (o && fit) { c3dXferCoverRay(fit.BP, fit.BN, R.n, fit.P, o.geometry.index, hit);
+    // a breast base set (last in R.skin): a top stands off a full breast like a tent (below and between them), so its skin is looked for further out
+    let nb = 0; R.skin.forEach(x => { if (!x.userData.rfBaseMesh) nb += x.geometry.attributes.position.count; }); if (nb < R.n) c3dXferCoverRay(fit.BP, fit.BN, R.n, fit.P, o.geometry.index, hit, C3D_BASE_COVER, nb); }
   const cov = new Map(); let at = 0; R.skin.forEach(o => { const k = o.geometry.attributes.position.count, b = new Uint8Array((k + 7) >> 3);
     for (let i = 0; i < k; i++) if (hit[at + i]) b[i >> 3] |= 1 << (i & 7); cov.set(o, b); at += k; });
   U.tcover = cov; U.tcoverN = (U.tcoverN || 0) + 1; }
@@ -735,15 +784,15 @@ function c3dXferCover(ch, R, U, src, o, fit) { const hit = new Uint8Array(R.n), 
    apart, so a small sharp shape between them (a nipple, the tip of a full breast) was left showing through. Now every
    body point whose own normal line crosses one of the cloth's triangles within C3D_COVER_RAY (in or out) is under the
    cloth and hidden too. Past a hem the line misses the cloth, so no hole opens beside it */
-const C3D_COVER_RAY = .05;
-function c3dXferCoverRay(BP, BN, nb, src, index, hit) { const nt = index ? index.count / 3 : src.length / 9, I = index ? index.array : null, cell = .03, G = new Map(), key = (x, y, z) => x + ',' + y + ',' + z, f = Math.floor;
+const C3D_COVER_RAY = .05, C3D_BASE_UNDER = .25, C3D_BASE_COVER = .1;   // m: the skin under a breast base set is found along its normal up to 25 cm out (the breast's own projection, bust slider included)
+function c3dXferCoverRay(BP, BN, nb, src, index, hit, reach, from) { const nt = index ? index.count / 3 : src.length / 9, I = index ? index.array : null, cell = .03, G = new Map(), key = (x, y, z) => x + ',' + y + ',' + z, f = Math.floor;
   for (let t = 0; t < nt; t++) { let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let e = 0; e < 3; e++) { const v = (I ? I[t * 3 + e] : t * 3 + e) * 3; for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], src[v + a]); hi[a] = Math.max(hi[a], src[v + a]); } }
     if (hi[0] - lo[0] > .3 || hi[1] - lo[1] > .3 || hi[2] - lo[2] > .3) continue;   // a huge triangle (a cape's sheet): not skin cover
     for (let x = f(lo[0] / cell); x <= f(hi[0] / cell); x++) for (let y = f(lo[1] / cell); y <= f(hi[1] / cell); y++) for (let z = f(lo[2] / cell); z <= f(hi[2] / cell); z++) { const k = key(x, y, z); let l = G.get(k); if (!l) G.set(k, l = []); l.push(t); } }
-  const D = C3D_COVER_RAY, seen = new Set(), vtx = (t, e) => (I ? I[t * 3 + e] : t * 3 + e) * 3;
-  for (let j = 0; j < nb; j++) { if (hit[j]) continue; const px = BP[j * 3], py = BP[j * 3 + 1], pz = BP[j * 3 + 2]; let nx = BN[j * 3], ny = BN[j * 3 + 1], nz = BN[j * 3 + 2]; const nl = Math.hypot(nx, ny, nz); if (!(nl > 0)) continue; nx /= nl; ny /= nl; nz /= nl;
+  const D = reach || C3D_COVER_RAY, ns = Math.max(4, Math.ceil(2 * D / (cell * .8))), seen = new Set(), vtx = (t, e) => (I ? I[t * 3 + e] : t * 3 + e) * 3;
+  for (let j = from || 0; j < nb; j++) { if (hit[j]) continue; const px = BP[j * 3], py = BP[j * 3 + 1], pz = BP[j * 3 + 2]; let nx = BN[j * 3], ny = BN[j * 3 + 1], nz = BN[j * 3 + 2]; const nl = Math.hypot(nx, ny, nz); if (!(nl > 0)) continue; nx /= nl; ny /= nl; nz /= nl;
     const ox = px - nx * D, oy = py - ny * D, oz = pz - nz * D; seen.clear(); let found = false;
-    for (let s = 0; s <= 4 && !found; s++) { const u = s / 4 * 2 * D, l = G.get(key(f((ox + nx * u) / cell), f((oy + ny * u) / cell), f((oz + nz * u) / cell))); if (!l) continue;
+    for (let s = 0; s <= ns && !found; s++) { const u = s / ns * 2 * D, l = G.get(key(f((ox + nx * u) / cell), f((oy + ny * u) / cell), f((oz + nz * u) / cell))); if (!l) continue;
       for (const t of l) { if (seen.has(t)) continue; seen.add(t); const a = vtx(t, 0), b = vtx(t, 1), c = vtx(t, 2);   // segment o -> o + 2D n against the triangle (Moller-Trumbore)
         const e1x = src[b] - src[a], e1y = src[b + 1] - src[a + 1], e1z = src[b + 2] - src[a + 2], e2x = src[c] - src[a], e2y = src[c + 1] - src[a + 1], e2z = src[c + 2] - src[a + 2];
         const hx = ny * e2z - nz * e2y, hy = nz * e2x - nx * e2z, hz = nx * e2y - ny * e2x, det = e1x * hx + e1y * hy + e1z * hz; if (Math.abs(det) < 1e-12) continue;
@@ -767,7 +816,7 @@ function c3dCoverOf(o) { for (let x = o; x; x = x.parent) { const c = x.userData
     if (!C3D_COVERS[c]) { const b = atob(c), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); C3D_COVERS[c] = a; }
     return C3D_COVERS[c]; } } return null; }
 const C3D_COVERS = {};
-function c3dMask(ch) { c3dSkinSet(ch).forEach(m => c3dMaskOne(ch, m)); }
+function c3dMask(ch) { c3dCoverSet(ch).forEach(m => c3dMaskOne(ch, m)); }
 function c3dMaskOne(ch, body) { const o = body.mesh, g = o.geometry, U = o.userData.c3d;
   if (!U.tri) { const idx = g.index ? Array.from(g.index.array) : Array.from({length: g.attributes.position.count}, (_, i) => i);
     const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, names = o.skeleton.bones.map(b => rtCanon(rtRole(b).name).replace(/^(Left|Right)/, ''));
@@ -972,9 +1021,16 @@ function c3dBodyField(ch) { const B = ch.bm, d = ch.design.body; if (!B) return 
       const g = Math.exp(-q * 1.2), ahead = k === 'bust' ? (p.z > m.c.z ? 1 : .3) : (p.z < m.c.z ? 1 : .3);   // swell outward, not into the body
       out.x += (p.x - m.c.x) * v * .55 * g * ahead; out.y += (p.y - m.c.y) * v * .5 * g * ahead - (k === 'bust' && v > 0 ? m.r * .18 * v * g * ahead : 0); out.z += (p.z - m.c.z) * v * g * ahead; }); });
     return out; }; }
+/* the bust slider on a breast base set (rigfit.js rfBaseScene, a breast mesh of its own on the body): the breast stands
+   further off the chest (its projection, the base set's own size) by the slider, its footprint and its tucked rim stay
+   where they lie on the body, so it never comes off the chest or sinks into it; the body skin under it is left alone */
+function c3dBaseBust(ch, o) { const v = ch.design.body.bust; if (!o.userData.rfBaseMesh || v == null || v === 1 || typeof rfBaseData !== 'function') return null;
+  const Bd = rfBaseData(o).body; if (!Bd) return null;
+  return p => { const zb = rfBaseBodyZ(Bd, p.x, p.y), d = p.z - zb; return new THREE.Vector3(0, 0, d > 0 ? d * (v - 1) * Math.min(1, d / C3D_BUST_RIM) : 0); }; }
+const C3D_BUST_RIM = .03;   // m: the rim eases in over the first 3 cm off the chest (no ledge where the breast meets the chest)
 /* the pre-bake (rest pose, model space, before the bones): face edit + body regions + the expression shape keys.
    Returns the rest positions (mesh space) the bone bake starts from; cached per values */
-function c3dFaceBake(ch, o) { const U = o.userData.c3d, bf = c3dBodyField(ch); if (!U.hw && !bf) return U.src.pos;
+function c3dFaceBake(ch, o) { const U = o.userData.c3d, bf = c3dBaseBust(ch, o) || (o.userData.rfBaseMesh ? null : c3dBodyField(ch)); if (!U.hw && !bf) return U.src.pos;
   const key = JSON.stringify([ch.design.face, bf ? [ch.design.body.bust, ch.design.body.glutes] : 0]); if (U.fkey === key && U.fpos) return U.fpos;
   const F0 = ch.fm, f = U.hw ? c3dFaceField(F0, ch.design.face || {}) : null, s = U.src.pos, n = s.length / 3;
   const fpos = U.fpos && U.fpos.length === s.length ? U.fpos : new Float32Array(s.length);
