@@ -20,7 +20,8 @@
 /* ------------------------------------------------------------------ a surface that answers "what is closest" ---- */
 class GfSurf {
   constructor(P, N, I, cell) {
-    this.P = P; this.N = N; this.I = I; const nt = I.length / 3, c = this.c = cell || .025;
+    this.P = P; this.N = N; this.I = I; const nt = I.length / 3; let el = 0, en = 0; if (!cell) for (let t = 0, st = Math.max(1, Math.floor(nt / 3000)); t < nt; t += st) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3; el += Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); en++; }
+    const c = this.c = cell || Math.max(.01, Math.min(.025, en ? el / en * 2 : .025));   // a dense body: smaller cells, fewer triangles looked at
     const lo = this.lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let i = 0; i < I.length; i++) for (let a = 0; a < 3; a++) { const v = P[I[i] * 3 + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
     if (!nt) { this.d = [1, 1, 1]; this.start = new Uint32Array(2); this.list = new Uint32Array(0); this.lo = [0, 0, 0]; return; }
@@ -191,7 +192,7 @@ function gfWrap(ch, R) { const B = gfBody(ch); if (B.wraps[R.path]) return B.wra
   // fingers and toes are too fine for a nearest-skin fit: they stay where the joints put them
   const fine = R.names.map(c => /Hand(Thumb|Index|Middle|Ring|Pinky)|Eye/.test(c)), hold = new Float32Array(n); for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (fine[R.si[i * 4 + k]]) hold[i] += R.sw[i * 4 + k];
   rounds.forEach(([reach, sm]) => { gfNormals(P, I, id, N); D.fill(0); C.fill(0);
-    for (let i = 0; i < n; i++) { if (id[i] !== i) continue; const h = S.near(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], reach, N[i * 3], N[i * 3 + 1], N[i * 3 + 2], .35, R.reg[i]); if (!h) continue;
+    for (let i = 0; i < n; i++) { if (id[i] !== i || sm > 20 && i % 3) continue; const h = S.near(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], reach, N[i * 3], N[i * 3 + 1], N[i * 3 + 2], .35, R.reg[i]); if (!h) continue;
       const c = (1 - gfS(reach * .6, reach, h.d)) * (1 - .97 * Math.min(1, hold[i])); C[i] = c; D[i * 3] = (h.x - P[i * 3]) * c; D[i * 3 + 1] = (h.y - P[i * 3 + 1]) * c; D[i * 3 + 2] = (h.z - P[i * 3 + 2]) * c; }
     gfSmooth(D, 3, id, A, sm); gfSmooth(C, 1, id, A, sm);
     for (let i = 0; i < n; i++) { const c = Math.max(C[i], .05); for (let k = 0; k < 3; k++) P[i * 3 + k] += D[i * 3 + k] / c * Math.min(1, C[i] * 1.5); } });
@@ -264,19 +265,29 @@ function gfLayer(ch, m) { const c = ch.design.parts[m.slot], l = gfNum(c, 'layer
 function gfNow(ch) { const B = gfBody(ch), P = new Float32Array(B.n * 3), v = new THREE.Vector3(); let moved = false;
   B.parts.forEach(p => { const a = p.m.mesh.geometry.attributes.position, M = p.m.mesh.bindMatrix; for (let i = 0; i < p.n; i++) { v.fromBufferAttribute(a, i).applyMatrix4(M).toArray(P, (p.at + i) * 3); } });
   for (let i = 0; i < P.length && !moved; i++) if (Math.abs(P[i] - B.P[i]) > 2e-5) moved = true;
-  if (!moved) return {P: B.P, N: B.N, surf: B.surf, same: true}; const N = gfNormals(P, B.I, B.id); const surf = new GfSurf(P, N, B.I); surf.g = B.triReg; return {P, N, surf, same: false}; }
-function gfPlaceAll(ch) { const L = ch.meshes.filter(m => m.mesh.userData.c3d.gar); ch.gfUnderKey = null; if (!L.length) { gfUnder(ch, null, []); return; }
-  const B = gfBody(ch), now = gfNow(ch), done = [], F = c3dFitRef(ch); if (F && F.skin.some(x => x.userData.rfBaseMesh)) { const BP = new Float32Array(F.n * 3), v = new THREE.Vector3(); let at = 0;
-    F.skin.forEach(o => { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) v.fromBufferAttribute(a, i).applyMatrix4(o.bindMatrix).toArray(BP, (at++) * 3); }); now.SK = c3dBaseFront(ch, F, BP); } L.sort((a, b) => gfLayer(ch, a) - gfLayer(ch, b));
+  if (!moved) return {P: B.P, N: B.N, surf: B.surf, same: true, h: gfHash(P)}; const N = gfNormals(P, B.I, B.id); const surf = new GfSurf(P, N, B.I); surf.g = B.triReg; return {P, N, surf, same: false, h: gfHash(P)}; }
+/* quick = a garment's own settings changed, the body did not (sliders and the move handle in Character Studio). Each piece
+   is kept until its settings, the body or a layer under it change */
+function gfPlaceAll(ch, quick) { const L = ch.meshes.filter(m => m.mesh.userData.c3d.gar); if (!L.length) { ch.gfUnderKey = null; gfUnder(ch, null, []); return; }
+  const B = gfBody(ch); let now = quick && ch.gfNowC; if (!now) { now = gfNow(ch); const F = c3dFitRef(ch); if (F && F.skin.some(x => x.userData.rfBaseMesh)) { const BP = new Float32Array(F.n * 3), v = new THREE.Vector3(); let at = 0;
+      F.skin.forEach(o => { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) v.fromBufferAttribute(a, i).applyMatrix4(o.bindMatrix).toArray(BP, (at++) * 3); }); now.SK = c3dBaseFront(ch, F, BP); now.h += gfHash(BP); }
+    if (ch.gfNowC && ch.gfNowC.h === now.h) now = ch.gfNowC; else ch.gfNowC = now; }
+  const done = []; L.sort((a, b) => gfLayer(ch, a) - gfLayer(ch, b));
+  const sigOf = m => { const c = ch.design.parts[m.slot] || {}, o = {}; Object.keys(GF_DEF).concat('pos', 'rot', 'scale').forEach(k => { o[k] = c[k]; }); return now.h + (ch.gfFast ? 'f' : '') + JSON.stringify(o); };
+  const place = (m, under) => { const G = m.mesh.userData.c3d.gar, sig = sigOf(m) + '|' + under.map(d => d.m.slot + d.sig).join(), C = G.kept || (G.kept = new Map()), hit = C.get(sig); if (hit) { m.gfSig = hit.sig; G.c = hit.c; return hit.P.slice(); }
+    const P = gfPlace(ch, m, B, now, under); if (C.size > 3) C.delete(C.keys().next().value); C.set(sig, {P: P.slice(), c: G.c, sig: m.gfSig = gfHash(P)}); return P; };
   /* which goes inside which: trousers into tall boots, a shirt into trousers when asked. The inner one is laid flat on the
      skin where the outer one covers it, so the outer one is not blown up by it */
   const of = s => L.find(m => m.slot === s), tuck = s => gfNum(ch.design.parts[s], 'tuck'), legs = of('legs'), feet = of('feet'), top = of('torso'), into = new Map();
   if (legs && feet && (tuck('legs') > 0 || tuck('legs') < 0 && gfTall(feet.mesh.userData.c3d.gar))) into.set(legs, feet); const bot = legs || of('skirt'); if (top && bot && tuck('torso') > 0) into.set(top, bot);
   const before = new Map(); L.forEach((m, i) => before.set(m, i)); into.forEach((o, i) => { if (before.get(o) < before.get(i)) { L.splice(L.indexOf(o), 1); L.splice(L.indexOf(i) + 1, 0, o); L.forEach((m, k) => before.set(m, k)); } });
-  L.forEach(m => { let P = gfPlace(ch, m, B, now, done.filter(d => into.get(m) !== d.m)); const o = into.get(m); if (o) gfTuck(P, m, { P: gfPlace(ch, o, B, now, []), m: o}, now); done.push({m, P, surf: null}); });
+  L.forEach(m => { const P = place(m, done.filter(d => into.get(m) !== d.m)); let sig = m.gfSig; const o = into.get(m); if (o) { gfTuck(P, m, {P: place(o, []), m: o}, now); sig = gfHash(P); } done.push({m, P, sig, surf: null}); });
   // hair goes under a hat, a hood or a helmet
   const hat = done.find(d => d.m.slot === 'head' && !/horn/i.test(d.m.name)); done.filter(d => d.m.slot === 'hair' && hat).forEach(d => gfInside(d, hat));
   done.forEach(d => gfWrite(ch, d.m, d.P)); gfUnder(ch, now, done); }
+function gfHash(P) { let h = 7; for (let i = 0; i < P.length; i += 5) h = (h * 31 + Math.round(P[i] * 1e5)) | 0; return P.length + '.' + h; }
+/* only the worn pieces are placed again: the body, its flesh and its rig stay exactly as they are */
+function gfReplace(ch) { if (!ch.gfW || !ch.gfNowC) return false; gfPlaceAll(ch, true); ch.meshes.forEach(m => { if (m.mesh.userData.c3d.gar) gfClothBake(ch, m); }); c3dLooks(ch); ch.swKey = ++c3dSwingSetup.n; return true; }
 /* boots that reach well up the shin */
 function gfTall(G) { const J = G.R.J; return !!(J.LeftLeg && J.LeftFoot) && gfTop1(G) > J.LeftFoot.y + (J.LeftLeg.y - J.LeftFoot.y) * .5; }
 function gfSurfOf(d) { if (!d.surf) { const g = d.m.mesh.userData.c3d.gar; d.surf = new GfSurf(d.P, gfNormals(d.P, g.I, g.id), g.I); d.surf.g = g.triReg; } return d.surf; }
@@ -297,7 +308,8 @@ function gfPlace(ch, m, B, now, under) { const o = m.mesh, U = o.userData.c3d, G
     if (!G.am) { G.am = new Float32Array(n); for (let i = 0; i < n; i++) G.am[i] = .1 + .8 * gfS(.01, .06, G.dist[id[i]]); } gfSmooth(D, 3, id, A, 8, G.am); if (rigid) gfRigid(P, D); else for (let i = 0; i < n * 3; i++) P[i] += D[i]; }
   // the user's own placement, about the piece's middle
   const st = cfg.stretch || GF_DEF.stretch, pos = cfg.pos || [0, 0, 0], rot = cfg.rot || [0, 0, 0], sc = cfg.scale || 1, moved = sc !== 1 || st.some(x => x !== 1) || pos.some(x => x) || rot.some(x => x);
-  if (moved) { const lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = lo.clone().negate(); for (let i = 0; i < n; i++) { v.fromArray(P, i * 3); lo.min(v); hi.max(v); } const c = lo.add(hi).multiplyScalar(.5), D2 = Math.PI / 180;
+  const lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = lo.clone().negate(); for (let i = 0; i < n; i++) { v.fromArray(P, i * 3); lo.min(v); hi.max(v); } const c = lo.add(hi).multiplyScalar(.5); G.c = c.toArray();   // its middle: turned and sized about it (the studio's handle sits there)
+  if (moved) { const D2 = Math.PI / 180;
     // a stretch in height grows from the piece's fixed end (a skirt from its waist, a hat from its rim)
     const y0 = m.slot === 'head' ? hi.y - 2 * (hi.y - c.y) : /^(feet)$/.test(m.slot) ? 2 * c.y - hi.y : hi.y, Q = new THREE.Matrix4().makeTranslation(c.x + pos[0], c.y + pos[1], c.z + pos[2]).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0] * D2, rot[1] * D2, rot[2] * D2))).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
     for (let i = 0; i < n; i++) { v.fromArray(P, i * 3); v.x = c.x + (v.x - c.x) * sc * st[0]; v.z = c.z + (v.z - c.z) * sc * st[2]; v.y = c.y + (v.y - c.y) * sc; v.y = y0 + (v.y - y0) * st[1]; v.applyMatrix4(Q).toArray(P, i * 3); } }
@@ -310,7 +322,7 @@ function gfPlace(ch, m, B, now, under) { const o = m.mesh, U = o.userData.c3d, G
     gfSmooth(D, 3, id, A, 6); for (let i = 0; i < n * 3; i++) P[i] += D[i]; }
   const sm = gfNum(cfg, 'smooth'); if (sm > .3) { const am = new Float32Array(n).fill(.5); gfSmooth(P, 3, id, A, Math.round((sm - .3) * 24), am); }
   const gap = gfNum(cfg, 'gap') / 1000, con = gfNum(cfg, 'conform');
-  if (con > 0 && gap >= 0) gfPush(P, G, [{S: now.surf, gap: onHead ? Math.min(gap, .0015) : gap, deep: .09, own: onHead ? .3 : 1}].concat(onHead ? [] : under.filter(d => !/^(hair|face|beard|head|eyebrows)$/.test(d.m.slot)).map(d => { return {S: gfSurfOf(d), gap: .003, deep: .035, side: now.surf, own: .4}; })), con);
+  if (con > 0 && gap >= 0 && !ch.gfFast) gfPush(P, G, [{S: now.surf, gap: onHead ? Math.min(gap, .0015) : gap, deep: .09, own: onHead ? .3 : 1}].concat(onHead ? [] : under.filter(d => !/^(hair|face|beard|head|eyebrows)$/.test(d.m.slot)).map(d => { return {S: gfSurfOf(d), gap: .003, deep: .035, side: now.surf, own: .4}; })), con);
   return P; }
 /* push the cloth out of what it lies on: its points, its edges' middles and its faces' middles, spread to the points next
    to them, a few rounds. A piece of several layers (a shirt under dungarees) keeps them apart: each point's
@@ -365,7 +377,7 @@ function gfInfo(ch, file, scene) { const e = scene && scene.userData && scene.us
    piece on again in the studio = base_meshes[name].keep) */
 function gfOwnHidden(ch, m) { const d = ch.design; if (d.auto_own === false || m.kind !== 'base') return false; const own = gfOwnSlot(m); if (!own) return false; const c = d.base_meshes[m.name]; if (c && c.keep) return false;
   if (own === 'hair') return !!d.parts.hair; if (d.parts[own]) return true;
-  return ch.meshes.some(x => { const G = x.mesh.userData.c3d.gar; if (!G) return false; const s = G.info.slot, long = gfLong(G); return own === 'torso' ? s === 'outer' && long : own === 'legs' || own === 'skirt' ? long && /^(torso|outer)$/.test(s) || s === 'legs' || s === 'skirt' && own === 'legs' : own === 'socks' ? s === 'feet' && G.R.J.LeftLeg && gfTop1(G) > G.R.J.LeftLeg.y * .8 : false; }); }
+  return ch.meshes.some(x => { const G = x.mesh.userData.c3d.gar; if (!G) return false; const s = G.info.slot, long = gfLong(G); return own === 'torso' ? s === 'outer' : own === 'legs' || own === 'skirt' ? long && /^(torso|outer)$/.test(s) || s === 'legs' || s === 'skirt' && own === 'legs' : own === 'socks' ? s === 'feet' && G.R.J.LeftLeg && gfTop1(G) > G.R.J.LeftLeg.y * .8 : false; }); }
 const gfTop1 = G => { let y = -1e9; for (let i = 1; i < G.G0.length; i += 3) y = Math.max(y, G.G0[i]); return y; };
 /* reaches down over the hips to at least the upper thigh (a dress, a robe, a suit) */
 function gfLong(G) { if (G.long != null) return G.long; const J = G.R.J, lim = J.LeftUpLeg && J.LeftLeg ? J.LeftUpLeg.y * .6 + J.LeftLeg.y * .4 : .7; let y = 1e9; for (let i = 0; i < G.n; i++) if (Math.abs(G.G0[i * 3]) < .2) y = Math.min(y, G.G0[i * 3 + 1]); return G.long = y < lim; }
@@ -414,7 +426,8 @@ function gfClothSetup(root) { const out = [], by = {}; root.traverse(o => { if (
   root.traverse(o => { if (!o.isSkinnedMesh || /_ink$/.test(o.name) || !o.geometry.userData.gfCloth) return; const d = o.geometry.userData.gfCloth, np = d.np; gfAttr(o.geometry);
     out.push({o, d, x: new Float32Array(np * 3), p: new Float32Array(np * 3), T: new Float32Array(np * 3), TN: new Float32Array(np * 3), N: new Float32Array(np * 3), live: false, t: Math.random() * 9, caps: d.caps.map(c => ({rs: c.rs, b: by[c.n], a: new THREE.Vector3().fromArray(c.a), c: new THREE.Vector3().fromArray(c.c), A: new THREE.Vector3(), C: new THREE.Vector3()})), M: new THREE.Matrix4(), B: null, hx: null}); });
   return out; }
-const GF_IT = 5, GF_M = new THREE.Matrix4(), GF_M2 = new THREE.Matrix4(), GF_V = new THREE.Vector3();
+const GF_LOAD = {t: 0, n: 0, last: 0};   // cloth points moved per frame, all characters: many at once = fewer passes each
+const gfPasses = () => GF_LOAD.last > 12000 ? 2 : GF_LOAD.last > 6000 ? 3 : 5,  GF_M = new THREE.Matrix4(), GF_M2 = new THREE.Matrix4(), GF_V = new THREE.Vector3();
 /* where the body's skinning puts the cloth's points now (world) */
 function gfTarget(c) { const {o, d} = c, g = o.geometry, sk = o.skeleton, nb = sk.bones.length, pa = g.attributes.position.array, na = g.attributes.normal.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array; if (!c.B || c.B.length !== nb * 12) { c.B = new Float64Array(nb * 12); }
   if (!c.used || c.usedN !== nb) { const u = new Uint8Array(nb); for (let i = 0; i < d.np; i++) for (let k = 0; k < 4; k++) if (sw[d.ps[i] * 4 + k]) u[si[d.ps[i] * 4 + k]] = 1; c.used = u; c.usedN = nb; }
@@ -422,25 +435,30 @@ function gfTarget(c) { const {o, d} = c, g = o.geometry, sk = o.skeleton, nb = s
   const {T, TN, B} = c; for (let i = 0; i < d.np; i++) { const v = d.ps[i], x = pa[v * 3], y = pa[v * 3 + 1], z = pa[v * 3 + 2], a = na[v * 3], b = na[v * 3 + 1], f = na[v * 3 + 2]; let X = 0, Y = 0, Z = 0, U = 0, V = 0, W = 0;
     for (let k = 0; k < 4; k++) { const w = sw[v * 4 + k]; if (!w) continue; const q = si[v * 4 + k] * 12; X += w * (B[q] * x + B[q + 1] * y + B[q + 2] * z + B[q + 3]); Y += w * (B[q + 4] * x + B[q + 5] * y + B[q + 6] * z + B[q + 7]); Z += w * (B[q + 8] * x + B[q + 9] * y + B[q + 10] * z + B[q + 11]); U += w * (B[q] * a + B[q + 1] * b + B[q + 2] * f); V += w * (B[q + 4] * a + B[q + 5] * b + B[q + 6] * f); W += w * (B[q + 8] * a + B[q + 9] * b + B[q + 10] * f); }
     const l = 1 / (Math.sqrt(U * U + V * V + W * W) || 1); T[i * 3] = X; T[i * 3 + 1] = Y; T[i * 3 + 2] = Z; TN[i * 3] = U * l; TN[i * 3 + 1] = V * l; TN[i * 3 + 2] = W * l; } }
+/* push the cloth out of one capsule (a leg, the hips, the belly): its points, then the middles of its longer edges (a thigh
+   is thinner than the space between two points of a wide skirt). room = how much of the capsule's radius counts, per point */
+function gfLongEdges(La) { const l = []; for (let e = 0; e < La.length; e++) if (La[e] > .025) l.push(e); return Uint32Array.from(l); }
+function gfCapPts(x, mx, room, nc, j, K, s, np) { const ax = K.A.x, ay = K.A.y, az = K.A.z, bx = K.C.x - ax, by = K.C.y - ay, bz = K.C.z - az, il = 1 / (bx * bx + by * by + bz * bz || 1e-9), rs = K.rs; let rm = 0; for (let i = 0; i < 9; i++) if (rs[i] > rm) rm = rs[i]; const rr = rm * rm * s * s;
+  for (let i = 0, q = 0; i < np; i++, q += 3) { if (mx[i] === 0) continue; const px = x[q] - ax, py = x[q + 1] - ay, pz = x[q + 2] - az; let t = (px * bx + py * by + pz * bz) * il; t = t < 0 ? 0 : t > 1 ? 1 : t; const ox = px - bx * t, oy = py - by * t, oz = pz - bz * t, D = ox * ox + oy * oy + oz * oz; if (D >= rr || D < 1e-12) continue;
+    const u = t * 7.999, f = u | 0, r = (rs[f] + (rs[f + 1] - rs[f]) * (u - f)) * room[i * nc + j] * s; if (D >= r * r) continue; const k = r / Math.sqrt(D) - 1; x[q] += ox * k; x[q + 1] += oy * k; x[q + 2] += oz * k; } }
+function gfCapEdges(x, mx, room, nc, j, K, s, E, L) { const ax = K.A.x, ay = K.A.y, az = K.A.z, bx = K.C.x - ax, by = K.C.y - ay, bz = K.C.z - az, il = 1 / (bx * bx + by * by + bz * bz || 1e-9), rs = K.rs; let rm = 0; for (let i = 0; i < 9; i++) if (rs[i] > rm) rm = rs[i]; const rr = rm * rm * s * s;
+  for (let h = 0; h < L.length; h++) { const e = L[h] * 2, p0 = E[e], p1 = E[e + 1], a = p0 * 3, b = p1 * 3, px = (x[a] + x[b]) * .5 - ax, py = (x[a + 1] + x[b + 1]) * .5 - ay, pz = (x[a + 2] + x[b + 2]) * .5 - az; let t = (px * bx + py * by + pz * bz) * il; t = t < 0 ? 0 : t > 1 ? 1 : t; const ox = px - bx * t, oy = py - by * t, oz = pz - bz * t, D = ox * ox + oy * oy + oz * oz; if (D >= rr || D < 1e-12) continue;
+    const u = t * 7.999, f = u | 0, r0 = room[p0 * nc + j], r1 = room[p1 * nc + j], r = (rs[f] + (rs[f + 1] - rs[f]) * (u - f)) * (r0 < r1 ? r0 : r1) * s; if (D >= r * r) continue; const m0 = mx[p0] > 0, m1 = mx[p1] > 0, k = (r / Math.sqrt(D) - 1) * (m0 && m1 ? 1 : 2);
+    if (m0) { x[a] += ox * k; x[a + 1] += oy * k; x[a + 2] += oz * k; } if (m1) { x[b] += ox * k; x[b + 1] += oy * k; x[b + 2] += oz * k; } } }
+function gfLines(x, mx, E, L, s, k, soft) { for (let e = 0, q = 0; e < L.length; e++, q += 2) { const pa = E[q], pb = E[q + 1], fa = mx[pa] > 0, fb = mx[pb] > 0; if (!fa && !fb) continue; const a = pa * 3, b = pb * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9, r = L[e] * s, f = (l - r) / l * (l < r ? soft : k) * (fa && fb ? .5 : 1), X = dx * f, Y = dy * f, Z = dz * f;
+    if (fa) { x[a] += X; x[a + 1] += Y; x[a + 2] += Z; } if (fb) { x[b] -= X; x[b + 1] -= Y; x[b + 2] -= Z; } } }
 function gfClothStep(c, dt, s, kick) { const {d, x, p, T, TN, caps} = c, np = d.np, S = d.S, mx = d.mx, keep = 1 - (.02 + .14 * S.damp), pull = .004 + .1 * S.stiff * S.stiff, gy = -9.8 * .55 * S.weight * s * dt * dt, vmax = .09 * s; c.t += dt; const wi = S.wind ? S.wind * 5 * s * dt * dt : 0;
   for (let i = 0; i < np * 3; i += 3) { const m = mx[i / 3]; if (!m) { x[i] = p[i] = T[i]; x[i + 1] = p[i + 1] = T[i + 1]; x[i + 2] = p[i + 2] = T[i + 2]; continue; }
     let vx = (x[i] - p[i]) * keep, vy = (x[i + 1] - p[i + 1]) * keep, vz = (x[i + 2] - p[i + 2]) * keep; const v = Math.sqrt(vx * vx + vy * vy + vz * vz); if (v > vmax) { const k = vmax / v; vx *= k; vy *= k; vz *= k; }
     p[i] = x[i]; p[i + 1] = x[i + 1]; p[i + 2] = x[i + 2]; x[i] += vx + (T[i] - x[i]) * pull; x[i + 1] += vy + gy + (T[i + 1] - x[i + 1]) * pull; x[i + 2] += vz + (T[i + 2] - x[i + 2]) * pull;
     if (kick) { x[i] += kick.x * s * dt; x[i + 1] += kick.y * s * dt; x[i + 2] += kick.z * s * dt; }
     if (wi) { const a = c.t * 1.7 + T[i] / s * 2 + T[i + 2] / s * 3, w = wi * (.6 + .4 * Math.sin(a) + .3 * Math.sin(a * 2.7 + 1)); x[i] += w * .8; x[i + 2] += w * .6 * Math.sin(a * .6); } }
-  const line = (E, L, k, soft) => { for (let e = 0, q = 0; e < L.length; e++, q += 2) { const a = E[q] * 3, b = E[q + 1] * 3, fa = mx[a / 3] ? 1 : 0, fb = mx[b / 3] ? 1 : 0, w = fa + fb; if (!w) continue; const dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9, r = L[e] * s, f = (l - r) / l / w * (l < r ? soft : k), X = dx * f, Y = dy * f, Z = dz * f;
-      if (fa) { x[a] += X; x[a + 1] += Y; x[a + 2] += Z; } if (fb) { x[b] -= X; x[b + 1] -= Y; x[b + 2] -= Z; } } };
   caps.forEach(k => { if (k.b) { k.A.copy(k.a).applyMatrix4(k.b.matrixWorld); k.C.copy(k.c).applyMatrix4(k.b.matrixWorld); } });
-  for (let it = 0; it < GF_IT; it++) { line(d.Ea, d.La, .95, .55); if (it % 2 === 0) line(d.Eb, d.Lb, .12 + .5 * S.stiff, .12 + .5 * S.stiff);
-    if (it !== 1 && it !== GF_IT - 1) continue;
+  const IT = gfPasses(); for (let it = 0; it < IT; it++) { gfLines(x, mx, d.Ea, d.La, s, .95, .55); if (it % 2 === 0) gfLines(x, mx, d.Eb, d.Lb, s, .12 + .5 * S.stiff, .12 + .5 * S.stiff);
+    if (it !== 1 && it !== IT - 1) continue;
     for (let i = 0, q = 0; i < np; i++, q += 3) { const m = mx[i] * s; if (!m) continue; let ex = x[q] - T[q], ey = x[q + 1] - T[q + 1], ez = x[q + 2] - T[q + 2]; const b = ex * TN[q] + ey * TN[q + 1] + ez * TN[q + 2], lim = -Math.max(.002, d.d0[i] * .8) * s; if (b < lim) { const f = lim - b; ex += TN[q] * f; ey += TN[q + 1] * f; ez += TN[q + 2] * f; }
       const l = Math.sqrt(ex * ex + ey * ey + ez * ez); if (l > m) { const k = m / l; ex *= k; ey *= k; ez *= k; } x[q] = T[q] + ex; x[q + 1] = T[q + 1] + ey; x[q + 2] = T[q + 2] + ez; }
-    for (let j = 0; j < caps.length; j++) { const K = caps[j]; if (!K.b) continue; const ax = K.A.x, ay = K.A.y, az = K.A.z, bx = K.C.x - ax, by = K.C.y - ay, bz = K.C.z - az, l2 = bx * bx + by * by + bz * bz || 1e-9, rs = K.rs, nc = d.nc, room = d.room;
-      // how far (x, y, z) must go out of this capsule, as a factor of its offset from the bone (0 = clear of it); o = the offset
-      const out = (X, Y, Z, k) => { const px = X - ax, py = Y - ay, pz = Z - az; let t = (px * bx + py * by + pz * bz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const u = t * 7.999, f = u | 0, r = (rs[f] + (rs[f + 1] - rs[f]) * (u - f)) * k * s; ox = px - bx * t; oy = py - by * t; oz = pz - bz * t; const D = ox * ox + oy * oy + oz * oz; return D >= r * r || D < 1e-12 ? 0 : r / Math.sqrt(D) - 1; }; let ox = 0, oy = 0, oz = 0;
-      for (let i = 0, q = 0; i < np; i++, q += 3) { if (!mx[i]) continue; const f = out(x[q], x[q + 1], x[q + 2], room[i * nc + j]); if (f) { x[q] += ox * f; x[q + 1] += oy * f; x[q + 2] += oz * f; } }
-      // the middles of the cloth's edges too: a thigh is thinner than the space between two points of a wide skirt
-      for (let e = 0; e < d.La.length; e++) { const p0 = d.Ea[e * 2], p1 = d.Ea[e * 2 + 1], a = p0 * 3, b = p1 * 3, f = out((x[a] + x[b]) / 2, (x[a + 1] + x[b + 1]) / 2, (x[a + 2] + x[b + 2]) / 2, Math.min(room[p0 * nc + j], room[p1 * nc + j])); if (!f) continue; const w = mx[p0] && mx[p1] ? 1 : 2; if (mx[p0]) { x[a] += ox * f * w; x[a + 1] += oy * f * w; x[a + 2] += oz * f * w; } if (mx[p1]) { x[b] += ox * f * w; x[b + 1] += oy * f * w; x[b + 2] += oz * f * w; } } } } }   // the legs last: they always win
+    for (let j = 0; j < caps.length; j++) if (caps[j].b) { gfCapPts(x, mx, d.room, d.nc, j, caps[j], s, np); gfCapEdges(x, mx, d.room, d.nc, j, caps[j], s, d.Ea, d.El || (d.El = gfLongEdges(d.La))); } } }   // the legs last: they always win
 function gfClothOut(c) { const {o, d, x, T, N} = c, g = o.geometry, A = g.attributes.c3dX, a4 = A.array, F = d.F, e = GF_M.copy(o.matrixWorld).invert().elements; N.fill(0);
   for (let t = 0; t < F.length; t += 3) { const a = F[t] * 3, b = F[t + 1] * 3, k = F[t + 2] * 3, ux = x[b] - x[a], uy = x[b + 1] - x[a + 1], uz = x[b + 2] - x[a + 2], vx = x[k] - x[a], vy = x[k + 1] - x[a + 1], vz = x[k + 2] - x[a + 2], X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx; N[a] += X; N[a + 1] += Y; N[a + 2] += Z; N[b] += X; N[b + 1] += Y; N[b + 2] += Z; N[k] += X; N[k + 1] += Y; N[k + 2] += Z; }
   for (let i = 0; i < d.vs.length; i++) { const v = d.vs[i] * 4, q = d.vp[i] * 3, dx = x[q] - T[q], dy = x[q + 1] - T[q + 1], dz = x[q + 2] - T[q + 2]; a4[v] = e[0] * dx + e[4] * dy + e[8] * dz; a4[v + 1] = e[1] * dx + e[5] * dy + e[9] * dz; a4[v + 2] = e[2] * dx + e[6] * dy + e[10] * dz;
@@ -449,7 +467,7 @@ function gfClothOut(c) { const {o, d, x, T, N} = c, g = o.geometry, A = g.attrib
   A.needsUpdate = true; }
 /* every frame, after the clip and the flesh. on = false: the cloth lies as the body's skinning puts it */
 function gfClothTick(st, dt, on, follow, kick) { const L = st.cloth; if (!L || !L.length) return; if (on === false) { L.forEach(c => { if (c.live) { gfAttr(c.o.geometry); c.live = false; } }); st.crm = null; return; }
-  st.cacc = Math.min((st.cacc || 0) + Math.max(0, dt), 4 / 60); const steps = Math.floor(st.cacc * 60 + 1e-6); st.cacc -= steps / 60; if (!steps) return; st.root.updateMatrixWorld(true); const s = c3dMatScale(st.root.matrixWorld), f = follow || 0, mv = f > 0 && st.crm ? GF_M2.copy(st.crm).invert().premultiply(st.root.matrixWorld).clone() : null; st.crm = (st.crm || new THREE.Matrix4()).copy(st.root.matrixWorld);
+  st.cacc = Math.min((st.cacc || 0) + Math.max(0, dt), 4 / 60); const steps = Math.floor(st.cacc * 60 + 1e-6); st.cacc -= steps / 60; if (!steps) return; const t0 = performance.now(); if (t0 - GF_LOAD.t > 9) { GF_LOAD.last = GF_LOAD.n; GF_LOAD.n = 0; GF_LOAD.t = t0; } L.forEach(c => { if (c.o.visible) GF_LOAD.n += c.d.np * steps; }); st.root.updateMatrixWorld(true); const s = c3dMatScale(st.root.matrixWorld), f = follow || 0, mv = f > 0 && st.crm ? GF_M2.copy(st.crm).invert().premultiply(st.root.matrixWorld).clone() : null; st.crm = (st.crm || new THREE.Matrix4()).copy(st.root.matrixWorld);
   L.forEach(c => { if (!c.o.visible) { c.live = false; return; } const {x, p, T} = c, n3 = x.length; if (c.live) c.T0 = (c.T0 || new Float32Array(n3)); if (c.live) c.T0.set(T); gfTarget(c);
     let far = !c.live; if (c.live) { let m = 0; for (let i = 0; i < n3; i += 33) m = Math.max(m, Math.abs(T[i] - c.T0[i]) + (i + 2 < n3 ? Math.abs(T[i + 2] - c.T0[i + 2]) : 0)); if (m > s * .8 * steps) far = true; }
     if (far) { x.set(T); p.set(T); c.live = true; } else if (mv) { const e = mv.elements; for (const A of [x, p]) for (let i = 0; i < n3; i += 3) { const a = A[i], b = A[i + 1], k = A[i + 2]; A[i] += (e[0] * a + e[4] * b + e[8] * k + e[12] - a) * f; A[i + 1] += (e[1] * a + e[5] * b + e[9] * k + e[13] - b) * f; A[i + 2] += (e[2] * a + e[6] * b + e[10] * k + e[14] - k) * f; } }

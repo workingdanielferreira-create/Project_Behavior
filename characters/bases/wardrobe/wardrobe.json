@@ -103,17 +103,6 @@
    "rigid": 1
   },
   {
-   "file": "bases/wardrobe/face/Rimless_Glasses.glb",
-   "name": "Rimless Glasses",
-   "slot": "face",
-   "body": "Female",
-   "layer": 4,
-   "tris": 1736,
-   "author": "spamrakuen",
-   "licence": "CC0",
-   "rigid": 1
-  },
-  {
    "file": "bases/wardrobe/face/Round_Tinted_Glasses.glb",
    "name": "Round Tinted Glasses",
    "slot": "face",
@@ -277,16 +266,6 @@
    "licence": "CC0"
   },
   {
-   "file": "bases/wardrobe/hair/Afro_Curls.glb",
-   "name": "Afro Curls",
-   "slot": "hair",
-   "body": "Male",
-   "layer": 9,
-   "tris": 2192,
-   "author": "MakeHuman team",
-   "licence": "CC0"
-  },
-  {
    "file": "bases/wardrobe/hair/Blunt_Bob.glb",
    "name": "Blunt Bob",
    "slot": "hair",
@@ -353,17 +332,6 @@
    "swing": 0.5
   },
   {
-   "file": "bases/wardrobe/hair/Curly_Cloud.glb",
-   "name": "Curly Cloud",
-   "slot": "hair",
-   "body": "Female",
-   "layer": 9,
-   "tris": 576,
-   "author": "Cortu Johnstone",
-   "licence": "CC0",
-   "swing": 0.6
-  },
-  {
    "file": "bases/wardrobe/hair/Inverted_Bob.glb",
    "name": "Inverted Bob",
    "slot": "hair",
@@ -428,17 +396,6 @@
    "author": "MakeHuman team",
    "licence": "CC0",
    "swing": 1
-  },
-  {
-   "file": "bases/wardrobe/hair/Shaggy.glb",
-   "name": "Shaggy",
-   "slot": "hair",
-   "body": "Male",
-   "layer": 9,
-   "tris": 1284,
-   "author": "Cortu Johnstone",
-   "licence": "CC0",
-   "swing": 0.6
   },
   {
    "file": "bases/wardrobe/hair/Short_Cropped.glb",
@@ -519,17 +476,6 @@
    "layer": 10,
    "tris": 771,
    "author": "AEthelraed_Unraed",
-   "licence": "CC0",
-   "rigid": 1
-  },
-  {
-   "file": "bases/wardrobe/head/Dragon_Helmet.glb",
-   "name": "Dragon Helmet",
-   "slot": "head",
-   "body": "Male",
-   "layer": 10,
-   "tris": 2712,
-   "author": "culturalibre",
    "licence": "CC0",
    "rigid": 1
   },
@@ -644,16 +590,6 @@
    "rigid": 1
   },
   {
-   "file": "bases/wardrobe/legs/Blue_Jeans.glb",
-   "name": "Blue Jeans",
-   "slot": "legs",
-   "body": "Male",
-   "layer": 3,
-   "tris": 1712,
-   "author": "MakeHuman team",
-   "licence": "CC0"
-  },
-  {
    "file": "bases/wardrobe/legs/Cargo_Trousers.glb",
    "name": "Cargo Trousers",
    "slot": "legs",
@@ -661,16 +597,6 @@
    "layer": 3,
    "tris": 392,
    "author": "Cortu Johnstone",
-   "licence": "CC0"
-  },
-  {
-   "file": "bases/wardrobe/legs/Dark_Jeans.glb",
-   "name": "Dark Jeans",
-   "slot": "legs",
-   "body": "Male",
-   "layer": 3,
-   "tris": 1712,
-   "author": "MakeHuman team",
    "licence": "CC0"
   },
   {
@@ -715,16 +641,6 @@
    "licence": "CC0"
   },
   {
-   "file": "bases/wardrobe/legs/Light_Jeans.glb",
-   "name": "Light Jeans",
-   "slot": "legs",
-   "body": "Male",
-   "layer": 3,
-   "tris": 1712,
-   "author": "MakeHuman team",
-   "licence": "CC0"
-  },
-  {
    "file": "bases/wardrobe/legs/Skinny_Jeans.glb",
    "name": "Skinny Jeans",
    "slot": "legs",
@@ -761,16 +677,6 @@
    "body": "Male",
    "layer": 3,
    "tris": 1518,
-   "author": "MakeHuman team",
-   "licence": "CC0"
-  },
-  {
-   "file": "bases/wardrobe/legs/Washed_Jeans.glb",
-   "name": "Washed Jeans",
-   "slot": "legs",
-   "body": "Male",
-   "layer": 3,
-   "tris": 1712,
    "author": "MakeHuman team",
    "licence": "CC0"
   },
@@ -954,16 +860,6 @@
    "author": "MRT",
    "licence": "CC0",
    "cloth": 0.3
-  },
-  {
-   "file": "bases/wardrobe/torso/Cyborg_Suit.glb",
-   "name": "Cyborg Suit",
-   "slot": "torso",
-   "body": "Male",
-   "layer": 4,
-   "tris": 2380,
-   "author": "joachip",
-   "licence": "CC0"
   },
   {
    "file": "bases/wardrobe/torso/Denim_Shirt_and_Jeans.glb",
@@ -1211,16 +1107,6 @@
    "layer": 4,
    "tris": 3088,
    "author": "MakeHuman team",
-   "licence": "CC0"
-  },
-  {
-   "file": "bases/wardrobe/torso/T-Shirt.glb",
-   "name": "T-Shirt",
-   "slot": "torso",
-   "body": "Male",
-   "layer": 4,
-   "tris": 2068,
-   "author": "Makehuman edited by Elvaerwyn",
    "licence": "CC0"
   },
   {

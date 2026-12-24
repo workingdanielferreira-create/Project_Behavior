@@ -94,6 +94,12 @@ textarea { font: inherit; font-size: 13px; color: var(--fg); background: var(--b
 .note { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 7px; padding: 8px 10px; line-height: 1.45; }
 body.busy .side, body.busy .bar > :not(#status) { pointer-events: none; opacity: .6; }
 kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.wugrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; grid-auto-rows: max-content; max-height: 400px; overflow: auto; }
+.wuitem { padding: 0 0 5px; display: flex; flex-direction: column; gap: 3px; align-items: stretch; overflow: hidden; min-height: 0; line-height: 1.2; }
+.wuitem img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #232b45; } .wuitem span { font-size: 11px; padding: 0 4px; text-align: center; overflow-wrap: anywhere; }
+.wuitem[aria-pressed="true"] { border-color: var(--on); box-shadow: 0 0 0 1px var(--on); } .wuitem[aria-pressed="true"] span::before { content: "✓ "; color: var(--on); }
+.wucard .top button { min-width: 30px; padding: 2px 6px; }
+.wubar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 6px; background: rgba(13, 17, 32, .8); padding: 6px; border-radius: 9px; }
 </style>
 </head>
 <body>
@@ -131,6 +137,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <button type="button" id="shakeBtn" title="Shake test (K): a sideways jolt, to see the hair and cloth swing and the flesh jiggle">Shake</button>
     </div>
     <div class="tip">Drag = turn · right drag = pan · wheel = zoom · click a part = edit it · click the body = its joint · <kbd>Ctrl+Z</kbd> undo · <kbd>R</kbd> randomise · <kbd>Space</kbd> play / pause · <kbd>1</kbd>-<kbd>7</kbd> tabs · <kbd>F</kbd> face close-up · <kbd>O</kbd> outline · <kbd>K</kbd> shake (swing test)</div>
+    <div class="wubar" id="wuBar" hidden><button type="button" data-wumode="translate" title="Move (G)">Move</button><button type="button" data-wumode="rotate" title="Turn (T)">Turn</button><button type="button" data-wumode="scale" title="Size (S): the middle box = all of it, one colour = that way only">Size</button><button type="button" data-wumode="" class="primary" title="Done (Esc)">Done</button></div>
     <div id="loading">Loading…</div>
   </div>
   <div class="side" id="side">
@@ -149,6 +156,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 <script src="../lib/three.min.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
 <script src="../lib/OrbitControls.js"></script>
+<script src="../lib/TransformControls.js"></script>
 <script src="../js/retarget.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/fxsafe.js"></script>
@@ -157,11 +165,12 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 <script src="../js/weapons3d.js"></script>
 <script src="../js/rigfit.js"></script>
 <script src="../js/garment3d.js"></script><script src="../js/char3d.js"></script>
+<script src="../js/wardrobeui.js"></script>   <!-- the wardrobe panel -->
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const S = {d: c3dDefault(), ch: null, dir: null, tab: 'body', link: true, hist: [], fut: [], saved: '', files: null, clipSrc: {}, pose: '', play: true, spin: false, busy: 0, expr: 'Neutral', live: true, faceSt: {}, locks: new Set((() => { try { return JSON.parse(localStorage.getItem('pbChar3dLocks') || '[]'); } catch (e) { return []; } })())};
+const S = {d: c3dDefault(), ch: null, dir: null, tab: 'body', link: true, hist: [], fut: [], saved: '', files: null, clipSrc: {}, pose: '', play: true, spin: false, busy: 0, expr: 'Neutral', live: true, faceSt: {}, oldW: localStorage.getItem('pbChar3dOldW') === '1', locks: new Set((() => { try { return JSON.parse(localStorage.getItem('pbChar3dLocks') || '[]'); } catch (e) { return []; } })())};
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
 const dirty = () => JSON.stringify(S.d) !== S.saved;
 
@@ -176,9 +185,10 @@ pbwMeshSource = id => load('weapons3d/' + id + '.glb');
 /* list the folder: bases (any skinned humanoid .glb in bases/ that is not a part), parts, clip files, saved characters */
 async function scan() {
   const F = {bases: [], parts: [], clips: [], saved: [], kits: []};
-  if (!S.dir) { F.parts = C3D_PART_FILES.slice(); F.clips = ['ual_swordsman/ual_swordsman.glb']; S.files = F; return F; }
+  await wuLoad();
+  if (!S.dir) { F.parts = C3D_PART_FILES.concat(WU.items.map(i => i.file)); F.clips = ['ual_swordsman/ual_swordsman.glb']; S.files = F; return F; }
   const walk = async (h, pre, depth) => { for await (const [n, e] of h.entries()) { const p = pre + n;
-    if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|skins|packs|paragon)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }
+    if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|_body|thumbs|skins|packs|paragon)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }
     if (/\.glb$/i.test(n)) { if (/^bases\//.test(p)) { if (!C3D_BASES.some(b => b.file === p)) F.parts.push(p); }
       else if (depth === 1 && !/^weapons3d\//.test(p) && !/_drafts\.glb$/.test(p)) F.clips.push(p); }
     if (/\.char3d\.json$/i.test(n) && depth === 1) F.saved.push(p);
@@ -281,13 +291,14 @@ async function fillPoses(pick) { const sel = $('poseSel'), keep = sel.value, pac
 let buildN = 0;
 async function rebuild() { const n = ++buildN; $('loading').hidden = false; $('loading').textContent = 'Building ' + S.d.name + '…'; document.body.classList.add('busy');
   try { const ch = await c3dBuild(S.d, load, grad); if (n !== buildN) return;
-    if (S.ch) scene.remove(S.ch.root); S.ch = ch; S.d = ch.design; scene.add(ch.root); S.joint = null; S.jointList = null;
+    wuStop(); if (S.ch) scene.remove(S.ch.root); S.ch = ch; S.d = ch.design; scene.add(ch.root); S.joint = null; S.jointList = null;
     if (ch.problems.length) status(ch.problems.join(' · '), true);
     toggleBones(!!skelHelp); await setPose(S.pose); }
   catch (e) { status('Could not build: ' + e.message + (S.dir ? '' : ' (pick the characters folder)'), true); }
   if (n === buildN) { $('loading').hidden = true; document.body.classList.remove('busy'); } drawHud(); render(); }
 /* body / colour / offset values: no new files, just a re-bake (live while dragging) */
-function apply() { if (!S.ch) return; S.ch.design = S.d; c3dApply(S.ch); if (S.pose && !mixer) c3dRestPose(S.ch); drawHud(); }
+/* fast = while a slider moves: worn clothes follow the body, the exact fit comes when it is let go */
+function apply(fast) { if (!S.ch) return; S.ch.design = S.d; S.fast = S.ch.gfFast = !!fast; c3dApply(S.ch); S.ch.gfFast = false; if (S.pose && !mixer) c3dRestPose(S.ch); drawHud(); }
 /* history: one entry per finished change */
 function commit(why) { const s = JSON.stringify(S.d); const last = S.hist[S.hist.length - 1]; if (last && last.s === s) return;
   S.hist.push({s, why}); if (S.hist.length > 300) S.hist.shift(); S.fut = []; undoUi(); draft(); rePose(); }
@@ -369,38 +380,19 @@ function draw() {
     h += '<p class="help">0 = as modelled. Baked into the head mesh like the body sliders (eyes, brows, hair and hood move with it); no bone moves, so clips play exactly as before.</p>';
   }
   if (S.tab === 'parts') {
-    const ok = partsFor(); if (ok.all.length) { const looks = lookList(ok);
-    if (looks.length) { h += '<h3>Anime looks</h3><div class="chips">'; looks.forEach(k => { h += '<button type="button" data-look="' + esc(k) + '" title="Whole outfit from the Proxy wardrobe (every piece can be changed after)">' + esc(k) + '</button>'; }); h += '</div>'; }
-    h += '<h3>Fantasy outfits</h3><div class="chips">';
-    Object.keys(C3D_OUTFITS).forEach(k => { h += '<button type="button" data-outfit="' + esc(k) + '">' + esc(k) + '</button>'; });
-    h += '<button type="button" data-outfit="">Clear all</button></div>' +
-      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Hide skin under clothes (the body never pokes through: Proxy wardrobe pieces hide just the skin right under them, other parts their body region)</label>' +
-      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="When the body sliders change the body, clothes, hair and gear keep the gap they had to the skin: tight pieces shrink and grow with it, loose ones are pushed out where the body would come through. Only their shape moves: weights and bones are untouched. Saved with the character (the game does the same)"><input type="checkbox" data-fiton' + (d.fit_on ? ' checked' : '') + '> Keep clothes fitted to the body shape (no clipping)</label>' +
-      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth get swing bones (added to the skeleton, the rig is untouched) and swing with every move. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth swing + flesh jiggle (studio + game)</label>'; }
+    const ok = partsFor(); h += wuDraw(d) +
+      '<h3>Options</h3><label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Only how it is drawn: the body keeps every polygon, its skin weights and its shape. Untick to see the bare fit"><input type="checkbox" data-hideskin' + (d.hide_skin ? ' checked' : '') + '> Clothes win over the skin right under them (nothing is cut from the body)</label>' +
+      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Her own hair goes when you put hair on, her own shirt when you put a top on ... and comes back when you take it off"><input type="checkbox" data-autoown' + (d.auto_own !== false ? ' checked' : '') + '> New pieces replace the ones the model came with</label>' +
+      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="Hanging hair and cloth move with every action, flesh jiggles. Saved with the character: the game shows it too"><input type="checkbox" data-swingon' + (d.swing_on ? ' checked' : '') + '> Hair and cloth move, flesh jiggles (studio + game)</label>' +
+      '<label class="row" style="flex-wrap:nowrap;align-items:flex-start" title="The parts from before the new wardrobe. Characters saved with them still open as they were"><input type="checkbox" data-oldw' + (S.oldW ? ' checked' : '') + '> Show the old wardrobe too</label>';
+    if (S.oldW) { const looks = lookList(ok);
+      if (looks.length) { h += '<h3>Old: anime looks</h3><div class="chips">'; looks.forEach(k => { h += '<button type="button" data-look="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>'; }
+      h += '<h3>Old: fantasy outfits</h3><div class="chips">'; Object.keys(C3D_OUTFITS).forEach(k => { h += '<button type="button" data-outfit="' + esc(k) + '">' + esc(k) + '</button>'; }); h += '</div>'; }
     h += palBlock(d) + piecePane(d);
-    if (!ok.all.length) h += '<p class="note">No wardrobe parts were found for this body.</p>';
-    const favs = S.my.fav.map(f => ok.all.find(p => p.file === f)).filter(Boolean);
-    if (favs.length) { h += '<h3>★ Favourite parts</h3><div class="chips">'; favs.forEach(p => { h += '<button type="button" data-favwear="' + esc(p.file) + '" aria-pressed="' + !!(d.parts[p.slot] && d.parts[p.slot].file === p.file) + '" title="Wear it (' + esc(p.slot) + ')">' + esc(p.name) + '</button>'; }); h += '</div>'; }
-    C3D_SLOTS.forEach(([slot, label]) => { const list0 = ok.bySlot[slot] || [], cur = d.parts[slot]; if (!list0.length && !cur) return;
-      const list = list0.filter(p => S.my.fav.includes(p.file)).concat(list0.filter(p => !S.my.fav.includes(p.file)));   // favourites first
-      h += '<div class="slot" data-slot="' + slot + '"><div class="top"><b>' + esc(label) + '</b>' +
-        '<button type="button" data-step="-1" aria-label="Previous ' + esc(label) + '">◀</button><select data-part="' + slot + '" aria-label="' + esc(label) + '"><option value="">None</option>';
-      list.forEach(p => { h += '<option value="' + esc(p.file) + '"' + (cur && cur.file === p.file ? ' selected' : '') + '>' + (S.my.fav.includes(p.file) ? '★ ' : '') + esc(p.name) + '</option>'; });
-      h += '</select><button type="button" data-step="1" aria-label="Next ' + esc(label) + '">▶</button>' +
-        '<button type="button" data-lock="' + slot + '" aria-pressed="' + S.locks.has(slot) + '" aria-label="Lock ' + esc(label) + '" title="Lock: Randomise keeps this slot as it is (part, colour, or empty)">' + (S.locks.has(slot) ? '🔒' : '🔓') + '</button>' +
-        (cur ? '<button type="button" data-fav="' + esc(cur.file) + '" aria-pressed="' + S.my.fav.includes(cur.file) + '" title="Favourite: listed first and on the ★ row">' + (S.my.fav.includes(cur.file) ? '★' : '☆') + '</button>' : '') + '</div>';
-      if (cur) { const id = 'p.' + slot + '.';
-        h += '<div class="row"><label>Colour <input type="color" data-ptint="' + slot + '" value="' + cur.tint + '"></label>' + palBtns('p', slot, cur.pal) + '<label title="Dye: the part\'s own colours are replaced by this colour (shading and darker trims kept). Off: the colour multiplies the modelled colours (light colours barely show on dark cloth)"><input type="checkbox" data-dye="' + slot + '"' + (cur.dye ? ' checked' : '') + '> Dye</label></div>';
-        if (hasFit(slot)) h += slider(id + 'fit', 'Fit (looser)', cur.fit, 0, 1, .01, 0, 'The part\'s own "Size" shape: loosens it to fit a bigger body');
-        h += slider(id + 'swing', 'Swing', cur.swing, 0, 1, .01, C3D_SW_SLOTS[slot] || 0, 'How much the hanging bits swing (0 = rigid). Only what hangs below the head / hips swings: ' + swingNote(slot));
-        if (cur.swing > 0) h += slider(id + 'stiff', 'Stiffness', cur.stiff, 0, 1, .01, .5, 'Low = soft and floaty, high = springs straight back');
-        h += '<details' + (S.open && S.open[slot] ? ' open' : '') + ' data-adj="' + slot + '"><summary>Adjust position / turn / size</summary>' +
-          slider(id + 'pos.0', 'Left / right (m)', cur.pos[0], -.3, .3, .002, 0) + slider(id + 'pos.1', 'Up / down (m)', cur.pos[1], -.3, .3, .002, 0) +
-          slider(id + 'pos.2', 'Back / front (m)', cur.pos[2], -.3, .3, .002, 0) + slider(id + 'rot.0', 'Tip (deg)', cur.rot[0], -45, 45, .5, 0) +
-          slider(id + 'rot.1', 'Turn (deg)', cur.rot[1], -45, 45, .5, 0) + slider(id + 'rot.2', 'Lean (deg)', cur.rot[2], -45, 45, .5, 0) +
-          slider(id + 'scale', 'Size', cur.scale, .5, 2, .01, 1) + '</details>'; }
-      h += '</div>'; });
-    const bad = ok.other.length; if (bad) h += '<p class="help">' + bad + ' part(s) are hidden: cut for the other body (' + (S.ch && (S.ch.base.sex || 'male') === 'female' ? 'male' : 'female') + ').' + (S.ch && !/^ubc_/.test(S.ch.base.id) ? ' Wardrobe parts are modelled on the UBC bodies and carried onto this one by its rig\'s joints, then fitted to its skin.' : '') + '</p>';
+    if (S.oldW) { h += '<h3>Old: every part</h3>'; C3D_SLOTS.forEach(([slot, label]) => { const list = (ok.bySlot[slot] || []).filter(p => p.src !== 'wardrobe'), cur = d.parts[slot]; if (!list.length) return;
+      h += '<div class="slot"><div class="top"><b>' + esc(label) + '</b><button type="button" data-step="-1" aria-label="Previous ' + esc(label) + '">◀</button><select data-part="' + slot + '" aria-label="' + esc(label) + '"><option value="">None</option>';
+      list.forEach(p => { h += '<option value="' + esc(p.file) + '"' + (cur && cur.file === p.file ? ' selected' : '') + '>' + esc(p.name) + '</option>'; });
+      h += '</select><button type="button" data-step="1" aria-label="Next ' + esc(label) + '">▶</button></div></div>'; }); }
     h += '<h3>Accessories</h3><p class="help">Small pieces pinned to any bone (earrings, horns, a halo, a pouch, a sword on the back). They ride the bone and are never skinned, so the rig is untouched. Offsets are in the character\'s own frame: up is always up.</p>';
     const bones = S.ch ? c3dAccBones(S.ch) : [], kinds = Object.keys(C3D_ACC_SHAPES).map(k => [k, C3D_ACC_SHAPES[k][0]]).concat(Object.keys(PBW_MODELS).map(k => ['w:' + k, PBW_MODELS[k].name + ' (weapon)']));
     d.acc.forEach((a, i) => { const id = 'a.' + i + '.';
@@ -457,7 +449,7 @@ function draw() {
       '<textarea id="notes" aria-label="Designer notes">' + esc(d.notes) + '</textarea>' +
       '<p class="note">Export for Claude writes <code>characters/' + esc(d.name) + '/' + esc(d.name) + '.claude.md</code>: a summary, every body value, every part with its source and licence, weapons, the rig check, measurements in metres, the exact design JSON, the character\'s FX Studio actions when it has a folder, plus a front / side picture (<code>.claude.png</code>). Attach both to a Claude chat.</p>';
   }
-  P.innerHTML = h; undoUi(); }
+  P.innerHTML = h; undoUi(); if (S.tab === 'parts') wuThumbs(); else if (WU.move) wuStop(); }
 /* every joint of this rig (char3d.js c3dJoints): a group per body part, its joints' Size / Length / Thickness.
    A group's sliders are drawn only while it is open (a realistic rig has 100+ skinned joints). Click the body in the
    preview = open the joint under the cursor. */
@@ -507,8 +499,8 @@ function wearLook(d, k) { const L = C3D_LOOKS[k], sex = (c3dBase(d.base) || {}).
 function partsFor() { const F = S.files || {parts: C3D_PART_FILES}, all = [], other = [], bySlot = {}, fam = S.ch ? S.ch.base.id : '';
   const sex = S.ch ? S.ch.base.sex || 'male' : '';   // the game body (no sex) wears the male cut
   /* every body wears the wardrobe: the UBC bodies as modelled, any other body carried over by its rig's joints
-     (char3d.js c3dXferMesh, Daniel 2026-12-16); parts made for a body's own folder too */
-  F.parts.forEach(f => { const i = c3dPartInfo(f); const ok = (/quaternius_(ubc|outfits)|anime_parts/.test(f) && (!i.sex || !sex || i.sex === sex)) || (/^(proxy|vroid|supplied)$/.test(i.src) && (!sex || i.sex === sex))   // proxy / VRoid / supplied parts: the copy made for this sex
+     (garment3d.js); parts made for a body's own folder too */
+  F.parts.forEach(f => { const i = c3dPartInfo(f); if (!S.oldW && i.src !== 'wardrobe') return; const ok = i.src === 'wardrobe' || (/quaternius_(ubc|outfits)|anime_parts/.test(f) && (!i.sex || !sex || i.sex === sex)) || (/^(proxy|vroid|supplied)$/.test(i.src) && (!sex || i.sex === sex))   // proxy / VRoid / supplied parts: the copy made for this sex
       || (!!S.ch && !/^ubc_/.test(fam) && f.indexOf(S.ch.base.file.replace(/[^/]*$/, '')) === 0);
     (ok ? all : other).push(i); if (ok) (bySlot[i.slot] = bySlot[i.slot] || []).push(i); });
   return {all, other, bySlot}; }
@@ -518,7 +510,7 @@ function setVal(id, v) { const d = S.d, p = id.split('.');
   if (p[0] === 'height') d.height = v;
   else if (p[0] === 'f') d.face[p[1]] = v;
   else if (p[0] === 'b') { const k = p[1]; d.body[k] = v; if (S.link && /_L$|_R$/.test(k)) d.body[k.replace(/_[LR]$/, k.endsWith('_L') ? '_R' : '_L')] = v; }
-  else if (p[0] === 'p') { const c = d.parts[p[1]]; if (!c) return; if (p.length === 4) c[p[2]][+p[3]] = v; else c[p[2]] = v; }
+  else if (p[0] === 'p') { const c = d.parts[p[1]]; if (!c) return; if (p.length === 4) { if (!c[p[2]]) c[p[2]] = [1, 1, 1]; c[p[2]][+p[3]] = v; } else c[p[2]] = v; }
   else if (p[0] === 'w') { const w = d.weapons[p[1]]; if (!w) return; if (p[2] === 'parts') { w.parts = w.parts || {}; w.parts[p[3]] = v; } else w[p[2]] = v; S.ch && (S.ch.wkey = ''); }
   else if (p[0] === 'g') d.grip[p[1]][p[2]][+p[3]] = v;
   else if (p[0] === 's') d.shade[p[1]] = v;
@@ -558,18 +550,19 @@ function swingNote(slot) { const m = S.ch && S.ch.meshes.find(x => x.kind === 'p
 const labelOf = el => { const f = el.closest('.f'); return f ? f.querySelector('label').textContent : 'value'; };
 $('pane').addEventListener('input', e => { const t = e.target, f = t.closest('.f');
   if (f && (t.type === 'range' || t.type === 'number')) { const v = +t.value; if (!isFinite(v)) return; setVal(f.dataset.id, v);
-    f.querySelectorAll('input').forEach(i => { if (i !== t) i.value = t.type === 'range' ? +v.toFixed(3) : v; }); f.classList.toggle('changed', Math.abs(v - +f.querySelector('.reset').dataset.reset) > 1e-9); apply(); return; }
+    f.querySelectorAll('input').forEach(i => { if (i !== t) i.value = t.type === 'range' ? +v.toFixed(3) : v; }); f.classList.toggle('changed', Math.abs(v - +f.querySelector('.reset').dataset.reset) > 1e-9);
+    const ps = f.dataset.id.match(/^p\.(\w+)\./); if (ps && wuGar(ps[1])) wuQuick(); else apply(true); return; }
   if (t.dataset.skintint != null) { S.d.skin_tint = t.value; apply(); }
   if (t.dataset.shcol) { S.d.shade[t.dataset.shcol] = t.value; apply(); }
   if (t.dataset.acctint) { palOwn(S.d.acc[+t.dataset.acctint], t.value); apply(); }
-  if (t.dataset.ptint) { palOwn(S.d.parts[t.dataset.ptint], t.value); apply(); }
+  if (t.dataset.ptint) { palOwn(S.d.parts[t.dataset.ptint], t.value); S.ch.design = S.d; c3dLooks(S.ch); }
   if (t.dataset.palcol) { S.d.palette[t.dataset.palcol] = t.value; palPush(S.d); apply(); }
   if (t.dataset.bmtint) { bmOf(t.dataset.bmtint).tint = t.value; apply(); }
   if (t.dataset.bptint) { pieceSet(+t.dataset.bptint, bm => { bm.tint = t.value; }); apply(); }
   if (t.dataset.wtint) { palOwn(S.d.weapons[t.dataset.wtint], t.value); if (S.ch) S.ch.wkey = ''; apply(); }
   if (t.id === 'notes') S.d.notes = t.value; });
 $('pane').addEventListener('change', e => { const t = e.target, f = t.closest('.f');
-  if (f && (t.type === 'range' || t.type === 'number')) { if ((S.link && /^b\..*_L$/.test(f.dataset.id)) || /\.swing$/.test(f.dataset.id)) { const sc = $('side').scrollTop; draw(); $('side').scrollTop = sc; } commit(labelOf(t)); return; }
+  if (f && (t.type === 'range' || t.type === 'number')) { const ps = f.dataset.id.match(/^p\.(\w+)\./); if (ps) wuExact(ps[1]); else if (S.fast) apply(); if (WU.move) wuPlace(); if ((S.link && /^b\..*_L$/.test(f.dataset.id)) || /\.swing$/.test(f.dataset.id)) { const sc = $('side').scrollTop; draw(); $('side').scrollTop = sc; } commit(labelOf(t)); return; }
   if (t.dataset.skintint != null) commit('skin tint'); if (t.dataset.shcol) commit(t.dataset.shcol.replace('_col', '') + ' colour'); if (t.dataset.ptint) commit(t.dataset.ptint + ' colour'); if (t.dataset.bmtint) commit(t.dataset.bmtint + ' tint'); if (t.dataset.wtint) commit('weapon tint');
   if (t.dataset.palcol) commit('palette ' + t.dataset.palcol);
   if (S.palDirty) { S.palDirty = false; draw(); }
@@ -595,19 +588,20 @@ async function accApply(why) { const ws = S.d.acc.filter(a => /^w:/.test(a.kind)
    (templates = a whole design but its name); fav = favourite part files. ---- */
 S.my = myClean(null); try { S.my = myClean(JSON.parse(localStorage.getItem('pbChar3dMine') || 'null')); } catch (e) {}
 function myClean(j) { const o = j && typeof j === 'object' ? j : {}, out = {format: 'pb_char3d_presets', fav: Array.isArray(o.fav) ? o.fav.filter(f => typeof f === 'string') : []};
-  ['body', 'face', 'look', 'acc', 'whole', 'pal'].forEach(k => { out[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; }); return out; }
+  ['body', 'face', 'look', 'acc', 'whole', 'pal', 'outfit'].forEach(k => { out[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; }); return out; }
 async function myLoad() { if (!S.dir) return; try { const j = myClean(JSON.parse(await (await dirFile('charstudio3d/presets.json')).text()));
-    ['body', 'face', 'look', 'acc', 'whole', 'pal'].forEach(k => { S.my[k] = Object.assign({}, S.my[k], j[k]); }); S.my.fav = [...new Set(j.fav.concat(S.my.fav))];
+    ['body', 'face', 'look', 'acc', 'whole', 'pal', 'outfit'].forEach(k => { S.my[k] = Object.assign({}, S.my[k], j[k]); }); S.my.fav = [...new Set(j.fav.concat(S.my.fav))];
     try { localStorage.setItem('pbChar3dMine', JSON.stringify(S.my)); } catch (e) {} } catch (e) {} }
 async function mySave() { const txt = JSON.stringify(S.my, null, 2) + '\n'; try { localStorage.setItem('pbChar3dMine', txt); } catch (e) {}
   if (S.dir) { try { await writeFile('charstudio3d', 'presets.json', txt); } catch (e) { status('Could not save presets: ' + e.message, true); } } }
 function myGrab(kind) { const d = JSON.parse(JSON.stringify(S.d));
-  return kind === 'body' ? d.body : kind === 'face' ? d.face : kind === 'look' ? d.shade : kind === 'acc' ? d.acc : kind === 'pal' ? d.palette : (delete d.name, d); }
+  return kind === 'body' ? d.body : kind === 'face' ? d.face : kind === 'look' ? d.shade : kind === 'acc' ? d.acc : kind === 'pal' ? d.palette : kind === 'outfit' ? d.parts : (delete d.name, d); }
 async function myApply(kind, v) { const d = S.d; if (!v) return;
   if (kind === 'body') { c3dBodyKeys().forEach(k => { d.body[k] = v[k] != null ? c3dNum(v[k], 1, .2, 3) : 1; }); apply(); }
   else if (kind === 'face') { d.face = c3dMerge({face: v}).face; apply(); }
   else if (kind === 'look') { d.shade = c3dShadeMerge(v); apply(); }
   else if (kind === 'acc') { d.acc = c3dAccMerge(v); await c3dAccLoad(d); apply(); }
+  else if (kind === 'outfit') { const old = JSON.parse(JSON.stringify(d)); d.parts = c3dMerge({parts: v}).parts; wuStop(); await busy(syncFiles(old)); apply(); }
   else if (kind === 'pal') { d.palette = c3dPalMerge(v); palPush(d); apply(); }
   else { S.d = c3dMerge(Object.assign({}, v, {name: d.name})); await c3dAccLoad(S.d); await rebuild(); }
   draw(); }
@@ -735,12 +729,12 @@ function pickWeapon(side, id) { const d = S.d; d.weapons[side] = id ? pbwModelCf
 
 /* click a part in the preview = jump to it */
 let down = null; cvs.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-cvs.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || !S.ch) return; down = null;
+cvs.addEventListener('pointerup', e => { if (wuTC && WU.move && wuTC.axis) { down = null; return; } if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || !S.ch) return; down = null;
   const r = cvs.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera({x: (e.clientX - r.left) / r.width * 2 - 1, y: -(e.clientY - r.top) / r.height * 2 + 1}, cam);
   const was = S.pose; if (mixer) { c3dRestPose(S.ch); S.ch.root.updateMatrixWorld(true); }   // skinned meshes are hit in their rest shape
   const hit = ray.intersectObjects(S.ch.meshes.filter(m => m.mesh.visible).map(m => m.mesh), false)[0]; void was;
   if (!hit) return; const m = S.ch.meshes.find(x => x.mesh === hit.object);
-  if (m.kind === 'part') { S.tab = 'parts'; draw(); const el = document.querySelector('.slot[data-slot="' + m.slot + '"]'); if (el) { el.scrollIntoView({block: 'center', behavior: 'smooth'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } status('Picked ' + m.slot + ': ' + m.name); }
+  if (m.kind === 'part') { S.tab = 'parts'; draw(); const el = document.querySelector('.slot[data-slot="' + m.slot + '"]'); if (el) { el.scrollIntoView({block: 'center', behavior: 'smooth'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } if (WU.move && WU.move.slot !== m.slot && wuGar(m.slot)) wuMove(m.slot, WU.move.mode); status('Picked ' + m.slot + ': ' + m.name); }
   else { /* the joint that moves the vertex nearest the click (Body tab, Every joint) */
     const o = m.mesh, v = new THREE.Vector3(); let best = null, bd = Infinity;
     [hit.face.a, hit.face.b, hit.face.c].forEach(i => { v.fromBufferAttribute(o.geometry.attributes.position, i); o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld); const dd = v.distanceTo(hit.point); if (dd < bd) { bd = dd; best = i; } });
@@ -761,7 +755,8 @@ async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON
     const outs = Object.keys(C3D_OUTFITS).filter(k => !sex || C3D_OUTFITS[k].sex === sex);
     C3D_SLOTS.forEach(([s]) => { delete d.parts[s]; });
     const px = s => (ok[s] || []).filter(p => /^(proxy|vroid|supplied)$/.test(p.src)), looks = lookList(partsFor());
-    if (px('torso').length && Math.random() < .8) {   // mostly the anime / modern wardrobe (Daniel: no medieval default look)
+    if (WU.items && WU.items.length && !S.oldW) wuRandom(d);
+    else if (px('torso').length && Math.random() < .8) {   // mostly the anime / modern wardrobe (Daniel: no medieval default look)
       if (looks.length && Math.random() < .35) wearLook(d, pick(looks));
       else { const put = (s, p) => { const L = px(s); if (L.length && Math.random() < p) d.parts[s] = c3dPartDef(pick(L).file); };
         put('torso', 1); if (!/Dress|Gown|Bodysuit|Jumpsuit|Overalls|Wetsuit|Leotard/.test(d.parts.torso ? d.parts.torso.file : '')) put(Math.random() < .45 ? 'skirt' : 'legs', 1);
@@ -773,7 +768,7 @@ async function randomise() { const d = S.d, sc = $('rndScope').value, old = JSON
   const locked = s => S.locks.has(s);
   if (sc === 'all' || sc === 'colours') { const hp = ['hair', 'eyebrows', 'beard'].find(s => locked(s) && old.parts[s]), hair = hp ? old.parts[hp].tint : pick(HAIR);   // a locked hair keeps brows matching
     d.palette = c3dPalMerge(Object.assign({}, pick(Object.values(C3D_PALS)), Math.random() < .5 || hp ? {hair} : {}));   // one palette = colours that go together
-    for (const s in d.parts) if (!locked(s)) { const p = d.parts[s]; delete p.pal; p.tint = '#ffffff'; if (palSlot(s) === 'hair' || Math.random() < .8) Object.assign(p, {pal: palSlot(s), dye: true}); else delete p.dye; }
+    for (const s in d.parts) if (!locked(s)) { const p = d.parts[s]; delete p.pal; p.tint = '#ffffff'; if (palSlot(s) === 'hair' || Math.random() < (wuIs(p.file) ? .3 : .8)) Object.assign(p, {pal: palSlot(s), dye: true}); else delete p.dye; }
     d.acc.forEach(a => { a.pal = 'accent'; }); palPush(d);
     const B = c3dBase(d.base); if (B && B.skins.length) d.skin = pick(B.skins).id; }
   S.locks.forEach(s => { if (!C3D_SLOTS.some(x => x[0] === s)) return; if (old.parts[s]) d.parts[s] = old.parts[s]; else delete d.parts[s]; });   // locked slots exactly as they were
@@ -862,6 +857,7 @@ window.addEventListener('keydown', e => { const typing = /input|textarea|select/
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('busy')) return;
+  if (WU.move && /^[gts]$/.test(k)) return;
   if (k === 'r') randomise(); else if (k === 'p') abPin(); else if (k === 'c') abSwap(); else if (k === 'b') toggleBones(); else if (k === 'f') faceView(); else if (k === 'o') toggleInk(); else if (k === 'k') shake(); else if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
   else if (/^[1-7]$/.test(k)) setTab(['base', 'body', 'face', 'parts', 'weapons', 'look', 'notes'][+k - 1]); });
 window.addEventListener('beforeunload', e => { if (dirty() && S.dir) { e.preventDefault(); e.returnValue = ''; } });
@@ -922,6 +918,7 @@ function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.
     const look = S.expr !== 'Neutral' ? C3D_EXPR_LOOKS[S.expr] : S.live && S.pose ? c3dMood(S.pose.split('|')[1]) : {};
     c3dFaceTick(S.faceSt, S.faceList, look, dt, S.live && S.expr === 'Neutral'); }
   ctl.update(); render(); }
+wuInit();
 (async function start() {
   try { const dft = JSON.parse(localStorage.getItem('pbChar3dDraft') || 'null'); if (dft) S.d = c3dMerge(dft); } catch (e) {}
   $('name').value = S.d.name; view(0); draw(); requestAnimationFrame(frame);

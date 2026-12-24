@@ -167,7 +167,7 @@ function c3dPalMerge(o) { const p = {}; C3D_PAL_ROLES.forEach(([k]) => { p[k] = 
 function c3dDefault() {
   const body = {}; c3dBodyKeys().forEach(k => { body[k] = 1; });
   return {format: C3D_FORMAT, version: C3D_VERSION, name: 'new_character', base: 'ubc_male', skin: 'light', skin_tint: '#ffffff',
-    height: 1.8, body, bones: {}, face: c3dFaceDefault(), hide_skin: true, fit_on: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/quaternius_ubc/Hair_SimpleParted.glb')},
+    height: 1.8, body, bones: {}, face: c3dFaceDefault(), hide_skin: true, fit_on: true, base_meshes: {}, parts: {hair: c3dPartDef('bases/wardrobe/hair/Short_Side_Part.glb'), torso: c3dPartDef('bases/wardrobe/torso/Fitted_T-Shirt.glb'), legs: c3dPartDef('bases/wardrobe/legs/Straight_Jeans.glb'), feet: c3dPartDef('bases/wardrobe/feet/White_Trainers.glb')},
     weapons: {R: false, L: false}, grip: {R: c3dGripDef(), L: c3dGripDef()}, acc: [], swing_on: true, shade: Object.assign({}, C3D_SHADE_DEF), palette: Object.assign({}, C3D_PAL_DEF), notes: ''};}
 /* swing = how much the part's hanging bits swing (0 = rigid, as before), stiff = how fast they spring back */
 function c3dPartDef(file) { const i = c3dPartInfo(file), d = {file, tint: '#ffffff', fit: 0, pos: [0, 0, 0], rot: [0, 0, 0], scale: 1, swing: C3D_SW_SLOTS[i.slot] || 0, stiff: .5};
@@ -648,12 +648,15 @@ function c3dFit(ch) { const R = c3dFitRef(ch); if (!R) return; const on = ch.des
     const bm = body.bindMatrix, b3 = new THREE.Matrix3().getNormalMatrix(bm), k = bg.length / 3;
     for (let i = 0; i < k; i++) { v.fromArray(bg, i * 3).applyMatrix4(bm).toArray(BP, (at + i) * 3); if (bn) v.fromArray(bn, i * 3).applyMatrix3(b3).normalize().toArray(BN, (at + i) * 3); } at += k; }); }
   const SK = c3dBaseFront(ch, R, BP);
+  let same = true; for (let i = 0; i < BP.length; i++) if (Math.abs(BP[i] - R.P[i]) > 2e-5) { same = false; break; }   // the body as modelled: nothing of its own to refit
+  if (same && !SK) return;
   ch.meshes.forEach(m => { if (m.mesh.userData.c3d.gar || R.skin.indexOf(m.mesh) >= 0 || m.kind === 'base' && !/hair|beard|brow/i.test(m.name)) return;   // the base's own eyes etc. ride the face field
     const o = m.mesh, U = o.userData.c3d, g = o.geometry, pa = g.attributes.position, n = pa.count, bind = o.bindMatrix, bindI = bind.clone().invert();
     if (!on) return;
     // binding: the part as it is NOW worn (its own offsets included) against the unedited body; redone when the offsets change
     const cfg = c3dOffsetCfg(ch, m), okey = cfg ? JSON.stringify([cfg.pos, cfg.rot, cfg.scale]) : '';
     const K = C3D_FIT_K;
+    if (same) { if (c3dOverBase(SK, pa.array, bind, bindI, g.index)) { pa.needsUpdate = true; g.computeBoundingSphere(); } return; }
     if (!U.fit || U.fit.key !== okey || U.fit.R !== R) { const F = {key: okey, R, i: new Int32Array(n * K), w: new Float32Array(n * K), c0: new Float32Array(n * K), k: new Float32Array(n)}, t = {i: [], w: []};
       const P = cfg && (cfg.scale !== 1 || cfg.pos.some(x => x) || cfg.rot.some(x => x)) ? c3dPartMatrix(o, cfg) : null, src = c3dNeutral(ch, o, P);
       for (let i = 0; i < n; i++) { v.fromArray(src, i * 3);
@@ -740,17 +743,24 @@ function c3dPartMatrix(o, cfg) { const U = o.userData.c3d;
    and the shader draws it a little deeper. Every triangle stays; userData.rfAllIndex = that full list, for rigfit.js */
 function c3dFullSkin(ch) { c3dCoverSet(ch).forEach(m => { const g = m.mesh.geometry; if (!g.userData.rfAllIndex && !g.userData.rfSub) { if (!g.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from({length: g.attributes.position.count}, (_, i) => i), 1)); g.userData.rfAllIndex = new THREE.BufferAttribute(Uint32Array.from(g.index.array), 1); } }); }
 /* dye (QoL 6): the part's own colours are swapped for the tint, keeping each piece's lightness next to the part's
-   biggest piece (that one shows the tint exactly, darker trims stay darker). Plain colours only: a textured piece
-   still multiplies. Without dye the tint multiplies the modelled colour, as before. */
+   biggest piece (that one shows the tint exactly, darker trims stay darker). A textured piece keeps its folds and
+   pattern as light and dark of the tint (c3dGrey). Without dye the tint multiplies the modelled colour, as before. */
 const c3dLum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 function c3dDyeRef(ch, slot) { let best = null, n = -1;
   ch.meshes.forEach(m => { if (m.kind !== 'part' || m.slot !== slot || m.mesh.material.map) return; const g = m.mesh.geometry, k = g.index ? g.index.count : g.attributes.position.count;
     if (k > n) { n = k; best = m.mesh.material.userData.baseColor || null; } });
   return best ? Math.max(.02, c3dLum(best)) : 1; }
+/* a picture's light and dark only, its average made light: times a tint = the piece in that colour. Kept per picture */
+const C3D_GREY = new WeakMap();
+function c3dGrey(map) { const had = C3D_GREY.get(map); if (had) return had; const im = map.image; if (!im || !im.width || typeof document === 'undefined') return map;
+  try { const c = document.createElement('canvas'), k = Math.min(1, 1024 / Math.max(im.width, im.height)); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+    const D = x.getImageData(0, 0, c.width, c.height), a = D.data; let s = 0, n = 0; const L = i => .2126 * a[i] + .7152 * a[i + 1] + .0722 * a[i + 2]; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 127) { s += L(i); n++; }
+    const m = n ? s / n : 128; for (let i = 0; i < a.length; i += 4) { const v = Math.max(0, Math.min(255, 205 * Math.pow(Math.max(1, L(i)) / Math.max(12, m), .75))); a[i] = a[i + 1] = a[i + 2] = v; } x.putImageData(D, 0, 0);
+    const t = map.clone(); t.image = c; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.needsUpdate = true; C3D_GREY.set(map, t); return t; } catch (e) { return map; } }
 function c3dLooks(ch) { const d = ch.design, ref = {}; c3dFullSkin(ch); c3dShade(ch);
   ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, base = mat.userData.baseColor || new THREE.Color(1, 1, 1);
     let tint = '#ffffff', on = true, fit = null;
-    if (m.kind === 'part') { const c = d.parts[m.slot]; if (c) { tint = c.tint; fit = c.fit;
+    if (m.kind === 'part') { const c = d.parts[m.slot]; if (c) { tint = c.tint; fit = c.fit; const mp0 = mat.userData.map1 || mat.map; if (mp0) { Object.defineProperty(mat.userData, 'map1', {value: mp0, enumerable: false, configurable: true, writable: true}); const want = c.dye ? c3dGrey(mp0) : mp0; if (mat.map !== want) { mat.map = want; mat.needsUpdate = true; } }
       if (c.dye && !mat.map) { if (ref[m.slot] == null) ref[m.slot] = c3dDyeRef(ch, m.slot); const k = Math.min(1.4, c3dLum(base) / ref[m.slot]);
         mat.color.set(tint).multiplyScalar(k); o.visible = true; o.userData.c3d.ink.visible = true;
         if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; return; } } }
@@ -1262,7 +1272,7 @@ function c3dFaceAttr(ch, m) { const o = m.mesh, g = o.geometry, n = g.attributes
 function c3dShade(ch) { const sh = ch.design.shade, anime = sh.style === 'anime', ramp = anime ? c3dRamp(sh) : null;
   const key = JSON.stringify(sh); const ink = new THREE.Color(anime ? sh.ink_col : 0x05070d), iw = .006 * (anime ? sh.ink_w : 1);
   ch.meshes.forEach(m => { const o = m.mesh, mat = o.material, U = o.userData.c3d; c3dFaceAttr(ch, m);
-    U.ink.material.color.copy(ink); U.ink.material.userData.iw.value = iw;
+    U.ink.material.color.copy(ink); U.ink.material.userData.iw.value = iw * (U.gar ? {face: .35, beard: .35, eyebrows: .3, hair: .6}[m.slot] || 1 : 1);   // thin things (glasses, strands) get a thinner line
     if (mat.userData.c3dShadeKey === key) return; mat.userData.c3dShadeKey = key;
     if (!mat.userData.grad0) Object.defineProperty(mat.userData, 'grad0', {value: mat.gradientMap || 'none', enumerable: false, configurable: true, writable: true});
     if (!anime) { delete mat.userData.c3dShade; mat.gradientMap = mat.userData.grad0 === 'none' ? null : mat.userData.grad0; c3dShadeHook(mat); return; }

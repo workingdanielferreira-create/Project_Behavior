@@ -2481,6 +2481,36 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   reloads when they save the body or the rig (asks if unsaved painting). Rig Studio keeps the saved skin exactly when
   joints move (bones are stored by name).
 
+## Fitted wardrobe (Daniel 2026-12-24)
+
+One piece of clothing on any character, and the body under it is never changed. Runtime `js/garment3d.js` (prefix `gf`,
+shared by Character Studio 3D and the game), panel `js/wardrobeui.js` (prefix `wu`), pieces
+`characters/bases/wardrobe/<slot>/<Item>.glb` (110 textured CC0 pieces from the MakeHuman community, listed with author
+in `wardrobe.json`), pictures `wardrobe/thumbs/`. This replaces the old way: `c3dMask` deleted the body triangles under a
+part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clothes). Both are gone.
+
+- **How a piece is fitted.** Each piece is cut on a reference body (`wardrobe/_body/Female.glb` / `Male.glb`, the UBC
+  bodies for the old parts). `gfWrap` lays that BODY onto the character (joints first, then a smooth fit to the skin; once
+  per body, kept). `gfGarment` moves the piece with the skin near it, loose parts by a wider average, and takes the skin
+  weights from the character's own skin, so it bends the same way. `gfPlace` adds the user's settings and pushes the piece
+  out of the body and of the layers under it.
+- **The body stays whole.** No triangle, point or weight changes. `gfUnder` marks skin that lies under cloth and the
+  vertex shader draws it 1.8 cm deeper, so cloth wins where the two nearly touch. The model's own hair / top / shoes are
+  hidden while a new piece takes their place and return after (`auto_own`; tick the piece on to keep both).
+- **Moving cloth.** Skirts, dresses, robes and loose bits are simulated on their own points (`gfCloth*`: stretch, bend,
+  legs pushed out, a limit on how far they may fly). Hair keeps the swing bones. Many clothed fighters at once = fewer
+  passes each (`gfPasses`).
+- **Parts tab.** Pictures by kind, search, ready outfits (`WU_SETS`), My outfits (any character). Each worn piece has a
+  card: colour / Dye (a textured piece keeps its folds and pattern), **Move on the character** (handle: G move, T turn, S size, Esc
+  done), **Automatic fit** (puts every fit setting back), Fit (tighter / looser, space to the skin in mm, push out, smooth, layer, tuck), Position /
+  turn / size (width, length, depth apart), Movement (amount, stiffness, weight, calm down, reach, wind). Settings are
+  saved per part in the `.char3d.json` only when they differ from the default (`GF_DEF`, `GF_RANGE`).
+- **Old wardrobe.** Hidden, not deleted: "Show the old wardrobe too". Saved characters that wear it still open, fitted
+  with the new code.
+- **Adding pieces.** `python3 v3/tools/wardrobe_import.py <vrm-avatar-maker folder> characters`, then
+  `node v3/tools/wardrobe_thumbs.js` with the repo served on port 8765.
+- Known: a model whose pieces are not named by what they are keeps them on: untick them under "This model's own pieces".
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit
@@ -2622,7 +2652,7 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
   proxy_import.py's body map (its own body + Rigify DEF bones as the source), its hair through vroid_hair.py's head map;
   a hair sheet .obj is cut into styles by group, each placed by its crown and band width. Weights always come from the
   UBC skin (hair: Head -> neck_01 -> spine_03), so the rig moves them exactly like every other part.
-- **Anime wardrobe** (QoL 8, Daniel 2026-12-14: "as many free outfits and hair as possible", no medieval default
+- **Anime wardrobe** (old wardrobe since 2026-12-24, see "Fitted wardrobe"; QoL 8, Daniel 2026-12-14: "as many free outfits and hair as possible", no medieval default
   look, standout anime characters, female AND male): the CC0 **Proxy** wardrobe (overscore_media, OpenGameArt; 199
   modern items) fitted to BOTH UBC bodies by `v3/tools/blender/proxy_import.py` into
   `characters/bases/proxy_parts/<slot>/<Female|Male>_<Item>.glb`: 29 hairstyles, 20 hats / hoods / headsets / cat ears,
@@ -2656,10 +2686,8 @@ FX Studio 3D can wear the same characters later). Pick the characters folder onc
 - **Parts.** One per slot (hair, eyebrows, beard, headwear, face, neck, shoulders, over the top, torso, belt, skirt,
   arms, bracers, hands, legs, knee pads, socks, feet): dropdown + ◀ ▶ to flick through, colour, Fit (the part's own "Size" shape key), position / turn / size
   (moves the part on the body before the bake, so it still follows the bones). Parts made for another skeleton are not
-  listed. Switching male <-> female swaps worn outfit pieces to the matching ones. **Hide skin under clothes** (on by
-  default): a part with its own mask (`c3d_cover`, the anime wardrobe) hides exactly the body triangles under it (all
-  3 corners covered, `c3dCoverOf` / `c3dMask`); other parts hide the body triangles whose strongest bone their slot
-  covers (`C3D_COVER`).
+  listed. Switching male <-> female swaps worn outfit pieces to the matching ones. Skin under clothes is
+  drawn deeper, never cut ("Fitted wardrobe" above).
 - **Colour palette** (QoL 6, Daniel 2026-12-14): top of the Parts tab. 4 colours per character (`palette`: main /
   second / accent / hair), 12 ready palettes (chips) and My palettes (kind `pal` in presets.json, shared by every
   character, so one palette dresses a whole team). The 4 dots beside a part / accessory / weapon colour link it (`pal`

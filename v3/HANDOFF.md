@@ -2052,3 +2052,12 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Known, not from this clip: Lucia_Female's left shoe sole stretches into a long bar in Rig Studio 3D Test on every
   walk (the game's own mocap walk too): a skinning / toe-bone issue of that body.
 
+## Fitted wardrobe (2026-12-24)
+- Doodo: clothes / hair must never destroy the mesh they go on, must fit any character, need real placement settings, and
+  the old assets were to be replaced. Done: `v3/js/garment3d.js` + `v3/js/wardrobeui.js` + `characters/bases/wardrobe`
+  (README "Fitted wardrobe"). Old parts are hidden behind a tick box, not deleted.
+- Checked: body index / points / weights identical with clothes on and off (Lucia, VRoid); 0 triangles removed on every
+  base; run and attack in studio and game.
+- Fixed on the way: `rigpost.js rigTwistPrep` left a studio character's outline on the old skeleton, so dark spikes ran
+  from its forearms to the ground in the game.
+- Freya dressed: 42 s -> 14 s to build on the test machine (`c3dFit` is skipped while the body is as modelled).

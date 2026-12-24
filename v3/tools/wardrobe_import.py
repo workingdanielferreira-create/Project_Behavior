@@ -22,7 +22,6 @@ TEX = 1024
 #   cloth = how far the free cloth may swing (0 = follows the body only), 1 = a full skirt
 T = {
   # tops
-  "elvs_crude_t-shirt_male": [("torso", "T-Shirt", "M", {})],
   "joepal_crude_t-shirt_female": [("torso", "Fitted T-Shirt", "F", {})],
   "toigo_basic_tucked_t-shirt": [("torso", "Tucked T-Shirt", "M", {})],
   "namuhekam_male_polo_shirt": [("torso", "Polo Shirt", "M", {})],
@@ -34,19 +33,18 @@ T = {
   "rehmanpolanski_viking_tunic": [("torso", "Tunic", "M", {"cloth": .5})],
   # one-mesh outfits, cut into their pieces
   "male_casualsuit04": [("torso", "Blue T-Shirt", "M", {"split": "top"}), ("legs", "Straight Jeans", "M", {"split": "bottom"})],
-  "male_casualsuit06": [("torso", "White T-Shirt", "M", {"split": "top"}), ("legs", "Washed Jeans", "M", {"split": "bottom"})],
+  "male_casualsuit06": [("torso", "White T-Shirt", "M", {"split": "top"}), ],
   "male_casualsuit01": [("torso", "Denim Shirt and Jeans", "M", {})],
-  "male_casualsuit03": [("torso", "Striped Shirt", "M", {"split": "top"}), ("legs", "Light Jeans", "M", {"split": "bottom"})],
-  "male_casualsuit05": [("outer", "Field Jacket and Shirt", "M", {"split": "top"}), ("legs", "Blue Jeans", "M", {"split": "bottom"})],
+  "male_casualsuit03": [("torso", "Striped Shirt", "M", {"split": "top"}), ],
+  "male_casualsuit05": [("outer", "Field Jacket and Shirt", "M", {"split": "top"}), ],
   "male_elegantsuit01": [("outer", "Suit Jacket and Shirt", "M", {"split": "top"}), ("legs", "Suit Trousers", "M", {"split": "bottom"})],
   "female_casualsuit01": [("torso", "Slim T-Shirt", "F", {"split": "top"}), ("legs", "Skinny Jeans", "F", {"split": "bottom"})],
   "female_casualsuit02": [("torso", "Soft T-Shirt", "F", {"split": "top"}), ("legs", "Jean Shorts", "F", {"split": "bottom"})],
   "female_sportsuit01": [("torso", "Sport Crop Top", "F", {"split": "top"}), ("legs", "Sport Trousers", "F", {"split": "bottom"})],
-  "male_casualsuit02": [("torso", "Long Sleeve Shirt", "M", {"split": "top"}), ("legs", "Dark Jeans", "M", {"split": "bottom"})],
+  "male_casualsuit02": [("torso", "Long Sleeve Shirt", "M", {"split": "top"}), ],
   "male_worksuit01": [("torso", "Dungarees", "M", {})],
   "female_elegantsuit01": [("torso", "Striped Blouse", "F", {"split": "top"}), ("skirt", "Pencil Skirt", "F", {"split": "bottom", "cloth": .25})],
   # whole suits, robes, dresses (torso slot)
-  "joachip_cyborg_suit": [("torso", "Cyborg Suit", "M", {})],
   "thegreatengineer_galactic_warrior_uniform": [("torso", "Galactic Uniform", "M", {})],
   "matcreator_mc-skinsuit_2022": [("torso", "Black Bodysuit", "M", {"layer": 1})],
   "ours_space_suit": [("torso", "Space Suit", "M", {"layer": 1})],
@@ -88,8 +86,8 @@ T = {
   # hair
   "short02": [("hair", "Short Side Part", "M", {})], "short01": [("hair", "Short Swept", "M", {})], "short03": [("hair", "Short Rounded", "M", {})],
   "short04": [("hair", "Short Cropped", "M", {})], "culturalibre_hair_05": [("hair", "Short Layered", "M", {})],
-  "cortu_short_messy_hair": [("hair", "Short Messy", "M", {})], "afro01": [("hair", "Afro Curls", "M", {})],
-  "cortu_strawberry_cloud_hair": [("hair", "Curly Cloud", "F", {"swing": .6})], "cortu_shaggy_green_hair": [("hair", "Shaggy", "M", {"swing": .6})],
+  "cortu_short_messy_hair": [("hair", "Short Messy", "M", {})], 
+
   "bob02": [("hair", "Bob", "F", {"swing": .35})], "bob01": [("hair", "Long Bob", "F", {"swing": .5})],
   "toigo_blunt_bob": [("hair", "Blunt Bob", "F", {"swing": .5})], "toigo_blunt_bob_with_bangs": [("hair", "Blunt Bob with Bangs", "F", {"swing": .5})],
   "toigo_curled_under_bob": [("hair", "Curled Bob", "F", {"swing": .5})], "toigo_curled_under_bob_with_bangs": [("hair", "Curled Bob with Bangs", "F", {"swing": .5})],
@@ -101,11 +99,11 @@ T = {
   # face + head
   "spamrakuen_tbm_glasses_frames_01": [("face", "Black Frames", "M", {})], "spamrakuen_sagerfrogs_glasses_01": [("face", "Red Frames", "F", {})],
   "spamrakuen_sagerfrogs_glasses_02": [("face", "Narrow Glasses", "F", {})], "spamrakuen_sagerfrogs_glasses_03": [("face", "Half Rim Glasses", "F", {})],
-  "spamrakuen_sagerfrogs_glasses_04": [("face", "Rimless Glasses", "F", {})], "toigo_round_glasses_leopard": [("face", "Round Tinted Glasses", "F", {})],
+"toigo_round_glasses_leopard": [("face", "Round Tinted Glasses", "F", {})],
   "visor_band": [("face", "Visor", "M", {})], "visor_slit": [("face", "Slit Visor", "M", {})], "culturalibre_hero_mask_3": [("face", "Domino Mask", "M", {})],
   "fedora01": [("head", "Fedora", "M", {})], "fedora_cocked": [("head", "Tilted Fedora", "M", {})], "aethelraed_unraed_cloche_hat": [("head", "Cloche Hat", "F", {})],
   "joepal_xmas_cap": [("head", "Santa Hat", "M", {})], "culturalibre_motorcycle_helmet": [("head", "Motorcycle Helmet", "M", {})],
-  "culturalibre_warrior_helmet": [("head", "Dragon Helmet", "M", {})], "culturalibre_skull_helmet": [("head", "Horned Skull Helmet", "M", {})],
+"culturalibre_skull_helmet": [("head", "Horned Skull Helmet", "M", {})],
   "donitz_monk_robe_hood": [("head", "Monk Hood", "M", {})], "ours_wizard_hood": [("head", "Wizard Hood", "M", {})], "ours_sorcerer_hood": [("head", "Sorcerer Hood", "M", {})],
   "culturalibre_minotaur_horns": [("head", "Horns", "M", {})], "culturalibre_faun_horns": [("head", "Faun Horns", "M", {})],
 }
