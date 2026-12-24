@@ -25,7 +25,7 @@ var IX = (function () {
   const FPS = 60, DT = 1 / FPS, SUB = 12, H = DT / SUB, G = 9.81, NH = 14, NA = 20;
   /* part: [name, parent, weight share, joint spring N m / rad at 70 kg, skin stiffness N / m, flesh thickness m, most it may turn off the clip (rad)] */
   const P = {Hips: [null, .118, 0, 9000, .045, 9], Spine: ['Hips', .08, 480, 7000, .05, .4], Spine1: ['Spine', .083, 480, 10000, .032, .4], Spine2: ['Spine1', .152, 480, 14000, .03, .4],
-    Neck: ['Spine2', .014, 95, 20000, .012, .55], Head: ['Neck', .055, 80, 60000, .006, .65]};
+    Neck: ['Spine2', .014, 95, 20000, .012, .38], Head: ['Neck', .055, 80, 60000, .006, .45]};
   const LIMB = {Shoulder: ['Spine2', .012, 420, 18000, .015, .35], Arm: ['Shoulder', .0265, 170, 12000, .024, 1.7], ForeArm: ['Arm', .015, 120, 22000, .012, 1.5], Hand: ['ForeArm', .006, 30, 40000, .008, 1],
     UpLeg: ['Hips', .145, 620, 9000, .045, 1.3], Leg: ['UpLeg', .045, 420, 20000, .018, 1.4], Foot: ['Leg', .0135, 130, 50000, .008, .6]};
   const SEGS = Object.keys(P).map(n => ({n, par: P[n][0], k: P[n]}));
@@ -203,7 +203,8 @@ var IX = (function () {
     A.S = b.segs.map((s, i) => { const wps = b.wps.filter(w => w.seg === i), wm = wps.reduce((t, w) => t + (w.kgSet || w.kg), 0), m0 = Math.max(.15, M * s.share), m = m0 + wm; let c = mul(s.c, m0); wps.forEach(w => { c = add(c, mul(w.c, w.kgSet || w.kg)); }); c = mul(c, 1 / m);
       const L = Math.max(.08, s.h1 - s.h0), r = Math.max(.03, s.rmax * .7); let I = m0 * (L * L / 12 + r * r / 4) + m0 * Math.pow(len(sub(c, s.c)), 2); wps.forEach(w => { I += (w.kgSet || w.kg) * (w.len * w.len / 12 + Math.pow(len(sub(w.c, c)), 2)); });
       const sf = Math.max(.05, (o.soft === undefined ? 1 : o.soft) * (g[s.group] === undefined ? 1 : g[s.group]));
-      return {s, i, m, I: Math.max(I, .004 * ms), w: o.hold ? 0 : 1 / m, wi: o.hold ? 0 : 1 / Math.max(I, .004 * ms), c, k: s.k[2] * ms * tone, kc: s.k[3] / Math.pow(sf, 1.3), th: s.k[4] * Math.min(2.5, sf), sf, lim: s.k[5],
+      return {s, i, m, I: Math.max(I, .004 * ms), w: o.hold ? 0 : 1 / m, wi: o.hold ? 0 : 1 / Math.max(I, .004 * ms), c, k: s.k[2] * ms * tone * (wm ? 6 : 1), kc: s.k[3] / Math.pow(sf, 1.3), th: s.k[4] * Math.min(2.5, sf), sf, lim: wm ? .6 : s.k[5],   /* a held weapon: a firm grip, the stop runs up the arm */
+       
         x: [0, 0, 0], q: [0, 0, 0, 1], T: [0, 0, 0], Tq: [0, 0, 0, 1], dx: [0, 0, 0], dq: [0, 0, 0, 1], v: [0, 0, 0], om: [0, 0, 0], vT: [0, 0, 0], wT: [0, 0, 0], relax: 0}; });
     A.dead = true; return A; }
   /* target world transforms of every part at frame f (+ the skin points as posed: fingers, toes), relative to nothing else */
@@ -238,10 +239,12 @@ var IX = (function () {
   function balance(A, f, sim) { if (A.o.hold) return; const t = f * DT, bal = A.o.balance === undefined ? 1 : A.o.balance, C = com(A), hips = A.S[A.b.by.Hips], h = A.b.hipY; A.C = C;
     A.S.forEach(S => { S.relax = Math.max(0, S.relax - DT / (.32 + .75 * (S.hurt || 0))); if (!S.relax && S.hurt) S.hurt = Math.max(0, S.hurt - DT / .5); });   // the harder the hit, the longer until the muscles have it back
     if (A.st === 'up' || A.st === 'step') { const w0 = Math.sqrt(G / Math.max(.5, h * 1.06)), xi = [C.D[0] + C.V[0] / w0, C.D[2] + C.V[2] / w0], r = Math.hypot(xi[0], xi[1]);
+      /* pushed: the legs give (feet stay planted or step, they must not yank the body back) */
+      A.give = Math.max(clamp((r - .02) / .1, 0, 1), (A.give || 0) - DT / .3);
       /* the feet's reach that way: half the stance + the foot itself */
       const L = A.feet.LeftFoot, R = A.feet.RightFoot; let sup = .1; if (L && R && r > 1e-6) { const u = [xi[0] / r, xi[1] / r], a = A.S[L.i].T, b = A.S[R.i].T; sup = .07 + .5 * Math.abs((a[0] - b[0]) * u[0] + (a[2] - b[2]) * u[1]); }
       sup *= .6 + .4 * bal; const tilt = 2 * Math.acos(clamp(Math.abs(hips.dq[3]), 0, 1)), chest = A.S[A.b.by.Spine2 !== undefined ? A.b.by.Spine2 : A.b.by.Hips], ct = 2 * Math.acos(clamp(Math.abs(chest.dq[3]), 0, 1));
-      const go1 = A.a.C.busy && A.a.C.busy[Math.min(f, A.n - 1)] ? 1.6 : 1, lim = (.85 * bal + .05) * (h / .95) * go1;   // mid-move = braced: harder to knock over
+      const go1 = A.a.C.busy && A.a.C.busy[Math.min(f, A.n - 1)] ? 1.6 : 1, lim = (.57 * bal + .05) * (h / .95) * go1;   // mid-move = braced: harder to knock over
       if (A.o.fall !== 'never' && (r > lim || tilt > .95 * (.5 + .5 * bal) * go1 || ct > 1.35 * go1)) { fall(A, f, sim); return; }
       if (r > sup && A.stepT <= t + 1e-6 || r > sup && A.stepT === undefined) {   // catch the body: both feet to under where it is going, the one on that side first
         const go = clamp(r, .12, .5) / r, d = [xi[0] * go, xi[1] * go], to = [A.ancT[0] + d[0], A.ancT[1] + d[1]]; A.ancT = to; const fs = [L, R].filter(Boolean);
@@ -312,7 +315,7 @@ var IX = (function () {
       A.S.forEach((S, i) => { const T0 = S.T, Q0 = S.Tq; if (!A.frozen) { const p = lerp3(A.X0[i].p, A.X1[i].p, u), q = nlerp(A.X0[i].q, A.X1[i].q, u); setT(S, [p[0] + A.anc[0], p[1], p[2] + A.anc[1]], q); const dA = [d[0] / SUB, 0, d[1] / SUB];
             S.vT = mul(sub(sub(S.T, T0), dA), 1 / h); S.wT = mul(qlog(qmul(S.Tq, conj(Q0))), 1 / h); if (d[0] || d[1]) S.dx = sub(S.dx, dA); }
         S.dx0 = S.dx; S.dq0 = S.dq; if (A.dead) { S.x = S.T.slice(); S.q = S.Tq.slice(); return; }
-        let a = [0, 0, 0]; if (up && S.w) { const w = 4.8 * (.55 + .45 * bal), z = A.st === 'step' ? 2.4 : 1.3; a = [-w * w * C.D[0] - z * w * C.V[0], -260 * C.D[1] - 26 * C.V[1], -w * w * C.D[2] - z * w * C.V[2]]; }
+        let a = [0, 0, 0]; if (up && S.w) { const w = 4.8 * (.55 + .45 * bal), z = A.st === 'step' ? 2.4 : 1.3; a = [-w * w * C.D[0] - z * w * C.V[0], -260 * C.D[1] - 26 * C.V[1], -w * w * C.D[2] - z * w * C.V[2]]; /* feet on the ground can only brake so hard: a little standing, more once a step catches it */ const most = (A.st === 'step' ? 4.5 : 3) * (.4 + .6 * bal), l = Math.hypot(a[0], a[2]); if (l > most) { a[0] *= most / l; a[2] *= most / l; } }
         else if (soft && S.w) a = [0, -W.gravity || -G, 0]; else if (A.st === 'rise' && S.w) { const k = 90 * A.tone; a = add(mul(S.dx, -k), mul(S.v, -2 * Math.sqrt(k + 4))); }
         S.v = add(S.v, mul(a, h)); const cl = Math.exp(-h * (soft ? .4 : 1.6)), /* thrown freely, brought back slowly */ ca = Math.exp(-h * (soft ? 2.5 : 7 + (S.hurt && dot(S.dq, S.om) < 0 ? 60 * S.hurt : 0))); S.v = mul(S.v, cl); S.om = mul(S.om, ca);
         S.dx = add(S.dx, mul(S.v, h)); S.dq = qn(qmul(qexp(mul(S.om, h)), S.dq)); S.x = add(S.T, S.dx); S.q = qn(qmul(S.dq, S.Tq)); }); });
@@ -323,12 +326,14 @@ var IX = (function () {
     this.A.forEach(A => { if (A.dead) return; A.S.forEach(S => { S.dx = sub(S.x, S.T); S.v = mul(sub(S.dx, S.dx0), 1 / h); S.dq = qn(qmul(S.q, conj(S.Tq))); if (S.dq[3] < 0) S.dq = S.dq.map(v => -v); S.om = mul(qlog(qmul(S.dq, conj(S.dq0))), 1 / h);
         const s = len(S.v), o = len(S.om); if (s > 30) S.v = mul(S.v, 30 / s); if (o > 45) S.om = mul(S.om, 45 / o); }); });
     CT.forEach(c => { if (c.L <= 0) return; const a = c.c.Sa, b = c.c.Sb, v = sub(velAt(a, c.ra), velAt(b, c.rb)), vn = dot(v, c.n), vt = sub(v, mul(c.n, vn)), s = len(vt), J = c.L / h; let imp = [0, 0, 0];
-      if (s > 1e-4) { const w = winv(a, c.ra, mul(vt, 1 / s)) + winv(b, c.rb, mul(vt, 1 / s)), j = Math.min((c.cut ? .1 : W.friction) * J, s / w); imp = mul(vt, -j / s); }
+      if (s > 1e-4) { const w = winv(a, c.ra, mul(vt, 1 / s)) + winv(b, c.rb, mul(vt, 1 / s)), j = Math.min((c.cut ? .1 : slide(c) ? .06 : W.friction) * J, s / w); imp = mul(vt, -j / s); }
       /* flesh gives back only part of what it took in: never thrown apart faster than the bounce allows (bodies that start inside each other part gently) */
-      const wn = winv(a, c.ra, c.n) + winv(b, c.rb, c.n), cap = Math.max(.7, W.bounce * 1.6 * c.in), take = vn > cap ? vn - cap * .9 : vn > 0 ? vn * (1 - W.bounce) * .22 : vn * .05; imp = add(imp, mul(c.n, -take / wn)); kick(a, c.ra, imp); kick(b, c.rb, mul(imp, -1));
+      const wn = winv(a, c.ra, c.n) + winv(b, c.rb, c.n), cap = Math.max(.7, W.bounce * 1.6 * c.in) + (c.hit && W.strength > 1 ? 30 : 0), take = vn > cap ? vn - cap * .9 : vn > 0 ? vn * (1 - W.bounce) * .22 : vn * .05; imp = add(imp, mul(c.n, -take / wn)); kick(a, c.ra, imp); kick(b, c.rb, mul(imp, -1));
       this.note(c, J, f0 + u);
       /* Impact strength past 1 = the hit lands that much harder on the one being hit (the slower side) */
       if (W.strength !== 1 && c.hit) { const ex = (W.strength - 1) * J, bIsHit = c.hit.b === c.c.b.a.id; if (bIsHit) kick(b, c.rb, mul(c.n, -ex)); else kick(a, c.ra, mul(c.n, ex)); } }); };
+  /* a fallen body slides off whoever is still standing instead of hanging on them */
+  const down = A => A.st === 'fall' || A.st === 'down', slide = c => down(c.c.a) !== down(c.c.b);
   const kick = (S, r, p) => { if (!S.w) return; S.v = add(S.v, mul(p, S.w)); S.om = add(S.om, mul(cross(r, p), S.wi)); };
 
   Sim.prototype.joints = function (A, it, t) { const h2 = H * H, up = A.st === 'up' || A.st === 'step', soft = A.st === 'fall' || A.st === 'down', rise = A.st === 'rise', S = A.S;
@@ -336,8 +341,8 @@ var IX = (function () {
       const p = S[pi];
       /* muscle: turn toward the clip's own bend; a slack one (just hit, fallen) gives */
       const want = qmul(p.q, qmul(conj(p.Tq), c.Tq)), e = qlog(qmul(c.q, conj(want))), l = len(e);
-      if (l > 1e-7) { const k = c.k * (soft ? .035 : rise ? .05 + .95 * A.tone : .12 + .88 * (1 - c.relax) * (1 - (c.hurt || 0) * c.relax)), al = 1 / (Math.max(k, .5) * h2), w = c.wi + p.wi; if (w > 0) { let g = 1 / (w + al); if (l > c.lim) { /* at the end of its bend a joint stops, it does not spring back */ const stop = soft ? .5 * (l - c.lim) : Math.min(l - c.lim, Math.max(0, l - (c.lp || 0)) + .004); g = Math.max(g, stop / l / w); } turn(c, mul(e, -c.wi * g)); turn(p, mul(e, p.wi * g)); if (it === 2) c.lp = l; } }
-      if (soft && /(Leg|ForeArm)$/.test(c.s.n) && !/UpLeg/.test(c.s.n)) hinge(A, p, c);
+      if (l > 1e-7) { const k = c.k * (up && A.give && /Leg$|Foot$/.test(c.s.n) ? 1 - .94 * A.give : 1) * (soft ? .035 : rise ? .05 + .95 * A.tone : .12 + .88 * (1 - c.relax) * (1 - (c.hurt || 0) * c.relax)), al = 1 / (Math.max(k, .5) * h2), w = c.wi + p.wi; if (w > 0) { let g = 1 / (w + al); if (l > c.lim) { /* at the end of its bend a joint stops, it does not spring back */ const stop = soft || !c.hurt ? .5 * (l - c.lim) : Math.min(l - c.lim, Math.max(0, l - (c.lp || 0)) + .004); g = Math.max(g, stop / l / w); } turn(c, mul(e, -c.wi * g)); turn(p, mul(e, p.wi * g)); if (it === 2) c.lp = l; } }
+      if ((soft || up && A.give > .1 && /Leg$/.test(c.s.n)) && /(Leg|ForeArm)$/.test(c.s.n) && !/UpLeg/.test(c.s.n)) hinge(A, p, c);
       /* joint: the child's own root stays where the clip has it on the parent */
       const jT = sub(c.T, rot(c.Tq, c.c)), rp = rot(p.q, irot(p.Tq, sub(jT, p.T))), rc = rot(c.q, mul(c.c, -1)), d = sub(add(c.x, rc), add(p.x, rp)), dl = len(d); if (dl > 1e-9) { const n = mul(d, 1 / dl), w = winv(c, rc, n) + winv(p, rp, n); if (w > 0) { const q = mul(n, dl / w); pushP(c, rc, mul(q, -1)); pushP(p, rp, q); } } }
     if (up) for (const n in A.feet) { const F = A.feet[n], f = S[F.i]; if (F.t0 !== undefined && F.t0 >= 0) { const v = clamp((t - F.t0) / F.d, 0, 1), s = smooth(v); F.a = [F.from[0] + (F.to[0] - F.from[0]) * s, F.from[1] + (F.to[1] - F.from[1]) * s]; F.lift = Math.sin(v * Math.PI) * Math.min(.13, .05 + .2 * Math.hypot(F.to[0] - F.from[0], F.to[1] - F.from[1])); if (v >= 1) F.t0 = -1; }
@@ -360,7 +365,7 @@ var IX = (function () {
       e = {kind: 'hit', f: Math.round(f), t: f * DT, a: X[0].a.id, pa: X[1].s.n, wa: !!X[2], b: X[3].a.id, pb: X[4].s.n, wb: !!X[5], v: first, J: 0, F: 0, d: 0, p: c.p, soft: 0, n: aHits ? mul(c.n, -1) : c.n, sh: X === undefined}; this.live.set(key, e); this.events.push(e); }
     e.fl = f; e.T = (e.T || 0) + J; if (f - e.f < 9) e.J += J; e.F = Math.max(e.F, J / H); if (c.d > e.d) { e.d = c.d; const ka = c.c.wp ? KW : softOf(a, c.fa, a.sf).k, kb = c.c.wq ? KW : softOf(b, c.fb, b.sf).k, sb = (1 / kb) / (1 / ka + 1 / kb); e.dent = e.b === B.a.id ? sb : 1 - sb; } e.v = Math.max(e.v, f - e.f < 2 ? Math.abs(dot(c.v, c.n)) : 0); c.hit = f - e.f < 5 ? e : null;
     /* a part that takes a hit goes slack for a moment, and its neighbours a bit */
-    [[a, A], [b, B]].forEach(([S, X]) => { const dv = J / S.m, hurt = (P, u) => { P.hurt = clamp((P.hurt || 0) + dv * u, 0, 1); }; hurt(S, .1); X.S.forEach(k => { if (k.i === S.s.par || k.s.par === S.i) hurt(k, .06); }); S.relax = clamp(S.relax + dv * .09, 0, 1); const p = S.s.par; if (p >= 0) X.S[p].relax = clamp(X.S[p].relax + dv * .05, 0, .9); X.S.forEach(k => { if (k.s.par === S.i) k.relax = clamp(k.relax + dv * .05, 0, .9); }); }); };
+    [[a, A], [b, B]].forEach(([S, X]) => { const dv = J / S.m, hit = X.a.id === e.b, hurt = (P, u) => { if (hit) P.hurt = clamp((P.hurt || 0) + dv * u, 0, 1); }; hurt(S, .1); X.S.forEach(k => { if (k.i === S.s.par || k.s.par === S.i) hurt(k, .06); }); S.relax = clamp(S.relax + dv * (hit ? .2 : .09), 0, hit ? 1 : .7); const p = S.s.par; if (p >= 0) X.S[p].relax = clamp(X.S[p].relax + dv * (hit ? .1 : .05), 0, .9); X.S.forEach(k => { if (k.s.par === S.i) k.relax = clamp(k.relax + dv * (hit ? .1 : .05), 0, .9); }); }); };
   const limb = n => { const b = bare(n); return /Arm|Hand|Shoulder/.test(b) ? n[0] + 'arm' : /Leg|Foot/.test(b) ? n[0] + 'leg' : /Head|Neck/.test(b) ? 'head' : 'body'; };
   Sim.prototype.closeEvents = function () {};
   /* hits worth listing: a real push, or a hard first touch */

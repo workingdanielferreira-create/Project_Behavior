@@ -178,7 +178,7 @@ async function scan() {
   const F = {bases: [], parts: [], clips: [], saved: [], kits: []};
   if (!S.dir) { F.parts = C3D_PART_FILES.slice(); F.clips = ['ual_swordsman/ual_swordsman.glb']; S.files = F; return F; }
   const walk = async (h, pre, depth) => { for await (const [n, e] of h.entries()) { const p = pre + n;
-    if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|skins|packs|paragon)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }
+    if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|skins|packs|paragon|scenes)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }
     if (/\.glb$/i.test(n)) { if (/^bases\//.test(p)) { if (!C3D_BASES.some(b => b.file === p)) F.parts.push(p); }
       else if (depth === 1 && !/^weapons3d\//.test(p) && !/_drafts\.glb$/.test(p)) F.clips.push(p); }
     if (/\.char3d\.json$/i.test(n) && depth === 1) F.saved.push(p);
@@ -243,19 +243,19 @@ $('poseSel').onchange = () => setPose($('poseSel').value);
 /* move packs (Daniel 2026-12-16 "source from the female animations"): characters/ual_swordsman/packs/*.glb (Feminine
    Styles / Mocap / NC, weapon packs) + paragon/*.glb as a second list, the same files Rig Forge 3D and Rig Studio 3D
    list. A pack is read only when picked (one pack kept in memory); its moves are grouped by their category. */
-const PACK_GROUPS = [['packs', 'Move packs'], ['paragon', 'Paragon heroes']];
+const PACK_GROUPS = [['ual_swordsman/packs', 'Move packs'], ['ual_swordsman/paragon', 'Paragon heroes'], ['scenes', 'Scenes']];   // scenes = Interaction Studio 3D
 async function packNames(sub) { const out = [];
-  if (S.dir) { try { let h = S.dir; for (const p of ('ual_swordsman/' + sub).split('/')) h = await h.getDirectoryHandle(p);
+  if (S.dir) { try { let h = S.dir; for (const p of sub.split('/')) h = await h.getDirectoryHandle(p);
       for await (const [n, e] of h.entries()) if (e.kind === 'file' && /\.glb$/i.test(n)) out.push(n); } catch (e) {} return out.sort(); }
-  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + 'ual_swordsman/' + sub + '/'); if (!r.ok) continue;   // a served folder listing
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + sub + '/'); if (!r.ok) continue;   // a served folder listing
       for (const m of (await r.text()).matchAll(/href="([^"?#\/]+\.glb)"/gi)) out.push(decodeURIComponent(m[1])); if (out.length) break; } catch (e) {} }
   return out.sort(); }
 async function fillSrc() { const sel = $('srcSel'), keep = sel.value || localStorage.getItem('pbChar3dSrc') || ''; sel.innerHTML = '<option value="">Game + characters</option>';
   for (const [sub, label] of PACK_GROUPS) { const L = await packNames(sub); if (!L.length) continue; const og = document.createElement('optgroup'); og.label = label;
-    L.forEach(n => { const o = document.createElement('option'); o.value = 'ual_swordsman/' + sub + '/' + n; o.textContent = n.replace(/\.glb$/i, '').replace(/_/g, ' '); og.appendChild(o); }); sel.appendChild(og); }
+    L.forEach(n => { const o = document.createElement('option'); o.value = sub + '/' + n; o.textContent = n.replace(/\.glb$/i, '').replace(/_/g, ' '); og.appendChild(o); }); sel.appendChild(og); }
   sel.value = [...sel.options].some(o => o.value === keep) ? keep : ''; }
 $('srcSel').onchange = async () => { const v = $('srcSel').value; localStorage.setItem('pbChar3dSrc', v);
-  for (const k of Object.keys(S.clipSrc)) if (/\/(packs|paragon)\//.test(k) && k !== v) delete S.clipSrc[k];   // keep one pack in memory
+  for (const k of Object.keys(S.clipSrc)) if (/\/(packs|paragon)\/|^scenes\//.test(k) && k !== v) delete S.clipSrc[k];   // keep one pack in memory
   $('poseSel').value = ''; await fillPoses(true); };
 $('playBtn').onclick = () => { S.play = !S.play; $('playBtn').textContent = S.play ? 'Pause' : 'Play'; $('playBtn').setAttribute('aria-pressed', S.play); if (action) action.paused = !S.play; };
 async function fillPoses(pick) { const sel = $('poseSel'), keep = sel.value, pack = $('srcSel').value; sel.innerHTML = '<option value="">Rest pose</option>';
@@ -790,7 +790,7 @@ function drawHud() { if (!S.ch) { $('hud').innerHTML = ''; return; } const r = c
     (r.own_bones ? ' · original rig (+' + r.own_bones + ' own bones)' : '') + ' · weapon bones ' + (r.weapon_bones.length ? r.weapon_bones.length + '/4' : '<span class="bad">none</span>') +
     ' · ' + r.meshes + ' meshes ' + (r.skinned_to_base ? '<span class="good">all on one skeleton</span>' : '<span class="bad">NOT all on one skeleton</span>') + '<br>' +
     (fighterOf(d.name) ? '<span class="good">fighter ' + esc(d.name) + ' wears this in the game (after Save + run_v3.bat)</span><br>' : 'not a fighter folder: name it after a fighter to put it on that fighter<br>') +
-    (S.pose ? 'clip: ' + esc(S.pose.split('|')[1]) + ' (from ' + esc(/\/(packs|paragon)\//.test(S.pose) ? S.pose.split('|')[0].split('/').pop().replace(/\.glb$/i, '').replace(/_/g, ' ') : S.pose.split('|')[0].split('/')[0]) + ', retargeted)' : 'rest pose') + (dirty() ? ' · <b>unsaved</b>' : ''); }
+    (S.pose ? 'clip: ' + esc(S.pose.split('|')[1]) + ' (from ' + esc(/\/(packs|paragon)\/|^scenes\//.test(S.pose) ? S.pose.split('|')[0].split('/').pop().replace(/\.glb$/i, '').replace(/_/g, ' ') : S.pose.split('|')[0].split('/')[0]) + ', retargeted)' : 'rest pose') + (dirty() ? ' · <b>unsaved</b>' : ''); }
 
 /* ---------------------------------------------------------------- folder: pick / remember / save / open */
 function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_charstudio3d', 1);
@@ -900,13 +900,13 @@ PBSync.watch({dir: () => S.dir,
 PBEditIn.mount({self: 'charstudio', at: document.querySelector('.bar h1'), status,
   context: () => ({char: S.d.name, base: (c3dBase(S.d.base) || {}).file || S.d.base_file || '', action: S.pose ? S.pose.split('|')[1] : ''}),
   dirty, save: async () => { if (!S.dir) return false; await save(); return !dirty(); }});
-async function applyParams() { if (!S.dir) return; const ch = PBEditIn.take('char'), base = PBEditIn.take('base'), act = PBEditIn.take('action'); PBEditIn.take('file');
+async function applyParams() { if (!S.dir) return; const ch = PBEditIn.take('char'), base = PBEditIn.take('base'), act = PBEditIn.take('action'), file = PBEditIn.take('file');
   let opened = '', fromFile = false;
   if (ch) { try { const j = JSON.parse(await (await dirFile(ch + '/' + ch + '.char3d.json')).text()); S.d = c3dMerge(j); opened = 'Opened ' + ch + '.char3d.json'; fromFile = true; } catch (e) {} }
   if (!opened && (ch || base)) { const B = C3D_BASES.find(b => b.file === base); const d = c3dDefault(); if (ch) d.name = ch; if (B) d.base = B.id;
     S.d = c3dMerge(d); opened = 'New character' + (ch ? ' ' + S.d.name : '') + (B ? ' on ' + B.name : '') + ' (nothing saved for it yet)'; }
   if (opened) { $('name').value = S.d.name; await rebuild(); S.saved = fromFile ? JSON.stringify(S.d) : ''; draw(); view(0); commit('from another studio'); }
-  if (act) { if ($('srcSel').value) $('srcSel').value = ''; await fillPoses();
+  if (act) { const sc = /^scenes\//i.test(file); if (sc) await fillSrc(); $('srcSel').value = sc ? file : ''; await fillPoses();
     const opts = [...$('poseSel').options].filter(o => o.value.endsWith('|' + act)), o = opts.find(x => x.value.indexOf(S.d.name + '/') === 0) || opts[0];
     if (o) { $('poseSel').value = o.value; await setPose(o.value); } }
   if (opened || act) status((opened || 'Opened') + (act ? ' · pose ' + act : '') + ': carried over from another studio.'); }

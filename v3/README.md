@@ -2481,6 +2481,42 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   reloads when they save the body or the rig (asks if unsaved painting). Rig Studio keeps the saved skin exactly when
   joints move (bones are stored by name).
 
+## Interaction Studio 3D (Daniel 2026-12-24)
+
+`Interaction Studio 3D.bat` -> `v3/tools/interactionstudio3d.html` (page code `v3/js/interactstudio.js`, physics
+`v3/js/interact3d.js`, global `IX`): two or more characters in one environment, each playing its own animations on a
+timeline, meeting each other through their meshes.
+- **Cast**: Character Studio characters, base bodies and fighters, also the same one twice. Drag a body to move it, its
+  ring to turn it. "Line up the hit" puts the other character where the picked animation's strike lands (it warns when the
+  strike passes above / below that part). Environment: studio floor, or World Studio's planet with a flat ring on top.
+- **Timeline**: any clip of the move library, game moves, packs, Paragon heroes, fighters or other scenes; per clip start,
+  speed, repeats, ground speed (`go`, guessed for walks / runs made on the spot), direction, skip / stop. Every change
+  solves the scene again from frame 0, so scrubbing always shows the same result. Impacts are dots on the ruler + a list.
+- **Physics** (`IX.Sim`, 60 fps x 12 substeps, XPBD): what is solved is the DEVIATION from the clip, so with no contact a
+  character plays its clip exactly as made. Collision shape = the skinned skin (closed fists, bent toes, weapons as
+  animated). Mass per part: measured volume, pulled toward an average build because clothes and hair inflate it, or the
+  weight typed. Contact stiffness and flesh depth per part x softness; muscles hold the clip and go slack where a hit
+  lands, for longer the harder it was. Pushed past its feet a body steps, further it falls; it stays down or gets up.
+  Checked on one hook punch: an 87 kg body is driven back 26 cm, 45 kg 40 cm, 150 kg 18 cm; balance .2 falls; softness 2
+  lets the fist 13 cm in instead of 8.
+- **Skin** (`IX.Dents`): live dents where another body presses in, with a raised rim and a wobble back, shared between the
+  two skins by softness. Drawn at playback only: they are not in the saved animation. Flesh jiggle, hair and cloth run
+  as everywhere else (`c3dSwingTick`); no rig file is read differently or written.
+- **Settings per character**: weight, softness (also by part), muscle tension, balance, falls / stays up, stays down /
+  gets up, cannot be moved, weapons, weapon stops / cuts through. Scene: impact strength, friction, bounce.
+- **Save** writes `characters/scenes/<Scene>.glb`: a clips-only file on the game skeleton, one animation per character
+  (`<Scene>__<Character>`, impacts baked in), `pb_moves` category "Scene", and `pb_scene` = the whole scene, so it opens
+  here again. Other studios list these files under **Scenes**:
+  - Rig Forge 3D: Character assets > Scenes opens + edits them (saving keeps `pb_moves` / `pb_scene`); also a pack in the
+    move library, which is how a scene animation becomes a fighter's own action for the game. An edited animation is
+    recognised here by its fingerprint (`baked[].sig`): that character then plays the edited version, moves the others,
+    and is not pushed itself, until "Go back to the animations below".
+  - Rig Studio / Weight Studio (test clip) and Character Studio (pose): play a scene's animation on the body open there.
+  - FX Studio 3D: Actions > Scenes puts one on the open fighter as the action `scene_<Scene>__<Character>` to lay FX on.
+    The clip stays in the scene file; the game does not play scenes by themselves.
+  - "Edit in" passes the scene, the selected character and its animation along.
+- Not checked on Windows yet.
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit

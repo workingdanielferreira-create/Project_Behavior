@@ -12,7 +12,7 @@ const S = {doc: newDoc(), cast: new Map(), sel: '', blk: '', dir: null, files: {
 S.saved = JSON.stringify(S.doc);
 function status(t, warn) { $('status').textContent = t; $('status').className = warn ? 'warn' : ''; }
 const dirty = () => JSON.stringify(S.doc) !== S.saved, actor = id => S.doc.actors.find(a => a.id === id), sel = () => actor(S.sel) || null;
-const clean = s => String(s).trim().replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Scene';
+const clean = s => String(s).trim().replace(/[^A-Za-z0-9-]+/g, '_').replace(/^_+|_+$/g, '') || 'Scene';
 
 /* ---------------------------------------------------------------- files */
 async function dirFile(path) { let h = S.dir; const p = path.split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i]); return (await h.getFileHandle(p[p.length - 1])).getFile(); }
@@ -86,12 +86,12 @@ async function resolve() { const n = ++S.simN; S.solve = true; const ids = new S
       if (opt.after === 'up') { const g = await clipFor(c, {src: UAL, clip: 'getup'}); opt.getup = IX.compose(c.ch, [], g, g.dur); } list.push({id: a.id, body: c.body, C: c.C, opt}); } catch (e) { console.error(e); status(a.label + ': ' + e.message, true); } if (n !== S.simN) return; }
   if (!list.length) { S.sim = null; S.solve = false; draw(); return; }
   S.cast.forEach(c => { if (c.dents) c.dents.reset(); }); const sim = new IX.Sim(list, S.doc.phys); sim.begin(); S.sim = sim; list.forEach((l, i) => { const c = S.cast.get(l.id); c.i = i; if (!c.dents || c.dents.body !== c.body) c.dents = new IX.Dents(c.body, l.opt); c.dents.opt = l.opt; });
-  S.shown = -1; S.solve = false; hitsUi(); lanes(); }
+  S.shown = -1; S.solve = false; if (list.length > 1) status('Working out the scene…'); hitsUi(); lanes(); }
 let resolveT = 0; function soon(ms) { clearTimeout(resolveT); resolveT = setTimeout(resolve, ms === undefined ? 60 : ms); }
 /* a slice of physics per drawn frame, until the whole scene is solved */
 function solveSlice(ms) { const s = S.sim; if (!s || s.f >= s.n - 1) return; const t = performance.now(); while (performance.now() - t < ms && s.step()); const done = s.f >= s.n - 1; $('solved').style.width = 'calc((100% - 110px) * ' + s.f / (s.n - 1) + ')';
   if (done || s.f % 30 < 4) hitsUi(); if (done) report(); }
-function report() { if (!S.sim) return; const h = meetings().map(m => m.e), n = h.filter(e => e.kind === 'hit').length; status(h.length ? n + (n === 1 ? ' impact' : ' impacts') + (h.some(e => e.kind === 'fall') ? ', ' + h.filter(e => e.kind === 'fall').map(e => (actor(e.a) || {}).label + ' goes down').join(', ') : '') + '.' : S.doc.actors.length > 1 ? 'Nobody touches anybody yet: move them closer, or use Line up the hit.' : 'Ready.'); }
+function report() { if (!S.sim) return; const h = meetings().map(m => m.e), over = h.find(e => e.kind === 'hit' && e.f <= 2); if (over) { status((actor(over.a) || {}).label + ' and ' + (actor(over.b) || {}).label + ' already touch at the start: they are pushed apart from the first frame. Move them apart if that is not meant.', true); return; } const n = h.filter(e => e.kind === 'hit').length; status(h.length ? n + (n === 1 ? ' impact' : ' impacts') + (h.some(e => e.kind === 'fall') ? ', ' + h.filter(e => e.kind === 'fall').map(e => (actor(e.a) || {}).label + ' goes down').join(', ') : '') + '.' : S.doc.actors.length > 1 ? 'Nobody touches anybody yet: move them closer, or use Line up the hit.' : 'Ready.'); }
 
 /* ---------------------------------------------------------------- drawing a moment of the scene */
 function showFrame(dt) { const s = S.sim; if (!s) return; const f = Math.min(S.t * IX.FPS, s.f), jump = S.shown < 0 || Math.abs(f - S.shown) > 8 || f < S.shown - .01, live = S.doc.phys.jiggle !== false; if (S.shown === f && !dt) return; const same = S.shown === f; S.shown = f;
