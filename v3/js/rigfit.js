@@ -1837,8 +1837,8 @@ function rfHangSim(P, N, sh, TR, D, G0, kind, HS) { const back = kind === 'back'
    into the model as made: standing still in the setup pose nothing moves). Every frame the cage runs (XPBD, substeps)
    in world space under real gravity and the body's motion, and moves the body's own skin (and the clothes on it)
    through one live shape key: each point follows the tetrahedron it sits in. The jiggle bone of the part stays at rest */
-const RF_FLESH_DEF = {cell: 1.7, soft: .5, skin: .5, slack: .2, slide: .5, med: .9, inf: .85, lat: .3, sup: .35, damp: .35, mass: 1, sub: 8};
-const RF_FLESH_RANGE = {cell: [.6, 3], soft: [0, 1], skin: [0, 1], slack: [0, .5], slide: [0, 1], med: [0, 1], inf: [0, 1], lat: [0, 1], sup: [0, 1], damp: [0, 1], mass: [.2, 3], sub: [2, 16]};
+const RF_FLESH_DEF = {cell: 1.7, soft: .5, skin: .5, slack: .2, slide: .5, med: .9, inf: .85, lat: .3, sup: .35, damp: .35, mass: 1, sub: 8, trim: 0};
+const RF_FLESH_RANGE = {cell: [.6, 3], soft: [0, 1], skin: [0, 1], slack: [0, .5], slide: [0, 1], med: [0, 1], inf: [0, 1], lat: [0, 1], sup: [0, 1], damp: [0, 1], mass: [.2, 3], sub: [2, 16], trim: [0, 8]};
 /* the flesh settings Weight Studio 3D shows: key -> [label, step, what it does (in anatomy terms)] */
 const RF_FLESH_UI = {soft: ['Tissue softness', .01, 'how soft the fat filling is (real breast tissue is about 16x softer than skin)'],
   skin: ['Skin firmness', .01, 'how strongly the skin holds the shape once it is stretched (young, firm skin = high)'],
@@ -1852,7 +1852,7 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   const on = b && b.on != null ? b.on : a && a.on; if (!(+on > 0)) return null; const out = {on: 1};
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
-const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SKIN_BEND: .3, SETTLE: .6, SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
+const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SKIN_BEND: .3, SETTLE: 0, TRIM_AT: [.04, .03, .09, .1, .5], SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
   BASE_HIDE: 2, WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .2, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_BODY: .45, MEM_SECT: 8, MEM_SECT_P: 2, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
@@ -1903,6 +1903,7 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
     const e2 = new THREE.Vector3(.2, 1, .3); for (let k = 0; k < 60; k++) { e2.copy(mul(e2)); e2.addScaledVector(e1, -e2.dot(e1)).normalize(); }
     const nw = new THREE.Vector3().crossVectors(e1, e2).normalize(); if (nw.dot(nO) < 0) nw.negate(); if (nw.lengthSq() > .5 && nw.dot(nO) > .3) nO.copy(nw);
     vU.set(0, 1, 0).addScaledVector(nO, -nO.y).normalize(); uL.crossVectors(vU, nO).normalize(); }
+  if (cfg.trim > 0) rfFleshTrim(j, cfg.trim / 100, M, B, p0, nO, uL, vU);
   const toF = (x, y, z) => { const dx = x - p0.x, dy = y - p0.y, dz = z - p0.z; return [dx * uL.x + dy * uL.y + dz * uL.z, dx * vU.x + dy * vU.y + dz * vU.z, dx * nO.x + dy * nO.y + dz * nO.z]; };
   const h = cfg.cell / 100;
   // skin triangles of the part (any corner with share), in the frame
@@ -2165,8 +2166,9 @@ function rfFleshRestLen(fl) { const X = fl.X0, E = fl.Ei, T = fl.Ti;
 /* the breast settles under part of its own weight (Daniel 2026-12-24, standing: "the breast skin pull should be pulling her
    breasts down, the upper skin pulled downwards, so it should have become thinner"): only (1 - RF_FLESH.SETTLE) of the
    standing load is taken off, so standing the model's breast hangs SETTLE of its weight lower (upper slope thinner, fullness
-   lower), and every posture and clip acts on that same settled breast. The skin also resists bending a little
-   (RF_FLESH.SKIN_BEND) so the settled lower pole does not crumple the skin under the fold */
+   lower), and every posture and clip acts on that same settled breast. Off (0) for Lucia: at .6 it left a faint ridge on
+   the ribs under the fold standing; the outer upper thinning comes from rfFleshTrim. The skin also resists bending a
+   little (RF_FLESH.SKIN_BEND), which on its own cuts the creases in every posture and clip */
 function rfFleshRest(fl) { fl.X0.set(fl.Xr); fl.pre = RF_FLESH.SETTLE; fl.restErr = 0; rfFleshRestLen(fl); }
 /* one XPBD substep (world space). T0 / T1 = where the body carries each point (start / end of the substep, null = Xr: the
    bind pose); f = the substep's share of the way from T0 to T1; dmp = extra damping per substep (setup only). Constraints:
@@ -2260,6 +2262,26 @@ function rfFleshBendPairs(fl) { const np = fl.np, X = fl.Xr, nb = Array.from({le
       const co = (ax * cx + ay * cy + az * cz) / (Math.hypot(ax, ay, az) * Math.hypot(cx, cy, cz) || 1); if (co > -.85) continue;   // about opposite each other
       I.push(a, c); L.push(Math.hypot(X[a * 3] - X[c * 3], X[a * 3 + 1] - X[c * 3 + 1], X[a * 3 + 2] - X[c * 3 + 2])); } }
   return (fl.Bp = {i: Int32Array.from(I), L: Float64Array.from(L), n: L.length}); }
+/* the outer upper breast thinner (Daniel 2026-12-24: standing, the breast "is taking up the entire space" up by the arm; he
+   marked the outer upper sides next to the arms; "you can edit the model, only on the condition it doesn't make anything
+   worse"): ONE correction of the shape the physics starts from, never per pose. The skin (and the clothes riding it)
+   round a spot out and up from the nipple (TRIM_AT: out / up offset, out / up radius, m) sinks toward the chest wall
+   and a little toward the middle (TRIM_AT[4]) by up to the part's flesh.trim cm, fading smoothly to 0 at the edge of that oval
+   and at the chest wall, so it blends into the chest, the armpit and the arm. Done on the loaded geometry before the
+   cage is built, once per mesh and side; the model file is untouched (trim 0, the default = as modelled; Lucia's pectorals 3.5) */
+function rfFleshTrim(j, amt, M, B, p0, nO, uL, vU) { const T = RF_FLESH.TRIM_AT, key = 'rfTrim_' + j.b.name; let best = -1e9, nx = 0, ny = 0, top = 0;
+  B.forEach(x => { for (let i = 0; i < x.n; i++) { if (!(x.sh[i] > .3)) continue; const dx = x.P[i * 3] - p0.x, dy = x.P[i * 3 + 1] - p0.y, dz = x.P[i * 3 + 2] - p0.z, hz = dx * nO.x + dy * nO.y + dz * nO.z;
+    if (hz > best) { best = hz; nx = dx * uL.x + dy * uL.y + dz * uL.z; ny = dx * vU.x + dy * vU.y + dz * vU.z; } } });
+  if (!(best > 0)) return; top = best;   // the nipple: the skin furthest out of the chest wall
+  const out = Math.sign(uL.x * p0.x) || 1, dir = new THREE.Vector3().copy(nO).multiplyScalar(-1).addScaledVector(uL, -out * T[4]).normalize();
+  const mi = new THREE.Matrix4(), v = new THREE.Vector3();
+  M.forEach(x => { const g = x.m.geometry; if (g.userData[key]) return; g.userData[key] = 1; const Pa = g.attributes.position; mi.copy(x.m.bindMatrix).invert(); let ch = 0;
+    for (let i = 0; i < x.n; i++) { const dx = x.P[i * 3] - p0.x, dy = x.P[i * 3 + 1] - p0.y, dz = x.P[i * 3 + 2] - p0.z;
+      const u = ((dx * uL.x + dy * uL.y + dz * uL.z - nx) * out - T[0]) / T[2], w = (dx * vU.x + dy * vU.y + dz * vU.z - ny - T[1]) / T[3], r = u * u + w * w; if (r >= 1) continue;
+      const hz = dx * nO.x + dy * nO.y + dz * nO.z, k = Math.min(1, Math.max(0, hz / (top * .6))); if (!(k > 0)) continue;
+      const a = amt * (1 - r) * (1 - r) * k * k * (3 - 2 * k); x.P[i * 3] += a * dir.x; x.P[i * 3 + 1] += a * dir.y; x.P[i * 3 + 2] += a * dir.z;
+      v.set(x.P[i * 3], x.P[i * 3 + 1], x.P[i * 3 + 2]).applyMatrix4(mi); Pa.setXYZ(i, v.x, v.y, v.z); ch++; }
+    if (ch) { Pa.needsUpdate = true; g.computeBoundingSphere(); } }); }
 /* the breast keeps its form as it moves (Daniel 2026-12-24, "goes crazy in normal animations"): the fibrous network
    through the tissue (Cooper's ligaments, the fascia) and the fat's own thickness make the whole breast swing, lag and
    turn as one filled body instead of crumpling into lumps and creases under a hard jolt. Each substep RF_FLESH.FORM of
