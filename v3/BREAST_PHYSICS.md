@@ -475,7 +475,18 @@ longer has a stored shape and no tet cage: `rfFleshBuild` hands a base-set mesh 
   faces only). The fold inside the rim came from the sack's points being drawn mostly by the body's bones (share .15 at
   the rim) while the sim carries them with the chest. Now every sack point is on the joint and only the skirt blends
   out to the body's own weights over its 5 cm.
-- **Left**: a faint soft arc across the top standing, and a small wrinkle on the upper slope in idle / sprint.
+- **Pass 4 (2026-12-24): the upper slope.** The faint arc standing and the wrinkle in idle / sprint had one cause. A
+  pure fluid fill runs to whatever faces the ground and its pull laid the whole upper slope (rim to about 70 % of the
+  footprint) flat on the chest; the line where the skin lifted off was the arc, and that line moving in clips was the
+  wrinkle (check: with the wall 5 cm lower the arc went, the slope turned hollow). Real fat is soft but not a liquid
+  (about .25 kPa, held in its fibrous web), so it never drains one part of the breast. Now the fill keeps at least
+  `MEM_BODY` .45 of its laid volume in each of `MEM_SECT` 8 sectors round the base (smooth cos^2 sector weights, and
+  the middle where they all meet left to the whole-sack volume, so no seams and no dimple). The fat still flows to
+  whatever faces the ground: neck and bulb leaning 90, spread lying back, toward the collarbone upside down unchanged.
+  Tried and dropped: the smoothed chest as wall (no change), a soft cushion over the wall (spike on her side), stiffer
+  bending near the base (radial wrinkles), a tapered fat floor (no effect), hard-edged sectors (seams).
+- **Left**: a faint soft band on the upper slope in some idle frames (much fainter than before), faint lines on the lower
+  bulb in one sprint frame (as before). Not checked on Windows.
 
 ## Sources
 
