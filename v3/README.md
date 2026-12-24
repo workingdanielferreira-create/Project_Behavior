@@ -319,7 +319,7 @@ to the rest / T-pose (before the first key it holds the first, after the last it
 on frame-by-frame clips). **Tween** panel per key pose: **In-betweens** = frames from this key pose to the next; a new
 value makes that gap exactly that long and re-spaces the other gaps (in proportion) so the action keeps its length
 (2 key poses: the one gap always fills it); **Stretch keys to fill the length** re-fits an older clip whose keys stop
-early. Filmstrip **Duplicate** always works (v1): the copy goes right after the key pose, and with no free frame there the key poses are re-spaced to make room (length kept). **◀ / ▶** hop a key pose over its neighbours (re-spaced to make room at the clip ends); **Delete key pose** works down to none (1 key pose = a still pose). **Choppy steps** (0 = smooth; N = the pose jumps N+1 times on the way: anime timing), **Hold** (frames still first), Easing, **Apply to** key poses
+early. Filmstrip **Duplicate** always works (v1): the copy goes right after the key pose, and with no free frame there the key poses are re-spaced to make room (length kept). **◀ / ▶** hop a key pose over its neighbours (re-spaced to make room at the clip ends); **Clear pose, keep frame** works down to none (1 key pose = a still pose). **Choppy steps** (0 = smooth; N = the pose jumps N+1 times on the way: anime timing), **Hold** (frames still first), Easing, **Apply to** key poses
 a..b / All (copies the in-betweens too); stored per key (`st`, `h`) and in the file as `pb_keys` `s` / `h` per track (V3 keytween.js and
 keyreduce.seg_u play them the same). Filmstrip: **Mirror L/R**, **Turn around** (180 deg on the hips), **Centre** (hips
 over the feet spot); Shift = every key pose, one undo step.
@@ -327,17 +327,22 @@ over the feet spot); Shift = every key pose, one undo step.
 frame), one undo step, only the hips are keyed so the pose is unchanged; measured on the skinned body mesh in root
 space: **All frame centre** = the mesh box's X / Z middle onto the stage centre (0, 0); **All frame grounded** = the
 lowest mesh point onto height 0 (jumps are grounded too; in-betweens follow by tweening); **All frame forward** = the
-body turns on the hips so its facing (up x (left hip - right hip)) matches the bind pose's. **Delete tween frames**
-(row under the filmstrip, key-pose actions only): **Delete range** f From..To or **Delete picked** (Ctrl+click frames;
-Shift+click picks every frame from the last clicked one, including frames the strip doesn't show); key poses are never
-deleted. Later key poses move earlier, each key's hold shrinks with its gap, chained move blocks follow, Length drops by
-the same ms a frame (movement speed kept). On Save the FX file's frame numbers of that action move earlier the same way
-(`meta().cuts` [{N, del}], replayed in `saveCharFiles` via `cutFxFrames`, so Undo covers it). Same row (Daniel 2026-12-13): **Delete key poses
-in range** / **Delete picked key poses** remove every pivot's keys on those frames in one undo step (the frames stay, as
-in-betweens); Delete / Shift+Delete do the same on the ✓ picked frames when there are picks; a Shift+click range fills
-From / To. End markers (`…_End`, `WeaponTip_*`, finger tips `…4`) are never keyed (`isPivot`): frame-by-frame library
-moves used to key them on every frame, and those keys were hidden (no pivot row) yet counted as key frames, so the
-in-betweens there could not be deleted. They are dropped on open (`keyClipIn`, `dropMarkerKeys`) and on Save.
+body turns on the hips so its facing (up x (left hip - right hip)) matches the bind pose's. **Delete frame**
+(Daniel 2026-12-24: any frame, any point; `deleteFrames`): the **Delete** key, the button on the filmstrip row and
+**Delete range** f From..To cut frames out of the open action, whatever is on them: key pose, in-between, first, last,
+on key-pose AND frame-by-frame actions (bases saved with a Rig Studio rig, e.g. Lucia, are frame by frame). Ctrl+click /
+Shift+click picks (✓) = all of those, else the current frame. The frames after it move earlier, each key's hold loses
+the deleted frames, chained move blocks follow, Length drops by the same ms a frame (speed kept). On a key-pose action, cutting the start /
+end keys the pose shown on the new first / last frame, so the rest plays as before; a key-pose pivot that lost
+every key keeps its pose (no T-pose); on a frame-by-frame action every kept frame looks exactly as before and no
+keys are added: what the deleted keys did to it goes into the clip itself (`cutBase`), until that pivot's keys are cleared or replaced (`unfold`). Shortest action = 2 frames. Frame-by-frame cuts are new base clips in
+`CUTS`, `S.data.map[action]` = the id in use (undo-able), baked on Save. On Save the FX file's frame numbers of that action
+move earlier the same way (`meta().cuts` [{N, del}], replayed in `saveCharFiles` via `cutFxFrames`). **Clear pose, keep
+frame** (Shift+Delete, picks too) and **Clear poses in range, keep frames** remove only the keys. One pivot's key: **Delete key** in the Pose keys panel. The strip shows every frame (up to 600;
+thumbnails are drawn a few at a time). End markers (`…_End`, `WeaponTip_*`, finger tips `…4`) are never keyed
+(`isPivot`); old ones are dropped on open (`keyClipIn`, `dropMarkerKeys`) and on Save. `setClip` makes a fresh
+AnimationMixer each time: three r128's `uncacheAction` broke tracks shared with other clips, so after an edit in one
+action the others showed a wrong pose.
 
 **Part 2: reference images.** Panel "Reference images": an image per key pose (load / paste / Ctrl+V; shown from that
 key pose until the next one with an image; Image → all key poses), or **Follow the character's 2D drawings**: its own
@@ -608,8 +613,8 @@ first. FX blades use the model as modelled (no part settings there).
 every bone over a still rest pose, so posing a key pose IS editing the clip and the frames up to the neighbouring key
 poses follow (tweening). Posing between key poses adds a key there. Timeline (the original Rig Forge's frame cards):
 a **filmstrip** of key-pose cards (side-view thumbnails, number, frame, tween to the next), **+ Key pose**,
-**Duplicate** (copy halfway to the next), **← Move / Move →** (Shift = 5 frames, never past a neighbour), **Delete key
-pose** (a clip keeps two), **Tween to next** (every pivot's ease on that frame); a strip of every frame (gold = key
+**Duplicate** (copy halfway to the next), **← Move / Move →** (Shift = 5 frames, never past a neighbour), **Delete frame** /
+**Clear pose, keep frame**, **Tween to next** (every pivot's ease on that frame); a strip of every frame (gold = key
 pose); a scrub bar. The per-pivot timeline is folded away under **Pivot keys (advanced)**. 60 fps. Save writes key
 poses only (each bone its own key times + `pb_keys.b` eases; no `pb_rig3d.edits` for these clips): checked
 2026-11-22, a saved Hooded Blades plays back identical (0.00 cm) and stays key poses.
@@ -661,7 +666,7 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
   World (then the switch looks the same).
 - **Keys** (Daniel 2026-11-22). **◆ Key** (`K`) keys the selected pivot's pose as shown on this frame (also an
   untouched pivot = hold it); **Key whole pose** (`Shift+K`) keys every pivot with keys in the clip. **Delete key**
-  (`Del`), **Delete all keys here** (`Shift+Del`), **Clear pivot in clip**. **Into next key** = how the move leaves
+  (this pivot, the frame stays; the `Del` key cuts the whole frame), **Delete all keys here** (`Shift+Del`), **Clear pivot in clip**. **Into next key** = how the move leaves
   that key: smooth (default) / linear / ease in / ease out / hold (snaps at the next key) / overshoot (stored
   as `e` on the key). **Copy pivot** / **Copy whole pose** (`Ctrl+C`: selected pivot, or the whole pose with
   nothing selected) and **Paste** (`Ctrl+V`) / **Paste mirrored** (`Ctrl+Shift+V`, left / right swapped and
