@@ -1433,6 +1433,7 @@ function rfJiggleScene(scene, rig) { const list = rfJigList(rig); if (!list.leng
    hits (any acceleration of the joint) push it, and it wobbles back. (follow is not needed for that: kept for the
    callers' signature.) kick = a push (world units per second, Shake tests). ---- */
 function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], wb: [], wn: 0}, by = {};
+  rfMorphMark(root);   // how many shape keys each mesh had before (the renderer may already have drawn it so)
   root.traverse(o => { if (o.isBone && !by[o.name]) by[o.name] = o; if (o.isBone && /^Weapon_[RL]$/.test(o.name)) out.wb.push({b: o, caps: []});
     const d = o.isBone && o.userData.rfJig; if (d && o.parent) out.list.push({b: o, d, lc: new THREE.Vector3().fromArray(d.lc), off: new THREE.Vector3().fromArray(d.lc), o: null, op: null, t1: null, t2: null, tt: new THREE.Vector3(),
       F: d.F ? new THREE.Quaternion().fromArray(d.F) : null, q: d.F ? new THREE.Quaternion().fromArray(d.F) : null, sc: new THREE.Vector3(1, 1, 1), pos: new THREE.Vector3().fromArray(d.lc)}); });
@@ -1449,7 +1450,23 @@ function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], w
   const SM = new Map(); root.traverse(o => { if (o.isSkinnedMesh && o.geometry.userData.rfSurfOn && !o.geometry.userData.rfSub) SM.set(o, o.geometry.userData.rfSurfOn); });
   if (SM.size) { const ms = []; root.traverse(o => { if (o.isSkinnedMesh) ms.push(o); }); rfJigSurface(ms, SM); }
   rfFleshSetup(out, FL);   // last: the flesh moves the final skin (the smooth surface's points too)
-  return out; }
+  rfMorphFresh(out); return out; }
+/* three's renderer keeps each geometry's shape-key list at the length it was FIRST drawn with (WebGLMorphtargets, by
+   geometry id): a mesh drawn before its hang / flesh shape keys were added threw every frame after ("Cannot set
+   properties of undefined") and the studio drew nothing past it (Character Studio showed only Lucia's legs, Daniel
+   2026-12-24). So a mesh that ends up with MORE shape keys than it ever had gets a fresh geometry object sharing the
+   very same buffers (nothing is copied or uploaded again); a re-setup that only puts the same keys back changes nothing */
+function rfMorphN(g) { const p = g.morphAttributes.position; return p ? p.length : 0; }
+function rfMorphMark(root) { root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.userData.rfMorphMax == null) o.geometry.userData.rfMorphMax = rfMorphN(o.geometry); }); }
+function rfMorphFresh(st) { const swap = new Map();
+  st.root.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; let n = swap.get(g);
+    if (n === undefined) { n = null; const k = rfMorphN(g);
+      if (k > (g.userData.rfMorphMax || 0)) { n = new THREE.BufferGeometry(); n.name = g.name; n.index = g.index; n.attributes = g.attributes; n.morphAttributes = g.morphAttributes;
+        n.morphTargetsRelative = g.morphTargetsRelative; n.groups = g.groups; n.drawRange = g.drawRange; n.boundingBox = g.boundingBox; n.boundingSphere = g.boundingSphere;
+        n.userData = g.userData; g.userData.rfMorphMax = k; }
+      swap.set(g, n); }
+    if (n) o.geometry = n; });
+  (st.flesh || []).forEach(fl => fl.meshes.forEach(e => { const n = swap.get(e.g); if (n) e.g = n; })); }
 /* the weapons in the hands as capsules (each mesh's box in the Weapon_ bone's frame: its long axis, as thick as its
    second side), read again every 30 steps (weapons change) */
 function rfJigWeapons(st) { if (st.wn-- > 0) return; st.wn = 30; const T = RF_JC;
