@@ -466,9 +466,16 @@ longer has a stored shape and no tet cage: `rfFleshBuild` hands a base-set mesh 
   triangle under each point, skinned each frame: `fl.wl` / `fl.wd`). The skirt's weights now blend the host triangle
   under each point, not one host point. Tried and backed out: drawing each point through its own blended bone matrix
   (the held rim then moved with the arm and the skin tore).
-- **Where it still does not match**: leaning 90 the bulb is round but has no narrow neck (the rim holds the full
-  footprint width); a faint arc remains across the top standing; in catwalk a thin line shows at the skirt's outer
-  edge, and on a jump landing a thin light sliver between the breasts.
+- **Pass 3 (2026-12-24): the neck and the join.** The neck is a matter of size, looseness and weight, not a missing
+  force. Cross-sections at lean 90 only narrow behind a wider bulb once the sack holds about a litre on its 14 x 13 cm
+  footprint with loose skin. A firm 0.7 l sack hangs as a round bulb with no neck, which matches Daniel's own rule
+  (more sag and weight = more teardrop). An area-keeping skin (Poisson .5) was tried and gave no neck plus torn slits,
+  so it was dropped. The defaults are now the heavy teardrop (proj 10, skin .3, weight 1.2, bending .2: smooth skin, no
+  streaks). The join: the thin dark lines were the base mesh's BACK faces showing through hairline cracks (now front
+  faces only). The fold inside the rim came from the sack's points being drawn mostly by the body's bones (share .15 at
+  the rim) while the sim carries them with the chest. Now every sack point is on the joint and only the skirt blends
+  out to the body's own weights over its 5 cm.
+- **Left**: a faint soft arc across the top standing, and a small wrinkle on the upper slope in idle / sprint.
 
 ## Sources
 
