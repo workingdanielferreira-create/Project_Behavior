@@ -429,6 +429,33 @@ every slider names a real structure, so "wrong at this angle" points to which on
 - The painted body in Weight Studio never carries the base set (its points and its joint are made at load; painting
   them would save weights onto a bone the .glb does not have).
 
+### 10.5 The base set as a filled skin sack (2026-12-24, replaces the drawn dome and its tet cage)
+
+Daniel rejected the drawn dome + gravity compensation of 10.3 (pointed cone, boxy leaning, hard rim). The base set no
+longer has a stored shape and no tet cage: `rfFleshBuild` hands a base-set mesh to `rfMemBuild` / `rfMemStep`
+(Lucia and every body's own skin keep the cage path, unchanged; checked identical on her rig at 0 / 90 / -90).
+- **Skin** = the base mesh's own points (even triangles: each ring has points in step with its radius, about 1700
+  per breast). Edges and a bending pair across each edge are laid 15 % short (`MEM_PRE`, the skin's own tension,
+  3.4), soft when slack down to `WRINKLE`, firm past `slack`. Stiffness per edge scales with its triangles' area / L^2
+  so it does not depend on the mesh.
+- **Fat** = an incompressible fluid: one volume for the whole sack (closed through the chest point), and its weight
+  pushes on the skin as hydrostatic pressure rho g h, so the fat collects at whatever faces the ground (Daniel).
+  Mass sits on the skin by area. No shape memory in the fat (it pulled toward the old cone).
+- **Join**: the rim is held softly by side (strong inner + fold, loose outer + top, 3.3); past it a 5 cm skirt lies
+  on the body and is skinned with the body's own weights (copied from the nearest body point), so it moves with the
+  arms and the sack's pull fades out over it.
+- **Chest wall** = the body's own front-skin depth map, so lying on her side or back it never sinks into the ribs.
+- **Standing shape**: settled under gravity in the bind pose at load (`rfMemSettle`, about 3.5 cm), then baked in.
+- **Clip snaps** (keyed clips reach 500 m/s^2 at a landing): long-range tethers to the fixed skirt (Kim 2012), a
+  floor on point mass and a cap on speed relative to the chest (`MEM_VREL`). Sprint / jump landing / catwalk peak
+  6-7 cm of travel, no blow-ups; idle 0.6 cm.
+- XPBD here keeps no lambda, so stiffness depends on iterations: `MEM_IT` 2 x 8 substeps is the tuned pair (1 x 6 went
+  NaN upside down). About 5 ms a breast a frame headless (unmeasured on Windows).
+- Weight Studio shows the sack's settings only (skin, slack, the four holds, damping, weight).
+- **Where it still does not match the references**: leaning 90 the side view tapers toward the nipple instead of a
+  narrow neck with a round bulb; lying back it flattens only moderately and peaks; with the torso pitched forward in
+  sprint it stretches into a long tube; dark shading patches where the skirt meets the body's skin in some clips.
+
 ## Sources
 
 - Rehnke et al. 2018, Anatomy of the Superficial Fascia System of the Breast: https://pmc.ncbi.nlm.nih.gov/articles/PMC6211786/
