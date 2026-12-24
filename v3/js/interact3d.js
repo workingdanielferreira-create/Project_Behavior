@@ -18,6 +18,9 @@
      parts let the other sink in, slow it down over a longer time and take most of the dent; hard ones stop it dead.
    - Balance: the extrapolated centre of mass (Hof 2005: position + speed / sqrt(g / height)) against the feet. Inside:
      sways back. Outside: catches itself with steps. Far outside: falls (a ragdoll with weak muscles), then stays or gets up.
+   - Anchors (Daniel 2026-12-24: "lock any anchor of a character to a space so even if they are bumped that part will stay
+     there, forcing the body to work around it"): opt.pins lock a joint to a point in the scene. The part then hangs on
+     that point (it can only turn about it, or not at all) and joints, muscles and steps carry the rest of the body.
    - Skin dents (IX.Dents) are drawn at playback from the solved poses: each skin gives way by its share of the softness,
      bulges round the contact and wobbles back.
    Plain script, global IX. Needs three.js, retarget.js, char3d.js. */
@@ -194,7 +197,8 @@ var IX = (function () {
 
   /* ================================================================== the simulation ============================== */
   /* actors: [{id, body, C (compose result), opt}]; opt = {weight kg, tone, balance, soft, softs {group: x}, hold (true = follows its clip whatever hits it),
-     fall 'auto' | 'never', after 'stay' | 'up', weapon 'solid' | 'cut', getup: composed getup motion | null}; W = {strength, friction, gravity}
+     fall 'auto' | 'never', after 'stay' | 'up', weapon 'solid' | 'cut', getup: composed getup motion | null,
+     pins [{part, p: [x, y, z] (world), q: world turn | null (null = it may turn about the spot), t0, t1 (s), ease (s)}]}; W = {strength, friction, gravity}
      A Sim runs frame by frame (step()) and keeps the poses: out[i] = {q: Float32Array(n x segs x 4), hip: Float32Array(n x 3), dev: Float32Array(n)} */
   function Sim(actors, W) { this.W = Object.assign({strength: 1, friction: .5, bounce: .25, on: true}, W || {}); this.f = 0; this.events = []; this.live = new Map(); this.n = Math.max(...actors.map(a => a.C.n));
     this.A = actors.map(a => prep(a, this.n)); this.cand = []; }
@@ -206,7 +210,31 @@ var IX = (function () {
       return {s, i, m, I: Math.max(I, .004 * ms), w: o.hold ? 0 : 1 / m, wi: o.hold ? 0 : 1 / Math.max(I, .004 * ms), c, k: s.k[2] * ms * tone * (wm ? 6 : 1), kc: s.k[3] / Math.pow(sf, 1.3), th: s.k[4] * Math.min(2.5, sf), sf, lim: wm ? .6 : s.k[5],   /* a held weapon: a firm grip, the stop runs up the arm */
        
         x: [0, 0, 0], q: [0, 0, 0, 1], T: [0, 0, 0], Tq: [0, 0, 0, 1], dx: [0, 0, 0], dq: [0, 0, 0, 1], v: [0, 0, 0], om: [0, 0, 0], vT: [0, 0, 0], wT: [0, 0, 0], relax: 0}; });
+    A.pins = (o.hold ? [] : o.pins || []).filter(P => b.by[P.part] !== undefined).map(P => { const S = A.S[b.by[P.part]], c = chainOf(A, S); return {S, p: P.p, q: P.q, t0: P.t0 || 0, t1: P.t1 === undefined ? 1e9 : P.t1, ease: P.ease === undefined ? .3 : P.ease, root: c.root, reach: c.reach, w: S.w, wi: S.wi, on: false}; });
     A.dead = true; return A; }
+
+  /* ------------------------------------------------ anchors: a joint locked to a spot */
+  const org = S => sub(S.x, rot(S.q, S.c)), LIMBS = /^(Left|Right)(ForeArm|Hand|Leg|Foot)$/;
+  /* what a locked joint hangs the body on: the shoulder / hip its limb starts at and how far that can be; for the trunk how far it may lean */
+  function chainOf(A, S) { let L = 0, i = S.i; const seg = A.b.segs; if (!LIMBS.test(S.s.n)) { const h = seg[A.b.by.Hips].p0; return {root: i, reach: .06 + .3 * Math.max(0, S.s.p0[1] - h[1])}; }
+    while (LIMBS.test(seg[i].n)) { L += len(sub(seg[i].p0, seg[seg[i].par].p0)); i = seg[i].par; } return {root: i, reach: L * .96, limb: true}; }
+  const limbOf = P => LIMBS.test(P.S.s.n);
+  /* every substep: which anchors hold now, and where (a late one glides there first) */
+  function pinStep(A, t) { let on = false; A.pins.forEach(P => { const S = P.S, now = t >= P.t0 - 1e-6 && t < P.t1; if (now) on = true;
+      if (now && !P.on) { P.on = true; P.from = org(S); P.fq = S.q.slice(); P.glide = Math.max(P.ease, len(sub(P.p, P.from)) / 2.5, 1e-3); S.w = 0; S.wi = P.q ? 0 : 1 / (S.I + S.m * dot(S.c, S.c)); A.dead = false; }
+      else if (!now && P.on) { P.on = false; S.w = P.w; S.wi = P.wi; S.pv = S.pq = null; A.S.forEach(X => { X.loose = 1; }); }
+      if (now) { const u = smooth(A.warm === undefined ? P.t0 <= 0 ? 1 : (t - P.t0) / P.glide : A.warm); S.pv = lerp3(P.from, P.p, u); S.pq = P.q ? nlerp(P.fq, P.q, u) : null; } });
+    /* the limb that is held goes along with the body instead of steering it */
+    if (on) { A.S.forEach(X => { X.loose = 1; }); A.pins.forEach(P => { if (P.on && limbOf(P)) for (let i = P.S.i; i !== P.root; i = A.S[i].s.par) A.S[i].loose = A.S[A.S[i].s.par].loose = .4; }); }
+    A.pinOn = on; }
+  const held = S => { if (S.pq) S.q = S.pq; S.x = add(S.pv, rot(S.q, S.c)); };
+  /* every frame: a clip that walks away from its anchor is held back by as much as it is past reach (the body stays in reach, the move plays on) */
+  function tether(A, most) { const e = [0, 0]; if (!A.frozen) for (let k = 0; k < 2; k++) A.pins.forEach(P => { if (!P.on) return; const r = A.X1[P.root].p, d = [P.S.pv[0] - r[0] - A.anc[0] - e[0], P.S.pv[1] - r[1], P.S.pv[2] - r[2] - A.anc[1] - e[1]], h = Math.hypot(d[0], d[2]), max = limbOf(P) ? Math.sqrt(Math.max(0, P.reach * P.reach - d[1] * d[1])) : P.reach; if (h > max) { const m = (h - max) / h; e[0] += d[0] * m; e[1] += d[2] * m; } });
+    const l = Math.hypot(e[0], e[1]), m = l > most ? most / l : 1; A.tAnc = [e[0] * m, e[1] * m]; }
+  /* anchors that hold from the start: the scene opens with the body already settled round them */
+  function warmUp(sim, A) { if (!A.pins.some(P => P.t0 <= 0 && P.t1 > 0)) return; A.X0 = A.X1; const all = sim.A; sim.A = [A];
+    for (let k = 0; k < 90; k++) { A.warm = Math.min(1, k / 45); pinStep(A, 0); tether(A, .03); A.C = com(A); A.give = 0; for (let s = 0; s < SUB; s++) sim.sub(0, false, 0); A.S.forEach(S => { S.v = mul(S.v, .8); S.om = mul(S.om, .8); }); }
+    A.S.forEach(S => { S.v = [0, 0, 0]; S.om = [0, 0, 0]; }); A.tAnc = [0, 0]; delete A.warm; sim.A = all; }
   /* target world transforms of every part at frame f (+ the skin points as posed: fingers, toes), relative to nothing else */
   function targets(A, f) { const a = A.a, ch = a.body.ch, src = A.play || a.C; let ff = A.play ? f - A.playF : f; poseTarget(ch, src, ff); const save = ch.root.matrix.clone(); ch.root.updateMatrixWorld(true);
     const X = A.S.map(S => { S.s.bone.matrixWorld.decompose(TV, TQ, TS); return {p: TV.toArray(), q: TQ.toArray()}; });
@@ -221,7 +249,7 @@ var IX = (function () {
         return {l: irot(bq, sub(r.toArray(), bp)), f: p.f}; });
       let c = [0, 0, 0]; s.live.forEach(p => { c = add(c, p.l); }); s.hc = mul(c, 1 / Math.max(1, s.live.length)); }); }
   function livePts(A) { liveBody(A.b); A.S.forEach(S => { S.pts = S.s.live; if (S.s.hc) S.hc = S.s.hc; }); }
-  Sim.prototype.begin = function () { this.A.forEach(A => { A.X1 = targets(A, 0); livePts(A); A.S.forEach((S, i) => { setT(S, A.X1[i].p, A.X1[i].q); S.x = S.T.slice(); S.q = S.Tq.slice(); }); A.dead = true; feetInit(A); this.keep(A, 0); }); this.f = 0; };
+  Sim.prototype.begin = function () { this.A.forEach(A => { A.X1 = targets(A, 0); livePts(A); A.S.forEach((S, i) => { setT(S, A.X1[i].p, A.X1[i].q); S.x = S.T.slice(); S.q = S.Tq.slice(); }); A.dead = true; feetInit(A); warmUp(this, A); this.keep(A, 0); }); this.f = 0; };
   const setT = (S, p, q) => { S.T = add(p, rot(q, S.c)); S.Tq = q; };
   function feetInit(A) { ['LeftFoot', 'RightFoot'].forEach(n => { const i = A.b.by[n]; if (i !== undefined) A.feet[n] = {i, a: [0, 0], from: [0, 0], to: [0, 0], t: 1, lift: 0}; }); A.floor = A.S.map(S => Math.min(...(S.pts.length ? S.pts : [{l: S.c}]).map(p => p.l ? 0 : 0), 0)); }
   /* store frame f: the clip's own numbers while nothing deviates */
@@ -229,7 +257,7 @@ var IX = (function () {
     A.S.forEach((S, i) => { o.q.set(S.q, (f * k + i) * 4); dev = Math.max(dev, len(S.dx), len(qlog(S.dq)) * .15); }); const h = A.S[A.b.by.Hips]; o.hip.set(sub(h.x, rot(h.q, h.c)), f * 3); o.dev[f] = A.moved || A.play || A.frozen ? Math.max(dev, 1e-6) : dev; o.st[f] = {up: 0, step: 1, fall: 2, down: 3, rise: 4}[A.st]; };
   /* one frame */
   Sim.prototype.step = function () { if (this.f >= this.n - 1) return false; const f0 = this.f, f1 = f0 + 1, me = this;
-    this.A.forEach(A => { A.X0 = A.X1; if (!A.frozen) { A.X1 = targets(A, f1); livePts(A); } balance(A, f0, me); });
+    this.A.forEach(A => { A.X0 = A.X1; if (!A.frozen) { A.X1 = targets(A, f1); livePts(A); } balance(A, f0, me); if (A.pinOn) { const a = A.X0[A.b.by.Hips].p, b = A.X1[A.b.by.Hips].p; tether(A, Math.hypot(b[0] - a[0], b[2] - a[2]) * 1.2 + .002); } });
     this.broad();
     const on = this.W.on; for (let s = 1; s <= SUB; s++) this.sub(s / SUB, on, f0);
     this.A.forEach(A => { settle(A); this.keep(A, f1); }); this.f = f1; this.closeEvents(f1); return true; };
@@ -245,7 +273,8 @@ var IX = (function () {
       const L = A.feet.LeftFoot, R = A.feet.RightFoot; let sup = .1; if (L && R && r > 1e-6) { const u = [xi[0] / r, xi[1] / r], a = A.S[L.i].T, b = A.S[R.i].T; sup = .07 + .5 * Math.abs((a[0] - b[0]) * u[0] + (a[2] - b[2]) * u[1]); }
       sup *= .6 + .4 * bal; const tilt = 2 * Math.acos(clamp(Math.abs(hips.dq[3]), 0, 1)), chest = A.S[A.b.by.Spine2 !== undefined ? A.b.by.Spine2 : A.b.by.Hips], ct = 2 * Math.acos(clamp(Math.abs(chest.dq[3]), 0, 1));
       const go1 = A.a.C.busy && A.a.C.busy[Math.min(f, A.n - 1)] ? 1.6 : 1, lim = (.57 * bal + .05) * (h / .95) * go1;   // mid-move = braced: harder to knock over
-      if (A.o.fall !== 'never' && (r > lim || tilt > .95 * (.5 + .5 * bal) * go1 || ct > 1.35 * go1)) { fall(A, f, sim); return; }
+      const kept = A.pinOn && A.pins.some(P => P.on && !limbOf(P)), lim2 = lim * (A.pinOn ? 1.5 : 1);   // held by the trunk: it cannot go down
+      if (A.o.fall !== 'never' && !kept && (r > lim2 || tilt > .95 * (.5 + .5 * bal) * go1 || ct > 1.35 * go1)) { fall(A, f, sim); return; }
       if (r > sup && A.stepT <= t + 1e-6 || r > sup && A.stepT === undefined) {   // catch the body: both feet to under where it is going, the one on that side first
         const go = clamp(r, .12, .5) / r, d = [xi[0] * go, xi[1] * go], to = [A.ancT[0] + d[0], A.ancT[1] + d[1]]; A.ancT = to; const fs = [L, R].filter(Boolean);
         fs.sort((p, q) => { const a = A.S[p.i].T, b = A.S[q.i].T; return (b[0] - a[0]) * d[0] + (b[2] - a[2]) * d[1]; }); if (Math.abs((A.S[fs[0].i].T[0] - (fs[1] ? A.S[fs[1].i].T[0] : 0)) * d[0]) < .02 && A.lastFoot === fs[0]) fs.reverse(); A.lastFoot = fs[0];
@@ -270,7 +299,7 @@ var IX = (function () {
   /* the target changed under the body: the deviation is what is left between them */
   function retake(A) { A.S.forEach((S, i) => { const X = A.X1[i]; setT(S, add(X.p, [A.anc[0], 0, A.anc[1]]), X.q); S.dx = sub(S.x, S.T); S.dq = qn(qmul(S.q, conj(S.Tq))); if (S.dq[3] < 0) S.dq = S.dq.map(v => -v); S.v = [0, 0, 0]; S.om = [0, 0, 0]; }); A.dead = false; }
   /* the last trace of a push -> exactly the clip again */
-  function settle(A) { if (A.dead || A.frozen) return; let m = 0; A.S.forEach(S => { m = Math.max(m, len(S.dx) * 4, len(S.v), len(qlog(S.dq)), len(S.om) * .3); }); const still = Math.hypot(A.ancT[0] - A.anc[0], A.ancT[1] - A.anc[1]) < .002;
+  function settle(A) { if (A.pinOn) return; if (A.dead || A.frozen) return; let m = 0; A.S.forEach(S => { m = Math.max(m, len(S.dx) * 4, len(S.v), len(qlog(S.dq)), len(S.om) * .3); }); const still = Math.hypot(A.ancT[0] - A.anc[0], A.ancT[1] - A.anc[1]) < .002;
     if (m < .012 && still && !A.touch) { A.dead = true; A.S.forEach(S => { S.dx = [0, 0, 0]; S.dq = [0, 0, 0, 1]; S.v = [0, 0, 0]; S.om = [0, 0, 0]; S.x = S.T.slice(); S.q = S.Tq.slice(); }); } A.touch = false; }
 
   /* ------------------------------------------------ contacts */
@@ -284,7 +313,7 @@ var IX = (function () {
   const KW = 160000, D1 = {d: 0, n: null, f: 0};
   function softOf(S, f, sf) { const soft = clamp(f, 0, 1); return {k: 1 / ((1 - soft) / S.kc + soft * Math.pow(sf, 1.3) / 2300), t: S.th * (1 - soft) + soft * .065 * Math.min(2, sf)}; }
   /* the contacts of one substep: one per pair (the depth-weighted middle of the skin points inside the other) */
-  Sim.prototype.contacts = function () { const out = []; this.cand.forEach(c => { const a = c.Sa, b = c.Sb; if (!a.w && !b.w) return; let ct = null;
+  Sim.prototype.contacts = function () { const out = []; this.cand.forEach(c => { const a = c.Sa, b = c.Sb; if (!a.w && !a.wi && !b.w && !b.wi) return; let ct = null;
       if (c.wq) ct = wpwp(c); else { const pa = sub(a.x, rot(a.q, a.c)), pb = sub(b.x, rot(b.q, b.c)), P2 = c.wp ? c.wp.pts : a.pts || a.s.pts; let W = 0, r = [0, 0, 0], n = [0, 0, 0], D = 0, fa = 0, fb = 0, cnt = 0;
         const q = qmul(conj(b.q), a.q), o = irot(b.q, sub(pa, pb)), hand = bare(b.s.n) === 'Hand' && b.hc;
         const e = q2m(q), bs = b.s, ax = bs.ax, lo = bs.h0, hi = bs.h1, R2 = bs.rmax * bs.rmax, l = [0, 0, 0];
@@ -306,11 +335,13 @@ var IX = (function () {
   const velAt = (S, r) => add(add(S.v, S.vT), cross(add(S.om, S.wT), r));
 
   /* ------------------------------------------------ one substep */
-  function pushP(S, r, p) { if (!S.w) return; S.x = add(S.x, mul(p, S.w)); turn(S, mul(cross(r, p), S.wi)); }
-  function turn(S, w) { const q = S.q; S.q = qn([q[0] + .5 * (w[0] * q[3] + w[1] * q[2] - w[2] * q[1]), q[1] + .5 * (w[1] * q[3] + w[2] * q[0] - w[0] * q[2]), q[2] + .5 * (w[2] * q[3] + w[0] * q[1] - w[1] * q[0]), q[3] - .5 * (w[0] * q[0] + w[1] * q[1] + w[2] * q[2])]); }
-  const winv = (S, r, n) => { const c = cross(r, n); return S.w + S.wi * dot(c, c); };
+  /* a part on an anchor (S.pv) has no way to move but turning about that spot: pushes work on it as a lever from there */
+  function pushP(S, r, p) { if (S.pv) { if (S.wi) turn(S, mul(cross(add(r, rot(S.q, S.c)), p), S.wi)); return; } if (!S.w) return; S.x = add(S.x, mul(p, S.w)); turn(S, mul(cross(r, p), S.wi)); }
+  function turn(S, w) { const q = S.q; S.q = qn([q[0] + .5 * (w[0] * q[3] + w[1] * q[2] - w[2] * q[1]), q[1] + .5 * (w[1] * q[3] + w[2] * q[0] - w[0] * q[2]), q[2] + .5 * (w[2] * q[3] + w[0] * q[1] - w[1] * q[0]), q[3] - .5 * (w[0] * q[0] + w[1] * q[1] + w[2] * q[2])]); if (S.pv) held(S); }
+  const winv = (S, r, n) => { if (S.pv) { const c = cross(add(r, rot(S.q, S.c)), n); return S.wi * dot(c, c); } const c = cross(r, n); return S.w + S.wi * dot(c, c); };
   Sim.prototype.sub = function (u, on, f0) { const h = H, W = this.W, t = (f0 + u) * DT;
-    this.A.forEach(A => { const d = A.dAnc || [0, 0]; if (d[0] || d[1]) { A.anc[0] += d[0] / SUB; A.anc[1] += d[1] / SUB; }
+    this.A.forEach(A => { if (A.pins.length) pinStep(A, t); const e = A.tAnc; if (A.pinOn && e && (e[0] || e[1])) { A.anc[0] += e[0] / SUB; A.anc[1] += e[1] / SUB; A.ancT = [A.ancT[0] + e[0] / SUB, A.ancT[1] + e[1] / SUB]; for (const n in A.feet) ['a', 'from', 'to'].forEach(k => { const v = A.feet[n][k]; A.feet[n][k] = [v[0] + e[0] / SUB, v[1] + e[1] / SUB]; }); }
+      const d = A.dAnc || [0, 0]; if (d[0] || d[1]) { A.anc[0] += d[0] / SUB; A.anc[1] += d[1] / SUB; }
       const up = A.st === 'up' || A.st === 'step', soft = A.st === 'fall' || A.st === 'down', bal = A.o.balance === undefined ? 1 : A.o.balance, C = A.C;
       A.S.forEach((S, i) => { const T0 = S.T, Q0 = S.Tq; if (!A.frozen) { const p = lerp3(A.X0[i].p, A.X1[i].p, u), q = nlerp(A.X0[i].q, A.X1[i].q, u); setT(S, [p[0] + A.anc[0], p[1], p[2] + A.anc[1]], q); const dA = [d[0] / SUB, 0, d[1] / SUB];
             S.vT = mul(sub(sub(S.T, T0), dA), 1 / h); S.wT = mul(qlog(qmul(S.Tq, conj(Q0))), 1 / h); if (d[0] || d[1]) S.dx = sub(S.dx, dA); }
@@ -318,12 +349,12 @@ var IX = (function () {
         let a = [0, 0, 0]; if (up && S.w) { const w = 4.8 * (.55 + .45 * bal), z = A.st === 'step' ? 2.4 : 1.3; a = [-w * w * C.D[0] - z * w * C.V[0], -260 * C.D[1] - 26 * C.V[1], -w * w * C.D[2] - z * w * C.V[2]]; /* feet on the ground can only brake so hard: a little standing, more once a step catches it */ const most = (A.st === 'step' ? 4.5 : 3) * (.4 + .6 * bal), l = Math.hypot(a[0], a[2]); if (l > most) { a[0] *= most / l; a[2] *= most / l; } }
         else if (soft && S.w) a = [0, -W.gravity || -G, 0]; else if (A.st === 'rise' && S.w) { const k = 90 * A.tone; a = add(mul(S.dx, -k), mul(S.v, -2 * Math.sqrt(k + 4))); }
         S.v = add(S.v, mul(a, h)); const cl = Math.exp(-h * (soft ? .4 : 1.6)), /* thrown freely, brought back slowly */ ca = Math.exp(-h * (soft ? 2.5 : 7 + (S.hurt && dot(S.dq, S.om) < 0 ? 60 * S.hurt : 0))); S.v = mul(S.v, cl); S.om = mul(S.om, ca);
-        S.dx = add(S.dx, mul(S.v, h)); S.dq = qn(qmul(qexp(mul(S.om, h)), S.dq)); S.x = add(S.T, S.dx); S.q = qn(qmul(S.dq, S.Tq)); }); });
+        S.dx = add(S.dx, mul(S.v, h)); S.dq = qn(qmul(qexp(mul(S.om, h)), S.dq)); S.x = add(S.T, S.dx); S.q = qn(qmul(S.dq, S.Tq)); if (S.pv) held(S); }); });
     const CT = on ? this.contacts() : [];
-    for (let it = 0; it < 3; it++) { this.A.forEach(A => { if (!A.dead) this.joints(A, it, t); });
+    for (let it = 0; it < 3; it++) { this.A.forEach(A => { if (A.dead) return; this.joints(A, it, t); if (A.pinOn) for (let k = 0; k < 3; k++) this.joints(A, 1, t, k !== 1); });
       CT.forEach(c => { const a = c.c.Sa, b = c.c.Sb; if (it) { const p = add(a.x, add([0, 0, 0], c.ra)); c.dNow = c.d - dot(sub(sub(a.x, c.ax0), sub(b.x, c.bx0)), c.n); } else { c.ax0 = a.x.slice(); c.bx0 = b.x.slice(); c.dNow = c.d; }
         const w = winv(a, c.ra, c.n) + winv(b, c.rb, c.n), al = 1 / (c.k * h * h); const most = c.born < 2 && c.in < 1.5 ? .0016 : (c.in + 1) * h + al * c.L; if (c.dNow > most) c.dNow = most; let dl = (c.dNow - al * c.L) / (w + al); /* bodies placed inside each other part gently; a hit never gives back more speed than it brought */ if (c.L + dl < 0) dl = -c.L; c.L += dl; const p = mul(c.n, dl); pushP(a, c.ra, p); pushP(b, c.rb, mul(p, -1)); }); }
-    this.A.forEach(A => { if (!A.dead) neckStop(A); });
+    this.A.forEach(A => { if (!A.dead && !(A.pinOn && A.pins.some(P => P.on && /Head|Neck/.test(P.S.s.n)))) neckStop(A); });
     this.A.forEach(A => { if (A.dead) return; A.S.forEach(S => { S.dx = sub(S.x, S.T); S.v = mul(sub(S.dx, S.dx0), 1 / h); S.dq = qn(qmul(S.q, conj(S.Tq))); if (S.dq[3] < 0) S.dq = S.dq.map(v => -v); S.om = mul(qlog(qmul(S.dq, conj(S.dq0))), 1 / h);
         const s = len(S.v), o = len(S.om); if (s > 30) S.v = mul(S.v, 30 / s); if (o > 45) S.om = mul(S.om, 45 / o); }); });
     CT.forEach(c => { if (c.L <= 0) return; const a = c.c.Sa, b = c.c.Sb, v = sub(velAt(a, c.ra), velAt(b, c.rb)), vn = dot(v, c.n), vt = sub(v, mul(c.n, vn)), s = len(vt), J = c.L / h; let imp = [0, 0, 0];
@@ -335,20 +366,20 @@ var IX = (function () {
       if (W.strength !== 1 && c.hit) { const ex = (W.strength - 1) * J, bIsHit = c.hit.b === c.c.b.a.id; if (bIsHit) kick(b, c.rb, mul(c.n, -ex)); else kick(a, c.ra, mul(c.n, ex)); } }); };
   /* a fallen body slides off whoever is still standing instead of hanging on them */
   const down = A => A.st === 'fall' || A.st === 'down', slide = c => down(c.c.a) !== down(c.c.b);
-  const kick = (S, r, p) => { if (!S.w) return; S.v = add(S.v, mul(p, S.w)); S.om = add(S.om, mul(cross(r, p), S.wi)); };
+  const kick = (S, r, p) => { if (S.pv) { if (S.wi) { const l = rot(S.q, S.c), o = mul(cross(add(r, l), p), S.wi); S.om = add(S.om, o); S.v = add(S.v, cross(o, l)); } return; } if (!S.w) return; S.v = add(S.v, mul(p, S.w)); S.om = add(S.om, mul(cross(r, p), S.wi)); };
 
-  Sim.prototype.joints = function (A, it, t) { const h2 = H * H, up = A.st === 'up' || A.st === 'step', soft = A.st === 'fall' || A.st === 'down', rise = A.st === 'rise', S = A.S;
-    for (let i = 0; i < S.length; i++) { const c = S[i], pi = c.s.par; if (pi < 0) { if (up || rise) { const e = qlog(c.dq = qn(qmul(c.q, conj(c.Tq)))), l = len(e); if (l > 1e-7 && c.wi) { const k = (rise ? 500 * A.tone + 5 : 900 * (1 - .6 * c.relax)) * A.M / 70, al = 1 / (k * h2); turn(c, mul(e, -c.wi / (c.wi + al))); } } continue; }
+  Sim.prototype.joints = function (A, it, t, back) { const h2 = H * H, up = A.st === 'up' || A.st === 'step', soft = A.st === 'fall' || A.st === 'down', rise = A.st === 'rise', S = A.S;
+    for (let j = 0; j < S.length; j++) { const c = S[back ? S.length - 1 - j : j], pi = c.s.par; if (pi < 0) { if (up || rise) { const e = qlog(c.dq = qn(qmul(c.q, conj(c.Tq)))), l = len(e); if (l > 1e-7 && c.wi) { const k = (rise ? 500 * A.tone + 5 : 900 * (1 - .6 * c.relax)) * A.M / 70, al = 1 / (k * h2); turn(c, mul(e, -c.wi / (c.wi + al))); } } continue; }
       const p = S[pi];
       /* muscle: turn toward the clip's own bend; a slack one (just hit, fallen) gives */
       const want = qmul(p.q, qmul(conj(p.Tq), c.Tq)), e = qlog(qmul(c.q, conj(want))), l = len(e);
-      if (l > 1e-7) { const k = c.k * (up && A.give && /Leg$|Foot$/.test(c.s.n) ? 1 - .94 * A.give : 1) * (soft ? .035 : rise ? .05 + .95 * A.tone : .12 + .88 * (1 - c.relax) * (1 - (c.hurt || 0) * c.relax)), al = 1 / (Math.max(k, .5) * h2), w = c.wi + p.wi; if (w > 0) { let g = 1 / (w + al); if (l > c.lim) { /* at the end of its bend a joint stops, it does not spring back */ const stop = soft || !c.hurt ? .5 * (l - c.lim) : Math.min(l - c.lim, Math.max(0, l - (c.lp || 0)) + .004); g = Math.max(g, stop / l / w); } turn(c, mul(e, -c.wi * g)); turn(p, mul(e, p.wi * g)); if (it === 2) c.lp = l; } }
-      if ((soft || up && A.give > .1 && /Leg$/.test(c.s.n)) && /(Leg|ForeArm)$/.test(c.s.n) && !/UpLeg/.test(c.s.n)) hinge(A, p, c);
+      if (l > 1e-7) { const k = c.k * (A.pinOn ? c.loose : 1) * (up && A.give && /Leg$|Foot$/.test(c.s.n) ? 1 - .94 * A.give : 1) * (soft ? .035 : rise ? .05 + .95 * A.tone : .12 + .88 * (1 - c.relax) * (1 - (c.hurt || 0) * c.relax)), al = 1 / (Math.max(k, .5) * h2), w = c.wi + p.wi; if (w > 0) { let g = 1 / (w + al); const lim = A.pinOn && c.loose < 1 ? c.lim * 1.7 : c.lim; if (l > lim) { /* at the end of its bend a joint stops, it does not spring back */ const stop = soft || !c.hurt ? .5 * (l - lim) : Math.min(l - lim, Math.max(0, l - (c.lp || 0)) + .004); g = Math.max(g, stop / l / w); } turn(c, mul(e, -c.wi * g)); turn(p, mul(e, p.wi * g)); if (it === 2) c.lp = l; } }
+      if ((soft || A.pinOn && c.loose < 1 || up && A.give > .1 && /Leg$/.test(c.s.n)) && /(Leg|ForeArm)$/.test(c.s.n) && !/UpLeg/.test(c.s.n)) hinge(A, p, c);
       /* joint: the child's own root stays where the clip has it on the parent */
       const jT = sub(c.T, rot(c.Tq, c.c)), rp = rot(p.q, irot(p.Tq, sub(jT, p.T))), rc = rot(c.q, mul(c.c, -1)), d = sub(add(c.x, rc), add(p.x, rp)), dl = len(d); if (dl > 1e-9) { const n = mul(d, 1 / dl), w = winv(c, rc, n) + winv(p, rp, n); if (w > 0) { const q = mul(n, dl / w); pushP(c, rc, mul(q, -1)); pushP(p, rp, q); } } }
     if (up) for (const n in A.feet) { const F = A.feet[n], f = S[F.i]; if (F.t0 !== undefined && F.t0 >= 0) { const v = clamp((t - F.t0) / F.d, 0, 1), s = smooth(v); F.a = [F.from[0] + (F.to[0] - F.from[0]) * s, F.from[1] + (F.to[1] - F.from[1]) * s]; F.lift = Math.sin(v * Math.PI) * Math.min(.13, .05 + .2 * Math.hypot(F.to[0] - F.from[0], F.to[1] - F.from[1])); if (v >= 1) F.t0 = -1; }
         /* a planted foot stays where it stands; in the air it is only led */
-        const tx = [f.T[0] - A.anc[0] + F.a[0], f.T[1] + F.lift, f.T[2] - A.anc[1] + F.a[1]], d = sub(f.x, tx), l = len(d); if (l > 1e-8 && f.w) { const al = 1 / (40000 * A.M / 70 * h2), w = f.w; pushP(f, [0, 0, 0], mul(d, -1 / (w + al))); }
+        const tx = [f.T[0] - A.anc[0] + F.a[0], f.T[1] + F.lift, f.T[2] - A.anc[1] + F.a[1]], d = sub(f.x, tx), l = len(d); if (l > 1e-8 && f.w) { const al = 1 / (40000 * A.M / 70 * h2), w = f.w; /* an anchor out of the legs' reach lifts the feet instead of stretching the legs */ let g = 1 / (w + al); if (A.pinOn) g = Math.min(g, 25 * A.M * h2 / l); pushP(f, [0, 0, 0], mul(d, -g)); }
         const e = qlog(qmul(f.q, conj(f.Tq))); if (len(e) > 1e-7 && f.wi) turn(f, mul(e, -f.wi / (f.wi + 1 / (500 * A.M / 70 * h2)))); }
     /* the floor: no part below it (or below where the clip itself has it) */
     if (it === 0) for (let i = 0; i < S.length; i++) { const c = S[i], pts = [[c.s.h0, 1], [c.s.h1, 1]]; if (!c.w || c.x[1] > c.s.rad + .1) continue; const o = sub(c.x, rot(c.q, c.c)), oT = sub(c.T, rot(c.Tq, c.c)), P2 = c.pts || c.s.pts; let low = 0, lp = null, sum = 0, m = [0, 0, 0];
