@@ -56,7 +56,7 @@ const F3_RIGS = {
       cheekLower$: {c: {corner: .5, jowl: 1, cheek: .2}, j: .6}, jawClench$: {c: {jowl: .8, corner: .12}, j: .7}},
     mid: {Jaw: {j: 1}, centerBrow: {c: {browC: 1}, mean: {browI: .45}}, midNoseBridge: {c: {bridge: 1}, mean: {noseS: .3}}, nose: {mean: {nostril: .3, noseS: .1}},
       lipUpperMiddle: {c: {lipUM: 1}, j: .02}, lipLowerMiddle: {c: {lipLM: 1}, j: 1, turn: .45}, lipBelow: {c: {lipLM: .5, chin: .5}, j: 1}, chin: {c: {chin: 1}, j: 1}, belowJaw: {c: {chin: .3}, j: 1},
-      upperTeeth: {drop: 1}, lowerTeeth: {j: 1, sink: .75}, tongue01: {j: 1, tongue: .15}, tongue02: {j: 1, tongue: .5}, tongue03: {j: 1, tongue: .85}, tongue04: {j: 1, tongue: 1}}},
+      upperTeeth: {drop: 1}, lowerTeeth: {j: 1, sink: .95}, tongue01: {j: 1, tongue: .15}, tongue02: {j: 1, tongue: .5}, tongue03: {j: 1, tongue: .85}, tongue04: {j: 1, tongue: 1}}},
   rigify: {
     test: b => b['DEF-jaw_master'] && b['DEF-lidTL'], eyes: ['DEF-eyeL', 'DEF-eyeR'], jaw: 'DEF-jaw_master', lidDeg: [16, 15],
     pair: {
@@ -102,7 +102,7 @@ function f3Setup(root) {
   // parents before children: a child's local transform needs its parent's new place
   const depth = b => { let d = 0; for (let p = b.parent; p; p = p.parent) d++; return d; }; F.spots.sort((a, b) => depth(a.b) - depth(b.b));
   F.spots.forEach(s => { s.par = by[s.b.parent.name] || null; s.parInv = s.par ? null : A(s.b.parent).invert(); });
-  F.by = by; f3CleanSkin(F); f3Fangs(F, A); f3Irises(F, A); f3MouthInk(F); f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
+  F.by = by; f3CleanSkin(F); f3UpperLip(F); f3Fangs(F, A); f3Irises(F, A); f3MouthInk(F); f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
 
 /* one spot's place for this frame -> s.q (point) and s.jq (its share of the jaw's turn) */
 function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p.x >= F.cx ? 1 : -1, q = s.q.copy(s.p); s.jq.identity();
@@ -111,7 +111,7 @@ function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p
   if (c.mean) for (const k in c.mean) { const [a, b] = F3_IDX[k], w = c.mean[k] * u / 2; q.x += (x[a] - x[b]) * w; q.y += (x[a + 1] + x[b + 1]) * w; q.z += (x[a + 2] + x[b + 2]) * w; }
   if (c.bulge) { const o = F3_IDX.corner[s.side], d = Math.max(0, x[o]) * c.bulge * u; q.x += sg * d * .45; q.z += d; }   // skin a stretched corner pushes together piles up in front of it: that is the fold, and the cheek
   if (c.mid) { const o = F3_IDX[c.mid][0]; q.x += x[o] * u; q.y += x[o + 1] * u; q.z += x[o + 2] * u; }
-  if (c.sink) q.y -= c.sink * u * Math.max(0, x[F3_IDX.lipLM[0] + 1]);   // a raised lower lip covers the lower teeth: hers are modelled so high that they also have to give way
+  if (c.sink) q.y -= c.sink * u * Math.min(.14, Math.max(0, x[F3_IDX.lipLM[0] + 1]));   // a raised lower lip covers the lower teeth: hers are modelled so high that they also have to give way
   if (c.drop) { const t = Math.max(x[F3_IDX.jaw[0]] / 7, x[F3_IDX.lipUM[0] + 1] / .1), k = Math.max(0, Math.min(1, t)); q.y -= (F.R.drop || 0) * u * k * k * (3 - 2 * k); }
   if (c.tongue) { const o = F3_IDX.tongue[0], w = c.tongue * u; q.x += x[o] * w; q.y += x[o + 1] * w; q.z += x[o + 2] * w; }
   return s; }
@@ -184,7 +184,7 @@ const F3_FOLD = {dark: .7, max: .3, tint: [.84, 1, 1],
      stays a straight line whatever the skin under it does. from / to: spot + [out, up] in u; bow = how far its middle leaves
      the straight line; how: control vector, side -> 0..1 */
   line: {from: ['nasolabialUpper$', -.01, -.17], to: ['nasolabialLower$', 0, .05], bow: .02, deep: .46,
-    how: (x, s) => 2.6 * Math.max(0, x[F3_IDX.corner[s]]) + 2 * x[F3_IDX.noseS[s] + 1] + 1.2 * x[F3_IDX.cheek[s] + 1] + x[F3_IDX.jaw[0]] * .008 - 3.5 * Math.max(0, x[F3_IDX.corner[s] + 1] - .1) - .14}};
+    how: (x, s) => 2.6 * Math.max(0, x[F3_IDX.corner[s]]) + 2 * x[F3_IDX.noseS[s] + 1] + 1.2 * x[F3_IDX.cheek[s] + 1] + x[F3_IDX.jaw[0]] * .008 - 7 * Math.max(0, x[F3_IDX.corner[s] + 1] - .1) * (1 - .8 * f3Clamp((x[F3_IDX.jaw[0]] - 20) / 4)) - .14}};
 /* Creases round the eyes, drawn the same way. at = points [spot, out, up, how wide, how much it follows the spot (1)] in u;
    'eye' = the eyeball's middle (stays). how = what makes the crease */
 const F3_EYE_LINES = [
@@ -198,21 +198,28 @@ const F3_EYE_LINES = [
   {id: 'crow1', at: [['eye', .4, .03, .5], ['eye', .53, .1, .05]], deep: .36, lift: .3, how: (x, s) => 5 * x[F3_IDX.cheek[s] + 1] + 1.3 * x[F3_IDX.lidL[s]] - .75},
   {id: 'crow2', at: [['eye', .41, -.03, .6], ['eye', .56, -.04, .05]], deep: .4, lift: .3, how: (x, s) => 5 * x[F3_IDX.cheek[s] + 1] + 1.3 * x[F3_IDX.lidL[s]] - .7},
   {id: 'crow3', at: [['eye', .39, -.1, .5], ['eye', .52, -.17, .05]], deep: .34, lift: .3, how: (x, s) => 5 * x[F3_IDX.cheek[s] + 1] + 1.3 * x[F3_IDX.lidL[s]] - .75}];
-const F3_EYE_CUT = l => l.at.length > 2 ? 2 : 1;   // pieces between two points
-const F3_EYE_SEG = F3_EYE_LINES.reduce((n, l) => n + (l.at.length - 1) * F3_EYE_CUT(l), 0);   // straight pieces, one side
-function f3EyeLines(F, x) { const f = F.fold, U = f.lineU, G = U.f3Eg.value, K = U.f3Ew.value; let any = 0;
-  [0, 1].forEach(sd => { const right = sd === f.right, sg = right ? 1 : -1; let q = right ? F3_EYE_SEG : 0;
+/* Creases round the mouth, drawn the same way (the straight nose-to-jaw fold of a shout is F3_FOLD.line) */
+const F3_MOUTH_LINES = [
+  {id: 'smile', at: [['nostril$', .03, 0, .3], ['lipCorner$', -.12, .055, 1], ['lipCorner$', -.045, -.045, 1.4], ['lipCorner$', -.035, -.19, .05]], cut: 3, deep: .23, how: (x, s) => 6 * Math.min(.22, x[F3_IDX.corner[s] + 1]) - 6 * Math.max(0, x[F3_IDX.corner[s] + 1] - .38) + 1.5 * x[F3_IDX.corner[s]] - .55 - Math.max(0, x[F3_IDX.jaw[0]] - 20) * .4},
+  {id: 'sneer', at: [['nostril$', .03, .1, .1], ['nostril$', .085, .02, 1], ['nostril$', .15, -.12, .05]], deep: .36, how: (x, s) => 11 * x[F3_IDX.noseS[s] + 1] - 4 * f3TautK(x, s) - 4 * Math.max(0, x[F3_IDX.corner[s] + 1]) - .6},
+  {id: 'dimple', at: [['lipCorner$', .01, .03, .3], ['lipCorner$', .03, 0, .7], ['lipCorner$', .02, -.05, .05]], deep: .4, how: (x, s) => 7 * Math.max(0, x[F3_IDX.corner[s] + 1]) + 3 * x[F3_IDX.corner[s]] - 4 * f3TautK(x, s) - .5},
+  {id: 'frown', at: [['lipCorner$', .02, -.02, .7], ['lipCorner$', .07, -.12, .9], ['lipCorner$', .08, -.26, .05]], deep: .42, how: (x, s) => -9 * x[F3_IDX.corner[s] + 1] - 4 * f3TautK(x, s) - .25},
+  {id: 'chin', mid: 1, at: [['lipBelow', 0, -.02, .9], ['lipBelow', .13, -.035, .7], ['lipBelow', .25, -.1, .05]], deep: .34, how: x => 9 * x[F3_IDX.chin[0] + 1] + 2 * x[F3_IDX.lipLM[0] + 1] - .06 * x[F3_IDX.jaw[0]] - .3}];
+const F3_EYE_CUT = l => l.cut ? l.cut : l.at.length > 2 ? 2 : 1;   // pieces between two points
+const [F3_EYE_SEG, F3_MOUTH_SEG] = [F3_EYE_LINES, F3_MOUTH_LINES].map(L => L.reduce((n, l) => n + (l.at.length - 1) * F3_EYE_CUT(l), 0));   // straight pieces, one side
+function f3Creases(F, x, L, seg, g, w, on) { const f = F.fold, U = f.lineU, G = U[g].value, K = U[w].value; let any = 0;
+  [0, 1].forEach(sd => { const right = sd === f.right, sg = right ? 1 : -1; let q = right ? seg : 0;
     const pt = (a, lift) => { if (a[0] === 'eye') return [sg * (.5 + a[1]), a[2] + lift * x[F3_IDX.cheek[sd] + 1]]; const b = F.by[a[0].replace('$', 'LR'[sd])]; if (!b) return null; const k = a[4] == null ? 1 : a[4]; return [(b.p.x + (b.q.x - b.p.x) * k - F.cx) / F.u + sg * a[1], (b.p.y + (b.q.y - b.p.y) * k - f.ey) / F.u + a[2]]; };
-    F3_EYE_LINES.forEach(l => { const own = f3Clamp(l.how(x, sd)) * l.deep, both = l.mid ? (own + f3Clamp(l.how(x, 1 - sd)) * l.deep) / 2 : own, h = Math.max(own, both); any += h;   // mid: starts on the middle of the forehead, as strong on both sides there
+    L.forEach(l => { const own = f3Clamp(l.how(x, sd)) * l.deep, both = l.mid ? (own + f3Clamp(l.how(x, 1 - sd)) * l.deep) / 2 : own, h = Math.max(own, both); any += h;   // mid: starts on the middle of the forehead, as strong on both sides there
       const P = l.at.map(a => pt(a, l.lift || 0)), n = P.length - 1, m = F3_EYE_CUT(l), ok = h > 0 && P.every(p => p);
       const on = t => { const k = Math.min(n - 1, Math.floor(t)), e = t - k, a = P[Math.max(0, k - 1)], b = P[k], c = P[k + 1], d = P[Math.min(n, k + 2)], g = j => .5 * (2 * b[j] + (c[j] - a[j]) * e + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * e * e + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * e * e * e); return [g(0), g(1), l.at[k][3] + (l.at[k + 1][3] - l.at[k][3]) * e]; };   // a smooth curve through the points
-      let a = ok && on(0); for (let i = 1; i <= n * m; i++, q++) { if (!ok) { K[q].set(0, 0, 0); continue; } const b = on(i / m); G[q].set(a[0], a[1], b[0], b[1]); K[q].set(a[2], b[2], both + (own - both) * Math.min(1, (i - 1) / m / 1.5)); a = b; } }); }); U.f3Eon.value = any; }
+      let a = ok && on(0); for (let i = 1; i <= n * m; i++, q++) { if (!ok) { K[q].set(0, 0, 0); continue; } const b = on(i / m); G[q].set(a[0], a[1], b[0], b[1]); K[q].set(a[2], b[2], both + (own - both) * Math.min(1, (i - 1) / m / 1.5)); a = b; } }); }); U[on].value = any; }
 const F3_LINE_SEG = 4;   // straight pieces per line
 /* adds the line to a skin material: f3Ll / f3Lr = the points of the line at x < 0 / x > 0, f3Lk = their strength */
 function f3LineHook(mat, u) { const was = mat.onBeforeCompile, key = mat.customProgramCacheKey, n = F3_LINE_SEG + 1;
   mat.onBeforeCompile = function (sh, R) { if (was) was.call(this, sh, R); Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 f3p;\nvarying vec3 vF3p;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF3p = f3p;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ['#include <common>', 'varying vec3 vF3p; uniform vec3 f3Ll[' + n + ']; uniform vec3 f3Lr[' + n + ']; uniform vec2 f3Lk; uniform vec4 f3Eg[' + 2 * F3_EYE_SEG + ']; uniform vec3 f3Ew[' + 2 * F3_EYE_SEG + ']; uniform float f3Eon;',
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ['#include <common>', 'varying vec3 vF3p; uniform vec3 f3Ll[' + n + ']; uniform vec3 f3Lr[' + n + ']; uniform vec2 f3Lk; uniform vec4 f3Eg[' + 2 * F3_EYE_SEG + ']; uniform vec3 f3Ew[' + 2 * F3_EYE_SEG + ']; uniform float f3Eon; uniform vec4 f3Mg[' + 2 * F3_MOUTH_SEG + ']; uniform vec3 f3Mw[' + 2 * F3_MOUTH_SEG + ']; uniform float f3Mon;',
       'float f3Ln( vec2 p, vec3 a, vec3 b ) { vec2 d = b.xy - a.xy; float t = clamp( dot( p - a.xy, d ) / dot( d, d ), 0.0, 1.0 ), w = max( mix( a.z, b.z, t ), 0.02 ), r = length( p - a.xy - d * t );',
       '  return ( 0.6 * exp( - r * r / ( 0.0005 * w * w ) ) + 0.4 * w * exp( - r * r / 0.0045 ) ) * min( 1.0, w * 1.5 ); }'].join('\n'))   // a thin crease with a soft edge
       // skin tucked under at the lip corner shows its back: light it like its front, not as a dark wedge
@@ -222,6 +229,10 @@ function f3LineHook(mat, u) { const was = mat.onBeforeCompile, key = mat.customP
       '  a *= smoothstep( -0.4, -0.1, vF3p.z ); diffuseColor.rgb *= 1.0 - min( 0.75, a * ( vF3p.x < 0.0 ? f3Lk.x : f3Lk.y ) ) * vec3( 0.78, 0.96, 0.96 ); }',
       'if ( f3Eon > 0.0 && vF3p.z > -0.45 && vF3p.y > -0.6 ) { float a = 0.0;',
       '  for ( int i = 0; i < ' + F3_EYE_SEG + '; i ++ ) { vec4 g = vF3p.x < 0.0 ? f3Eg[ i ] : f3Eg[ i + ' + F3_EYE_SEG + ' ]; vec3 w = vF3p.x < 0.0 ? f3Ew[ i ] : f3Ew[ i + ' + F3_EYE_SEG + ' ];',
+      '    if ( w.z > 0.0 ) a = max( a, w.z * f3Ln( vF3p.xy, vec3( g.xy, w.x ), vec3( g.zw, w.y ) ) ); }',
+      '  diffuseColor.rgb *= 1.0 - min( 0.75, a ) * vec3( 0.78, 0.96, 0.96 ); }',
+      'if ( f3Mon > 0.0 && vF3p.z > -0.45 && vF3p.y < -0.45 ) { float a = 0.0;',
+      '  for ( int i = 0; i < ' + F3_MOUTH_SEG + '; i ++ ) { vec4 g = vF3p.x < 0.0 ? f3Mg[ i ] : f3Mg[ i + ' + F3_MOUTH_SEG + ' ]; vec3 w = vF3p.x < 0.0 ? f3Mw[ i ] : f3Mw[ i + ' + F3_MOUTH_SEG + ' ];',
       '    if ( w.z > 0.0 ) a = max( a, w.z * f3Ln( vF3p.xy, vec3( g.xy, w.x ), vec3( g.zw, w.y ) ) ); }',
       '  diffuseColor.rgb *= 1.0 - min( 0.75, a ) * vec3( 0.78, 0.96, 0.96 ); }'].join('\n')); };
   mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|f3line'; }; mat.needsUpdate = true; }
@@ -243,7 +254,7 @@ function f3FoldSetup(F) { F.fold = null; if (F.id !== 'lucia') return; const idx
   const N = pts.length, f = F.fold = {N, T: Uint32Array.from(tris), P0: new Float32Array(N * 3), P: new Float32Array(N * 3), n0: new Float32Array(N * 3), n: new Float32Array(N * 3), c0: new Float32Array(N), c: new Float32Array(N), w: pts.map(p => p.w), nb: [], ms: []};
   pts.forEach((p, i) => f.P0.set(p.p, i * 3)); const nb = pts.map(() => new Set()); for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) { nb[tris[t + k]].add(tris[t + (k + 1) % 3]); nb[tris[t + k]].add(tris[t + (k + 2) % 3]); } f.nb = nb.map(s => Uint32Array.from(s));
   f3FoldGeo(f, f.P0, f.n0, f.c0);
-  const pts0 = () => Array.from({length: F3_LINE_SEG + 1}, () => new THREE.Vector3()), U = f.lineU = {f3Ll: {value: pts0()}, f3Lr: {value: pts0()}, f3Lk: {value: new THREE.Vector2()}, f3Eg: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Ew: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector3())}, f3Eon: {value: 0}}; f.right = F.eye[0].x > F.eye[1].x ? 0 : 1;   // right: which side of the face lies at x > 0
+  const pts0 = () => Array.from({length: F3_LINE_SEG + 1}, () => new THREE.Vector3()), U = f.lineU = {f3Ll: {value: pts0()}, f3Lr: {value: pts0()}, f3Lk: {value: new THREE.Vector2()}, f3Eg: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Ew: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector3())}, f3Eon: {value: 0}, f3Mg: {value: Array.from({length: 2 * F3_MOUTH_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Mw: {value: Array.from({length: 2 * F3_MOUTH_SEG}, () => new THREE.Vector3())}, f3Mon: {value: 0}}; f.right = F.eye[0].x > F.eye[1].x ? 0 : 1;   // right: which side of the face lies at x > 0
   f.ey = (F.eye[0].y + F.eye[1].y) / 2; f.ez = (F.eye[0].z + F.eye[1].z) / 2;
   ms.forEach(m => { const g = m.g.clone(), shells = f3Shells(m.o); shells.forEach(q => { q.geometry = g; }); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.n * 3).fill(1), 3));
     const fp = new THREE.BufferAttribute(new Float32Array(m.n * 3).fill(-9), 3); g.setAttribute('f3p', fp);
@@ -262,7 +273,7 @@ function f3Folds(F, x) { const f = F.fold; if (!f) return; F.spots.forEach(s => 
   let A = f.a || (f.a = new Float32Array(f.N * 3)), B2 = f.b || (f.b = new Float32Array(f.N * 3)); for (let i = 0; i < A.length; i++) A[i] = f.n[i] - f.n0[i];
   for (let r = 0; r < 2; r++) { for (let i = 0; i < f.N; i++) { const B = f.nb[i], o = i * 3, e = .7 / (B.length || 1); let x = 0, y = 0, z = 0; for (let k = 0; k < B.length; k++) { const q = B[k] * 3; x += A[q]; y += A[q + 1]; z += A[q + 2]; } B2[o] = A[o] * .3 + x * e; B2[o + 1] = A[o + 1] * .3 + y * e; B2[o + 2] = A[o + 2] * .3 + z * e; } const t = A; A = B2; B2 = t; }
   for (let i = 0; i < f.N; i++) { const B = f.nb[i]; let a = 0; for (let k = 0; k < B.length; k++) a += f.c[B[k]] - f.c0[B[k]]; dk[i] = Math.max(0, .5 * (f.c[i] - f.c0[i]) + .5 * a / (B.length || 1) - .025) * F3_FOLD.dark; }   // evened out over the neighbours: a fold, not a dot
-  f3Line(F, x); f3EyeLines(F, x);
+  f3Line(F, x); f3Creases(F, x, F3_EYE_LINES, F3_EYE_SEG, 'f3Eg', 'f3Ew', 'f3Eon'); f3Creases(F, x, F3_MOUTH_LINES, F3_MOUTH_SEG, 'f3Mg', 'f3Mw', 'f3Mon');
   f.ms.forEach(m => { const na = m.nor.array, ca = m.col.array, pa = m.pos.array, L = m.list; for (let q = 0; q < L.length; q++) { const i = L[q], o = i * 3, p = m.id[i], a = p * 3, w = f.w[p]; let x = m.n0[o] + A[a], y = m.n0[o + 1] + A[a + 1], z = m.n0[o + 2] + A[a + 2];
       // the graphics card turns normals with the bones again: hand it the normal turned back
       let X = x, Y = y, Z = z; for (let k = 0; k < w.length; k += 2) { const e = w[k].M.elements, b = w[k + 1]; X += (e[0] * x + e[1] * y + e[2] * z - x) * b; Y += (e[4] * x + e[5] * y + e[6] * z - y) * b; Z += (e[8] * x + e[9] * y + e[10] * z - z) * b; }
@@ -270,7 +281,7 @@ function f3Folds(F, x) { const f = F.fold; if (!f) return; F.spots.forEach(s => 
       pa[o] = (P[a] - F.cx) / F.u; pa[o + 1] = (P[a + 1] - f.ey) / F.u; pa[o + 2] = (P[a + 2] - f.ez) / F.u;
       const d = Math.min(F3_FOLD.max, dk[p]); ca[o] = 1 - d * F3_FOLD.tint[0]; ca[o + 1] = 1 - d * F3_FOLD.tint[1]; ca[o + 2] = 1 - d * F3_FOLD.tint[2]; }
     m.nor.needsUpdate = m.col.needsUpdate = m.pos.needsUpdate = true; }); }
-function f3FoldRest(F) { if (F.fold) F.fold.lineU.f3Lk.value.set(0, 0), F.fold.lineU.f3Eon.value = 0; if (F.fold) F.fold.ms.forEach(m => { m.nor.array.set(m.n0); m.col.array.fill(1); m.nor.needsUpdate = m.col.needsUpdate = true; }); }
+function f3FoldRest(F) { if (F.fold) F.fold.lineU.f3Lk.value.set(0, 0), F.fold.lineU.f3Eon.value = F.fold.lineU.f3Mon.value = 0; if (F.fold) F.fold.ms.forEach(m => { m.nor.array.set(m.n0); m.col.array.fill(1); m.nor.needsUpdate = m.col.needsUpdate = true; }); }
 /* a mesh and its ink outline (same geometry) */
 function f3Shells(o) { return [o].concat(o.parent.children.filter(c => c !== o && c.isSkinnedMesh && c.name === o.name + '_ink')); }
 function f3CleanSkin(F) { const done = new Set(), all = []; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name)) all.push(o); });
@@ -284,6 +295,13 @@ function f3CleanSkin(F) { const done = new Set(), all = []; F.root.traverse(o =>
       const best = t[0] >= t[1] ? 0 : 1; if (t[best] <= 0) return;
       L.forEach(i => { for (let k = 0; k < 4; k++) { si.array[i * 4 + k] = k ? 0 : wi[best]; sw.array[i * 4 + k] = k ? 0 : 1; } }); });
     si.needsUpdate = sw.needsUpdate = true; }); }
+/* Lucia's upper lip: some points on its edge and lining follow the jaw by a tenth to a fifth, so an open mouth drags them down into a
+   dark flap beside the corner. That share goes back to the upper lip (this model's own copy only). */
+function f3UpperLip(F) { if (F.id !== 'lucia') return; const done = new Set(), all = []; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name)) all.push(o); });
+  all.forEach(o => { if (done.has(o.geometry)) return; const sk = o.skeleton.bones, s0 = o.geometry.attributes.skinIndex, w0 = o.geometry.attributes.skinWeight; if (!s0 || !w0 || w0.normalized) return;
+    const up = new Set(), low = new Set(); let jaw = -1; sk.forEach((b, i) => { if (/^lipUpper/.test(b.name)) up.add(i); else if (/^lipLower/.test(b.name)) low.add(i); else if (b.name === F.R.jaw) jaw = i; });
+    const fix = []; for (let i = 0; i < s0.count; i++) { let u = 0, l = 0, j = -1, m = -1; for (let k = 0; k < 4; k++) { const b = s0.array[i * 4 + k], w = w0.array[i * 4 + k]; if (w <= 0) continue; if (up.has(b)) { u += w; if (m < 0 || w > w0.array[i * 4 + m]) m = k; } else if (low.has(b)) l += w; else if (b === jaw) j = k; } if (j >= 0 && u > .35 && l < .1 && w0.array[i * 4 + j] < .35) fix.push([i * 4 + j, i * 4 + m]); }
+    if (!fix.length) return; const g = o.geometry.clone(); done.add(g); f3Shells(o).forEach(c => { c.geometry = g; }); const sw = g.attributes.skinWeight; fix.forEach(([j, m]) => { sw.array[m] += sw.array[j]; sw.array[j] = 0; }); sw.needsUpdate = true; }); }
 /* Fangs: each canine gets a bone of its own at its gum line (under the teeth bone it sits on), so "baring fangs" is a
    bone's length too. 0 = the tooth as modelled. Only for teeth modelled one by one. */
 function f3Fangs(F, W) { if (F.id !== 'lucia') return; let T = null; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /teeth/i.test((o.material && o.material.name) || '')) T = o; }); if (!T) return;
@@ -369,17 +387,17 @@ const F3_MOUTHS = {
   neutral: {label: 'Neutral', on: 300, hold: 2000, off: 300, loop: true, live: {amp: .008, breath: [3400, {nostril: [.008, .003, 0]}]}, p: {}},
   stoic: {label: 'Stoic (set)', on: 380, hold: 3000, off: 420, loop: true, soft: true, live: {amp: .003, breath: [4200, {nostril: [.008, .003, 0]}]}, p: {lipUM: [0, -.008, 0], lipLM: [0, .01, 0], lipLI: [0, .008, 0], corner: [0, -.012, 0], chin: [0, .012, .005]}},
   smile_closed: {label: 'Smile, mouth closed', on: 270, hold: 2400, off: 460, loop: true, over: .02, asym: .16, live: {amp: .03}, p: {
-    corner: [.11, .15, -.035], lipUO: [.04, .035, -.01], lipLO: [.04, .05, -.012], lipUI: [.012, -.004, -.004], lipLI: [.01, .008, -.004], lipUM: [0, -.012, 0], lipLM: [0, .004, 0], cheek: [.02, .07, .03], crease: [.045, .04, .012], noseS: [0, .01, 0], nostril: [.014, 0, 0], jowl: [.03, .035, .005]}},
+    corner: [.14, .19, -.05], lipUO: [.04, .035, -.01], lipLO: [.04, .05, -.012], lipUI: [.012, -.004, -.004], lipLI: [.01, .008, -.004], lipUM: [0, -.012, 0], lipLM: [0, .004, 0], cheek: [.02, .1, .035], crease: [.045, .04, .012], noseS: [0, .01, 0], nostril: [.014, 0, 0], jowl: [.03, .035, .005]}},
   smile_teeth: {label: 'Smile, showing teeth', on: 250, hold: 2400, off: 460, loop: true, over: .03, asym: .12, live: {amp: .03}, p: {
-    jaw: 3, corner: [.2, .24, -.07], lipUO: [.05, 0.150, -.012], lipUI: [.018, .115, -.004], lipUM: [0, .1, 0], lipLO: [.05, 0.065, -.015], lipLI: [.015, 0.045, 0], lipLM: [0, 0.040, 0], cheek: [.025, .1, .035], crease: [.06, .06, .012], noseS: [0, .02, 0], nostril: [.03, .008, 0], jowl: [.035, .045, 0]}},
+    jaw: 3, corner: [.2, .24, -.07], lipUO: [.045, .1, -.015], lipUI: [.018, .115, -.004], lipUM: [0, .1, 0], lipLO: [.05, 0.065, -.015], lipLI: [.015, 0.045, 0], lipLM: [0, 0.040, 0], cheek: [.025, .1, .035], crease: [.06, .06, .012], noseS: [0, .02, 0], nostril: [.03, .008, 0], jowl: [.035, .045, 0]}},
   smile_open: {label: 'Smile, mouth open', on: 220, hold: 2000, off: 420, loop: true, over: .05, asym: .1, live: {amp: .03, breath: [900, {jaw: 1.4}]}, p: {
-    jaw: 14, corner: [.21, .31, -.075], lipUO: [.1, 0.160, -.04], lipUI: [.018, .115, 0], lipUM: [0, .1, 0], lipLO: [.045, 0.088, -.012], lipLI: [.012, 0.090, 0], lipLM: [0, 0.080, 0], cheek: [.025, .115, .04], crease: [.06, .06, .012], noseS: [0, .025, 0], nostril: [.03, .01, 0], jowl: [.02, .04, 0], tongue: [0, .02, 0]}},
+    jaw: 14, corner: [.21, .37, -.085], lipUO: [.03, .005, -.02], lipUI: [.018, .1, 0], lipUM: [0, .08, 0], lipLO: [.045, 0.088, -.012], lipLI: [.012, 0.090, 0], lipLM: [0, 0.080, 0], cheek: [.025, .115, .04], crease: [.06, .06, .012], noseS: [0, .025, 0], nostril: [.03, .01, 0], jowl: [.02, .04, 0], tongue: [0, .02, 0]}},
   growl_closed: {label: 'Growl, mouth closed', on: 165, hold: 2400, off: 320, loop: true, asym: .16, live: {amp: .03, trem: .002, breath: [1500, {nostril: [.02, .012, 0], jowl: [.012, 0, 0]}]}, p: {
-    corner: [-.01, -.05, .005], lipUM: [0, .004, .012], lipUI: {L: [0, .028, .01], R: [0, .008, .01]}, lipUO: {L: [.005, .03, .008], R: [0, -.002, .006]}, lipLM: [0, .035, .012], lipLI: [0, .032, .01], lipLO: [0, .008, .004], chin: [0, .055, .025], nostril: [.042, .025, 0], noseS: [0, .04, .01], crease: [.012, .03, .015], jowl: [.045, 0, .005], cheek: [0, .015, .005]}},
+    corner: [.07, -.06, -.02], lipUM: [0, .004, .012], lipUI: {L: [0, .045, .014], R: [0, .02, .014]}, lipUO: {L: [.01, .06, .005], R: [.005, .028, .006]}, lipLM: [0, .05, .016], lipLI: [0, .05, .014], lipLO: [0, .008, .004], chin: [0, .085, .035], nostril: [.065, .062, 0], noseS: {L: [0, .17, .025], R: [0, .13, .02]}, crease: [.015, .055, .015], jowl: [.07, .01, .01], cheek: [0, .04, .015]}},
   growl_teeth: {label: 'Growl, showing teeth', on: 135, hold: 2200, off: 320, loop: true, over: .06, asym: .12, live: {amp: .03, trem: .004, breath: [1100, {nostril: [.015, .01, 0], jowl: [.012, 0, 0]}]}, p: {
-    jaw: 6.5, corner: [.17, .05, -.17], lipUM: [0, 0.185, .008], lipUI: [.025, 0.19, .004], lipUO: {L: [.085, .16, -.06], R: [.085, .14, -.06]}, lipLM: [0, -.03, .004], lipLI: [.03, -.04, .002], lipLO: [.06, -.05, -.05], nostril: [.035, .045, 0], noseS: [0, .06, .012], crease: [.05, .06, -.01], cheek: {L: [.015, .08, .035], R: [.015, .075, .03]}, chin: [0, .02, .01], jowl: [.025, .005, 0]}},
+    jaw: 6.5, corner: [.17, .05, -.17], lipUM: [0, 0.185, .008], lipUI: [.025, 0.19, .004], lipUO: {L: [.08, .12, -.06], R: [.08, .11, -.06]}, lipLM: [0, -.03, .004], lipLI: [.03, -.04, .002], lipLO: [.06, -.05, -.05], nostril: [.035, .045, 0], noseS: [0, .06, .012], crease: [.05, .06, -.01], cheek: {L: [.015, .08, .035], R: [.015, .075, .03]}, chin: [0, .02, .01], jowl: [.025, .005, 0]}},
   growl_fangs: {label: 'Growl, baring fangs', on: 105, hold: 1800, off: 360, loop: true, over: .08, asym: .1, live: {amp: .035, trem: .003, twitch: {noseS: [0, .025, .005], lipUO: [0, .025, 0], nostril: [0, .012, 0]}}, p: {
-    jaw: 9, fang: .55, corner: {L: [.21, .04, -.08], R: [.16, -.02, -.06]}, lipUM: [0, 0.160, .012], lipUI: {L: [.01, 0.220, .01], R: [.01, 0.180, .01]}, lipUO: {L: [.03, 0.260, .01], R: [.025, 0.195, .008]}, lipLM: [0, -.045, 0], lipLI: [.01, -.06, 0], lipLO: [.03, -.075, 0],
+    jaw: 9, fang: .55, corner: {L: [.19, .12, -.07], R: [.16, .03, -.06]}, lipUM: [0, 0.160, .012], lipUI: {L: [.01, 0.220, .01], R: [.01, 0.180, .01]}, lipUO: {L: [.025, .13, 0], R: [.02, .12, 0]}, lipLM: [0, -.045, 0], lipLI: [.01, -.06, 0], lipLO: [.03, -.075, 0],
     nostril: {L: [.05, .075, 0], R: [.045, .05, 0]}, noseS: {L: [0, .1, .02], R: [0, .07, .015]}, crease: {L: [.045, .1, .02], R: [.035, .06, .016]}, bridge: [0, .03, .015], cheek: {L: [0, .08, .025], R: [0, .05, .015]}, chin: [0, 0, 0], jowl: [.035, 0, 0]}},
   shout_growl: {label: 'Shout, growling', on: 100, hold: 700, off: 340, over: .08, asym: .14, lead: {jaw: 0, jawSh: 0, corner: 0, noseS: 40, fang: 60}, live: {amp: .03, trem: .007, jawTrem: 1.3}, keys: [
     {t: 90, d: 90, p: {jaw: 6, lipLM: [0, .02, .01], lipLI: [0, .02, .01], corner: [.06, -.02, -.03], nostril: [.03, .03, 0], noseS: [0, .05, .01], chin: [0, .03, .01]}, e: 'io'},
@@ -387,12 +405,12 @@ const F3_MOUTHS = {
       nostril: [.05, .06, 0], noseS: [0, .1, .02], crease: [.05, .08, -.01], bridge: [0, .03, .015], cheek: [.015, .08, .035], jowl: [.02, -.01, 0], jawSh: [0, -.03, 0], tongue: [0, -.07, -.09]}, e: 'over'}]},
   shout_smile: {label: 'Shout, smiling', on: 110, hold: 800, off: 380, over: .08, asym: .1, lead: {jaw: 0, jawSh: 0, corner: 20}, live: {amp: .03, trem: .003, jawTrem: .9}, keys: [
     {t: 90, d: 90, p: {jaw: 0, corner: [.05, .05, -.015], cheek: [.01, .04, .01], lipLM: [0, .01, 0]}, e: 'io'},
-    {t: 195, d: 105, p: {jaw: 27, corner: [.26, .32, -.095], lipUM: [0, .125, 0], lipUI: [.02, .135, 0], lipUO: [.15, 0.19, -.06], lipLM: [0, 0.050, 0], lipLI: [.018, 0.070, 0], lipLO: [.1, 0.086, -.04], cheek: [.03, .13, .045], crease: [.065, .07, .015], noseS: [0, .035, 0], nostril: [.035, .015, 0], jowl: [.02, .03, 0], tongue: [0, .02, 0]}, e: 'over'}]},
+    {t: 195, d: 105, p: {jaw: 25, corner: [.23, .37, -.12], lipUM: [0, .09, 0], lipUI: [.02, .11, 0], lipUO: [.045, .055, -.04], lipLM: [0, 0.050, 0], lipLI: [.018, 0.070, 0], lipLO: [.075, .005, -.04], cheek: [.015, .11, .035], crease: [.05, .06, -.01], noseS: [0, .035, 0], nostril: [.035, .015, 0], jowl: [.02, .03, 0], tongue: [0, .02, 0]}, e: 'over'}]},
   shock_slack: {label: 'Slack (shock)', on: 105, hold: 800, off: 420, asym: .05, live: {amp: .01, trem: .003, hush: 200}, p: {
-    jaw: 10, corner: [-.03, 0, .01], lipUM: [0, .015, 0], lipUI: [0, .012, 0], lipLM: [0, .15, .016], lipLI: [0, .133, .014], lipLO: [0, .15, .006], cheek: [0, -.02, -.005], jowl: [-.015, -.015, 0], nostril: [.02, .005, 0]}},
-  surprise_drop: {label: 'Jaw drop (surprise)', on: 115, hold: 600, off: 420, over: .12, asym: .06, live: {amp: .02}, keys: [
+    jaw: 17, corner: [-.04, .02, .01], lipUM: [0, .015, 0], lipUI: [0, .012, 0], lipLM: [0, .14, .018], lipLI: [0, .145, .016], lipLO: [-.02, .25, .012], lipUO: [-.02, -.07, .005], cheek: [0, -.02, -.005], jowl: [-.015, -.015, 0], nostril: [.02, .005, 0]}},
+  surprise_drop: {label: 'Jaw drop (surprise)', on: 115, hold: 600, off: 420, over: .02, asym: .06, live: {amp: .02}, keys: [
     {t: 85, d: 85, p: {jaw: 1, corner: [.03, -.01, 0], lipLM: [0, .012, 0]}, e: 'out'},
-    {t: 215, d: 130, p: {jaw: 23, corner: [-.12, .02, .03], lipUO: [-.05, .02, .02], lipUM: [0, .04, .015], lipUI: [-.01, .035, .015], lipLI: [0, .11, .016], lipLO: [-.035, .065, .02], lipLM: [0, .115, .018], cheek: [-.01, -.03, 0], jowl: [-.045, -.02, 0], nostril: [.02, 0, 0], tongue: [0, -.07, -.08]}, e: 'over'},
+    {t: 215, d: 130, p: {jaw: 23, corner: [-.12, .02, .03], lipUO: [-.05, .02, .02], lipUM: [0, .04, .015], lipUI: [-.01, .035, .015], lipLI: [0, .11, .016], lipLO: [-.025, .065, .025], lipLM: [0, .115, .018], cheek: [-.01, -.03, 0], jowl: [-.045, -.02, 0], nostril: [.02, 0, 0], tongue: [0, -.07, -.08]}, e: 'over'},
     {t: 900, d: 620, p: {jaw: 21, corner: [-.11, .015, .028], lipUO: [-.045, .018, .018], lipUM: [0, .03, .012], lipUI: [-.008, .028, .012], lipLI: [0, .115, .016], lipLO: [-.03, .065, .018], lipLM: [0, .12, .018], cheek: [-.008, -.025, 0], jowl: [-.04, -.018, 0], nostril: [.018, 0, 0], tongue: [0, -.07, -.08]}, e: 'io'}]},
   winded_gasp: {label: 'Winded gasp', on: 90, hold: 700, off: 560, asym: .1, live: {amp: .025, trem: .002}, keys: [
     {t: 65, d: 65, p: {jaw: 13, corner: [-.03, 0, .015], cheek: [.02, 0, .01], jowl: [.04, 0, .01], lipLM: [0, 0.065, .02]}, e: 'out'},
@@ -403,7 +421,34 @@ const F3_MOUTHS = {
     {t: 1090, d: 170, p: {jaw: 11, corner: [-.12, 0, .04], lipLO: [-.05, .11, .03], lipUO: [-.045, -.005, .03], lipUM: [0, -0.02, .03], lipLM: [0, 0.152, .03], lipUI: [-.01, -0.02, .03], lipLI: [-.01, 0.152, .03], jowl: [-.022, 0, -.007], tongue: [0, .01, .04]}, e: 'io'},
     {t: 1500, d: 330, p: {jaw: 17, corner: [-.095, .01, .03], lipLI: [-.005, .13, .01], lipLO: [-.04, .1, .015], lipUO: [-.035, .005, .015], lipUM: [0, 0.01, .012], lipUI: [-.005, 0.01, .012], lipLM: [0, 0.132, .01], jowl: [-.022, 0, -.004], nostril: [.05, .02, 0], tongue: [0, -.01, .02]}, e: 'io'}]},
   rally: {label: 'Battle call', on: 120, hold: 800, off: 380, over: .06, asym: .08, lead: {jaw: 10, jawSh: 10, corner: 0, lipLO: 0, lipLI: 0, lipLM: 0}, live: {amp: .025, breath: [620, {jaw: 2.4, corner: [-.012, 0, .004]}]}, p: {
-    jaw: 32, corner: [.14, .12, -.16], lipUM: [0, .09, .01], lipUI: [.03, .1, .004], lipUO: [.05, .06, -.045], lipLM: [0, .04, 0], lipLI: [.03, .035, 0], lipLO: [.06, 0, -.04], cheek: [.02, .09, .035], crease: [.03, .05, -.01], nostril: [.045, .025, 0], noseS: [0, .05, .01], jowl: [-.045, -.025, -.012], jawSh: [0, -.05, 0], chin: [0, -.05, .015], tongue: [0, -.07, -.08]}}};
+    jaw: 32, corner: [.14, .12, -.16], lipUM: [0, .09, .01], lipUI: [.03, .1, .004], lipUO: [.05, .06, -.045], lipLM: [0, .04, 0], lipLI: [.03, .035, 0], lipLO: [.06, 0, -.04], cheek: [.02, .09, .035], crease: [.03, .05, -.01], nostril: [.045, .025, 0], noseS: [0, .05, .01], jowl: [-.045, -.025, -.012], jawSh: [0, -.05, 0], chin: [0, -.05, .015], tongue: [0, -.07, -.08]}},
+  smirk: {label: 'Smirk', on: 240, hold: 2400, off: 420, loop: true, over: .03, live: {amp: .025}, p: {
+    corner: {L: [.13, .2, -.05], R: [.01, -.01, 0]}, lipUO: {L: [.02, .02, -.005], R: [0, 0, 0]}, lipLO: {L: [.04, .06, -.012], R: [0, 0, 0]}, lipUI: {L: [.01, .006, 0], R: [0, -.004, 0]}, lipUM: [.01, -.006, 0], lipLM: [.01, .008, 0], cheek: {L: [.015, .08, .03], R: [0, 0, 0]}, noseS: {L: [0, .02, 0], R: [0, 0, 0]}, nostril: {L: [.012, .006, 0], R: [0, 0, 0]}}},
+  grin: {label: 'Cocky grin', on: 200, hold: 2200, off: 420, loop: true, over: .05, live: {amp: .03}, p: {
+    jaw: 2.5, corner: {L: [.2, .27, -.075], R: [.07, .05, -.02]}, lipUO: {L: [.03, -.06, -.02], R: [.02, .03, 0]}, lipUI: {L: [.018, .13, 0], R: [.004, .055, 0]}, lipUM: [.01, .09, 0], lipLO: {L: [.045, .05, -.014], R: [.02, .02, 0]}, lipLI: {L: [.012, .025, 0], R: [.004, .03, 0]}, lipLM: [.01, .03, 0], cheek: {L: [.02, .11, .035], R: [0, .03, .01]}, noseS: {L: [0, .04, .008], R: [0, 0, 0]}, nostril: {L: [.03, .016, 0], R: [.01, 0, 0]}}},
+  laugh: {label: 'Laugh', on: 180, hold: 1100, off: 460, asym: .1, live: {amp: .02}, keys: [
+    {t: 180, d: 180, p: {jaw: 17, corner: [.2, .325, -.075], lipUO: [.025, -.045, -.016], lipUI: [.018, .095, 0], lipUM: [0, .08, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.025, .125, .04], noseS: [0, .03, 0], nostril: [.03, .01, 0]}, e: 'over'},
+    {t: 330, d: 130, p: {jaw: 10, corner: [.2, .305, -.075], lipUO: [.025, -.045, -.016], lipUI: [.018, .09, 0], lipUM: [0, .078, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.025, .11, .04], noseS: [0, .025, 0], nostril: [.02, .008, 0]}, e: 'io'},
+    {t: 470, d: 130, p: {jaw: 20, corner: [.21, .345, -.08], lipUO: [.025, -.045, -.016], lipUI: [.018, .1, 0], lipUM: [0, .082, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.025, .135, .045], noseS: [0, .035, 0], nostril: [.034, .012, 0]}, e: 'io'},
+    {t: 620, d: 140, p: {jaw: 11, corner: [.2, .315, -.075], lipUO: [.025, -.045, -.016], lipUI: [.018, .09, 0], lipUM: [0, .078, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.025, .11, .04], noseS: [0, .025, 0], nostril: [.02, .008, 0]}, e: 'io'},
+    {t: 775, d: 145, p: {jaw: 18, corner: [.2, .335, -.075], lipUO: [.025, -.045, -.016], lipUI: [.018, .095, 0], lipUM: [0, .08, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.025, .125, .04], noseS: [0, .03, 0], nostril: [.03, .01, 0]}, e: 'io'},
+    {t: 960, d: 170, p: {jaw: 10, corner: [.19, .295, -.07], lipUO: [.025, -.045, -.016], lipUI: [.018, .09, 0], lipUM: [0, .078, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.022, .1, .035], noseS: [0, .02, 0], nostril: [.02, .008, 0]}, e: 'io'}]},
+  frown: {label: 'Frown, sad', on: 380, hold: 2800, off: 520, loop: true, soft: true, asym: .08, live: {amp: .02, trem: .0015, breath: [3200, {nostril: [.01, .004, 0]}]}, p: {
+    corner: [.03, -.12, -.005], lipUO: [.01, -.035, 0], lipLO: [.02, -.03, .004], lipUM: [0, .006, .008], lipUI: [0, .004, .006], lipLM: [0, .04, .016], lipLI: [0, .036, .014], chin: [0, .06, .025], jowl: [.012, -.015, 0]}},
+  scared: {label: 'Scared', on: 150, hold: 2000, off: 480, loop: true, asym: .06, live: {amp: .02, trem: .004, jawTrem: .5}, p: {
+    jaw: 8, corner: [.23, -.12, -.15], lipUM: [0, .085, 0], lipUI: [.02, .09, 0], lipUO: [.06, .02, -.045], lipLM: [0, .035, 0], lipLI: [.03, .015, 0], lipLO: [.08, -.05, -.05], nostril: [.03, .008, 0], jowl: [.02, -.03, 0], chin: [0, -.01, 0]}},
+  grit: {label: 'Gritted teeth', on: 120, hold: 2000, off: 340, loop: true, asym: .1, live: {amp: .03, trem: .005, breath: [900, {nostril: [.014, .008, 0], jowl: [.014, 0, 0]}]}, p: {
+    jaw: 2.2, corner: [.2, .02, -.15], lipUM: [0, .115, .004], lipUI: [.025, .125, 0], lipUO: [.085, .09, -.055], lipLM: [0, -.055, .004], lipLI: [.03, -.065, 0], lipLO: [.075, -.06, -.05], nostril: [.03, .02, 0], noseS: [0, .04, .008], cheek: [.01, .07, .025], jowl: [.05, .01, .005], chin: [0, .015, .008]}},
+  pain: {label: 'In pain', on: 95, hold: 700, off: 480, live: {amp: .03, trem: .005}, p: {
+    jaw: 5, corner: {L: [.22, .08, -.13], R: [.09, -.1, -.06]}, lipUM: [0, .11, .004], lipUI: {L: [.026, .135, 0], R: [.01, .04, 0]}, lipUO: {L: [.06, .08, -.045], R: [.05, .025, -.03]}, lipLM: [0, -.02, .002], lipLI: [.025, -.03, 0], lipLO: {L: [.07, -.03, -.045], R: [.05, -.05, -.03]}, nostril: [.03, .035, 0], noseS: {L: [0, .09, .018], R: [0, .05, .01]}, cheek: {L: [.01, .14, .04], R: [0, .06, .02]}, jowl: [.03, 0, 0]}},
+  disgust: {label: 'Disgust', on: 220, hold: 1800, off: 420, loop: true, live: {amp: .025, twitch: {noseS: [0, .02, .004]}}, p: {
+    jaw: 1.5, corner: {L: [.03, -.1, -.01], R: [.02, -.13, 0]}, lipUM: [0, .09, .02], lipUI: {L: [.01, .13, .02], R: [.005, .08, .018]}, lipUO: {L: [.02, .15, .004], R: [.01, .055, .004]}, lipLM: [0, .05, .045], lipLI: [0, .045, .04], lipLO: [.01, .0, .006], nostril: {L: [.045, .09, 0], R: [.035, .07, 0]}, noseS: {L: [0, .2, .03], R: [0, .15, .022]}, crease: {L: [.02, .16, .015], R: [.012, .1, .01]}, chin: [0, .08, .03], cheek: {L: [0, .08, .025], R: [0, .05, .015]}}},
+  pout: {label: 'Pout', on: 260, hold: 2200, off: 400, loop: true, over: .03, live: {amp: .02}, p: {
+    corner: [-.07, -.06, .03], lipUO: [-.03, -.005, .05], lipUI: [-.008, .012, .078], lipUM: [0, .012, .08], lipLO: [-.01, .03, .08], lipLI: [0, .045, .125], lipLM: [0, .045, .14], chin: [0, .1, .038], jowl: [-.02, 0, 0]}},
+  pressed: {label: 'Lips pressed', on: 200, hold: 2400, off: 360, loop: true, asym: .08, live: {amp: .015, breath: [2200, {nostril: [.018, .008, 0]}]}, p: {
+    corner: [.12, -.055, -.05], lipUM: [0, -.05, -.05], lipUI: [.012, -.045, -.05], lipUO: [.03, -.025, -.03], lipLM: [0, .055, -.055], lipLI: [.012, .05, -.055], lipLO: [.03, .03, -.035], chin: [0, .075, .03], jowl: [.05, .015, .005], nostril: [.02, .008, 0]}},
+  pant: {label: 'Panting', on: 200, hold: 1500, off: 460, asym: .06, loop: true, live: {amp: .02, breath: [620, {jaw: 4.5, nostril: [.018, .006, 0], lipLM: [0, .01, 0]}]}, p: {
+    jaw: 13, corner: [.03, -.015, -.01], lipUM: [0, .035, .004], lipUI: [.004, .035, .004], lipUO: [.01, -.01, 0], lipLM: [0, .035, .008], lipLI: [.004, .03, .006], lipLO: [.01, .03, 0], tongue: [0, .0, .02], nostril: [.02, .005, 0]}}};
 /* the emotions Daniel named, each only a pick of eyes + mouth (delay = the mouth starts this much later) */
 const F3_EMOTIONS = {
   anger: {label: 'Anger', note: 'a warrior charging into battle', eyes: 'glare', mouth: 'growl_teeth', delay: 0},
@@ -477,12 +522,13 @@ function f3ChanTick(c, dt) { if (c.wait) { c.wait.t -= dt; if (c.wait.t <= 0) { 
   if (c.C && !c.C.loop && c.t > c.C.len) { c.C = null; c.id = ''; } return null; }
 /* one frame, dt in ms, onto the bones. opt: {blink: false = no blinks and no glances} */
 function f3Tick(P, dt, opt) { const x = f3Step(P, dt, opt); f3Apply(P.F, x); return x; }
+/* shared skin (cheek, side of the nose): eyes and mouth both push it, softly limited so it never doubles into a ridge */
+function f3Share(x) { ['cheek', 'noseS', 'bridge', 'nostril'].forEach(c => F3_IDX[c].forEach(o => { const m = c === 'cheek' ? .155 : c === 'nostril' ? .09 : .12; x[o + 1] = m * Math.tanh(x[o + 1] / m); if (c === 'cheek') x[o + 2] = .055 * Math.tanh(x[o + 2] / .055); })); }
 /* the same without touching the bones: returns the control vector */
 function f3Step(P, dt, opt) { const steps = Math.max(1, Math.ceil(dt / 17)); P.t += dt;
   for (let s = 0; s < steps; s++) ['eyes', 'mouth'].forEach(k => { const w = f3ChanTick(P[k], dt / steps); if (w) { f3Play(P, k, w.p, w.opt); f3ChanTick(P[k], .001); } });
   const x = P.x, a = P.eyes.x, b = P.mouth.x; for (let i = 0; i < F3_N; i++) x[i] = a[i] + b[i];
-  // shared skin (cheek, side of the nose): eyes and mouth both push it, softly limited so it never doubles
-  ['cheek', 'noseS', 'bridge', 'nostril'].forEach(c => F3_IDX[c].forEach(o => { const m = c === 'cheek' ? .19 : c === 'nostril' ? .09 : .12; x[o + 1] = m * Math.tanh(x[o + 1] / m); }));
+  f3Share(x);
   /* blinks: 76 ms shut, a moment closed, a long soft opening; never at a beat, held off while the preset forbids it */
   const pb = P.eyes.C ? (P.eyes.C.p.blink == null ? 1 : P.eyes.C.p.blink) : 1; let bl = 0;
   if (!(opt && opt.blink === false)) { if (P.blinkT < 0) { P.blinkAt -= dt * pb; if (P.blinkAt <= 0 && pb > 0 && !(P.eyes.C && P.eyes.t < 350)) { P.blinkT = 0; P.blinkAt = (P.rnd() < .14 ? 240 : 1900) + P.rnd() * 3400; } }
