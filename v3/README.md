@@ -2960,7 +2960,7 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
     `course1` / `ground`, module mat stone or plant). Triangles: the frame (walls, arches, columns, stairs, statue) always
     builds; extras (upper courses, then floor, then rubble) are placed last and stop at 22k incl. ink (a 5-arch arcade
     with a stag can reach ~23k from its frame alone). No ink copy on walls / windows / arches / stairs / floors / grass /
-    stag antlers.
+    the stag statue.
   - **Merged draw calls**: `_kitBuild` hands every set piece to `EnvKits.mergeStructure(world, group)` (section setting
     **Merge buildings (fast)**, on): one mesh per material + one ink mesh, each vertex keeps its module index in the
     float attribute `pbMod`, `group.userData.pbModules = [{name, mat, row, box}]` (box in the group's frame). A city block

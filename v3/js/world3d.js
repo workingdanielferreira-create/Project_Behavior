@@ -1099,6 +1099,7 @@ class World {
     const extra = (n, x, y, z, ry, row, then) => later.push([n, x, y, z, ry, row, then]);
     const col = (x, z, r, h) => cols.push([x * sc, z * sc, r * sc, h * sc]);
     const statue = (n, x, z, ry, k) => { const q = EnvKits.part('ruins2', n); if (!q) return;   // the stag's pivot sits off the model: centre it from its box
+      if (n === 'Statue_Stag') ry += Math.PI / 2;   // the stag looks down its local -x, the fox down +z
       const cx = (q.box.min.x + q.box.max.x) / 2 * k, cz = (q.box.min.z + q.box.max.z) / 2 * k, c = Math.cos(ry), sn = Math.sin(ry);
       P(n, x - (cx * c + cz * sn), 0, z - (-cx * sn + cz * c), ry, 'ground', k); col(x, z, 1, 3.8); };
     const fallen = (n, x, z, a) => { const b = P(n, x, .33, z, a); if (!b) return; b.g.rotation.set(0, a, Math.PI / 2, 'YXZ'); b.g.position.y = .33;   // tipped over about its base
@@ -1122,7 +1123,7 @@ class World {
       litter(5 + (this.rnd() * 5 | 0), Math.max(W, D) + 1.2); }
     else { W = 3 + (this.rnd() < .5 ? 1 : 0); D = 2 + (this.rnd() < .5 ? 1 : 0);
       const BAY = ['Wall', 'Wall', 'Wall_Broken', 'Wall_Hole', 'Window_Open', 'Wall_Overgrown', 'Window_Bars_Overgrown', 'Wall_Double_Broken'];
-      const bay = (x, z, ry, gap) => { if (this.rnd() < gap) return; const n = this.pick(BAY); P(n, x, 0, z, ry, 'course0');
+      const bay = (x, z, ry, gap) => { if (this.rnd() < gap) return; const n = this.pick(BAY), o = n === 'Wall_Double_Broken' ? .25 : 0; P(n, x - o * Math.sin(ry), 0, z - o * Math.cos(ry), ry, 'course0');   // the double wall is centred in its thickness: pushed out onto the wall line
         const tall = n === 'Wall_Double_Broken' ? 1 : 2; col(x, z, 1.05, tall); const ci = cols.length - 1;
         if (tall === 2 && this.rnd() < .25) { const up = this.pick(['Wall_Broken', 'Wall_Overgrown', 'Wall_Half']);   // Wall_Half's thickness runs the other way: turned round
           extra(up, x, 2, z, up === 'Wall_Half' ? ry + Math.PI : ry, 'course1', () => { cols[ci][3] = 4 * sc; }); } };
@@ -1133,7 +1134,7 @@ class World {
       for (let x = 2; x < W; x += 2) for (const e of [-1, 1]) { if (W - x >= 2) bay(e * (x + 1), D, Math.PI, .4); }
       if (W % 2) for (const e of [-1, 1]) if (this.rnd() < .7) { P('Wall_Half', e * (W - .5), 0, D, 0, 'course0'); col(e * (W - .5), D, .6, 2); }   // ry 0: flush with the arch wall's face
       for (const [x, z] of [[-W, -D], [W, -D], [-W, D], [W, D]]) column(x, z, 'Column_Square');
-      if (this.rnd() < .7) P('Stairs', 0, 0, D + 1.1, Math.PI);
+      if (this.rnd() < .7) P('Stairs', 0, 0, D + 1.27, Math.PI / 2);   // the flight climbs along its local +x: turned so the top step meets the arch
       if (this.rnd() < .65) statue(this.pick(['Statue_Fox', 'Statue_Fox', 'Statue_Stag']), 0, -D + 1.4, 0, .8);
       for (let i = -W + 1; i < W; i += 2) for (let j = -D + 1; j < D; j += 2) if (this.rnd() < .35) extra(this.pick(FLOOR), i, .02, j, this.pick([0, Math.PI / 2, Math.PI]));
       litter(6 + (this.rnd() * 5 | 0), Math.max(W, D) + 1.3); }
