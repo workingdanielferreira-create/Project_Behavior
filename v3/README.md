@@ -2474,6 +2474,10 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   View button): the skin the picked bone's jiggle bone takes, computed by `rfJigParts` = the game's bake (coverage, one
   point one part, still buffer (6 cm for a jiggling limb such as the thigh, RIG_SPEC section 15); checked identical); painted weights are baked exactly as shown (Daniel 2026-12-18,
   RIG_SPEC section 15), other weights get Amount's fall-off on top; a bone that does not jiggle shows every part.
+- **The face keeps its own weights** (Daniel 2026-12-25, lips bled into each other): Auto from joints, From Lucia and
+  Flood smooth on a mesh / the whole body skip every point the model itself gives to a face bone (lips, lids, teeth,
+  eyes ...). The brush, Smooth bone and Flood on the picked bone still change them. Older saved files get those points
+  repaired as they load (RIG_SPEC section 18)
 - **Tools**: Flood (picked bone's skin / mesh of the last stroke / whole body), Smooth bone x N, Prune below, Copy body
   weights onto a part (4 nearest body points), Revert to saved. Undo / redo every stroke (200).
 - **Save** (Ctrl+S) re-reads `<Base>.rig.json` and changes only its skin weighting: `weights: 'painted'`, `skin{}` for

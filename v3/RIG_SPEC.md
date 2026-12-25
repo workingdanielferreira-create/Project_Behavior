@@ -696,6 +696,11 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   lips and lids (painted / generated weights), which tears the mouth. `python v3/tools/face_weights_restore.py <Base>.glb`
   puts back the .glb's weights for the points its artist gave to face bones and leaves every other point as saved. Run it
   again if somebody re-generates Lucia's weights (`--check` only looks).
+- **The repair is automatic since 2026-12-25** (`rfFaceBack` in `rigfit.js`, called by `rfApply`): every point the .glb gives
+  to a face bone (more than 2 %) gets the .glb's own weights back as the rig goes on, in every studio and the game, so a
+  `.rig.json` saved before that (Update V3 keeps a file changed on the PC) needs no script. All other points stay as saved
+  and the file itself is not touched. A file saved by Weight Studio since carries `painted.face: 1` = its face is used
+  exactly as saved, so painting a face on purpose still works.
 - Lucia's upper teeth are modelled about 1 cm above the lip: they come down (`drop`) as the lips part; her lower teeth give way (`sink`) when the lower lip rises. Her fangs are four
   added canine bones, her gums / tongue are tinted by vertex colour, both only on the loaded copy.
 - Checks: every preset cut into every other at five moments (22,180 cuts): no jump in place, no speed step over 4 % of a

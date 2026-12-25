@@ -2111,6 +2111,8 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   section 18). His picks: own studio, "heightened anime-game" strength with a slider, Lucia only first, studio first and the
   game after he approves the faces. Bones only, never shape keys.
 - Lucia's saved face weights were repaired (`v3/tools/face_weights_restore.py`); her face in the game looks the same.
+- A PC that kept an older `Lucia_Female.rig.json` showed the lips stuck together: `rfApply` now repairs face points on load
+  (`rfFaceBack`), Weight Studio no longer smears them (RIG_SPEC section 18).
 - Mouth and emotion faces approved ("looks good", 2026-12-25). Eyes-only presets reworked, 20 in all, with iris / pupil size and
   creases round the eyes: approved ("looks good", 2026-12-25). Mouth-only presets reworked, 25 in all, with creases round the
   mouth and clean lip corners.
