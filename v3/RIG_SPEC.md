@@ -677,3 +677,26 @@ Rig Studio 3D (view + Test) and the game drop them; Character Studio 3D starts t
 own `base_meshes[name].on` still wins); Weight Studio 3D hides them the first time it sees them. Nothing is deleted:
 the .glb and its weights are untouched. Set with "Make this the body's default" in Character Studio (Parts tab) or
 Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk.
+
+## 18. Faces on the real face bones (face3d.js, Daniel 2026-12-25)
+
+- **Controls** (`F3_PAIR`, `F3_MID`): one vocabulary for every head, in eye distances (u): [out from the midline, up,
+  forward]; lids = closure (0 rest, 1 shut, below 0 wider), jaw / gaze in degrees. `{L, R}` = the sides differ.
+- **Rig tables** (`F3_RIGS`): which controls move which bone and how far it follows the jaw. `lucia` = DAZ Genesis 8 names,
+  single bones. `rigify` = Freya's DEF- chains (a bone runs from its own point to the next: turn + stretch). A new body
+  needs a table (`test` recognises it); without face bones `f3Setup` returns null.
+- Lids turn about the eyeball's centre, never slide. The jaw turns about a point just under its joint and slides forward
+  past 5 degrees, at most 32.
+- **Call order**: `f3Setup(root)` once with the bones at rest; then per frame, after the body clip, `f3Tick(player, ms)`.
+  `f3Play(player, 'eyes' | 'mouth', name, {k, speed, blend, hold, off, loop, mirror, delay})`, `f3Emote(player, name)`,
+  `f3Rest(F)` puts every bone back exactly.
+- **Moved joints**: `rfApply` can leave a bone away from the skin it drives (Rig Studio moved its parent). It keeps the true
+  bind place in `bone.userData.rfBind`, and face3d hands the move over from there. Without it faces explode.
+- **Skin weights**: faces need the artist's weights on the face. Lucia's saved rig had teeth and eye bones smeared over
+  lips and lids (painted / generated weights), which tears the mouth. `python v3/tools/face_weights_restore.py <Base>.glb`
+  puts back the .glb's weights for the points its artist gave to face bones and leaves every other point as saved. Run it
+  again if somebody re-generates Lucia's weights (`--check` only looks).
+- Lucia's upper teeth are modelled about 1 cm above the lip: they come down (`drop`) as the lips part; her lower teeth give way (`sink`) when the lower lip rises. Her fangs are four
+  added canine bones, her gums / tongue are tinted by vertex colour, both only on the loaded copy.
+- Checks: every preset cut into every other at five moments (1,585 cuts): no jump in place, no speed step over 4 % of a
+  control's range per frame, neutral = rest, all shape keys 0, about 0.05 ms a frame.

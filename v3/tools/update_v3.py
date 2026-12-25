@@ -18,7 +18,7 @@ Double-click v3\\update_v3.bat (or "Update V3.bat" in the game folder).  It:
        - Rig Forge 3D.bat    the Rig Forge 3D launcher
        - FX Studio 3D.bat    the FX Studio 3D launcher
        - World Studio 3D.bat the World Studio 3D launcher (the little planet's settings)
-       - Rig Studio 3D.bat, Character Studio 3D.bat, Weight Studio 3D.bat, Interaction Studio 3D.bat  their launchers
+       - Rig Studio 3D.bat, Character Studio 3D.bat, Weight Studio 3D.bat, Face Studio 3D.bat, Interaction Studio 3D.bat  their launchers
        - Update V3.bat       this updater's launcher in the game folder
        - tools/fx/studio/    FX Studio's runtime (V3 plays every FX with it)
        - characters/         the characters V3 packs into its kits
@@ -67,6 +67,7 @@ V3_PATHS = (
     "Rig Studio 3D.bat",
     "Character Studio 3D.bat",
     "Weight Studio 3D.bat",
+    "Face Studio 3D.bat",
     "Interaction Studio 3D.bat",
     "Update V3.bat",
     "Import UE Pack.bat",

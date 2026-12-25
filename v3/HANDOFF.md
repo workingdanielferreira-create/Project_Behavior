@@ -2104,3 +2104,13 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Ideas, not built: grabs / holds (hands that attach), scenes played by the game itself.
 - Anchors (2026-12-24): a joint locked to a spot, the body works around it (README). Only a quick physics run with a
   punch was done, Daniel asked to skip the testing; not checked on Windows.
+
+## Face Studio 3D (Daniel 2026-12-25)
+
+- Built: `v3/tools/facestudio3d.html` + `v3/js/facestudio.js` + runtime `v3/js/face3d.js` (README "Face Studio 3D", RIG_SPEC
+  section 18). His picks: own studio, "heightened anime-game" strength with a slider, Lucia only first, studio first and the
+  game after he approves the faces. Bones only, never shape keys.
+- Lucia's saved face weights were repaired (`v3/tools/face_weights_restore.py`); her face in the game looks the same.
+- Checked headless on rendered frames, not on Windows.
+- Next, once he likes the faces: the game (faces on actions, hits, KO) in place of the shape-key moods for bodies with face
+  bones; then Freya (table ready, needs its own look at every preset).
