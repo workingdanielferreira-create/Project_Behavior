@@ -34,7 +34,7 @@ function yawTo(u, dir, axis) { const q = new THREE.Quaternion().setFromUnitVecto
 const DIR = (F, ax) => ax === 'x' ? F.e1 : F.e2;
 
 // ---------------------------------------------------------------- plan (inside world3d _buildTerrain)
-const KITS = {city: ['vehicles', 'metro', 'rocks'], village: ['village', 'props', 'rocks'], rural: ['vehicles', 'props', 'village'], swamp: ['nature', 'jungle'], desert: ['dunes', 'rocks'], cave: ['rocks']};
+const KITS = {city: ['vehicles', 'city', 'metro', 'rocks'], village: ['village', 'props', 'rocks'], rural: ['vehicles', 'props', 'village'], swamp: ['nature', 'jungle'], desert: ['dunes', 'rocks'], cave: ['rocks']};
 const CITYISH = ['city', 'metropolis', 'scifi'];
 function styleOf(G, theme) { return G.urban_style === 'city' || G.urban_style === 'village' ? G.urban_style : CITYISH.includes(theme) ? 'city' : 'village'; }
 function kitsFor(cfg, theme) { const G = cfg && cfg.regions; if (!G || !G.enabled) return []; const s = new Set(), add = L => L.forEach(k => s.add(k));
@@ -225,11 +225,14 @@ function buildUrban(W, g) {
     for (const [lx, lz, size] of lots) { const x = cx + lx, z = cz + lz; if (Math.hypot(x, z) + size * .45 > lim) continue;
       const u = loc(F, x, z, R), face = Math.abs(lx) >= Math.abs(lz) ? DIR(F, 'x').clone().multiplyScalar(Math.sign(lx) || 1) : DIR(F, 'z').clone().multiplyScalar(Math.sign(lz) || 1);
       if (city) { const L = tower ? BLD.tower : dd < .6 ? BLD.mid : dd < .8 ? (W.rnd() < .5 ? BLD.mid : BLD.low) : BLD.low, e = W.pick(L), want = W.r(e[1], e[2]);
+        // modular city buildings first (breakable wall by wall, 2026-12-25); the solid metro pieces only if the city kit is missing
+        let m = typeof EnvKits !== 'undefined' && EnvKits.part('city', 'Trim_Column_Bottom') ? W._kitBuild(L === BLD.tower ? 'city_tower' : 'city_block', 1, {fit: size * .9}) : null;
+        if (m) { solid(W, 'building', 'buildings', u, m.g, m.cols, Object.assign(LAND(W, m.h), {mat: m.mat, placeholder: false}), face); continue; }
         let b = piece(W, 'metro', e[0], {h: want, fit: size * .95}); if (!b) b = standInBuilding(W, size * .8, size * .8, want * .8, W.pick([0x9c8f80, 0x7b8794, 0xb5a58f, 0x6f7f8c]));
-        solid(W, 'building', 'buildings', u, b.g, gridCols(b.w * .9, b.d * .9, b.h), LAND(W, b.h), face); }
+        solid(W, 'building', 'buildings', u, b.g, gridCols(b.w * .9, b.d * .9, b.h), Object.assign(LAND(W, b.h), {mat: 'concrete', placeholder: true}), face); }
       else { const k = W.pick(['house', 'house', 'house', 'tower_house']); let b = typeof EnvKits !== 'undefined' && EnvKits.part('village', 'Wall_Plaster_Straight') ? W._kitBuild(k, .9) : null;
         if (b && b.rad > size * .8) b = null;
-        if (b) { solid(W, 'building', 'buildings', u, b.g, b.cols, LAND(W, b.h), face); }
+        if (b) { solid(W, 'building', 'buildings', u, b.g, b.cols, Object.assign(LAND(W, b.h), {mat: b.mat, placeholder: !b.modular}), face); }
         else { const s = standInHouse(W, size * .6, size * .7, W.r(3.2, 4.5), W.pick([0xe8dcc2, 0xd9c9a8, 0xcfbfa0]), W.pick([0x8a3b2a, 0x6b4a33, 0x5b5f66])); solid(W, 'building', 'buildings', u, s.g, gridCols(s.w, s.d, s.h), LAND(W, s.h), face); }
         // a yard: crates / barrels / a fence along the lot's back
         if (W.rnd() < .6) { const pn = W.pick(['Barrel', 'Crate_Wooden', 'FarmCrate_Apple', 'Bucket_Wooden_1']), q = loc(F, x - Math.sign(lx || 1) * size * .45, z - Math.sign(lz || 1) * size * .1, R), pb = piece(W, 'props', pn, {h: .9});
@@ -310,7 +313,7 @@ function farmyard(W, F, x0, x1, z0, z1, bales) { const R = W.R, cx = (x0 + x1) /
   solid(W, 'building', 'buildings', loc(F, x1 - 2.2, z1 - 2.4, R), silo, [[0, 0, 1.8, 10.5]], LAND(W, 10.5));
   // the farmhouse (village kit house, else hand-made)
   const uh = loc(F, x0 + 4.2, z1 - 4.2, R); let hb = typeof EnvKits !== 'undefined' && EnvKits.part('village', 'Wall_Plaster_Straight') ? W._kitBuild('house', .9) : null;
-  if (hb && hb.rad > Math.min(w, d) * .45) hb = null; if (hb) solid(W, 'building', 'buildings', uh, hb.g, hb.cols, LAND(W, hb.h), V().subVectors(loc(F, cx, cz, R), uh));
+  if (hb && hb.rad > Math.min(w, d) * .45) hb = null; if (hb) solid(W, 'building', 'buildings', uh, hb.g, hb.cols, Object.assign(LAND(W, hb.h), {mat: hb.mat, placeholder: !hb.modular}), V().subVectors(loc(F, cx, cz, R), uh));
   else { const s = standInHouse(W, 5.5, 6.5, 3.6, 0xeee6d4, 0x5b4335); solid(W, 'building', 'buildings', uh, s.g, gridCols(s.w, s.d, s.h), LAND(W, s.h), V().subVectors(loc(F, cx, cz, R), uh)); }
   // hay bales, crates, the tractor
   for (let k = 0; k < 4; k++) bales.push(loc(F, x0 + 1.5 + (k % 2) * 1.6, z0 + 1.6 + (k >> 1) * 1.5, R));

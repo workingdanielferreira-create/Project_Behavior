@@ -2871,6 +2871,33 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
   solid, never break): `house` / `tower_house` (Medieval Village 2 m wall modules on a W x D grid, corner posts, round-tile
   roof sized to it, door, 2nd floor / chimney), `room` (Sci-Fi 4 m cells walled round, one door), `pad` (landing pad +
   tall columns), `Building_*` (Downtown City), `grand_tree` / `rock_face` (nature). Sci-fi has no trees.
+- **Breakable structures + new art (2026-12-25, Daniel: "every house / structure destructible, low resource, use assets
+  sparingly")**. Every set piece is now built from modules, and each module is a node (`name`, `userData.module`,
+  `userData.mat`, `userData.row` = `ground` / `floor1`.. / `course0`.. / `roof`) so the destruction system breaks it wall by
+  wall:
+  - **City** (`city` + `metropolis`): `city_block` (brick, 2-4 floors) / `city_tower` (glass + stone bays, 5-7 floors),
+    `world3d.js _cityBuild`, assembled from the Downtown City kit's own 2 m x 3 m facade modules (shop-front ground floor
+    + door, window bays that run up the whole height, corner columns, cornice, flat roof, AC units). They replace the
+    whole `Building_*` meshes (18-45k triangles, one solid piece). Metropolis builds only these now (its baked solid
+    towers / offices / stores are left out), and Regions city towns (`regions.js buildUrban`) use them too, sized to the
+    lot (`_kitBuild(kind, s, {fit})`); the solid metro pieces stay only as a fallback when the city kit is missing.
+    Facade modules have no ink copy (the corner columns + cornice carry the outline), which halves their triangles.
+  - **Ruins** for the nature themes (nature, garden, jungle, dunes), `world3d.js _ruinBuild`: `ruin` (roofless hall: back
+    wall, broken side walls, corner columns some fallen, arch doorway, plinth / statue, rubble) and `colonnade` (two rows
+    of columns, some missing or fallen, an arch at one end, floor stones). New kit `ruins` =
+    `v3/assets/env/dungeon_ruins.glb` (Quaternius LowPoly Modular Dungeon, CC0, 48 pieces, 2.4 MB; colours converted to
+    sRGB, the stone ones renamed `Stone_*` so `matFor` tints them toward each planet's rock colour; walls / arches /
+    floor stones have no ink copy).
+  - **Merged draw calls**: `_kitBuild` hands every set piece to `EnvKits.mergeStructure(world, group)` (section setting
+    **Merge buildings (fast)**, on): one mesh per material + one ink mesh, each vertex keeps its module index in the
+    float attribute `pbMod`, `group.userData.pbModules = [{name, mat, row, box}]` (box in the group's frame). A city block
+    drops from 150-500 meshes to 6-9. Merged geometries are freed with the world (`world.geos`).
+  - **Material class** `EnvKits.matOf(name)`: wood / stone / brick / concrete / metal / glass / plant from the part name
+    (a list entry can name it: `[part, kit, mat]`); kit props carry `out.mat`, set pieces `b.mat` -> item `it.mat`.
+  - Measured (headless, triangles incl. ink): city block 13-20k, tower ~20k, ruin 15-25k, colonnade 8-16k; a city
+    planet with 12 buildings draws ~270 calls in a close view.
+  - Item option `placeholder`: false for merged (modular) pieces and natural ones (grand trees, rock faces); true for a
+    solid man-made piece (the destruction thread leaves those out of generated worlds).
 - Game boot (`main.js envKitsFirst`) loads the themes' kits before the first planet is built (capped at 20 s).
 - Cost: with kit art the start planet renders ~2.5 M triangles per frame in a test (hand-made shapes ~0.7 M) but far
   fewer draw calls (~1,000 vs ~3,400). If a machine struggles, lower trees / grove density or switch Kit art off.

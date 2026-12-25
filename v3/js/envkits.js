@@ -16,7 +16,8 @@ const EnvKits = (function () {
 const FILES = {nature: 'stylized_nature', props: 'fantasy_props', village: 'medieval_village', scifi: 'scifi', city: 'downtown_city', rocks: 'polyhaven_rocks',
   // baked with @threenative/procedural-environment (MIT generators, CC0 scans): textured leaf cards / flowers / towers, see CREDITS.md
   garden: 'baked_garden', jungle: 'baked_jungle', dunes: 'baked_dunes', metro: 'baked_metropolis',
-  vehicles: 'vehicles'};   // Kenney Car Kit (CC0): cars, trucks, tractor, cones, crash debris (Regions: towns, farms)
+  vehicles: 'vehicles',   // Kenney Car Kit (CC0): cars, trucks, tractor, cones, crash debris (Regions: towns, farms)
+  ruins: 'dungeon_ruins'};   // Quaternius LowPoly Modular Dungeon (CC0, opengameart.org/content/lowpoly-modular-dungeon-pack): stone walls, columns, arches, stairs -> breakable ruins
 // the game page sits in v3/, the studios in v3/tools/: try the likely folder first (a miss only logs a 'not found')
 const BASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
 const K = {};          // kit -> {state: 0 loading / 1 ok / -1 failed, nodes: {name: Object3D}, parts: {name: part}, wait: []}
@@ -28,7 +29,7 @@ const seq = (base, a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(
    Each list entry: part name, or [part name, kit] when the part is not in the theme's main kit. h = wanted height range
    (m, before the section's size %), so every pack lands at the game's scale (a fighter is 1.8 m). */
 const THEMES = {
-  nature: {label: 'Nature', kits: ['nature', 'rocks'], kit: 'nature',
+  nature: {label: 'Nature', kits: ['nature', 'rocks', 'ruins'], kit: 'nature',
     trees: {pine: {list: seq('Pine_', 1, 5), h: [5, 8]}, round: {list: seq('CommonTree_', 1, 5), h: [4.5, 7.5]}, dead: {list: seq('DeadTree_', 1, 5), h: [4.5, 8]},
       twisted: {list: seq('TwistedTree_', 1, 5), h: [7, 10]}},
     grass: {list: ['Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wispy_Tall', 'Clover_1', 'Clover_2', 'Fern_1', 'Plant_1', 'Plant_7', 'Flower_3_Single', 'Flower_4_Single', 'Flower_3_Group', 'Mushroom_Common'], h: [.35, .8]},
@@ -36,7 +37,7 @@ const THEMES = {
     pillars: {list: ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'], h: [3.2, 6], stack: ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3']},
     columns: {list: ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'], h: [3, 5]},
     props: {list: ['Bush_Common', 'Bush_Common_Flowers', 'Plant_1_Big', 'Flower_4_Group', 'Flower_3_Group'], h: [.8, 1.6]},
-    builds: ['grand_tree', 'rock_face']},
+    builds: ['grand_tree', 'rock_face', 'ruin', 'colonnade']},
   village: {label: 'Medieval village', kits: ['village', 'props', 'nature'], kit: 'village',
     trees: {pine: {list: [['Pine_1', 'nature'], ['Pine_3', 'nature']], h: [5, 7.5]}, round: {list: seq('CommonTree_', 1, 5).map(n => [n, 'nature']), h: [4.5, 7]},
       dead: {list: [['DeadTree_1', 'nature'], ['DeadTree_2', 'nature']], h: [4, 6.5]}, twisted: {list: seq('CommonTree_', 1, 5).map(n => [n, 'nature']), h: [4.5, 7]}},
@@ -56,7 +57,7 @@ const THEMES = {
     pillars: {list: ['pillar:metal'], h: [4, 7], stack: ['Metal_Column_Bottom', 'Metal_Column_Center', 'Metal_Column_Top']},
     columns: {list: ['Prop_Planter_Single', 'Sidewalk_Planter'], h: null},
     props: {list: ['Prop_Bollard', 'Prop_ACUnit', 'Prop_Planter_Single', ['Crate_Metal', 'props'], ['Bucket_Metal', 'props'], ['Barrel', 'props'], ['Bench', 'props']], h: null},
-    builds: ['Building_Small_1', 'Building_Medium_2_001', 'Building_Large_2']},
+    builds: ['city_block', 'city_block', 'city_block', 'city_tower']},
   scifi: {label: 'Sci-fi', kits: ['scifi', 'nature'], kit: 'scifi', noTrees: true,
     trees: null,
     grass: {list: ['Prop_Vent_Small', 'Prop_Clamp', 'Prop_Light_Floor', 'Prop_Cable_1'], h: null},
@@ -68,7 +69,7 @@ const THEMES = {
   /* Baked themes (2026-12-13, "small and efficient, but must not look low poly"): textured leaf-card trees at their
      lightest LOD (1.3-4k triangles), real flower / grass clumps (50-500 triangles), all swaying in the wind (WIND below).
      'part:<name>' in builds = that whole piece of the theme's kit as a set piece (a grand tree, a tower). */
-  garden: {label: 'Sakura garden (baked)', kits: ['garden', 'nature', 'rocks'], kit: 'garden',
+  garden: {label: 'Sakura garden (baked)', kits: ['garden', 'nature', 'rocks', 'ruins'], kit: 'garden',
     trees: {pine: {list: ['Bamboo_1', 'Bamboo_2'], h: [6, 9]}, round: {list: seq('Sakura_', 1, 3), h: [4.5, 7]}, dead: {list: ['Maple_1', 'Maple_2'], h: [3.5, 5.5]},
       twisted: {list: ['Ginkgo_1', 'Ginkgo_2'], h: [6, 9]}},
     grass: {list: ['lushgrass', 'meadowgrass', 'seedgrass', 'clover', 'daisy', 'bluebell', 'lavender', 'sasa', 'plume', 'poppy', 'fireweed'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.3, .7]},
@@ -76,8 +77,8 @@ const THEMES = {
     pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.2, 6], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
     columns: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_3', 'nature']], h: [3, 5]},
     props: {list: ['Shrub_azalea', 'Shrub_hazel', 'Shrub_blueberry'], h: [.8, 1.6]},
-    builds: ['part:Sakura_Grand_4', 'part:Sakura_Grand_5', 'part:Ginkgo_Grand_3', 'rock_face'], grand: [9, 13]},
-  jungle: {label: 'Jungle (baked)', kits: ['jungle', 'nature', 'rocks'], kit: 'jungle',
+    builds: ['part:Sakura_Grand_4', 'part:Sakura_Grand_5', 'part:Ginkgo_Grand_3', 'rock_face', 'colonnade'], grand: [9, 13]},
+  jungle: {label: 'Jungle (baked)', kits: ['jungle', 'nature', 'rocks', 'ruins'], kit: 'jungle',
     trees: {pine: {list: ['Araucaria_1', 'Araucaria_2'], h: [7, 10]}, round: {list: ['Kapok_1', 'Kapok_2'], h: [6, 9]}, dead: {list: seq('Coconut_', 1, 3), h: [5, 8]},
       twisted: {list: ['Jacaranda_1', 'Jacaranda_2'], h: [5, 8]}},
     grass: {list: ['lushgrass', 'sasa', 'swordfern', 'bracken', 'treefernling', 'reeds', 'tussock', 'clover'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.35, .9]},
@@ -85,8 +86,8 @@ const THEMES = {
     pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.2, 6], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
     columns: {list: [['Rock_Medium_2', 'nature']], h: [3, 5]},
     props: {list: ['Shrub_elephantear', 'Shrub_bromeliad', 'Shrub_salal', 'Banana_1'], h: [.9, 2.2]},
-    builds: ['part:Kapok_Grand_3', 'part:Kapok_Grand_4', 'part:Baobab_Grand_1', 'rock_face'], grand: [10, 14]},
-  dunes: {label: 'Desert dunes (baked)', kits: ['dunes', 'nature', 'rocks'], kit: 'dunes',
+    builds: ['part:Kapok_Grand_3', 'part:Kapok_Grand_4', 'part:Baobab_Grand_1', 'rock_face', 'ruin', 'ruin'], grand: [10, 14]},
+  dunes: {label: 'Desert dunes (baked)', kits: ['dunes', 'nature', 'rocks', 'ruins'], kit: 'dunes',
     trees: {pine: {list: seq('Saguaro_', 1, 3), h: [3, 5.5]}, round: {list: ['Acacia_1', 'Acacia_2'], h: [4, 6.5]}, dead: {list: ['Joshua_1', 'Joshua_2'], h: [3.5, 6]},
       twisted: {list: ['FanPalm_1', 'FanPalm_2'], h: [4.5, 7]}},
     grass: {list: ['drygrass', 'bunchgrass', 'savannagrass', 'marigold'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.3, .7]},
@@ -94,7 +95,7 @@ const THEMES = {
     pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.5, 7], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
     columns: {list: [['Rock_Medium_3', 'nature']], h: [3, 5]},
     props: {list: ['Shrub_agave', 'Shrub_creosote', 'Shrub_thornbush', 'Shrub_rosemary'], h: [.7, 1.5]},
-    builds: ['part:Baobab_Grand_2', 'rock_face', 'rock_face'], grand: [8, 11]},
+    builds: ['part:Baobab_Grand_2', 'rock_face', 'ruin', 'colonnade', 'colonnade'], grand: [8, 11]},
   metropolis: {label: 'Metropolis (baked)', kits: ['metro', 'city', 'garden', 'props'], kit: 'metro',
     trees: {pine: {list: [['Ginkgo_1', 'garden'], ['Ginkgo_2', 'garden']], h: [5, 7]}, round: {list: seq('Sakura_', 1, 3).map(n => [n, 'garden']), h: [4.5, 6.5]},
       dead: {list: [['Maple_1', 'garden']], h: [3.5, 5]}, twisted: {list: [['Maple_2', 'garden']], h: [3.5, 5]}},
@@ -103,10 +104,20 @@ const THEMES = {
     pillars: {list: ['pillar:metal'], h: [4, 7], stack: [['Crate_Metal', 'props'], ['Barrel', 'props'], 'Dumpster']},
     columns: {list: ['Lamp', 'Shelter', 'Antenna'], h: null},
     props: {list: ['Hydrant', 'Mailbox', 'Dumpster', 'Barrier', 'Kerb', ['Prop_Bollard', 'city'], ['Prop_Planter_Single', 'city']], h: null},
-    builds: ['part:Tower_A', 'part:Tower_B', 'part:Tower_C', 'part:Office_A', 'part:Office_B', 'part:Apartments_A', 'part:Apartments_B', 'part:Store_A', 'part:Store_B', 'part:Rowhouses_A', 'part:Warehouse_A', 'part:House_A'],
+    builds: ['city_tower', 'city_tower', 'city_tower', 'city_block', 'city_block'],   // modular (breakable); the baked solid towers / offices / stores are left out
     budget: {props: 3200}}
 };
 const THEME_IDS = Object.keys(THEMES);
+
+/* Material class of a piece (2026-12-25, for destruction: HP, how it breaks, dust colour): wood | stone | brick | concrete |
+   metal | glass | plant, from the part's name (first match wins). A list entry may name it itself: [part, kit, mat]. */
+const MATS = [['glass', /glass|fullwindow|metal_window/i], ['plant', /tree|pine|araucaria|coconut|jacaranda|bush|shrub|grass|flower|fern|plant|leaf|clover|bamboo|sakura|maple|ginkgo|kapok|baobab|palm|saguaro|acacia|joshua|agave|creosote|banana|cover_|mushroom|hedge|hay/i],
+  ['brick', /brick/i], ['wood', /wood|plaster|crate|barrel|cart|wagon|stall|bench|fence|table|workbench|dummy|bookcase|chest|door|bag|log|plank|barn|roof_roundtiles|roof_tower|chimney/i],
+  ['metal', /metal|steel|iron|pipe|vent|clamp|computer|terminal|fan|acunit|bollard|dumpster|hydrant|mailbox|anvil|cauldron|bucket|cage|lamp|antenna|column_(round|hollow|pipes|simple|large)|itemholder|cable|car|truck|tractor|silo/i],
+  ['concrete', /concrete|sidewalk|trim|planter|kerb|barrier|platform|wallastra|wallband|wallwindow|shelter|cornice|roof_|floor|street|manhole|drain|tower_|office|apartment|store|rowhouse|warehouse|house_|garage/i],
+  ['stone', /./]];
+function matOf(name) { name = Array.isArray(name) ? (name[2] || name[0]) : String(name || ''); if (/^(wood|stone|brick|concrete|metal|glass|plant)$/.test(name)) return name;
+  for (const [m, re] of MATS) if (re.test(name)) return m; return 'stone'; }
 
 /* ---------------------------------------------------------------- loading */
 function xhr(url) { return new Promise(res => { try { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer';
@@ -222,10 +233,48 @@ function make(world, theme, key, sub, s) {
   for (let k = 0; k < 4; k++) { const e = world.pick(list); const p = partOf(theme, e); if (!p) continue;
     const ph = Math.max(.02, p.box.max.y - p.box.min.y); let sc = s;
     if (L.h) { const want = world.r(L.h[0], L.h[1]) * s; sc = L.wide ? want / Math.max(.02, Math.max(p.box.max.x - p.box.min.x, p.box.max.z - p.box.min.z)) : want / ph; }
-    const out = build(world, p, sc, {tint: (world.cfg.kits ? world.cfg.kits.tint_pct : 35) / 100}); out.name = p.name; out.p = p; out.sc = sc; return out; }
+    const out = build(world, p, sc, {tint: (world.cfg.kits ? world.cfg.kits.tint_pct : 35) / 100}); out.name = p.name; out.p = p; out.sc = sc; out.mat = matOf(Array.isArray(e) && e[2] ? e[2] : p.name); out.g.userData.mat = out.mat; return out; }
   return null; }
 
-return {FILES, THEMES, THEME_IDS, BUDGET, load, loadKit, loadKits, addWind, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
+/* Merge a modular structure (2026-12-25, with the destruction thread): every module (a child node carrying
+   userData.module, as world3d.js _kitBuild makes them; a door inside a wall stays with its wall) is baked into ONE mesh per
+   material + one ink mesh, so a building costs a few draw calls instead of 150-500. Each vertex keeps its module index in
+   the float attribute `pbMod`; group.userData.pbModules = [{name, mat, row, box: [minX, minY, minZ, maxX, maxY, maxZ]}]
+   (box in the group's own frame), so destruction can cut single modules out in the shader. The merged geometries go into
+   world.geos (freed with the world). Returns the number of modules (0 = nothing to merge, group untouched). */
+function mergeStructure(world, group) {
+  group.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), mods = [], seen = new Map();
+  const ink = world._kitInk, byMat = new Map(), inkParts = [], v = new THREE.Vector3(); let misc = null;
+  const modOf = o => { let top = null; for (let q = o; q && q !== group; q = q.parent) if (q.userData && q.userData.module) top = q; return top; };
+  group.traverse(o => { if (!o.isMesh || o.material === ink) return; const mn = modOf(o) || misc || (misc = {userData: {module: 'misc', mat: 'stone'}});   // loose meshes: one 'misc' module
+    let k = seen.get(mn); if (k == null) { k = mods.length; seen.set(mn, k); mods.push({name: mn.userData.module, mat: mn.userData.mat || matOf(mn.userData.module), row: mn.userData.row || null, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]}); }
+    const part = {geo: o.geometry, mat: o.matrixWorld.clone().premultiply(inv), k};
+    (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(part); if (o.children.some(c => c.isMesh && c.material === ink)) inkParts.push(part); });
+  if (mods.length < 2) return 0;
+  const bake = (parts, material) => { let nv = 0, ni = 0; const hasUv = parts.every(p => p.geo.attributes.uv), hasCol = parts.some(p => p.geo.attributes.color);
+    const csz = hasCol ? Math.max(...parts.map(p => p.geo.attributes.color ? p.geo.attributes.color.itemSize : 3)) : 0;
+    for (const p of parts) { nv += p.geo.attributes.position.count; ni += p.geo.index ? p.geo.index.count : p.geo.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = hasUv ? new Float32Array(nv * 2) : null, col = hasCol ? new Float32Array(nv * csz).fill(1) : null, mod = new Float32Array(nv);
+    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), nm = new THREE.Matrix3(); let o = 0, oi = 0;
+    for (const p of parts) { const a = p.geo.attributes, n = a.position.count, B = mods[p.k].box; nm.getNormalMatrix(p.mat);
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(p.mat); pos[(o + i) * 3] = v.x; pos[(o + i) * 3 + 1] = v.y; pos[(o + i) * 3 + 2] = v.z;
+        B[0] = Math.min(B[0], v.x); B[1] = Math.min(B[1], v.y); B[2] = Math.min(B[2], v.z); B[3] = Math.max(B[3], v.x); B[4] = Math.max(B[4], v.y); B[5] = Math.max(B[5], v.z);
+        if (a.normal) { v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); nor[(o + i) * 3] = v.x; nor[(o + i) * 3 + 1] = v.y; nor[(o + i) * 3 + 2] = v.z; }
+        if (uv) { uv[(o + i) * 2] = a.uv.getX(i); uv[(o + i) * 2 + 1] = a.uv.getY(i); }
+        if (col && a.color) for (let c = 0; c < a.color.itemSize; c++) col[(o + i) * csz + c] = a.color.array[i * a.color.itemSize + c];
+        mod[o + i] = p.k; }
+      if (p.geo.index) { const ix = p.geo.index.array; for (let i = 0; i < ix.length; i++) idx[oi + i] = ix[i] + o; oi += ix.length; } else { for (let i = 0; i < n; i++) idx[oi + i] = o + i; oi += n; }
+      o += n; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (uv) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) g.setAttribute('color', new THREE.BufferAttribute(col, csz)); g.setAttribute('pbMod', new THREE.BufferAttribute(mod, 1));
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); (world.geos || (world.geos = [])).push(g); return new THREE.Mesh(g, material); };
+  const meshes = []; byMat.forEach((parts, material) => meshes.push(bake(parts, material)));
+  if (ink && inkParts.length) meshes.push(bake(inkParts, ink));
+  for (const c of group.children.slice()) group.remove(c);
+  const inner = new THREE.Group(); inner.name = 'merged'; meshes.forEach(m => inner.add(m)); group.add(inner);
+  group.userData.pbModules = mods; group.userData.merged = true; return mods.length; }
+
+return {FILES, THEMES, THEME_IDS, BUDGET, matOf, mergeStructure, load, loadKit, loadKits, addWind, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
   onLoad: f => { LISTEN.push(f); }, set source(f) { source = f; }, get source() { return source; }, state: k => K[k] ? K[k].state : null};
 })();
 if (typeof window !== 'undefined') window.EnvKits = EnvKits;
