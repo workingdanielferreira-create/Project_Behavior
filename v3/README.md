@@ -1630,6 +1630,18 @@ the game builds.
   (define `PB_NOBEND`) and **rolls** under the fight as the anchor moves, so you come back to the same rocks after a lap.
   Planet things are stored as unit vectors (`flatOf` / `surfaceU` convert to / from the sim plane).
 - **Planet off** (Planet section) = the flat walled arena exactly as before (no bend, old bounds, old start spots).
+- **Ranges** (Daniel 2026-12-25): every number setting of a section that shapes a planet has a **range** button. A range =
+  a lowest and highest value; each world picks that setting at random in between (snapped to its step, typed numbers not
+  clamped to the slider). Ranges belong to one planet of the planet system: the studio edits the planet picked over the
+  preview (Planet 1 / 2 / 3); Planets 2 and 3 use Planet 1's range unless they have their own; no range = the plain value,
+  so an old file looks exactly as before. Saved beside the values as `ranges: {p1: {terrain: {mountain_height_m: [10, 50]}},
+  p2: ..., p3: ...}` (`world3d.js mergeRanges`). `World3D.rollCfg(cfg, planet, seed)` makes the copy a `World` builds from
+  (`world.cfg`, the picks in `world.cfg.rolled`): own random numbers per (seed, planet, section, key), so the rest of the
+  layout draws the same numbers as before. WHEN: from the world seed (`opts.rollSeed` overrides), so seed 0 = new picks
+  every fight and a fixed seed = the same picks. Game side reads the home planet's picks through `planet.js WC()`
+  (= `world.cfg`, follows a planet handover); `space3d.js` gives a satellite with its own radius range that size instead of
+  Planet 1's x Size difference. Not ranged: the World seed and the whole-system rule sections (Planet system, Gravity, FX and
+  the world, Cleaves, Impact FX). A preset's values lose their ranges when it is applied.
 - **Sections** (each has its own on / off): Planet (radius, seed: 0 = new random world each fight, ground looks to pick
   from, patchiness, open ground at the start, globe turn speed), Gravity (gravity, jump height, jumps in a row, fast fall,
   bounce, ground splat speed, launch power, launch carry = how far throws fly round the globe, ground slide; 100 % = the old
@@ -2905,3 +2917,31 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
   `World Studio 3D.bat` the browser can't read `v3/assets/env` by itself: click **Art folder…** once and pick that folder
   (remembered).
 
+
+## Purposeful placement (Daniel 2026-12-25)
+
+"Use the assets sparingly, not just spam them all over the place, but actually have a reason behind it." World Studio 3D
+section **Purposeful placement** (`placement` in `characters/world3d.json`, on by default; off = the old even scatter).
+Code: `v3/js/placement.js`, called from `world3d.js` (`Placement.plan` after the terrain / water / regions, `spot` from
+`freeU`, `count` for how many of a kind, `coverOk` for ground cover, `finish` at the end). Every number gets a range like
+the other sections.
+
+- **Read the land**: a probe grid (~6 m apart) is read for its zone (peak, high, cliff foot, plain, valley floor, shore,
+  water) only where it is tried.
+- **Every piece comes from a place with a reason**: forests (shores, valley floors, mountain feet); forest-edge trees,
+  shore trees, copses (small woods: what the edges and shores can't hold), a few lone trees on hills; rockfall (loose
+  boulders of mixed sizes, a few stacks, fanned downhill from a cliff foot); outcrops (pillars on high ground); arena cover (2-3 uneven clusters of
+  breakable cover just outside the start clearing, lanes between them); ruins (columns in a broken ring or row); crystal
+  veins (gorges, valley floors, peaks); hamlets (buildings 2-4 together round a little square), yards (props round each
+  building) and a few camps (props at a forest edge or shore). Places keep `site_gap_m` of open land between them, except
+  pairs that belong together (a forest and its edge, a ruin at a forest edge, a camp by a shore). Places stay off the
+  start clearing and the ground before a cave mouth. Pieces inside a place are spaced out (no clumps).
+- **Ecotopes**: the ground look and kit theme change the mix (a rocky moon has almost no forests and more crystal veins,
+  a desert keeps its trees by the water, a city planet has more hamlets).
+- **Sparing**: `amount_pct` scales the per-1,000 m² numbers of pillars, trees, crystals, columns and props (forests keep
+  their own density: fewer groves, still thick); a kind whose places are full stops. Grass grows in patches (thicker by
+  forests, water and hamlets), stones only near rocks and cliffs, small crystals near veins. The number of buildings is
+  kept: a building with no room in its hamlet starts a new one.
+- **Check it**: World Studio's readout shows the open land (share of the planet more than 10 m from anything solid) and
+  the places by reason; **Show placement reasons** draws a ring round each place in its reason's colour. Measured on the
+  default settings: open land 23 % before, about 65 % now, with about half the solid pieces.
