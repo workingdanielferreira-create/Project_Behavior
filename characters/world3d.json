@@ -181,16 +181,6 @@
     "crystals": 3,
     "size_pct": 60
   },
-  "landmarks": {
-    "enabled": true,
-    "count": 8,
-    "kinds": [
-      "monolith",
-      "rock_spire"
-    ],
-    "size_pct": 290,
-    "solid": true
-  },
   "pillars": {
     "enabled": true,
     "density": 3,

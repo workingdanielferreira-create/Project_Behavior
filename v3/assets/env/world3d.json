@@ -181,19 +181,6 @@
     "crystals": 0,
     "size_pct": 25
   },
-  "landmarks": {
-    "enabled": true,
-    "count": 8,
-    "kinds": [
-      "arch",
-      "ruin_wall",
-      "giant_crystal",
-      "monolith",
-      "rock_spire"
-    ],
-    "size_pct": 300,
-    "solid": true
-  },
   "pillars": {
     "enabled": false,
     "density": 1.2,

@@ -176,7 +176,7 @@ const Menu=(function(){
       row('Action shot slow-mo',tog('camSlowmo'),'')+
       row('Letterbox bars',tog('camBars'),'')+
       '<h3 class="sgroup">Sight lines</h3>'+
-      row('Move round obstacles',tog('sightMove'),'Planet: when a tree, pillar or landmark would block the fighters, the camera swings, rises or pulls in to a clear line first.')+
+      row('Move round obstacles',tog('sightMove'),'Planet: when a tree, pillar or building would block the fighters, the camera swings, rises or pulls in to a clear line first.')+
       num('sightMaxDeg','Max swing',0,80,5,'°','How far round the fighters the camera may swing off the shot to see past something.')+
       num('sightRaise','Max rise',0,10,.5,' m','How far it may rise to look over something.')+
       row('See-through',tog('sightFade'),'Anything still between the camera and the fighters dithers out (and comes back once clear).')+

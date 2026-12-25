@@ -84,8 +84,8 @@ function plan(K) {
 
 // ---------------------------------------------------------------- synergy: what loose scenery may stand in a region
 const ALLOW = {
-  desert: {tree: 0, grove: 0, grass: .12, stones: .55, crystal: .25, building: 0, landmark: .8, pillar: .45, prop: .15, column: .3, thing: .08},
-  swamp: {tree: .9, grove: .6, grass: .35, stones: .25, crystal: 0, building: 0, landmark: .15, pillar: .1, prop: .1, column: .1, thing: .1}};
+  desert: {tree: 0, grove: 0, grass: .12, stones: .55, crystal: .25, building: 0, pillar: .45, prop: .15, column: .3, thing: .08},
+  swamp: {tree: .9, grove: .6, grass: .35, stones: .25, crystal: 0, building: 0, pillar: .1, prop: .1, column: .1, thing: .1}};
 function inside(W, g, u, pad) { const R = W.R;
   if (g.type === 'cave') { if (u.angleTo(g.c) * R < g.rad * 1.4 + (pad || 0)) return true; return distPath(g, u, R) < g.w * 1.2 + (pad || 0); }
   return u.angleTo(g.c) * R < g.rad * (g.type === 'desert' || g.type === 'swamp' ? 1.02 : 1.06) + (pad || 0); }
@@ -226,11 +226,11 @@ function buildUrban(W, g) {
       const u = loc(F, x, z, R), face = Math.abs(lx) >= Math.abs(lz) ? DIR(F, 'x').clone().multiplyScalar(Math.sign(lx) || 1) : DIR(F, 'z').clone().multiplyScalar(Math.sign(lz) || 1);
       if (city) { const L = tower ? BLD.tower : dd < .6 ? BLD.mid : dd < .8 ? (W.rnd() < .5 ? BLD.mid : BLD.low) : BLD.low, e = W.pick(L), want = W.r(e[1], e[2]);
         let b = piece(W, 'metro', e[0], {h: want, fit: size * .95}); if (!b) b = standInBuilding(W, size * .8, size * .8, want * .8, W.pick([0x9c8f80, 0x7b8794, 0xb5a58f, 0x6f7f8c]));
-        solid(W, 'building', 'landmarks', u, b.g, gridCols(b.w * .9, b.d * .9, b.h), LAND(W, b.h), face); }
+        solid(W, 'building', 'buildings', u, b.g, gridCols(b.w * .9, b.d * .9, b.h), LAND(W, b.h), face); }
       else { const k = W.pick(['house', 'house', 'house', 'tower_house']); let b = typeof EnvKits !== 'undefined' && EnvKits.part('village', 'Wall_Plaster_Straight') ? W._kitBuild(k, .9) : null;
         if (b && b.rad > size * .8) b = null;
-        if (b) { solid(W, 'building', 'landmarks', u, b.g, b.cols, LAND(W, b.h), face); }
-        else { const s = standInHouse(W, size * .6, size * .7, W.r(3.2, 4.5), W.pick([0xe8dcc2, 0xd9c9a8, 0xcfbfa0]), W.pick([0x8a3b2a, 0x6b4a33, 0x5b5f66])); solid(W, 'building', 'landmarks', u, s.g, gridCols(s.w, s.d, s.h), LAND(W, s.h), face); }
+        if (b) { solid(W, 'building', 'buildings', u, b.g, b.cols, LAND(W, b.h), face); }
+        else { const s = standInHouse(W, size * .6, size * .7, W.r(3.2, 4.5), W.pick([0xe8dcc2, 0xd9c9a8, 0xcfbfa0]), W.pick([0x8a3b2a, 0x6b4a33, 0x5b5f66])); solid(W, 'building', 'buildings', u, s.g, gridCols(s.w, s.d, s.h), LAND(W, s.h), face); }
         // a yard: crates / barrels / a fence along the lot's back
         if (W.rnd() < .6) { const pn = W.pick(['Barrel', 'Crate_Wooden', 'FarmCrate_Apple', 'Bucket_Wooden_1']), q = loc(F, x - Math.sign(lx || 1) * size * .45, z - Math.sign(lz || 1) * size * .1, R), pb = piece(W, 'props', pn, {h: .9});
           if (pb) solid(W, 'prop', 'scenery', q, pb.g, [[0, 0, .45, .9]], PROP(W, .9, 0x8a6a45)); } } } }
@@ -256,7 +256,7 @@ function plaza(W, F, hs, city) { const R = W.R; patch(W, F, -hs - .6, hs + .6, -
   const u = F.c.clone(), st = piece(W, 'rocks', 'horse_statue_01_1k', {h: 3.2});
   const g = new THREE.Group(); g.add(box(W, 2.6, 1.1, 2.6, 0x9a958a)); if (st) { st.g.position.y = 1.1; g.add(st.g); }
   else if (!city) { const w = new THREE.CylinderGeometry(1.2, 1.3, .9, 14); w.translate(0, .45, 0); g.children.length = 0; g.add(W.inked(w, W.toon(0x8d877b), 1.03)); g.add(box(W, .2, 2.2, .2, 0x6b4a33, 0, -1, 0)); g.add(box(W, .2, 2.2, .2, 0x6b4a33, 0, 1, 0)); g.add(roofPrism(W, 2.8, .9, 1.4, 0x7a3b2a, 2.2)); }
-  solid(W, 'building', 'landmarks', u, g, [[0, 0, 1.4, st ? 4.3 : 3]], LAND(W, 4), null, null, 0);
+  solid(W, 'building', 'buildings', u, g, [[0, 0, 1.4, st ? 4.3 : 3]], LAND(W, 4), null, null, 0);
   for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const q = loc(F, a * hs * .7, b * hs * .7, R), m = W._treeMesh('round', .9); solid(W, 'tree', 'scenery', q, m.g, [[0, 0, m.r, m.h]], PROP(W, m.h, W.pal.leaf[0]), null, null, -.05);
     const bn = piece(W, 'props', 'Bench', {len: 1.8}); if (bn) solid(W, 'prop', 'scenery', loc(F, a * hs * .45, b * hs * .7, R), bn.g, [[0, 0, .6, .9]], PROP(W, .9, 0x8a6a45), F.c.clone().sub(q)); } }
 function park(W, F, cx, cz, hs) { const R = W.R; for (let k = 0; k < 4; k++) { const q = loc(F, cx + W.r(-hs, hs) * .7, cz + W.r(-hs, hs) * .7, R), m = W._treeMesh(W.pick(['round', 'round', 'pine']), W.r(.8, 1.1));
@@ -303,15 +303,15 @@ function farmyard(W, F, x0, x1, z0, z1, bales) { const R = W.R, cx = (x0 + x1) /
   // the barn (red, gable roof, white doors) facing into the yard
   const bw = Math.min(8, w * .5), bd = Math.min(10, d * .55), bh = 4.6, barn = new THREE.Group(); barn.add(box(W, bw, bh, bd, 0x9e3324)); barn.add(roofPrism(W, bw * 1.1, 2.6, bd * 1.04, 0x4b3a33, bh));
   barn.add(box(W, bw * .45, bh * .7, .1, 0xf1ece2, 0, 0, bd / 2 + .02)); barn.add(box(W, bw * .36, bh * .6, .12, 0x7a2619, 0, 0, bd / 2 + .05));
-  const ub = loc(F, x1 - bw / 2 - .8, z0 + bd / 2 + .8, R); solid(W, 'building', 'landmarks', ub, barn, gridCols(bw, bd, bh + 2.6), LAND(W, bh + 2.6), V().subVectors(loc(F, cx, cz, R), ub));
+  const ub = loc(F, x1 - bw / 2 - .8, z0 + bd / 2 + .8, R); solid(W, 'building', 'buildings', ub, barn, gridCols(bw, bd, bh + 2.6), LAND(W, bh + 2.6), V().subVectors(loc(F, cx, cz, R), ub));
   // the silo next to it
   const silo = new THREE.Group(), sg = new THREE.CylinderGeometry(1.7, 1.7, 9, 16); sg.translate(0, 4.5, 0); silo.add(W.inked(sg, W.toon(0xc9c6bd), 1.03));
   const dg = new THREE.SphereGeometry(1.75, 16, 8, 0, 6.29, 0, Math.PI / 2); dg.translate(0, 9, 0); silo.add(W.inked(dg, W.toon(0x7d8389), 1.03));
-  solid(W, 'building', 'landmarks', loc(F, x1 - 2.2, z1 - 2.4, R), silo, [[0, 0, 1.8, 10.5]], LAND(W, 10.5));
+  solid(W, 'building', 'buildings', loc(F, x1 - 2.2, z1 - 2.4, R), silo, [[0, 0, 1.8, 10.5]], LAND(W, 10.5));
   // the farmhouse (village kit house, else hand-made)
   const uh = loc(F, x0 + 4.2, z1 - 4.2, R); let hb = typeof EnvKits !== 'undefined' && EnvKits.part('village', 'Wall_Plaster_Straight') ? W._kitBuild('house', .9) : null;
-  if (hb && hb.rad > Math.min(w, d) * .45) hb = null; if (hb) solid(W, 'building', 'landmarks', uh, hb.g, hb.cols, LAND(W, hb.h), V().subVectors(loc(F, cx, cz, R), uh));
-  else { const s = standInHouse(W, 5.5, 6.5, 3.6, 0xeee6d4, 0x5b4335); solid(W, 'building', 'landmarks', uh, s.g, gridCols(s.w, s.d, s.h), LAND(W, s.h), V().subVectors(loc(F, cx, cz, R), uh)); }
+  if (hb && hb.rad > Math.min(w, d) * .45) hb = null; if (hb) solid(W, 'building', 'buildings', uh, hb.g, hb.cols, LAND(W, hb.h), V().subVectors(loc(F, cx, cz, R), uh));
+  else { const s = standInHouse(W, 5.5, 6.5, 3.6, 0xeee6d4, 0x5b4335); solid(W, 'building', 'buildings', uh, s.g, gridCols(s.w, s.d, s.h), LAND(W, s.h), V().subVectors(loc(F, cx, cz, R), uh)); }
   // hay bales, crates, the tractor
   for (let k = 0; k < 4; k++) bales.push(loc(F, x0 + 1.5 + (k % 2) * 1.6, z0 + 1.6 + (k >> 1) * 1.5, R));
   for (const [n, h] of [['FarmCrate_Apple', .6], ['FarmCrate_Carrot', .6], ['Barrel', .95], ['Barrel_Apples', .95]]) { const b = piece(W, 'props', n, {h}); if (b) solid(W, 'prop', 'scenery', loc(F, x1 - bw - 1.2 + W.r(-1, 1), z0 + W.r(1, bd), R), b.g, [[0, 0, .45, h]], PROP(W, h, 0x8a6a45)); }

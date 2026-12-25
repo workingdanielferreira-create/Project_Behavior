@@ -79,7 +79,7 @@ Settings and teams are saved between sessions.
 
 | File | What it holds |
 |---|---|
-| `world3d.js` | **the little planet** (shared with World Studio 3D): settings schema + defaults, the globe bend (vertex shader), ground, sky, atmosphere, ground cover, landmarks, destructibles, debris, craters / trenches / scorch |
+| `world3d.js` | **the little planet** (shared with World Studio 3D): settings schema + defaults, the globe bend (vertex shader), ground, sky, atmosphere, ground cover, destructibles, debris, craters / trenches / scorch |
 | `impact3d.js` | **Impact FX** (shared with World Studio 3D + FX Studio 3D): 10 anime environmental impacts (settings schema + World Studio sections, closed-form pieces, instanced cel + ink pools); see "Impact FX" |
 | `core.js` | constants (arena size, tick, body size), world settings + planet flag (`WORLD_CFG`, `PLANET`, `MAPW` x `MAPH`), maths helpers |
 | `settings.js` | saved settings (control level, speed, camera, quality, teams) |
@@ -88,7 +88,7 @@ Settings and teams are saved between sessions.
 | `realkits.js` | real kits from `data/kits.gen.js` → V3 kits (actions, triggers, dodge, movement) |
 | `renderer.js` | WebGL renderer, scene, toon / ink / additive materials, 2D→3D mapping (`V`, `VA`) |
 | `arena.js` | the flat arena (planet off): floor, sky dome, floating rocks, pillars, rim, stars (`arenaG`) |
-| `planet.js` | the planet in the fight: new world per fight, globe roll (anchor), collisions with pillars / scenery / landmarks, shots blocked, blasts, craters, trenches, gravity numbers `GRAV` |
+| `planet.js` | the planet in the fight: new world per fight, globe roll (anchor), collisions with pillars / scenery / buildings, shots blocked, blasts, craters, trenches, gravity numbers `GRAV` |
 | `lod3d.js` | **efficiency layers** (framework): distance layers bubble / near / far / horizon, view layers in / edge / out (frustum, grown frustum, horizon test behind the home planet), size + hysteresis + stagger conditions, `lodRate` (cosmetic sim rate per layer) |
 | `space3d.js` | **the planet system**: three planets (satellite World3Ds placed from system space), gravity wells + handover, space mode (fighters moving in system space), planet leap (V) + AI seek, soft edge, planet HP / cracks / shatter, far-opponent marker, planet HP bars, layer readout |
 | `impactlive.js` | Impact FX in the fight: world events (splat, landing, heavy hit, K.O., FX impact, scenery break, knockback slide) + FX Studio 3D per-action ground impacts |
@@ -1634,8 +1634,9 @@ the game builds.
   from, patchiness, open ground at the start, globe turn speed), Gravity (gravity, jump height, jumps in a row, fast fall,
   bounce, ground splat speed, launch power, launch carry = how far throws fly round the globe, ground slide; 100 % = the old
   numbers; also used on the flat arena), Sky (stars, nebula, moons, ring chance / width), Atmosphere (haze + distance,
-  clouds, cloud height / speed, dust motes), Ground cover (grass, stones, small crystals per 1,000 m², size), Landmarks
-  (count, kinds: arch / ruined wall / giant crystal / monolith / rock spire, size, solid).
+  clouds, cloud height / speed, dust motes), Ground cover (grass, stones, small crystals per 1,000 m², size).
+  Landmarks (arch / ruined wall / giant crystal / monolith / rock spire) were removed (Daniel 2026-12-25): no section,
+  no builder; an old saved `landmarks` section is dropped by `merge` on load and gone on the next save.
 - **Mountains & valleys** (Daniel 2026-12-02, section `terrain`, on by default, needs the planet): real ground height built
   from stacked **layers** (terraces). `world3d.js _buildTerrain` lays blobs over the globe from the seed: `mountains` (a main
   peak + 2-3 shoulders, `mountain_height_m` x 65-125 %, `mountain_size_m`), `valleys` (a line of 2-3 sunk blobs,
@@ -1707,7 +1708,7 @@ the game builds.
   `planet.js planetFx`:
   - `props`: moving FX (travelling ones + beams) hit the pillars / boulders / trees / crystals their path crossed this
     tick (beam = tail -> head, else last spot -> now), once per effect per item, with the normal break / chip rules
-    (`props_min_damage`), and keep going; landmarks only spark;
+    (`props_min_damage`), and keep going; buildings only spark;
   - `beam_trench`: a beam with damage >= `beam_min_damage` whose head is below `beam_low_m` (or diving into the ground:
     the point where it meets it) digs a trench from its tail's ground spot along everything its head sweeps, width =
     `beam_width_pct` of the beam's; a beam diving straight in also craters;
@@ -1717,7 +1718,7 @@ the game builds.
     >= `impact_min_px` FX px, leaves a crater (+ scorch) where it bursts, `impact_size_pct`.
   FX Studio 3D has no planet: its preview stays flat (no bend, no marks).
 - **Look**: each world picks one ticked ground look (meadow, dusk = the old V3 night, rocky moon, crystal, lava, ice,
-  desert) and randomises moons, ring, nebula, tree kinds, landmark kinds and every placement from the seed.
+  desert) and randomises moons, ring, nebula, tree kinds and every placement from the seed.
 - **Studio**: Orbit / Ground view, Spin, New random world (preview seed), click the planet = test blast (radius 6 m, damage
   80: breaks things, crater + scorch); two 1.8 m stand-ins on the start spot, one jumping with the Gravity numbers (the
   readout gives jump height in bodies and air time). Characters folder (remembered) -> Save writes `world3d.json` there;
@@ -1776,7 +1777,7 @@ layers).
   body + name / distance, on the screen edge when off screen.
 - **Efficiency layers** (`lod3d.js`; `bubble_m` / `near_m` / `far_m`): planets: home = full (its scenery horizon culled,
   `cull_items`), satellite bubble = full, near = scenery over 1.5 m on the half facing the camera (no cover / clouds),
-  far = bare shell (ground + landmarks), horizon = a stand-in sphere; out of view = not drawn and its cosmetic sims frozen
+  far = bare shell (ground + buildings), horizon = a stand-in sphere; out of view = not drawn and its cosmetic sims frozen
   (satellites' `update` runs at `lodRate`). Fighters: real body near and in the home well, else a stand-in + marker (also
   where the bend would stretch it). The bend widens anything high up by (R + h) / R: bodies are narrowed by the same
   (`sysFighterDraw`). `lod_readout` = a readout of the layers + the system's ms per frame. Measured headless (SwiftShader,
@@ -2050,7 +2051,7 @@ make it more cinematic, and avoid all instances of potentially blocking the view
 
 **Sight lines (every camera mode, planet on; Settings group "Sight lines")**
 - Sight rays go from the camera to each on-field fighter's feet / chest / head, plus two to the space between them. They
-  are tested in drawn (bent) space against the standing pillars, boulders, trees, crystals, columns and landmarks near the
+  are tested in drawn (bent) space against the standing pillars, boulders, trees, crystals, columns and buildings near the
   fight, and against the globe. Each item has upright cylinders measured from its mesh (`world3d.js _sightShapes`); a tree
   is a trunk plus its crown, so a low camera can see under the leaves. The game side is `planet.js planetSight`.
 - **Move round obstacles** (`sightAdjust`): every 0.1 s the shot's camera spot is also tried swung round the look point
@@ -2362,7 +2363,6 @@ valleys", tick **Cohesive landscape**. It is off by default, so older worlds are
   - rocks gather at cliff feet and on peaks;
   - crystals sit on peaks and in gorges;
   - buildings go on the plains;
-  - landmarks stand on the heights;
   - grass covers the low ground.
   The weights are the `WANT` table in landscape.js.
 - **Cost:** about double the world build time (a one-off when the world loads), nothing per frame beyond a few more
@@ -2855,7 +2855,7 @@ Doodo picked **one full theme per planet**: each planet of the planet system is 
 `v3/assets/env` kits. World Studio 3D section **"Environment kits (art)"**: Kit art on, Planet 1 / 2 / 3 theme (Nature,
 Medieval village, City, Sci-fi, Random = one the planets before it don't use), Buildings / set pieces, Building size,
 Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts and break rules of the other sections
-(Ground cover, Pillars, Scenery, Landmarks) still apply; the theme only swaps what the pieces are.
+(Ground cover, Pillars, Scenery) still apply; the theme only swaps what the pieces are.
 
 - **`v3/js/envkits.js`** (game + World Studio 3D): `THEMES` table (per theme: kits, trees by tree kind, grass, stones,
   pillars (+ stacks), columns, props, building kinds), loads a kit once (XMLHttpRequest on file://, or World Studio 3D's
@@ -2867,7 +2867,7 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
   theme's art is loaded; until then the hand-made shapes are used and `kitWait` makes the host rebuild
   (`EnvKits.onLoad`: planet.js `planetReset` with the same seed, World Studio 3D `rebuild`). Kit pieces: `_kitCover`
   (instanced, same hide-in-holes bookkeeping), `_treeMesh` (kit tree, sight shapes = trunk + crown), `_kitPillar`,
-  scenery `column` / new breakable kind `prop`, `_buildKitBuilds` / `_kitBuild` (group `landmarks`, kind `building`,
+  scenery `column` / new breakable kind `prop`, `_buildKitBuilds` / `_kitBuild` (group `buildings`, kind `building`,
   solid, never break): `house` / `tower_house` (Medieval Village 2 m wall modules on a W x D grid, corner posts, round-tile
   roof sized to it, door, 2nd floor / chimney), `room` (Sci-Fi 4 m cells walled round, one door), `pad` (landing pad +
   tall columns), `Building_*` (Downtown City), `grand_tree` / `rock_face` (nature). Sci-fi has no trees.

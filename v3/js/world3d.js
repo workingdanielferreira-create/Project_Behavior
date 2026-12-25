@@ -9,7 +9,7 @@
      (installBend, patched into three.js's project_vertex chunk) wraps every normal object onto a sphere of radius R
      about the ANCHOR (the eased fight centre): a point d metres from the anchor sits at arc length d round the globe,
      its height along the local up. Fighters, FX, shots and dust need no changes and follow the curve.
-   - The planet and everything ON it (ground, cover, pillars, scenery, landmarks, craters, clouds, ring) live in one
+   - The planet and everything ON it (ground, cover, pillars, scenery, buildings, craters, clouds, ring) live in one
      group that is NOT bent (define PB_NOBEND). As the anchor moves the group rolls (quaternion Q), so you can run all
      the way round the globe and come back to the same rocks.
    - Planet-fixed things are stored as unit vectors u (planet space). flatOf(u) gives their spot on the sim plane
@@ -87,7 +87,7 @@ const SECTIONS = [
     ['hill_height_m', 'Hill height (m)', 'num', 1.6, 0, 30, 0.1, 'Rounded hills look best at 3-8 m.'],
     ['hill_size_m', 'Hill radius (m)', 'num', 10, 2, 60, 0.5, 'Rounded hills only (bumps are 4-9 m).'],
     // Landscape composer (js/landscape.js): links that tie mountains, valleys and hills together, and zones the rest follows
-    ['compose', 'Cohesive landscape', 'bool', false, 0, 0, 0, 'Mountains, valleys and hills grow links to each other (foothills, passes, crater lakes, river runs, hill stairways ...) and trees, rocks, crystals, buildings and landmarks follow the land. Off = everything placed on its own, as before.'],
+    ['compose', 'Cohesive landscape', 'bool', false, 0, 0, 0, 'Mountains, valleys and hills grow links to each other (foothills, passes, crater lakes, river runs, hill stairways ...) and trees, rocks, crystals and buildings follow the land. Off = everything placed on its own, as before.'],
     ['compose_style', 'Landscape style', 'pick', 'balanced', LS ? Object.entries(LS.STYLES).map(([k, v]) => [k, v[0]]) : [['balanced', 'Balanced']], 0, 0, 'A ready-made set of links. Custom = use the three lists below.'],
     ['link_pct', 'Linked features (%)', 'num', 70, 0, 100, 1, 'Chance for each mountain and valley to grow links.'],
     ['links_each', 'Links each', 'num', 1, 1, 3, 1, 'How many links each linked mountain / valley grows.'],
@@ -95,7 +95,7 @@ const SECTIONS = [
     ['mountain_links', 'Mountain links (Custom style)', 'list', LS ? LS.MOUNTAIN.map(x => x[0]) : [], LS ? LS.MOUNTAIN.map(x => x[0]) : [], 0, 0, LS ? LS.MOUNTAIN.map(x => x[1] + ': ' + x[2]).join(' ') : ''],
     ['valley_links', 'Valley links (Custom style)', 'list', LS ? LS.VALLEY.map(x => x[0]) : [], LS ? LS.VALLEY.map(x => x[0]) : [], 0, 0, LS ? LS.VALLEY.map(x => x[1] + ': ' + x[2]).join(' ') : ''],
     ['hill_links', 'Hill links (Custom style)', 'list', LS ? LS.HILL.map(x => x[0]) : [], LS ? LS.HILL.map(x => x[0]) : [], 0, 0, LS ? LS.HILL.map(x => x[1] + ': ' + x[2]).join(' ') : ''],
-    ['zones', 'Scenery follows the land', 'bool', true, 0, 0, 0, 'With Cohesive landscape on: trees grow at mountain feet, along valleys and shores (few on peaks), rocks gather at cliff feet, crystals on peaks and in gorges, buildings on the plains, landmarks on the heights.'],
+    ['zones', 'Scenery follows the land', 'bool', true, 0, 0, 0, 'With Cohesive landscape on: trees grow at mountain feet, along valleys and shores (few on peaks), rocks gather at cliff feet, crystals on peaks and in gorges, buildings on the plains.'],
     ['layer_m', 'Layer height (m)', 'num', 2.5, 0, 10, 0.1, 'Height of each ground layer (terrace). 0 = smooth slopes, no layers.'],
     ['cliff_pct', 'Cliff steepness (%)', 'num', 80, 0, 98, 1, 'How much of each layer is flat ledge; the rest is the cliff face up to the next layer. Higher = narrower, steeper cliffs.'],
     ['strata', 'Layer colours', 'bool', true, 0, 0, 0, 'Each layer gets its own colour band (deep valley floors, rocky heights, pale peaks); cliff faces show striped rock.'],
@@ -176,12 +176,6 @@ const SECTIONS = [
     ['stones', 'Small stones', 'num', 6, 0, 80, 1, ''],
     ['crystals', 'Small crystals', 'num', 2, 0, 40, 0.5, ''],
     ['size_pct', 'Size (%)', 'num', 100, 20, 400, 5, '']]},
-  {id: 'landmarks', title: 'Landmarks', help: 'A few big set pieces that work as cover. Never break.', fields: [
-    ['enabled', 'Landmarks on', 'bool', true],
-    ['count', 'How many', 'num', 4, 0, 16, 1, 'Over the whole planet.'],
-    ['kinds', 'Kinds to pick from', 'list', ['arch', 'ruin_wall', 'giant_crystal', 'monolith', 'rock_spire'], ['arch', 'ruin_wall', 'giant_crystal', 'monolith', 'rock_spire'], 0, 0, ''],
-    ['size_pct', 'Size (%)', 'num', 100, 30, 300, 5, ''],
-    ['solid', 'Solid (blocks bodies and shots)', 'bool', true]]},
   {id: 'pillars', title: 'Destructible: pillars & boulders', help: 'Rock pillars and boulder stacks. Block bodies and shots; break on strong hits, throws and blasts.', fields: [
     ['enabled', 'Pillars on', 'bool', true],
     ['density', 'Pillars per 1,000 m²', 'num', 1.2, 0, 10, 0.1, ''],
@@ -376,7 +370,7 @@ class World {
     this.sky = new THREE.Group(); this.sky.name = 'pb_sky'; scene.add(this.sky);          // follows the camera
     this.area = 4 * Math.PI * this.R * this.R;
     this._pickTheme(opts);
-    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildRegions(); this._buildSky(); this._buildAtmos(); this._buildCover(); this._buildLandmarks();
+    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildRegions(); this._buildSky(); this._buildAtmos(); this._buildCover();
     this._buildKitBuilds(); this._buildPillars(); this._buildScenery(); this._buildWater(); this._place();
   }
   /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
@@ -768,7 +762,7 @@ class World {
   _showCover(list) { const M = new THREE.Matrix4(), dirty = new Set();
     for (let k = 0; k < list.length; k += 2) { const c = list[k], i = list[k + 1]; if (--c.hid[i] === 0) { c.im.setMatrixAt(i, M.fromArray(c.keep, i * 16)); dirty.add(c); } }
     dirty.forEach(c => { c.im.instanceMatrix.needsUpdate = true; }); }
-  // ---------------------------------------------------------------- items (solids): pillars, scenery, landmarks
+  // ---------------------------------------------------------------- items (solids): pillars, scenery, buildings
   _addItem(kind, group, u, mesh, cols, o) {
     const it = Object.assign({kind, group, u, mesh, hp: 1, maxHp: 1, dead: false, regrowAt: 0, solid: true, breakable: true, color: 0x888888, height: 2}, o || {});
     it.cols = cols.map(c => ({item: it, u: c.u || u, r: c.r, h: c.h})); it.cols.forEach(c => this.solids.push(c));
@@ -804,29 +798,6 @@ class World {
           made.set(m, c); it.fadeMats.push(c); }
         o.userData.pbMat = m; o.material = c; }); }
     it.fadeU.value = k; }
-  _buildLandmarks() {
-    const L = this.cfg.landmarks; if (!L.enabled || !L.count || !L.kinds.length) return; const s = L.size_pct / 100, pal = this.pal;
-    for (let i = 0; i < L.count; i++) { const kind = this.pick(L.kinds); const u = this.freeU(6 * s, 60, 'landmark'); if (!u) continue;
-      const g = new THREE.Group(); const rock = this.toon(pal.rock[0]), rock2 = this.toon(pal.rock[1]); let cols = [];
-      const spin = this.r(0, Math.PI * 2); this.orient(g, u, 0, spin, 3 * s);
-      const colAt = (lx, lz, r, h) => { const p = new THREE.Vector3(lx, 0, lz).applyQuaternion(g.quaternion).add(g.position).normalize(); return {u: p, r, h}; };
-      if (kind === 'arch') { const h = this.r(7, 10) * s, sp = this.r(4, 6) * s;
-        for (const x of [-sp, sp]) { const leg = this.inked(new THREE.BoxGeometry(1.4 * s, h, 1.4 * s), rock); leg.position.set(x, h / 2, 0); g.add(leg); cols.push(colAt(x, 0, .9 * s, h)); }
-        const top = this.inked(new THREE.BoxGeometry(sp * 2 + 2.4 * s, 1.3 * s, 1.8 * s), rock2); top.position.y = h + .5 * s; top.rotation.z = this.r(-.05, .05); g.add(top); }
-      else if (kind === 'ruin_wall') { const n = 3 + (this.rnd() * 3 | 0); let x = -n * 1.1 * s;
-        for (let k = 0; k < n; k++) { const h = this.r(1.5, 6) * s; const b = this.inked(new THREE.BoxGeometry(2 * s, h, 1 * s), k % 2 ? rock : rock2); b.position.set(x, h / 2, this.r(-.2, .2)); b.rotation.y = this.r(-.1, .1); g.add(b); cols.push(colAt(x, 0, 1.05 * s, h)); x += 2.2 * s; } }
-      else if (kind === 'giant_crystal') { const cm = this.basic(this.pick(pal.crystal)); const h = this.r(9, 15) * s;
-        const c0 = this.inked(new THREE.OctahedronGeometry(1, 0), cm, 1.08); c0.scale.set(2 * s, h / 2, 2 * s); c0.position.y = h * .42; g.add(c0);
-        for (let k = 0; k < 4; k++) { const c = this.inked(new THREE.OctahedronGeometry(1, 0), cm, 1.08); const a = k / 4 * 6.28 + this.r(-.3, .3); c.scale.set(.9 * s, this.r(2, 4) * s, .9 * s); c.position.set(Math.cos(a) * 1.8 * s, 1.4 * s, Math.sin(a) * 1.8 * s); c.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); g.add(c); }
-        cols.push(colAt(0, 0, 2.4 * s, h)); }
-      else if (kind === 'monolith') { const h = this.r(10, 16) * s; const m = this.inked(new THREE.BoxGeometry(2.2 * s, h, .9 * s), this.toon(0x15161c)); m.position.y = h / 2 - .5; m.rotation.z = this.r(-.08, .08); g.add(m);
-        const glow = new THREE.Mesh(new THREE.PlaneGeometry(.25 * s, h * .7), this.basic(this.pick(pal.crystal), {side: THREE.DoubleSide})); glow.position.set(0, h * .5, .47 * s); g.add(glow); cols.push(colAt(0, 0, 1.3 * s, h)); }
-      else { const h = this.r(12, 20) * s; let y = 0, r = 3 * s;   // rock spire
-        while (y < h) { const seg = this.inked(new THREE.CylinderGeometry(r * .75, r, h / 4, 6), y % 2 ? rock : rock2, 1.04); seg.position.set(this.r(-.3, .3), y + h / 8, this.r(-.3, .3)); seg.rotation.y = this.r(0, 1); g.add(seg); y += h / 4; r *= .72; }
-        cols.push(colAt(0, 0, 2.6 * s, h)); }
-      if (!L.solid) cols = [];
-      this._addItem('landmark', 'landmarks', u, g, cols, {breakable: false, solid: !!L.solid, color: pal.rock[0], height: 8 * s}); }
-  }
   /* kit pillar: one piece sized to the theme's height range, a stack of 2-3 pieces (rocks, crates, barrels; the city's
      metal column = bottom / centre / top in order), or the city's tall metal column (bottom + centres + top, thickened) */
   _kitPillar(s, stack) {
@@ -905,14 +876,14 @@ class World {
       if (!u) continue; placed.push({u, r: m.r}); made++; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem('tree', 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h, grove: true}); } }
   }
-  // ---------------------------------------------------------------- kit buildings / set pieces (landmarks: solid, never break)
+  // ---------------------------------------------------------------- kit buildings / set pieces (group buildings: solid, never break)
   _buildKitBuilds() {
     const KT = this.kitTheme(), KC = this.cfg.kits; if (!KT || !KT.builds || !(KC.buildings > 0)) return; const s = KC.building_size_pct / 100;
     for (let i = 0; i < Math.min(40, KC.buildings); i++) { const b = this._kitBuild(this.pick(KT.builds), s); if (!b) continue;
       const u = this.freeU(b.rad, 60, 'building'); if (!u) continue;
       this.orient(b.g, u, -.15, this.r(0, Math.PI * 2), Math.min(b.rad * .6, 6));
       const cols = b.cols.map(c => ({u: new THREE.Vector3(c[0], 0, c[1]).applyQuaternion(b.g.quaternion).add(b.g.position).normalize(), r: c[2], h: c[3]}));
-      this._addItem('building', 'landmarks', u, b.g, cols, {breakable: false, solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme}); } }
+      this._addItem('building', 'buildings', u, b.g, cols, {breakable: false, solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme}); } }
   /* one set piece of the theme, built round its own origin: {g, h, rad (footprint radius, m), cols: [[x, z, r, h]] (local, m)}
      house / tower_house = Medieval Village modular walls (2 m x 3.12 m) on a W x D module grid, corner posts, a round-tile
      roof sized to it, a door, sometimes a second floor / chimney; room = Sci-Fi 4 m cells walled round with one door; pad =

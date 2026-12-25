@@ -7,7 +7,7 @@
    DISTANCE LAYERS (camera -> the subject's surface, m)
      0 bubble   < bubble_m   full detail, full sim (the fight)
      1 near     < near_m     full models; planets keep their scenery; cosmetic sims every frame
-     2 far      < far_m      planets = bare shells (ground, landmarks); cosmetic sims every 4th frame; fighters = stand-in + marker
+     2 far      < far_m      planets = bare shells (ground, buildings); cosmetic sims every 4th frame; fighters = stand-in + marker
      3 horizon  beyond       planets = one stand-in sphere; no cosmetic sims; fighters = marker only
    VIEW LAYERS
      in    inside the view (sphere vs the camera frustum)

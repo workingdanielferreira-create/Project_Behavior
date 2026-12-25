@@ -166,7 +166,7 @@ function camStep(rdt,idle){sightFrame++;
     // the look leans toward the opponent (it enters the frame; the lean stays shorter than the camera's distance, so you stay in)
     if(dv){const n=dv.clone().normalize(),k=dist*.38*LR;look.addScaledVector(n,k);}
     fr.fov+=6*LR;}
-  // sight lines (sightlines.js): swing / rise / pull in to a clear line past trees, pillars, landmarks
+  // sight lines (sightlines.js): swing / rise / pull in to a clear line past trees, pillars, buildings
   const placed=sightAdjust(tgt,look,rdt,jumped);
   camPos.copy(placed);camLook.copy(look);cam.position.copy(placed);camLookT.copy(look);
   // ---- moments: an action's own camera shot (your fighter only)
