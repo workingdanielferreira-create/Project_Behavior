@@ -699,4 +699,15 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
 - Lucia's upper teeth are modelled about 1 cm above the lip: they come down (`drop`) as the lips part; her lower teeth give way (`sink`) when the lower lip rises. Her fangs are four
   added canine bones, her gums / tongue are tinted by vertex colour, both only on the loaded copy.
 - Checks: every preset cut into every other at five moments (1,585 cuts): no jump in place, no speed step over 4 % of a
-  control's range per frame, neutral = rest, all shape keys 0, about 0.05 ms a frame.
+  control's range per frame, neutral = rest, all shape keys 0. Player about 0.03 ms a frame; with Lucia's folds (below)
+  about 0.75 ms (headless, no GPU).
+- **Mouth and cheeks work together (Daniel's red sketches 2026-12-25)**: a wide mouth stretches the corners to their limit
+  (`corner` about .24-.28 u out, -.1 to -.14 back), and the cheeks, nose-to-mouth fold and jaw line must follow. In the
+  rig table one control drives several bones (`corner` also moves cheekUpper, cheekLower, nasolabial*, outer lips).
+  `bulge` = skin pushed forward off the face as the corner goes out; `slant` = the pressed-down brow lays the inner lid
+  at an angle. Move `lipUO` / `lipLO` along with `corner`: left behind, they make a square flap at the lip corner.
+- **Folds in the light** (`f3Folds`, `F3_FOLD`, Lucia only): sliding skin bones does not turn the normals, so creases were
+  lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `lines` = the nose-to-mouth
+  fold and the crease behind a stretched corner, drawn per pixel in the skin material (`f3LineHook`, on top of
+  `c3dShadeHook`; the mesh is too coarse to tint a thin line) by strength of the pose (`how`). Light and tint only;
+  `f3Rest` puts it all back.
