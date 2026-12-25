@@ -182,7 +182,7 @@ function solid(W, kind, group, u, g, cols, opts, dir, axis, lift) { W.orient(g, 
   return W._addItem(kind, group, u, g, cu, opts); }
 function gridCols(w, d, h) { const st = Math.max(1.4, Math.min(w, d) / 2), nx = Math.max(1, Math.round(w / st)), nz = Math.max(1, Math.round(d / st)), out = [];
   for (let a = 0; a < nx; a++) for (let c = 0; c < nz; c++) out.push([-w / 2 + (a + .5) * w / nx, -d / 2 + (c + .5) * d / nz, Math.max(w / nx, d / nz) * .62, h]); return out; }
-const LAND = (W, h) => ({breakable: false, solid: true, color: W.pal.rock[0], height: h});
+const LAND = (W, h) => ({solid: true, color: W.pal.rock[0], height: h});   // structures (js/destruct3d.js): drafting placeholders, breakable
 const PROP = (W, h, col, hpK) => { const S = W.cfg.scenery; return {hp: S.hp * (hpK || 1), maxHp: S.hp * (hpK || 1), solid: true, color: col || 0x888888, height: h}; };
 function box(W, w, h, d, col, y, x, z) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x || 0, (y || 0) + h / 2, z || 0); return W.inked(g, W.toon(col), 1.02); }
 
@@ -352,7 +352,7 @@ function buildDesert(W, g) {
     k++; solid(W, 'prop', 'scenery', u, b.g, [[0, 0, Math.max(.3, e[3] * (e[0] === 'Shrub_agave' ? 1 : 1)), b.h]], PROP(W, b.h, 0x4f7f3a)); }
   const rocks = ['moon_rock_01_1k', 'moon_rock_03_1k', 'moon_rock_05_1k', 'rock_07_1k', 'rock_09_1k'];
   for (let k = 0, n = Math.round(g.rad * g.rad / 260), tries = 0; k < n && tries < n * 5; tries++) { const u = at(); if (!ok(u, 1.2)) continue; const h = W.r(.8, 2.4), b = piece(W, 'rocks', W.pick(rocks), {h, tint: .2}); if (!b) break; k++;
-    solid(W, 'prop', 'scenery', u, b.g, [[0, 0, Math.max(.5, Math.min(b.w, b.d) * .45), b.h]], Object.assign(PROP(W, b.h, 0xa08a6a), {breakable: false}), null, null, -.15); }
+    solid(W, 'prop', 'scenery', u, b.g, [[0, 0, Math.max(.5, Math.min(b.w, b.d) * .45), b.h]], PROP(W, b.h, 0xa08a6a, 2), null, null, -.15); }
   const grass = []; for (let k = 0, n = Math.round(g.rad * g.rad / 9); k < n && grass.length < 600; k++) { const u = at(.98); if (!W.steepU(u, .3) && !W.wetU(u)) grass.push({u, lift: -.02, s: W.r(.7, 1.3)}); }
   kitInst(W, 'dunes', 'Cover_drygrass_1', grass.filter((_, i) => i % 3 === 0), .5); kitInst(W, 'dunes', 'Cover_drygrass_2', grass.filter((_, i) => i % 3 === 1), .45); kitInst(W, 'dunes', 'Cover_bunchgrass_1', grass.filter((_, i) => i % 3 === 2), .5); }
 
@@ -378,13 +378,13 @@ function buildCave(W, g) {
   for (let k = 0; k < 8; k++) { const u = atC([.35, .85]), h = W.r(1.2, 3.2), cg = new THREE.ConeGeometry(W.r(.35, .75), h, 7); cg.translate(0, h / 2, 0); const o = new THREE.Group(); o.add(W.inked(cg, rock, 1.05));
     solid(W, 'prop', 'scenery', u, o, [[0, 0, .5, h]], PROP(W, h, W.pal.rock[1]), null, null, -.1); }
   for (let k = 0; k < 12; k++) { const u = atC([0, .8]), top = W.hNoCave(u), fl = W.hU(u); if (top - fl < 6) continue; const L = W.r(1.4, Math.min(4, (top - fl) * .35)), cg = new THREE.ConeGeometry(W.r(.3, .6), L, 6); cg.rotateX(Math.PI); cg.translate(0, -L / 2, 0);
-    const o = W.inked(cg, rock, 1.05); W.orient(o, u, top - fl - .1, W.r(0, 6.28)); W.root.add(o); }
+    const o = W.inked(cg, rock, 1.05); W.orient(o, u, top - fl - .1, W.r(0, 6.28)); W.root.add(o); (g.hang || (g.hang = [])).push(o); }   // dropped by a cave-in (js/destruct3d.js)
   const cry = W.pal.crystal || [0x7de3ff, 0xb48cff];
   for (let k = 0; k < 9; k++) { const u = k < 7 ? atC([.55, .95]) : distOnPath(g, k === 7 ? .12 : .2, k === 7 ? 3.2 : -3.2, R), c = W.pick(cry), o = new THREE.Group(), mat = W.basic(c); let h = 0;
     for (let q = 0; q < 4; q++) { const og = new THREE.OctahedronGeometry(1, 0), hh = W.r(.8, 2.2); og.scale(.32, hh, .32); const m = W.inked(og, mat, 1.1); m.position.set(Math.cos(q * 1.7) * .4, hh * .6, Math.sin(q * 1.7) * .4); m.rotation.z = W.r(-.4, .4); o.add(m); h = Math.max(h, hh * 1.6); }
     solid(W, 'crystal', 'scenery', u, o, [[0, 0, .7, h]], PROP(W, h, c), null, null, -.1); }
   for (const sd of [-1, 1]) { const u = distOnPath(g, .02, sd * 5.5, R), b = piece(W, 'rocks', W.pick(['moon_rock_02_1k', 'moon_rock_04_1k', 'rock_09_1k']), {h: W.r(1.8, 3), tint: .3});
-    if (b) solid(W, 'prop', 'scenery', u, b.g, [[0, 0, Math.max(.8, Math.min(b.w, b.d) * .45), b.h]], Object.assign(PROP(W, b.h), {breakable: false}), null, null, -.3); } }
+    if (b) solid(W, 'prop', 'scenery', u, b.g, [[0, 0, Math.max(.8, Math.min(b.w, b.d) * .45), b.h]], PROP(W, b.h, null, 2), null, null, -.3); } }
 function distOnPath(g, t, side, R) { const N = g.path.length - 1, f = t * N, k = Math.min(N - 1, Math.floor(f)), a = g.path[k], b = g.path[k + 1], u = a.clone().lerp(b, f - k).normalize(), s = V().crossVectors(u, V().subVectors(b, a)).normalize();
   return u.addScaledVector(s, side / R).normalize(); }
 
