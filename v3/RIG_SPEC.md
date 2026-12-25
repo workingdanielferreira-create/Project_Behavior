@@ -698,7 +698,7 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   again if somebody re-generates Lucia's weights (`--check` only looks).
 - Lucia's upper teeth are modelled about 1 cm above the lip: they come down (`drop`) as the lips part; her lower teeth give way (`sink`) when the lower lip rises. Her fangs are four
   added canine bones, her gums / tongue are tinted by vertex colour, both only on the loaded copy.
-- Checks: every preset cut into every other at five moments (2,980 cuts): no jump in place, no speed step over 4 % of a
+- Checks: every preset cut into every other at five moments (5,125 cuts): no jump in place, no speed step over 4 % of a
   control's range per frame, neutral = rest, all shape keys 0. Player about 0.03 ms a frame; with Lucia's folds (below)
   about 0.75 ms (headless, no GPU).
 - **Mouth and cheeks work together (Daniel's red sketches 2026-12-25)**: in the rig table one control drives several bones
@@ -722,3 +722,13 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   eye, crow's feet. Same per-pixel way as the nose-to-jaw fold; `how` = what makes each one, `mid` = it crosses the middle of
   the forehead with the same strength from both sides (without it a raised single brow cuts the line off dead).
 - `droop` (rig table) = a sad brow lets the outer upper lid hang.
+- **Mouth-only presets** (`F3_MOUTHS`, 25): neutral, stoic, smile_closed / _teeth / _open, growl_closed / _teeth / _fangs,
+  shout_growl, shout_smile, shock_slack, surprise_drop, winded_gasp, rally, smirk, grin, laugh, frown, scared, grit, pain,
+  disgust, pout, pressed, pant. No round "oh": her five lip points a side pinch into a box when pulled into a small circle.
+- **Creases round the mouth** (`F3_MOUTH_LINES`): smile fold, sneer, dimple, frown line, chin. Past 20 degrees of jaw the curved
+  smile fold gives way to the straight nose-to-jaw fold, also in a smiling shout.
+- **Lip corners**: raise `corner` and keep `lipUO` low (about 0 or below) for a smile that ends in a point; a high `lipUO`
+  makes a boxy corner or a torn-looking tip. `f3UpperLip` takes the jaw's share off Lucia's upper lip points (they hung as a
+  dark flap in an open mouth; loaded copy only). `lowerTeeth` sinks at most .14 u, else the teeth come through the chin.
+- `f3Share` limits what eyes and mouth push together (cheek up and forward, side of the nose). Stills drawn without the player
+  have to call it too, else smiles show a cheek ridge the studio does not have.
