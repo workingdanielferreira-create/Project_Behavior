@@ -263,6 +263,7 @@ const SECTIONS = [
 function defaults() {
   const o = {format: 'pb_world3d', version: 1};
   for (const s of SECTIONS) { o[s.id] = {}; for (const f of s.fields) o[s.id][f[0]] = Array.isArray(f[3]) ? f[3].slice() : f[3]; }
+  o.ranges = {};
   return o;
 }
 // Defaults + whatever the file holds (wrong types / unknown keys dropped; numbers kept as typed, no clamping).
@@ -274,8 +275,53 @@ function merge(src) {
       else if (f[2] === 'num' && typeof x === 'number' && isFinite(x)) o[s.id][f[0]] = x;
       else if (f[2] === 'list' && Array.isArray(x)) o[s.id][f[0]] = x.filter(k => f[4].includes(k));
       else if (f[2] === 'pick' && typeof x === 'string' && f[4].some(p => p[0] === x)) o[s.id][f[0]] = x; } }   // pick: one of [value, label] (Impact FX, js/impact3d.js)
+  o.ranges = mergeRanges(src.ranges);
   return o;
 }
+
+/* ------------------------------------------------------------------ ranges (Daniel 2026-12-25)
+   "The world generator is a randomly generated world, so put a range in which it can generate from": any number setting
+   of a section that shapes the planet (RANGE_SECTIONS) can carry a min / max per planet of the planet system. Stored
+   beside the plain values, so the field tuples and old files are unchanged:
+     ranges: {p1: {terrain: {mountain_height_m: [10, 50]}}, p2: {...}, p3: {...}}
+   Planet 2 / 3 without a range of their own use Planet 1's (as they already share every plain value); no range at all =
+   the plain value, so a saved world looks exactly as before until a range is set. Typed numbers are kept as typed (no
+   clamping to the slider). rollCfg() makes the copy a World builds from: every ranged number picked at random between
+   its min and max (snapped to the field's step), from its own random numbers (seed, planet, section, key), so the
+   world's other random draws, and so its layout, are untouched. WHEN it rolls = the seed it is given (World: the world
+   seed, so a fixed seed always gives the same picks and seed 0 new picks every fight; opts.rollSeed changes that).
+   Not ranged: the World seed, and the sections that are game rules for the whole system rather than what a planet is
+   (planet system, gravity, FX and the world, cleaves, Impact FX). */
+const RANGE_SKIP = {planet: ['seed']};
+const RANGE_RULES = ['system', 'gravity', 'fxworld', 'cleaves', 'impactfx'];
+const rangeSection = id => !RANGE_RULES.includes(id) && !/^ifx_/.test(id);
+function rangeField(sid, key) {
+  if (!rangeSection(sid) || (RANGE_SKIP[sid] || []).includes(key)) return null;
+  const s = SECTIONS.find(q => q.id === sid), f = s && s.fields.find(q => q[0] === key); return f && f[2] === 'num' ? f : null; }
+function mergeRanges(src) { const o = {}; if (!src || typeof src !== 'object') return o;
+  for (const p of ['p1', 'p2', 'p3']) { const P = src[p]; if (!P || typeof P !== 'object') continue;
+    for (const sid in P) { const S = P[sid]; if (!S || typeof S !== 'object') continue;
+      for (const k in S) { const r = S[k]; if (!rangeField(sid, k) || !Array.isArray(r) || r.length !== 2 || !r.every(x => typeof x === 'number' && isFinite(x))) continue;
+        ((o[p] = o[p] || {})[sid] = o[p][sid] || {})[k] = [Math.min(r[0], r[1]), Math.max(r[0], r[1])]; } } }
+  return o; }
+// the range planet n (1-3) uses for a setting: its own, else Planet 1's, else null. own = only its own.
+function rangeOf(cfg, n, sid, key, own) { const R = cfg && cfg.ranges; if (!R) return null;
+  const get = p => R[p] && R[p][sid] && R[p][sid][key] || null;
+  return get('p' + n) || (own || n === 1 ? null : get('p1')); }
+function hashStr(h, s) { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+function rollOne(f, r, seed, n, sid) { const lo = Math.min(r[0], r[1]), hi = Math.max(r[0], r[1]); if (!(hi > lo)) return lo;
+  const r01 = rngOf(hashStr(hashStr((seed >>> 0) ^ 0x9e3779b9, 'p' + n + '.' + sid + '.'), f[0]))(), st = f[6];
+  if (!(st > 0)) return lo + r01 * (hi - lo);
+  const steps = Math.floor((hi - lo) / st + 1e-9);   // every step from lo to hi equally likely (ends included)
+  return Math.min(hi, +(lo + Math.floor(r01 * (steps + 1)) * st).toFixed(6)); }
+// a copy of cfg with every number that has a range (for planet n) picked from it. cfg.rolled = {'section.key': value}.
+function rollCfg(cfg, n, seed) { n = n || 1; const R = cfg && cfg.ranges; if (!R || !Object.keys(R).length) return cfg;
+  const o = Object.assign({}, cfg), rolled = {};
+  for (const s of SECTIONS) { if (!cfg[s.id] || !rangeSection(s.id)) continue; let sec = null;
+    for (const f of s.fields) { const r = rangeField(s.id, f[0]) && rangeOf(cfg, n, s.id, f[0]); if (!r) continue;
+      if (!sec) sec = o[s.id] = Object.assign({}, cfg[s.id]);
+      sec[f[0]] = rolled[s.id + '.' + f[0]] = rollOne(f, r, seed, n, s.id); } }
+  o.rolled = rolled; o.planetNo = n; return o; }
 
 /* ------------------------------------------------------------------ the bend (vertex shader) */
 const BEND = {x: 0, y: 0, z: 0, w: 0};   // x / z = anchor (scene units), w = planet radius (0 = flat, no bend)
@@ -355,12 +401,14 @@ function nb(m) { m.defines = Object.assign({}, m.defines || {}, NB); return m; }
 class World {
   // scene: THREE.Scene. cfg: merged settings. opts: {seed, studio}
   constructor(scene, cfg, opts) {
-    opts = opts || {}; this.scene = scene; this.cfg = cfg; this.studio = !!opts.studio;
+    opts = opts || {}; this.scene = scene; this.studio = !!opts.studio;
     // sat = a satellite planet of the planet system (v3/js/space3d.js): no sky / motes of its own, never writes the bend
     // (space3d.js places its root); radius / look may be given (opts.radius, opts.look)
     this.sat = !!opts.sat;
+    this.seed = opts.seed || cfg.planet.seed || ((Math.random() * 1e9) | 0); this.rnd = rngOf(this.seed);
+    // ranges: this planet's own picks (opts.planet = 1-3 of the planet system); this.cfg is what every part reads
+    this.planetNo = opts.planet || 1; this.cfg = cfg = rollCfg(cfg, this.planetNo, opts.rollSeed != null ? opts.rollSeed : this.seed);
     const P = cfg.planet; this.R = Math.max(2, opts.radius || P.radius_m);
-    this.seed = opts.seed || P.seed || ((Math.random() * 1e9) | 0); this.rnd = rngOf(this.seed);
     const looks = (P.looks && P.looks.length ? P.looks : LOOKS); this.lookName = looks[(this.rnd() * looks.length) | 0]; if (opts.look && PAL[opts.look]) this.lookName = opts.look; this.pal = PAL[this.lookName] || PAL.dusk;
     this.Q = new THREE.Quaternion(); this.A = new THREE.Vector3();   // planet roll, anchor (scene units, flat)
     this.time = 0; this.items = []; this.solids = []; this.marks = []; this.debris = []; this.grows = []; this.cover = []; this.slices = [];
@@ -1417,6 +1465,6 @@ function gravityOf(cfg) { const G = cfg.gravity;
   return {gravity: 2600 * G.gravity_pct / 100, jump: G.jump_pct / 100, maxJumps: Math.max(1, Math.round(G.max_jumps)), fastFall: 3.2 * G.fast_fall_pct / 100,
     bounce: G.bounce_pct / 100, splat: G.splat_speed, launchPower: G.launch_power_pct / 100, airFric: 1.1 * 100 / Math.max(1, G.launch_carry_pct), groundFric: 7 * 100 / Math.max(1, G.ground_slide_pct)}; }
 
-return {SECTIONS, LOOKS, PAL, defaults, merge, installBend, bendV, BEND, World, gravityOf};
+return {SECTIONS, LOOKS, PAL, defaults, merge, rangeField, rangeOf, rollCfg, installBend, bendV, BEND, World, gravityOf};
 })();
 if (typeof window !== 'undefined') window.World3D = World3D;

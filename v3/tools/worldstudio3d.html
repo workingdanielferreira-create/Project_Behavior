@@ -80,6 +80,15 @@ details[open] summary .chev { transform: rotate(90deg); }
 .f .reset { min-height: 24px; padding: 0 7px; font-size: 11px; color: var(--muted); }
 .off .f:not(.master) { opacity: .45; }
 .foot { padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+/* ranges (Daniel 2026-12-25): a min / max the generator picks from, per planet */
+.f .rng { min-height: 24px; padding: 0 7px; font-size: 11px; color: var(--muted); }
+.f .rng[aria-pressed="true"] { color: var(--accent); }
+.f .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 6px 8px;
+  border: 1px dashed var(--accent); border-radius: 7px; }
+.f .rrow input[type=number] { width: 72px; }
+.f .rrow .roll { font-family: var(--mono); color: var(--fg); }
+.f.ranged .row input[type=range], .f.ranged .row > input[type=number] { opacity: .4; }
+.rangenote { margin: 10px 14px 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -174,14 +183,18 @@ function rebuild(keepCam) {
   if (window.WScene) WScene.placed();   // the open scene stands on the new world
   drawHud();
   if (world.kitWait) EnvKits.load([world.theme], () => drawHud());   // the HUD says when the art is missing
+  showRolled();
 }
+// ranges: what this preview world picked, beside each range (world3d.js rollCfg)
+function showRolled() { const R = (world && world.cfg.rolled) || {};
+  document.querySelectorAll('#side [data-roll]').forEach(e => { const v = R[e.dataset.roll]; e.textContent = v == null ? '…' : String(+v.toFixed(3)); }); }
 function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v === 'orbit'); $('vGround').setAttribute('aria-pressed', v === 'ground');
   const R = world ? world.R : 55;
   if (v === 'orbit') { ctl.target.set(0, -R, 0); cam.position.set(R * 1.6, R * .7, R * 1.9); ctl.minDistance = R * 1.05; ctl.maxDistance = R * 8; }
   else { const hy = world && world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0;   // on the start ground (Water: the start island)
     ctl.target.set(0, 1 + hy, 0); cam.position.set(0, 4.5 + hy, 11); ctl.minDistance = 2; ctl.maxDistance = R * 3; }
   ctl.update(); }
-$('showPlanet').onchange = () => rebuild(true);
+$('showPlanet').onchange = () => { buildPanel(); rebuild(true); };   // ranges are per planet
 // kit art: rebuild once it has loaded; if it can't be read from disk (browser without file access), offer the folder link
 EnvKits.onLoad(() => { if (world && world.kitWait) rebuild(true); });
 function kitNote() { if (!world || !world.theme) return S.cfg.kits && S.cfg.kits.enabled ? '' : 'kit art off';
@@ -315,20 +328,28 @@ const LABEL = {meadow: 'Meadow', dusk: 'Dusk (V3 night)', moon: 'Rocky moon', cr
 const TIP = window.Landscape ? Object.fromEntries([...Landscape.MOUNTAIN, ...Landscape.VALLEY, ...Landscape.HILL].map(x => [x[0], x[2]])) : {};   // chip tooltips
 function buildPanel() {
   const open = new Set(Array.from(document.querySelectorAll('#side details[open]')).map(d => d.dataset.id)); if (!document.querySelector('#side details')) open.add('planet');
-  let h = '';
+  let h = ''; const pn = +$('showPlanet').value || 1;
+  h += '<p class="rangenote"><b>Ranges</b>: press <b>range</b> beside a number to give it a lowest and highest value; each new world picks it at random in between (a fixed World seed always picks the same). They belong to the planet picked over the preview, now <b>Planet ' + pn + '</b>. Planets 2 and 3 use Planet 1\'s ranges unless they get their own.</p>';
   for (const s of World3D.SECTIONS) { const v = S.cfg[s.id]; const hasMaster = s.fields[0][0] === 'enabled'; const on = !hasMaster || v.enabled;
     h += '<details data-id="' + s.id + '"' + (open.has(s.id) ? ' open' : '') + ' class="' + (on ? '' : 'off') + '"><summary><span class="dot' + (on ? ' on' : '') + '" aria-hidden="true"></span>' + esc(s.title) + '<span class="chev" aria-hidden="true">›</span></summary><div class="sec"><p class="help">' + esc(s.help) + '</p>';
     for (const f of s.fields) { const [k, label, type, def, mn, mx, st, help] = f; const id = s.id + '__' + k; const val = v[k]; const isDef = JSON.stringify(val) === JSON.stringify(DEF[s.id][k]);
-      h += '<div class="f' + (k === 'enabled' ? ' master' : '') + '">';
+      const canR = type === 'num' && !!World3D.rangeField(s.id, k), own = canR && World3D.rangeOf(S.cfg, pn, s.id, k, true), rg = canR && World3D.rangeOf(S.cfg, pn, s.id, k);
+      h += '<div class="f' + (k === 'enabled' ? ' master' : '') + (rg ? ' ranged' : '') + '">';
       if (type === 'bool') h += '<div class="row"><input type="checkbox" id="' + id + '" data-s="' + s.id + '" data-k="' + k + '"' + (val ? ' checked' : '') + '><label for="' + id + '">' + esc(label) + '</label></div>';
-      else if (type === 'num') h += '<div class="row"><label for="' + id + '">' + esc(label) + '</label>' + (isDef ? '' : '<button type="button" class="reset" data-reset="' + s.id + '.' + k + '" title="Back to ' + def + '">reset</button>') + '</div><div class="row"><input type="range" aria-label="' + esc(label) + '" data-s="' + s.id + '" data-k="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + val + '"><input type="number" id="' + id + '" data-s="' + s.id + '" data-k="' + k + '" step="' + st + '" value="' + val + '"></div>';
+      else if (type === 'num') {
+        h += '<div class="row"><label for="' + id + '">' + esc(label) + '</label>' + (isDef ? '' : '<button type="button" class="reset" data-reset="' + s.id + '.' + k + '" title="Back to ' + def + '">reset</button>') +
+          (canR ? '<button type="button" class="rng" data-range="' + s.id + '.' + k + '" aria-pressed="' + !!rg + '" title="' + (rg ? 'Planet ' + pn + ' picks this from a range' : 'Give Planet ' + pn + ' a min / max to pick this from') + '">range</button>' : '') +
+          '</div><div class="row"><input type="range" aria-label="' + esc(label) + '" data-s="' + s.id + '" data-k="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + val + '"><input type="number" id="' + id + '" data-s="' + s.id + '" data-k="' + k + '" step="' + st + '" value="' + val + '"></div>';
+        if (own) h += '<div class="rrow" role="group" aria-label="' + esc(label) + ' range, Planet ' + pn + '">Planet ' + pn + ' picks from <input type="number" aria-label="Lowest" data-rs="' + s.id + '" data-rk="' + k + '" data-ri="0" step="' + st + '" value="' + own[0] + '"> to <input type="number" aria-label="Highest" data-rs="' + s.id + '" data-rk="' + k + '" data-ri="1" step="' + st + '" value="' + own[1] + '"> · this world <span class="roll" data-roll="' + s.id + '.' + k + '">…</span><button type="button" class="reset" data-rclear="' + s.id + '.' + k + '" title="Planet ' + pn + ' uses ' + (pn > 1 && World3D.rangeOf(S.cfg, 1, s.id, k) ? 'Planet 1\'s range' : 'the value above') + ' again">clear</button></div>';
+        else if (rg && s.id === 'planet' && k === 'radius_m') h += '<div class="rrow">Planet ' + pn + ' is sized from Planet 1\'s picked radius x Size difference (section Planet system), unless it gets its own range.<button type="button" class="reset" data-range="' + s.id + '.' + k + '" title="A radius range for Planet ' + pn + ' alone">own range</button></div>';
+        else if (rg) h += '<div class="rrow">Planet ' + pn + ' uses Planet 1\'s range ' + rg[0] + ' to ' + rg[1] + ' · this world <span class="roll" data-roll="' + s.id + '.' + k + '">…</span><button type="button" class="reset" data-range="' + s.id + '.' + k + '" title="A range for Planet ' + pn + ' alone">own range</button></div>'; }
       else if (type === 'pick') h += '<div class="row"><label for="' + id + '">' + esc(label) + '</label><select id="' + id + '" data-s="' + s.id + '" data-k="' + k + '">' + mn.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></div>';
       else h += '<div class="row"><span>' + esc(label) + '</span></div><div class="chips" role="group" aria-label="' + esc(label) + '">' + mn.map(o => '<button type="button" data-s="' + s.id + '" data-k="' + k + '" data-o="' + o + '" aria-pressed="' + val.includes(o) + '"' + (TIP[o] ? ' title="' + esc(TIP[o]) + '"' : '') + '>' + esc(LABEL[o] || o) + '</button>').join('') + '</div>';
       if (help) h += '<div class="help">' + esc(help) + '</div>';
       h += '</div>'; }
     h += '</div></details>'; }
   h += '<div class="foot"><button type="button" id="resetAll">All back to defaults</button></div>';
-  $('side').innerHTML = h; if (window.WScene) WScene.mount();
+  $('side').innerHTML = h; if (window.WScene) WScene.mount(); showRolled();
   $('resetAll').onclick = () => { if (!confirm('Put every setting back to its default?')) return; S.cfg = World3D.defaults(); changed(true); };
 }
 let rbT = 0;
@@ -349,14 +370,28 @@ async function autoSave() { if (!S.dir || !autoOn()) return; if (saving) { clear
   try { await writeDir(); status('Auto-saved ' + S.dir.name + '/world3d.json · ' + new Date().toLocaleTimeString() + ' · a running game updates within a second.'); }
   catch (e) { status('Auto-save failed: ' + e.message + (e.name === 'NotAllowedError' ? ' (click Reconnect)' : ''), true); }
   finally { saving = false; } }
+// ranges: S.cfg.ranges.p<planet>.<section>.<key> = [lowest, highest] (order fixed on save by World3D.merge)
+const planetNow = () => +$('showPlanet').value || 1;
+function setRange(s, k, r) { const p = 'p' + planetNow(), R = S.cfg.ranges = S.cfg.ranges || {};
+  if (r) { ((R[p] = R[p] || {})[s] = R[p][s] || {})[k] = r; return; }
+  if (R[p] && R[p][s]) { delete R[p][s][k]; if (!Object.keys(R[p][s]).length) delete R[p][s]; if (!Object.keys(R[p]).length) delete R[p]; } }
+function newRange(s, k) { const f = World3D.rangeField(s, k), v = S.cfg[s][k], inh = World3D.rangeOf(S.cfg, planetNow(), s, k); if (inh) return inh.slice();
+  // a start of about +/-20 % round the value (inside the slider), to type over
+  const st = f[6] || 1, w = Math.max(st, Math.abs(v) * .2 || (f[5] - f[4]) * .1), snap = x => +(Math.round(x / st) * st).toFixed(6);
+  return [snap(Math.max(Math.min(f[4], v), v - w)), snap(Math.min(Math.max(f[5], v), v + w))]; }
+$('side').addEventListener('input', e => { const t = e.target; if (t.dataset.ri == null) return;
+  const n = parseFloat(t.value); if (!isFinite(n)) return; const s = t.dataset.rs, k = t.dataset.rk, r = (World3D.rangeOf(S.cfg, planetNow(), s, k, true) || newRange(s, k)).slice();
+  r[+t.dataset.ri] = n; setRange(s, k, r); changed(false); });
 $('side').addEventListener('input', e => { const t = e.target, s = t.dataset.s, k = t.dataset.k; if (!s || !k) return;
   if (t.tagName === 'SELECT') { S.cfg[s][k] = t.value; changed(false); return; }
   if (t.type === 'checkbox') { S.cfg[s][k] = t.checked; changed(true); return; }
   const n = parseFloat(t.value); if (!isFinite(n)) return; S.cfg[s][k] = n;
-  t.closest('.f').querySelectorAll('input').forEach(i => { if (i !== t) i.value = n; }); changed(false); });
-$('side').addEventListener('change', e => { if (e.target.type === 'range' || e.target.type === 'number') buildPanel(); });
+  t.closest('.f').querySelectorAll('input:not([data-ri])').forEach(i => { if (i !== t) i.value = n; }); changed(false); });
+$('side').addEventListener('change', e => { if (e.target.dataset.ri == null && (e.target.type === 'range' || e.target.type === 'number')) buildPanel(); });   // range min / max: no redraw (Tab from min to max keeps going)
 $('side').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.reset) { const [s, k] = b.dataset.reset.split('.'); S.cfg[s][k] = JSON.parse(JSON.stringify(DEF[s][k])); changed(true); return; }
+  if (b.dataset.range) { const [s, k] = b.dataset.range.split('.'); if (World3D.rangeOf(S.cfg, planetNow(), s, k, true)) setRange(s, k, null); else setRange(s, k, newRange(s, k)); changed(true); return; }
+  if (b.dataset.rclear) { const [s, k] = b.dataset.rclear.split('.'); setRange(s, k, null); changed(true); return; }
   if (b.dataset.o) { const L = S.cfg[b.dataset.s][b.dataset.k]; const i = L.indexOf(b.dataset.o);
     if (i >= 0) { if (L.length === 1) { status('Keep at least one ticked (switch the section off instead).', true); return; } L.splice(i, 1); } else L.push(b.dataset.o); changed(true); } });
 
@@ -391,7 +426,10 @@ $('fileIn').onchange = async function () { const f = this.files && this.files[0]
   catch (e) { status('Not a world file: ' + e.message, true); } this.value = ''; };
 PLANET_PRESETS.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; o.title = p.note; $('presetSel').appendChild(o); });
 $('presetSel').onchange = function () { const p = PLANET_PRESETS.find(q => q.id === this.value); this.value = ''; if (!p) return;
-  S.cfg = World3D.merge(applyPlanetPreset(S.cfg, p)); S.dirty = true; buildPanel(); rebuild(true); status('Preset ' + p.name + ': ' + p.note + ' (Save to keep it.)'); if (autoOn() && S.dir) autoSave(); };
+  const keep = JSON.parse(JSON.stringify(S.cfg.ranges || {}));
+  const sets = sec => Object.keys(Object.assign({}, sec === 'terrain' && typeof PRESET_LANDFORM !== 'undefined' ? PRESET_LANDFORM : {}, p.cfg[sec]));   // applyPlanetPreset also resets the landform keys
+  for (const pk in keep) for (const sec in p.cfg) if (keep[pk][sec]) for (const k of sets(sec)) delete keep[pk][sec][k];   // a preset's own values are used as it sets them
+  S.cfg = World3D.merge(Object.assign(applyPlanetPreset(S.cfg, p), {ranges: keep})); S.dirty = true; buildPanel(); rebuild(true); status('Preset ' + p.name + ': ' + p.note + ' (Save to keep it.)'); if (autoOn() && S.dir) autoSave(); };
 /* "Edit in" (js/editin.js, Daniel 2026-12-16): the planet is every fighter's, so the other studio opens on its own last work */
 PBEditIn.mount({self: 'worldstudio', at: document.querySelector('.bar h1'), status: t => status(t), context: () => ({file: window.WScene ? WScene.file() : ''}),
   dirty: () => !!S.dirty || !!(window.WScene && WScene.dirty()), save: async () => { if (!S.dir) return false; if (window.WScene && WScene.dirty() && !await WScene.save()) return false; if (!S.dirty) return true; await $('saveBtn').onclick(); return !S.dirty; }});

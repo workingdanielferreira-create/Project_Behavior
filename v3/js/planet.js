@@ -10,6 +10,9 @@
    - GRAV: the gravity numbers (100 % = the old constants), used on the flat arena too. */
 World3D.installBend();
 const GRAV=World3D.gravityOf(WORLD_CFG);
+// the home planet's settings as it was built: World Studio ranges picked for that planet (world3d.js rollCfg); before a
+// planet exists (or with no ranges) = WORLD_CFG itself
+const WC=()=>PLANET&&world&&world.cfg||WORLD_CFG;
 let world=null;
 if(PLANET)arenaG.visible=false;
 const BODY_R=16;   // fighter body radius on the ground (px)
@@ -93,7 +96,7 @@ function nearSolids(){if(planetSolids&&planetSolids.t===tick)return planetSolids
   for(const c of world.solids){const it=c.item;if(it.dead)continue;const p=world.flatOf(c.u);if(p.th*world.R>140)continue;
     l.push({c,it,x:p.x/K+W/2,y:p.z/K+H/2,r:c.r/K,h:c.h/K});}
   planetSolids={t:tick,l};return l;}
-function cfgOf(it){return it.group==='pillars'?WORLD_CFG.pillars:it.group==='scenery'?WORLD_CFG.scenery:null;}   // buildings: never break, no settings
+function cfgOf(it){return it.group==='pillars'?WC().pillars:it.group==='scenery'?WC().scenery:null;}   // buildings: never break, no settings
 /* Keep flying round (Daniel 2026-11-24): the sim plane is flat, the world is a globe. A point more than half way round
    from the anchor is the same globe spot as the point (once round) closer in from the other side, so it is moved there:
    a fighter thrown past the far side keeps going the same way and comes back round from behind, and the AI / distances
@@ -107,8 +110,8 @@ function planetWrap(){const C=planetCirc(),ax=world.A.x/K+W/2,ay=world.A.z/K+H/2
     if(f===a||f===b)planetWrapped=true;}));
   shots.forEach(s=>wrap(s));}
 const TERR_TELE=160;   // moved more than this in one tick (px) = a blink / wrap / bench: keep the height over the ground
-function terrSlope(){const T=WORLD_CFG.terrain;return Math.tan(Math.min(89,Math.max(1,T.max_slope_deg))*Math.PI/180);}
-function planetTerrain(f){const T=WORLD_CFG.terrain,h=terrPx(f.x,f.y),P=f.tgP;
+function terrSlope(){const T=WC().terrain;return Math.tan(Math.min(89,Math.max(1,T.max_slope_deg))*Math.PI/180);}
+function planetTerrain(f){const T=WC().terrain,h=terrPx(f.x,f.y),P=f.tgP;
   if(!P||f.snap||f.leap>0||f.mv3||f.ko){f.tgP={x:f.x,y:f.y,h};return;}   // scripted moves set their own height
   const dx=f.x-P.x,dy=f.y-P.y,d=Math.hypot(dx,dy),dh=h-P.h;
   if(d>TERR_TELE||Math.abs(dh)<1e-3){P.x=f.x;P.y=f.y;P.h=h;return;}
@@ -123,7 +126,7 @@ function planetTerrain(f){const T=WORLD_CFG.terrain,h=terrPx(f.x,f.y),P=f.tgP;
     else{terrBlock(f,P,dx,dy,-nz);return;}}
   P.x=f.x;P.y=f.y;P.h=terrPx(f.x,f.y);}
 // a cliff in the way: slide along it (or stay), push the speed off it; a hard throw splats; the AI jumps up it
-function terrBlock(f,P,dx,dy,rise){const T=WORLD_CFG.terrain,e=6;
+function terrBlock(f,P,dx,dy,rise){const T=WC().terrain,e=6;
   let gx=terrPx(P.x+e,P.y)-terrPx(P.x-e,P.y),gy=terrPx(P.x,P.y+e)-terrPx(P.x,P.y-e);const gl=Math.hypot(gx,gy);
   if(gl<1e-6){gx=dx;gy=dy;}const gn=Math.hypot(gx,gy)||1;gx/=gn;gy/=gn;   // uphill (into the cliff)
   const m=dx*gx+dy*gy;let sx=P.x,sy=P.y;
@@ -147,10 +150,10 @@ function terrBlock(f,P,dx,dy,rise){const T=WORLD_CFG.terrain,e=6;
 function waterAt(x,y){return PLANET&&world&&world.waterOn?world.waterFlat(pX(x),pZ(y)):null;}
 // depth of water over fighter f's feet if it stood at height z (px over the ground); 0 = dry
 function planetWaterDepth(f,z){const w=waterAt(f.x,f.y);return w?Math.max(0,w.level-(w.ground+Math.max(0,z==null?f.z:z)*K)):0;}
-function planetWade(f){if(!f.wDepth)return 1;const Wt=WORLD_CFG.water;return 1-Math.min(.95,Wt.wade_slow_pct/100)*Math.min(1,f.wDepth/Math.max(.05,Wt.wade_depth_m));}
+function planetWade(f){if(!f.wDepth)return 1;const Wt=WC().water;return 1-Math.min(.95,Wt.wade_slow_pct/100)*Math.min(1,f.wDepth/Math.max(.05,Wt.wade_depth_m));}
 function waterResult(r,x,y){if(r!=='empty')return;shake=Math.max(shake,.6);fx_dust(x,y,6);
   if(typeof callout==='function')callout('WATER BLOWN OUT','','#9fe0ff',.5,true);}
-function planetWater(){const Wt=WORLD_CFG.water;
+function planetWater(){const Wt=WC().water;
   for(const f of allFighters()){const w=waterAt(f.x,f.y),dep=w?w.level-(w.ground+Math.max(0,f.z)*K):0,inW=dep>.02;f.wDepth=inW?dep:0;
     const hx=(f.mvx||0)+(f.vx||0),hy=(f.mvy||0)+(f.vy||0),hs=Math.hypot(hx,hy);
     if(inW){const dir=hs>1?world.tangentAt(w.u,hx,hy):null;
@@ -158,19 +161,19 @@ function planetWater(){const Wt=WORLD_CFG.water;
         waterResult(world.waterHit(w.b,w.u,dir,s,{down:s>1?fall/s:1}),f.x,f.y);f.wT=tick;}
       else if(hs>40&&tick-(f.wT||0)>=ms2t(hs>=Wt.splash_speed?120:Wt.wake_ms)){waterResult(world.waterHit(w.b,w.u,dir,hs,{wake:true,down:0}),f.x,f.y);f.wT=tick;}}
     f.wIn=inW;f.wVz=f.vz;}}
-function waterShot(s){if(!WORLD_CFG.water.shots)return;const w=waterAt(s.x,s.y);if(!w){s.wIn=false;return;}
+function waterShot(s){if(!WC().water.shots)return;const w=waterAt(s.x,s.y);if(!w){s.wIn=false;return;}
   const dep=w.level-(w.ground+(s.z||0)*K+1.1),sp=Math.hypot(s.vx||0,s.vy||0),dir=sp>1?world.tangentAt(w.u,s.vx,s.vy):null;
   if(dep>0){if(!s.wIn){waterResult(world.waterHit(w.b,w.u,dir,Math.hypot(sp,Math.max(0,-(s.vz||0))),{size:.5,down:.4}),s.x,s.y);s.wT=tick;}
     else if(tick-(s.wT||0)>=4){world.waterHit(w.b,w.u,dir,sp,{size:.4,wake:true,down:0});s.wT=tick;}s.wIn=true;}
-  else{s.wIn=false;if(dep>-.45&&tick-(s.wT||0)>=5){world.ripple(w.b,w.u,.05*WORLD_CFG.water.ripple_size_pct/100,.8,2.6,1.4,0);s.wT=tick;}}}   // skims over it: a wake
-function waterFx(e,I){if(!WORLD_CFG.water.shots)return;const G=e.H,w=world.waterFlat(G.x,G.z);if(!w){I._wIn=false;return;}
+  else{s.wIn=false;if(dep>-.45&&tick-(s.wT||0)>=5){world.ripple(w.b,w.u,.05*WC().water.ripple_size_pct/100,.8,2.6,1.4,0);s.wT=tick;}}}   // skims over it: a wake
+function waterFx(e,I){if(!WC().water.shots)return;const G=e.H,w=world.waterFlat(G.x,G.z);if(!w){I._wIn=false;return;}
   const dep=w.level-(w.ground+G.y),P=I._wPrev,sp=P?Math.hypot(G.x-P.x,G.z-P.z)/DT/K:0,sz=Math.max(.4,Math.min(2.5,(e.r||.3)*2.2));
   if(dep<-.5){I._wIn=false;return;}
   const dir=P&&sp>1?world.tangentAt(w.u,G.x-P.x,G.z-P.z):null;
   if(dep>0&&!I._wIn){I._wIn=true;I._wWT=tick;waterResult(world.waterHit(w.b,w.u,dir,sp,{size:sz,down:.3}),G.x/K+W/2,G.z/K+H/2);return;}
   if(tick-(I._wWT||0)<4)return;I._wWT=tick;I._wIn=dep>0;
   if(dep>0)world.waterHit(w.b,w.u,dir,sp,{size:sz*.7,wake:true,down:0});
-  else world.ripple(w.b,w.u,.06*sz*WORLD_CFG.water.ripple_size_pct/100,1,3,1.5,0);}   // a low skim
+  else world.ripple(w.b,w.u,.06*sz*WC().water.ripple_size_pct/100,1,3,1.5,0);}   // a low skim
 function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for(const f of allFighters())planetTerrain(f);if(world.waterOn)planetWater();const L=nearSolids();
   for(const f of allFighters()){
     for(const s of L){if(f.z>s.h)continue;const dx=f.x-s.x,dy=f.y-s.y,d=Math.hypot(dx,dy)||.001,rr=s.r+BODY_R;if(d>=rr)continue;
@@ -191,12 +194,12 @@ function planetShot(s){if(!PLANET||!world)return false;if(world.waterOn)waterSho
   if(world.terrOn){const h=terrPx(s.x,s.y);
     if(s.tgA==null){s.tgA=s.z+h;s.tgP=[s.x,s.y,h];}
     else{s.tgA+=(s.vz||0)*DT;const P=s.tgP,d=Math.hypot(s.x-P[0],s.y-P[1]);s.z=s.tgA-h;   // keeps its true height (stepShots' floor clamp ignored)
-      if(s.z*K+1.1<.15){if(WORLD_CFG.terrain.block_shots&&h-P[2]>d*terrSlope()*.5&&d<=TERR_TELE){   // into a mountain side / cliff
+      if(s.z*K+1.1<.15){if(WC().terrain.block_shots&&h-P[2]>d*terrSlope()*.5&&d<=TERR_TELE){   // into a mountain side / cliff
           fx_sparks(s.x,s.y,0xffc857,8,4,.4);fx_dust(s.x,s.y,2);world.scorch(world.surfaceU(pX(s.x),pZ(s.y)),.5);return true;}
         s.tgA=h+(.15-1.1)/K;s.z=s.tgA-h;}   // skims a gentle slope
       P[0]=s.x;P[1]=s.y;P[2]=h;}}
   for(const o of nearSolids()){if((s.z||0)>o.h)continue;if(Math.hypot(s.x-o.x,s.y-o.y)>o.r+10)continue;const it=o.it;
-    if(it.group==='pillars'&&!WORLD_CFG.pillars.block_shots)continue;
+    if(it.group==='pillars'&&!WC().pillars.block_shots)continue;
     const res=world.hitItem(it,s.dmg,0,world.tangentAt(it.u,s.vx,s.vy));
     if(res==='break'){planetSolids=null;fx_dust(o.x,o.y,5);continue;}
     fx_sparks(s.x,s.y,0xffc857,8,4,(s.z||0)*K+1.1);world.scorch(world.surfaceU(pX(o.x+(s.x-o.x)*.9),pZ(o.y+(s.y-o.y)*.9)),.5);return true;}
