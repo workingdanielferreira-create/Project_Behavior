@@ -698,7 +698,7 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   again if somebody re-generates Lucia's weights (`--check` only looks).
 - Lucia's upper teeth are modelled about 1 cm above the lip: they come down (`drop`) as the lips part; her lower teeth give way (`sink`) when the lower lip rises. Her fangs are four
   added canine bones, her gums / tongue are tinted by vertex colour, both only on the loaded copy.
-- Checks: every preset cut into every other at five moments (5,125 cuts): no jump in place, no speed step over 4 % of a
+- Checks: every preset cut into every other at five moments (22,180 cuts): no jump in place, no speed step over 4 % of a
   control's range per frame, neutral = rest, all shape keys 0. Player about 0.03 ms a frame; with Lucia's folds (below)
   about 0.75 ms (headless, no GPU).
 - **Mouth and cheeks work together (Daniel's red sketches 2026-12-25)**: in the rig table one control drives several bones
@@ -712,8 +712,10 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight
   nose-to-jaw fold, drawn per pixel in the skin material (`f3LineHook`, on top of `c3dShadeHook`) and measured on the POSED
   face, so it stays straight whatever the skin does. Light and tint only; `f3Rest` puts it all back.
-- **Eyes-only presets** (`F3_EYES`, 20): neutral, stoic, glare, fury, resolve, shocked, surprised, smile, snarl, wince, winded, sad,
-  scared, suspicious, smug, tired, closed, cold, wink, dazed. Lids that shut must add up to 1 or more (`lidU` + `lidL`); a
+- **Eyes-only presets** (`F3_EYES`, 44): neutral, stoic, glare, fury, resolve, shocked, surprised, smile, snarl, wince, winded, sad,
+  scared, suspicious, smug, tired, closed, cold, wink, dazed; from Daniel's reference sheets: bored, disinterest, weary, side_eye,
+  contempt, judging, incredulous, eye_roll, hurt_shut, squeeze, hurt, soft, coy, bright, bright_side, cheeky, dreamy, longing,
+  kiss_closed, grieving, tearful, seethe, glare_wide, weighing. Lids that shut must add up to 1 or more (`lidU` + `lidL`); a
   hard squeeze is made to meet on the lower lash line, where the lids fit the eyeball.
 - **Iris and pupil** (`f3Irises`, controls `iris` / `pupil` = size added, 0 = own size): four added bones under the eyeball
   bones, on the loaded copy only. The white of the eye has a hole the size of the iris: its edge follows the iris bone,
@@ -722,13 +724,20 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   eye, crow's feet. Same per-pixel way as the nose-to-jaw fold; `how` = what makes each one, `mid` = it crosses the middle of
   the forehead with the same strength from both sides (without it a raised single brow cuts the line off dead).
 - `droop` (rig table) = a sad brow lets the outer upper lid hang.
-- **Mouth-only presets** (`F3_MOUTHS`, 25): neutral, stoic, smile_closed / _teeth / _open, growl_closed / _teeth / _fangs,
+- **Mouth-only presets** (`F3_MOUTHS`, 50): neutral, stoic, smile_closed / _teeth / _open, growl_closed / _teeth / _fangs,
   shout_growl, shout_smile, shock_slack, surprise_drop, winded_gasp, rally, smirk, grin, laugh, frown, scared, grit, pain,
-  disgust, pout, pressed, pant. No round "oh": her five lip points a side pinch into a box when pulled into a small circle.
+  disgust, pout, pressed, pant; from the reference sheets: bored, mouth_aside, tucked, purse, smile_faint, smile_soft, smile_dimple,
+  parted, playful_open, laugh_side, kiss, snarl_talk, sneer, scowl, loathing, shout_narrow, lip_curl, appalled, moan, cry_out,
+  grimace_thin, clench, sad_pout, quiver, tight_sad. No round "oh": her five lip points a side pinch into a box when pulled into a small circle.
 - **Creases round the mouth** (`F3_MOUTH_LINES`): smile fold, sneer, dimple, frown line, chin. Past 20 degrees of jaw the curved
   smile fold gives way to the straight nose-to-jaw fold, also in a smiling shout.
 - **Lip corners**: raise `corner` and keep `lipUO` low (about 0 or below) for a smile that ends in a point; a high `lipUO`
   makes a boxy corner or a torn-looking tip. `f3UpperLip` takes the jaw's share off Lucia's upper lip points (they hung as a
-  dark flap in an open mouth; loaded copy only). `lowerTeeth` sinks at most .14 u, else the teeth come through the chin.
+  dark flap in an open mouth; loaded copy only). `lowerTeeth` sinks at most .2 u and, as it sinks, lies flatter (23 degrees)
+  and further back: her back teeth stand ~.15 u higher than the front ones and stuck up as tusks beside a small opening.
+- **Small openings**: raise `lipLM` / `lipLI` to .09 or more (that hides the lower teeth) and open with the jaw instead; bring `lipLO` up
+  to .1 - .17 and `lipUO` down to about 0, so only the middle opens and the corners stay sealed.
+- **Emotions** (`F3_EMOTIONS`, 52): 7 for battle + the 45 faces of Daniel's four reference sheets (2026-12-25: Angry, Bored, Cute, Despise,
+  Distrust, Judgemental, Pain, Playful, Romantic, Sad), ids `angry_1` .. `sad_4` = the sheet's numbers. `group` = the heading in the studio.
 - `f3Share` limits what eyes and mouth push together (cheek up and forward, side of the nose). Stills drawn without the player
   have to call it too, else smiles show a cheek ridge the studio does not have.

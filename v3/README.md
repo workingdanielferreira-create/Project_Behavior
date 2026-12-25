@@ -2543,7 +2543,7 @@ expressions on the model's **real face bones**. No shape key and no vertex is to
 warping approach"). Lucia only for now (his choice; Freya's bone table is in `face3d.js` already). The game does not play
 these yet: he approves the faces here first, then they get hooked to moves.
 
-- **Presets** (`F3_EYES` 11, `F3_MOUTHS` 14, `F3_EMOTIONS` 7 = one of each): eyes own brows, forehead, lids, eyeballs and
+- **Presets** (`F3_EYES` 44, `F3_MOUTHS` 50, `F3_EMOTIONS` 52 = one of each, 45 of them after Daniel's reference sheets; cards grouped by mood): eyes own brows, forehead, lids, eyeballs and
   under-eyes; mouth owns lips, jaw, cheeks, nostrils, chin, teeth and tongue, so any eyes go with any mouth. Lashes ride on the lids.
 - **Run time**: way in, hold (drift, breath, tension shake, twitches), way out. At the end: Play once / Repeat / Hold.
 - **Changing faces**: a new face starts from the face shown at that moment, keeps the speed it had and brakes it over
