@@ -67,13 +67,16 @@ function sysBuild(){sysTeardown();const C=SC();if(!PLANET||!world||!C||!C.enable
   SYS.pl=[{i:0,w:world,c:new THREE.Vector3(),R:R0,hp:C.planet_hp,max:C.planet_hp,dead:false,cracks:0,flash:0,imp:null,acc:0}];
   const used=[world.lookName],looks=(WORLD_CFG.planet.looks&&WORLD_CFG.planet.looks.length?WORLD_CFG.planet.looks:World3D.LOOKS);
   const S0=new THREE.Vector3(0,R0,0),az=[.55,.55+2.35];
-  for(let k=1;k<n;k++){const R=R0*(1+(k===1?.8:-.6)*C.size_mix_pct/100),T=R0+R+C.gap_m;
+  for(let k=1;k<n;k++){const sd=(world.seed+7919*k)%2147483647||k;
+    // World Studio ranges: a Planet 2 / 3 radius range of its own sets its size, else Planet 1's size x the size difference
+    const ownR=World3D.rangeOf(WORLD_CFG,k+1,'planet','radius_m',true)?World3D.rollCfg(WORLD_CFG,k+1,sd).planet.radius_m:0;
+    const R=ownR>0?ownR:R0*(1+(k===1?.8:-.6)*C.size_mix_pct/100),T=R0+R+C.gap_m;
     const d=new THREE.Vector3(Math.cos(el)*Math.cos(az[k-1]),Math.sin(el),Math.cos(el)*Math.sin(az[k-1])),b=S0.dot(d);
     const D=-b+Math.sqrt(Math.max(0,b*b-S0.lengthSq()+T*T)),c=S0.clone().addScaledVector(d,D);
     const free=looks.filter(l=>!used.includes(l)),look=(free.length?free:looks)[(world.seed*(k+3))%(free.length||looks.length)];used.push(look);
     // environment kit theme (envkits.js): the Planet 2 / 3 setting ('random' = one the planets before it don't use)
     const KC=WORLD_CFG.kits,theme=KC?KC['planet'+(k+1)]:null,usedT=SYS.pl.map(p=>p.w.theme).filter(Boolean);
-    const w=new World3D.World(scene,WORLD_CFG,{seed:(world.seed+7919*k)%2147483647||k,sat:true,radius:R,look,theme,usedThemes:usedT});
+    const w=new World3D.World(scene,WORLD_CFG,{seed:sd,planet:k+1,sat:true,radius:R,look,theme,usedThemes:usedT});
     SYS.pl.push({i:k,w,c,R,hp:C.planet_hp,max:C.planet_hp,dead:false,cracks:0,flash:0,imp:null,acc:0});}
   SYS.c0.set(0,0,0);SYS.pl.forEach(p=>SYS.c0.add(p.c));SYS.c0.multiplyScalar(1/SYS.pl.length);
   SYS.edgeR=Math.max(...SYS.pl.map(p=>p.c.distanceTo(SYS.c0)+p.R))+C.edge_m;

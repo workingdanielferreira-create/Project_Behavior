@@ -1630,6 +1630,18 @@ the game builds.
   (define `PB_NOBEND`) and **rolls** under the fight as the anchor moves, so you come back to the same rocks after a lap.
   Planet things are stored as unit vectors (`flatOf` / `surfaceU` convert to / from the sim plane).
 - **Planet off** (Planet section) = the flat walled arena exactly as before (no bend, old bounds, old start spots).
+- **Ranges** (Daniel 2026-12-25): every number setting of a section that shapes a planet has a **range** button. A range =
+  a lowest and highest value; each world picks that setting at random in between (snapped to its step, typed numbers not
+  clamped to the slider). Ranges belong to one planet of the planet system: the studio edits the planet picked over the
+  preview (Planet 1 / 2 / 3); Planets 2 and 3 use Planet 1's range unless they have their own; no range = the plain value,
+  so an old file looks exactly as before. Saved beside the values as `ranges: {p1: {terrain: {mountain_height_m: [10, 50]}},
+  p2: ..., p3: ...}` (`world3d.js mergeRanges`). `World3D.rollCfg(cfg, planet, seed)` makes the copy a `World` builds from
+  (`world.cfg`, the picks in `world.cfg.rolled`): own random numbers per (seed, planet, section, key), so the rest of the
+  layout draws the same numbers as before. WHEN: from the world seed (`opts.rollSeed` overrides), so seed 0 = new picks
+  every fight and a fixed seed = the same picks. Game side reads the home planet's picks through `planet.js WC()`
+  (= `world.cfg`, follows a planet handover); `space3d.js` gives a satellite with its own radius range that size instead of
+  Planet 1's x Size difference. Not ranged: the World seed and the whole-system rule sections (Planet system, Gravity, FX and
+  the world, Cleaves, Impact FX). A preset's values lose their ranges when it is applied.
 - **Sections** (each has its own on / off): Planet (radius, seed: 0 = new random world each fight, ground looks to pick
   from, patchiness, open ground at the start, globe turn speed), Gravity (gravity, jump height, jumps in a row, fast fall,
   bounce, ground splat speed, launch power, launch carry = how far throws fly round the globe, ground slide; 100 % = the old
@@ -2919,6 +2931,33 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
   solid, never break): `house` / `tower_house` (Medieval Village 2 m wall modules on a W x D grid, corner posts, round-tile
   roof sized to it, door, 2nd floor / chimney), `room` (Sci-Fi 4 m cells walled round, one door), `pad` (landing pad +
   tall columns), `Building_*` (Downtown City), `grand_tree` / `rock_face` (nature). Sci-fi has no trees.
+- **Breakable structures + new art (2026-12-25, Daniel: "every house / structure destructible, low resource, use assets
+  sparingly")**. Every set piece is now built from modules, and each module is a node (`name`, `userData.module`,
+  `userData.mat`, `userData.row` = `ground` / `floor1`.. / `course0`.. / `roof`) so the destruction system breaks it wall by
+  wall:
+  - **City** (`city` + `metropolis`): `city_block` (brick, 2-4 floors) / `city_tower` (glass + stone bays, 5-7 floors),
+    `world3d.js _cityBuild`, assembled from the Downtown City kit's own 2 m x 3 m facade modules (shop-front ground floor
+    + door, window bays that run up the whole height, corner columns, cornice, flat roof, AC units). They replace the
+    whole `Building_*` meshes (18-45k triangles, one solid piece). Metropolis builds only these now (its baked solid
+    towers / offices / stores are left out), and Regions city towns (`regions.js buildUrban`) use them too, sized to the
+    lot (`_kitBuild(kind, s, {fit})`); the solid metro pieces stay only as a fallback when the city kit is missing.
+    Facade modules have no ink copy (the corner columns + cornice carry the outline), which halves their triangles.
+  - **Ruins** for the nature themes (nature, garden, jungle, dunes), `world3d.js _ruinBuild`: `ruin` (roofless hall: back
+    wall, broken side walls, corner columns some fallen, arch doorway, plinth / statue, rubble) and `colonnade` (two rows
+    of columns, some missing or fallen, an arch at one end, floor stones). New kit `ruins` =
+    `v3/assets/env/dungeon_ruins.glb` (Quaternius LowPoly Modular Dungeon, CC0, 48 pieces, 2.4 MB; colours converted to
+    sRGB, the stone ones renamed `Stone_*` so `matFor` tints them toward each planet's rock colour; walls / arches /
+    floor stones have no ink copy).
+  - **Merged draw calls**: `_kitBuild` hands every set piece to `EnvKits.mergeStructure(world, group)` (section setting
+    **Merge buildings (fast)**, on): one mesh per material + one ink mesh, each vertex keeps its module index in the
+    float attribute `pbMod`, `group.userData.pbModules = [{name, mat, row, box}]` (box in the group's frame). A city block
+    drops from 150-500 meshes to 6-9. Merged geometries are freed with the world (`world.geos`).
+  - **Material class** `EnvKits.matOf(name)`: wood / stone / brick / concrete / metal / glass / plant from the part name
+    (a list entry can name it: `[part, kit, mat]`); kit props carry `out.mat`, set pieces `b.mat` -> item `it.mat`.
+  - Measured (headless, triangles incl. ink): city block 13-20k, tower ~20k, ruin 15-25k, colonnade 8-16k; a city
+    planet with 12 buildings draws ~270 calls in a close view.
+  - Item option `placeholder`: false for merged (modular) pieces and natural ones (grand trees, rock faces); true for a
+    solid man-made piece (the destruction thread leaves those out of generated worlds).
 - Game boot (`main.js envKitsFirst`) loads the themes' kits before the first planet is built (capped at 20 s).
 - Cost: with kit art the start planet renders ~2.5 M triangles per frame in a test (hand-made shapes ~0.7 M) but far
   fewer draw calls (~1,000 vs ~3,400). If a machine struggles, lower trees / grove density or switch Kit art off.
@@ -2926,3 +2965,31 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
   `World Studio 3D.bat` the browser can't read `v3/assets/env` by itself: click **Art folder…** once and pick that folder
   (remembered).
 
+
+## Purposeful placement (Daniel 2026-12-25)
+
+"Use the assets sparingly, not just spam them all over the place, but actually have a reason behind it." World Studio 3D
+section **Purposeful placement** (`placement` in `characters/world3d.json`, on by default; off = the old even scatter).
+Code: `v3/js/placement.js`, called from `world3d.js` (`Placement.plan` after the terrain / water / regions, `spot` from
+`freeU`, `count` for how many of a kind, `coverOk` for ground cover, `finish` at the end). Every number gets a range like
+the other sections.
+
+- **Read the land**: a probe grid (~6 m apart) is read for its zone (peak, high, cliff foot, plain, valley floor, shore,
+  water) only where it is tried.
+- **Every piece comes from a place with a reason**: forests (shores, valley floors, mountain feet); forest-edge trees,
+  shore trees, copses (small woods: what the edges and shores can't hold), a few lone trees on hills; rockfall (loose
+  boulders of mixed sizes, a few stacks, fanned downhill from a cliff foot); outcrops (pillars on high ground); arena cover (2-3 uneven clusters of
+  breakable cover just outside the start clearing, lanes between them); ruins (columns in a broken ring or row); crystal
+  veins (gorges, valley floors, peaks); hamlets (buildings 2-4 together round a little square), yards (props round each
+  building) and a few camps (props at a forest edge or shore). Places keep `site_gap_m` of open land between them, except
+  pairs that belong together (a forest and its edge, a ruin at a forest edge, a camp by a shore). Places stay off the
+  start clearing and the ground before a cave mouth. Pieces inside a place are spaced out (no clumps).
+- **Ecotopes**: the ground look and kit theme change the mix (a rocky moon has almost no forests and more crystal veins,
+  a desert keeps its trees by the water, a city planet has more hamlets).
+- **Sparing**: `amount_pct` scales the per-1,000 m² numbers of pillars, trees, crystals, columns and props (forests keep
+  their own density: fewer groves, still thick); a kind whose places are full stops. Grass grows in patches (thicker by
+  forests, water and hamlets), stones only near rocks and cliffs, small crystals near veins. The number of buildings is
+  kept: a building with no room in its hamlet starts a new one.
+- **Check it**: World Studio's readout shows the open land (share of the planet more than 10 m from anything solid) and
+  the places by reason; **Show placement reasons** draws a ring round each place in its reason's colour. Measured on the
+  default settings: open land 23 % before, about 65 % now, with about half the solid pieces.

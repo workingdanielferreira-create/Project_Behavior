@@ -98,7 +98,7 @@ P._addItem = function (kind, group, u, mesh, cols, o) {
     o.breakable = S.enabled !== false; }
   return _add.call(this, kind, group, u, mesh, cols, o); };
 // _buildKitBuilds asks before it builds (no work for a piece that is left out)
-P.placeholderSkip = function (kind) { return !S0(this).placeholders && isPlaceholder({bkind: kind}); };
+P.placeholderSkip = function (kind, ph) { return !S0(this).placeholders && (ph != null ? !!ph : isPlaceholder({bkind: kind})); };
 
 /* ---------------------------------------------------------------- shared pools */
 P._dPool = function () { if (this._dp) return this._dp;
