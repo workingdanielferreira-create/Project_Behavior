@@ -126,6 +126,7 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../lib/three.min.js"></script>
 <script src="../lib/OrbitControls.js"></script>
 <script src="../js/landscape.js"></script>
+<script src="../js/placement.js"></script>   <!-- purposeful placement (before world3d.js) -->
 <script src="../js/regions.js"></script>   <!-- regions: towns, farms, swamps, deserts, caves (before world3d.js) -->   <!-- landscape composer (before world3d.js) -->
 <script src="../js/world3d.js"></script>
 <script src="../lib/GLTFLoader.js"></script>
@@ -220,9 +221,15 @@ function drawHud() { if (!world) return; const J = jumpInfo(), C = S.cfg, P = C.
   $('hud').innerHTML = '<b>' + esc(world.lookName) + '</b> · ' + kitNote() + ' · seed ' + (P.seed || S.seed) + (P.seed ? ' (fixed)' : ' (random each fight)') + '<br>' +
     'radius ' + world.R.toFixed(0) + ' m · once round ' + circ.toFixed(0) + ' m (' + (circ / 1.8).toFixed(0) + ' bodies)' + (P.enabled ? '' : ' · <b>planet OFF: the game uses the flat arena</b>') + '<br>' +
     'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · buildings ' + n('buildings') + ' · marks ' + world.marks.length + '<br>' +
+    placeHud() +
     waterHud() +
     'jump ' + (J.h1 / 88).toFixed(1) + ' bodies · air time ' + J.t1.toFixed(2) + ' s · ' + J.G.maxJumps + ' jumps reach ' + (J.top / 88).toFixed(1) + ' bodies';
 }
+
+// purposeful placement line (js/placement.js): open land share + the places by reason (ring colours with "Show placement reasons")
+function placeHud() { const P = world.placeStats; if (!P) return ''; const L = Placement.LABEL, C = Placement.COLORS;
+  const parts = Object.entries(P.sites).map(([r, n]) => '<span style="color:#' + C[r].toString(16).padStart(6, '0') + '">' + esc(L[r]) + ' ' + n + '</span>');
+  return 'open land (10 m from anything solid) <b>' + Math.round(P.open10 * 100) + ' %</b> · ' + parts.join(' · ') + '<br>'; }
 
 // water line: each lake / the sea with what it still holds (the game keeps this hidden)
 function waterHud() { const L = world.waterInfo(); if (!L.length) return S.cfg.water.enabled ? 'water: no lake this world (no valley picked)<br>' : '';

@@ -258,7 +258,16 @@ const SECTIONS = [
     ['props', 'Props per 1,000 m²', 'num', 2.5, 0, 40, 0.5, 'Small breakable props of the theme (bushes, crates, barrels, stalls, bollards, terminals ...). They use the "Destructible: scenery" break rules.'],
     ['tint_pct', 'Tint plants to the planet look (%)', 'num', 35, 0, 100, 1, 'Leaves, grass and rocks lean toward the planet look colours (0 = the packs\' own colours).'],
     ['wind_pct', 'Wind sway (%)', 'num', 100, 0, 300, 5, 'Grass, flowers and leaves of the kit art sway in the wind (on the GPU: free). 0 = still.'],
-    ['outline', 'Ink outline', 'bool', true, 0, 0, 0, 'A thin dark outline round solid kit pieces, like the fighters.']]}
+    ['outline', 'Ink outline', 'bool', true, 0, 0, 0, 'A thin dark outline round solid kit pieces, like the fighters.']]},
+  // Purposeful placement (js/placement.js, Daniel 2026-12-25): every piece is placed for a reason, sparingly
+  {id: 'placement', title: 'Purposeful placement', help: 'Every tree, rock, crystal, column, prop and building comes from a place with a reason: forests by shores, valley floors and mountain feet; single trees at forest edges, along water, a few alone on hills; boulders fanned down from cliff feet; pillars on high ground and as cover round the start; columns as ruins; crystals in gorges and on peaks; buildings in hamlets with props round them. Open land is kept between places. Off = everything scattered at random over the planet, as before.', fields: [
+    ['enabled', 'Purposeful placement on', 'bool', true, 0, 0, 0, 'Off = the old random scatter (the per-1,000 m\u00b2 numbers placed evenly everywhere).'],
+    ['amount_pct', 'Amount (%)', 'num', 55, 0, 200, 5, 'Of the per-1,000 m\u00b2 numbers in the other sections (pillars, trees, crystals, columns, props, grove trees). Lower = more open land.'],
+    ['site_gap_m', 'Open land between places (m)', 'num', 14, 0, 80, 1, 'Least open ground between two places (a forest and a ruin, two rockfalls ...). Things that belong together (a forest and its edge trees, a ruin at a forest edge, a camp by a shore) may touch.'],
+    ['arena_cover', 'Cover round the start', 'num', 5, 0, 20, 1, 'Breakable pillars / boulders in 2-3 uneven clusters just outside the start clearing, with open lanes between them.'],
+    ['lone_trees_pct', 'Lone trees (%)', 'num', 15, 0, 100, 1, 'Of the scattered trees: standing alone on a hill or plain (never more than a few per planet). The rest stand at forest edges, along water and in small copses.'],
+    ['cover_patch_pct', 'Ground cover in patches (%)', 'num', 70, 0, 100, 1, 'Grass grows in patches (thicker by forests and water); stones only near rocks and cliffs; small crystals near crystal veins. 0 = grass evenly everywhere.'],
+    ['show_sites', 'Show placement reasons (World Studio)', 'bool', false, 0, 0, 0, 'A coloured ring round each place, by its reason (see the readout). Only in World Studio 3D.']]}
 ];
 function defaults() {
   const o = {format: 'pb_world3d', version: 1};
@@ -418,8 +427,8 @@ class World {
     this.sky = new THREE.Group(); this.sky.name = 'pb_sky'; scene.add(this.sky);          // follows the camera
     this.area = 4 * Math.PI * this.R * this.R;
     this._pickTheme(opts);
-    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildRegions(); this._buildSky(); this._buildAtmos(); this._buildCover();
-    this._buildKitBuilds(); this._buildPillars(); this._buildScenery(); this._buildWater(); this._place();
+    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildRegions(); this.place = typeof Placement !== 'undefined' ? Placement.plan(this) : null; this._buildSky(); this._buildAtmos(); this._buildCover();
+    this._buildKitBuilds(); this._buildPillars(); this._buildScenery(); this._buildWater(); if (this.place) Placement.finish(this); this._place();
   }
   /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
      system (space3d.js), else the Planet 1 setting; 'random' = one not in opts.usedThemes. kitsOn only once the theme's
@@ -455,7 +464,8 @@ class World {
   // ---------------------------------------------------------------- planet space helpers
   randU() { const z = this.r(-1, 1), a = this.r(0, Math.PI * 2), s = Math.sqrt(1 - z * z); return new THREE.Vector3(Math.cos(a) * s, z, Math.sin(a) * s); }
   // u far enough from the start spot (top, u = +Y at fight start) and from other solids
-  freeU(rad, tries, kind) { const clear = this.cfg.planet.start_clear_m / this.R, z = kind && this.zonesOn;
+  freeU(rad, tries, kind) { if (this.place && kind) { const pu = Placement.spot(this, kind, rad); if (pu !== undefined) return pu; }   // purposeful placement (js/placement.js)
+    const clear = this.cfg.planet.start_clear_m / this.R, z = kind && this.zonesOn;
     for (let i = 0; i < (tries || 30) * (z ? 3 : 1); i++) { const u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear + rad / this.R) continue;
       if (this.solids.some(s => s.u.angleTo(u) * this.R < s.r + rad + 0.6)) continue; if (this.steepU(u, rad)) continue; if (this.wetU(u)) continue;
       if (z && !this.wants(kind, u)) continue; if (!this.regionOk(kind || 'thing', u)) continue; return u; }
@@ -764,6 +774,7 @@ class World {
         if (this.terrOn && this.steepU(u, .4)) continue;   // nothing sticks out of a cliff face
         if (this.wetU(u)) continue;   // nor out of a lake / the sea
         if (this.zonesOn && !this.wants(k === 'crystals' ? 'crystal' : k, u)) continue;   // Landscape zones
+        if (this.place && !Placement.coverOk(this, k, u)) continue;   // purposeful placement: patches, stones by rocks
         if (!this.regionOk(k === 'crystals' ? 'crystal' : k, u)) continue;
         const blades = k === 'grass' ? 3 : 1;
         for (let b = 0; b < blades; b++) { us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; this.orient(o, u, lift, null); if (k === 'grass') { o.translateX((b - 1) * .1 * s); o.rotateZ((b - 1) * .3); o.scale.setScalar(this.r(.7, 1.3)); }
@@ -786,7 +797,7 @@ class World {
       const T = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
       const ims = p.meshes.map(mm => new THREE.InstancedMesh(mm.geo, EnvKits.matFor(this, mm.mat, tint), m)); const us = new Float32Array(m * 3); let j = 0;
       for (let i = 0; i < m; i++) { let u = this.randU(); if (Math.acos(Math.min(1, u.y)) < clear) u = this.randU();
-        if (this.terrOn && this.steepU(u, .4)) continue; if (this.wetU(u)) continue; if (this.zonesOn && !this.wants(zk, u)) continue; if (!this.regionOk(zk, u)) continue;
+        if (this.terrOn && this.steepU(u, .4)) continue; if (this.wetU(u)) continue; if (this.zonesOn && !this.wants(zk, u)) continue; if (!this.regionOk(zk, u)) continue; if (this.place && !Placement.coverOk(this, zk, u)) continue;
         this.orient(o, u, -.02, null); o.updateMatrix(); const k = sc * this.r(.75, 1.3); S.makeScale(k, k * this.r(.85, 1.15), k);
         M.copy(o.matrix).multiply(S).multiply(T); col.setScalar(this.r(.86, 1));
         ims.forEach(im => { im.setMatrixAt(j, M); im.setColorAt(j, col); }); us[j * 3] = u.x; us[j * 3 + 1] = u.y; us[j * 3 + 2] = u.z; j++; }
@@ -848,11 +859,11 @@ class World {
     it.fadeU.value = k; }
   /* kit pillar: one piece sized to the theme's height range, a stack of 2-3 pieces (rocks, crates, barrels; the city's
      metal column = bottom / centre / top in order), or the city's tall metal column (bottom + centres + top, thickened) */
-  _kitPillar(s, stack) {
+  _kitPillar(s, stack, one) {
     const KT = this.kitTheme(); if (!KT || !KT.pillars) return null; const P = KT.pillars, th = this.theme, g = new THREE.Group(), parts = []; let y = 0, r = 0;
     const put = (p, sc, overlap) => { const b = EnvKits.build(this, p, sc, {tint: this.cfg.kits.tint_pct / 100}); b.g.position.set(this.r(-.08, .08) * b.w, y, this.r(-.08, .08) * b.d);
       b.g.rotation.y = this.r(0, Math.PI * 2); g.add(b.g); parts.push(b.g); y += b.h * (overlap || 1); r = Math.max(r, Math.min(b.w, b.d) * .48); };
-    if (stack && P.stack) { const ordered = th === 'city', n = ordered ? 3 : 2 + (this.rnd() * 2 | 0), big = th === 'nature' ? this.r(.8, 1.1) : this.r(1.4, 1.9);
+    if (stack && P.stack) { const ordered = th === 'city', n = ordered ? 3 : one ? 1 : 2 + (this.rnd() * 2 | 0), big = th === 'nature' ? this.r(.8, 1.1) : this.r(1.4, 1.9);
       for (let k = 0; k < n; k++) { const p = EnvKits.partOf(th, ordered ? P.stack[k] : this.pick(P.stack)); if (!p) continue; put(p, s * (ordered ? 1.1 : big * this.r(.85, 1.1)), th === 'nature' ? .78 : 1); }
       if (parts.length) return {g, h: y, r: Math.max(.5, r), parts}; return null; }
     const e = this.pick(P.list);
@@ -862,9 +873,10 @@ class World {
       for (const nm of seq) { const p = EnvKits.part('city', nm); if (!p) return null; const b = EnvKits.build(this, p, sc, {tint: 0}); b.g.position.y = y; b.g.rotation.y = spin; g.add(b.g); parts.push(b.g); y += b.h; r = Math.max(r, Math.min(b.w, b.d) * .5); }
       return {g, h: y, r: Math.max(.5, r), parts}; }
     const m = this.kit('pillars', null, s); if (!m) return null; return {g: m.g, h: m.h, r: Math.max(.4, Math.min(m.w, m.d) * .45), parts: [m.g]}; }
-  _pillarMesh(s, stack) { const kp = this._kitPillar(s, stack); if (kp) return kp;
+  // one = a single loose boulder (purposeful placement's rockfall scree)
+  _pillarMesh(s, stack, one) { const kp = this._kitPillar(s, stack && !(one && this.theme === 'city'), one); if (kp) return kp;
     const pal = this.pal, g = new THREE.Group(); let y = 0; const parts = [];
-    if (stack) { const n = 2 + (this.rnd() * 2 | 0); let r = this.r(1.2, 1.8) * s;
+    if (stack) { const n = one ? 1 : 2 + (this.rnd() * 2 | 0); let r = this.r(1.2, 1.8) * s;
       for (let k = 0; k < n; k++) { const b = this.inked(new THREE.DodecahedronGeometry(r, 0), this.toon(pal.rock[k % 2])); b.scale.y = .8; b.position.set(this.r(-.2, .2) * r, y + r * .8, this.r(-.2, .2) * r); b.rotation.set(this.r(0, 3), this.r(0, 3), 0); g.add(b); parts.push(b); y += r * 1.45; r *= this.r(.65, .85); }
       return {g, h: y, r: 1.6 * s, parts}; }
     const h = this.r(3.5, 7) * s, r = this.r(.8, 1.5) * s; const n = 2 + (this.rnd() * 2 | 0);
@@ -872,8 +884,9 @@ class World {
     const cap = this.inked(new THREE.DodecahedronGeometry(r * .7, 0), this.toon(pal.rock[1])); cap.position.y = y; cap.scale.y = .6; g.add(cap); parts.push(cap);
     return {g, h: y + r * .3, r: r * 1.05, parts}; }
   _buildPillars() {
-    const P = this.cfg.pillars; if (!P.enabled) return; const s = P.size_pct / 100; const n = Math.min(400, Math.round(P.density * this.area / 1000));
-    for (let i = 0; i < n; i++) { const stack = this.rnd() * 100 < P.multi_chance; const pm = this._pillarMesh(s, stack); const u = this.freeU(pm.r, 30, 'pillar'); if (!u) continue;
+    const P = this.cfg.pillars; if (!P.enabled) return; const s = P.size_pct / 100; const n = this.place ? Placement.count(this, 'pillar') : Math.min(400, Math.round(P.density * this.area / 1000));
+    for (let i = 0; i < n; i++) { const stack = this.place ? Placement.stack(this, P.multi_chance) : this.rnd() * 100 < P.multi_chance; const one = stack === 'boulder';
+      const pm = this._pillarMesh(one ? s * this.r(.55, 1.15) : s, !!stack, one); const u = this.freeU(pm.r, 30, 'pillar'); if (!u) continue;
       this.orient(pm.g, u, -.1, undefined, pm.r); this._addItem('pillar', 'pillars', u, pm.g, [{r: pm.r, h: pm.h}], {hp: P.hp, maxHp: P.hp, color: this.pal.rock[0], height: pm.h, parts: pm.parts}); }
   }
   _treeMesh(kind, s) { const kt = this.kit('trees', kind, s);
@@ -888,7 +901,7 @@ class World {
     return {g, h, r: .45 * s}; }
   _buildScenery() {
     const S = this.cfg.scenery; if (!S.enabled) return; const s = S.size_pct / 100, per = this.area / 1000, pal = this.pal;
-    const add = (kind, n, make) => { for (let i = 0; i < Math.min(500, Math.round(n * per)); i++) { const m = make(); const u = this.freeU(m.r + .5, 30, kind); if (!u) continue; this.orient(m.g, u, -.05, undefined, m.r);
+    const add = (kind, n, make) => { const pn = this.place ? Placement.count(this, kind) : null; for (let i = 0; i < (pn != null ? pn : Math.min(500, Math.round(n * per))); i++) { const m = make(); const u = this.freeU(m.r + .5, 30, kind); if (!u) continue; this.orient(m.g, u, -.05, undefined, m.r);
       this._addItem(kind, 'scenery', u, m.g, S.solid ? [{r: m.r, h: m.h}] : [], {hp: S.hp, maxHp: S.hp, solid: !!S.solid, color: m.col, height: m.h}); } };
     const tree = () => { const k = this.pick(S.tree_kinds); const m = this._treeMesh(k, s); m.col = pal.leaf[0]; return m; };
     const KT = this.kitTheme(), trees = S.tree_kinds.length && !(KT && KT.noTrees);   // the sci-fi theme has no trees
@@ -911,8 +924,9 @@ class World {
      (uniform disk + a falloff), at least grove_gap_m apart, at most 700 grove trees per world. */
   _buildGroves(S, make) {
     const R = this.R, rad = Math.max(1, S.grove_radius_m), clear = this.cfg.planet.start_clear_m / R, placed = [];
-    const want = Math.min(700, Math.round(Math.max(1, S.groves) * Math.PI * rad * rad / 100 * S.grove_density)); const per = Math.max(1, Math.ceil(want / Math.max(1, S.groves)));
-    const centres = []; for (let i = 0; i < Math.max(1, Math.round(S.groves)); i++) { for (let k = 0; k < (this.zonesOn ? 60 : 20); k++) { const c = this.randU(); if (Math.acos(Math.min(1, c.y)) < clear + rad * .6 / R) continue; if (this.zonesOn && (this.wetU(c) || !this.wants('tree', c))) continue; if (!this.regionOk('grove', c)) continue; centres.push(c); break; } }
+    const pc = this.place ? Placement.groves(this) : null, ng = pc ? pc.length : Math.max(1, S.groves);
+    const want = Math.min(700, Math.round(ng * Math.PI * rad * rad / 100 * S.grove_density)); const per = Math.max(1, Math.ceil(want / Math.max(1, ng)));
+    const centres = pc || []; if (!pc) for (let i = 0; i < Math.max(1, Math.round(S.groves)); i++) { for (let k = 0; k < (this.zonesOn ? 60 : 20); k++) { const c = this.randU(); if (Math.acos(Math.min(1, c.y)) < clear + rad * .6 / R) continue; if (this.zonesOn && (this.wetU(c) || !this.wants('tree', c))) continue; if (!this.regionOk('grove', c)) continue; centres.push(c); break; } }
     const near = (c, d) => { const t = new THREE.Vector3(this.r(-1, 1), this.r(-1, 1), this.r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) return null; t.normalize();
       return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
     let made = 0;
@@ -927,7 +941,7 @@ class World {
   // ---------------------------------------------------------------- kit buildings / set pieces (group buildings: solid, never break)
   _buildKitBuilds() {
     const KT = this.kitTheme(), KC = this.cfg.kits; if (!KT || !KT.builds || !(KC.buildings > 0)) return; const s = KC.building_size_pct / 100;
-    for (let i = 0; i < Math.min(40, KC.buildings); i++) { const b = this._kitBuild(this.pick(KT.builds), s); if (!b) continue;
+    for (let i = 0, nBld = this.place ? Placement.count(this, 'building') : Math.min(40, KC.buildings); i < nBld; i++) { const b = this._kitBuild(this.pick(KT.builds), s); if (!b) continue;
       const u = this.freeU(b.rad, 60, 'building'); if (!u) continue;
       this.orient(b.g, u, -.15, this.r(0, Math.PI * 2), Math.min(b.rad * .6, 6));
       const cols = b.cols.map(c => ({u: new THREE.Vector3(c[0], 0, c[1]).applyQuaternion(b.g.quaternion).add(b.g.position).normalize(), r: c[2], h: c[3]}));

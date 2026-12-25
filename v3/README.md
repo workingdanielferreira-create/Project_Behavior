@@ -2890,3 +2890,31 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
   `World Studio 3D.bat` the browser can't read `v3/assets/env` by itself: click **Art folder…** once and pick that folder
   (remembered).
 
+
+## Purposeful placement (Daniel 2026-12-25)
+
+"Use the assets sparingly, not just spam them all over the place, but actually have a reason behind it." World Studio 3D
+section **Purposeful placement** (`placement` in `characters/world3d.json`, on by default; off = the old even scatter).
+Code: `v3/js/placement.js`, called from `world3d.js` (`Placement.plan` after the terrain / water / regions, `spot` from
+`freeU`, `count` for how many of a kind, `coverOk` for ground cover, `finish` at the end). Every number gets a range like
+the other sections.
+
+- **Read the land**: a probe grid (~6 m apart) is read for its zone (peak, high, cliff foot, plain, valley floor, shore,
+  water) only where it is tried.
+- **Every piece comes from a place with a reason**: forests (shores, valley floors, mountain feet); forest-edge trees,
+  shore trees, copses (small woods: what the edges and shores can't hold), a few lone trees on hills; rockfall (loose
+  boulders of mixed sizes, a few stacks, fanned downhill from a cliff foot); outcrops (pillars on high ground); arena cover (2-3 uneven clusters of
+  breakable cover just outside the start clearing, lanes between them); ruins (columns in a broken ring or row); crystal
+  veins (gorges, valley floors, peaks); hamlets (buildings 2-4 together round a little square), yards (props round each
+  building) and a few camps (props at a forest edge or shore). Places keep `site_gap_m` of open land between them, except
+  pairs that belong together (a forest and its edge, a ruin at a forest edge, a camp by a shore). Places stay off the
+  start clearing and the ground before a cave mouth. Pieces inside a place are spaced out (no clumps).
+- **Ecotopes**: the ground look and kit theme change the mix (a rocky moon has almost no forests and more crystal veins,
+  a desert keeps its trees by the water, a city planet has more hamlets).
+- **Sparing**: `amount_pct` scales the per-1,000 m² numbers of pillars, trees, crystals, columns and props (forests keep
+  their own density: fewer groves, still thick); a kind whose places are full stops. Grass grows in patches (thicker by
+  forests, water and hamlets), stones only near rocks and cliffs, small crystals near veins. The number of buildings is
+  kept: a building with no room in its hamlet starts a new one.
+- **Check it**: World Studio's readout shows the open land (share of the planet more than 10 m from anything solid) and
+  the places by reason; **Show placement reasons** draws a ring round each place in its reason's colour. Measured on the
+  default settings: open land 23 % before, about 65 % now, with about half the solid pieces.
