@@ -91,26 +91,28 @@ input:disabled { opacity: .45; }
 .step button, .mine button { padding: 3px 8px; font-size: 12px; }
 .step span, .mine span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mine { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px; align-items: center; font-size: 13px; }
+.onsel { display: inline-flex; gap: 7px; align-items: center; font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
 <div class="app">
   <div class="bar">
     <h1>Face Studio 3D</h1>
+    <label class="onsel">On <select id="bodySel" title="Whose face the presets are shown on. Any base body or saved character with a face; your faces and chains are the same for all of them"></select></label>
     <button id="dirBtn" type="button" title="Pick the game's characters folder once (remembered)">Characters folder…</button>
     <button id="reconnect" type="button" hidden>Reconnect</button>
     <span id="status">Pick the characters folder to start.</span>
   </div>
   <div class="main">
     <div class="stage">
-      <canvas id="view" aria-label="Lucia's face. Drag to turn, wheel to zoom, right drag to move"></canvas>
+      <canvas id="view" aria-label="The face. Drag to turn, wheel to zoom, right drag to move"></canvas>
       <div class="hud" id="hud"></div>
       <div class="vbar">
         <span class="seg" role="group" aria-label="View"><button type="button" data-v="0">Front</button><button type="button" data-v="38">3/4</button><button type="button" data-v="88">Side</button></span>
         <button type="button" id="bonesBtn" aria-pressed="false" title="Show the face bones the presets move (B): blue = eye area, orange = mouth area">Bones</button>
         <button type="button" id="inkBtn" aria-pressed="false" title="The game's black outline. Off here by default: this close to the face it is thicker than it looks in a fight">Outline</button>
       </div>
-      <div id="loading">Pick the characters folder to load Lucia.</div>
+      <div id="loading">Pick the characters folder to load a face.</div>
     </div>
     <div class="tl">
       <canvas id="lanes" aria-label="Timeline: drag to look at any moment"></canvas>
@@ -119,7 +121,7 @@ input:disabled { opacity: .45; }
         <button type="button" id="backBtn" title="One frame back (left arrow)">&#8592; Frame</button>
         <button type="button" id="fwdBtn" title="One frame on (right arrow)">Frame &#8594;</button>
         <span class="seg" id="endSeg" role="group" aria-label="At the end">
-          <button type="button" data-end="once" title="In, hold, out, and back to her resting face">Play once</button>
+          <button type="button" data-end="once" title="In, hold, out, and back to the resting face">Play once</button>
           <button type="button" data-end="repeat" title="Starts again from the face it ends on">Repeat</button>
           <button type="button" data-end="hold" title="Stays on the face, alive, until you pick another one">Hold</button></span>
         <select id="rate" aria-label="Playback speed" title="How fast you watch it (does not change the face)"><option value="1">Full speed</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option><option value=".1">Tenth speed</option></select>
@@ -163,6 +165,7 @@ input:disabled { opacity: .45; }
 <script src="../js/rigfit.js"></script>
 <script src="../js/garment3d.js"></script><script src="../js/char3d.js"></script>
 <script src="../js/face3d.js"></script>   <!-- the face itself: controls, bones, presets, player -->
+<script src="../js/facefit.js"></script><script src="../js/facebase.js"></script>   <!-- the base face rig (Lucia's), fitted to any other face -->
 <script src="../js/facestudio.js"></script>
 </body>
 </html>
