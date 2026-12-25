@@ -2950,6 +2950,17 @@ Props per 1,000 m², Tint plants to the planet look, Ink outline. The amounts an
     `v3/assets/env/dungeon_ruins.glb` (Quaternius LowPoly Modular Dungeon, CC0, 48 pieces, 2.4 MB; colours converted to
     sRGB, the stone ones renamed `Stone_*` so `matFor` tints them toward each planet's rock colour; walls / arches /
     floor stones have no ink copy).
+  - **Temples + arcades**, `world3d.js _templeBuild`, kit `ruins2` = `v3/assets/env/modular_ruins.glb` (Quaternius
+    Ultimate Modular Ruins, CC0, 38 pieces, 1.5 MB, same colour fix). Themes: nature both, garden `arcade`, jungle
+    `temple`, dunes both. `temple` = roofless hall 3-4 x 2-3 bays of 2 m walls (plain / broken / holed / windowed /
+    overgrown, some with a broken second course), an arch wall entrance with stairs, square corner columns (some fallen
+    or replaced by a short round stump), a fox or stag statue at the back, floor tiles, rubble / pots / bushes;
+    `arcade` = 3-5 arches in one style (round, round-column, gothic), some fallen to bare columns, a second run behind
+    only when there are 3, floor tiles on a 2 m grid, maybe an end statue. Each piece is a module (rows `course0` /
+    `course1` / `ground`, module mat stone or plant). Triangles: the frame (walls, arches, columns, stairs, statue) always
+    builds; extras (upper courses, then floor, then rubble) are placed last and stop at 22k incl. ink (a 5-arch arcade
+    with a stag can reach ~23k from its frame alone). No ink copy on walls / windows / arches / stairs / floors / grass /
+    the stag statue.
   - **Merged draw calls**: `_kitBuild` hands every set piece to `EnvKits.mergeStructure(world, group)` (section setting
     **Merge buildings (fast)**, on): one mesh per material + one ink mesh, each vertex keeps its module index in the
     float attribute `pbMod`, `group.userData.pbModules = [{name, mat, row, box}]` (box in the group's frame). A city block

@@ -10,6 +10,7 @@ Credits removed (Daniel 2026-12-16): the source, author and licence of every ass
 | baked_metropolis.glb | unknown | unknown | unknown |
 | downtown_city.glb | unknown | unknown | unknown |
 | dungeon_ruins.glb | [LowPoly Modular Dungeon Pack](https://opengameart.org/content/lowpoly-modular-dungeon-pack) (2019 update), OBJ converted to glTF | Quaternius | CC0 1.0 |
+| modular_ruins.glb | [Ultimate Modular Ruins Pack](https://quaternius.com/packs/ultimatemodularruins.html), 38 of its OBJ pieces converted to glTF (colours to sRGB, stone recoloured) | Quaternius | CC0 1.0 (License in the pack's How-To-Use.txt) |
 | fantasy_props.glb | unknown | unknown | unknown |
 | medieval_village.glb | unknown | unknown | unknown |
 | polyhaven_rocks.glb | unknown | unknown | unknown |
