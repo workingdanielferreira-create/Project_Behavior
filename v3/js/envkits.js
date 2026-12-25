@@ -17,7 +17,8 @@ const FILES = {nature: 'stylized_nature', props: 'fantasy_props', village: 'medi
   // baked with @threenative/procedural-environment (MIT generators, CC0 scans): textured leaf cards / flowers / towers, see CREDITS.md
   garden: 'baked_garden', jungle: 'baked_jungle', dunes: 'baked_dunes', metro: 'baked_metropolis',
   vehicles: 'vehicles',   // Kenney Car Kit (CC0): cars, trucks, tractor, cones, crash debris (Regions: towns, farms)
-  ruins: 'dungeon_ruins'};   // Quaternius LowPoly Modular Dungeon (CC0, opengameart.org/content/lowpoly-modular-dungeon-pack): stone walls, columns, arches, stairs -> breakable ruins
+  ruins: 'dungeon_ruins',   // Quaternius LowPoly Modular Dungeon (CC0, opengameart.org/content/lowpoly-modular-dungeon-pack): stone walls, columns, arches, stairs -> breakable ruins
+  ruins2: 'modular_ruins'};   // Quaternius Ultimate Modular Ruins (CC0, quaternius.com/packs/ultimatemodularruins.html): broken / overgrown walls, arches, stairs, statues -> temples, arcades
 // the game page sits in v3/, the studios in v3/tools/: try the likely folder first (a miss only logs a 'not found')
 const BASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
 const K = {};          // kit -> {state: 0 loading / 1 ok / -1 failed, nodes: {name: Object3D}, parts: {name: part}, wait: []}
@@ -29,7 +30,7 @@ const seq = (base, a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(
    Each list entry: part name, or [part name, kit] when the part is not in the theme's main kit. h = wanted height range
    (m, before the section's size %), so every pack lands at the game's scale (a fighter is 1.8 m). */
 const THEMES = {
-  nature: {label: 'Nature', kits: ['nature', 'rocks', 'ruins'], kit: 'nature',
+  nature: {label: 'Nature', kits: ['nature', 'rocks', 'ruins', 'ruins2'], kit: 'nature',
     trees: {pine: {list: seq('Pine_', 1, 5), h: [5, 8]}, round: {list: seq('CommonTree_', 1, 5), h: [4.5, 7.5]}, dead: {list: seq('DeadTree_', 1, 5), h: [4.5, 8]},
       twisted: {list: seq('TwistedTree_', 1, 5), h: [7, 10]}},
     grass: {list: ['Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wispy_Tall', 'Clover_1', 'Clover_2', 'Fern_1', 'Plant_1', 'Plant_7', 'Flower_3_Single', 'Flower_4_Single', 'Flower_3_Group', 'Mushroom_Common'], h: [.35, .8]},
@@ -37,7 +38,7 @@ const THEMES = {
     pillars: {list: ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'], h: [3.2, 6], stack: ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3']},
     columns: {list: ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'], h: [3, 5]},
     props: {list: ['Bush_Common', 'Bush_Common_Flowers', 'Plant_1_Big', 'Flower_4_Group', 'Flower_3_Group'], h: [.8, 1.6]},
-    builds: ['grand_tree', 'rock_face', 'ruin', 'colonnade']},
+    builds: ['grand_tree', 'rock_face', 'ruin', 'colonnade', 'temple', 'arcade']},
   village: {label: 'Medieval village', kits: ['village', 'props', 'nature'], kit: 'village',
     trees: {pine: {list: [['Pine_1', 'nature'], ['Pine_3', 'nature']], h: [5, 7.5]}, round: {list: seq('CommonTree_', 1, 5).map(n => [n, 'nature']), h: [4.5, 7]},
       dead: {list: [['DeadTree_1', 'nature'], ['DeadTree_2', 'nature']], h: [4, 6.5]}, twisted: {list: seq('CommonTree_', 1, 5).map(n => [n, 'nature']), h: [4.5, 7]}},
@@ -69,7 +70,7 @@ const THEMES = {
   /* Baked themes (2026-12-13, "small and efficient, but must not look low poly"): textured leaf-card trees at their
      lightest LOD (1.3-4k triangles), real flower / grass clumps (50-500 triangles), all swaying in the wind (WIND below).
      'part:<name>' in builds = that whole piece of the theme's kit as a set piece (a grand tree, a tower). */
-  garden: {label: 'Sakura garden (baked)', kits: ['garden', 'nature', 'rocks', 'ruins'], kit: 'garden',
+  garden: {label: 'Sakura garden (baked)', kits: ['garden', 'nature', 'rocks', 'ruins', 'ruins2'], kit: 'garden',
     trees: {pine: {list: ['Bamboo_1', 'Bamboo_2'], h: [6, 9]}, round: {list: seq('Sakura_', 1, 3), h: [4.5, 7]}, dead: {list: ['Maple_1', 'Maple_2'], h: [3.5, 5.5]},
       twisted: {list: ['Ginkgo_1', 'Ginkgo_2'], h: [6, 9]}},
     grass: {list: ['lushgrass', 'meadowgrass', 'seedgrass', 'clover', 'daisy', 'bluebell', 'lavender', 'sasa', 'plume', 'poppy', 'fireweed'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.3, .7]},
@@ -77,8 +78,8 @@ const THEMES = {
     pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.2, 6], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
     columns: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_3', 'nature']], h: [3, 5]},
     props: {list: ['Shrub_azalea', 'Shrub_hazel', 'Shrub_blueberry'], h: [.8, 1.6]},
-    builds: ['part:Sakura_Grand_4', 'part:Sakura_Grand_5', 'part:Ginkgo_Grand_3', 'rock_face', 'colonnade'], grand: [9, 13]},
-  jungle: {label: 'Jungle (baked)', kits: ['jungle', 'nature', 'rocks', 'ruins'], kit: 'jungle',
+    builds: ['part:Sakura_Grand_4', 'part:Sakura_Grand_5', 'part:Ginkgo_Grand_3', 'rock_face', 'colonnade', 'arcade'], grand: [9, 13]},
+  jungle: {label: 'Jungle (baked)', kits: ['jungle', 'nature', 'rocks', 'ruins', 'ruins2'], kit: 'jungle',
     trees: {pine: {list: ['Araucaria_1', 'Araucaria_2'], h: [7, 10]}, round: {list: ['Kapok_1', 'Kapok_2'], h: [6, 9]}, dead: {list: seq('Coconut_', 1, 3), h: [5, 8]},
       twisted: {list: ['Jacaranda_1', 'Jacaranda_2'], h: [5, 8]}},
     grass: {list: ['lushgrass', 'sasa', 'swordfern', 'bracken', 'treefernling', 'reeds', 'tussock', 'clover'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.35, .9]},
@@ -86,8 +87,8 @@ const THEMES = {
     pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.2, 6], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
     columns: {list: [['Rock_Medium_2', 'nature']], h: [3, 5]},
     props: {list: ['Shrub_elephantear', 'Shrub_bromeliad', 'Shrub_salal', 'Banana_1'], h: [.9, 2.2]},
-    builds: ['part:Kapok_Grand_3', 'part:Kapok_Grand_4', 'part:Baobab_Grand_1', 'rock_face', 'ruin', 'ruin'], grand: [10, 14]},
-  dunes: {label: 'Desert dunes (baked)', kits: ['dunes', 'nature', 'rocks', 'ruins'], kit: 'dunes',
+    builds: ['part:Kapok_Grand_3', 'part:Kapok_Grand_4', 'part:Baobab_Grand_1', 'rock_face', 'ruin', 'temple', 'temple'], grand: [10, 14]},
+  dunes: {label: 'Desert dunes (baked)', kits: ['dunes', 'nature', 'rocks', 'ruins', 'ruins2'], kit: 'dunes',
     trees: {pine: {list: seq('Saguaro_', 1, 3), h: [3, 5.5]}, round: {list: ['Acacia_1', 'Acacia_2'], h: [4, 6.5]}, dead: {list: ['Joshua_1', 'Joshua_2'], h: [3.5, 6]},
       twisted: {list: ['FanPalm_1', 'FanPalm_2'], h: [4.5, 7]}},
     grass: {list: ['drygrass', 'bunchgrass', 'savannagrass', 'marigold'].flatMap(n => ['Cover_' + n + '_1', 'Cover_' + n + '_2']), h: [.3, .7]},
@@ -95,7 +96,7 @@ const THEMES = {
     pillars: {list: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']], h: [3.5, 7], stack: [['Rock_Medium_1', 'nature'], ['Rock_Medium_2', 'nature'], ['Rock_Medium_3', 'nature']]},
     columns: {list: [['Rock_Medium_3', 'nature']], h: [3, 5]},
     props: {list: ['Shrub_agave', 'Shrub_creosote', 'Shrub_thornbush', 'Shrub_rosemary'], h: [.7, 1.5]},
-    builds: ['part:Baobab_Grand_2', 'rock_face', 'ruin', 'colonnade', 'colonnade'], grand: [8, 11]},
+    builds: ['part:Baobab_Grand_2', 'rock_face', 'ruin', 'colonnade', 'temple', 'arcade'], grand: [8, 11]},
   metropolis: {label: 'Metropolis (baked)', kits: ['metro', 'city', 'garden', 'props'], kit: 'metro',
     trees: {pine: {list: [['Ginkgo_1', 'garden'], ['Ginkgo_2', 'garden']], h: [5, 7]}, round: {list: seq('Sakura_', 1, 3).map(n => [n, 'garden']), h: [4.5, 6.5]},
       dead: {list: [['Maple_1', 'garden']], h: [3.5, 5]}, twisted: {list: [['Maple_2', 'garden']], h: [3.5, 5]}},

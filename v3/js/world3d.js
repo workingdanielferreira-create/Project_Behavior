@@ -979,6 +979,7 @@ class World {
       inner.scale.setScalar(sc); grid(W * 2, D * 2, top, sc);
       return {g, h: (top + rf.h * .8) * sc, rad: Math.hypot(W, D) * sc + .5, cols, mat: brick ? 'brick' : 'wood'}; }
     if (kind === 'ruin' || kind === 'colonnade') return this._ruinBuild(kind === 'colonnade', s, g, inner, cols, piece);
+    if (kind === 'temple' || kind === 'arcade') return this._templeBuild(kind === 'arcade', s, g, inner, cols, piece);
     if (kind === 'city_block' || kind === 'city_tower') return this._cityBuild(kind === 'city_tower', s, g, inner, cols, piece, grid, o && o.fit);
     if (kind === 'room') {
       const shapes = [[[0, 0]], [[0, 0], [1, 0]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]]], cells = this.pick(shapes), C = 4, sc = s * this.r(.95, 1.1);
@@ -1079,6 +1080,52 @@ class World {
       rubble(5 + (this.rnd() * 5 | 0), Math.max(W, D) + 1.2); }
     inner.scale.setScalar(sc);
     return {g, h: (colonnade ? 4 : 6) * sc, rad: Math.hypot(W, D) * sc + 1.5, cols, mat: 'stone'}; }
+  /* Temples + arcades (2026-12-25) from Quaternius Ultimate Modular Ruins (kit 'ruins2', CC0): 2 m wall bays (broken,
+     holed, windowed, overgrown), 4 m arch walls, free-standing arches, square / round columns, stairs, fox / stag statues.
+     Every piece is its own module (row 'course0' / 'course1' / 'ground'), so the destruction thread can break it bay by bay.
+     temple = a roofless hall, W x D bays, entered through an arch wall up a flight of stairs, a statue at the back;
+     arcade = a run of 3-5 arches in one style (some fallen to bare columns), sometimes a second run behind it.
+     Walls, arches, stairs and floors bring their own dark edges: no ink copy (~20k triangles a building). */
+  _templeBuild(arcade, s, g, inner, cols, piece) {
+    const NOINK = /^(Wall|Window|Arch|Stairs|Floor|Curve)/;
+    const sc = s * this.r(.9, 1.1), P = (n, x, y, z, ry, row) => { const b = piece('ruins2', n, x, y, z, ry); if (!b) return null; b.g.userData.row = row || 'ground';
+      if (NOINK.test(n)) this._dropInk(b.g); return b; };
+    const col = (x, z, r, h) => cols.push([x * sc, z * sc, r * sc, h * sc]);
+    const fallen = (n, x, z, a) => { const b = P(n, x, .33, z, a); if (!b) return; b.g.rotation.set(0, a, Math.PI / 2, 'YXZ'); b.g.position.y = .33;   // tipped over about its base
+      const mid = new THREE.Vector3(0, 2, 0).applyEuler(b.g.rotation); col(x + mid.x, z + mid.z, 1.1, .7); };
+    const column = (x, z, n) => { const k = this.rnd(); n = n || this.pick(['Column_Square', 'Column_Round']);
+      if (k < .12) return; if (k < .27) { fallen(n, x + this.r(-.4, .4), z + this.r(-.4, .4), this.r(0, 6.28)); return; }
+      if (k < .45) { P('Column_Round_Short', x, 0, z, 0); col(x, z, .45, 1.9); return; }
+      P(n, x, 0, z, this.pick([0, Math.PI / 2])); col(x, z, .5, 4); };
+    const litter = (n, R, x0, z0) => { for (let i = 0; i < n; i++) { const a = this.r(0, 6.28), d = this.r(.55, 1) * R;
+      P(this.pick(['Bricks', 'Bricks', 'Brick', 'Brick', 'Pot1_Broken', 'Bush_Round', 'Grass', 'Grass']), x0 + Math.cos(a) * d, 0, z0 + Math.sin(a) * d, this.r(0, 6.28)); } };
+    let W, D;
+    if (arcade) { const n = 3 + (this.rnd() * 3 | 0), two = n <= 4 && this.rnd() < .45, style = this.pick(['Arch_Round', 'Arch_Round_RoundColumn', 'Arch_Gothic']), SP = 3.1;
+      W = n * SP / 2; D = two ? 2.2 : .6;
+      for (const z of two ? [-2, 2] : [0]) for (let i = 0; i < n; i++) { const x = -W + SP / 2 + i * SP;
+        if (this.rnd() < .22) { column(x - 1.4, z, 'Column_Round'); column(x + 1.4, z, 'Column_Round'); continue; }   // the arch fell: its legs stand (or lie) alone
+        P(style, x, 0, z, 0, 'course0'); col(x - 1.4, z, .45, 3.6); col(x + 1.4, z, .45, 3.6); }
+      for (let i = 0; i < n * (two ? 2 : 1); i++) if (this.rnd() < .5) P(this.pick(['Floor_Squares', 'Floor_SquareLarge', 'Floor_Diamond']), -W + 1 + 2 * this.r(0, n * SP / 2 - 1) | 0, .02, this.r(-D, D), this.pick([0, Math.PI / 2]));
+      if (this.rnd() < .4) { const st = this.pick(['Statue_Fox', 'Statue_Stag']), e = this.pick([-1, 1]); P(st, e * (W + 1.6), 0, 0, -e * Math.PI / 2); col(e * (W + 1.6), 0, 1.1, 4.5); }
+      litter(5 + (this.rnd() * 5 | 0), Math.max(W, D) + 1.2, 0, 0); }
+    else { W = 3 + (this.rnd() < .5 ? 1 : 0); D = 2 + (this.rnd() < .5 ? 1 : 0);
+      const BAY = ['Wall', 'Wall', 'Wall_Broken', 'Wall_Hole', 'Window_Open', 'Wall_Overgrown', 'Window_Bars_Overgrown', 'Wall_Double_Broken'];
+      const bay = (x, z, ry, gap) => { if (this.rnd() < gap) return; const n = this.pick(BAY); P(n, x, 0, z, ry, 'course0');
+        const tall = n === 'Wall_Double_Broken' ? 1 : 2; col(x, z, 1.05, tall);
+        if (tall === 2 && this.rnd() < .25) { P(this.pick(['Wall_Broken', 'Wall_Overgrown', 'Wall_Half']), x, 2, z, ry, 'course1'); cols[cols.length - 1][3] = 4 * sc; } };
+      for (let i = 0; i < W; i++) bay(-W + 1 + 2 * i, -D, 0, .12);   // the back wall stands best
+      for (const [sx, ry] of [[-W, Math.PI / 2], [W, -Math.PI / 2]]) for (let i = 0; i < D; i++) bay(sx, -D + 1 + 2 * i, ry, .35);
+      P(this.pick(['Wall_ArchRound', 'Wall_ArchRound_Broken', 'Wall_ArchRound_Overgrown', 'Wall_ArchRound_Overgrown_Broken']), 0, 0, D, Math.PI, 'course0');
+      col(-1.6, D, .6, 4); col(1.6, D, .6, 4);
+      for (let x = 2; x < W; x += 2) for (const e of [-1, 1]) { if (W - x >= 2) bay(e * (x + 1), D, Math.PI, .4); }
+      if (W % 2) for (const e of [-1, 1]) if (this.rnd() < .7) { P('Wall_Half', e * (W - .5), 0, D, Math.PI, 'course0'); col(e * (W - .5), D, .6, 2); }
+      for (const [x, z] of [[-W, -D], [W, -D], [-W, D], [W, D]]) column(x, z, 'Column_Square');
+      if (this.rnd() < .7) P('Stairs', 0, 0, D + 1.1, Math.PI);
+      if (this.rnd() < .65) { P(this.pick(['Statue_Fox', 'Statue_Stag']), 0, 0, -D + 1.4, 0); col(0, -D + 1.4, 1.1, 4.5); }
+      for (let i = -W + 1; i < W; i += 2) for (let j = -D + 1; j < D; j += 2) if (this.rnd() < .35) P(this.pick(['Floor_Squares', 'Floor_SquareLarge', 'Floor_Hole_Corner']), i, .02, j, this.pick([0, Math.PI / 2, Math.PI]));
+      litter(6 + (this.rnd() * 5 | 0), Math.max(W, D) + 1.3, 0, 0); }
+    inner.scale.setScalar(sc);
+    return {g, h: 4.6 * sc, rad: Math.hypot(W, D) * sc + 1.5, cols, mat: 'stone'}; }
   // ---------------------------------------------------------------- hits on items
   cfgOf(it) { return it.group === 'pillars' ? this.cfg.pillars : it.group === 'scenery' ? this.cfg.scenery : null; }
   // dmg = damage of a hit / shot / blast, speed = px/s of a thrown fighter (0 if none). dir = planet tangent (optional).
