@@ -2405,6 +2405,56 @@ valleys", tick **Cohesive landscape**. It is off by default, so older worlds are
 - Art comes from the env kits. Hand-made stand-ins are used while a kit loads, and the world rebuilds once the kit arrives. The game preloads the kits that its regions need.
 - Presets with regions: Heartland (all five), Neon Metropolis (city), Sakura Shrine (village plus farm), Desert Colossus (deserts plus caves) and Frozen Peaks (cave). Applying any other preset turns regions off.
 
+## Destruction: structures and cave-ins (Daniel 2026-12-25)
+
+`v3/js/destruct3d.js` (loaded right after `world3d.js` in the game, World Studio 3D and Interaction Studio 3D). Every
+structure breaks; only landscape (mountains, the ground) stays, and even mountains cave in where they have caves.
+World Studio 3D sections **Structures: destruction** and **Cave collapse**.
+
+- **What counts as a structure:** every item of the group `buildings` (houses, city blocks, rooms, pads, barns, silos,
+  farmhouses, the plaza statue, grand trees, rock faces, and every new asset). The rock boulders of deserts and cave mouths
+  are breakable scenery now too.
+- **Placeholders.** A building that is one solid block (not built from modules, not plant or stone) is a drafting
+  placeholder: the town / metro solid blocks (used only when the city kit is missing), solid imported parts. They are
+  left out of generated worlds. Tick **Placeholder buildings (drafting only)** to bring them back; they break like
+  everything else. Kit builds made of modules (village houses and towers, city blocks and towers, sci-fi rooms / pads,
+  ruins, colonnades) and natural pieces (grand trees, rock faces) are kept and break module by module. An item can force
+  it with `placeholder: true / false` in its options.
+- **How a structure breaks** (lazily set up on its first hit, so worlds build as fast as before):
+  - its box is split into cells (`cell_m` wide; cells no piece reaches, like the air under a roof, are empty and don't count; one row per ~3 m floor, at most 8 x 10 x 8), each with HP from its material
+    class (`it.mat`: wood 45, brick 70, stone 85, concrete 100, metal 130, glass 12, plant 40) x `strength_pct`;
+  - a hit damages the cells round its hit point (the side facing the hit at body height, or the exact point a World Studio
+    click gives), depth counting double so it bites into the face it lands on; a hole already there passes the hit on to
+    the nearest face still standing;
+  - small pieces (village wall modules, posts, roof tiles) belong to a cell and fly off themselves when it breaks; big single
+    meshes (a city block, a barn) and merged structures (the asset side's `EnvKits.mergeStructure`: attribute `pbMod` + group
+    `userData.pbModules`, each module in the cell its box centre falls in) are cut in the shader: a tiny alive table per structure, a jagged blocky edge with a dark band, dark
+    backfaces (Frostbite 2's destruction masks). Only the hit structure's materials are cloned; their own hooks (wind, ink)
+    are kept, and the camera see-through fade keeps the cut;
+  - support is a flood fill from the ground row: up from a supported cell, sideways only into a cell with two supported
+    neighbours (a span). Unsupported cells fall, and the rubble lands on whoever is under it;
+  - below `collapse_pct` % of the cells (or `ground_pct` % of the ground floor) it comes down in stages over `collapse_s`:
+    a shake with dust from the cracks, a lean of `lean_deg` toward the side that lost its support, a sink that speeds up
+    under gravity behind a rising dust skirt; then a low rubble pile (`rubble_pct` % of its height) blocks like a low wall,
+    can be jumped onto and blasted away;
+  - collider columns shrink to the highest cell left over them, and go once their ground cell is broken, so fighters walk
+    through a hole (under what still spans over it) and onto a stump;
+  - a thrown fighter at least `break_speed` fast smashes through a wall and keeps 70 % speed; slower = WALL SPLAT (`splat`);
+  - debris: one shared chunk and one shared puff shape per world, `debris_max` pieces at most (puffs 48).
+- **Falling rock on fighters** (`rock_hits`, planet.js `planetHazard`): *Hurts and pushes clear* (default, `rock_damage`,
+  `push_px_s`), *Hurts only*, *Hurts and pins* (`trap_ms`), *Harmless*. Falling floors deal half.
+- **Cave-ins** (needs Regions caves): blasts, landed hits, shots into the ground, FX impacts and low beams call
+  `World.groundHit`. One hit of at least `mouth_damage` within `mouth_m` of a mouth, or the wear of hits over the tunnel and
+  cavern, fights inside it included (`roof_hp`; hits under `roof_min` ignored; weaker entrance hits count half) brings the cave down: `warn_s` of rumble,
+  dust and stones from the roof ("THE CAVE IS COMING DOWN"), then the cave's carve strips are switched off and the ground mesh
+  is re-baked round it (drawn ground, heights, collisions and the camera agree: the mountain is solid again), the roof lid
+  goes, everything inside is crushed, fighters on the cave's floor are hurt and pushed out of the mouth (pinned on the mountain with
+  *Hurts and pins*), breakable boulders seal the mouth (`seal`) and a roof cave-in leaves a sinkhole crater (`sinkhole`).
+  World Studio 3D's HUD shows each cave's roof; click the mouth to test.
+- **World Studio 3D:** with Click: test blast, clicking a structure hits it right there (damage 80) and says how many cells
+  stand.
+- Not yet: structures don't rebuild during a fight (a new fight builds a new world); a sealed cave can't be dug open again.
+
 ## Rig Studio 3D (Daniel 2026-12-15)
 
 `Rig Studio 3D.bat` -> `v3/tools/rigstudio3d.html`: place a base body's skeleton joints by hand, its face rig and its
