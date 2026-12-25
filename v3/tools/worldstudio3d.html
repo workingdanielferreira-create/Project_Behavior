@@ -111,14 +111,15 @@ details[open] summary .chev { transform: rotate(90deg); }
     <div class="vbar">
       <button type="button" id="vOrbit" aria-pressed="true">Orbit view</button>
       <button type="button" id="vGround" aria-pressed="false">Ground view</button>
+      <button type="button" id="vPov" aria-pressed="false" title="Walk the planet at a fighter's eye height: arrow keys / d-pad = walk and turn, A / D = side step, Shift = run, Space = jump (this world's gravity), drag = look round. A gamepad works too (d-pad, left stick walks + side steps, right stick looks, A jumps, a trigger runs).">POV view</button>
       <button type="button" id="vSpin" aria-pressed="true">Spin</button>
       <button type="button" id="reroll">New random world</button>
       <select id="showPlanet" aria-label="Which planet of the planet system to preview" title="Preview planet 1, 2 or 3 (their themes: section Environment kits)"><option value="1">Planet 1</option><option value="2">Planet 2</option><option value="3">Planet 3</option></select>
       <select id="clickFx" aria-label="What a click on the planet does" title="What a click on the planet fires"></select>
       <button type="button" id="fxAgain" title="Fire the picked FX again at the last spot (a new random roll each time)">Again</button>
-      <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s)"><span id="tSpeedV">2000</span>&nbsp;px/s</label>
+      <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it. It also sizes the tested FX and their damage: 2000 px/s = as set (x1), 4000 = twice as big and twice the damage, 1000 = half.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s), also the size and damage of the tested FX"><span id="tSpeedV">2000</span>&nbsp;px/s · FX <span id="tFxK">x1.00</span></label>
     </div>
-    <div class="tip">Drag = turn · wheel = zoom · click the planet = the picked test (test blast, an Impact FX blown away from the camera, or a ground cleave running away from the camera) · click water = test splash · Ground view to watch FX up close</div>
+    <div class="tip">Drag = turn · wheel = zoom · click the planet = the picked test (test blast, an Impact FX blown away from the camera, or a ground cleave running away from the camera) · click water = test splash · Test splash also sizes the tested FX + their damage · Ground view to watch FX up close · POV view = walk the planet (arrows / d-pad, Shift run, Space jump, drag look)</div>
     <div id="flashOv" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
   </div>
   <div class="side" id="side"></div>
@@ -191,8 +192,9 @@ function rebuild(keepCam) {
 // ranges: what this preview world picked, beside each range (world3d.js rollCfg)
 function showRolled() { const R = (world && world.cfg.rolled) || {};
   document.querySelectorAll('#side [data-roll]').forEach(e => { const v = R[e.dataset.roll]; e.textContent = v == null ? '…' : String(+v.toFixed(3)); }); }
-function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v === 'orbit'); $('vGround').setAttribute('aria-pressed', v === 'ground');
-  const R = world ? world.R : 55;
+function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v === 'orbit'); $('vGround').setAttribute('aria-pressed', v === 'ground'); $('vPov').setAttribute('aria-pressed', v === 'pov');
+  const R = world ? world.R : 55; ctl.enabled = v !== 'pov'; cam.up.set(0, 1, 0);
+  if (v === 'pov') { povStart(); return; }
   if (v === 'orbit') { ctl.target.set(0, -R, 0); cam.position.set(R * 1.6, R * .7, R * 1.9); ctl.minDistance = R * 1.05; ctl.maxDistance = R * 8; }
   else { const hy = world && world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0;   // on the start ground (Water: the start island)
     ctl.target.set(0, 1 + hy, 0); cam.position.set(0, 4.5 + hy, 11); ctl.minDistance = 2; ctl.maxDistance = R * 3; }
@@ -209,7 +211,7 @@ async function artSource(h) { EnvKits.source = async f => { try { return await (
 $('artBtn').onclick = () => { if (!window.showDirectoryPicker || inFrame()) { status('This browser cannot open a folder: open World Studio 3D with "World Studio 3D.bat".', true); return; }
   window.showDirectoryPicker({id: 'pbart', mode: 'read'}).then(h => { artSource(h); db('readwrite', st => st.put(h, 'art')).catch(() => {}); EnvKits.retry(); rebuild(true); })
     .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); }); };
-$('vOrbit').onclick = () => setView('orbit'); $('vGround').onclick = () => setView('ground');
+$('vOrbit').onclick = () => setView('orbit'); $('vGround').onclick = () => setView('ground'); $('vPov').onclick = () => { setView('pov'); cvs.focus(); };
 $('vSpin').onclick = () => { S.spin = !S.spin; $('vSpin').setAttribute('aria-pressed', S.spin); };
 $('reroll').onclick = () => { S.seed = (Math.random() * 1e9) | 0; if (S.cfg.planet.seed) status('World seed is fixed (' + S.cfg.planet.seed + '): set it to 0 for random worlds.', true); rebuild(true); };
 
@@ -242,7 +244,13 @@ function waterHud() { const L = world.waterInfo(); if (!L.length) return S.cfg.w
   const lakes = L.filter(w => w.kind === 'lake'), sea = L.find(w => w.kind === 'sea');
   return 'water: ' + (sea ? 'sea ' + sea.pct + ' % · ' : '') + lakes.length + ' lake' + (lakes.length === 1 ? '' : 's') +
     (lakes.length ? ' (' + lakes.map(w => w.pct + ' % hold ' + w.hold).join(', ') + ' px/s)' : '') + '<br>'; }
-$('tSpeed').oninput = () => { $('tSpeedV').textContent = $('tSpeed').value; };
+/* Test splash gauge = also the tested FX's size + damage (Daniel 2026-12-25): 2000 px/s (its start) = x1, linear
+   (100 px/s = x0.05 .. 8000 px/s = x4). Test blast / structure hit: radius, crater, scorch + damage; Impact FX: size (they
+   deal no damage in this studio, only their crater); cleaves: length + size + damage. */
+const FXK_AT = 2000, fxK = () => +$('tSpeed').value / FXK_AT;
+function showFxK() { $('tSpeedV').textContent = $('tSpeed').value; $('tFxK').textContent = 'x' + fxK().toFixed(2); }
+$('tSpeed').oninput = () => { showFxK(); try { localStorage.setItem('pbWorld3dSplash', $('tSpeed').value); } catch (e) {} };
+try { const v = +localStorage.getItem('pbWorld3dSplash'); if (v >= 100 && v <= 8000) $('tSpeed').value = v; } catch (e) {} showFxK();
 // click the planet = a test blast (game: hits, throws, K.O.s and splats do this)
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let downAt = null;
 cvs.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
@@ -258,16 +266,16 @@ cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - d
   const bl = world.items.filter(i => i.group === 'buildings' && !i.dead && i.mesh.visible), bh = bl.length ? ray.intersectObjects(bl.map(i => i.mesh), true)[0] : null;
   if (bh && (!hit || bh.distance < hit.distance) && $('clickFx').value === 'blast') { let o = bh.object; while (o && !bl.some(i => i.mesh === o)) o = o.parent;
     const it = bl.find(i => i.mesh === o); if (it) { const p = world.root.worldToLocal(bh.point.clone()), d = world.root.worldToLocal(bh.point.clone().add(ray.ray.direction)).sub(p);
-      const res = world.hitItem(it, 80, 0, d.addScaledVector(it.u, -d.dot(it.u)).normalize(), p), st = it.st;
-      status('Test hit on a structure (damage 80): ' + (st ? (st.down ? 'it comes down.' : st.alive + ' of ' + st.total + ' cells standing (collapses below ' + S.cfg.structures.collapse_pct + ' %).') : res));
+      const dm = Math.round(80 * fxK()), res = world.hitItem(it, dm, 0, d.addScaledVector(it.u, -d.dot(it.u)).normalize(), p), st = it.st;
+      status('Test hit on a structure (damage ' + dm + '): ' + (st ? (st.down ? 'it comes down.' : st.alive + ' of ' + st.total + ' cells standing (collapses below ' + S.cfg.structures.collapse_pct + ' %).') : res));
       drawHud(); return; } }
   if (!hit) return;
   const u = world.root.worldToLocal(hit.point.clone()).normalize();
   if (window.WScene && WScene.click(u)) return;   // "Click to place"
   if (String($('clickFx').value).startsWith('cv:')) { testCleave(u, hit.point); return; }
   if ($('clickFx').value !== 'blast') { fireFx(u); return; }
-  const broke = world.blastU(u, 6, 80); world.crater(u, 2.4); world.scorch(u, 3.2);
-  status('Test blast: ' + broke + ' broken (radius 6 m, damage 80).'); drawHud(); });
+  const k = fxK(), rad = 6 * k, dm = Math.round(80 * k), broke = world.blastU(u, rad, dm); world.crater(u, 2.4 * k); world.scorch(u, 3.2 * k);
+  status('Test blast x' + k.toFixed(2) + ': ' + broke + ' broken (radius ' + rad.toFixed(1) + ' m, damage ' + dm + ').'); drawHud(); });
 
 /* Impact FX test (js/impact3d.js, Daniel 2026-12-06): the picked FX plays on the planet where you click, with this page's
    settings (section "Impact FX: ..." x the master Size / Amount, the master wind), blown away from the camera. It plays in
@@ -287,8 +295,8 @@ function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !w
   if (IMP.frame.parent !== world.root) world.root.add(IMP.frame); world.orient(IMP.frame, IMP.u, 0); IMP.frame.updateMatrixWorld(true);
   sys.setWind(M.wind_deg, M.wind_mps, M.gust_pct);
   const d = IMP.frame.worldToLocal(cam.position.clone()).setY(0).negate();   // away from the camera
-  sys.spawn(kind, S.cfg['ifx_' + kind], {x: 0, y: 0, z: 0}, {x: d.x, z: d.z}, {scale: M.size_pct / 100, amount: M.amount_pct / 100, col: 0x8aa6ff});
-  const K = Impact3D.KIND[kind]; status(K.title + (M.enabled ? '' : ' (Impact FX is off for the game: switch it on in "Impact FX")') + ' · settings in "Impact FX: ' + K.title + '"'); }
+  sys.spawn(kind, S.cfg['ifx_' + kind], {x: 0, y: 0, z: 0}, {x: d.x, z: d.z}, {scale: M.size_pct / 100 * fxK(), amount: M.amount_pct / 100, col: 0x8aa6ff});
+  const K = Impact3D.KIND[kind]; status(K.title + ' x' + fxK().toFixed(2) + ' size' + (M.enabled ? '' : ' (Impact FX is off for the game: switch it on in "Impact FX")') + ' · settings in "Impact FX: ' + K.title + '"'); }
 { const sel = $('clickFx'); sel.innerHTML = '<option value="blast">Click: test blast</option>' + Impact3D.KINDS.map(k => '<option value="' + k.id + '">Click: ' + esc(k.title) + '</option>').join('') +
     (window.CLEAVE3D ? CLEAVE3D.PRESETS.map((p, i) => '<option value="cv:' + i + '">Click: cleave · ' + esc(p.name) + '</option>').join('') : '');
   try { const v = localStorage.getItem('pbWorld3dClick'); if (v && sel.querySelector('option[value="' + v + '"]')) sel.value = v; } catch (e) {}
@@ -307,19 +315,95 @@ function testCleave(u, point) {
   world.Q.copy(new THREE.Quaternion().setFromUnitVectors(wu, new THREE.Vector3(0, 1, 0)).multiply(cur)).normalize(); world.A.set(0, 0, 0); world._place();
   World3D.BEND.x = 0; World3D.BEND.z = 0; World3D.BEND.w = world.R;   // the cleave's own shaders bend onto the planet (world3d's studio meshes are real spheres)
   if (S.view === 'orbit') { ctl.target.set(0, 0, 0); cam.position.set(-look.x * 16, 9, -look.z * 16); }
-  const c = Object.assign({}, CV.DEF, fx.fx3d || {}), centre = new THREE.Vector3(0, .9, 0);
+  const k = fxK(), c = Object.assign({}, CV.DEF, fx.fx3d || {}), centre = new THREE.Vector3(0, .9, 0);
   const ctx = {centre, groundY: 0, feet: new THREE.Vector3(0, 0, 0), facing: look.x >= 0 ? 1 : -1, enemies: [], target: {centre: new THREE.Vector3(look.x * 7, .9, look.z * 7)}};
+  c.cv_len_m *= k; c.cv_size_pct *= k; if (fx.battle) fx.battle.damage = +((+fx.battle.damage || 0) * k).toFixed(2);   // the Test splash gauge
   const inst = {fx, _c: c, seed: (Math.random() * 1e9) | 0};
   const runner = {o: {scene}, host: {onHit() {}, shake() {}}};
   try { cleaves.push(new CV.Cleave({runner, inst, ctx, c, rgb: hexRgb(fx.color && fx.color.c1), palette: {}, X: look.clone(), seed: inst.seed, scene,
     world: (op, a) => world.cleaveOp(op, a)})); } catch (err) { console.error(err); status('Test cleave failed: ' + err.message, true); return; }
-  status('Test cleave: ' + P.name + ' (scenery takes ' + fx.battle.damage + ' damage x the Cleaves section).'); }
+  status('Test cleave x' + k.toFixed(2) + ': ' + P.name + ' (scenery takes ' + fx.battle.damage + ' damage x the Cleaves section).'); }
 function hexRgb(h) { const n = parseInt(String(h || '#ff7a2a').slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function stepCleaves(dt) { if (!cleaves.length) return; World3D.BEND.w = world.R;
   const ctx = {centre: new THREE.Vector3(0, .9, 0), groundY: 0, enemies: []};
   cleaves = cleaves.filter(cv => { let alive = false; try { alive = cv.tick(Object.assign({}, ctx, {target: null}), dt); } catch (err) { console.error(err); }
     if (!alive) { cv.dispose(); } return alive; });
   if (!cleaves.length) World3D.BEND.w = 0; drawHud(); }
+
+/* ---------------------------------------------------------------- POV view (Daniel 2026-12-25)
+   Walk the planet as a fighter would: eyes 1.6 m over the ground, following the terrain (and the water's surface), held
+   back by the solids (pillars, rocks, trees, buildings; anything lower than a step is walked over) and jumping with this
+   world's Gravity section. Keys: arrows / W S = walk, arrows left / right = turn, A / D = side step, Shift = run, Space =
+   jump, drag = look round. Gamepad (standard mapping): d-pad or left stick, right stick looks, A jumps, a trigger runs.
+   The walker lives in the planet's own space (POV.u, a unit vector, + POV.f, the way it faces along the ground), so the
+   spin, a test cleave turning the planet or a rebuild never move it off its spot. Clicks still fire the picked test. */
+const POV = {u: null, f: null, pitch: -.08, feet: 0, vz: 0, keys: new Set(), drag: null, jumpHeld: false, moving: 0, air: false};
+const POV_EYE = 1.6, POV_WALK = 4, POV_RUN = 11, POV_TURN = 1.9, POV_BODY = .35, POV_STEP = .45;
+const tan = (v, u) => v.addScaledVector(u, -v.dot(u)).normalize();
+function povStart() { if (!world) return;
+  // the start ground (the top of the planet as it stands now), facing the way the camera looked
+  const iq = world.root.quaternion.clone().invert();
+  POV.u = new THREE.Vector3(0, 1, 0).applyQuaternion(iq).normalize();
+  const look = new THREE.Vector3(); cam.getWorldDirection(look); look.applyQuaternion(iq);
+  POV.f = tan(look, POV.u); if (!isFinite(POV.f.x) || POV.f.lengthSq() < .5) POV.f = tan(new THREE.Vector3(0, 0, -1).applyQuaternion(iq), POV.u);
+  POV.feet = povFloor(POV.u, Infinity); POV.vz = 0; POV.air = false; POV.pitch = -.08; povPush(); povCam();
+  status('POV view: arrows / d-pad walk and turn · A / D side step · Shift run · Space jump · drag to look · click still fires the picked test.'); }
+// live solids taller than a step
+const povSolids = () => world.solids.filter(c => c.item && !c.item.dead && !c.off && c.h > POV_STEP && !(c.item.mesh && !c.item.mesh.visible));
+/* what the feet stand on at u (height over the planet radius): the ground, the water's surface over a lake / the sea
+   (you wade, head above it), or the top of a solid under you whose top is no higher than the feet + a step */
+function povFloor(u, feet) { const g = world.hU(u), w = world.waterOn && world.waterU ? world.waterU(u, g) : null; let fl = w ? Math.max(g, w.level - 1.1) : g;
+  for (const c of povSolids()) { const top = world.hU(c.u) + c.h; if (top <= fl || top > feet + POV_STEP) continue;
+    if (u.angleTo(c.u) * world.R < c.r + POV_BODY * .5) fl = top; }
+  return fl; }
+// out of every solid the walker is in (standing on one / above it = fine): put back on its edge along the ground
+function povPush() { const R = world.R, u = POV.u;
+  for (let pass = 0; pass < 2; pass++) for (const c of povSolids()) {
+    if (POV.feet > world.hU(c.u) + c.h - POV_STEP) continue;
+    const ang = u.angleTo(c.u), need = (c.r + POV_BODY) / R; if (ang >= need) continue;
+    const away = ang > 1e-5 ? tan(u.clone(), c.u) : tan(POV.f.clone(), c.u).negate();   // along the ground at c.u, toward the walker
+    u.copy(c.u).multiplyScalar(Math.cos(need)).addScaledVector(away, Math.sin(need)).normalize(); }
+  tan(POV.f, POV.u); }
+function povPad() { const gp = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(g => g && g.connected) : null; if (!gp) return null;
+  const B = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > .5)), A = i => { const v = gp.axes[i] || 0; return Math.abs(v) > .18 ? v : 0; };
+  return {fw: (B(12) ? 1 : 0) - (B(13) ? 1 : 0) - A(1), turn: (B(15) ? 1 : 0) - (B(14) ? 1 : 0), side: A(0), lookX: A(2), lookY: A(3), jump: B(0), run: B(6) || B(7) || B(10)}; }
+function povStep(dt) { if (!world) return; if (!POV.u) povStart(); const K = POV.keys, R = world.R, pad = povPad();
+  const k = c => K.has(c) ? 1 : 0;
+  let fw = k('ArrowUp') + k('KeyW') - k('ArrowDown') - k('KeyS'), turn = k('ArrowRight') - k('ArrowLeft'), side = k('KeyD') - k('KeyA');
+  let run = K.has('ShiftLeft') || K.has('ShiftRight'), jump = K.has('Space');
+  if (pad) { fw += pad.fw; turn += pad.turn; side += pad.side; run = run || pad.run; jump = jump || pad.jump; POV.pitch -= pad.lookY * 1.6 * dt; turn += pad.lookX * 1.2; }
+  fw = Math.max(-1, Math.min(1, fw)); turn = Math.max(-1.6, Math.min(1.6, turn)); side = Math.max(-1, Math.min(1, side));
+  POV.pitch = Math.max(-1.35, Math.min(1.35, POV.pitch));
+  const u = POV.u, f = POV.f;
+  if (turn) f.applyAxisAngle(u, -turn * POV_TURN * dt);
+  const sp = (run ? POV_RUN : POV_WALK) * dt, right = new THREE.Vector3().crossVectors(f, u).normalize();
+  const mv = f.clone().multiplyScalar(fw).addScaledVector(right, side); POV.moving = mv.length() ? (run ? 2 : 1) : 0;
+  if (POV.moving) { mv.normalize().multiplyScalar(sp / R); u.add(mv).normalize(); tan(f, u); }   // a step along the sphere, the facing carried along
+  povPush();
+  // gravity: the world's jump (same maths as the jumping stand-in, px -> m at 1.8 m = 88 px)
+  const J = jumpInfo(), PXM = 1.8 / 88, fl = povFloor(u, POV.feet);
+  if (!POV.air) { if (POV.feet - fl > POV_STEP) POV.air = true; else POV.feet = fl; }   // walked off a ledge / a rock: drops; else follows the ground
+  if (jump && !POV.jumpHeld && !POV.air) { POV.vz = J.v1 * PXM; POV.air = true; } POV.jumpHeld = jump;
+  if (POV.air) { POV.vz -= J.g * PXM * dt; POV.feet += POV.vz * dt;
+    if (POV.vz <= 0 && POV.feet <= fl) { POV.feet = fl; POV.vz = 0; POV.air = false; } }
+  if (POV.feet < fl - POV_STEP) POV.feet = fl;   // never under the ground (a crater / the terrain changed under you)
+  povCam(); }
+function povCam() { const u = POV.u, f = POV.f, R = world.R, q = world.root.quaternion;
+  const feet = POV.feet, bob = POV.moving && !POV.air ? Math.sin(performance.now() / (POV.moving > 1 ? 70 : 110)) * (POV.moving > 1 ? .05 : .03) : 0;
+  const eye = u.clone().multiplyScalar(R + feet + POV_EYE + bob);
+  const upW = u.clone().applyQuaternion(q), right = new THREE.Vector3().crossVectors(f, u).normalize();
+  const dir = f.clone().multiplyScalar(Math.cos(POV.pitch)).addScaledVector(u, Math.sin(POV.pitch)).applyQuaternion(q);
+  world.root.updateMatrixWorld(true); cam.position.copy(world.root.localToWorld(eye)); cam.up.copy(upW); cam.lookAt(cam.position.clone().add(dir)); }
+const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+const POV_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight']);
+addEventListener('keydown', e => { if (S.view !== 'pov' || typing(e) || e.ctrlKey || e.metaKey || e.altKey || !POV_KEYS.has(e.code)) return; POV.keys.add(e.code); e.preventDefault(); const a = document.activeElement; if (a && a.tagName === 'BUTTON') a.blur(); });
+addEventListener('keyup', e => { POV.keys.delete(e.code); if (S.view === 'pov' && !typing(e) && POV_KEYS.has(e.code)) e.preventDefault(); });   // Space never presses the last clicked button
+addEventListener('blur', () => POV.keys.clear());
+cvs.tabIndex = 0;   // focusable, so the keys reach the page after a click on the preview
+cvs.addEventListener('pointerdown', e => { if (S.view !== 'pov') return; cvs.focus(); POV.drag = [e.clientX, e.clientY]; try { cvs.setPointerCapture(e.pointerId); } catch (er) {} });
+cvs.addEventListener('pointermove', e => { if (S.view !== 'pov' || !POV.drag || !POV.f) return; const dx = e.clientX - POV.drag[0], dy = e.clientY - POV.drag[1]; POV.drag = [e.clientX, e.clientY];
+  POV.f.applyAxisAngle(POV.u, -dx * .0045); tan(POV.f, POV.u); POV.pitch = Math.max(-1.35, Math.min(1.35, POV.pitch - dy * .0045)); });
+const povUp = () => { POV.drag = null; }; cvs.addEventListener('pointerup', povUp); cvs.addEventListener('pointercancel', povUp);
 
 let last = performance.now(), t0 = last;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!world) return;
@@ -334,7 +418,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
     figs.g.position.y = world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0; }   // on the start ground (Water: the start island)
   if (world.waterOn && Math.round(t * 2) !== S.wHud) { S.wHud = Math.round(t * 2); drawHud(); }   // water held, as it drains / rains back
   if (S.fog && scene.fog) { const far = S.view === 'orbit'; scene.fog.near = far ? Math.max(S.fog[0], R * 3) : S.fog[0]; scene.fog.far = far ? Math.max(S.fog[1], R * 6) : S.fog[1]; }
-  stepCleaves(dt); world.update(dt, cam.position); ctl.update();
+  stepCleaves(dt); world.update(dt, cam.position); if (S.view === 'pov') povStep(dt); else ctl.update();
   if (IMP.sys) IMP.sys.step(dt);
   if (IMP.shake > .01) { const k = IMP.shake * .12; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; IMP.shake *= Math.pow(.02, dt); }
   if (window.WScene && WScene.on()) WScene.frame(dt, () => renderer.render(scene, cam)); else renderer.render(scene, cam); }

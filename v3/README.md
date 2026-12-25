@@ -1735,6 +1735,17 @@ the game builds.
   80: breaks things, crater + scorch); two 1.8 m stand-ins on the start spot, one jumping with the Gravity numbers (the
   readout gives jump height in bodies and air time). Characters folder (remembered) -> Save writes `world3d.json` there;
   without folder access Save downloads it. The current edit is also kept in the browser (draft) until saved.
+- **POV view** (Daniel 2026-12-25, button beside Ground view): walk the planet as a fighter, eyes 1.6 m over the ground,
+  following the terrain (wading in water, head above it), held back by every solid taller than a 0.45 m step (pillars,
+  rocks, trees, buildings; jump onto / over them), jumping with the Gravity section's jump. Arrow keys / d-pad = walk
+  4 m/s and turn, W / S walk, A / D side step, Shift = run 11 m/s, Space = jump, drag = look round. A gamepad (standard
+  mapping) works too: d-pad, or left stick (walk + side step), right stick looks, A jumps, a trigger runs. Clicks still fire the picked test.
+  Studio only (`worldstudio3d.html` `POV` / `povStep`); the walker is kept in planet space, so spin / test cleaves /
+  rebuilds never move it.
+- **Test splash gauge = tested FX size + damage** (Daniel 2026-12-25): besides the water drop speed, the gauge scales the
+  click tests, 2000 px/s = x1 (as set), linear (100 = x0.05 .. 8000 = x4, shown beside it, remembered): test blast
+  radius / crater / scorch / damage, structure test hit damage, Impact FX size (they deal no damage in the studio), test
+  cleave length + size + damage (cleave3d.js keeps a cleave at least 1 m long and 20 % size, so far down the gauge only its damage keeps falling). Gamepad: left stick walks + side steps, d-pad left / right turn. Studio only; nothing saved to `world3d.json`.
 - **Auto-save & live game** (Daniel 2026-11-27, tick box in the studio's top bar, on by default, remembered): with the
   characters folder picked, every change is written to `world3d.json` 0.5 s after the last edit. The running game
   (`js/worldlive.js`) re-reads `characters/world3d.json` every second. `run_v3.bat` starts the game window with
