@@ -147,8 +147,8 @@ P._structInit = function (it) {
   const inv = new THREE.Matrix4();
   big.forEach(u => u.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; o.updateMatrixWorld(true); st.cut.push({o, rel: o.matrixWorld.clone()}); }));
   // colours for the debris (the asset's own materials, else the material class)
-  m.traverse(o => { if (!o.isMesh || !o.material || o.material === this.inkMat || o.material === this._kitInk) return; const c = o.material.color; if (!c) return;
-    const hsl = {}; c.getHSL(hsl); if (hsl.l > .93 || hsl.l < .05) return; const hx = c.getHex(); if (!st.colours.includes(hx) && st.colours.length < 4) st.colours.push(hx); });
+  m.traverse(o => { if (!o.isMesh || !o.material || o.material === this.inkMat || o.material === this._kitInk) return; let c = o.material.color; if (!c) return;
+    const hsl = {}; c.getHSL(hsl); if (hsl.l > .93 || hsl.l < .05) return; if (hsl.l > .7 || hsl.s < .08) c = c.clone().lerp(new THREE.Color(M.col), .65); const hx = c.getHex(); if (!st.colours.includes(hx) && st.colours.length < 4) st.colours.push(hx); });
   if (!st.colours.length) st.colours.push(M.col, it.color || M.col);
   m.position.copy(p0); m.quaternion.copy(q0); m.scale.copy(s0); if (par) par.add(m); m.updateMatrixWorld(true);
   // collider columns -> the cell column over them
@@ -338,13 +338,14 @@ P._caveSpot = function (g) { const R = this.R, F = RG().frameAt(g.c, 0);
 P._caveDown = function (g) { if (g.down) return; g.down = true; g.warnT = null; const R = this.R, C = this.cfg.cavecollapse, dust = this.pal.fog || 0xaaaaaa, rk = this.pal.rock;
   // fighters inside first (planet.js), while the tunnel still is one
   if (this.onHazard) { try { this.onHazard({cave: g, u: g.c.clone(), r: g.rad, k: 1}); } catch (e) { console.error(e); } }
+  // everything inside is crushed (tested while the tunnel still is one, before the fill), the stalactites drop below
+  for (const it of this.items) { if (it.dead || !this.inCave(g, it.u)) continue; it.dead = true; it.mesh.visible = false; it.regrowAt = 0; }
+  this.solidsDirty = true;
   // fill it: its carve strips off, the ground re-baked round it
   const tag = (G, j) => { const mid = new THREE.Vector3(G[j] + G[j + 3], G[j + 1] + G[j + 4], G[j + 2] + G[j + 5]).normalize(); return RG().inside(this, g, mid, 3); };
   for (let j = 0, n = this.gn * 10; j < n; j += 10) if (this.gp[j + 9] === 3 && tag(this.gp, j)) { this.gp[j + 6] = 0; this.gs[j + 6] = 0; }
   this._caveRebake(g);
   if (g.lid) { g.lid.visible = false; g.lidU = null; }
-  // everything inside is crushed; the stalactites drop
-  for (const it of this.items) { if (it.dead || !this.inCave(g, it.u)) continue; it.dead = true; it.mesh.visible = false; it.regrowAt = 0; }
   (g.hang || []).forEach(o => { o.visible = false; });
   // dust out of the mouth and over the roof, rocks down the slope
   const out = g.mouth.clone().sub(g.c); out.addScaledVector(g.mouth, -out.dot(g.mouth)); out.normalize();
