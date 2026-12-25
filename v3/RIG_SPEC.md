@@ -698,7 +698,7 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   again if somebody re-generates Lucia's weights (`--check` only looks).
 - Lucia's upper teeth are modelled about 1 cm above the lip: they come down (`drop`) as the lips part; her lower teeth give way (`sink`) when the lower lip rises. Her fangs are four
   added canine bones, her gums / tongue are tinted by vertex colour, both only on the loaded copy.
-- Checks: every preset cut into every other at five moments (1,585 cuts): no jump in place, no speed step over 4 % of a
+- Checks: every preset cut into every other at five moments (2,980 cuts): no jump in place, no speed step over 4 % of a
   control's range per frame, neutral = rest, all shape keys 0. Player about 0.03 ms a frame; with Lucia's folds (below)
   about 0.75 ms (headless, no GPU).
 - **Mouth and cheeks work together (Daniel's red sketches 2026-12-25)**: in the rig table one control drives several bones
@@ -712,3 +712,13 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight
   nose-to-jaw fold, drawn per pixel in the skin material (`f3LineHook`, on top of `c3dShadeHook`) and measured on the POSED
   face, so it stays straight whatever the skin does. Light and tint only; `f3Rest` puts it all back.
+- **Eyes-only presets** (`F3_EYES`, 20): neutral, stoic, glare, fury, resolve, shocked, surprised, smile, snarl, wince, winded, sad,
+  scared, suspicious, smug, tired, closed, cold, wink, dazed. Lids that shut must add up to 1 or more (`lidU` + `lidL`); a
+  hard squeeze is made to meet on the lower lash line, where the lids fit the eyeball.
+- **Iris and pupil** (`f3Irises`, controls `iris` / `pupil` = size added, 0 = own size): four added bones under the eyeball
+  bones, on the loaded copy only. The white of the eye has a hole the size of the iris: its edge follows the iris bone,
+  otherwise a small iris shows a ring. `gaze` = [side, up, how far each eye drifts outward] in degrees.
+- **Creases round the eyes** (`F3_EYE_LINES`, `f3EyeLines`): frown, nose root, nose, two forehead lines, worry line, under the
+  eye, crow's feet. Same per-pixel way as the nose-to-jaw fold; `how` = what makes each one, `mid` = it crosses the middle of
+  the forehead with the same strength from both sides (without it a raised single brow cuts the line off dead).
+- `droop` (rig table) = a sad brow lets the outer upper lid hang.

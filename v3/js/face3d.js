@@ -18,10 +18,11 @@
 
 /* ================================================================== 1. controls ================================ */
 const F3_PAIR = ['browI', 'browM', 'browO', 'lidU', 'lidL', 'cheek', 'noseS', 'nostril', 'crease', 'lipUI', 'lipUO', 'lipLI', 'lipLO', 'corner', 'jowl'];
-const F3_MID = ['browC', 'bridge', 'gaze', 'lipUM', 'lipLM', 'chin', 'jaw', 'jawSh', 'tongue', 'fang'];
-/* what each one is: v3 = [out / side, up, fwd]; lid = closure; gaze = [side deg, up deg]; jaw = degrees open; jawSh = [side, up, fwd];
-   tongue = [side, up, fwd]; fang = canine length added (0 = the model's own teeth, 1 = as long again) */
-const F3_SCALAR = {lidU: 1, lidL: 1, jaw: 1, fang: 1};
+const F3_MID = ['browC', 'bridge', 'gaze', 'lipUM', 'lipLM', 'chin', 'jaw', 'jawSh', 'tongue', 'fang', 'iris', 'pupil'];
+/* what each one is: v3 = [out / side, up, fwd]; lid = closure; gaze = [side deg, up deg, deg each eye drifts outward]; jaw = degrees open; jawSh = [side, up, fwd];
+   tongue = [side, up, fwd]; fang = canine length added (0 = the model's own teeth, 1 = as long again);
+   iris / pupil = size added (0 = the model's own, -.3 = 30 % smaller; the pupil rides on the iris) */
+const F3_SCALAR = {lidU: 1, lidL: 1, jaw: 1, fang: 1, iris: 1, pupil: 1};
 const F3_IDX = {}; let F3_N = 0;   // control -> offset(s) in the flat vector the player blends
 F3_PAIR.forEach(c => { const k = F3_SCALAR[c] ? 1 : 3; F3_IDX[c] = [F3_N, F3_N + k]; F3_N += 2 * k; });
 F3_MID.forEach(c => { F3_IDX[c] = [F3_N]; F3_N += F3_SCALAR[c] ? 1 : 3; });
@@ -45,7 +46,7 @@ const F3_RIGS = {
     taut: {from: 'nasolabialUpper$', to: 'nasolabialLower$', corner: 'lipCorner$', clear: .05, on: {nasolabialMiddle$: [.9, .05, 0], lipNasolabialCrease$: [.5, -.05, .02], nasolabialMouthCorner$: [.8, .04, 0]}},   // [how much, out, fwd]
     pair: {
       browInner$: {c: {browI: 1}}, browMid$: {c: {browM: 1}}, browOuter$: {c: {browO: 1}},
-      eyelidUpper$: {lid: ['U', 1]}, eyelidUpperInner$: {lid: ['U', 1], slant: 1}, eyelidUpperOuter$: {lid: ['U', 1]}, eyelidInner$: {lid: ['U', 0]}, eyelidOuter$: {lid: ['U', 0]},
+      eyelidUpper$: {lid: ['U', 1]}, eyelidUpperInner$: {lid: ['U', 1], slant: 1}, eyelidUpperOuter$: {lid: ['U', 1], droop: 1}, eyelidInner$: {lid: ['U', 0]}, eyelidOuter$: {lid: ['U', 0]},
       eyelidLower$: {lid: ['L', 1]}, eyelidLowerInner$: {lid: ['L', 1]}, eyelidLowerOuter$: {lid: ['L', 1]},
       cheekUpper$: {c: {cheek: 1, noseS: .15, corner: .12}}, nasolabialUpper$: {c: {noseS: 1, cheek: .1}}, nasolabialMiddle$: {c: {crease: .75, noseS: .35, cheek: .2, corner: .2}},
       lipNasolabialCrease$: {c: {crease: 1, corner: .4, lipUO: .3}}, nostril$: {c: {nostril: 1, noseS: .1}}, lipBelowNose$: {c: {lipUI: .4, nostril: .2}, j: .03},
@@ -101,7 +102,7 @@ function f3Setup(root) {
   // parents before children: a child's local transform needs its parent's new place
   const depth = b => { let d = 0; for (let p = b.parent; p; p = p.parent) d++; return d; }; F.spots.sort((a, b) => depth(a.b) - depth(b.b));
   F.spots.forEach(s => { s.par = by[s.b.parent.name] || null; s.parInv = s.par ? null : A(s.b.parent).invert(); });
-  F.by = by; f3CleanSkin(F); f3Fangs(F, A); f3MouthInk(F); f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
+  F.by = by; f3CleanSkin(F); f3Fangs(F, A); f3Irises(F, A); f3MouthInk(F); f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
 
 /* one spot's place for this frame -> s.q (point) and s.jq (its share of the jaw's turn) */
 function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p.x >= F.cx ? 1 : -1, q = s.q.copy(s.p); s.jq.identity();
@@ -118,6 +119,7 @@ function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p
 function f3LidDeg(F, side, which, x) { const [up, lo] = F.R.lidDeg, A = up + lo; let U = x[F3_IDX.lidU[side]], L = x[F3_IDX.lidL[side]];
   const pit = x[F3_IDX.gaze[0] + 1];   // the lids ride with the eyeball: most of it above, a little below
   U = Math.max(-.55, Math.min(1, U)); L = Math.max(-.35, Math.min(1, L)); if (U + L > 1) { const k = 1 / (U + L); if (U > 0 && L > 0) { U *= k; L *= k; } }
+  { const e = Math.max(0, L - .3) * f3Clamp((U + L - .7) / .25); L -= e; U += e; }   // a hard squeeze still meets on the lower lash line, where the lids fit the eyeball: no strip of white
   if (U + L > .9) U += (1 - U - L) * Math.min(1, (U + L - .9) / .05);   // nearly shut = shut, also on the weaker side
   const shut = Math.max(0, Math.min(1, U + L)); return which === 'U' ? U * A * 1.04 - pit * .62 * (1 - shut) : -(L * A) - pit * .3 * (1 - shut); }
 /* An open mouth pulls the cheek TAUT (Daniel 2026-12-25: curving out it looks "like a burst of air got shot into her mouth"):
@@ -137,12 +139,12 @@ function f3Apply(F, x) { const u = F.u, X = F3_IDX;
   F.Jq.setFromAxisAngle(F3_X, deg * F3_RAD); _f3v.set(x[sh] * u, (x[sh + 1] - .012 * sl) * u, (x[sh + 2] + .05 * sl) * u);
   F.J.compose(_f3v.add(F.piv), F.Jq, F3_ONE).multiply(_f3m.makeTranslation(-F.piv.x, -F.piv.y, -F.piv.z));
   F.spots.forEach(s => { const c = s.spec; if (c.eye) return;
-    // slant: a brow pressed down lays the inner end of the lid at a slant
-    if (c.lid) { const E = F.eye[s.side]; s.a = f3LidDeg(F, s.side, c.lid[0], x) * c.lid[1] * F3_RAD; if (c.slant) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browI[s.side] + 1] - .05) / .1) * w * 9 * F3_RAD; } s.jq.setFromAxisAngle(F3_X, s.a); s.q.copy(s.p).sub(E).applyQuaternion(s.jq).add(E); }
+    // slant: a brow pressed down lays the inner end of the lid at a slant; droop: a sad brow lets its outer end hang
+    if (c.lid) { const E = F.eye[s.side]; s.a = f3LidDeg(F, s.side, c.lid[0], x) * c.lid[1] * F3_RAD; if (c.slant) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browI[s.side] + 1] - .05) / .1) * w * 9 * F3_RAD; } if (c.droop) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browO[s.side] + 1] - .02) / .08) * f3Clamp((x[X.browI[s.side] + 1] + .02) / .08) * w * 8 * F3_RAD; } s.jq.setFromAxisAngle(F3_X, s.a); s.q.copy(s.p).sub(E).applyQuaternion(s.jq).add(E); }
     else f3Point(F, s, x); });
   f3Taut(F, x);
   F.spots.forEach(s => { const c = s.spec;
-    if (c.eye) { const g = X.gaze[0], E = F.eye[s.side]; _f3q.setFromAxisAngle(F3_Y, x[g] * F3_RAD); _f3q2.setFromAxisAngle(F3_X, -x[g + 1] * F3_RAD); _f3q.multiply(_f3q2);
+    if (c.eye) { const g = X.gaze[0], E = F.eye[s.side]; _f3q.setFromAxisAngle(F3_Y, (x[g] + (E.x >= F.cx ? 1 : -1) * x[g + 2]) * F3_RAD); _f3q2.setFromAxisAngle(F3_X, -x[g + 1] * F3_RAD); _f3q.multiply(_f3q2);
       s.D.makeTranslation(E.x, E.y, E.z).multiply(_f3m.makeRotationFromQuaternion(_f3q)).multiply(_f3m.makeTranslation(-E.x, -E.y, -E.z)).multiply(s.W); }
     else if (s.to) {   // a chain: from its point to the next one, turned and stretched along itself
       _f3v.copy(s.to.p).sub(s.p); _f3w.copy(s.to.q).sub(s.q); const l0 = _f3v.length(), l1 = _f3w.length(); _f3q.setFromUnitVectors(_f3v.divideScalar(l0), _f3w.divideScalar(l1 || 1));
@@ -153,10 +155,11 @@ function f3Apply(F, x) { const u = F.u, X = F3_IDX;
     s.D.multiply(s.K); });   // the real spot's move, handed to the bone where it is now
   F.spots.forEach(s => { if (s.par) _f3m2.copy(s.par.D).invert().multiply(s.D); else _f3m2.multiplyMatrices(s.parInv, s.D); _f3m2.decompose(s.b.position, s.b.quaternion, s.b.scale); });
   if (F.fangs) { const f = Math.max(0, x[X.fang[0]]); F.fangs.forEach(b => b.scale.set(1 - .12 * Math.min(1, f), 1 + f * b.userData.f3k, 1 - .12 * Math.min(1, f))); }
+  if (F.irises) { const a = Math.max(.3, 1 + x[X.iris[0]]), b = Math.max(.25, Math.min(2.1, 1 + x[X.pupil[0]])); F.irises.forEach(e => { e.iris.scale.set(a, a, 1); e.pupil.scale.set(b, b, 1); }); }
   f3Folds(F, x); F.live = true; }
 const _f3m2f = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
 /* every face bone back exactly where the model has it */
-function f3Rest(F) { F.spots.forEach(s => { s.b.position.copy(s.rest.p); s.b.quaternion.copy(s.rest.q); s.b.scale.copy(s.rest.s); }); if (F.fangs) F.fangs.forEach(b => b.scale.set(1, 1, 1)); f3FoldRest(F); F.live = false; }
+function f3Rest(F) { F.spots.forEach(s => { s.b.position.copy(s.rest.p); s.b.quaternion.copy(s.rest.q); s.b.scale.copy(s.rest.s); }); if (F.fangs) F.fangs.forEach(b => b.scale.set(1, 1, 1)); if (F.irises) F.irises.forEach(e => { e.iris.scale.set(1, 1, 1); e.pupil.scale.set(1, 1, 1); }); f3FoldRest(F); F.live = false; }
 
 /* Eyeballs and teeth are hard: each one belongs to ONE bone. Weights painted over the whole head can leave a share of
    the lids on the white of the eye (Lucia: a third of it), so a blink would drag the eyeball. Only these pieces of
@@ -182,19 +185,45 @@ const F3_FOLD = {dark: .7, max: .3, tint: [.84, 1, 1],
      the straight line; how: control vector, side -> 0..1 */
   line: {from: ['nasolabialUpper$', -.01, -.17], to: ['nasolabialLower$', 0, .05], bow: .02, deep: .46,
     how: (x, s) => 2.6 * Math.max(0, x[F3_IDX.corner[s]]) + 2 * x[F3_IDX.noseS[s] + 1] + 1.2 * x[F3_IDX.cheek[s] + 1] + x[F3_IDX.jaw[0]] * .008 - 3.5 * Math.max(0, x[F3_IDX.corner[s] + 1] - .1) - .14}};
+/* Creases round the eyes, drawn the same way. at = points [spot, out, up, how wide, how much it follows the spot (1)] in u;
+   'eye' = the eyeball's middle (stays). how = what makes the crease */
+const F3_EYE_LINES = [
+  {id: 'frown', at: [['browInner$', -.2, -.13, .1], ['browInner$', -.205, .02, .9], ['browInner$', -.17, .17, .05]], deep: .5, how: (x, s) => -5 * x[F3_IDX.browI[s]] - 4 * x[F3_IDX.browI[s] + 1] * (x[F3_IDX.browI[s] + 1] < 0 ? 1 : 0) - .12},
+  {id: 'root', at: [['midNoseBridge', 0, .09, .9], ['midNoseBridge', .08, .085, .7], ['midNoseBridge', .17, .04, .05]], deep: .16, how: x => 9 * x[F3_IDX.bridge[0] + 1] - 6 * x[F3_IDX.browC[0] + 1] - .15},
+  {id: 'nose', at: [['midNoseBridge', .1, -.06, .05], ['midNoseBridge', .165, -.14, .7], ['midNoseBridge', .19, -.25, .05]], deep: .4, how: (x, s) => 13 * x[F3_IDX.noseS[s] + 1] - .35},
+  {id: 'fore1', mid: 1, at: [['centerBrow', 0, .2, .8, .5], ['browInner$', 0, .22, 1, .5], ['browMid$', 0, .27, .8, .5], ['browOuter$', .02, .31, .05, .5]], deep: .22, how: (x, s) => 6 * x[F3_IDX.browM[s] + 1] + 2 * x[F3_IDX.browI[s] + 1] - .35},
+  {id: 'fore2', mid: 1, at: [['centerBrow', 0, .37, .7, .4], ['browInner$', 0, .4, .9, .4], ['browMid$', -.03, .44, .7, .4], ['browOuter$', -.07, .47, .05, .4]], deep: .17, how: (x, s) => 6 * x[F3_IDX.browM[s] + 1] + 2 * x[F3_IDX.browI[s] + 1] - .6},
+  {id: 'worry', mid: 1, at: [['centerBrow', 0, .2, 1, .6], ['browInner$', -.08, .2, .8, .6], ['browInner$', .14, .13, .05, .6]], deep: .15, how: (x, s) => 9 * (x[F3_IDX.browI[s] + 1] - Math.max(0, x[F3_IDX.browM[s] + 1])) - .3},
+  {id: 'under', at: [['eye', -.28, -.17, .05], ['eye', -.12, -.3, .7], ['eye', .1, -.32, .8], ['eye', .32, -.2, .05]], deep: .27, lift: .45, how: (x, s) => 4 * x[F3_IDX.cheek[s] + 1] + 1.1 * x[F3_IDX.lidL[s]] - .3},
+  {id: 'crow1', at: [['eye', .4, .03, .5], ['eye', .53, .1, .05]], deep: .36, lift: .3, how: (x, s) => 5 * x[F3_IDX.cheek[s] + 1] + 1.3 * x[F3_IDX.lidL[s]] - .75},
+  {id: 'crow2', at: [['eye', .41, -.03, .6], ['eye', .56, -.04, .05]], deep: .4, lift: .3, how: (x, s) => 5 * x[F3_IDX.cheek[s] + 1] + 1.3 * x[F3_IDX.lidL[s]] - .7},
+  {id: 'crow3', at: [['eye', .39, -.1, .5], ['eye', .52, -.17, .05]], deep: .34, lift: .3, how: (x, s) => 5 * x[F3_IDX.cheek[s] + 1] + 1.3 * x[F3_IDX.lidL[s]] - .75}];
+const F3_EYE_CUT = l => l.at.length > 2 ? 2 : 1;   // pieces between two points
+const F3_EYE_SEG = F3_EYE_LINES.reduce((n, l) => n + (l.at.length - 1) * F3_EYE_CUT(l), 0);   // straight pieces, one side
+function f3EyeLines(F, x) { const f = F.fold, U = f.lineU, G = U.f3Eg.value, K = U.f3Ew.value; let any = 0;
+  [0, 1].forEach(sd => { const right = sd === f.right, sg = right ? 1 : -1; let q = right ? F3_EYE_SEG : 0;
+    const pt = (a, lift) => { if (a[0] === 'eye') return [sg * (.5 + a[1]), a[2] + lift * x[F3_IDX.cheek[sd] + 1]]; const b = F.by[a[0].replace('$', 'LR'[sd])]; if (!b) return null; const k = a[4] == null ? 1 : a[4]; return [(b.p.x + (b.q.x - b.p.x) * k - F.cx) / F.u + sg * a[1], (b.p.y + (b.q.y - b.p.y) * k - f.ey) / F.u + a[2]]; };
+    F3_EYE_LINES.forEach(l => { const own = f3Clamp(l.how(x, sd)) * l.deep, both = l.mid ? (own + f3Clamp(l.how(x, 1 - sd)) * l.deep) / 2 : own, h = Math.max(own, both); any += h;   // mid: starts on the middle of the forehead, as strong on both sides there
+      const P = l.at.map(a => pt(a, l.lift || 0)), n = P.length - 1, m = F3_EYE_CUT(l), ok = h > 0 && P.every(p => p);
+      const on = t => { const k = Math.min(n - 1, Math.floor(t)), e = t - k, a = P[Math.max(0, k - 1)], b = P[k], c = P[k + 1], d = P[Math.min(n, k + 2)], g = j => .5 * (2 * b[j] + (c[j] - a[j]) * e + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * e * e + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * e * e * e); return [g(0), g(1), l.at[k][3] + (l.at[k + 1][3] - l.at[k][3]) * e]; };   // a smooth curve through the points
+      let a = ok && on(0); for (let i = 1; i <= n * m; i++, q++) { if (!ok) { K[q].set(0, 0, 0); continue; } const b = on(i / m); G[q].set(a[0], a[1], b[0], b[1]); K[q].set(a[2], b[2], both + (own - both) * Math.min(1, (i - 1) / m / 1.5)); a = b; } }); }); U.f3Eon.value = any; }
 const F3_LINE_SEG = 4;   // straight pieces per line
 /* adds the line to a skin material: f3Ll / f3Lr = the points of the line at x < 0 / x > 0, f3Lk = their strength */
 function f3LineHook(mat, u) { const was = mat.onBeforeCompile, key = mat.customProgramCacheKey, n = F3_LINE_SEG + 1;
   mat.onBeforeCompile = function (sh, R) { if (was) was.call(this, sh, R); Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 f3p;\nvarying vec3 vF3p;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF3p = f3p;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ['#include <common>', 'varying vec3 vF3p; uniform vec3 f3Ll[' + n + ']; uniform vec3 f3Lr[' + n + ']; uniform vec2 f3Lk;',
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ['#include <common>', 'varying vec3 vF3p; uniform vec3 f3Ll[' + n + ']; uniform vec3 f3Lr[' + n + ']; uniform vec2 f3Lk; uniform vec4 f3Eg[' + 2 * F3_EYE_SEG + ']; uniform vec3 f3Ew[' + 2 * F3_EYE_SEG + ']; uniform float f3Eon;',
       'float f3Ln( vec2 p, vec3 a, vec3 b ) { vec2 d = b.xy - a.xy; float t = clamp( dot( p - a.xy, d ) / dot( d, d ), 0.0, 1.0 ), w = max( mix( a.z, b.z, t ), 0.02 ), r = length( p - a.xy - d * t );',
       '  return ( 0.6 * exp( - r * r / ( 0.0005 * w * w ) ) + 0.4 * w * exp( - r * r / 0.0045 ) ) * min( 1.0, w * 1.5 ); }'].join('\n'))   // a thin crease with a soft edge
       // skin tucked under at the lip corner shows its back: light it like its front, not as a dark wedge
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nif ( vF3p.z > -0.35 ) normal *= faceDirection;\n#endif')
       .replace('#include <color_fragment>', ['#include <color_fragment>', 'if ( vF3p.z > -0.45 && vF3p.y < -0.35 && f3Lk.x + f3Lk.y > 0.0 ) { float a = 0.0;',
       '  for ( int i = 0; i < ' + (n - 1) + '; i ++ ) a = max( a, vF3p.x < 0.0 ? f3Ln( vF3p.xy, f3Ll[ i ], f3Ll[ i + 1 ] ) : f3Ln( vF3p.xy, f3Lr[ i ], f3Lr[ i + 1 ] ) );',
-      '  a *= smoothstep( -0.4, -0.1, vF3p.z ); diffuseColor.rgb *= 1.0 - min( 0.75, a * ( vF3p.x < 0.0 ? f3Lk.x : f3Lk.y ) ) * vec3( 0.78, 0.96, 0.96 ); }'].join('\n')); };
+      '  a *= smoothstep( -0.4, -0.1, vF3p.z ); diffuseColor.rgb *= 1.0 - min( 0.75, a * ( vF3p.x < 0.0 ? f3Lk.x : f3Lk.y ) ) * vec3( 0.78, 0.96, 0.96 ); }',
+      'if ( f3Eon > 0.0 && vF3p.z > -0.45 && vF3p.y > -0.6 ) { float a = 0.0;',
+      '  for ( int i = 0; i < ' + F3_EYE_SEG + '; i ++ ) { vec4 g = vF3p.x < 0.0 ? f3Eg[ i ] : f3Eg[ i + ' + F3_EYE_SEG + ' ]; vec3 w = vF3p.x < 0.0 ? f3Ew[ i ] : f3Ew[ i + ' + F3_EYE_SEG + ' ];',
+      '    if ( w.z > 0.0 ) a = max( a, w.z * f3Ln( vF3p.xy, vec3( g.xy, w.x ), vec3( g.zw, w.y ) ) ); }',
+      '  diffuseColor.rgb *= 1.0 - min( 0.75, a ) * vec3( 0.78, 0.96, 0.96 ); }'].join('\n')); };
   mat.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|f3line'; }; mat.needsUpdate = true; }
 /* the line's points for this pose */
 function f3Line(F, x) { const f = F.fold, l = F3_FOLD.line, U = f.lineU; [0, 1].forEach(sd => { const a = F.by[l.from[0].replace('$', 'LR'[sd])], b = F.by[l.to[0].replace('$', 'LR'[sd])], right = sd === f.right, sg = right ? 1 : -1, out = (right ? U.f3Lr : U.f3Ll).value;
@@ -214,7 +243,7 @@ function f3FoldSetup(F) { F.fold = null; if (F.id !== 'lucia') return; const idx
   const N = pts.length, f = F.fold = {N, T: Uint32Array.from(tris), P0: new Float32Array(N * 3), P: new Float32Array(N * 3), n0: new Float32Array(N * 3), n: new Float32Array(N * 3), c0: new Float32Array(N), c: new Float32Array(N), w: pts.map(p => p.w), nb: [], ms: []};
   pts.forEach((p, i) => f.P0.set(p.p, i * 3)); const nb = pts.map(() => new Set()); for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) { nb[tris[t + k]].add(tris[t + (k + 1) % 3]); nb[tris[t + k]].add(tris[t + (k + 2) % 3]); } f.nb = nb.map(s => Uint32Array.from(s));
   f3FoldGeo(f, f.P0, f.n0, f.c0);
-  const pts0 = () => Array.from({length: F3_LINE_SEG + 1}, () => new THREE.Vector3()), U = f.lineU = {f3Ll: {value: pts0()}, f3Lr: {value: pts0()}, f3Lk: {value: new THREE.Vector2()}}; f.right = F.eye[0].x > F.eye[1].x ? 0 : 1;   // right: which side of the face lies at x > 0
+  const pts0 = () => Array.from({length: F3_LINE_SEG + 1}, () => new THREE.Vector3()), U = f.lineU = {f3Ll: {value: pts0()}, f3Lr: {value: pts0()}, f3Lk: {value: new THREE.Vector2()}, f3Eg: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Ew: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector3())}, f3Eon: {value: 0}}; f.right = F.eye[0].x > F.eye[1].x ? 0 : 1;   // right: which side of the face lies at x > 0
   f.ey = (F.eye[0].y + F.eye[1].y) / 2; f.ez = (F.eye[0].z + F.eye[1].z) / 2;
   ms.forEach(m => { const g = m.g.clone(), shells = f3Shells(m.o); shells.forEach(q => { q.geometry = g; }); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.n * 3).fill(1), 3));
     const fp = new THREE.BufferAttribute(new Float32Array(m.n * 3).fill(-9), 3); g.setAttribute('f3p', fp);
@@ -233,7 +262,7 @@ function f3Folds(F, x) { const f = F.fold; if (!f) return; F.spots.forEach(s => 
   let A = f.a || (f.a = new Float32Array(f.N * 3)), B2 = f.b || (f.b = new Float32Array(f.N * 3)); for (let i = 0; i < A.length; i++) A[i] = f.n[i] - f.n0[i];
   for (let r = 0; r < 2; r++) { for (let i = 0; i < f.N; i++) { const B = f.nb[i], o = i * 3, e = .7 / (B.length || 1); let x = 0, y = 0, z = 0; for (let k = 0; k < B.length; k++) { const q = B[k] * 3; x += A[q]; y += A[q + 1]; z += A[q + 2]; } B2[o] = A[o] * .3 + x * e; B2[o + 1] = A[o + 1] * .3 + y * e; B2[o + 2] = A[o + 2] * .3 + z * e; } const t = A; A = B2; B2 = t; }
   for (let i = 0; i < f.N; i++) { const B = f.nb[i]; let a = 0; for (let k = 0; k < B.length; k++) a += f.c[B[k]] - f.c0[B[k]]; dk[i] = Math.max(0, .5 * (f.c[i] - f.c0[i]) + .5 * a / (B.length || 1) - .025) * F3_FOLD.dark; }   // evened out over the neighbours: a fold, not a dot
-  f3Line(F, x);
+  f3Line(F, x); f3EyeLines(F, x);
   f.ms.forEach(m => { const na = m.nor.array, ca = m.col.array, pa = m.pos.array, L = m.list; for (let q = 0; q < L.length; q++) { const i = L[q], o = i * 3, p = m.id[i], a = p * 3, w = f.w[p]; let x = m.n0[o] + A[a], y = m.n0[o + 1] + A[a + 1], z = m.n0[o + 2] + A[a + 2];
       // the graphics card turns normals with the bones again: hand it the normal turned back
       let X = x, Y = y, Z = z; for (let k = 0; k < w.length; k += 2) { const e = w[k].M.elements, b = w[k + 1]; X += (e[0] * x + e[1] * y + e[2] * z - x) * b; Y += (e[4] * x + e[5] * y + e[6] * z - y) * b; Z += (e[8] * x + e[9] * y + e[10] * z - z) * b; }
@@ -241,7 +270,7 @@ function f3Folds(F, x) { const f = F.fold; if (!f) return; F.spots.forEach(s => 
       pa[o] = (P[a] - F.cx) / F.u; pa[o + 1] = (P[a + 1] - f.ey) / F.u; pa[o + 2] = (P[a + 2] - f.ez) / F.u;
       const d = Math.min(F3_FOLD.max, dk[p]); ca[o] = 1 - d * F3_FOLD.tint[0]; ca[o + 1] = 1 - d * F3_FOLD.tint[1]; ca[o + 2] = 1 - d * F3_FOLD.tint[2]; }
     m.nor.needsUpdate = m.col.needsUpdate = m.pos.needsUpdate = true; }); }
-function f3FoldRest(F) { if (F.fold) F.fold.lineU.f3Lk.value.set(0, 0); if (F.fold) F.fold.ms.forEach(m => { m.nor.array.set(m.n0); m.col.array.fill(1); m.nor.needsUpdate = m.col.needsUpdate = true; }); }
+function f3FoldRest(F) { if (F.fold) F.fold.lineU.f3Lk.value.set(0, 0), F.fold.lineU.f3Eon.value = 0; if (F.fold) F.fold.ms.forEach(m => { m.nor.array.set(m.n0); m.col.array.fill(1); m.nor.needsUpdate = m.col.needsUpdate = true; }); }
 /* a mesh and its ink outline (same geometry) */
 function f3Shells(o) { return [o].concat(o.parent.children.filter(c => c !== o && c.isSkinnedMesh && c.name === o.name + '_ink')); }
 function f3CleanSkin(F) { const done = new Set(), all = []; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name)) all.push(o); });
@@ -269,40 +298,73 @@ function f3Fangs(F, W) { if (F.id !== 'lucia') return; let T = null; F.root.trav
   const S = new THREE.Skeleton(sk.bones.concat(F.fangs), sk.boneInverses.concat(ibs)); f3Shells(T).forEach(o => o.bind(S, o.bindMatrix.clone())); F.root.updateMatrixWorld(true);
   si.needsUpdate = true; }
 
+/* Irises: a bone at the middle of each iris disc and one for the pupil on it (both under the eyeball's bone, only ever
+   scaled), so eyes can stare with small irises or widen their pupils. The iris disc is a ring: its inner edge belongs to the
+   pupil, its outer edge to the iris. The white of the eye has a hole as big as the iris: the hole's edge goes with the iris too. */
+function f3Irises(F, W) { if (F.id !== 'lucia') return; const ms = []; F.root.traverse(o => { const n = (o.material && o.material.name) || ''; if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /iris|pupil|sclera/i.test(n)) ms.push({o, pupil: /pupil/i.test(n), white: /sclera/i.test(n)}); });
+  if (!ms.some(m => m.pupil) || !ms.some(m => !m.pupil && !m.white)) return; const v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(F.root.matrixWorld).invert(), E = [null, null];
+  const at = (o, i) => { v.fromBufferAttribute(o.geometry.attributes.position, i); o.boneTransform(i, v); return v.applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone(); };
+  ms.forEach(m => { m.P = f3Pieces(m.o.geometry).map(L => { const q = L.map(i => at(m.o, i)), c = new THREE.Box3().setFromPoints(q); return {L, q, c: c.getCenter(new THREE.Vector3()), r: (c.max.x - c.min.x) / 2}; }); });
+  [0, 1].forEach(sd => { const near = m => m.P.filter(p => Math.abs(p.c.x - F.eye[sd].x) < .2 * F.u)[0], I = near(ms.find(m => !m.pupil && !m.white)), U = near(ms.find(m => m.pupil)); if (I && U) E[sd] = {c: I.c, r: I.r, cut: (I.r + U.r) / 2}; }); if (!E[0] || !E[1]) return;
+  F.irises = E.map((e, sd) => { const par = F.root.getObjectByName(F.R.eyes[sd]) || F.spots.find(s => s.spec.eye && s.side === sd).b, hold = new THREE.Bone(), a = new THREE.Bone(), b = new THREE.Bone(); a.name = 'Swing_Iris_' + 'LR'[sd]; b.name = 'Swing_Pupil_' + 'LR'[sd]; hold.name = a.name + '_0';
+    const wm = new THREE.Matrix4().makeTranslation(e.c.x, e.c.y, e.c.z); W(par).clone().invert().multiply(wm).decompose(hold.position, hold.quaternion, hold.scale); par.add(hold); hold.add(a); a.add(b); return {par, iris: a, pupil: b, wm}; });
+  ms.forEach(m => { const sk = m.o.skeleton, n = sk.bones.length, si = m.o.geometry.attributes.skinIndex, ib = []; F.irises.forEach((e, sd) => { const k = sk.bones.indexOf(e.par), I = W(e.par).clone().invert().multiply(e.wm).invert().multiply(sk.boneInverses[k]); ib.push(I, I.clone()); });
+    m.P.forEach(p => { const sd = Math.abs(p.c.x - F.eye[0].x) < Math.abs(p.c.x - F.eye[1].x) ? 0 : 1, e = E[sd]; p.L.forEach((i, q) => { if (m.white && (p.q[q].z < F.eye[sd].z || Math.hypot(p.q[q].x - e.c.x, p.q[q].y - e.c.y) > e.r * 1.03)) return; const inner = m.pupil || !m.white && Math.hypot(p.q[q].x - e.c.x, p.q[q].y - e.c.y) < e.cut; si.array[i * 4] = n + sd * 2 + (inner ? 1 : 0); }); }); si.needsUpdate = true;
+    const S = new THREE.Skeleton(sk.bones.concat(...F.irises.map(e => [e.iris, e.pupil])), sk.boneInverses.concat(ib)); f3Shells(m.o).forEach(o => o.bind(S, o.bindMatrix.clone())); }); F.root.updateMatrixWorld(true); }
+
 /* ================================================================== 3. presets ================================= */
 /* run: on (ms in), hold (ms; loop = until told otherwise), off (ms out). over = overshoot, asym = left / right difference,
    lead = control -> ms later than the rest, live = {amp: slow drift, trem: tension shake, breath: [ms per breath, pose],
    hush: ms of stillness first}, blink = how often blinks may come (0 = never, 1 = normal), keys = [{t, d, p, e}] = arrives at
    t ms having travelled for d ms (a preset with a story, e.g. winded); without keys it is one pose p. */
-const F3_LEAD = {lidU: 0, lidL: 5, gaze: 0, browI: 15, browC: 15, browM: 25, browO: 35, bridge: 40, noseS: 45, nostril: 50, cheek: 45, crease: 50, lipUM: 40, lipUI: 45, lipUO: 50, corner: 55, lipLM: 50, lipLI: 50, lipLO: 55, jowl: 60, chin: 55, jaw: 65, jawSh: 65, tongue: 75, fang: 0};
+const F3_LEAD = {lidU: 0, lidL: 5, gaze: 0, browI: 15, browC: 15, browM: 25, browO: 35, bridge: 40, noseS: 45, nostril: 50, cheek: 45, crease: 50, lipUM: 40, lipUI: 45, lipUO: 50, corner: 55, lipLM: 50, lipLI: 50, lipLO: 55, jowl: 60, chin: 55, jaw: 65, jawSh: 65, tongue: 75, fang: 0, iris: 0, pupil: 20};
 const F3_EYES = {
   neutral: {label: 'Neutral', on: 300, hold: 2000, off: 300, loop: true, blink: 1, live: {amp: .012}, p: {}},
   stoic: {label: 'Stoic', on: 380, hold: 3000, off: 420, loop: true, soft: true, blink: .45, live: {amp: .004}, p: {browI: [0, -.015, 0], browM: [0, -.015, 0], browO: [0, -.01, 0], lidU: .16, lidL: .02}},
   glare: {label: 'Glare', on: 130, hold: 2400, off: 320, loop: true, over: .06, asym: .1, blink: .25, live: {amp: .03}, p: {
-    browI: [-.07, -.155, .04], browM: [-.03, -.1, .02], browO: {L: [.01, .055, 0], R: [.01, .015, 0]}, browC: [0, -.05, .03], bridge: [0, .015, .01], lidU: .12, lidL: .3, cheek: {L: [0, .055, .015], R: [0, .025, .01]}, noseS: [0, .02, .005]}},
+    browI: [-.07, -.155, .04], browM: [-.03, -.1, .02], browO: {L: [.01, .055, 0], R: [.01, .015, 0]}, browC: [0, -.05, .03], bridge: [0, .015, .01], pupil: -.2, lidU: .12, lidL: .3, cheek: {L: [0, .055, .015], R: [0, .025, .01]}, noseS: [0, .02, .005]}},
   fury: {label: 'Fury', on: 75, hold: 700, off: 380, over: .1, asym: .14, blink: 0, live: {amp: .04, trem: .009}, p: {
-    browI: [-.07, -.15, .04], browM: {L: [-.02, -.04, .02], R: [-.03, -.12, .02]}, browO: {L: [.01, .11, 0], R: [.01, .02, 0]}, browC: [0, -.065, .03], bridge: [0, .045, .02], noseS: [0, .06, .015],
+    browI: [-.07, -.15, .04], browM: {L: [-.02, -.04, .02], R: [-.03, -.12, .02]}, browO: {L: [.01, .11, 0], R: [.01, .02, 0]}, browC: [0, -.065, .03], bridge: [0, .045, .02], noseS: [0, .06, .015], iris: -.1, pupil: -.25,
     lidU: {L: -.24, R: .04}, lidL: {L: .16, R: .34}, cheek: {L: [0, .03, .01], R: [0, .06, .02]}}},
   resolve: {label: 'Resolve', on: 190, hold: 2600, off: 360, loop: true, over: .03, asym: .08, blink: .5, live: {amp: .02, breath: [2600, {browM: [0, .012, 0], browO: [0, .015, 0], lidU: -.03}]}, p: {
-    browI: [-.03, -.07, .02], browM: [0, .0, .012], browO: [.01, .13, 0], browC: [0, 0, .008], lidU: .07, lidL: .3, gaze: [0, 4], cheek: [0, .03, .01]}},
+    browI: [-.03, -.05, .02], browM: [0, -.005, .012], browO: [.005, .075, 0], browC: [0, 0, .008], lidU: .02, lidL: .23, gaze: [0, 4], cheek: [0, .03, .01]}},
   shocked: {label: 'Shocked', on: 80, hold: 800, off: 520, over: .08, asym: .04, blink: 0, live: {amp: .01, trem: .004, hush: 200}, p: {
-    browI: [-.045, .16, .01], browM: [-.01, .1, 0], browO: [0, .045, 0], browC: [0, .06, .01], lidU: -.4, lidL: -.16, gaze: [0, 0]}},
+    browI: [-.045, .16, .01], browM: [-.01, .1, 0], browO: [0, .045, 0], browC: [0, .06, .01], lidU: -.4, lidL: -.16, gaze: [0, 0], iris: -.26, pupil: -.35}},
   surprised: {label: 'Surprised', on: 110, hold: 620, off: 420, over: .12, asym: .08, blink: .6, live: {amp: .02}, keys: [
     {t: 85, d: 85, p: {lidU: .7, lidL: .2, browI: [-.02, -.05, .01], browM: [0, -.05, 0], browO: [0, -.03, 0], cheek: [0, .03, .01]}, e: 'out'},
-    {t: 210, d: 125, p: {browI: [.005, .19, 0], browM: [0, .22, 0], browO: [0, .17, 0], browC: [0, .11, 0], lidU: -.36, lidL: -.06}, e: 'over'},
-    {t: 900, d: 600, p: {browI: [.005, .165, 0], browM: [0, .19, 0], browO: [0, .145, 0], browC: [0, .09, 0], lidU: -.27, lidL: -.03}, e: 'io'}]},
+    {t: 210, d: 125, p: {browI: [.005, .19, 0], browM: [0, .22, 0], browO: [0, .17, 0], browC: [0, .11, 0], lidU: -.36, lidL: -.06, iris: -.1, pupil: .15}, e: 'over'},
+    {t: 900, d: 600, p: {browI: [.005, .165, 0], browM: [0, .19, 0], browO: [0, .145, 0], browC: [0, .09, 0], lidU: -.27, lidL: -.03, iris: -.05, pupil: .15}, e: 'io'}]},
   smile: {label: 'Smiling eyes', on: 260, hold: 2400, off: 420, loop: true, over: .02, asym: .1, blink: .8, live: {amp: .025}, p: {
-    browI: [0, .02, 0], browM: [0, .035, 0], browO: [0, 0, 0], lidU: .05, lidL: .44, cheek: [.01, .14, .05], noseS: [0, .015, 0]}},
+    browI: [0, .08, 0], browM: [0, .09, 0], browO: [0, .03, 0], lidU: .06, lidL: .54, pupil: .15, cheek: [.01, .25, .07], noseS: [0, .015, 0]}},
   snarl: {label: 'Snarling eyes', on: 115, hold: 2200, off: 320, loop: true, over: .07, asym: .16, blink: .2, live: {amp: .035, twitch: {noseS: [0, .025, .006], bridge: [0, .012, .004]}}, p: {
-    browI: [-.065, -.13, .035], browM: [-.025, -.09, .015], browO: [0, .01, 0], browC: [0, -.055, .03], bridge: [0, .05, .025], noseS: [0, .075, .018], lidU: .12, lidL: .34, cheek: [0, .045, .015]}},
+    browI: [-.075, -.15, .045], browM: {L: [-.03, -.12, .02], R: [-.03, -.085, .02]}, browO: [0, -.02, 0], browC: [0, -.07, .035], bridge: [0, .07, .03], noseS: {L: [0, .12, .024], R: [0, .09, .02]}, lidU: .17, lidL: {L: .5, R: .4}, pupil: -.15, cheek: {L: [0, .11, .035], R: [0, .08, .025]}}},
   wince: {label: 'Wince', on: 90, hold: 320, off: 360, asym: .12, blink: 0, live: {amp: .03, trem: .004}, p: {
-    browI: [-.06, -.1, .03], browM: [-.02, -.1, .015], browO: [-.01, -.06, 0], browC: [0, -.05, .025], bridge: [0, .035, .015], noseS: [0, .05, .01], lidU: .86, lidL: .3, cheek: [0, .085, .025]}},
+    browI: [-.08, -.14, .045], browM: [-.035, -.15, .025], browO: [-.01, -.09, 0], browC: [0, -.075, .035], bridge: [0, .06, .025], noseS: [0, .1, .02], lidU: .95, lidL: .5, cheek: [0, .17, .05]}},
   winded: {label: 'Winded eyes', on: 90, hold: 700, off: 560, asym: .12, blink: .3, live: {amp: .025}, keys: [
     {t: 65, d: 65, p: {lidU: -.28, lidL: -.05, browI: [0, .1, 0], browM: [0, .1, 0], browO: [0, .06, 0]}, e: 'out'},
     {t: 210, d: 130, p: {lidU: .78, lidL: .3, browI: [-.06, .02, .02], browM: [-.02, -.05, .01], browO: [0, -.06, 0], browC: [0, .01, .02], cheek: [0, .07, .02], gaze: [0, -6]}, e: 'io'},
-    {t: 620, d: 300, p: {lidU: .3, lidL: .2, browI: [-.055, .13, .015], browM: [-.02, .02, .01], browO: [0, -.07, 0], browC: [0, .06, .02], cheek: [0, .035, .01], gaze: [2, -11]}, e: 'io'},
-    {t: 1050, d: 160, p: {lidU: .46, lidL: .26, browI: [-.06, .1, .02], browM: [-.02, 0, .01], browO: [0, -.07, 0], browC: [0, .05, .02], cheek: [0, .05, .015], gaze: [1, -12]}, e: 'io'},
-    {t: 1500, d: 320, p: {lidU: .1, lidL: .12, browI: [-.05, .15, .01], browM: [-.01, .06, 0], browO: [0, -.04, 0], browC: [0, .07, .01], cheek: [0, .02, 0], gaze: [0, -4]}, e: 'io'}]}};
+    {t: 620, d: 300, p: {lidU: .22, lidL: .5, browI: [-.085, .12, .03], browM: [-.02, -.03, .012], browO: [0, -.1, 0], browC: [0, .06, .02], cheek: [0, .15, .04], gaze: [2, -11]}, e: 'io'},
+    {t: 1050, d: 160, p: {lidU: .3, lidL: .56, browI: [-.095, .09, .035], browM: [-.02, -.07, .014], browO: [0, -.12, 0], browC: [0, .05, .025], cheek: [0, .17, .05], gaze: [1, -12]}, e: 'io'},
+    {t: 1500, d: 320, p: {lidU: .1, lidL: .12, browI: [-.05, .15, .01], browM: [-.01, .06, 0], browO: [0, -.04, 0], browC: [0, .07, .01], cheek: [0, .02, 0], gaze: [0, -4]}, e: 'io'}]},
+  sad: {label: 'Sad', on: 420, hold: 2800, off: 520, loop: true, soft: true, asym: .07, blink: .7, live: {amp: .02, breath: [3200, {browI: [0, .012, 0], lidU: .03}]}, p: {
+    browI: [-.07, .17, .02], browM: [-.025, .02, .01], browO: [0, -.1, 0], browC: [0, .05, .015], lidU: .24, lidL: .12, pupil: .25, gaze: [0, -7], cheek: [0, .02, 0]}},
+  scared: {label: 'Scared', on: 95, hold: 1800, off: 460, loop: true, over: .06, asym: .06, blink: .35, live: {amp: .015, trem: .008}, p: {
+    browI: [-.085, .21, .025], browM: [-.03, .1, .01], browO: [0, -.035, 0], browC: [0, .07, .02], lidU: -.33, lidL: .1, iris: -.16, pupil: .3, gaze: [0, 0]}},
+  suspicious: {label: 'Suspicious', on: 240, hold: 2400, off: 360, loop: true, blink: .4, live: {amp: .02}, p: {
+    browI: {L: [-.02, .02, .01], R: [-.06, -.12, .03]}, browM: {L: [0, .15, .01], R: [-.02, -.1, .015]}, browO: {L: [.01, .13, 0], R: [0, -.02, 0]}, browC: [0, -.02, .015], lidU: {L: .1, R: .24}, lidL: {L: .24, R: .42}, gaze: [9, 0], cheek: {L: [0, .02, 0], R: [0, .06, .02]}}},
+  smug: {label: 'Smug', on: 300, hold: 2600, off: 400, loop: true, soft: true, blink: .4, live: {amp: .02}, p: {
+    browI: {L: [0, .03, 0], R: [-.01, -.03, .01]}, browM: {L: [0, .13, 0], R: [0, -.02, 0]}, browO: {L: [.01, .1, 0], R: [.01, .02, 0]}, lidU: {L: .34, R: .4}, lidL: .3, gaze: [5, -5], cheek: [0, .08, .025]}},
+  tired: {label: 'Tired', on: 520, hold: 3000, off: 520, loop: true, soft: true, asym: .1, blink: .9, live: {amp: .015, breath: [2600, {lidU: .13, browM: [0, -.012, 0]}]}, p: {
+    browI: [-.01, .045, 0], browM: [0, .02, 0], browO: [0, -.05, 0], lidU: .5, lidL: .08, gaze: [0, -9]}},
+  closed: {label: 'Closed, calm', on: 320, hold: 2600, off: 380, loop: true, soft: true, blink: 0, live: {amp: .006}, p: {browI: [0, .005, 0], browM: [0, -.01, 0], lidU: .97, lidL: .05}},
+  cold: {label: 'Cold stare', on: 340, hold: 2800, off: 360, loop: true, soft: true, blink: .12, live: {amp: .004}, p: {
+    browI: [-.02, -.065, .02], browM: [-.01, -.085, .015], browO: [0, -.045, 0], browC: [0, -.02, .015], lidU: .28, lidL: .14, iris: -.12, pupil: -.45, gaze: [0, 2]}},
+  wink: {label: 'Wink', on: 95, hold: 260, off: 240, over: .04, blink: 0, live: {amp: .01}, p: {
+    browI: {L: [0, .02, 0], R: [-.02, -.05, .015]}, browM: {L: [0, .1, 0], R: [0, -.07, .01]}, browO: {L: [0, .07, 0], R: [0, -.04, 0]}, lidU: {L: 0, R: .85}, lidL: {L: .2, R: .5}, cheek: {L: [0, .04, .01], R: [.01, .17, .05]}}},
+  dazed: {label: 'Dazed', on: 200, hold: 500, off: 620, asym: .3, blink: .5, live: {amp: .03}, keys: [
+    {t: 200, d: 200, p: {browI: [0, .08, 0], browM: {L: [0, .15, 0], R: [0, .04, 0]}, browO: {L: [0, .08, 0], R: [0, -.02, 0]}, lidU: {L: 0, R: .26}, lidL: 0, pupil: .85, gaze: [-10, 5, 5]}, e: 'io'},
+    {t: 760, d: 520, p: {browI: [0, .1, 0], browM: {L: [0, .12, 0], R: [0, .05, 0]}, browO: {L: [0, .06, 0], R: [0, -.02, 0]}, lidU: {L: .16, R: .1}, lidL: 0, pupil: .9, gaze: [7, 9, 7]}, e: 'io'},
+    {t: 1400, d: 600, p: {browI: [-.01, .09, 0], browM: {L: [0, .13, 0], R: [0, .03, 0]}, browO: {L: [0, .06, 0], R: [0, -.04, 0]}, lidU: {L: .08, R: .38}, lidL: .02, pupil: .8, gaze: [5, -6, 6]}, e: 'io'}]}};
 const F3_MOUTHS = {
   neutral: {label: 'Neutral', on: 300, hold: 2000, off: 300, loop: true, live: {amp: .008, breath: [3400, {nostril: [.008, .003, 0]}]}, p: {}},
   stoic: {label: 'Stoic (set)', on: 380, hold: 3000, off: 420, loop: true, soft: true, live: {amp: .003, breath: [4200, {nostril: [.008, .003, 0]}]}, p: {lipUM: [0, -.008, 0], lipLM: [0, .01, 0], lipLI: [0, .008, 0], corner: [0, -.012, 0], chin: [0, .012, .005]}},
@@ -359,7 +421,7 @@ const F3_EASE = {io: t => t * t * t * (t * (6 * t - 15) + 10), out: t => F3_EASE
 /* over: arrives fast, goes past by k, settles (one bump, no ring) */
 function f3Ease(e, t, k) { t = f3Clamp(t); if (e !== 'over' || !k) return (F3_EASE[e === 'over' ? 'out' : e] || F3_EASE.io)(t); const a = f3Clamp(t / .62), b = f3Clamp((t - .62) / .38); return F3_EASE.io(Math.pow(a, .75)) * (1 + k) - k * F3_EASE.io(b); }
 /* ms a face needs per unit of travel at its fastest: lids per full closure, jaw per degree, skin per eye distance */
-const F3_TRAVEL = new Float32Array(F3_N); for (const c in F3_IDX) F3_IDX[c].forEach(a => { for (let i = 0; i < (F3_SCALAR[c] ? 1 : 3); i++) F3_TRAVEL[a + i] = {lidU: 125, lidL: 125, jaw: 4.5, gaze: 2.5, fang: 60}[c] || 480; });
+const F3_TRAVEL = new Float32Array(F3_N); for (const c in F3_IDX) F3_IDX[c].forEach(a => { for (let i = 0; i < (F3_SCALAR[c] ? 1 : 3); i++) F3_TRAVEL[a + i] = {lidU: 125, lidL: 125, jaw: 4.5, gaze: 2.5, fang: 60, iris: 90, pupil: 60}[c] || 480; });
 /* a preset ready to run: its poses as vectors, its length. opt = {k: strength, mirror, speed, from: the face it starts on
    (default neutral), blend: ms for the way into its first pose (default its own)} */
 function f3Compile(p, opt) { const o = opt || {}, k = o.k == null ? 1 : o.k, mk = q => f3Vec(o.mirror ? f3Mirror(q) : q, k, (p.asym || 0) * (o.mirror ? -1 : 1));
@@ -388,7 +450,7 @@ function f3Live(C, t, seed, out) { const L = C.live, h = L.hush || 0, end = C.in
     if (C.twitch && C.twitch[i]) { const w = f3Noise(seed + 21 + (i & 1), t * 3.1); d += C.twitch[i] * F3_EASE.io(f3Clamp((w - .35) / .25)); }
     out[i] += d * env; }
   if (L.jawTrem) out[F3_IDX.jaw[0]] += L.jawTrem * env * burst * Math.sin(t * .055); }
-const F3_FLAT = new Uint8Array(F3_N); ['lidU', 'lidL', 'gaze', 'jaw', 'fang', 'jawSh', 'tongue'].forEach(c => F3_IDX[c].forEach(a => { F3_FLAT[a] = 1; if (!F3_SCALAR[c]) F3_FLAT[a + 1] = F3_FLAT[a + 2] = 1; }));
+const F3_FLAT = new Uint8Array(F3_N); ['lidU', 'lidL', 'gaze', 'jaw', 'fang', 'jawSh', 'tongue', 'iris', 'pupil'].forEach(c => F3_IDX[c].forEach(a => { F3_FLAT[a] = 1; if (!F3_SCALAR[c]) F3_FLAT[a + 1] = F3_FLAT[a + 2] = 1; }));
 
 /* one channel: C = the running preset, x / v = what it shows and how fast that moves, ov = the speed left from the face before */
 const F3_FANG = .55;   // the fang length the fang presets are written with
