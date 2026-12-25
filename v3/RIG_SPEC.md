@@ -701,13 +701,14 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
 - Checks: every preset cut into every other at five moments (1,585 cuts): no jump in place, no speed step over 4 % of a
   control's range per frame, neutral = rest, all shape keys 0. Player about 0.03 ms a frame; with Lucia's folds (below)
   about 0.75 ms (headless, no GPU).
-- **Mouth and cheeks work together (Daniel's red sketches 2026-12-25)**: a wide mouth stretches the corners to their limit
-  (`corner` about .24-.28 u out, -.1 to -.14 back), and the cheeks, nose-to-mouth fold and jaw line must follow. In the
-  rig table one control drives several bones (`corner` also moves cheekUpper, cheekLower, nasolabial*, outer lips).
-  `bulge` = skin pushed forward off the face as the corner goes out; `slant` = the pressed-down brow lays the inner lid
-  at an angle. Move `lipUO` / `lipLO` along with `corner`: left behind, they make a square flap at the lip corner.
+- **Mouth and cheeks work together (Daniel's red sketches 2026-12-25)**: in the rig table one control drives several bones
+  (`corner` also moves cheekUpper, cheekLower, nasolabial*, outer lips). `slant` = the pressed-down brow lays the inner lid
+  at an angle. Move `lipUO` / `lipLO` along with `corner`: left behind, they make a flap at the lip corner.
+- **An open mouth pulls the cheek TAUT** (`f3Taut`, table `taut`): skin curving out beside a shouting mouth looks "like a
+  burst of air got shot into her mouth". The spots beside the mouth go onto the straight line nose wing -> jaw, just
+  outside the lip corner, front and side view alike; the mouth's sides stay close to the teeth (`corner` about .14 out, .15
+  back in a shout; .17 with clenched teeth). Off for smiles (raised corner). Do not push cheeks outward (`bulge`) in a shout.
 - **Folds in the light** (`f3Folds`, `F3_FOLD`, Lucia only): sliding skin bones does not turn the normals, so creases were
-  lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `lines` = the nose-to-mouth
-  fold and the crease behind a stretched corner, drawn per pixel in the skin material (`f3LineHook`, on top of
-  `c3dShadeHook`; the mesh is too coarse to tint a thin line) by strength of the pose (`how`). Light and tint only;
-  `f3Rest` puts it all back.
+  lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight
+  nose-to-jaw fold, drawn per pixel in the skin material (`f3LineHook`, on top of `c3dShadeHook`) and measured on the POSED
+  face, so it stays straight whatever the skin does. Light and tint only; `f3Rest` puts it all back.
