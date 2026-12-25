@@ -1630,6 +1630,18 @@ the game builds.
   (define `PB_NOBEND`) and **rolls** under the fight as the anchor moves, so you come back to the same rocks after a lap.
   Planet things are stored as unit vectors (`flatOf` / `surfaceU` convert to / from the sim plane).
 - **Planet off** (Planet section) = the flat walled arena exactly as before (no bend, old bounds, old start spots).
+- **Ranges** (Daniel 2026-12-25): every number setting of a section that shapes a planet has a **range** button. A range =
+  a lowest and highest value; each world picks that setting at random in between (snapped to its step, typed numbers not
+  clamped to the slider). Ranges belong to one planet of the planet system: the studio edits the planet picked over the
+  preview (Planet 1 / 2 / 3); Planets 2 and 3 use Planet 1's range unless they have their own; no range = the plain value,
+  so an old file looks exactly as before. Saved beside the values as `ranges: {p1: {terrain: {mountain_height_m: [10, 50]}},
+  p2: ..., p3: ...}` (`world3d.js mergeRanges`). `World3D.rollCfg(cfg, planet, seed)` makes the copy a `World` builds from
+  (`world.cfg`, the picks in `world.cfg.rolled`): own random numbers per (seed, planet, section, key), so the rest of the
+  layout draws the same numbers as before. WHEN: from the world seed (`opts.rollSeed` overrides), so seed 0 = new picks
+  every fight and a fixed seed = the same picks. Game side reads the home planet's picks through `planet.js WC()`
+  (= `world.cfg`, follows a planet handover); `space3d.js` gives a satellite with its own radius range that size instead of
+  Planet 1's x Size difference. Not ranged: the World seed and the whole-system rule sections (Planet system, Gravity, FX and
+  the world, Cleaves, Impact FX). A preset's values lose their ranges when it is applied.
 - **Sections** (each has its own on / off): Planet (radius, seed: 0 = new random world each fight, ground looks to pick
   from, patchiness, open ground at the start, globe turn speed), Gravity (gravity, jump height, jumps in a row, fast fall,
   bounce, ground splat speed, launch power, launch carry = how far throws fly round the globe, ground slide; 100 % = the old
