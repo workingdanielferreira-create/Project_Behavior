@@ -1,0 +1,347 @@
+/* face3d.js - facial animation on the REAL face bones (Daniel 2026-12-25: "create a base face animation templates which
+   use the actual rigs of a face's model. I do not want the model warping approach").
+
+   Nothing here touches a vertex or a shape key: every frame the layer sets the local position / rotation / scale of
+   the model's own face bones (lips, lids, brows, cheeks, nostrils, jaw, teeth, tongue, eyeballs), after the body clip.
+
+   Four parts:
+   1. CONTROLS (F3_PAIR / F3_MID): one shared vocabulary of face muscles in units every head shares: moves are
+      [out from the midline, up, forward] in eye distances (u), lids are closure (0 rest, 1 shut, < 0 wider), the jaw is in
+      degrees. A pose = {control: value}; {L, R} instead of one value = the sides differ.
+   2. RIGS (F3_RIGS): per skeleton family, which control(s) move which bone and how far that spot follows the jaw.
+      lucia = DAZ Genesis 8 names, rigify = Freya's DEF- bones (chains: a bone runs from its own point to the next one's).
+   3. PRESETS (F3_EYES, F3_MOUTHS): each only holds its own area's controls, so any eyes go with any mouth. A preset has a
+      run time: keys (ms), a living hold, an ease out. F3_EMOTIONS = named eyes + mouth mixes.
+   4. PLAYER (f3Player / f3Play / f3Tick): two channels on their own clocks. A new preset starts from what the face shows at
+      that moment, position AND speed (the leftover speed is braked on a quintic), so any face can cut
+      into any other half way without a jump. Blinks and the living hold are layers on top. */
+
+/* ================================================================== 1. controls ================================ */
+const F3_PAIR = ['browI', 'browM', 'browO', 'lidU', 'lidL', 'cheek', 'noseS', 'nostril', 'crease', 'lipUI', 'lipUO', 'lipLI', 'lipLO', 'corner', 'jowl'];
+const F3_MID = ['browC', 'bridge', 'gaze', 'lipUM', 'lipLM', 'chin', 'jaw', 'jawSh', 'tongue', 'fang'];
+/* what each one is: v3 = [out / side, up, fwd]; lid = closure; gaze = [side deg, up deg]; jaw = degrees open; jawSh = [side, up, fwd];
+   tongue = [side, up, fwd]; fang = canine length added (0 = the model's own teeth, 1 = as long again) */
+const F3_SCALAR = {lidU: 1, lidL: 1, jaw: 1, fang: 1};
+const F3_IDX = {}; let F3_N = 0;   // control -> offset(s) in the flat vector the player blends
+F3_PAIR.forEach(c => { const k = F3_SCALAR[c] ? 1 : 3; F3_IDX[c] = [F3_N, F3_N + k]; F3_N += 2 * k; });
+F3_MID.forEach(c => { F3_IDX[c] = [F3_N]; F3_N += F3_SCALAR[c] ? 1 : 3; });
+/* controls -> the flat vector it adds into. side scale: asym > 0 = the left side of the face does more */
+function f3Vec(pose, k, asym, out) { out = out || new Float32Array(F3_N); const a = asym || 0;
+  for (const c in pose) { const ix = F3_IDX[c]; if (!ix) continue; const v = pose[c];
+    ix.forEach((o, s) => { const val = v && v.L !== undefined ? (s ? v.R : v.L) : v, g = ix.length === 2 ? k * (1 + (s ? -a : a) / 2) : k;
+      if (typeof val === 'number') out[o] += val * g; else for (let i = 0; i < val.length; i++) out[o + i] += val[i] * g; }); }
+  return out; }
+/* the same pose seen in a mirror (which side sneers) */
+function f3Mirror(pose) { const o = {}; for (const c in pose) { const v = pose[c]; o[c] = v && v.L !== undefined ? {L: v.R, R: v.L} : F3_IDX[c] && F3_IDX[c].length === 1 && Array.isArray(v) ? [-v[0]].concat(v.slice(1)) : v; } return o; }
+
+/* ================================================================== 2. rigs ==================================== */
+/* A spot: {b: bone, c: {control: share}, j: how far it follows the jaw 0..1, to: the next spot of a chain (rigify),
+   lid: ['U' | 'L', share] = turns round the eyeball instead of sliding, eye: the eyeball itself}. $ = L / R. */
+const F3_RIGS = {
+  lucia: {
+    test: b => b.lipUpperMiddle && b.eyelidUpperL && b.Jaw, eyes: ['LeftEye', 'RightEye'], jaw: 'Jaw', lidDeg: [14, 14.5], drop: .1,   // drop: her upper teeth are modelled ~1 cm above the lip's edge; they come down this much (u) as the lips part
+   
+    pair: {
+      browInner$: {c: {browI: 1}}, browMid$: {c: {browM: 1}}, browOuter$: {c: {browO: 1}},
+      eyelidUpper$: {lid: ['U', 1]}, eyelidUpperInner$: {lid: ['U', 1]}, eyelidUpperOuter$: {lid: ['U', 1]}, eyelidInner$: {lid: ['U', 0]}, eyelidOuter$: {lid: ['U', 0]},
+      eyelidLower$: {lid: ['L', 1]}, eyelidLowerInner$: {lid: ['L', 1]}, eyelidLowerOuter$: {lid: ['L', 1]},
+      cheekUpper$: {c: {cheek: 1, noseS: .15}}, nasolabialUpper$: {c: {noseS: 1, cheek: .1}}, nasolabialMiddle$: {c: {crease: .75, noseS: .35, cheek: .2}},
+      lipNasolabialCrease$: {c: {crease: 1, corner: .25, lipUO: .3}}, nostril$: {c: {nostril: 1, noseS: .1}}, lipBelowNose$: {c: {lipUI: .4, nostril: .2}, j: .03},
+      lipUpperInner$: {c: {lipUI: 1, corner: .1}, j: .03}, lipUpperOuter$: {c: {lipUO: 1, corner: .4}, j: .12}, lipCorner$: {c: {corner: 1}, j: .45},
+      lipLowerInner$: {c: {lipLI: 1, corner: .08}, j: 1, turn: .45}, lipLowerOuter$: {c: {lipLO: 1, corner: .4}, j: .82, turn: .45},
+      nasolabialMouthCorner$: {c: {corner: .75, jowl: .3}, j: .55}, nasolabialLower$: {c: {corner: .35, jowl: .3, lipLO: .3}, j: .9},
+      cheekLower$: {c: {corner: .3, jowl: 1, cheek: .2}, j: .7}, jawClench$: {c: {jowl: .8}, j: .7}},
+    mid: {Jaw: {j: 1}, centerBrow: {c: {browC: 1}, mean: {browI: .45}}, midNoseBridge: {c: {bridge: 1}, mean: {noseS: .3}}, nose: {mean: {nostril: .3, noseS: .1}},
+      lipUpperMiddle: {c: {lipUM: 1}, j: .02}, lipLowerMiddle: {c: {lipLM: 1}, j: 1, turn: .45}, lipBelow: {c: {lipLM: .5, chin: .5}, j: 1}, chin: {c: {chin: 1}, j: 1}, belowJaw: {c: {chin: .3}, j: 1},
+      upperTeeth: {drop: 1}, lowerTeeth: {j: 1, sink: .75}, tongue01: {j: 1, tongue: .15}, tongue02: {j: 1, tongue: .5}, tongue03: {j: 1, tongue: .85}, tongue04: {j: 1, tongue: 1}}},
+  rigify: {
+    test: b => b['DEF-jaw_master'] && b['DEF-lidTL'], eyes: ['DEF-eyeL', 'DEF-eyeR'], jaw: 'DEF-jaw_master', lidDeg: [16, 15],
+    pair: {
+      'DEF-browT$': {c: {browO: .35}, to: 'DEF-browT$001'}, 'DEF-browT$001': {c: {browO: 1}, to: 'DEF-browT$002'}, 'DEF-browT$002': {c: {browM: 1}, to: 'DEF-browT$003'}, 'DEF-browT$003': {c: {browI: 1}, to: 'DEF-nose'},
+      'DEF-browB$': {c: {browO: .3}, to: 'DEF-browB$001'}, 'DEF-browB$001': {c: {browO: .7, browM: .1}, to: 'DEF-browB$002'}, 'DEF-browB$002': {c: {browM: .8}, to: 'DEF-browB$003'},
+      'DEF-browB$003': {c: {browI: .75, browM: .1}, to: 'DEF-browB$004'}, 'DEF-browB$004': {c: {browI: .6, noseS: .2}, to: 'DEF-nose$'},
+      'DEF-forehead$': {c: {browI: .12}, to: 'DEF-browT$003'}, 'DEF-forehead$001': {c: {browM: .12}, to: 'DEF-browT$002'}, 'DEF-forehead$002': {c: {browO: .12}, to: 'DEF-browT$001'}, 'DEF-temple$': {to: 'DEF-browT$'},
+      'DEF-lidT$': {lid: ['U', .06], to: 'DEF-lidT$001'}, 'DEF-lidT$001': {lid: ['U', .9], to: 'DEF-lidT$002'}, 'DEF-lidT$002': {lid: ['U', 1], to: 'DEF-lidT$003'}, 'DEF-lidT$003': {lid: ['U', .72], to: 'DEF-lidB$'},
+      'DEF-lidB$': {lid: ['U', .04], to: 'DEF-lidB$001'}, 'DEF-lidB$001': {lid: ['L', .8], to: 'DEF-lidB$002'}, 'DEF-lidB$002': {lid: ['L', 1], to: 'DEF-lidB$003'}, 'DEF-lidB$003': {lid: ['L', .85], to: 'DEF-lidT$'},
+      'DEF-cheekT$': {c: {browO: .2}, to: 'DEF-cheekT$001'}, 'DEF-cheekT$001': {c: {cheek: 1, noseS: .3}, to: 'DEF-nose$001'},
+      'DEF-cheekB$': {c: {corner: 1}, j: .45, to: 'DEF-cheekB$001'}, 'DEF-cheekB$001': {c: {cheek: .7, jowl: .6, corner: .12}, j: .15, to: 'DEF-browT$'},
+      'DEF-jaw$': {to: 'DEF-jaw$001'}, 'DEF-jaw$001': {c: {jowl: .8}, j: .75, to: 'DEF-chin$'}, 'DEF-chin$': {c: {chin: .5, lipLO: .3}, j: 1, to: 'DEF-cheekB$'},
+      'DEF-nose$': {c: {noseS: .6}, to: 'DEF-nose$001'}, 'DEF-nose$001': {c: {nostril: 1, noseS: .3}, to: 'DEF-nose002'},
+      'DEF-lipT$': {mid: 'lipUM', j: .02, to: 'DEF-lipT$001'}, 'DEF-lipT$001': {c: {lipUI: .55, lipUO: .55, corner: .1}, j: .05, to: 'DEF-cheekB$'},
+      'DEF-lipB$': {mid: 'lipLM', j: 1, to: 'DEF-lipB$001'}, 'DEF-lipB$001': {c: {lipLI: .55, lipLO: .55, corner: .1}, j: .95, to: 'DEF-cheekB$'}},
+    mid: {'DEF-nose': {c: {browC: 1, bridge: .5}, mean: {browI: .4, noseS: .15}, to: 'DEF-nose001'}, 'DEF-nose001': {c: {bridge: .4}, to: 'DEF-nose002'}, 'DEF-nose002': {mean: {nostril: .25}, to: 'DEF-nose003'},
+      'DEF-nose003': {mean: {nostril: .3}, to: 'DEF-nose004'}, 'DEF-nose004': {c: {lipUM: .2}, mean: {nostril: .3}, to: 'DEF-lipTL'}, 'DEF-jaw_master': {j: 1},
+      'DEF-jaw': {j: 1, to: 'DEF-chin'}, 'DEF-chin': {c: {chin: 1}, j: 1, to: 'DEF-chin001'}, 'DEF-chin001': {c: {chin: .5, lipLM: .5}, j: 1, to: 'DEF-lipBL'},
+      'DEF-teethT': {}, 'DEF-teethB': {j: 1}, 'DEF-tongue': {j: 1, tongue: 1}, 'DEF-tongue001': {j: .95, tongue: .5}, 'DEF-tongue002': {j: .7, tongue: .1}}}};
+
+const _f3v = new THREE.Vector3(), _f3w = new THREE.Vector3(), _f3q = new THREE.Quaternion(), _f3q2 = new THREE.Quaternion(), _f3m = new THREE.Matrix4(), _f3m2 = new THREE.Matrix4(), _f3s = new THREE.Vector3();
+const F3_RAD = Math.PI / 180, F3_X = new THREE.Vector3(1, 0, 0), F3_Y = new THREE.Vector3(0, 1, 0), F3_ONE = new THREE.Vector3(1, 1, 1);
+/* The face rig of a built model, or null when it has none (the caller keeps its old face). root = the object the bones
+   and skinned meshes hang under; call it while the bones are at rest, before a mixer touches them. */
+function f3Setup(root) {
+  const B = {}; root.traverse(o => { if (o.isBone) B[o.name] = o; });
+  let id = null; for (const k in F3_RIGS) if (F3_RIGS[k].test(B)) { id = k; break; } if (!id) return null;
+  const R = F3_RIGS[id], head = B.Head; if (!head) return null;
+  root.updateMatrixWorld(true);
+  // everything is measured in the model's own upright space: H = head at rest there, W(b) = a bone at rest there
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), A = b => new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld),
+    /* where the bone was when the artist weighted the skin: Rig Studio may have moved the joints since (Freya's face bones sit
+       5 cm above her face), and the skin must turn about the real spot */
+    W = b => { const m = A(b); return b.userData.rfBind ? m.multiply(_f3m2.fromArray(b.userData.rfBind)) : m; }, P = b => new THREE.Vector3().setFromMatrixPosition(W(b));
+  const eL = P(B[R.eyes[0]]), eR = P(B[R.eyes[1]]), F = {id, R, B, root, head, spots: [], u: eL.distanceTo(eR), cx: (eL.x + eR.x) / 2, eye: [eL, eR], piv: P(B[R.jaw]), J: new THREE.Matrix4(), Jq: new THREE.Quaternion(), live: false};
+  F.piv.y -= .4 * F.u;   // a jaw drops along an arc in front of the ear: the hinge it seems to turn about sits below the joint, else the chin digs into the neck
+  const by = {}, add = (name, spec, side) => { const b = B[name]; if (!b) return; const s = {b, name, side, spec, W: W(b), K: W(b).invert().multiply(A(b)), p: P(b), D: new THREE.Matrix4(), q: new THREE.Vector3(), jq: new THREE.Quaternion(), rest: {p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone()}, to: null}; by[name] = s; F.spots.push(s); };
+  for (const n in R.mid) add(n, R.mid[n], -1);
+  ['L', 'R'].forEach((sd, i) => { for (const n in R.pair) add(n.replace('$', sd), R.pair[n], i); });
+  R.eyes.forEach((n, i) => add(n, {eye: 1}, i));
+  if (id === 'rigify') ['L', 'R'].forEach((sd, i) => add('DEF-eye_iris' + sd, {eye: 1}, i));
+  F.spots.forEach(s => { if (s.spec.to) s.to = by[s.spec.to.replace('$', 'LR'[s.side] || '')] || null; });
+  // parents before children: a child's local transform needs its parent's new place
+  const depth = b => { let d = 0; for (let p = b.parent; p; p = p.parent) d++; return d; }; F.spots.sort((a, b) => depth(a.b) - depth(b.b));
+  F.spots.forEach(s => { s.par = by[s.b.parent.name] || null; s.parInv = s.par ? null : A(s.b.parent).invert(); });
+  F.by = by; f3CleanSkin(F); f3Fangs(F, A); f3MouthInk(F); F.vec = new Float32Array(F3_N); return F; }
+
+/* one spot's place for this frame -> s.q (point) and s.jq (its share of the jaw's turn) */
+function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p.x >= F.cx ? 1 : -1, q = s.q.copy(s.p); s.jq.identity();
+  const j = c.j || 0; if (j) { _f3v.copy(s.p).applyMatrix4(F.J); q.lerp(_f3v, j); s.jq.slerp(F.Jq, c.turn == null ? j : c.turn); }
+  if (c.c) for (const k in c.c) { const ix = F3_IDX[k], o = ix.length === 2 ? ix[s.side] : ix[0], w = c.c[k] * u; q.x += (ix.length === 2 ? sg : 1) * x[o] * w; q.y += x[o + 1] * w; q.z += x[o + 2] * w; }
+  if (c.mean) for (const k in c.mean) { const [a, b] = F3_IDX[k], w = c.mean[k] * u / 2; q.x += (x[a] - x[b]) * w; q.y += (x[a + 1] + x[b + 1]) * w; q.z += (x[a + 2] + x[b + 2]) * w; }
+  if (c.mid) { const o = F3_IDX[c.mid][0]; q.x += x[o] * u; q.y += x[o + 1] * u; q.z += x[o + 2] * u; }
+  if (c.sink) q.y -= c.sink * u * Math.max(0, x[F3_IDX.lipLM[0] + 1]);   // a raised lower lip covers the lower teeth: hers are modelled so high that they also have to give way
+  if (c.drop) { const t = Math.max(x[F3_IDX.jaw[0]] / 7, x[F3_IDX.lipUM[0] + 1] / .1), k = Math.max(0, Math.min(1, t)); q.y -= (F.R.drop || 0) * u * k * k * (3 - 2 * k); }
+  if (c.tongue) { const o = F3_IDX.tongue[0], w = c.tongue * u; q.x += x[o] * w; q.y += x[o + 1] * w; q.z += x[o + 2] * w; }
+  return s; }
+/* how far (degrees, + = down) a lid spot turns round its eyeball */
+function f3LidDeg(F, side, which, x) { const [up, lo] = F.R.lidDeg, A = up + lo; let U = x[F3_IDX.lidU[side]], L = x[F3_IDX.lidL[side]];
+  const pit = x[F3_IDX.gaze[0] + 1];   // the lids ride with the eyeball: most of it above, a little below
+  U = Math.max(-.55, Math.min(1, U)); L = Math.max(-.35, Math.min(1, L)); if (U + L > 1) { const k = 1 / (U + L); if (U > 0 && L > 0) { U *= k; L *= k; } }
+  if (U + L > .9) U += (1 - U - L) * Math.min(1, (U + L - .9) / .05);   // nearly shut = shut, also on the weaker side
+  const shut = Math.max(0, Math.min(1, U + L)); return which === 'U' ? U * A * 1.04 - pit * .62 * (1 - shut) : -(L * A) - pit * .3 * (1 - shut); }
+/* bones <- the control vector x */
+function f3Apply(F, x) { const u = F.u, X = F3_IDX;
+  const deg = Math.max(-2, Math.min(32, x[X.jaw[0]])), sh = X.jawSh[0], sl = Math.max(0, deg - 5) / 10;   // past ~5 degrees the jaw also slides forward and down
+  F.Jq.setFromAxisAngle(F3_X, deg * F3_RAD); _f3v.set(x[sh] * u, (x[sh + 1] - .012 * sl) * u, (x[sh + 2] + .05 * sl) * u);
+  F.J.compose(_f3v.add(F.piv), F.Jq, F3_ONE).multiply(_f3m.makeTranslation(-F.piv.x, -F.piv.y, -F.piv.z));
+  F.spots.forEach(s => { const c = s.spec; if (c.eye) return;
+    if (c.lid) { const E = F.eye[s.side]; s.a = f3LidDeg(F, s.side, c.lid[0], x) * c.lid[1] * F3_RAD; s.jq.setFromAxisAngle(F3_X, s.a); s.q.copy(s.p).sub(E).applyQuaternion(s.jq).add(E); }
+    else f3Point(F, s, x); });
+  F.spots.forEach(s => { const c = s.spec;
+    if (c.eye) { const g = X.gaze[0], E = F.eye[s.side]; _f3q.setFromAxisAngle(F3_Y, x[g] * F3_RAD); _f3q2.setFromAxisAngle(F3_X, -x[g + 1] * F3_RAD); _f3q.multiply(_f3q2);
+      s.D.makeTranslation(E.x, E.y, E.z).multiply(_f3m.makeRotationFromQuaternion(_f3q)).multiply(_f3m.makeTranslation(-E.x, -E.y, -E.z)).multiply(s.W); }
+    else if (s.to) {   // a chain: from its point to the next one, turned and stretched along itself
+      _f3v.copy(s.to.p).sub(s.p); _f3w.copy(s.to.q).sub(s.q); const l0 = _f3v.length(), l1 = _f3w.length(); _f3q.setFromUnitVectors(_f3v.divideScalar(l0), _f3w.divideScalar(l1 || 1));
+      const st = Math.max(.35, Math.min(2.2, l1 / l0));
+      // the bone's own Y runs along it (Blender), so the stretch is a scale on Y after the turn
+      s.D.makeRotationFromQuaternion(_f3q).multiply(_f3m.extractRotation(s.W)); s.W.decompose(_f3m2f.p, _f3m2f.q, _f3s); _f3s.y *= st; s.D.scale(_f3s); s.D.setPosition(s.q); }
+    else { s.D.makeRotationFromQuaternion(s.jq); s.D.multiply(_f3m.copy(s.W).setPosition(0, 0, 0)); s.D.setPosition(s.q); }
+    s.D.multiply(s.K); });   // the real spot's move, handed to the bone where it is now
+  F.spots.forEach(s => { if (s.par) _f3m2.copy(s.par.D).invert().multiply(s.D); else _f3m2.multiplyMatrices(s.parInv, s.D); _f3m2.decompose(s.b.position, s.b.quaternion, s.b.scale); });
+  if (F.fangs) { const f = Math.max(0, x[X.fang[0]]); F.fangs.forEach(b => b.scale.set(1 - .12 * Math.min(1, f), 1 + f * b.userData.f3k, 1 - .12 * Math.min(1, f))); }
+  F.live = true; }
+const _f3m2f = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
+/* every face bone back exactly where the model has it */
+function f3Rest(F) { F.spots.forEach(s => { s.b.position.copy(s.rest.p); s.b.quaternion.copy(s.rest.q); s.b.scale.copy(s.rest.s); }); if (F.fangs) F.fangs.forEach(b => b.scale.set(1, 1, 1)); F.live = false; }
+
+/* Eyeballs and teeth are hard: each one belongs to ONE bone. Weights painted over the whole head can leave a share of
+   the lids on the white of the eye (Lucia: a third of it), so a blink would drag the eyeball. Only these pieces of
+   this model's own copy change; lids, lips and skin keep their weights. */
+function f3Pieces(g) { const pa = g.attributes.position, n = pa.count, id = new Int32Array(n), seen = new Map(), up = new Int32Array(n), ix = g.index ? g.index.array : null;
+  for (let i = 0; i < n; i++) { const k = Math.round(pa.getX(i) * 2e4) + ',' + Math.round(pa.getY(i) * 2e4) + ',' + Math.round(pa.getZ(i) * 2e4); if (!seen.has(k)) seen.set(k, i); id[i] = seen.get(k); up[i] = i; }
+  const f = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, m = ix ? ix.length : n;
+  for (let t = 0; t < m; t += 3) { const a = f(id[ix ? ix[t] : t]); up[f(id[ix ? ix[t + 1] : t + 1])] = a; up[f(id[ix ? ix[t + 2] : t + 2])] = a; }
+  const out = new Map(); for (let i = 0; i < n; i++) { const r = f(id[i]); if (!out.has(r)) out.set(r, []); out.get(r).push(i); } return [...out.values()]; }
+/* Lucia's teeth, gums, tongue and inner lips share one material whose picture is grey: once the mouth opens it reads as a
+   slab of stone. Teeth get a warm white, everything soft a wet pink (vertex colours on this model's own copy). */
+function f3MouthInk(F) { if (F.id !== 'lucia') return; F.root.traverse(o => { if (!o.isSkinnedMesh || /_ink$/.test(o.name) || !/teeth/i.test((o.material && o.material.name) || '')) return;
+  const g = o.geometry, n = g.attributes.position.count, c = new Float32Array(n * 3); let z0 = 1e9, z1 = -1e9; const pz = g.attributes.position; for (let i = 0; i < n; i++) { z0 = Math.min(z0, pz.getZ(i)); z1 = Math.max(z1, pz.getZ(i)); }
+  f3Pieces(g).forEach(L => { const tooth = L.length <= 200, k = tooth ? [1.12, 1.1, 1.02] : [1.2, .5, .5]; L.forEach(i => { const d = (pz.getZ(i) - z0) / (z1 - z0), m = (tooth ? .4 : .05) + (tooth ? .6 : .95) * Math.pow(f3Clamp((d - .3) / .65), tooth ? 1.4 : 2.4); c.set(k.map(v => v * m), i * 3); }); });   // darker the deeper it lies: no light reaches the throat
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material = o.material.clone(); if (typeof c3dShadeHook === 'function') c3dShadeHook(o.material); o.material.vertexColors = true; o.material.needsUpdate = true; }); }
+/* a mesh and its ink outline (same geometry) */
+function f3Shells(o) { return [o].concat(o.parent.children.filter(c => c !== o && c.isSkinnedMesh && c.name === o.name + '_ink')); }
+function f3CleanSkin(F) { const done = new Set(), all = []; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name)) all.push(o); });
+  all.forEach(o => { if (done.has(o.geometry)) return; const mt = (Array.isArray(o.material) ? o.material[0] : o.material) || {}, nm = (o.name + ' ' + (mt.name || '')).toLowerCase();
+    const eye = /iris|sclera|pupil|cornea|(^|[^a-z])eyes?([^a-z]|$)/.test(nm) && !/brow|lash|lid/.test(nm), teeth = /teeth/.test(nm); if (!eye && !teeth) return; done.add(o.geometry);
+    const g = o.geometry.clone(); f3Shells(o).forEach(c => { c.geometry = g; });   // fighters share geometry: this model gets its own
+    const sk = o.skeleton.bones, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; if (!si || !sw || sw.normalized) return;
+    const want = eye ? F.R.eyes : F.id === 'lucia' ? ['upperTeeth', 'lowerTeeth'] : []; const wi = want.map(n => sk.findIndex(b => b.name === n)); if (!wi.length || wi.some(i => i < 0)) return;
+    f3Pieces(g).forEach(L => { if (teeth && L.length > 200) return;   // the gums / mouth bag bend with the lips
+      const t = wi.map(() => 0); L.forEach(i => { for (let k = 0; k < 4; k++) { const w = wi.indexOf(si.array[i * 4 + k]); if (w >= 0) t[w] += sw.array[i * 4 + k]; } });
+      const best = t[0] >= t[1] ? 0 : 1; if (t[best] <= 0) return;
+      L.forEach(i => { for (let k = 0; k < 4; k++) { si.array[i * 4 + k] = k ? 0 : wi[best]; sw.array[i * 4 + k] = k ? 0 : 1; } }); });
+    si.needsUpdate = sw.needsUpdate = true; }); }
+/* Fangs: each canine gets a bone of its own at its gum line (under the teeth bone it sits on), so "baring fangs" is a
+   bone's length too. 0 = the tooth as modelled. Only for teeth modelled one by one. */
+function f3Fangs(F, W) { if (F.id !== 'lucia') return; let T = null; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /teeth/i.test((o.material && o.material.name) || '')) T = o; }); if (!T) return;
+  const g = T.geometry, v = new THREE.Vector3(), sk = T.skeleton, up = sk.bones.findIndex(b => b.name === 'upperTeeth'), lo = sk.bones.findIndex(b => b.name === 'lowerTeeth'), si = g.attributes.skinIndex; if (up < 0 || lo < 0) return;
+  const inv = new THREE.Matrix4().copy(F.root.matrixWorld).invert(), at = i => { v.fromBufferAttribute(g.attributes.position, i); T.boneTransform(i, v); return v.applyMatrix4(T.matrixWorld).applyMatrix4(inv); };
+  const teeth = f3Pieces(g).filter(L => L.length <= 200).map(L => { const lo3 = [9, 9, 9], hi = [-9, -9, -9]; L.forEach(i => at(i).toArray().forEach((a, k) => { lo3[k] = Math.min(lo3[k], a); hi[k] = Math.max(hi[k], a); })); return {L, a: lo3, b: hi, x: (lo3[0] + hi[0]) / 2 - F.cx, z: hi[2], j: si.array[L[0] * 4] === up ? up : si.array[L[0] * 4] === lo ? lo : -1}; });
+  F.fangs = []; const ibs = [];
+  [up, lo].forEach(j => [1, -1].forEach(sd => { const row = teeth.filter(t => t.j === j && t.x * sd > .03 * F.u).sort((p, q) => q.z - p.z), t = row[1]; if (!t) return;   // front to back: lateral incisor, canine
+    const par = sk.bones[j], y = j === up ? t.b[1] : t.a[1], hold = new THREE.Bone(), b = new THREE.Bone(); b.name = 'Swing_Fang_' + (j === up ? 'U' : 'D') + (sd > 0 ? 'L' : 'R'); hold.name = b.name + '_0'; b.userData.f3k = j === up ? 1 : .6;
+    const loc = W(par).invert().multiply(new THREE.Matrix4().makeTranslation((t.a[0] + t.b[0]) / 2, y, (t.a[2] + t.b[2]) / 2)); loc.decompose(hold.position, hold.quaternion, hold.scale); par.add(hold); hold.add(b);   // hold = the socket, b only ever scales
+    t.L.forEach(i => { si.array[i * 4] = sk.bones.length + F.fangs.length; }); F.fangs.push(b); ibs.push(loc.invert().multiply(sk.boneInverses[j])); }));
+  const S = new THREE.Skeleton(sk.bones.concat(F.fangs), sk.boneInverses.concat(ibs)); f3Shells(T).forEach(o => o.bind(S, o.bindMatrix.clone())); F.root.updateMatrixWorld(true);
+  si.needsUpdate = true; }
+
+/* ================================================================== 3. presets ================================= */
+/* run: on (ms in), hold (ms; loop = until told otherwise), off (ms out). over = overshoot, asym = left / right difference,
+   lead = control -> ms later than the rest, live = {amp: slow drift, trem: tension shake, breath: [ms per breath, pose],
+   hush: ms of stillness first}, blink = how often blinks may come (0 = never, 1 = normal), keys = [{t, d, p, e}] = arrives at
+   t ms having travelled for d ms (a preset with a story, e.g. winded); without keys it is one pose p. */
+const F3_LEAD = {lidU: 0, lidL: 5, gaze: 0, browI: 15, browC: 15, browM: 25, browO: 35, bridge: 40, noseS: 45, nostril: 50, cheek: 45, crease: 50, lipUM: 40, lipUI: 45, lipUO: 50, corner: 55, lipLM: 50, lipLI: 50, lipLO: 55, jowl: 60, chin: 55, jaw: 65, jawSh: 65, tongue: 75, fang: 0};
+const F3_EYES = {
+  neutral: {label: 'Neutral', on: 300, hold: 2000, off: 300, loop: true, blink: 1, live: {amp: .012}, p: {}},
+  stoic: {label: 'Stoic', on: 380, hold: 3000, off: 420, loop: true, soft: true, blink: .45, live: {amp: .004}, p: {browI: [0, -.015, 0], browM: [0, -.015, 0], browO: [0, -.01, 0], lidU: .16, lidL: .02}},
+  glare: {label: 'Glare', on: 130, hold: 2400, off: 320, loop: true, over: .06, asym: .1, blink: .25, live: {amp: .03}, p: {
+    browI: [-.055, -.12, .03], browM: [-.025, -.075, .015], browO: {L: [.01, .055, 0], R: [.01, .015, 0]}, browC: [0, -.05, .02], bridge: [0, .015, .01], lidU: .06, lidL: .26, cheek: {L: [0, .055, .015], R: [0, .025, .01]}, noseS: [0, .02, .005]}},
+  fury: {label: 'Fury', on: 75, hold: 700, off: 380, over: .1, asym: .14, blink: 0, live: {amp: .04, trem: .009}, p: {
+    browI: [-.07, -.15, .04], browM: {L: [-.02, -.04, .02], R: [-.03, -.12, .02]}, browO: {L: [.01, .11, 0], R: [.01, .02, 0]}, browC: [0, -.065, .03], bridge: [0, .045, .02], noseS: [0, .06, .015],
+    lidU: {L: -.24, R: .04}, lidL: {L: .16, R: .34}, cheek: {L: [0, .03, .01], R: [0, .06, .02]}}},
+  resolve: {label: 'Resolve', on: 190, hold: 2600, off: 360, loop: true, over: .03, asym: .08, blink: .5, live: {amp: .02, breath: [2600, {browM: [0, .012, 0], browO: [0, .015, 0], lidU: -.03}]}, p: {
+    browI: [-.018, -.028, .015], browM: [0, .03, .01], browO: [.01, .11, 0], browC: [0, 0, .008], lidU: -.08, lidL: .12, gaze: [0, 4], cheek: [0, .01, 0]}},
+  shocked: {label: 'Shocked', on: 80, hold: 800, off: 520, over: .08, asym: .04, blink: 0, live: {amp: .01, trem: .004, hush: 200}, p: {
+    browI: [-.045, .16, .01], browM: [-.01, .1, 0], browO: [0, .045, 0], browC: [0, .06, .01], lidU: -.4, lidL: -.16, gaze: [0, 0]}},
+  surprised: {label: 'Surprised', on: 110, hold: 620, off: 420, over: .12, asym: .08, blink: .6, live: {amp: .02}, keys: [
+    {t: 85, d: 85, p: {lidU: .7, lidL: .2, browI: [-.02, -.05, .01], browM: [0, -.05, 0], browO: [0, -.03, 0], cheek: [0, .03, .01]}, e: 'out'},
+    {t: 210, d: 125, p: {browI: [.005, .19, 0], browM: [0, .22, 0], browO: [0, .17, 0], browC: [0, .11, 0], lidU: -.36, lidL: -.06}, e: 'over'},
+    {t: 900, d: 600, p: {browI: [.005, .165, 0], browM: [0, .19, 0], browO: [0, .145, 0], browC: [0, .09, 0], lidU: -.27, lidL: -.03}, e: 'io'}]},
+  smile: {label: 'Smiling eyes', on: 260, hold: 2400, off: 420, loop: true, over: .02, asym: .1, blink: .8, live: {amp: .025}, p: {
+    browI: [0, .02, 0], browM: [0, .035, 0], browO: [0, 0, 0], lidU: .05, lidL: .44, cheek: [.01, .14, .05], noseS: [0, .015, 0]}},
+  snarl: {label: 'Snarling eyes', on: 115, hold: 2200, off: 320, loop: true, over: .07, asym: .16, blink: .2, live: {amp: .035, twitch: {noseS: [0, .025, .006], bridge: [0, .012, .004]}}, p: {
+    browI: [-.065, -.13, .035], browM: [-.025, -.09, .015], browO: [0, .01, 0], browC: [0, -.055, .03], bridge: [0, .05, .025], noseS: [0, .075, .018], lidU: .12, lidL: .34, cheek: [0, .045, .015]}},
+  wince: {label: 'Wince', on: 90, hold: 320, off: 360, asym: .12, blink: 0, live: {amp: .03, trem: .004}, p: {
+    browI: [-.06, -.1, .03], browM: [-.02, -.1, .015], browO: [-.01, -.06, 0], browC: [0, -.05, .025], bridge: [0, .035, .015], noseS: [0, .05, .01], lidU: .86, lidL: .3, cheek: [0, .085, .025]}},
+  winded: {label: 'Winded eyes', on: 90, hold: 700, off: 560, asym: .12, blink: .3, live: {amp: .025}, keys: [
+    {t: 65, d: 65, p: {lidU: -.28, lidL: -.05, browI: [0, .1, 0], browM: [0, .1, 0], browO: [0, .06, 0]}, e: 'out'},
+    {t: 210, d: 130, p: {lidU: .78, lidL: .3, browI: [-.06, .02, .02], browM: [-.02, -.05, .01], browO: [0, -.06, 0], browC: [0, .01, .02], cheek: [0, .07, .02], gaze: [0, -6]}, e: 'io'},
+    {t: 620, d: 300, p: {lidU: .3, lidL: .2, browI: [-.055, .13, .015], browM: [-.02, .02, .01], browO: [0, -.07, 0], browC: [0, .06, .02], cheek: [0, .035, .01], gaze: [2, -11]}, e: 'io'},
+    {t: 1050, d: 160, p: {lidU: .46, lidL: .26, browI: [-.06, .1, .02], browM: [-.02, 0, .01], browO: [0, -.07, 0], browC: [0, .05, .02], cheek: [0, .05, .015], gaze: [1, -12]}, e: 'io'},
+    {t: 1500, d: 320, p: {lidU: .1, lidL: .12, browI: [-.05, .15, .01], browM: [-.01, .06, 0], browO: [0, -.04, 0], browC: [0, .07, .01], cheek: [0, .02, 0], gaze: [0, -4]}, e: 'io'}]}};
+const F3_MOUTHS = {
+  neutral: {label: 'Neutral', on: 300, hold: 2000, off: 300, loop: true, live: {amp: .008, breath: [3400, {nostril: [.008, .003, 0]}]}, p: {}},
+  stoic: {label: 'Stoic (set)', on: 380, hold: 3000, off: 420, loop: true, soft: true, live: {amp: .003, breath: [4200, {nostril: [.008, .003, 0]}]}, p: {lipUM: [0, -.008, 0], lipLM: [0, .01, 0], lipLI: [0, .008, 0], corner: [0, -.012, 0], chin: [0, .012, .005]}},
+  smile_closed: {label: 'Smile, mouth closed', on: 270, hold: 2400, off: 460, loop: true, over: .02, asym: .16, live: {amp: .03}, p: {
+    corner: [.11, .15, -.035], lipUO: [.04, .035, -.01], lipLO: [.04, .05, -.012], lipUI: [.012, -.004, -.004], lipLI: [.01, .008, -.004], lipUM: [0, -.012, 0], lipLM: [0, .004, 0], cheek: [.02, .07, .03], crease: [.045, .04, .012], noseS: [0, .01, 0], nostril: [.014, 0, 0], jowl: [.03, .035, .005]}},
+  smile_teeth: {label: 'Smile, showing teeth', on: 250, hold: 2400, off: 460, loop: true, over: .03, asym: .12, live: {amp: .03}, p: {
+    jaw: 3, corner: [.155, .25, -.045], lipUO: [.05, 0.150, -.012], lipUI: [.018, .115, -.004], lipUM: [0, .1, 0], lipLO: [.05, 0.065, -.015], lipLI: [.015, 0.045, 0], lipLM: [0, 0.040, 0], cheek: [.025, .1, .035], crease: [.06, .06, .012], noseS: [0, .02, 0], nostril: [.03, .008, 0], jowl: [.035, .045, 0]}},
+  smile_open: {label: 'Smile, mouth open', on: 220, hold: 2000, off: 420, loop: true, over: .05, asym: .1, live: {amp: .03, breath: [900, {jaw: 1.4}]}, p: {
+    jaw: 14, corner: [.15, .32, -.045], lipUO: [.05, 0.160, -.012], lipUI: [.018, .115, 0], lipUM: [0, .1, 0], lipLO: [.045, 0.088, -.012], lipLI: [.012, 0.090, 0], lipLM: [0, 0.080, 0], cheek: [.025, .115, .04], crease: [.06, .06, .012], noseS: [0, .025, 0], nostril: [.03, .01, 0], jowl: [.02, .04, 0], tongue: [0, .02, 0]}},
+  growl_closed: {label: 'Growl, mouth closed', on: 165, hold: 2400, off: 320, loop: true, asym: .16, live: {amp: .03, trem: .002, breath: [1500, {nostril: [.02, .012, 0], jowl: [.012, 0, 0]}]}, p: {
+    corner: [-.01, -.05, .005], lipUM: [0, .004, .012], lipUI: {L: [0, .028, .01], R: [0, .008, .01]}, lipUO: {L: [.005, .03, .008], R: [0, -.002, .006]}, lipLM: [0, .035, .012], lipLI: [0, .032, .01], lipLO: [0, .008, .004], chin: [0, .055, .025], nostril: [.042, .025, 0], noseS: [0, .04, .01], crease: [.012, .03, .015], jowl: [.045, 0, .005], cheek: [0, .015, .005]}},
+  growl_teeth: {label: 'Growl, showing teeth', on: 135, hold: 2200, off: 320, loop: true, over: .06, asym: .12, live: {amp: .03, trem: .004, breath: [1100, {nostril: [.015, .01, 0], jowl: [.012, 0, 0]}]}, p: {
+    jaw: 6, corner: [.1, -.01, -.02], lipUM: [0, 0.185, .008], lipUI: [.01, 0.195, .006], lipUO: {L: [.04, .19, 0], R: [.04, .16, 0]}, lipLM: [0, -.055, .004], lipLI: [.01, -.06, .002], lipLO: [.045, -.06, -.004], nostril: [.035, .045, 0], noseS: [0, .06, .012], crease: [.045, .05, .015], cheek: {L: [.005, .07, .02], R: [.005, .04, .012]}, chin: [0, .02, .01], jowl: [.05, 0, 0]}},
+  growl_fangs: {label: 'Growl, baring fangs', on: 105, hold: 1800, off: 360, loop: true, over: .08, asym: .1, live: {amp: .035, trem: .003, twitch: {noseS: [0, .025, .005], lipUO: [0, .025, 0], nostril: [0, .012, 0]}}, p: {
+    jaw: 9, fang: .55, corner: {L: [.075, .02, -.015], R: [.055, -.03, -.01]}, lipUM: [0, 0.160, .012], lipUI: {L: [.01, 0.220, .01], R: [.01, 0.180, .01]}, lipUO: {L: [.03, 0.260, .01], R: [.025, 0.195, .008]}, lipLM: [0, -.045, 0], lipLI: [.01, -.06, 0], lipLO: [.03, -.075, 0],
+    nostril: {L: [.05, .075, 0], R: [.045, .05, 0]}, noseS: {L: [0, .1, .02], R: [0, .07, .015]}, crease: {L: [.045, .1, .02], R: [.035, .06, .016]}, bridge: [0, .03, .015], cheek: {L: [0, .08, .025], R: [0, .05, .015]}, chin: [0, 0, 0], jowl: [.035, 0, 0]}},
+  shout_growl: {label: 'Shout, growling', on: 100, hold: 700, off: 340, over: .08, asym: .14, lead: {jaw: 0, jawSh: 0, corner: 25, noseS: 40}, live: {amp: .03, trem: .007, jawTrem: 1.3}, keys: [
+    {t: 90, d: 90, p: {jaw: 0, lipLM: [0, .02, .01], lipLI: [0, .02, .01], corner: [.03, -.02, 0], nostril: [.03, .03, 0], noseS: [0, .05, .01], chin: [0, .03, .01]}, e: 'io'},
+    {t: 185, d: 95, p: {jaw: 25, fang: .4, corner: [.06, .03, -.015], lipUM: [0, 0.185, .01], lipUI: [.02, 0.205, .008], lipUO: [.06, .185, 0], lipLM: [0, -.03, -.005], lipLI: [.025, -.035, -.004], lipLO: [.07, -.05, -.004],
+      nostril: [.05, .06, 0], noseS: [0, .1, .02], crease: [.05, .08, .02], bridge: [0, .03, .015], cheek: [0, .07, .02], jowl: [.02, -.01, 0], tongue: [0, -.07, -.09]}, e: 'over'}]},
+  shout_smile: {label: 'Shout, smiling', on: 110, hold: 800, off: 380, over: .08, asym: .1, lead: {jaw: 0, jawSh: 0, corner: 20}, live: {amp: .03, trem: .003, jawTrem: .9}, keys: [
+    {t: 90, d: 90, p: {jaw: 0, corner: [.05, .05, -.015], cheek: [.01, .04, .01], lipLM: [0, .01, 0]}, e: 'io'},
+    {t: 195, d: 105, p: {jaw: 23, corner: [.16, .35, -.045], lipUM: [0, .125, 0], lipUI: [.02, .135, 0], lipUO: [.06, 0.195, -.012], lipLM: [0, 0.050, 0], lipLI: [.018, 0.070, 0], lipLO: [.055, 0.086, -.01], cheek: [.03, .13, .045], crease: [.065, .07, .015], noseS: [0, .035, 0], nostril: [.035, .015, 0], jowl: [.02, .03, 0], tongue: [0, .02, 0]}, e: 'over'}]},
+  shock_slack: {label: 'Slack (shock)', on: 105, hold: 800, off: 420, asym: .05, live: {amp: .01, trem: .003, hush: 200}, p: {
+    jaw: 10, corner: [-.03, 0, .01], lipUM: [0, .015, 0], lipUI: [0, .012, 0], lipLM: [0, .15, .016], lipLI: [0, .133, .014], lipLO: [0, .15, .006], cheek: [0, -.02, -.005], jowl: [-.015, -.015, 0], nostril: [.02, .005, 0]}},
+  surprise_drop: {label: 'Jaw drop (surprise)', on: 115, hold: 600, off: 420, over: .12, asym: .06, live: {amp: .02}, keys: [
+    {t: 85, d: 85, p: {jaw: 1, corner: [.03, -.01, 0], lipLM: [0, .012, 0]}, e: 'out'},
+    {t: 215, d: 130, p: {jaw: 23, corner: [-.12, .02, .03], lipUO: [-.05, .02, .02], lipUM: [0, .04, .015], lipUI: [-.01, .035, .015], lipLI: [0, .11, .016], lipLO: [-.035, .065, .02], lipLM: [0, .115, .018], cheek: [-.01, -.03, 0], jowl: [-.045, -.02, 0], nostril: [.02, 0, 0], tongue: [0, -.07, -.08]}, e: 'over'},
+    {t: 900, d: 620, p: {jaw: 21, corner: [-.11, .015, .028], lipUO: [-.045, .018, .018], lipUM: [0, .03, .012], lipUI: [-.008, .028, .012], lipLI: [0, .115, .016], lipLO: [-.03, .065, .018], lipLM: [0, .12, .018], cheek: [-.008, -.025, 0], jowl: [-.04, -.018, 0], nostril: [.018, 0, 0], tongue: [0, -.07, -.08]}, e: 'io'}]},
+  winded_gasp: {label: 'Winded gasp', on: 90, hold: 700, off: 560, asym: .1, live: {amp: .025, trem: .002}, keys: [
+    {t: 65, d: 65, p: {jaw: 13, corner: [-.03, 0, .015], cheek: [.02, 0, .01], jowl: [.04, 0, .01], lipLM: [0, 0.065, .02]}, e: 'out'},
+    {t: 230, d: 150, p: {jaw: 12, corner: [-.13, .01, .05], lipUO: [-.05, -.005, .035], lipUI: [-.015, -0.02, .035], lipUM: [0, -0.02, .035], lipLO: [-.055, 0.114, .035], lipLI: [-.015, 0.154, .035], lipLM: [0, 0.152, .035], jowl: [-.075, 0, -.02], noseS: [0, .02, 0], tongue: [0, -.03, .01]}, e: 'io'},
+    {t: 480, d: 130, p: {jaw: 16.5, corner: [-.12, .005, .045], lipUO: [-.045, 0, .03], lipUI: [-.012, -0.015, .03], lipUM: [0, -0.015, .03], lipLO: [-.05, 0.109, .03], lipLI: [-.012, 0.15, .03], lipLM: [0, 0.148, .03], jowl: [-.09, 0, -.025], tongue: [0, -.03, .02], nostril: [.03, .01, 0]}, e: 'out'},
+    {t: 660, d: 150, p: {jaw: 12, corner: [-.13, .01, .05], lipUO: [-.05, -.005, .035], lipUI: [-.015, -0.02, .035], lipUM: [0, -0.02, .035], lipLO: [-.055, 0.114, .035], lipLI: [-.015, 0.154, .035], lipLM: [0, 0.152, .035], jowl: [-.07, 0, -.02], tongue: [0, -.03, .01]}, e: 'io'},
+    {t: 860, d: 120, p: {jaw: 17, corner: [-.12, .005, .045], lipUO: [-.045, 0, .03], lipUI: [-.012, -0.015, .03], lipUM: [0, -0.015, .03], lipLO: [-.05, 0.109, .03], lipLI: [-.012, 0.15, .03], lipLM: [0, 0.148, .03], jowl: [-.09, 0, -.025], tongue: [0, -.03, .02], nostril: [.035, .012, 0]}, e: 'out'},
+    {t: 1090, d: 170, p: {jaw: 11, corner: [-.12, 0, .04], lipLO: [-.05, .11, .03], lipUO: [-.045, -.005, .03], lipUM: [0, -0.02, .03], lipLM: [0, 0.152, .03], lipUI: [-.01, -0.02, .03], lipLI: [-.01, 0.152, .03], jowl: [-.05, 0, -.015], tongue: [0, .01, .04]}, e: 'io'},
+    {t: 1500, d: 330, p: {jaw: 17, corner: [-.095, .01, .03], lipLI: [-.005, .13, .01], lipLO: [-.04, .1, .015], lipUO: [-.035, .005, .015], lipUM: [0, 0.01, .012], lipUI: [-.005, 0.01, .012], lipLM: [0, 0.132, .01], jowl: [-.05, 0, -.01], nostril: [.05, .02, 0], tongue: [0, -.01, .02]}, e: 'io'}]},
+  rally: {label: 'Battle call', on: 120, hold: 800, off: 380, over: .06, asym: .08, lead: {jaw: 0, jawSh: 0}, live: {amp: .025, breath: [620, {jaw: 2.4, corner: [-.012, 0, .004]}]}, p: {
+    jaw: 17, corner: [.09, .21, -.025], lipUM: [0, .07, .008], lipUI: [.012, .075, .006], lipUO: [.03, .1, 0], lipLM: [0, .075, 0], lipLI: [.01, .08, 0], lipLO: [.03, .08, 0], cheek: [.01, .05, .015], crease: [.03, .03, .01], nostril: [.028, .012, 0], noseS: [0, .015, 0], tongue: [0, -.05, -.06]}}};
+/* the emotions Daniel named, each only a pick of eyes + mouth (delay = the mouth starts this much later) */
+const F3_EMOTIONS = {
+  anger: {label: 'Anger', note: 'a warrior charging into battle', eyes: 'glare', mouth: 'growl_teeth', delay: 0},
+  shock: {label: 'Shock', note: 'hit when they believed they would dodge it', eyes: 'shocked', mouth: 'shock_slack', delay: 40},
+  surprised: {label: 'Surprised', note: 'blasted by an attack far stronger than expected', eyes: 'surprised', mouth: 'surprise_drop', delay: 0},
+  courage: {label: 'Courage', note: 'a leader charging their army forward', eyes: 'resolve', mouth: 'rally', delay: 60},
+  rage: {label: 'Rage', note: 'swinging as hard as they can after three misses', eyes: 'fury', mouth: 'shout_growl', delay: 0},
+  stoic: {label: 'Stoic', note: 'a monk without emotion', eyes: 'stoic', mouth: 'stoic', delay: 0},
+  winded: {label: 'Winded', note: 'punched in the gut, breathless', eyes: 'winded', mouth: 'winded_gasp', delay: 0}};
+
+/* ================================================================== 4. player ================================== */
+const f3Clamp = t => t < 0 ? 0 : t > 1 ? 1 : t;
+const F3_EASE = {io: t => t * t * t * (t * (6 * t - 15) + 10), out: t => F3_EASE.io(Math.pow(t, .7)),   // fast start, long settle, still leaves from standstill
+  in: t => t * t * t};
+/* over: arrives fast, goes past by k, settles (one bump, no ring) */
+function f3Ease(e, t, k) { t = f3Clamp(t); if (e !== 'over' || !k) return (F3_EASE[e === 'over' ? 'out' : e] || F3_EASE.io)(t); const a = f3Clamp(t / .62), b = f3Clamp((t - .62) / .38); return F3_EASE.io(Math.pow(a, .75)) * (1 + k) - k * F3_EASE.io(b); }
+/* ms a face needs per unit of travel at its fastest: lids per full closure, jaw per degree, skin per eye distance */
+const F3_TRAVEL = new Float32Array(F3_N); for (const c in F3_IDX) F3_IDX[c].forEach(a => { for (let i = 0; i < (F3_SCALAR[c] ? 1 : 3); i++) F3_TRAVEL[a + i] = {lidU: 125, lidL: 125, jaw: 4.5, gaze: 2.5, fang: 60}[c] || 480; });
+/* a preset ready to run: its poses as vectors, its length. opt = {k: strength, mirror, speed, from: the face it starts on
+   (default neutral), blend: ms for the way into its first pose (default its own)} */
+function f3Compile(p, opt) { const o = opt || {}, k = o.k == null ? 1 : o.k, mk = q => f3Vec(o.mirror ? f3Mirror(q) : q, k, (p.asym || 0) * (o.mirror ? -1 : 1));
+  const keys = (p.keys || [{t: p.on, d: p.on, p: p.p, e: p.soft ? 'io' : 'over'}]).map(q => ({t: q.t, d: Math.max(1, q.d), v: mk(q.p), e: q.e || 'io'}));
+  // the way in: as long as asked, else the preset's own, longer when the face it starts on is far away (wide open -> shut)
+  let into = o.blend > 0 ? o.blend : keys[0].d; if (o.from && !(o.blend > 0)) keys[0].v.forEach((v, i) => { into = Math.max(into, Math.abs(v - o.from[i]) * F3_TRAVEL[i]); });
+  const late = into - keys[0].d; keys[0].d = into; keys.forEach(q => { q.t += late; });
+  const lead = new Float32Array(F3_N), over = new Float32Array(F3_N).fill(p.over || 0), slow = p.soft ? 1.6 : 1;
+  for (const c in F3_IDX) F3_IDX[c].forEach((a, s) => { const w = F3_SCALAR[c] ? 1 : 3, m = ((p.lead && p.lead[c] != null ? p.lead[c] : F3_LEAD[c] || 0) + (F3_IDX[c].length === 2 && s === (o.mirror ? 0 : 1) ? 18 : 0)) * slow; for (let i = 0; i < w; i++) lead[a + i] = m; });
+  ['lidU', 'lidL', 'gaze', 'fang'].forEach(c => F3_IDX[c].forEach(a => { over[a] = 0; if (c === 'gaze') over[a + 1] = 0; }));
+  const L = p.live || {}, C = {p, keys, from: o.from ? Float32Array.from(o.from) : null, lead, over, in: keys[keys.length - 1].t, k, live: L, breath: L.breath ? mk(L.breath[1]) : null, twitch: L.twitch ? mk(L.twitch) : null};
+  C.hold = o.hold != null ? o.hold : p.hold; C.off = o.off != null ? o.off : p.off; C.loop = o.loop != null ? o.loop : !!p.loop; C.speed = o.speed || 1; C.len = C.in + 80 + C.hold + C.off + 80; return C; }
+/* the preset's own value at t ms (from the face it started on, into the pose, through the hold, out again) */
+function f3Eval(C, t, out) { const K = C.keys, end = C.in + 80 + C.hold;
+  for (let i = 0; i < F3_N; i++) { const tt = t - C.lead[i]; let v = C.from ? C.from[i] : 0; for (let q = 0; q < K.length; q++) { const k = K[q], a = (tt - (k.t - k.d)) / k.d; if (a <= 0) break; v += (k.v[i] - v) * f3Ease(k.e, a, C.over[i]); }
+    if (!C.loop && t > end) v *= 1 - F3_EASE.io(f3Clamp((t - end - C.lead[i] * .6) / C.off)); out[i] = v; }
+  return out; }
+/* never the same twice, never a beat: three sines whose periods share no common multiple */
+function f3Noise(s, t) { return (Math.sin(t * .00698 / 1.3 + s * 12.9) + .7 * Math.sin(t * .00231 + s * 78.2) + .5 * Math.sin(t * .0123 / 1.7 + s * 37.7)) / 2.2; }
+/* what lives on top of the pose: drift, breath, tension shake, twitches. env = how much of the pose is there */
+function f3Live(C, t, seed, out) { const L = C.live, h = L.hush || 0, end = C.in + 80 + C.hold; let env = f3Clamp((t - C.in * .8 - h) / 260); if (!C.loop) env *= 1 - f3Clamp((t - end) / (C.off * .7)); if (env <= 0) return;
+  const last = C.keys[C.keys.length - 1].v, burst = .35 + .65 * Math.pow(f3Clamp(.5 + f3Noise(seed + 5, t * 2.4) * .8), 2);
+  for (let i = 0; i < F3_N; i++) { let d = 0; if (L.amp) d += L.amp * f3Noise(seed + i * .37, t) * (last[i] + (last[i] ? Math.sign(last[i]) * .02 : 0)) * 1.6;
+    if (C.breath && C.breath[i]) d += C.breath[i] * Math.sin(t / C.live.breath[0] * Math.PI * 2 + .5 * f3Noise(seed + 9, t));
+    if (L.trem && last[i] && !F3_FLAT[i]) d += L.trem * burst * Math.sin(t * .0628 * (1 + .12 * f3Noise(seed + i, t)) + i * 1.7);
+    if (C.twitch && C.twitch[i]) { const w = f3Noise(seed + 21 + (i & 1), t * 3.1); d += C.twitch[i] * F3_EASE.io(f3Clamp((w - .35) / .25)); }
+    out[i] += d * env; }
+  if (L.jawTrem) out[F3_IDX.jaw[0]] += L.jawTrem * env * burst * Math.sin(t * .055); }
+const F3_FLAT = new Uint8Array(F3_N); ['lidU', 'lidL', 'gaze', 'jaw', 'fang', 'jawSh', 'tongue'].forEach(c => F3_IDX[c].forEach(a => { F3_FLAT[a] = 1; if (!F3_SCALAR[c]) F3_FLAT[a + 1] = F3_FLAT[a + 2] = 1; }));
+
+/* one channel: C = the running preset, x / v = what it shows and how fast that moves, ov = the speed left from the face before */
+const F3_FANG = .55;   // the fang length the fang presets are written with
+function f3Chan(k) { return {k, rest: 0, C: null, id: '', t: 0, x: new Float32Array(F3_N), v: new Float32Array(F3_N), ov: new Float32Array(F3_N), bt: 1e9, seed: 0, wait: null, tmp: new Float32Array(F3_N)}; }
+/* seed (optional): the same seed plays back exactly the same drift, blinks and glances (Face Studio 3D's timeline needs that).
+   P.aim = [side deg, up deg] where the eyes point on top of the preset; P.fangs = {len, always}: canine length instead of the preset's own */
+function f3Player(F, seed) { let s = seed || 1 + Math.floor(Math.random() * 2147483600); const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; rnd();
+  const P = {F, eyes: f3Chan(0), mouth: f3Chan(1), t: 0, rnd, blinkAt: 900 + rnd() * 2200, blinkT: -1, look: [0, 0], lookTo: [0, 0], lookAt: 0, aim: [0, 0], fangs: null, x: new Float32Array(F3_N)};
+  P.eyes.seed = rnd() * 100; P.mouth.seed = rnd() * 100; return P; }
+/* a cut in the middle of a move: the speed v0 (per ms) it still had, braked to a stand over F3_BRAKE (place, speed and
+   acceleration all end at 0), on top of the new preset, which itself starts on the face shown at the cut */
+const F3_BRAKE = 50;
+function f3Brake(v0, t) { if (!v0 || t >= F3_BRAKE) return 0; const u = t / F3_BRAKE; return v0 * t * (1 + u * u * (-6 + u * (8 - 3 * u))); }
+/* start a preset on a channel ('eyes' | 'mouth'). p = a preset object or its name; opt = {k, mirror, hold, off, loop, speed, blend (ms), delay (ms)} */
+function f3Play(P, ch, p, opt) { const c = P[ch], lib = ch === 'eyes' ? F3_EYES : F3_MOUTHS, o = opt || {}, pr = typeof p === 'string' ? lib[p] : p; if (!pr) return false;
+  if (o.delay > 0) { c.wait = {t: o.delay, p, opt: Object.assign({}, o, {delay: 0})}; return true; }
+  c.wait = null; c.id = typeof p === 'string' ? p : pr.id || ''; c.C = f3Compile(pr, Object.assign({}, o, {from: c.x})); c.t = 0; c.ov.set(c.v); c.bt = 0; return true; }
+/* an emotion = its eyes + its mouth */
+function f3Emote(P, e, opt) { const m = typeof e === 'string' ? F3_EMOTIONS[e] : e; if (!m) return false; const o = opt || {};
+  f3Play(P, 'eyes', m.eyes, Object.assign({}, o, m.eyesOpt)); f3Play(P, 'mouth', m.mouth, Object.assign({}, o, m.mouthOpt, {delay: m.delay || 0})); return true; }
+const F3_REST = [null, null];   // nothing playing: she still breathes
+function f3ChanTick(c, dt) { if (c.wait) { c.wait.t -= dt; if (c.wait.t <= 0) { const w = c.wait; c.wait = null; return w; } } const n = c.tmp; if (c.C) { c.t += dt * c.C.speed; f3Eval(c.C, c.t, n); f3Live(c.C, c.t, c.seed, n); c.rest = 0; } else { n.fill(0); c.rest += dt; f3Live(F3_REST[c.k] || (F3_REST[c.k] = f3Compile((c.k ? F3_MOUTHS : F3_EYES).neutral, {loop: true})), c.rest, c.seed, n); }
+  c.bt += dt; for (let i = 0; i < F3_N; i++) { const y = n[i] + f3Brake(c.ov[i], c.bt); c.v[i] = dt > 0 ? (y - c.x[i]) / dt : c.v[i]; c.x[i] = y; }
+  if (c.C && !c.C.loop && c.t > c.C.len) { c.C = null; c.id = ''; } return null; }
+/* one frame, dt in ms, onto the bones. opt: {blink: false = no blinks and no glances} */
+function f3Tick(P, dt, opt) { const x = f3Step(P, dt, opt); f3Apply(P.F, x); return x; }
+/* the same without touching the bones: returns the control vector */
+function f3Step(P, dt, opt) { const steps = Math.max(1, Math.ceil(dt / 17)); P.t += dt;
+  for (let s = 0; s < steps; s++) ['eyes', 'mouth'].forEach(k => { const w = f3ChanTick(P[k], dt / steps); if (w) { f3Play(P, k, w.p, w.opt); f3ChanTick(P[k], .001); } });
+  const x = P.x, a = P.eyes.x, b = P.mouth.x; for (let i = 0; i < F3_N; i++) x[i] = a[i] + b[i];
+  // shared skin (cheek, side of the nose): eyes and mouth both push it, softly limited so it never doubles
+  ['cheek', 'noseS', 'bridge', 'nostril'].forEach(c => F3_IDX[c].forEach(o => { const m = c === 'cheek' ? .19 : c === 'nostril' ? .09 : .12; x[o + 1] = m * Math.tanh(x[o + 1] / m); }));
+  /* blinks: 76 ms shut, a moment closed, a long soft opening; never at a beat, held off while the preset forbids it */
+  const pb = P.eyes.C ? (P.eyes.C.p.blink == null ? 1 : P.eyes.C.p.blink) : 1; let bl = 0;
+  if (!(opt && opt.blink === false)) { if (P.blinkT < 0) { P.blinkAt -= dt * pb; if (P.blinkAt <= 0 && pb > 0 && !(P.eyes.C && P.eyes.t < 350)) { P.blinkT = 0; P.blinkAt = (P.rnd() < .14 ? 240 : 1900) + P.rnd() * 3400; } }
+    if (P.blinkT >= 0) { P.blinkT += dt; const t = P.blinkT; bl = t < 76 ? F3_EASE.io(t / 76) : t < 120 ? 1 : Math.pow(1 - f3Clamp((t - 120) / 330), 2.2); if (t > 450) P.blinkT = -1; } }
+  if (bl > 0) [0, 1].forEach(s => { const u = F3_IDX.lidU[s], l = F3_IDX.lidL[s]; x[u] += (.86 - x[u]) * bl * (x[u] + x[l] < 1 ? 1 : 0); x[l] += (.16 - x[l]) * bl * (x[l] < .16 ? 1 : 0); x[F3_IDX.browM[s] + 1] -= .008 * bl; });
+  /* small gaze darts: the eyes are never nailed to one spot (stiller under a frozen or fixed stare) */
+  P.lookAt -= dt; if (P.lookAt <= 0) { P.lookAt = 500 + P.rnd() * 1500; const g = P.eyes.id === 'stoic' || P.eyes.id === 'shocked' ? .15 : 1.3; P.lookTo = [(P.rnd() - .5) * 2 * g, (P.rnd() - .5) * g]; }
+  const q = 1 - Math.exp(-dt / 14); P.look[0] += (P.lookTo[0] - P.look[0]) * q; P.look[1] += (P.lookTo[1] - P.look[1]) * q; const g = F3_IDX.gaze[0]; if (!(opt && opt.blink === false)) { x[g] += P.look[0]; x[g + 1] += P.look[1]; }
+  x[g] += P.aim[0]; x[g + 1] += P.aim[1]; const fg = F3_IDX.fang[0]; if (P.fangs) x[fg] = P.fangs.always ? P.fangs.len : x[fg] * P.fangs.len / F3_FANG;
+  return x; }

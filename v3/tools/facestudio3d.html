@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Face Studio 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Face Studio 3D (V3, Daniel 2026-12-25): "base face animation templates which use the actual rigs of a face's model".
+   Any eye preset with any mouth preset, seven emotions made of the two, every one with a run time (in, hold, out), and
+   any face changing into any other from wherever it is. The motion itself is v3/js/face3d.js (bones only, no shape keys);
+   this page plays it, times it and saves your own faces and chains into characters/faces3d.json. The body's .glb and
+   .rig.json are never written. The game does not read faces3d.json yet (Daniel: studio first, then the game).
+   What is on the timeline is a "take": one face, or a chain of faces. A take is replayed from its start with one fixed
+   seed, so dragging the timeline always shows the same frame at the same time. */
+:root {
+  --bg: #0d1120; --panel: #151b2e; --line: #29314a; --fg: #e6e9f2; --muted: #98a1b8;
+  --accent: #8aa6ff; --accent-soft: #1e2847; --stage: #0a0e1a; --ok: #5fd39a; --warn: #ff9a6b;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; color-scheme: dark; }
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
+.app { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 404px; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+@media (max-width: 980px) { .app { grid-template-columns: minmax(0, 1fr); height: auto; } }
+.bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar h1 { font-family: var(--display); font-size: 20px; margin: 0 8px 0 0; letter-spacing: -.01em; }
+#status { font-family: var(--mono); font-size: 12px; color: var(--ok); margin-left: auto; min-width: 0; overflow-wrap: anywhere; }
+#status.warn { color: var(--warn); }
+button, select, input[type=number], input[type=search] { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 11px; min-height: 32px; box-sizing: border-box; }
+button, select { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 420px; }
+@media (max-width: 980px) { .stage { height: 70vh; } }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#viewWrap { position: absolute; inset: 0; }
+.vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 70%; }
+.hud { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: #c4cbe0; line-height: 1.55; pointer-events: none; text-shadow: 0 1px 2px #000; max-width: 42%; }
+.hud b { color: #fff; font-weight: 500; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); color: #c4cbe0; pointer-events: none; text-align: center; padding: 24px; }
+.side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.sec { display: flex; flex-direction: column; gap: 8px; }
+.sec h2 { font-family: var(--display); font-size: 14px; margin: 0; color: var(--muted); font-weight: 500; letter-spacing: .02em; text-transform: uppercase; }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.row label { font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.row .lab { width: 72px; color: var(--muted); font-size: 12.5px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; min-height: 30px; padding: 4px 9px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.note { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 7px; padding: 8px 10px; line-height: 1.45; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.main { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+.tl { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 8px; }
+#lanes { width: 100%; height: 74px; display: block; cursor: ew-resize; touch-action: none; border-radius: 6px; background: var(--bg); }
+#time { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+.side > .sec { border: 1px solid var(--line); border-radius: 8px; flex-shrink: 0; gap: 0; }
+.side > .sec > summary { list-style: none; cursor: pointer; padding: 7px 10px; display: flex; align-items: baseline; gap: 8px; border-radius: 8px; }
+.side > .sec > summary::-webkit-details-marker { display: none; }
+.side > .sec > summary:hover { background: var(--accent-soft); }
+.side > .sec > summary::after { content: "\25BE"; margin-left: auto; color: var(--muted); font-size: 11px; }
+.side > .sec:not([open]) > summary::after { content: "\25B8"; }
+.side > .sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.side > .sec h2 { display: inline; }
+.pick { color: var(--fg); font-size: 12.5px; }
+.body { display: flex; flex-direction: column; gap: 8px; padding: 2px 10px 10px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.card { padding: 0 0 5px; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); text-align: center; font-size: 12px; line-height: 1.25; }
+.card canvas { width: 100%; aspect-ratio: 5 / 3; display: block; background: var(--stage); }
+.card span { padding: 5px 4px 0; }
+.card.tall canvas { aspect-ratio: 1; }
+.card[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.row .val { font-family: var(--mono); font-size: 12px; color: var(--muted); min-width: 44px; text-align: right; }
+.row input[type=range] { flex: 1; min-width: 90px; width: auto; accent-color: var(--accent); }
+.row .lab { width: 84px; }
+#sliders .row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 74px 20px; }
+#sliders .row input { min-width: 0; padding: 4px 7px; font-family: var(--mono); font-size: 12.5px; }
+#sliders .row input[type=range] { padding: 0; }
+input:disabled { opacity: .45; }
+#name { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; }
+#name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.steps { display: flex; flex-direction: column; gap: 4px; }
+.step { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto auto auto; gap: 5px; align-items: center; font-size: 12.5px; }
+.step.on { color: var(--accent); }
+.step input { width: auto; min-width: 0; padding: 4px 6px; font-family: var(--mono); }
+.step button, .mine button { padding: 3px 8px; font-size: 12px; }
+.step span, .mine span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mine { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px; align-items: center; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <h1>Face Studio 3D</h1>
+    <button id="dirBtn" type="button" title="Pick the game's characters folder once (remembered)">Characters folder…</button>
+    <button id="reconnect" type="button" hidden>Reconnect</button>
+    <span id="status">Pick the characters folder to start.</span>
+  </div>
+  <div class="main">
+    <div class="stage">
+      <canvas id="view" aria-label="Lucia's face. Drag to turn, wheel to zoom, right drag to move"></canvas>
+      <div class="hud" id="hud"></div>
+      <div class="vbar">
+        <span class="seg" role="group" aria-label="View"><button type="button" data-v="0">Front</button><button type="button" data-v="38">3/4</button><button type="button" data-v="88">Side</button></span>
+        <button type="button" id="bonesBtn" aria-pressed="false" title="Show the face bones the presets move (B): blue = eye area, orange = mouth area">Bones</button>
+        <button type="button" id="inkBtn" aria-pressed="false" title="The game's black outline. Off here by default: this close to the face it is thicker than it looks in a fight">Outline</button>
+      </div>
+      <div id="loading">Pick the characters folder to load Lucia.</div>
+    </div>
+    <div class="tl">
+      <canvas id="lanes" aria-label="Timeline: drag to look at any moment"></canvas>
+      <div class="row">
+        <button type="button" id="playBtn" class="primary" title="Play from the start / pause (Space)">Play</button>
+        <button type="button" id="backBtn" title="One frame back (left arrow)">&#8592; Frame</button>
+        <button type="button" id="fwdBtn" title="One frame on (right arrow)">Frame &#8594;</button>
+        <span class="seg" id="endSeg" role="group" aria-label="At the end">
+          <button type="button" data-end="once" title="In, hold, out, and back to her resting face">Play once</button>
+          <button type="button" data-end="repeat" title="Starts again from the face it ends on">Repeat</button>
+          <button type="button" data-end="hold" title="Stays on the face, alive, until you pick another one">Hold</button></span>
+        <select id="rate" aria-label="Playback speed" title="How fast you watch it (does not change the face)"><option value="1">Full speed</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option><option value=".1">Tenth speed</option></select>
+        <span id="time"></span>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <details class="sec" open><summary><h2>Emotions</h2></summary><div class="body"><div class="grid" id="gEmo"></div><div class="note" id="emoNote">Pick an emotion, then change its eyes or its mouth below.</div></div></details>
+    <details class="sec" open><summary><h2>Eyes</h2><span class="pick" id="pEyes"></span></summary><div class="body"><div class="grid" id="gEyes"></div></div></details>
+    <details class="sec" open><summary><h2>Mouth</h2><span class="pick" id="pMouth"></span></summary><div class="body"><div class="grid" id="gMouth"></div></div></details>
+    <details class="sec" open><summary><h2>Strength and timing</h2></summary><div class="body">
+      <div class="row"><span class="lab">For</span><span class="seg" id="forSeg" role="group" aria-label="What these settings change"><button type="button" data-for="both">Both</button><button type="button" data-for="eyes">Eyes</button><button type="button" data-for="mouth">Mouth</button></span>
+        <button type="button" id="resetBtn" title="Back to the presets' own strength and times">Reset</button></div>
+      <div id="sliders" class="body" style="padding:0"></div>
+      <div class="row"><label title="Swaps the stronger side: which side sneers, which eye is wider"><input type="checkbox" id="mirror"> Swap sides</label>
+        <label title="Blinks and small glances"><input type="checkbox" id="blink" checked> Blinks and glances</label>
+        <label title="Off: the fangs only grow on the mouths that bare them. On: on every mouth"><input type="checkbox" id="fangAll"> Fangs always</label></div>
+    </div></details>
+    <details class="sec" open><summary><h2>Chain</h2></summary><div class="body">
+      <div class="note" id="chainNote">Play faces one after another. Each one takes over from the face before it, wherever that is.</div>
+      <div class="steps" id="steps"></div>
+      <div class="row"><button type="button" id="addStep">Add this face</button><button type="button" id="playChain">Play chain</button><button type="button" id="clearChain">Clear</button></div>
+    </div></details>
+    <details class="sec" open><summary><h2>My faces</h2></summary><div class="body">
+      <div class="row"><input id="name" type="text" maxlength="40" placeholder="Name" aria-label="Name"><button type="button" id="saveFace">Save face</button><button type="button" id="saveChain">Save chain</button></div>
+      <div class="steps" id="mine"></div>
+    </div></details>
+  </div>
+</div>
+<script src="../lib/three.min.js"></script>
+<script src="../lib/GLTFLoader.js"></script>
+<script src="../js/skindent.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script src="../js/retarget.js"></script>
+<script src="../js/keytween.js"></script>
+<script src="../js/fxsafe.js"></script>
+<script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->
+<script src="../js/editin.js"></script>   <!-- "Edit in" dropdown -->
+<script src="../js/weapons3d.js"></script>
+<script src="../js/rigfit.js"></script>
+<script src="../js/garment3d.js"></script><script src="../js/char3d.js"></script>
+<script src="../js/face3d.js"></script>   <!-- the face itself: controls, bones, presets, player -->
+<script src="../js/facestudio.js"></script>
+</body>
+</html>

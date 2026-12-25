@@ -2536,6 +2536,27 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
   `node v3/tools/wardrobe_thumbs.js` with the repo served on port 8765.
 - Known: a model whose pieces are not named by what they are keeps them on: untick them under "This model's own pieces".
 
+## Face Studio 3D (Daniel 2026-12-25)
+
+`Face Studio 3D.bat` -> `v3/tools/facestudio3d.html` (page `v3/js/facestudio.js`, the faces `v3/js/face3d.js`): facial
+expressions on the model's **real face bones**. No shape key and no vertex is touched (Daniel: "I do not want the model
+warping approach"). Lucia only for now (his choice; Freya's bone table is in `face3d.js` already). The game does not play
+these yet: he approves the faces here first, then they get hooked to moves.
+
+- **Presets** (`F3_EYES` 11, `F3_MOUTHS` 14, `F3_EMOTIONS` 7 = one of each): eyes own brows, forehead, lids, eyeballs and
+  under-eyes; mouth owns lips, jaw, cheeks, nostrils, chin, teeth and tongue, so any eyes go with any mouth. Lashes ride on the lids.
+- **Run time**: way in, hold (drift, breath, tension shake, twitches), way out. At the end: Play once / Repeat / Hold.
+- **Changing faces**: a new face starts from the face shown at that moment, keeps the speed it had and brakes it over
+  50 ms; the way in gets longer by itself when the two faces are far apart. Eyes and mouth change separately.
+- **Settings** (both, or eyes / mouth alone): strength, speed, way in, hold, way out, swap sides; mouth delay, fang length
+  (0 = her own teeth) and Fangs always, where she looks, blinks and glances.
+- **Chain**: faces one after another with the ms between them, on the same timeline. Drag the timeline to see any moment
+  (the take is replayed from its start with one fixed seed, so the same time is always the same frame).
+- **Save** face / chain: `characters/faces3d.json` (`pb_faces3d`). The .glb and .rig.json are never written.
+- Keys: Space play / pause, arrows one frame, 1-7 emotions, B bones.
+
+How a face is made, and how to add a preset or a body: RIG_SPEC section 18.
+
 ## Interaction Studio 3D (Daniel 2026-12-24)
 
 `Interaction Studio 3D.bat` -> `v3/tools/interactionstudio3d.html` (page code `v3/js/interactstudio.js`, physics

@@ -1,0 +1,175 @@
+'use strict';
+/* Face Studio 3D's page (v3/tools/facestudio3d.html): the view, the timeline, the preset cards, settings, chains and
+   characters/faces3d.json. The faces themselves are js/face3d.js. */
+const $ = id => document.getElementById(id);
+const BASE = 'bases/supplied_bases/Lucia_Female.glb', RIG = BASE.replace(/\.glb$/, '.rig.json'), FILE = 'faces3d.json', FORMAT = 'pb_faces3d';
+const STEP = 1000 / 60, SEED = 20261225, LIB = {eyes: F3_EYES, mouth: F3_MOUTHS};
+/* per channel, null = the preset's own value */
+const fresh = () => ({k: 1, on: null, hold: null, off: null, speed: 1, mirror: false});
+const S = {dir: null, ch: null, F: null, P: null, face: {eyes: 'neutral', mouth: 'neutral', emotion: '', delay: 0, set: {eyes: fresh(), mouth: fresh()}, fangs: {len: F3_FANG, always: false}, aim: [0, 0]},
+  chain: [], chainName: '', chainSaved: '[]', faces: [], chains: [], take: null, t: 0, q: 0, acc: 0, playing: false, end: localStorage.getItem('pbFaceEnd') || 'once', rate: 1, blink: true, side: 'both', bones: false, ink: false};
+function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
+const copy = o => JSON.parse(JSON.stringify(o)), num = (v, d) => Number.isFinite(+v) && v !== null && v !== '' ? +v : d;
+
+/* ---------------------------------------------------------------- files (the same characters folder as every V3 studio) */
+async function dirFile(path) { let h = S.dir; const p = path.split('/'); for (let i = 0; i < p.length - 1; i++) h = await h.getDirectoryHandle(p[i]); return (await h.getFileHandle(p[p.length - 1])).getFile(); }
+async function load(path) { if (S.dir) { try { return await (await dirFile(path)).arrayBuffer(); } catch (e) {} }
+  for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path, {cache: 'no-store'}); if (r.ok) return await r.arrayBuffer(); } catch (e) {} } return null; }
+async function writeFile(name, text) { try { await PBSafe.backupFile(S.dir, name); } catch (e) {}
+  const w = await (await S.dir.getFileHandle(name, {create: true})).createWritable(); await w.write(text); await w.close(); }
+function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open('pb_facestudio3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
+
+/* a face as saved -> a whole one (missing or broken values = defaults); null when its presets do not exist */
+function cleanFace(f) { if (!f || !F3_EYES[f.eyes] || !F3_MOUTHS[f.mouth]) return null; const st = f.set || {}, one = s => { s = s || {}; const o = fresh(); for (const k of ['k', 'on', 'hold', 'off', 'speed']) o[k] = num(s[k], o[k]); if (!(o.speed > 0)) o.speed = 1; o.mirror = !!s.mirror; return o; };
+  const fg = f.fangs || {}, a = Array.isArray(f.aim) ? f.aim : [0, 0];
+  return {eyes: f.eyes, mouth: f.mouth, emotion: F3_EMOTIONS[f.emotion] ? f.emotion : '', delay: num(f.delay, 0), set: {eyes: one(st.eyes), mouth: one(st.mouth)}, fangs: {len: num(fg.len, F3_FANG), always: !!fg.always}, aim: [num(a[0], 0), num(a[1], 0)]}; }
+function cleanChain(c) { return (Array.isArray(c) ? c : []).map(s => { const f = cleanFace(s.face); return f ? {name: String(s.name || ''), ms: Math.max(1, num(s.ms, 900)), face: f} : null; }).filter(Boolean); }
+async function readFaces() { S.faces = []; S.chains = []; S.bad = false; S.raw = null; const b = await load(FILE); if (b) { try { const j = JSON.parse(new TextDecoder().decode(b)); S.raw = j;
+      (j.faces || []).forEach(f => { const c = cleanFace(f.face); if (c && f.name) S.faces.push({name: String(f.name), face: c}); }); (j.chains || []).forEach(c => { if (c.name) S.chains.push({name: String(c.name), steps: cleanChain(c.steps)}); }); }
+    catch (e) { S.bad = true; status('characters/' + FILE + ' cannot be read, so nothing will be saved over it: ' + e.message, true); } } drawMine(); }
+async function writeFaces(said) { if (!S.dir) { status('Pick the characters folder first: your faces are saved there.', true); return false; }
+  if (S.bad) { status('characters/' + FILE + ' is damaged. Repair or remove it, then save again.', true); return false; }
+  const j = Object.assign({}, S.raw || {}, {format: FORMAT, version: 1, base: BASE, faces: S.faces, chains: S.chains});
+  PBSync.hold(); try { await writeFile(FILE, JSON.stringify(j, null, 1)); S.raw = j; status(said); return true; } catch (e) { status('Could not save: ' + e.message, true); return false; } finally { PBSync.release(); } }
+
+/* ---------------------------------------------------------------- view */
+const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true}); renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b2238); const cam = new THREE.PerspectiveCamera(24, 1, .01, 50), ctl = new THREE.OrbitControls(cam, cvs); ctl.enableDamping = true;
+scene.add(cam, new THREE.HemisphereLight(0xffffff, 0x666677, .75)); const key = new THREE.DirectionalLight(0xffffff, .7); key.position.set(-.5, .6, 1); cam.add(key, key.target); key.target.position.set(0, 0, -1);
+const grad = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.LuminanceFormat); grad.needsUpdate = true;
+let face = new THREE.Vector3(0, 1.6, 0), dots = null;
+function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); drawLanes(); }
+function look(yaw, d) { const a = yaw * Math.PI / 180, r = d || .78; ctl.target.copy(face); cam.position.set(face.x + Math.sin(a) * r, face.y, face.z + Math.cos(a) * r); ctl.update(); }
+async function openBody(keep) { $('loading').hidden = false; $('loading').textContent = 'Loading Lucia\u2026'; status('Loading Lucia\u2026'); await new Promise(r => setTimeout(r, 30));
+  let ch = null, F = null; try { ch = await c3dBuild({name: 'face', base: 'lucia_female', parts: {}}, load, grad); await c3dApply(ch); ch.root.updateMatrixWorld(true); F = f3Setup(ch.model); }
+  catch (e) { $('loading').textContent = 'Lucia could not be loaded. Pick the game\u2019s characters folder (the one with bases inside).'; status('Could not load characters/' + BASE + ' (' + e.message + ').', true); return false; }
+  if (!F) { $('loading').textContent = 'This body has no face bones.'; status('No face bones found in ' + BASE + '.', true); return false; }
+  if (S.ch) scene.remove(S.ch.root); S.ch = ch; S.F = F; scene.add(ch.root); applyInk();
+  face = F.eye[0].clone().add(F.eye[1]).multiplyScalar(.5).applyMatrix4(ch.model.matrixWorld); face.y -= .034; if (!keep) look(0);
+  makeDots(); thumbs(); $('loading').hidden = true; restart(false); S.t = S.take.len; S.q = S.take.ev.length; S.idle = true; drawLanes(); status('Lucia is ready: ' + F.spots.length + ' face bones.'); return true; }
+function applyInk() { if (S.ch) S.ch.model.traverse(o => { if (/_ink$/.test(o.name)) o.visible = S.ink; }); $('inkBtn').setAttribute('aria-pressed', S.ink); }
+/* the bones the presets move, drawn over the skin */
+function areaOf(s) { const c = s.spec; if (c.lid || c.eye) return 0; const w = Object.assign({}, c.c, c.mean); for (const k in w) if (F3_EYEAREA.has(k)) return 0; return 1; }
+const F3_EYEAREA = new Set(['browI', 'browM', 'browO', 'browC', 'bridge', 'cheek']);
+function makeDots() { if (dots) scene.remove(dots); const n = S.F.spots.length, g = new THREE.BufferGeometry(), col = new Float32Array(n * 3); S.F.spots.forEach((s, i) => col.set(areaOf(s) ? [1, .62, .3] : [.45, .72, 1], i * 3));
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  dots = new THREE.Points(g, new THREE.PointsMaterial({size: 6, sizeAttenuation: false, vertexColors: true, depthTest: false, transparent: true})); dots.renderOrder = 99; dots.frustumCulled = false; dots.visible = S.bones; scene.add(dots); }
+const _v = new THREE.Vector3();
+function dotTick() { if (!dots || !S.bones) return; const a = dots.geometry.attributes.position, mw = S.ch.model.matrixWorld; S.F.spots.forEach((s, i) => { _v.setFromMatrixPosition(s.D).applyMatrix4(mw); a.setXYZ(i, _v.x, _v.y, _v.z); }); a.needsUpdate = true; }
+
+/* ---------------------------------------------------------------- the cards: each shows its own face, drawn once from the model */
+function poseOf(eyes, mouth) { const x = new Float32Array(F3_N), o = new Float32Array(F3_N); [[F3_EYES, eyes], [F3_MOUTHS, mouth]].forEach(([L, id]) => { const C = f3Compile(L[id]); f3Eval(C, id === 'winded' || id === 'winded_gasp' ? 640 : C.in + 120, o); for (let i = 0; i < F3_N; i++) x[i] += o[i]; }); return x; }
+function card(host, id, label, title, tall, go) { const b = document.createElement('button'); b.type = 'button'; b.className = 'card' + (tall ? ' tall' : ''); b.dataset.id = id; b.title = title; const c = document.createElement('canvas'); c.width = 180; c.height = tall ? 180 : 108; const s = document.createElement('span'); s.textContent = label; b.append(c, s); b.onclick = go; host.appendChild(b); }
+function cards() { Object.keys(F3_EMOTIONS).forEach((e, i) => { const m = F3_EMOTIONS[e]; card($('gEmo'), e, m.label, 'Like ' + m.note + ' (' + (i + 1) + ')', true, () => pickEmotion(e)); });
+  Object.keys(F3_EYES).forEach(e => card($('gEyes'), e, F3_EYES[e].label, 'Brows, forehead, lids, eyes, under-eyes', false, () => pick('eyes', e)));
+  Object.keys(F3_MOUTHS).forEach(e => card($('gMouth'), e, F3_MOUTHS[e].label, 'Lips, jaw, cheeks, nostrils, chin', false, () => pick('mouth', e))); }
+function thumbs() { const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), tc = new THREE.PerspectiveCamera(20, 1, .01, 20), dv = dots.visible; dots.visible = false; renderer.setPixelRatio(1); renderer.setSize(180, 180, false);
+  tc.add(key, key.target); scene.add(tc);
+  const shoot = (host, yaw, dy, d, h, pose) => host.querySelectorAll('.card').forEach(b => { f3Apply(S.F, pose(b.dataset.id)); S.ch.root.updateMatrixWorld(true); tc.aspect = 180 / h; tc.updateProjectionMatrix(); renderer.setSize(180, h, false); const a = yaw * Math.PI / 180; tc.position.set(face.x + Math.sin(a) * d, face.y + dy, face.z + Math.cos(a) * d); tc.lookAt(face.x, face.y + dy, face.z); renderer.render(scene, tc); b.firstChild.getContext('2d').drawImage(renderer.domElement, 0, 0); });
+  shoot($('gEmo'), 22, 0, .72, 180, id => poseOf(F3_EMOTIONS[id].eyes, F3_EMOTIONS[id].mouth)); shoot($('gEyes'), 0, .034, .36, 108, id => poseOf(id, 'neutral')); shoot($('gMouth'), 0, -.04, .36, 108, id => poseOf('neutral', id));
+  cam.add(key, key.target); scene.remove(tc); renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); dots.visible = dv; f3Rest(S.F); }
+
+/* ---------------------------------------------------------------- takes: what plays, when */
+/* one channel of a face -> what the player takes */
+function optsOf(f, ch, loop) { const s = f.set[ch], o = {k: s.k, speed: s.speed, mirror: s.mirror, loop}; if (s.on != null) o.blend = Math.max(1, s.on); if (s.hold != null) o.hold = Math.max(0, s.hold); if (s.off != null) o.off = Math.max(1, s.off); return o; }
+function lenOf(f, ch) { const C = f3Compile(LIB[ch][f[ch]], optsOf(f, ch, false)); return {in: C.in / C.speed, hold: (C.hold + 80) / C.speed, off: (C.off + 80) / C.speed, len: C.len / C.speed}; }
+/* {ev: [{t, ch, id, o, f, z: {in, hold, off}}], len, steps} from a list of [face, ms]; the last one runs its own time */
+function makeTake(steps) { const ev = []; let t = 0, len = 0; steps.forEach((s, i) => { const f = s.face, last = i === steps.length - 1; for (const ch of ['eyes', 'mouth']) { const at = t + (ch === 'mouth' ? Math.max(0, f.delay) : Math.max(0, -f.delay)), z = lenOf(f, ch); ev.push({t: at, ch, id: f[ch], o: optsOf(f, ch, !last || S.end === 'hold'), f, z, step: i}); if (last) len = Math.max(len, at + z.len); } t += s.ms; });
+  ev.sort((a, b) => a.t - b.t); return {ev, len, steps}; }
+function fire(e) { f3Play(S.P, e.ch, e.id, e.o); S.P.fangs = e.f.fangs; S.aimTo = e.f.aim; }
+/* one 60th of a second of the take, without drawing it */
+function step1() { while (S.q < S.take.ev.length && S.take.ev[S.q].t <= S.t) fire(S.take.ev[S.q++]); const a = S.aimTo || [0, 0], q = 1 - Math.exp(-STEP / 45); S.P.aim[0] += (a[0] - S.P.aim[0]) * q; S.P.aim[1] += (a[1] - S.P.aim[1]) * q; S.x = f3Step(S.P, STEP, {blink: S.blink}); S.t += STEP; }
+function restart(play) { if (!S.F) return; if (!S.take) S.take = makeTake([{face: S.face, ms: 0}]); S.P = f3Player(S.F, SEED); S.aimTo = null; S.t = 0; S.q = 0; S.acc = 0; step1(); f3Apply(S.F, S.x); setPlaying(play); drawLanes(); }
+/* the exact face at a moment: played again from the start (a few ms even for a long chain) */
+function seek(t) { if (!S.F) return; t = Math.max(0, Math.min(S.take.len, t)); S.P = f3Player(S.F, SEED); S.aimTo = null; S.t = 0; S.q = 0; S.acc = 0; do step1(); while (S.t <= t); f3Apply(S.F, S.x); drawLanes(); }
+/* new events on the face as it is right now: nothing jumps */
+function run(take) { S.take = take; if (!S.F) return; if (!S.P) S.P = f3Player(S.F, SEED); S.t = 0; S.q = 0; S.acc = 0; setPlaying(true); }
+function setPlaying(on) { S.playing = on; S.idle = false; $('playBtn').textContent = on ? 'Pause' : 'Play'; }
+function atEnd() { return S.t >= S.take.len; }
+function playPause() { if (!S.F) return; if (S.playing) setPlaying(false); else if (atEnd() || S.idle) run(S.take); else setPlaying(true); }
+/* the picked face from now on. only = the one area that changed: the other keeps running where it is while it still shows */
+function playFace(only) { S.onChain = false; const t = makeTake([{face: S.face, ms: 0}]); if (only && S.P && S.playing) { const o = only === 'eyes' ? 'mouth' : 'eyes', c = S.P[o]; if (c.C && c.id === S.face[o] && (c.C.loop || c.t < c.C.in + 80 + c.C.hold)) { S.take = t; S.t = 0; S.q = 0; S.acc = 0; t.ev.forEach(e => { if (e.ch === only) fire(e); }); S.P.fangs = S.face.fangs; S.q = t.ev.length; ui(); return; } } run(t); ui(); }
+function pick(ch, id) { S.face[ch] = id; const s = S.face.set[ch]; s.on = s.hold = s.off = null; const m = F3_EMOTIONS[S.face.emotion]; if (m && m[ch] !== id) { S.face.emotion = ''; S.face.delay = 0; } playFace(ch); }
+function pickEmotion(e) { const m = F3_EMOTIONS[e], f = S.face; f.emotion = e; f.eyes = m.eyes; f.mouth = m.mouth; f.delay = m.delay || 0; ['eyes', 'mouth'].forEach(c => { f.set[c].on = f.set[c].hold = f.set[c].off = null; }); playFace(); }
+function playChain() { if (!S.chain.length) return; S.onChain = true; run(makeTake(S.chain)); ui(); }
+
+/* ---------------------------------------------------------------- timeline */
+const lc = $('lanes'), LX = 58;
+function drawLanes() { const r = lc.getBoundingClientRect(); if (!r.width) return; const d = Math.min(2, window.devicePixelRatio || 1); if (lc.width !== Math.round(r.width * d)) lc.width = Math.round(r.width * d); if (lc.height !== Math.round(r.height * d)) lc.height = Math.round(r.height * d);
+  const g = lc.getContext('2d'), W = r.width, w = W - LX - 10; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, r.height); if (!S.take) return; const L = S.take.len, X = t => LX + t / L * w; g.font = '11px "IBM Plex Mono", Consolas, monospace'; g.textBaseline = 'middle';
+  const gap = [100, 250, 500, 1000, 2000, 5000, 10000, 30000].find(q => q / L * w > 58) || 60000; g.fillStyle = '#98a1b8'; for (let t = 0; t <= L; t += gap) { g.globalAlpha = .25; g.fillRect(X(t), 14, 1, 60); g.globalAlpha = 1; g.fillText((t / 1000).toFixed(gap < 1000 ? 2 : 0) + 's', X(t) + 3, 8); }
+  [['eyes', 'Eyes', '#74b7ff', 17], ['mouth', 'Mouth', '#ffa057', 45]].forEach(([ch, lab, col, y]) => { g.fillStyle = '#98a1b8'; g.fillText(lab, 8, y + 12); const E = S.take.ev.filter(e => e.ch === ch);
+    E.forEach((e, i) => { const n = E[i + 1], end = n ? n.t : S.end === 'hold' ? L : e.t + e.z.len, a = X(e.t), b = X(Math.min(L, end)), i1 = Math.min(b, X(e.t + e.z.in)), o1 = n || S.end === 'hold' ? b : X(e.t + e.z.in + e.z.hold); if (b <= a) return;
+      g.fillStyle = col; g.globalAlpha = .3; g.beginPath(); g.moveTo(a, y + 24); g.lineTo(i1, y); g.lineTo(o1, y); g.lineTo(b, n || S.end === 'hold' ? y : y + 24); g.lineTo(b, y + 24); g.fill(); g.globalAlpha = 1; g.fillRect(a, y, 2, 24);
+      g.save(); g.beginPath(); g.rect(a, y, b - a - 3, 24); g.clip(); g.fillStyle = '#e6e9f2'; g.fillText(LIB[ch][e.id].label, a + 7, y + 13); g.restore(); }); });
+  const t = Math.min(S.t, L); g.fillStyle = '#fff'; g.fillRect(X(t) - 1, 12, 2, 62); $('time').textContent = (t / 1000).toFixed(2) + ' / ' + (L / 1000).toFixed(2) + ' s'; }
+{ let drag = false; const at = e => { const r = lc.getBoundingClientRect(); seek((e.clientX - r.left - LX) / (r.width - LX - 10) * S.take.len); };
+  lc.onpointerdown = e => { if (!S.F) return; drag = true; lc.setPointerCapture(e.pointerId); setPlaying(false); at(e); }; lc.onpointermove = e => { if (drag) at(e); }; lc.onpointerup = lc.onpointercancel = () => { drag = false; }; }
+
+/* ---------------------------------------------------------------- settings */
+/* [key, label, min, max, step, help, unit]; the times are typed freely, the slider is only the usual range */
+const SL = [['k', 'Strength', 0, 1.8, .05, 'Subtle to extreme. 1 = as designed', '\u00d7'], ['speed', 'Speed', .25, 3, .05, 'Of the whole preset: way in, hold, way out', '\u00d7'], ['on', 'Way in', 30, 1500, 10, 'How long it takes to change into this face from the one before', 'ms'], ['hold', 'Hold', 0, 6000, 50, 'How long the face stays', 'ms'], ['off', 'Way out', 40, 2000, 10, 'How long it takes back to rest', 'ms'],
+  ['delay', 'Mouth after', -300, 600, 10, 'The mouth starts this much after the eyes (minus = before)', 'ms'], ['fang', 'Fang length', 0, 1.5, .05, '0 = her own teeth', '\u00d7'], ['aimX', 'Look side', -30, 30, 1, 'Where the eyes point', '\u00b0'], ['aimY', 'Look up', -25, 25, 1, 'Where the eyes point', '\u00b0']];
+const chs = () => S.side === 'both' ? ['eyes', 'mouth'] : [S.side];
+function own(ch, k) { const p = LIB[ch][S.face[ch]]; return k === 'on' ? (p.keys ? p.keys[0].d : p.on) : p[k]; }
+function getV(k) { const f = S.face; if (k === 'delay') return f.delay; if (k === 'fang') return f.fangs.len; if (k === 'aimX') return f.aim[0]; if (k === 'aimY') return f.aim[1]; const c = chs()[0], v = f.set[c][k]; return v == null ? own(c, k) : v; }
+function setV(k, v) { const f = S.face; if (k === 'delay') f.delay = v; else if (k === 'fang') f.fangs.len = Math.max(0, v); else if (k === 'aimX') f.aim[0] = v; else if (k === 'aimY') f.aim[1] = v; else chs().forEach(c => { f.set[c][k] = k === 'speed' ? Math.max(.05, v) : k === 'k' ? v : Math.max(0, v); }); }
+function sliders() { const h = $('sliders'); SL.forEach(([k, lab, a, b, st, tip, unit]) => { const r = document.createElement('div'); r.className = 'row'; r.title = tip; r.innerHTML = '<span class="lab"></span><input type="range" id="s_' + k + '" min="' + a + '" max="' + b + '" step="' + st + '"><input class="num" type="number" id="n_' + k + '" step="' + st + '"><span class="val" style="min-width:20px;text-align:left">' + unit + '</span>'; r.firstChild.textContent = lab; h.appendChild(r);
+    const sl = r.children[1], nu = r.children[2]; sl.setAttribute('aria-label', lab); nu.setAttribute('aria-label', lab); sl.oninput = () => { setV(k, +sl.value); nu.value = +(+sl.value).toFixed(2); changed(); }; nu.onchange = () => { if (Number.isFinite(parseFloat(nu.value))) { setV(k, parseFloat(nu.value)); changed(); } showSet(); }; }); }
+function showSet() { SL.forEach(([k]) => { const v = getV(k); $('s_' + k).value = v; if (document.activeElement !== $('n_' + k)) $('n_' + k).value = +(+v).toFixed(2); }); $('mirror').checked = S.face.set[chs()[0]].mirror; $('fangAll').checked = S.face.fangs.always; }
+/* a setting moved: shown at once on the face as it stands (same moment of the take), or on the running take */
+let chT = 0; function changed() { if (S.onChain) S.onChain = false; const was = S.t, play = S.playing; S.take = makeTake([{face: S.face, ms: 0}]); if (!play) { const L = lenOf(S.face, 'eyes'); seek(was > S.take.len || was < 60 ? L.in + 150 : was); drawLanes(); } else { clearTimeout(chT); chT = setTimeout(() => run(makeTake([{face: S.face, ms: 0}])), 120); } }
+
+function faceName(f) { return f.emotion ? F3_EMOTIONS[f.emotion].label : F3_EYES[f.eyes].label + ' + ' + F3_MOUTHS[f.mouth].label; }
+function drawSteps() { const h = $('steps'); h.textContent = ''; S.chain.forEach((s, i) => { const r = document.createElement('div'); r.className = 'step'; const n = document.createElement('span'); n.textContent = (i + 1) + '. ' + (s.name || faceName(s.face)); n.title = n.textContent; const ms = document.createElement('input'); ms.type = 'number'; ms.step = 50; ms.value = s.ms; ms.title = 'ms until the next face takes over'; ms.setAttribute('aria-label', 'Milliseconds until the next face'); ms.disabled = i === S.chain.length - 1; if (ms.disabled) ms.title = 'The last face runs its own time'; ms.onchange = () => { s.ms = Math.max(1, num(ms.value, s.ms)); ms.value = s.ms; if (S.onChain) playChain(); };
+    const bt = (t, lab, f, off) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = lab; b.setAttribute('aria-label', lab); b.disabled = !!off; b.onclick = f; return b; };
+    r.append(n, ms, bt('\u2191', 'Earlier', () => { S.chain.splice(i - 1, 0, S.chain.splice(i, 1)[0]); drawSteps(); }, !i), bt('Edit', 'Put this face on the controls', () => { S.face = copy(s.face); playFace(); }), bt('\u00d7', 'Remove', () => { S.chain.splice(i, 1); if (S.onChain && !S.chain.length) playFace(); drawSteps(); })); h.appendChild(r); });
+  $('playChain').disabled = $('clearChain').disabled = $('saveChain').disabled = !S.chain.length; }
+function drawMine() { const h = $('mine'); h.textContent = ''; const put = (list, kind, open) => list.forEach((m, i) => { const r = document.createElement('div'); r.className = 'mine'; const n = document.createElement('span'); n.textContent = m.name + (kind === 'chain' ? ' (chain of ' + m.steps.length + ')' : ''); const a = document.createElement('button'), x = document.createElement('button'); a.type = x.type = 'button'; a.textContent = 'Play'; x.textContent = '\u00d7'; x.title = 'Delete'; x.setAttribute('aria-label', 'Delete ' + m.name); a.onclick = () => { $('name').value = m.name; open(m); };
+    x.onclick = async () => { if (await PBSync.ask('Delete \u201c' + m.name + '\u201d?', ['Delete', 'Cancel']) !== 0) return; const k = list.indexOf(m); if (k < 0) return; list.splice(k, 1); if (!await writeFaces('Deleted ' + m.name + '.')) list.splice(k, 0, m); drawMine(); }; r.append(n, a, x); h.appendChild(r); });
+  put(S.faces, 'face', m => { S.face = copy(m.face); playFace(); }); put(S.chains, 'chain', m => { S.chain = copy(m.steps); S.chainSaved = JSON.stringify(S.chain); drawSteps(); playChain(); });
+  if (!h.children.length) { const e = document.createElement('div'); e.className = 'note'; e.textContent = 'Faces and chains you save show up here.'; h.appendChild(e); } }
+async function save(list, kind, body) { const name = $('name').value.trim(); if (!name) { status('Give it a name first.', true); $('name').focus(); return false; } const i = list.findIndex(m => m.name.toLowerCase() === name.toLowerCase());
+  if (i >= 0 && await PBSync.ask('\u201c' + list[i].name + '\u201d exists. Replace it?', ['Replace', 'Cancel']) !== 0) return false; const old = list.slice(); if (i >= 0) list[i] = body(name); else list.push(body(name)); const ok = await writeFaces('Saved ' + kind + ' \u201c' + name + '\u201d in characters/' + FILE + '.'); if (!ok) { list.length = 0; list.push(...old); } drawMine(); return ok; }
+$('saveFace').onclick = () => save(S.faces, 'face', name => ({name, face: copy(S.face)}));
+$('saveChain').onclick = async () => { if (await save(S.chains, 'chain', name => ({name, steps: copy(S.chain)}))) S.chainSaved = JSON.stringify(S.chain); };
+$('addStep').onclick = () => { S.chain.push({name: '', ms: 900, face: copy(S.face)}); drawSteps(); };
+$('playChain').onclick = playChain; $('clearChain').onclick = () => { S.chain = []; S.chainSaved = '[]'; if (S.onChain) playFace(); drawSteps(); };
+
+function ui() { const f = S.face, on = (h, id) => h.querySelectorAll('.card').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id)); on($('gEmo'), f.emotion); on($('gEyes'), f.eyes); on($('gMouth'), f.mouth); $('pEyes').textContent = F3_EYES[f.eyes].label; $('pMouth').textContent = F3_MOUTHS[f.mouth].label;
+  $('emoNote').textContent = f.emotion ? F3_EMOTIONS[f.emotion].label + ': like ' + F3_EMOTIONS[f.emotion].note + '.' : 'Pick an emotion, then change its eyes or its mouth below.';
+  document.querySelectorAll('#endSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.end === S.end)); document.querySelectorAll('#forSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.for === S.side)); showSet(); drawLanes(); }
+$('mirror').onchange = () => { chs().forEach(c => { S.face.set[c].mirror = $('mirror').checked; }); changed(); }; $('fangAll').onchange = () => { S.face.fangs.always = $('fangAll').checked; changed(); }; $('blink').onchange = () => { S.blink = $('blink').checked; };
+$('resetBtn').onclick = () => { chs().forEach(c => { S.face.set[c] = fresh(); }); if (S.side === 'both') { const m = F3_EMOTIONS[S.face.emotion]; S.face.delay = m ? m.delay || 0 : 0; S.face.fangs = {len: F3_FANG, always: false}; S.face.aim = [0, 0]; } showSet(); changed(); };
+document.querySelectorAll('#forSeg button').forEach(b => { b.onclick = () => { S.side = b.dataset.for; ui(); }; });
+document.querySelectorAll('#endSeg button').forEach(b => { b.onclick = () => { S.end = b.dataset.end; localStorage.setItem('pbFaceEnd', S.end); if (S.onChain) playChain(); else playFace(); }; });
+document.querySelectorAll('.vbar [data-v]').forEach(b => { b.onclick = () => look(+b.dataset.v); });
+$('bonesBtn').onclick = () => { S.bones = !S.bones; if (dots) dots.visible = S.bones; $('bonesBtn').setAttribute('aria-pressed', S.bones); }; $('inkBtn').onclick = () => { S.ink = !S.ink; applyInk(); };
+$('playBtn').onclick = playPause; const nudge = d => { setPlaying(false); seek(S.t - STEP + d * STEP); }; $('backBtn').onclick = () => nudge(-1); $('fwdBtn').onclick = () => nudge(1); $('rate').onchange = () => { S.rate = +$('rate').value; };
+addEventListener('keydown', e => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'range' || e.ctrlKey || e.metaKey || e.altKey) return; const E = Object.keys(F3_EMOTIONS);
+  if (e.code === 'Space') { if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SUMMARY') e.target.blur(); playPause(); } else if (e.key === 'ArrowLeft' && e.target.type !== 'range') nudge(-1); else if (e.key === 'ArrowRight' && e.target.type !== 'range') nudge(1); else if (e.key === 'b' || e.key === 'B') $('bonesBtn').click(); else if (E[+e.key - 1]) pickEmotion(E[+e.key - 1]); else return; e.preventDefault(); });
+addEventListener('keyup', e => { if (e.code === 'Space' && e.target.tagName === 'BUTTON') e.preventDefault(); });
+
+/* ---------------------------------------------------------------- frame */
+let was = performance.now();
+/* idle = the take is over, but she keeps breathing and blinking */
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(100, Math.max(0, now - was)); was = now; if (S.F && (S.playing || S.idle)) { S.acc += dt * S.rate; let n = 0; while (S.acc >= STEP) { S.acc -= STEP; step1(); n++; }
+    if (n) { f3Apply(S.F, S.x); if (S.playing && atEnd()) { if (S.end === 'repeat') { S.t = 0; S.q = 0; } else if (S.end === 'once') { if (!S.P.eyes.C && !S.P.mouth.C && S.P.blinkT < 0) { setPlaying(false); S.idle = true; } } } drawLanes(); } }
+  ctl.update(); if (S.ch) { S.ch.root.updateMatrixWorld(); dotTick(); } renderer.render(scene, cam); }
+
+/* ---------------------------------------------------------------- start */
+const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+async function useDir(h) { S.dir = h; $('reconnect').hidden = true; if (await openBody()) await readFaces(); }
+$('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); return useDir(h); }).catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
+  else status('This browser cannot open a folder: use Edge or Chrome.', true); };
+const chainDirty = () => S.chain.length > 0 && JSON.stringify(S.chain) !== S.chainSaved;
+PBEditIn.mount({self: 'facestudio', at: document.querySelector('.bar h1'), status, context: () => ({char: '', base: BASE, file: '', action: ''}), dirty: chainDirty, save: async () => { $('saveChain').click(); return new Promise(r => setTimeout(() => r(!chainDirty()), 400)); }});
+addEventListener('beforeunload', e => { if (chainDirty()) { e.preventDefault(); e.returnValue = ''; } });
+PBSync.watch({dir: () => S.dir, files: () => S.F ? [BASE, RIG, FILE] : [], onChange: async ch => { if (ch.includes(BASE) || ch.includes(RIG)) { await openBody(true); status('Reloaded Lucia: saved in another studio.'); } if (ch.includes(FILE)) await readFaces(); }});
+new ResizeObserver(resize).observe(cvs); cards(); sliders(); drawSteps(); drawMine(); S.take = makeTake([{face: S.face, ms: 0}]); ui(); resize(); look(0); requestAnimationFrame(frame);
+(async function start() { const want = PBEditIn.take('base') || PBEditIn.take('file'); let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
+  if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') await useDir(h);
+  else { if (h) { const b = $('reconnect'); b.textContent = 'Reconnect \u201c' + h.name + '\u201d'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h); }); }
+    if (location.protocol !== 'file:' && await openBody()) await readFaces(); }
+  if (want && want !== BASE) status('Face Studio works on Lucia for now, so this is Lucia.', true); })();

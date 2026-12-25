@@ -269,7 +269,7 @@ function rfApply(scene, rig) {
     L.decompose(o.position, o.quaternion, o.scale); });
   scene.updateMatrixWorld(true);
   const fix = {}; want.forEach((W, o) => { const O = old.get(o); if (!O) return; const F = W.clone().invert().multiply(O);
-    if (!F.equals(new THREE.Matrix4())) { fix[rtCanon(o.name)] = F; info.moved++; } });
+    if (!F.equals(new THREE.Matrix4())) { fix[rtCanon(o.name)] = F; info.moved++; o.userData.rfBind = F.toArray(); } });   // rfBind: where the skin really sits under a moved bone (face3d.js turns the face about it)
   scene.userData.rfFix = fix; scene.userData.rfRig = rig;   // the whole rig (char3d.js reads its face section)
   // 3. every mesh: keep weights (inverse binds corrected) or take the stored auto / painted weights (new skeleton).
   //    A stored bone name is the bone's canonical name, else (two bones share one: Weight Studio 3D saves the bone's
