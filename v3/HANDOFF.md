@@ -2111,6 +2111,8 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   section 18). His picks: own studio, "heightened anime-game" strength with a slider, Lucia only first, studio first and the
   game after he approves the faces. Bones only, never shape keys.
 - Lucia's saved face weights were repaired (`v3/tools/face_weights_restore.py`); her face in the game looks the same.
+- Mouth and emotion faces approved ("looks good", 2026-12-25). Eyes-only presets reworked, 20 in all, with iris / pupil size and
+  creases round the eyes; waiting for his look.
 - Checked headless on rendered frames, not on Windows.
-- Next, once he likes the faces: the game (faces on actions, hits, KO) in place of the shape-key moods for bodies with face
+- Next, once he likes the eyes: the game (faces on actions, hits, KO) in place of the shape-key moods for bodies with face
   bones; then Freya (table ready, needs its own look at every preset).
