@@ -2414,10 +2414,12 @@ World Studio 3D sections **Structures: destruction** and **Cave collapse**.
 - **What counts as a structure:** every item of the group `buildings` (houses, city blocks, rooms, pads, barns, silos,
   farmhouses, the plaza statue, grand trees, rock faces, and every new asset). The rock boulders of deserts and cave mouths
   are breakable scenery now too.
-- **Placeholders.** The old houses and buildings (village houses, city blocks, sci-fi rooms / pads, town buildings, barns,
-  silos, farmhouses, the plaza statue) are left out of generated worlds until destructible replacements arrive. Tick
-  **Placeholder buildings (drafting only)** to bring them back; they break like everything else. A new asset is kept by
-  passing `placeholder: false` in its item options (grand trees and rock faces are kept already).
+- **Placeholders.** A building that is one solid block (not built from modules, not plant or stone) is a drafting
+  placeholder: the town / metro solid blocks (used only when the city kit is missing), solid imported parts. They are
+  left out of generated worlds. Tick **Placeholder buildings (drafting only)** to bring them back; they break like
+  everything else. Kit builds made of modules (village houses and towers, city blocks and towers, sci-fi rooms / pads,
+  ruins, colonnades) and natural pieces (grand trees, rock faces) are kept and break module by module. An item can force
+  it with `placeholder: true / false` in its options.
 - **How a structure breaks** (lazily set up on its first hit, so worlds build as fast as before):
   - its box is split into cells (`cell_m` wide; cells no piece reaches, like the air under a roof, are empty and don't count; one row per ~3 m floor, at most 8 x 10 x 8), each with HP from its material
     class (`it.mat`: wood 45, brick 70, stone 85, concrete 100, metal 130, glass 12, plant 40) x `strength_pct`;
