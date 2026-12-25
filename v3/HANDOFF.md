@@ -320,7 +320,7 @@ v3-animation skill ("Review questions").
   environment such as destructibles, environment additions, planet size, gravity".
 - His picks: a **real globe you can walk all the way round**; destructibles = pillars / boulders, ground damage,
   breakable scenery, **each individually togglable**, each with its **own regrow time** (0 = stays broken); additions =
-  sky (moons, ring, stars), ground cover, atmosphere, landmarks; gravity = jump & fall strength + launches that fly round
+  sky (moons, ring, stars), ground cover, atmosphere (landmarks were here too, removed 2026-12-25); gravity = jump & fall strength + launches that fly round
   the globe; look = **randomised from all toggled assets**; settings in a **separate World Studio 3D** tool; the planet
   replaces the arena with a toggle back to the flat one.
 - Done: `js/world3d.js` (shared runtime + schema), `js/planet.js` (game glue), `tools/worldstudio3d.html` +

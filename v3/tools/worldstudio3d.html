@@ -206,7 +206,7 @@ function drawHud() { if (!world) return; const J = jumpInfo(), C = S.cfg, P = C.
   const n = k => live.filter(i => i.group === k).length;
   $('hud').innerHTML = '<b>' + esc(world.lookName) + '</b> · ' + kitNote() + ' · seed ' + (P.seed || S.seed) + (P.seed ? ' (fixed)' : ' (random each fight)') + '<br>' +
     'radius ' + world.R.toFixed(0) + ' m · once round ' + circ.toFixed(0) + ' m (' + (circ / 1.8).toFixed(0) + ' bodies)' + (P.enabled ? '' : ' · <b>planet OFF: the game uses the flat arena</b>') + '<br>' +
-    'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · landmarks ' + n('landmarks') + ' · marks ' + world.marks.length + '<br>' +
+    'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · buildings ' + n('buildings') + ' · marks ' + world.marks.length + '<br>' +
     waterHud() +
     'jump ' + (J.h1 / 88).toFixed(1) + ' bodies · air time ' + J.t1.toFixed(2) + ' s · ' + J.G.maxJumps + ' jumps reach ' + (J.top / 88).toFixed(1) + ' bodies';
 }
@@ -310,7 +310,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
 const DEF = World3D.defaults();
 const LABEL = {meadow: 'Meadow', dusk: 'Dusk (V3 night)', moon: 'Rocky moon', crystal: 'Crystal', lava: 'Lava', ice: 'Ice', desert: 'Desert',
   ...Object.fromEntries(Impact3D.KINDS.map(k => [k.id, k.title.replace(/^Explosion: /, '')])),
-  arch: 'Arch', ruin_wall: 'Ruined wall', giant_crystal: 'Giant crystal', monolith: 'Monolith', rock_spire: 'Rock spire', pine: 'Pine', round: 'Round', dead: 'Dead',
+  pine: 'Pine', round: 'Round', dead: 'Dead',
   ...(window.Landscape ? Object.fromEntries([...Landscape.MOUNTAIN, ...Landscape.VALLEY, ...Landscape.HILL].map(x => [x[0], x[1]])) : {})};
 const TIP = window.Landscape ? Object.fromEntries([...Landscape.MOUNTAIN, ...Landscape.VALLEY, ...Landscape.HILL].map(x => [x[0], x[2]])) : {};   // chip tooltips
 function buildPanel() {

@@ -10,7 +10,7 @@
    2. STYLES - ready-made sets of links (Alpine, Canyonlands, Volcanic ...), or Custom = the ticked lists.
    3. ZONES - the land is read back (peak / high / slope foot / plain / valley floor / shore) and the other parts follow it:
       trees grow in the feet and valleys, not on the peaks; rocks gather at cliff feet; crystals on peaks and in gorges;
-      buildings on the plains; landmarks on the heights (want() weights, used by world3d.js freeU / cover).
+      buildings on the plains (want() weights, used by world3d.js freeU / cover).
    Nothing here runs unless terrain.compose is on, so older worlds come out exactly as before. */
 const Landscape = (function () {
   // [id, label, what it does]
@@ -167,7 +167,6 @@ const Landscape = (function () {
     stones:   {plain: .3, foot: 1, floor: .9, shore: .6, high: .7, peak: .9},
     crystal:  {plain: .15, foot: .4, floor: 1, shore: .3, high: .6, peak: 1},
     building: {plain: 1, foot: .6, floor: .25, shore: .6, high: .35, peak: .05},
-    landmark: {plain: .45, foot: .6, floor: .5, shore: .4, high: 1, peak: 1},
     pillar:   {plain: .55, foot: 1, floor: .6, shore: .5, high: .8, peak: .5},
     prop:     {plain: 1, foot: .8, floor: .5, shore: .8, high: .5, peak: .1},
     column:   {plain: .8, foot: .8, floor: .6, shore: .5, high: .8, peak: .6}};

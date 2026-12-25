@@ -5,7 +5,7 @@
      bends onto the globe in the vertex shader; world3d.js rolls the planet under the fight (anchor = fight centre).
    - planetReset() builds a new world each fight (seed 0 = new look each time), planetFrame() turns the globe and
      runs its animations, planetTick() is the sim side: fighters bump / splat / smash through pillars, scenery and
-     landmarks, shots are blocked, knockback slides carve trenches. planetHit / planetBlast / planetCrater are called
+     buildings, shots are blocked, knockback slides carve trenches. planetHit / planetBlast / planetCrater are called
      from combat.js, fx.js, fighter.js and gravity.js.
    - GRAV: the gravity numbers (100 % = the old constants), used on the flat arena too. */
 World3D.installBend();
@@ -93,7 +93,7 @@ function nearSolids(){if(planetSolids&&planetSolids.t===tick)return planetSolids
   for(const c of world.solids){const it=c.item;if(it.dead)continue;const p=world.flatOf(c.u);if(p.th*world.R>140)continue;
     l.push({c,it,x:p.x/K+W/2,y:p.z/K+H/2,r:c.r/K,h:c.h/K});}
   planetSolids={t:tick,l};return l;}
-function cfgOf(it){return it.group==='pillars'?WORLD_CFG.pillars:it.group==='scenery'?WORLD_CFG.scenery:WORLD_CFG.landmarks;}
+function cfgOf(it){return it.group==='pillars'?WORLD_CFG.pillars:it.group==='scenery'?WORLD_CFG.scenery:null;}   // buildings: never break, no settings
 /* Keep flying round (Daniel 2026-11-24): the sim plane is flat, the world is a globe. A point more than half way round
    from the anchor is the same globe spot as the point (once round) closer in from the other side, so it is moved there:
    a fighter thrown past the far side keeps going the same way and comes back round from behind, and the AI / distances
@@ -175,12 +175,12 @@ function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for
   for(const f of allFighters()){
     for(const s of L){if(f.z>s.h)continue;const dx=f.x-s.x,dy=f.y-s.y,d=Math.hypot(dx,dy)||.001,rr=s.r+BODY_R;if(d>=rr)continue;
       const nx=dx/d,ny=dy/d,sp=Math.hypot(f.vx,f.vy),into=-(f.vx*nx+f.vy*ny);const C=cfgOf(s.it);
-      if(s.it.breakable&&f.stun>0&&sp>=C.break_speed){   // smash straight through
+      if(s.it.breakable&&C&&f.stun>0&&sp>=C.break_speed){   // smash straight through
         if(world.hitItem(s.it,0,sp,world.tangentAt(s.it.u,f.vx,f.vy))==='break'){f.vx*=.7;f.vy*=.7;shake=Math.max(shake,.5);hitstopMs=Math.max(hitstopMs,60);fx_dust(s.x,s.y,6);director.hits++;planetSolids=null;continue;}}
       f.x=s.x+nx*rr;f.y=s.y+ny*rr;
       if(into>0){f.vx+=nx*into*1.3;f.vy+=ny*into*1.3;
         if(f.stun>0&&into>700){if(s.it.breakable)world.hitItem(s.it,into/40,0,world.tangentAt(s.it.u,-nx,-ny));
-          if(s.it.group!=='pillars'||C.splat){wallSplat(f,s.it.group==='scenery'?'TREE SPLAT':s.it.group==='landmarks'?'WALL SPLAT':'PILLAR SPLAT');}}}}
+          if(s.it.group!=='pillars'||C.splat){wallSplat(f,s.it.group==='scenery'?'TREE SPLAT':s.it.group==='buildings'?'WALL SPLAT':'PILLAR SPLAT');}}}}
     // knockback slides carve trenches: square-cut pieces laid end to end from the last spot, rounded at both ends of the
     // slide (one seamless trench; digChain, world3d.js _bowl)
     const sp=Math.hypot(f.vx,f.vy);if(f.stun>0&&f.z<12&&sp>900&&tick-(f.trenchT||0)>=5){f.trenchT=tick;let L=f.trL;
@@ -211,7 +211,7 @@ function planetBlast(x,y,z,rPx,dmg){if(!PLANET||!world)return 0;let n=0;
 /* FX and the world (Daniel 2026-11-25; World Studio 3D section "FX and the world"). Each tick fxlive.js hands over a
    fighter's live FX (fx3d.js Runner.worldFx: head / tail in scene metres on the flat plane, radius, damage):
    - moving FX (travelling ones + beams) hit the pillars / boulders / trees / crystals they pass through, once per effect
-     per item, with the world's break / chip rules, and keep going (landmarks never break: a spark only);
+     per item, with the world's break / chip rules, and keep going (buildings never break: a spark only);
    - a beam whose head runs low (or dives into the ground) digs a trench under it as it sweeps / travels;
    - other travelling FX skimming the ground leave a thinner, shallower furrow;
    - impact bursts (pulse) near the ground leave a crater where they burst (damage or size).

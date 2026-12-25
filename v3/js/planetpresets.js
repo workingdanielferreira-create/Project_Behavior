@@ -45,7 +45,7 @@ const PLANET_PRESETS = [
       terrain: {enabled: true, compose: true, compose_style: 'volcanic', hill_groups: 4, mountains: 6, mountain_height_m: 10, mountain_size_m: 12, valleys: 4, valley_depth_m: 6, hills: 12, layer_m: 2, cliff_pct: 85},
       water: {enabled: true, lake_chance: 0, sea: false},
       scenery: {enabled: true, trees: .3, forest: false, crystals: 3}, cover: {enabled: true, grass: 0, stones: 14, crystals: 14},
-      landmarks: {enabled: true, count: 8}, sky: {enabled: true, stars: 3000, nebula: true, moons: 4, moon_size_pct: 140, ring_chance: 100, ring_width_pct: 180},
+      sky: {enabled: true, stars: 3000, nebula: true, moons: 4, moon_size_pct: 140, ring_chance: 100, ring_width_pct: 180},
       atmosphere: {enabled: true, fog: false, clouds: 0, motes: 500}}},
   {id: 'lava_forge', name: 'Lava Forge', note: 'A ring of black volcanic ranges walls the arena in, gorges lead out through them; embers drifting.',
     cfg: {planet: {radius_m: 50, looks: ['lava'], patches: 75},

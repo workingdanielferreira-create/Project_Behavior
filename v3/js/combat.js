@@ -203,7 +203,7 @@ function shoot(f,vx,vy,dmg,r){SND.fire(f,f.side===0?1:.7);const m=new THREE.Mesh
   m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f,akind:f.act?f.act.kind:null});/* akind: parryphase.js (ultimate shots keep the old parry) */}
 function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const px=s.x,py=s.y;s.x+=s.vx*DT;s.y+=s.vy*DT;s.z=clamp((s.z||0)+(s.vz||0)*DT,0,ZMAX+200);s.life--;s.m.position.copy(VA(s.x,s.y,s.z,1.1));
   let dead=s.life<=0||s.x<0||s.x>W||s.y<0||s.y>H;
-  if(!dead&&planetShot(s))dead=true;   // planet.js: pillars / landmarks block shots
+  if(!dead&&planetShot(s))dead=true;   // planet.js: pillars / buildings block shots
   if(!dead)for(const t of foesOf(s.side)){   // training: every dummy
     if(t&&!t.ko&&t.on&&!t.phantom&&distSeg(t.x,t.y,px,py,s.x,s.y)<42&&Math.abs((s.z||0)-t.z)<90){const owner=s.owner;if(t.parry>0){damage(owner,t,s.dmg,'L',true,s);}else{damage(owner,t,s.dmg,s.dmg>50?'M':'L',true,s);if(s.redirected)s.redirected=false;else dead=true;}break;}}
   if(dead){scene.remove(s.m);shots.splice(i,1);}}}

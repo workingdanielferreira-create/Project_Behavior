@@ -21,7 +21,7 @@ function simTick(){
   starTick();   // starline3d.js: Starlines lay / prime / detonate / cut
   htTick();   // hittime.js: the tell glint before a hit on your fighter
   sfxTick();   // sfx.js: strike whooshes on hit moments, shots, Lv3 rush
-  planetTick();   // planet.js: pillars / scenery / landmarks vs fighters, trenches
+  planetTick();   // planet.js: pillars / scenery / buildings vs fighters, trenches
   for(let i=fieldBlades.length-1;i>=0;i--){const b=fieldBlades[i];if(tick>b.until){scene.remove(b.m);fieldBlades.splice(i,1);}}
   stepDirector();
   // enemy AI tagging

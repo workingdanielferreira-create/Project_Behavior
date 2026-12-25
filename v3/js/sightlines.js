@@ -4,7 +4,7 @@
    Daniel 2026-11-26: "avoid all instances of potentially blocking the view of the battle by environmental objects".
    Settings group "Sight lines" (planet on):
    - Sight rays: from the camera to each on-field fighter's feet / chest / head, tested in DRAWN (bent) space against
-     every standing pillar / boulder / tree / crystal / column / landmark near the fight (planet.js planetSight: upright
+     every standing pillar / boulder / tree / crystal / column / building near the fight (planet.js planetSight: upright
      cylinders measured from each mesh, world3d.js _sightShapes; a tree = trunk + crown) and against the globe itself.
    - Move first (sightAdjust): every 0.1 s the camera spot is tried swung round the look point (up to Max swing), raised
      (up to Max rise) and pulled in toward the fighters; the clearest spot wins, with a small cost for leaving the shot as
