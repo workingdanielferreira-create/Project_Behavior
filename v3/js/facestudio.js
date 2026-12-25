@@ -1,14 +1,17 @@
 'use strict';
 /* Face Studio 3D's page (v3/tools/facestudio3d.html): the view, the timeline, the preset cards, settings, chains and
-   characters/faces3d.json. The faces themselves are js/face3d.js. */
+   characters/faces3d.json. The faces themselves are js/face3d.js. The presets are base templates: they are not tied to a
+   character. Every body with a face wears Lucia's face rig (fitted to its own face by js/facefit.js), so the "On" list
+   opens any base body or saved character, and one faces3d.json serves them all (Daniel 2026-12-25). */
 const $ = id => document.getElementById(id);
-const BASE = 'bases/supplied_bases/Lucia_Female.glb', RIG = BASE.replace(/\.glb$/, '.rig.json'), FILE = 'faces3d.json', FORMAT = 'pb_faces3d';
+const HOME = 'bases/supplied_bases/Lucia_Female.glb', FILE = 'faces3d.json', FORMAT = 'pb_faces3d';
 const STEP = 1000 / 60, SEED = 20261225, LIB = {eyes: F3_EYES, mouth: F3_MOUTHS};
 /* per channel, null = the preset's own value */
 const fresh = () => ({k: 1, on: null, hold: null, off: null, speed: 1, mirror: false});
-const S = {dir: null, ch: null, F: null, P: null, face: {eyes: 'neutral', mouth: 'neutral', emotion: '', delay: 0, set: {eyes: fresh(), mouth: fresh()}, fangs: {len: F3_FANG, always: false}, aim: [0, 0]},
+const S = {dir: null, on: null, list: [], chars: [], extra: [], ch: null, F: null, P: null, face: {eyes: 'neutral', mouth: 'neutral', emotion: '', delay: 0, set: {eyes: fresh(), mouth: fresh()}, fangs: {len: F3_FANG, always: false}, aim: [0, 0]},
   chain: [], chainName: '', chainSaved: '[]', faces: [], chains: [], take: null, t: 0, q: 0, acc: 0, playing: false, end: localStorage.getItem('pbFaceEnd') || 'once', rate: 1, blink: true, side: 'both', bones: false, ink: false};
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const copy = o => JSON.parse(JSON.stringify(o)), num = (v, d) => Number.isFinite(+v) && v !== null && v !== '' ? +v : d;
 
 /* ---------------------------------------------------------------- files (the same characters folder as every V3 studio) */
@@ -30,7 +33,7 @@ async function readFaces() { S.faces = []; S.chains = []; S.bad = false; S.raw =
     catch (e) { S.bad = true; status('characters/' + FILE + ' cannot be read, so nothing will be saved over it: ' + e.message, true); } } drawMine(); }
 async function writeFaces(said) { if (!S.dir) { status('Pick the characters folder first: your faces are saved there.', true); return false; }
   if (S.bad) { status('characters/' + FILE + ' is damaged. Repair or remove it, then save again.', true); return false; }
-  const j = Object.assign({}, S.raw || {}, {format: FORMAT, version: 1, base: BASE, faces: S.faces, chains: S.chains});
+  const j = Object.assign({}, S.raw || {}, {format: FORMAT, version: 1, faces: S.faces, chains: S.chains});
   PBSync.hold(); try { await writeFile(FILE, JSON.stringify(j, null, 1)); S.raw = j; status(said); return true; } catch (e) { status('Could not save: ' + e.message, true); return false; } finally { PBSync.release(); } }
 
 /* ---------------------------------------------------------------- view */
@@ -38,16 +41,38 @@ const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialia
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b2238); const cam = new THREE.PerspectiveCamera(24, 1, .01, 50), ctl = new THREE.OrbitControls(cam, cvs); ctl.enableDamping = true;
 scene.add(cam, new THREE.HemisphereLight(0xffffff, 0x666677, .75)); const key = new THREE.DirectionalLight(0xffffff, .7); key.position.set(-.5, .6, 1); cam.add(key, key.target); key.target.position.set(0, 0, -1);
 const grad = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.LuminanceFormat); grad.needsUpdate = true;
-let face = new THREE.Vector3(0, 1.6, 0), dots = null;
+const F3_LUCIA_U = .063;   // Lucia's eye distance in metres at 1.8 m: every framing here was set on her
+let face = new THREE.Vector3(0, 1.6, 0), size = 1, dots = null;
 function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); drawLanes(); }
-function look(yaw, d) { const a = yaw * Math.PI / 180, r = d || .78; ctl.target.copy(face); cam.position.set(face.x + Math.sin(a) * r, face.y, face.z + Math.cos(a) * r); ctl.update(); }
-async function openBody(keep) { $('loading').hidden = false; $('loading').textContent = 'Loading Lucia\u2026'; status('Loading Lucia\u2026'); await new Promise(r => setTimeout(r, 30));
-  let ch = null, F = null; try { ch = await c3dBuild({name: 'face', base: 'lucia_female', parts: {}}, load, grad); await c3dApply(ch); ch.root.updateMatrixWorld(true); F = f3Setup(ch.model); }
-  catch (e) { $('loading').textContent = 'Lucia could not be loaded. Pick the game\u2019s characters folder (the one with bases inside).'; status('Could not load characters/' + BASE + ' (' + e.message + ').', true); return false; }
-  if (!F) { $('loading').textContent = 'This body has no face bones.'; status('No face bones found in ' + BASE + '.', true); return false; }
-  if (S.ch) scene.remove(S.ch.root); S.ch = ch; S.F = F; scene.add(ch.root); applyInk();
-  face = F.eye[0].clone().add(F.eye[1]).multiplyScalar(.5).applyMatrix4(ch.model.matrixWorld); face.y -= .034; if (!keep) look(0);
-  makeDots(); thumbs(); $('loading').hidden = true; restart(false); S.t = S.take.len; S.q = S.take.ev.length; S.idle = true; drawLanes(); status('Lucia is ready: ' + F.spots.length + ' face bones.'); return true; }
+function look(yaw, d) { const a = yaw * Math.PI / 180, r = (d || .78) * size; ctl.target.copy(face); cam.position.set(face.x + Math.sin(a) * r, face.y, face.z + Math.cos(a) * r); ctl.update(); }
+/* who can wear the faces: every base body (Character Studio's list + any .glb put in a characters/bases/<..>bases folder)
+   and every saved character. key = 'base:<.glb>' or 'char:<name>' */
+const NOFACE = new Set(['mannequin_female', 'mannequin_male', 'ual']);   // smooth heads: no eyes or mouth modelled
+async function scanBodies() { const C = [], X = []; if (S.dir) {
+    try { for await (const [n, e] of S.dir.entries()) { if (e.kind !== 'directory' || n === 'bases' || n[0] === '_') continue; try { await e.getFileHandle(n + '.char3d.json'); C.push(n); } catch (x) {} } } catch (e) {}
+    try { const h = await S.dir.getDirectoryHandle('bases'); for await (const [n, e] of h.entries()) { if (e.kind !== 'directory' || !/bases$/i.test(n)) continue; for await (const [f, g] of e.entries()) { const p = 'bases/' + n + '/' + f; if (g.kind === 'file' && /\.glb$/i.test(f) && !C3D_BASES.some(b => b.file === p)) X.push({file: p, name: f.replace(/\.glb$/i, '').replace(/_/g, ' ')}); } } } catch (e) {} }
+  S.chars = C.sort(); S.extra = X; fillBodies(); }
+function fillBodies() { const opt = (v, n, off) => '<option value="' + esc(v) + '"' + (off ? ' disabled' : '') + '>' + esc(n) + '</option>', grp = (n, h) => h ? '<optgroup label="' + n + '">' + h + '</optgroup>' : '';
+  $('bodySel').innerHTML = grp('Saved characters', S.chars.map(n => opt('char:' + n, n.replace(/_/g, ' '))).join('')) + grp('Base bodies', C3D_BASES.filter(b => !NOFACE.has(b.id)).concat(S.extra).map(b => opt('base:' + b.file, b.name)).join(''))
+    + grp('No face to move', C3D_BASES.filter(b => NOFACE.has(b.id)).map(b => opt('base:' + b.file, b.name, true)).join('')); if (S.on) $('bodySel').value = S.on.key; }
+async function bodyOf(key) { const i = key.indexOf(':'), id = key.slice(i + 1);
+  if (key.slice(0, i) === 'char') { const b = await load(id + '/' + id + '.char3d.json'); if (!b) throw new Error('no saved character ' + id); const d = c3dMerge(JSON.parse(new TextDecoder().decode(b)));
+    return {key, name: id.replace(/_/g, ' '), char: id, base: d.base, file: d.base_file, d}; }
+  const B = C3D_BASES.find(b => b.file === id), base = B ? B.id : id; return {key, name: B ? B.name : id.split('/').pop().replace(/\.glb$/i, '').replace(/_/g, ' '), char: '', base, file: id, d: {name: 'face', base, base_file: id, skin: B && B.skins && B.skins[0] ? B.skins[0].id : '', parts: {}}}; }
+/* opens a body; the picked face, the settings and the chain stay as they are. false = it failed and the one on stage stays, null = another body was asked for meanwhile */
+let opening = 0;
+async function openBody(key, keep) { const my = ++opening, was = S.on, back = t => { $('bodySel').value = was ? was.key : ''; $('loading').hidden = !!S.F; $('loading').textContent = t; status(t, true); return false; };
+  $('loading').hidden = false; $('loading').textContent = 'Loading\u2026'; status('Loading\u2026'); await new Promise(r => setTimeout(r, 30));
+  let on = null, ch = null, F = null; try { on = await bodyOf(key); ch = await c3dBuild(on.d, load, grad); await c3dApply(ch); ch.root.updateMatrixWorld(true); if (my !== opening) return null; F = f3Setup(ch.model, {id: on.base}); }
+  catch (e) { if (my !== opening) return null; console.warn(e); return back((on ? on.name + ' could not be loaded' : 'Could not be loaded') + ' (' + e.message + ').' + (S.F ? '' : ' Pick the game\u2019s characters folder, the one with bases inside.')); }
+  if (!F) return back(on.name + ' has no face to move: no eyes and mouth were found on its head.');
+  if (S.ch) { scene.remove(S.ch.root); S.ch.root.traverse(o => { if (o.isSkinnedMesh) o.geometry.dispose(); }); } S.on = on; S.ch = ch; S.F = F; scene.add(ch.root); applyInk(); $('bodySel').value = key;
+  size = F.u / F3_LUCIA_U; face = F.eye[0].clone().add(F.eye[1]).multiplyScalar(.5).applyMatrix4(ch.model.matrixWorld); face.y -= .034 * size; if (!keep) look(0);
+  makeDots(); thumbs(); $('loading').hidden = true; restart(false); S.t = S.take.len; S.q = S.take.ev.length; S.idle = true; drawLanes(); status(readyText()); return true; }
+/* what this face can and cannot do, in plain words */
+function readyText() { const F = S.F, f = F.fit, n = S.on.name + ' is ready: ' + F.spots.length + ' face bones, '; if (!f) return n + 'the base face rig itself.';
+  const L = []; if (f.cut) L.push('its mouth was modelled shut: base teeth and tongue inside'); if (F.slide) L.push('flat eyes: the lids slide'); if (!F.fangs || !F.fangs.length) L.push('no fangs on its own teeth');
+  return n + 'fitted to its own face' + (L.length ? ' (' + L.join('; ') + ')' : '') + '.'; }
 function applyInk() { if (S.ch) S.ch.model.traverse(o => { if (/_ink$/.test(o.name)) o.visible = S.ink; }); $('inkBtn').setAttribute('aria-pressed', S.ink); }
 /* the bones the presets move, drawn over the skin */
 function areaOf(s) { const c = s.spec; if (c.lid || c.eye) return 0; const w = Object.assign({}, c.c, c.mean); for (const k in w) if (F3_EYEAREA.has(k)) return 0; return 1; }
@@ -74,7 +99,7 @@ function cards() { let g = ''; Object.keys(F3_EMOTIONS).forEach((e, i) => { cons
   moods(F3_MOUTHS, MOODS.mouth).forEach(([t, L]) => { heading($('gMouth'), t); L.forEach(e => card($('gMouth'), e, F3_MOUTHS[e].label, 'Lips, jaw, cheeks, nostrils, chin', false, () => pick('mouth', e))); }); }
 function thumbs() { const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), tc = new THREE.PerspectiveCamera(20, 1, .01, 20), dv = dots.visible; dots.visible = false; renderer.setPixelRatio(1); renderer.setSize(180, 180, false);
   tc.add(key, key.target); scene.add(tc);
-  const shoot = (host, yaw, dy, d, h, pose) => host.querySelectorAll('.card').forEach(b => { f3Apply(S.F, pose(b.dataset.id)); S.ch.root.updateMatrixWorld(true); tc.aspect = 180 / h; tc.updateProjectionMatrix(); renderer.setSize(180, h, false); const a = yaw * Math.PI / 180; tc.position.set(face.x + Math.sin(a) * d, face.y + dy, face.z + Math.cos(a) * d); tc.lookAt(face.x, face.y + dy, face.z); renderer.render(scene, tc); b.firstChild.getContext('2d').drawImage(renderer.domElement, 0, 0); });
+  const shoot = (host, yaw, y, r, h, pose) => host.querySelectorAll('.card').forEach(b => { f3Apply(S.F, pose(b.dataset.id)); S.ch.root.updateMatrixWorld(true); tc.aspect = 180 / h; tc.updateProjectionMatrix(); renderer.setSize(180, h, false); const a = yaw * Math.PI / 180, dy = y * size, d = r * size; tc.position.set(face.x + Math.sin(a) * d, face.y + dy, face.z + Math.cos(a) * d); tc.lookAt(face.x, face.y + dy, face.z); renderer.render(scene, tc); b.firstChild.getContext('2d').drawImage(renderer.domElement, 0, 0); });
   shoot($('gEmo'), 22, 0, .72, 180, id => poseOf(F3_EMOTIONS[id].eyes, F3_EMOTIONS[id].mouth)); shoot($('gEyes'), 0, .034, .36, 108, id => poseOf(id, 'neutral')); shoot($('gMouth'), 0, -.04, .36, 108, id => poseOf('neutral', id));
   cam.add(key, key.target); scene.remove(tc); renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); dots.visible = dv; f3Rest(S.F); }
 
@@ -118,7 +143,7 @@ function drawLanes() { const r = lc.getBoundingClientRect(); if (!r.width) retur
 /* ---------------------------------------------------------------- settings */
 /* [key, label, min, max, step, help, unit]; the times are typed freely, the slider is only the usual range */
 const SL = [['k', 'Strength', 0, 1.8, .05, 'Subtle to extreme. 1 = as designed', '\u00d7'], ['speed', 'Speed', .25, 3, .05, 'Of the whole preset: way in, hold, way out', '\u00d7'], ['on', 'Way in', 30, 1500, 10, 'How long it takes to change into this face from the one before', 'ms'], ['hold', 'Hold', 0, 6000, 50, 'How long the face stays', 'ms'], ['off', 'Way out', 40, 2000, 10, 'How long it takes back to rest', 'ms'],
-  ['delay', 'Mouth after', -300, 600, 10, 'The mouth starts this much after the eyes (minus = before)', 'ms'], ['fang', 'Fang length', 0, 1.5, .05, '0 = her own teeth', '\u00d7'], ['aimX', 'Look side', -30, 30, 1, 'Where the eyes point', '\u00b0'], ['aimY', 'Look up', -25, 25, 1, 'Where the eyes point', '\u00b0']];
+  ['delay', 'Mouth after', -300, 600, 10, 'The mouth starts this much after the eyes (minus = before)', 'ms'], ['fang', 'Fang length', 0, 1.5, .05, '0 = the teeth as modelled', '\u00d7'], ['aimX', 'Look side', -30, 30, 1, 'Where the eyes point', '\u00b0'], ['aimY', 'Look up', -25, 25, 1, 'Where the eyes point', '\u00b0']];
 const chs = () => S.side === 'both' ? ['eyes', 'mouth'] : [S.side];
 function own(ch, k) { const p = LIB[ch][S.face[ch]]; return k === 'on' ? (p.keys ? p.keys[0].d : p.on) : p[k]; }
 function getV(k) { const f = S.face; if (k === 'delay') return f.delay; if (k === 'fang') return f.fangs.len; if (k === 'aimX') return f.aim[0]; if (k === 'aimY') return f.aim[1]; const c = chs()[0], v = f.set[c][k]; return v == null ? own(c, k) : v; }
@@ -162,23 +187,28 @@ addEventListener('keyup', e => { if (e.code === 'Space' && e.target.tagName === 
 
 /* ---------------------------------------------------------------- frame */
 let was = performance.now();
-/* idle = the take is over, but she keeps breathing and blinking */
+/* idle = the take is over, but the face keeps breathing and blinking */
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(100, Math.max(0, now - was)); was = now; if (S.F && (S.playing || S.idle)) { S.acc += dt * S.rate; let n = 0; while (S.acc >= STEP) { S.acc -= STEP; step1(); n++; }
     if (n) { f3Apply(S.F, S.x); if (S.playing && atEnd()) { if (S.end === 'repeat') { S.t = 0; S.q = 0; } else if (S.end === 'once') { if (!S.P.eyes.C && !S.P.mouth.C && S.P.blinkT < 0) { setPlaying(false); S.idle = true; } } } drawLanes(); } }
   ctl.update(); if (S.ch) { S.ch.root.updateMatrixWorld(); dotTick(); } renderer.render(scene, cam); }
 
 /* ---------------------------------------------------------------- start */
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
-async function useDir(h) { S.dir = h; $('reconnect').hidden = true; if (await openBody()) await readFaces(); }
+async function useDir(h) { S.dir = h; $('reconnect').hidden = true; await scanBodies(); if (await firstBody()) await readFaces(); }
+/* the body to start on: the one another studio sent here, else the last one, else Lucia */
+const SENT = {ch: PBEditIn.take('char'), file: PBEditIn.take('base') || PBEditIn.take('file'), last: localStorage.getItem('pbFaceBody')};
+async function firstBody() { const {ch, file, last} = SENT, L = [S.on && S.on.picked && S.on.key, ch && S.chars.includes(ch) && 'char:' + ch, /^(bases|ual_swordsman)\//.test(file) && 'base:' + file, last, 'base:' + HOME].filter((k, i, a) => k && a.indexOf(k) === i);
+  if (S.dir) SENT.ch = SENT.file = ''; let said = ''; for (const k of L) { const ok = await openBody(k); if (ok === null) return true; if (ok) { if (said) status(said + ' Showing ' + S.on.name + ' instead.', true); return true; } if (k !== last || k === L[0]) said = said || $('status').textContent; } return false; }
+$('bodySel').onchange = async e => { const v = e.target.value; e.target.blur(); if (await openBody(v)) { S.on.picked = true; try { localStorage.setItem('pbFaceBody', v); } catch (x) {} } };
 $('dirBtn').onclick = () => { if (window.showDirectoryPicker && !inFrame()) window.showDirectoryPicker({id: 'pbchars', mode: 'readwrite'}).then(h => { db('readwrite', st => st.put(h, 'dir')).catch(() => {}); return useDir(h); }).catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); });
   else status('This browser cannot open a folder: use Edge or Chrome.', true); };
 const chainDirty = () => S.chain.length > 0 && JSON.stringify(S.chain) !== S.chainSaved;
-PBEditIn.mount({self: 'facestudio', at: document.querySelector('.bar h1'), status, context: () => ({char: '', base: BASE, file: '', action: ''}), dirty: chainDirty, save: async () => { $('saveChain').click(); return new Promise(r => setTimeout(() => r(!chainDirty()), 400)); }});
+PBEditIn.mount({self: 'facestudio', at: document.querySelector('.bar h1'), status, context: () => ({char: S.on ? S.on.char : '', base: S.on ? S.on.file : HOME, file: '', action: ''}), dirty: chainDirty, save: async () => { $('saveChain').click(); return new Promise(r => setTimeout(() => r(!chainDirty()), 400)); }});
 addEventListener('beforeunload', e => { if (chainDirty()) { e.preventDefault(); e.returnValue = ''; } });
-PBSync.watch({dir: () => S.dir, files: () => S.F ? [BASE, RIG, FILE] : [], onChange: async ch => { if (ch.includes(BASE) || ch.includes(RIG)) { await openBody(true); status('Reloaded Lucia: saved in another studio.'); } if (ch.includes(FILE)) await readFaces(); }});
+const bodyFiles = () => S.on ? [S.on.file, S.on.file.replace(/\.glb$/i, '.rig.json')].concat(S.on.char ? [S.on.char + '/' + S.on.char + '.char3d.json'] : []) : [];
+PBSync.watch({dir: () => S.dir, files: () => S.F ? bodyFiles().concat(FILE) : [], onChange: async ch => { if (bodyFiles().some(f => ch.includes(f))) { if (await openBody(S.on.key, true)) status('Reloaded ' + S.on.name + ': saved in another studio.'); } if (ch.includes(FILE)) await readFaces(); }});
 new ResizeObserver(resize).observe(cvs); cards(); sliders(); drawSteps(); drawMine(); S.take = makeTake([{face: S.face, ms: 0}]); ui(); resize(); look(0); requestAnimationFrame(frame);
-(async function start() { const want = PBEditIn.take('base') || PBEditIn.take('file'); let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
+(async function start() { fillBodies(); let h = null; if (window.showDirectoryPicker && window.indexedDB && !inFrame()) { try { h = await db('readonly', st => st.get('dir')); } catch (e) {} }
   if (h && h.queryPermission && await h.queryPermission({mode: 'readwrite'}) === 'granted') await useDir(h);
   else { if (h) { const b = $('reconnect'); b.textContent = 'Reconnect \u201c' + h.name + '\u201d'; b.hidden = false; b.onclick = () => h.requestPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') useDir(h); }); }
-    if (location.protocol !== 'file:' && await openBody()) await readFaces(); }
-  if (want && want !== BASE) status('Face Studio works on Lucia for now, so this is Lucia.', true); })();
+    if (location.protocol !== 'file:' && await firstBody()) await readFaces(); } })();

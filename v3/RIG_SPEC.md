@@ -682,10 +682,23 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
 
 - **Controls** (`F3_PAIR`, `F3_MID`): one vocabulary for every head, in eye distances (u): [out from the midline, up,
   forward]; lids = closure (0 rest, 1 shut, below 0 wider), jaw / gaze in degrees. `{L, R}` = the sides differ.
-- **Rig tables** (`F3_RIGS`): which controls move which bone and how far it follows the jaw. `lucia` = DAZ Genesis 8 names,
-  single bones. `rigify` = Freya's DEF- chains (a bone runs from its own point to the next: turn + stretch). A new body
-  needs a table (`test` recognises it); without face bones `f3Setup` returns null.
-- Lids turn about the eyeball's centre, never slide. The jaw turns about a point just under its joint and slides forward
+- **Rig tables** (`F3_RIGS`): which controls move which bone and how far it follows the jaw. `base` = Lucia's rig (DAZ
+  Genesis 8 names, single bones), worn by every face. `rigify` = Freya's DEF- chains, only used when the fit cannot load.
+- **Every other face gets Lucia's rig fitted at load** (`facefit.js` `ffFit`, called by `f3Setup(root, {id, fix})`; Daniel 2026-12-25
+  "make lucia's face rig the baseline default"). `ffRead` sorts the head's pieces (skin, eye, brow, lash, mouth, hair) ->
+  `ffScan` depth picture of the face -> `ffMarks` 60 landmarks (eye openings, brows, nose, mouth line, chin) -> `ffWarp` a smooth
+  map from Lucia's landmarks to these. Her 69 bones go in under Head through that map; each skin point looks up how
+  the same spot of her face is weighted (`ffSample`, upper and lower lip / lid apart). Lid edges are weighted by the exact
+  turn each point needs to meet the other lid (`ffTurn`). Moves scale with the face (`ffSizes`: mouth width, eye width ...).
+  A name the body already uses is renamed `<name>_was`. Nothing is written; the rest pose moves 0.000 mm.
+- **Mouths**: open lips with an own inner mouth keep it (`ffPieces`), hung on a dark bag at the lip edge (`ffBag`) and drawn a
+  little further back (`ffBehind`) so it never shows through lip or chin. Lips sewn shut are cut along the mouth line (`ffCut`)
+  and get Lucia's inner mouth (`ffMouth`); the tucked-in skin is tinted as inner lip (`fit.wet`).
+- **No eyes or no mouth found = no face**: `ffFit` returns null (mannequins, plain game body). A new body whose marks land wrong:
+  add its corrections to `FF_MARKS` (x, y from the middle between the eyes, metres). `F.slide` = flat eyes, lids slide.
+- `facebase.js` is generated from Lucia by `node v3/tools/facebase_make.js`; run it again only when her face weights, `ffMarks` or
+  `ffLabels` change.
+- Lids turn about the eyeball's centre (flat eyes excepted, see above). The jaw turns about a point just under its joint and slides forward
   past 5 degrees, at most 32.
 - **Call order**: `f3Setup(root)` once with the bones at rest; then per frame, after the body clip, `f3Tick(player, ms)`.
   `f3Play(player, 'eyes' | 'mouth', name, {k, speed, blend, hold, off, loop, mirror, delay})`, `f3Emote(player, name)`,
@@ -713,7 +726,7 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   burst of air got shot into her mouth". The spots beside the mouth go onto the straight line nose wing -> jaw, just
   outside the lip corner, front and side view alike; the mouth's sides stay close to the teeth (`corner` about .14 out, .15
   back in a shout; .17 with clenched teeth). Off for smiles (raised corner). Do not push cheeks outward (`bulge`) in a shout.
-- **Folds in the light** (`f3Folds`, `F3_FOLD`, Lucia only): sliding skin bones does not turn the normals, so creases were
+- **Folds in the light** (`f3Folds`, `F3_FOLD`): sliding skin bones does not turn the normals, so creases were
   lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight
   nose-to-jaw fold, drawn per pixel in the skin material (`f3LineHook`, on top of `c3dShadeHook`) and measured on the POSED
   face, so it stays straight whatever the skin does. Light and tint only; `f3Rest` puts it all back.

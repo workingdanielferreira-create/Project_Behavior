@@ -2544,8 +2544,17 @@ part and `c3dXferMesh` moved every point on its own (holes, torn skin, boxy clot
 
 `Face Studio 3D.bat` -> `v3/tools/facestudio3d.html` (page `v3/js/facestudio.js`, the faces `v3/js/face3d.js`): facial
 expressions on the model's **real face bones**. No shape key and no vertex is touched (Daniel: "I do not want the model
-warping approach"). Lucia only for now (his choice; Freya's bone table is in `face3d.js` already). The game does not play
-these yet: he approves the faces here first, then they get hooked to moves.
+warping approach"). The game does not play these yet (Daniel 2026-12-25: templates first, no fight hookup for now).
+
+- **Base templates (Daniel 2026-12-25)**: the presets belong to no character. Every body with a face wears Lucia's face rig,
+  fitted to its own face when it is opened (`v3/js/facefit.js`, template `v3/js/facebase.js`); its look at rest does not
+  change and no file is written. **On** in the top bar picks whose face you see: any saved character, any base body, any new
+  .glb in a `characters/bases/<..>bases` folder. New characters appear there once saved in Character Studio.
+- **Which bodies**: Lucia herself; fitted: both UBC bodies, YW, the four VRoids, Freya, QueChan, Kzu. **No face to move**:
+  the two mannequins and the plain game body (so also every fighter still on it): smooth heads.
+- **Limits**: UBC, YW and Kzu are modelled with the lips sewn shut: the skin is opened along the mouth line and Lucia's teeth
+  and tongue go in. Flat anime eyes (VRoid, QueChan) slide their lids and the pupil grows with the iris. Own teeth
+  (VRoid, QueChan, Freya) grow no fangs.
 
 - **Presets** (`F3_EYES` 44, `F3_MOUTHS` 50, `F3_EMOTIONS` 52 = one of each, 45 of them after Daniel's reference sheets; cards grouped by mood): eyes own brows, forehead, lids, eyeballs and
   under-eyes; mouth owns lips, jaw, cheeks, nostrils, chin, teeth and tongue, so any eyes go with any mouth. Lashes ride on the lids.
@@ -2553,10 +2562,10 @@ these yet: he approves the faces here first, then they get hooked to moves.
 - **Changing faces**: a new face starts from the face shown at that moment, keeps the speed it had and brakes it over
   50 ms; the way in gets longer by itself when the two faces are far apart. Eyes and mouth change separately.
 - **Settings** (both, or eyes / mouth alone): strength, speed, way in, hold, way out, swap sides; mouth delay, fang length
-  (0 = her own teeth) and Fangs always, where she looks, blinks and glances.
+  (0 = the teeth as modelled) and Fangs always, where they look, blinks and glances.
 - **Chain**: faces one after another with the ms between them, on the same timeline. Drag the timeline to see any moment
   (the take is replayed from its start with one fixed seed, so the same time is always the same frame).
-- **Save** face / chain: `characters/faces3d.json` (`pb_faces3d`). The .glb and .rig.json are never written.
+- **Save** face / chain: `characters/faces3d.json` (`pb_faces3d`), one file for all characters. The .glb and .rig.json are never written.
 - Keys: Space play / pause, arrows one frame, 1-7 emotions, B bones.
 
 How a face is made, and how to add a preset or a body: RIG_SPEC section 18.

@@ -2118,7 +2118,10 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   mouth and clean lip corners.
 - His four reference sheets (45 faces, 2026-12-25: "refine our current existing presets, while also adding additional presets"): every
   sheet face is a ready emotion now, from 24 new eye and 25 new mouth presets; glare, sad, tired, smug, wink, smirk, frown refined;
-  cards grouped by mood. Waiting for his look.
+  cards grouped by mood. His verdict: "amazing job with these facial builds".
+- **Base templates + Lucia's rig as the default of every face (2026-12-25)**: he stopped the fight hookup and asked for this instead.
+  `facefit.js` fits her rig to the 10 other faces at load (RIG_SPEC section 18); Face Studio's "On" list opens any base body or
+  saved character. Open leftovers: Kzu's shut eye shows a sliver from the far side; the added teeth are narrower than the
+  widest smile (UBC, YW, Kzu); no fangs on own teeth. A new base body: open it, look at every mood, correct `FF_MARKS` if needed.
 - Checked headless on rendered frames, not on Windows.
-- Next, once he likes these faces: the game (faces on actions, hits, KO) in place of the shape-key moods for bodies with face
-  bones; then Freya (table ready, needs its own look at every preset).
+- Next only when he asks: the game (faces on actions, hits, KO) in place of the shape-key moods.

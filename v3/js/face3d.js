@@ -40,7 +40,7 @@ function f3Mirror(pose) { const o = {}; for (const c in pose) { const v = pose[c
    bulge: how far it is pushed up off the face when the mouth corner is pulled out (minus = into the fold),
    lid: ['U' | 'L', share] = turns round the eyeball instead of sliding, eye: the eyeball itself}. $ = L / R. */
 const F3_RIGS = {
-  lucia: {
+  base: {
     test: b => b.lipUpperMiddle && b.eyelidUpperL && b.Jaw, eyes: ['LeftEye', 'RightEye'], jaw: 'Jaw', lidDeg: [14, 14.5], drop: .1,   // drop: her upper teeth are modelled ~1 cm above the lip's edge; they come down this much (u) as the lips part
    
     taut: {from: 'nasolabialUpper$', to: 'nasolabialLower$', corner: 'lipCorner$', clear: .05, on: {nasolabialMiddle$: [.9, .05, 0], lipNasolabialCrease$: [.5, -.05, .02], nasolabialMouthCorner$: [.8, .04, 0]}},   // [how much, out, fwd]
@@ -81,19 +81,24 @@ const _f3v = new THREE.Vector3(), _f3w = new THREE.Vector3(), _f3q = new THREE.Q
 const F3_RAD = Math.PI / 180, F3_X = new THREE.Vector3(1, 0, 0), F3_Y = new THREE.Vector3(0, 1, 0), F3_ONE = new THREE.Vector3(1, 1, 1);
 /* The face rig of a built model, or null when it has none (the caller keeps its old face). root = the object the bones
    and skinned meshes hang under; call it while the bones are at rest, before a mixer touches them. */
-function f3Setup(root) {
-  const B = {}; root.traverse(o => { if (o.isBone) B[o.name] = o; });
-  let id = null; for (const k in F3_RIGS) if (F3_RIGS[k].test(B)) { id = k; break; } if (!id) return null;
+function f3Setup(root, o) {
+  const B = {}, scan = () => root.traverse(o => { if (o.isBone) B[o.name] = o; }); scan();
+  // every face wears the base rig (Lucia's): she has it, any other face gets it fitted (facefit.js). No face = null
+  let id = f3Native(root, B) ? 'base' : null, fit = null; if (!id && typeof ffFit === 'function') { fit = ffFit(root, o); if (fit) { id = 'base'; scan(); } }
+  if (!id && F3_RIGS.rigify.test(B)) id = 'rigify'; if (!id) return null;
   const R = F3_RIGS[id], head = B.Head; if (!head) return null;
   root.updateMatrixWorld(true);
   // everything is measured in the model's own upright space: H = head at rest there, W(b) = a bone at rest there
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), A = b => new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld),
     /* where the bone was when the artist weighted the skin: Rig Studio may have moved the joints since (Freya's face bones sit
        5 cm above her face), and the skin must turn about the real spot */
-    W = b => { const m = A(b); return b.userData.rfBind ? m.multiply(_f3m2.fromArray(b.userData.rfBind)) : m; }, P = b => new THREE.Vector3().setFromMatrixPosition(W(b));
-  const eL = P(B[R.eyes[0]]), eR = P(B[R.eyes[1]]), F = {id, R, B, root, head, spots: [], u: eL.distanceTo(eR), cx: (eL.x + eR.x) / 2, eye: [eL, eR], piv: P(B[R.jaw]), J: new THREE.Matrix4(), Jq: new THREE.Quaternion(), live: false};
-  F.piv.y -= .4 * F.u;   // a jaw drops along an arc in front of the ear: the hinge it seems to turn about sits below the joint, else the chin digs into the neck
-  const by = {}, add = (name, spec, side) => { const b = B[name]; if (!b) return; const s = {b, name, side, spec, W: W(b), K: W(b).invert().multiply(A(b)), p: P(b), D: new THREE.Matrix4(), q: new THREE.Vector3(), jq: new THREE.Quaternion(), rest: {p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone()}, to: null, Ai: A(b).invert(), M: new THREE.Matrix4()}; by[name] = s; F.spots.push(s); };
+    W = b => { const m = A(b); return b.userData.rfBind && !b.userData.ffBone ? m.multiply(_f3m2.fromArray(b.userData.rfBind)) : m; }, P = b => new THREE.Vector3().setFromMatrixPosition(W(b));
+  const eL = P(B[R.eyes[0]]), eR = P(B[R.eyes[1]]), F = {id, R, B, root, head, spots: [], u: eL.distanceTo(eR), cx: (eL.x + eR.x) / 2, eye: [eL, eR], piv: P(B[R.jaw]), fit, sc: fit ? fit.K : null, jk: fit ? fit.jaw : 1, km: fit ? fit.mh : 1, kx: fit ? fit.mw : 1, drop: fit ? fit.drop : R.drop || 0, sk: fit ? fit.sink : 1, tb: fit ? fit.back : 0,   // tb: a drawn row of lower teeth is as tall as the chin: it moves back as the jaw drops
+    gz: fit ? fit.gaze : 1, cr: fit && fit.flat ? .45 : 1,   // drawn creases: a flat, drawn face carries only a hint of them
+    slide: fit && fit.flat ? FF_SLIDE : 0,   // a flat eye has no ball to turn round: its lids slide, just in front of it
+    csE: fit ? [fit.ew, fit.eh] : F3_K1, csM: fit ? [fit.mw, fit.mh] : F3_K1, J: new THREE.Matrix4(), Jq: new THREE.Quaternion(), live: false};
+  F.piv.y -= .4 * F.u * F.km;   // a jaw drops along an arc in front of the ear: the hinge it seems to turn about sits below the joint, else the chin digs into the neck
+  const by = {}, add = (name, spec, side) => { const b = B[name]; if (!b) return; const s = {b, name, side, spec, W: W(b), K: W(b).invert().multiply(A(b)), p: P(b), D: new THREE.Matrix4(), q: new THREE.Vector3(), jq: new THREE.Quaternion(), rest: {p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone()}, to: null, k: F.sc && F.sc[name] || F3_K1, lk: fit && fit.lid[name] || 1, Ai: A(b).invert(), M: new THREE.Matrix4()}; by[name] = s; F.spots.push(s); };
   for (const n in R.mid) add(n, R.mid[n], -1);
   ['L', 'R'].forEach((sd, i) => { for (const n in R.pair) add(n.replace('$', sd), R.pair[n], i); });
   R.eyes.forEach((n, i) => add(n, {eye: 1}, i));
@@ -102,20 +107,22 @@ function f3Setup(root) {
   // parents before children: a child's local transform needs its parent's new place
   const depth = b => { let d = 0; for (let p = b.parent; p; p = p.parent) d++; return d; }; F.spots.sort((a, b) => depth(a.b) - depth(b.b));
   F.spots.forEach(s => { s.par = by[s.b.parent.name] || null; s.parInv = s.par ? null : A(s.b.parent).invert(); });
-  F.by = by; f3CleanSkin(F); f3UpperLip(F); f3Fangs(F, A); f3Irises(F, A); f3MouthInk(F); f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
+  F.by = by; if (!fit) { f3CleanSkin(F); f3UpperLip(F); } f3Fangs(F, A); if (fit) F.irises = fit.irises; else { f3Irises(F, A); f3MouthInk(F); } f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
 
-const _f3tilt = new THREE.Quaternion();
+const _f3tilt = new THREE.Quaternion(), F3_K1 = [1, 1, 1];
+/* does the model's own skin hang on the base rig's lips (Lucia)? Bones alone are not enough: a rig file can add them to any body */
+function f3Native(root, B) { if (!F3_RIGS.base.test(B)) return false; let hit = false; root.traverse(o => { if (hit || !o.isSkinnedMesh || !/teeth/i.test(([].concat(o.material)[0] || {}).name || '')) return; hit = o.skeleton.bones.some(b => b.name === 'upperTeeth'); }); return hit; }
 /* one spot's place for this frame -> s.q (point) and s.jq (its share of the jaw's turn) */
-function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p.x >= F.cx ? 1 : -1, q = s.q.copy(s.p); s.jq.identity();
+function f3Point(F, s, x) { const c = s.spec, K = s.k, u = F.u, sg = s.side < 0 ? 1 : s.p.x >= F.cx ? 1 : -1, q = s.q.copy(s.p); s.jq.identity();
   const j = c.j || 0; if (j) { _f3v.copy(s.p).applyMatrix4(F.J); q.lerp(_f3v, j); s.jq.slerp(F.Jq, c.turn == null ? j : c.turn); }
-  if (c.c) for (const k in c.c) { const ix = F3_IDX[k], o = ix.length === 2 ? ix[s.side] : ix[0], w = c.c[k] * u; q.x += (ix.length === 2 ? sg : 1) * x[o] * w; q.y += x[o + 1] * w; q.z += x[o + 2] * w; }
-  if (c.mean) for (const k in c.mean) { const [a, b] = F3_IDX[k], w = c.mean[k] * u / 2; q.x += (x[a] - x[b]) * w; q.y += (x[a + 1] + x[b + 1]) * w; q.z += (x[a + 2] + x[b + 2]) * w; }
+  if (c.c) for (const k in c.c) { const ix = F3_IDX[k], o = ix.length === 2 ? ix[s.side] : ix[0], w = c.c[k] * u; q.x += (ix.length === 2 ? sg : 1) * x[o] * w * K[0]; q.y += x[o + 1] * w * K[1]; q.z += x[o + 2] * w * K[2]; }
+  if (c.mean) for (const k in c.mean) { const [a, b] = F3_IDX[k], w = c.mean[k] * u / 2; q.x += (x[a] - x[b]) * w * K[0]; q.y += (x[a + 1] + x[b + 1]) * w * K[1]; q.z += (x[a + 2] + x[b + 2]) * w * K[2]; }
   if (c.bulge) { const o = F3_IDX.corner[s.side], d = Math.max(0, x[o]) * c.bulge * u; q.x += sg * d * .45; q.z += d; }   // skin a stretched corner pushes together piles up in front of it: that is the fold, and the cheek
   if (c.mid) { const o = F3_IDX[c.mid][0]; q.x += x[o] * u; q.y += x[o + 1] * u; q.z += x[o + 2] * u; }
-  if (c.sink) { const k = Math.min(.14, Math.max(0, x[F3_IDX.lipLM[0] + 1])), a = -Math.min(1, k / .09) * 23 * F3_RAD; q.y -= c.sink * u * (k + Math.min(.06, k * .7)); q.y += .2 * u * Math.sin(a); q.z += .4 * u * Math.sin(a); s.jq.multiply(_f3tilt.setFromAxisAngle(F3_X, a)); }   // and lie flatter: her back teeth stand ~.15 u higher than the front ones and would stick up as tusks beside a small opening
+  if (c.sink) { const k = Math.min(.14, Math.max(0, x[F3_IDX.lipLM[0] + 1])), a = -Math.min(1, k / .09) * 23 * F.sk * F3_RAD; q.y -= c.sink * F.sk * u * F.km * (k + Math.min(.06, k * .7)); q.y += .2 * u * F.km * Math.sin(a); q.z += .4 * u * F.km * Math.sin(a); s.jq.multiply(_f3tilt.setFromAxisAngle(F3_X, a)); if (F.tb) q.z -= F.tb * u * f3Clamp(x[F3_IDX.jaw[0]] / 8); }   // and lie flatter: her back teeth stand ~.15 u higher than the front ones and would stick up as tusks beside a small opening
   // a raised lower lip covers the lower teeth: hers are modelled so high that they also have to give way
-  if (c.drop) { const t = Math.max(x[F3_IDX.jaw[0]] / 4.5, x[F3_IDX.lipUM[0] + 1] / .1), k = Math.max(0, Math.min(1, t)); q.y -= (F.R.drop || 0) * u * k * k * (3 - 2 * k); }
-  if (c.tongue) { const o = F3_IDX.tongue[0], w = c.tongue * u; q.x += x[o] * w; q.y += x[o + 1] * w; q.z += x[o + 2] * w; }
+  if (c.drop) { const t = Math.max(x[F3_IDX.jaw[0]] / 4.5, x[F3_IDX.lipUM[0] + 1] / .1), k = Math.max(0, Math.min(1, t)); q.y -= F.drop * u * k * k * (3 - 2 * k); }
+  if (c.tongue) { const o = F3_IDX.tongue[0], w = c.tongue * u * F.km; q.x += x[o] * w; q.y += x[o + 1] * w; q.z += x[o + 2] * w; }
   return s; }
 /* how far (degrees, + = down) a lid spot turns round its eyeball */
 function f3LidDeg(F, side, which, x) { const [up, lo] = F.R.lidDeg, A = up + lo; let U = x[F3_IDX.lidU[side]], L = x[F3_IDX.lidL[side]];
@@ -130,23 +137,23 @@ function f3LidDeg(F, side, which, x) { const [up, lo] = F.R.lidDeg, A = up + lo;
 function f3TautK(x, s) { return f3Clamp(Math.max(0, x[F3_IDX.jaw[0]] - 4) / 16 + Math.max(0, x[F3_IDX.corner[s]] - .06) * 4) * (1 - f3Clamp((x[F3_IDX.corner[s] + 1] - .12) / .12)); }   // a smile lifts the corner into the cheek: not taut
 function f3Taut(F, x) { const T = F.R.taut; F.end = [null, null]; if (!T) return; [0, 1].forEach(sd => { const g = n => F.by[n.replace('$', 'LR'[sd])], a = g(T.from), b = g(T.to), k = f3TautK(x, sd); if (!a || !b || !k) return;
   let bx = b.q.x;   // the line has to pass outside the lip corner: its lower end goes out as far as that takes
-  const c = g(T.corner), side = b.p.x >= F.cx ? 1 : -1; if (c) { const t = f3Clamp((a.q.y - c.q.y) / ((a.q.y - b.q.y) || 1), .3, 1), need = side * (a.q.x + (side * T.clear * F.u + c.q.x - a.q.x) / t - b.q.x); if (need > 0) { bx += side * need; b.q.x += side * need * k * .2; } }
+  const c = g(T.corner), side = b.p.x >= F.cx ? 1 : -1; if (c) { const t = f3Clamp((a.q.y - c.q.y) / ((a.q.y - b.q.y) || 1), .3, 1), need = side * (a.q.x + (side * T.clear * F.u * F.kx + c.q.x - a.q.x) / t - b.q.x); if (need > 0) { bx += side * need; b.q.x += side * need * k * .2; } }
   F.end[sd] = bx;
   for (const n in T.on) { const s = g(n); if (!s) continue; const [w, out, fwd] = T.on[n], t = f3Clamp((a.q.y - s.q.y) / ((a.q.y - b.q.y) || 1)), sg = s.p.x >= F.cx ? 1 : -1;
     // out / fwd: where the spot sits beside that line on the taut face
-    s.q.x += (a.q.x + (bx - a.q.x) * t + sg * out * F.u - s.q.x) * w * k; s.q.z += (a.q.z + (b.q.z - a.q.z) * t + fwd * F.u - s.q.z) * w * k; } }); }
+    s.q.x += (a.q.x + (bx - a.q.x) * t + sg * out * F.u * F.kx - s.q.x) * w * k; s.q.z += (a.q.z + (b.q.z - a.q.z) * t + fwd * F.u * F.kx - s.q.z) * w * k; } }); }
 /* bones <- the control vector x */
 function f3Apply(F, x) { const u = F.u, X = F3_IDX;
-  const deg = Math.max(-2, Math.min(32, x[X.jaw[0]])), sh = X.jawSh[0], sl = Math.max(0, deg - 5) / 10;   // past ~5 degrees the jaw also slides forward and down
+  const deg = Math.max(-2, Math.min(32, x[X.jaw[0]])) * F.jk, sh = X.jawSh[0], sl = Math.max(0, deg - 5) / 10;   // past ~5 degrees the jaw also slides forward and down
   F.Jq.setFromAxisAngle(F3_X, deg * F3_RAD); _f3v.set(x[sh] * u, (x[sh + 1] - .012 * sl) * u, (x[sh + 2] + .05 * sl) * u);
   F.J.compose(_f3v.add(F.piv), F.Jq, F3_ONE).multiply(_f3m.makeTranslation(-F.piv.x, -F.piv.y, -F.piv.z));
   F.spots.forEach(s => { const c = s.spec; if (c.eye) return;
     // slant: a brow pressed down lays the inner end of the lid at a slant; droop: a sad brow lets its outer end hang
-    if (c.lid) { const E = F.eye[s.side]; s.a = f3LidDeg(F, s.side, c.lid[0], x) * c.lid[1] * F3_RAD; if (c.slant) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browI[s.side] + 1] - .05) / .1) * w * 9 * F3_RAD; } if (c.droop) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browO[s.side] + 1] - .02) / .08) * f3Clamp((x[X.browI[s.side] + 1] + .02) / .08) * w * 8 * F3_RAD; } s.jq.setFromAxisAngle(F3_X, s.a); s.q.copy(s.p).sub(E).applyQuaternion(s.jq).add(E); }
+    if (c.lid) { const E = F.eye[s.side]; s.a = f3LidDeg(F, s.side, c.lid[0], x) * c.lid[1] * s.lk * F3_RAD; if (c.slant) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browI[s.side] + 1] - .05) / .1) * w * (F.slide ? 4 : 9) * F3_RAD; } if (c.droop) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browO[s.side] + 1] - .02) / .08) * f3Clamp((x[X.browI[s.side] + 1] + .02) / .08) * w * (F.slide ? 4 : 8) * F3_RAD; } if (F.slide) { s.jq.identity(); s.q.copy(s.p); const d = s.a / F3_RAD / F.slide; s.q.y -= d * u; s.q.z += .05 * u * Math.min(1, Math.abs(d) * 5); } else { s.jq.setFromAxisAngle(F3_X, s.a); s.q.copy(s.p).sub(E).applyQuaternion(s.jq).add(E); } }
     else f3Point(F, s, x); });
   f3Taut(F, x);
   F.spots.forEach(s => { const c = s.spec;
-    if (c.eye) { const g = X.gaze[0], E = F.eye[s.side]; _f3q.setFromAxisAngle(F3_Y, (x[g] + (E.x >= F.cx ? 1 : -1) * x[g + 2]) * F3_RAD); _f3q2.setFromAxisAngle(F3_X, -x[g + 1] * F3_RAD); _f3q.multiply(_f3q2);
+    if (c.eye) { const g = X.gaze[0], E = F.eye[s.side]; _f3q.setFromAxisAngle(F3_Y, (x[g] + (E.x >= F.cx ? 1 : -1) * x[g + 2]) * F.gz * F3_RAD); _f3q2.setFromAxisAngle(F3_X, -x[g + 1] * F.gz * F3_RAD); _f3q.multiply(_f3q2);
       s.D.makeTranslation(E.x, E.y, E.z).multiply(_f3m.makeRotationFromQuaternion(_f3q)).multiply(_f3m.makeTranslation(-E.x, -E.y, -E.z)).multiply(s.W); }
     else if (s.to) {   // a chain: from its point to the next one, turned and stretched along itself
       _f3v.copy(s.to.p).sub(s.p); _f3w.copy(s.to.q).sub(s.q); const l0 = _f3v.length(), l1 = _f3w.length(); _f3q.setFromUnitVectors(_f3v.divideScalar(l0), _f3w.divideScalar(l1 || 1));
@@ -157,11 +164,11 @@ function f3Apply(F, x) { const u = F.u, X = F3_IDX;
     s.D.multiply(s.K); });   // the real spot's move, handed to the bone where it is now
   F.spots.forEach(s => { if (s.par) _f3m2.copy(s.par.D).invert().multiply(s.D); else _f3m2.multiplyMatrices(s.parInv, s.D); _f3m2.decompose(s.b.position, s.b.quaternion, s.b.scale); });
   if (F.fangs) { const f = Math.max(0, x[X.fang[0]]); F.fangs.forEach(b => b.scale.set(1 - .12 * Math.min(1, f), 1 + f * b.userData.f3k, 1 - .12 * Math.min(1, f))); }
-  if (F.irises) { const a = Math.max(.3, 1 + x[X.iris[0]]), b = Math.max(.25, Math.min(2.1, 1 + x[X.pupil[0]])); F.irises.forEach(e => { e.iris.scale.set(a, a, 1); e.pupil.scale.set(b, b, 1); }); }
+  if (F.irises) { const a = Math.max(.3, 1 + x[X.iris[0]]), b = Math.max(.25, Math.min(2.1, 1 + x[X.pupil[0]])); F.irises.forEach(e => { if (!e.pupil) { const c = a * (1 + .35 * (b - 1)); e.iris.scale.set(c, c, 1); return; } e.iris.scale.set(a, a, 1); e.pupil.scale.set(b, b, 1); }); }
   f3Folds(F, x); F.live = true; }
 const _f3m2f = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
 /* every face bone back exactly where the model has it */
-function f3Rest(F) { F.spots.forEach(s => { s.b.position.copy(s.rest.p); s.b.quaternion.copy(s.rest.q); s.b.scale.copy(s.rest.s); }); if (F.fangs) F.fangs.forEach(b => b.scale.set(1, 1, 1)); if (F.irises) F.irises.forEach(e => { e.iris.scale.set(1, 1, 1); e.pupil.scale.set(1, 1, 1); }); f3FoldRest(F); F.live = false; }
+function f3Rest(F) { F.spots.forEach(s => { s.b.position.copy(s.rest.p); s.b.quaternion.copy(s.rest.q); s.b.scale.copy(s.rest.s); }); if (F.fangs) F.fangs.forEach(b => b.scale.set(1, 1, 1)); if (F.irises) F.irises.forEach(e => { e.iris.scale.set(1, 1, 1); if (e.pupil) e.pupil.scale.set(1, 1, 1); }); f3FoldRest(F); F.live = false; }
 
 /* Eyeballs and teeth are hard: each one belongs to ONE bone. Weights painted over the whole head can leave a share of
    the lids on the white of the eye (Lucia: a third of it), so a blink would drag the eyeball. Only these pieces of
@@ -173,7 +180,7 @@ function f3Pieces(g) { const pa = g.attributes.position, n = pa.count, id = new 
   const out = new Map(); for (let i = 0; i < n; i++) { const r = f(id[i]); if (!out.has(r)) out.set(r, []); out.get(r).push(i); } return [...out.values()]; }
 /* Lucia's teeth, gums, tongue and inner lips share one material whose picture is grey: once the mouth opens it reads as a
    slab of stone. Teeth get a warm white, everything soft a wet pink (vertex colours on this model's own copy). */
-function f3MouthInk(F) { if (F.id !== 'lucia') return; F.root.traverse(o => { if (!o.isSkinnedMesh || /_ink$/.test(o.name) || !/teeth/i.test((o.material && o.material.name) || '')) return;
+function f3MouthInk(F) { if (F.id !== 'base') return; F.root.traverse(o => { if (!o.isSkinnedMesh || /_ink$/.test(o.name) || !/teeth/i.test((o.material && o.material.name) || '')) return;
   const g = o.geometry, n = g.attributes.position.count, c = new Float32Array(n * 3); let z0 = 1e9, z1 = -1e9; const pz = g.attributes.position; for (let i = 0; i < n; i++) { z0 = Math.min(z0, pz.getZ(i)); z1 = Math.max(z1, pz.getZ(i)); }
   f3Pieces(g).forEach(L => { const tooth = L.length <= 200, k = tooth ? [1.12, 1.1, 1.02] : [1.2, .5, .5]; L.forEach(i => { const d = (pz.getZ(i) - z0) / (z1 - z0), m = (tooth ? .4 : .05) + (tooth ? .6 : .95) * Math.pow(f3Clamp((d - .3) / .65), tooth ? 1.4 : 2.4); c.set(k.map(v => v * m), i * 3); }); });   // darker the deeper it lies: no light reaches the throat
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material = o.material.clone(); if (typeof c3dShadeHook === 'function') c3dShadeHook(o.material); o.material.vertexColors = true; o.material.needsUpdate = true; }); }
@@ -209,10 +216,10 @@ const F3_MOUTH_LINES = [
   {id: 'chin', mid: 1, at: [['lipBelow', 0, -.02, .9], ['lipBelow', .13, -.035, .7], ['lipBelow', .25, -.1, .05]], deep: .34, how: x => 9 * x[F3_IDX.chin[0] + 1] + 2 * x[F3_IDX.lipLM[0] + 1] - .06 * x[F3_IDX.jaw[0]] - .3}];
 const F3_EYE_CUT = l => l.cut ? l.cut : l.at.length > 2 ? 2 : 1;   // pieces between two points
 const [F3_EYE_SEG, F3_MOUTH_SEG] = [F3_EYE_LINES, F3_MOUTH_LINES].map(L => L.reduce((n, l) => n + (l.at.length - 1) * F3_EYE_CUT(l), 0));   // straight pieces, one side
-function f3Creases(F, x, L, seg, g, w, on) { const f = F.fold, U = f.lineU, G = U[g].value, K = U[w].value; let any = 0;
+function f3Creases(F, x, L, seg, g, w, on) { const f = F.fold, U = f.lineU, G = U[g].value, K = U[w].value, cs = L === F3_EYE_LINES ? F.csE : F.csM; let any = 0;
   [0, 1].forEach(sd => { const right = sd === f.right, sg = right ? 1 : -1; let q = right ? seg : 0;
-    const pt = (a, lift) => { if (a[0] === 'eye') return [sg * (.5 + a[1]), a[2] + lift * x[F3_IDX.cheek[sd] + 1]]; const b = F.by[a[0].replace('$', 'LR'[sd])]; if (!b) return null; const k = a[4] == null ? 1 : a[4]; return [(b.p.x + (b.q.x - b.p.x) * k - F.cx) / F.u + sg * a[1], (b.p.y + (b.q.y - b.p.y) * k - f.ey) / F.u + a[2]]; };
-    L.forEach(l => { const own = f3Clamp(l.how(x, sd)) * l.deep, both = l.mid ? (own + f3Clamp(l.how(x, 1 - sd)) * l.deep) / 2 : own, h = Math.max(own, both); any += h;   // mid: starts on the middle of the forehead, as strong on both sides there
+    const pt = (a, lift) => { if (a[0] === 'eye') return [sg * (.5 + a[1] * cs[0]), a[2] * cs[1] + lift * x[F3_IDX.cheek[sd] + 1]]; const b = F.by[a[0].replace('$', 'LR'[sd])]; if (!b) return null; const k = a[4] == null ? 1 : a[4]; return [(b.p.x + (b.q.x - b.p.x) * k - F.cx) / F.u + sg * a[1] * cs[0], (b.p.y + (b.q.y - b.p.y) * k - f.ey) / F.u + a[2] * cs[1]]; };
+    L.forEach(l => { const own = f3Clamp(l.how(x, sd)) * l.deep * F.cr, both = l.mid ? (own + f3Clamp(l.how(x, 1 - sd)) * l.deep * F.cr) / 2 : own, h = Math.max(own, both); any += h;   // mid: starts on the middle of the forehead, as strong on both sides there
       const P = l.at.map(a => pt(a, l.lift || 0)), n = P.length - 1, m = F3_EYE_CUT(l), ok = h > 0 && P.every(p => p);
       const on = t => { const k = Math.min(n - 1, Math.floor(t)), e = t - k, a = P[Math.max(0, k - 1)], b = P[k], c = P[k + 1], d = P[Math.min(n, k + 2)], g = j => .5 * (2 * b[j] + (c[j] - a[j]) * e + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * e * e + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * e * e * e); return [g(0), g(1), l.at[k][3] + (l.at[k + 1][3] - l.at[k][3]) * e]; };   // a smooth curve through the points
       let a = ok && on(0); for (let i = 1; i <= n * m; i++, q++) { if (!ok) { K[q].set(0, 0, 0); continue; } const b = on(i / m); G[q].set(a[0], a[1], b[0], b[1]); K[q].set(a[2], b[2], both + (own - both) * Math.min(1, (i - 1) / m / 1.5)); a = b; } }); }); U[on].value = any; }
@@ -221,12 +228,14 @@ const F3_LINE_SEG = 4;   // straight pieces per line
 function f3LineHook(mat, u) { const was = mat.onBeforeCompile, key = mat.customProgramCacheKey, n = F3_LINE_SEG + 1;
   mat.onBeforeCompile = function (sh, R) { if (was) was.call(this, sh, R); Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 f3p;\nvarying vec3 vF3p;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF3p = f3p;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ['#include <common>', 'varying vec3 vF3p; uniform vec3 f3Ll[' + n + ']; uniform vec3 f3Lr[' + n + ']; uniform vec2 f3Lk; uniform vec4 f3Eg[' + 2 * F3_EYE_SEG + ']; uniform vec3 f3Ew[' + 2 * F3_EYE_SEG + ']; uniform float f3Eon; uniform vec4 f3Mg[' + 2 * F3_MOUTH_SEG + ']; uniform vec3 f3Mw[' + 2 * F3_MOUTH_SEG + ']; uniform float f3Mon;',
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ['#include <common>', 'varying vec3 vF3p; uniform vec3 f3Ll[' + n + ']; uniform vec3 f3Lr[' + n + ']; uniform vec2 f3Lk; uniform vec4 f3Eg[' + 2 * F3_EYE_SEG + ']; uniform vec3 f3Ew[' + 2 * F3_EYE_SEG + ']; uniform float f3Eon; uniform vec4 f3Mg[' + 2 * F3_MOUTH_SEG + ']; uniform vec3 f3Mw[' + 2 * F3_MOUTH_SEG + ']; uniform float f3Mon; uniform float f3In;',
       'float f3Ln( vec2 p, vec3 a, vec3 b ) { vec2 d = b.xy - a.xy; float t = clamp( dot( p - a.xy, d ) / dot( d, d ), 0.0, 1.0 ), w = max( mix( a.z, b.z, t ), 0.02 ), r = length( p - a.xy - d * t );',
       '  return ( 0.6 * exp( - r * r / ( 0.0005 * w * w ) ) + 0.4 * w * exp( - r * r / 0.0045 ) ) * min( 1.0, w * 1.5 ); }'].join('\n'))   // a thin crease with a soft edge
       // skin tucked under at the lip corner shows its back: light it like its front, not as a dark wedge
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nif ( vF3p.z > -0.35 ) normal *= faceDirection;\n#endif')
-      .replace('#include <color_fragment>', ['#include <color_fragment>', 'if ( vF3p.z > -0.45 && vF3p.y < -0.35 && f3Lk.x + f3Lk.y > 0.0 ) { float a = 0.0;',
+      .replace('#include <color_fragment>', ['#include <color_fragment>',
+      // a fitted mouth can lack lining at its sides: the back of the cheek seen through it is the inside of the mouth
+      '#ifdef DOUBLE_SIDED\nif ( f3In > 0.0 && ! gl_FrontFacing && vF3p.z > -1.6 && vF3p.y < -0.45 ) diffuseColor.rgb = vec3( 0.17, 0.05, 0.06 );\n#endif', 'if ( vF3p.z > -0.45 && vF3p.y < -0.35 && f3Lk.x + f3Lk.y > 0.0 ) { float a = 0.0;',
       '  for ( int i = 0; i < ' + (n - 1) + '; i ++ ) a = max( a, vF3p.x < 0.0 ? f3Ln( vF3p.xy, f3Ll[ i ], f3Ll[ i + 1 ] ) : f3Ln( vF3p.xy, f3Lr[ i ], f3Lr[ i + 1 ] ) );',
       '  a *= smoothstep( -0.4, -0.1, vF3p.z ); diffuseColor.rgb *= 1.0 - min( 0.75, a * ( vF3p.x < 0.0 ? f3Lk.x : f3Lk.y ) ) * vec3( 0.78, 0.96, 0.96 ); }',
       'if ( f3Eon > 0.0 && vF3p.z > -0.45 && vF3p.y > -0.6 ) { float a = 0.0;',
@@ -243,8 +252,8 @@ function f3Line(F, x) { const f = F.fold, l = F3_FOLD.line, U = f.lineU; [0, 1].
   U.f3Lk.value.setComponent(right ? 1 : 0, a && b ? f3Clamp(l.how(x, sd)) * l.deep : 0); if (!a || !b) return;
   const ex = F.end && F.end[sd] != null ? b.q.x + (F.end[sd] - b.q.x) * .55 : b.q.x, ax = (a.q.x - F.cx) / F.u + sg * l.from[1], ay = (a.q.y - f.ey) / F.u + l.from[2], bx = (ex - F.cx) / F.u + sg * l.to[1], by = (b.q.y - f.ey) / F.u + l.to[2];
   for (let i = 0; i <= F3_LINE_SEG; i++) { const t = i / F3_LINE_SEG, h = 4 * t * (1 - t); out[i].set(ax + (bx - ax) * t + sg * h * l.bow, ay + (by - ay) * t, .05 + .95 * Math.pow(Math.sin(Math.PI * Math.pow(t, .65)), 1.1)); } }); }
-function f3FoldSetup(F) { F.fold = null; if (F.id !== 'lucia') return; const idx = new Map(F.spots.map(s => [s.b, s])), ms = [], pts = [], at = new Map(), tris = [], v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(F.root.matrixWorld).invert();
-  F.root.traverse(o => { if (!o.isSkinnedMesh || /_ink$/.test(o.name) || !/^(face|lips|torso|ears?)/i.test(((o.material && o.material.name) || '').replace(/^.*?(?=face|lips|torso|ears?)/i, ''))) return;
+function f3FoldSetup(F) { F.fold = null; if (F.id !== 'base') return; const idx = new Map(F.spots.map(s => [s.b, s])), ms = [], pts = [], at = new Map(), tris = [], v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(F.root.matrixWorld).invert();
+  F.root.traverse(o => { if (F.fit ? !o.userData.ffSkin : !o.isSkinnedMesh || /_ink$/.test(o.name) || !/^(face|lips|torso|ears?)/i.test(((o.material && o.material.name) || '').replace(/^.*?(?=face|lips|torso|ears?)/i, ''))) return;
     const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, id = new Int32Array(n).fill(-1); let hit = 0;
     const gets = i => { const w = []; for (let k = 0; k < 4; k++) { const x = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)][k], s = idx.get(o.skeleton.bones[[si.getX(i), si.getY(i), si.getZ(i), si.getW(i)][k]]); if (x > .001 && s) w.push(s, x); } if (w.length) hit++; return w; };
     const W = []; for (let i = 0; i < n; i++) W.push(gets(i)); if (!hit) return; ms.push({o, g, n, id, W}); });
@@ -256,12 +265,13 @@ function f3FoldSetup(F) { F.fold = null; if (F.id !== 'lucia') return; const idx
   const N = pts.length, f = F.fold = {N, T: Uint32Array.from(tris), P0: new Float32Array(N * 3), P: new Float32Array(N * 3), n0: new Float32Array(N * 3), n: new Float32Array(N * 3), c0: new Float32Array(N), c: new Float32Array(N), w: pts.map(p => p.w), nb: [], ms: []};
   pts.forEach((p, i) => f.P0.set(p.p, i * 3)); const nb = pts.map(() => new Set()); for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) { nb[tris[t + k]].add(tris[t + (k + 1) % 3]); nb[tris[t + k]].add(tris[t + (k + 2) % 3]); } f.nb = nb.map(s => Uint32Array.from(s));
   f3FoldGeo(f, f.P0, f.n0, f.c0);
-  const pts0 = () => Array.from({length: F3_LINE_SEG + 1}, () => new THREE.Vector3()), U = f.lineU = {f3Ll: {value: pts0()}, f3Lr: {value: pts0()}, f3Lk: {value: new THREE.Vector2()}, f3Eg: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Ew: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector3())}, f3Eon: {value: 0}, f3Mg: {value: Array.from({length: 2 * F3_MOUTH_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Mw: {value: Array.from({length: 2 * F3_MOUTH_SEG}, () => new THREE.Vector3())}, f3Mon: {value: 0}}; f.right = F.eye[0].x > F.eye[1].x ? 0 : 1;   // right: which side of the face lies at x > 0
+  const pts0 = () => Array.from({length: F3_LINE_SEG + 1}, () => new THREE.Vector3()), U = f.lineU = {f3Ll: {value: pts0()}, f3Lr: {value: pts0()}, f3Lk: {value: new THREE.Vector2()}, f3Eg: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Ew: {value: Array.from({length: 2 * F3_EYE_SEG}, () => new THREE.Vector3())}, f3Eon: {value: 0}, f3Mg: {value: Array.from({length: 2 * F3_MOUTH_SEG}, () => new THREE.Vector4(0, 0, 1, 1))}, f3Mw: {value: Array.from({length: 2 * F3_MOUTH_SEG}, () => new THREE.Vector3())}, f3Mon: {value: 0}, f3In: {value: F.fit ? 1 : 0}}; f.right = F.eye[0].x > F.eye[1].x ? 0 : 1;   // right: which side of the face lies at x > 0
   f.ey = (F.eye[0].y + F.eye[1].y) / 2; f.ez = (F.eye[0].z + F.eye[1].z) / 2;
   ms.forEach(m => { const g = m.g.clone(), shells = f3Shells(m.o); shells.forEach(q => { q.geometry = g; }); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.n * 3).fill(1), 3));
     const fp = new THREE.BufferAttribute(new Float32Array(m.n * 3).fill(-9), 3); g.setAttribute('f3p', fp);
-    m.o.material = m.o.material.clone(); if (typeof c3dShadeHook === 'function') c3dShadeHook(m.o.material); f3LineHook(m.o.material, U); m.o.material.vertexColors = true; m.o.material.needsUpdate = true;
-    const list = []; for (let i = 0; i < m.n; i++) if (m.id[i] >= 0) list.push(i); f.ms.push({pos: fp, nor: g.attributes.normal, col: g.attributes.color, list: Uint32Array.from(list), id: m.id, n0: Float32Array.from(g.attributes.normal.array)}); }); }
+    m.o.material = m.o.material.clone(); if (typeof c3dShadeHook === 'function') c3dShadeHook(m.o.material); f3LineHook(m.o.material, U); m.o.material.vertexColors = true; if (!(m.o.morphTargetInfluences || []).some(Boolean)) m.o.material.morphTargets = false;   // shape keys take 8 of the 16 values a graphics card allows per point; none is in use here
+    m.o.material.needsUpdate = true;
+    const list = []; for (let i = 0; i < m.n; i++) if (m.id[i] >= 0) list.push(i); f.ms.push({wet: F.fit && F.fit.wet && F.fit.wet.get(m.o) || null, pos: fp, nor: g.attributes.normal, col: g.attributes.color, list: Uint32Array.from(list), id: m.id, n0: Float32Array.from(g.attributes.normal.array)}); }); }
 /* normals and how hollow each point is, from the points P */
 function f3FoldGeo(f, P, n, c) { const T = f.T; n.fill(0);
   for (let t = 0; t < T.length; t += 3) { const a = T[t] * 3, b = T[t + 1] * 3, d = T[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
@@ -281,7 +291,7 @@ function f3Folds(F, x) { const f = F.fold; if (!f) return; F.spots.forEach(s => 
       let X = x, Y = y, Z = z; for (let k = 0; k < w.length; k += 2) { const e = w[k].M.elements, b = w[k + 1]; X += (e[0] * x + e[1] * y + e[2] * z - x) * b; Y += (e[4] * x + e[5] * y + e[6] * z - y) * b; Z += (e[8] * x + e[9] * y + e[10] * z - z) * b; }
       const l = Math.hypot(X, Y, Z) || 1; na[o] = X / l; na[o + 1] = Y / l; na[o + 2] = Z / l;
       pa[o] = (P[a] - F.cx) / F.u; pa[o + 1] = (P[a + 1] - f.ey) / F.u; pa[o + 2] = (P[a + 2] - f.ez) / F.u;
-      const d = Math.min(F3_FOLD.max, dk[p]); ca[o] = 1 - d * F3_FOLD.tint[0]; ca[o + 1] = 1 - d * F3_FOLD.tint[1]; ca[o + 2] = 1 - d * F3_FOLD.tint[2]; }
+      const d = Math.min(F3_FOLD.max, dk[p]); ca[o] = 1 - d * F3_FOLD.tint[0]; ca[o + 1] = 1 - d * F3_FOLD.tint[1]; ca[o + 2] = 1 - d * F3_FOLD.tint[2]; if (m.wet && m.wet[i]) { const e = m.wet[i]; ca[o] *= 1 - .5 * e; ca[o + 1] *= 1 - .8 * e; ca[o + 2] *= 1 - .75 * e; } }
     m.nor.needsUpdate = m.col.needsUpdate = m.pos.needsUpdate = true; }); }
 function f3FoldRest(F) { if (F.fold) F.fold.lineU.f3Lk.value.set(0, 0), F.fold.lineU.f3Eon.value = F.fold.lineU.f3Mon.value = 0; if (F.fold) F.fold.ms.forEach(m => { m.nor.array.set(m.n0); m.col.array.fill(1); m.nor.needsUpdate = m.col.needsUpdate = true; }); }
 /* a mesh and its ink outline (same geometry) */
@@ -291,7 +301,7 @@ function f3CleanSkin(F) { const done = new Set(), all = []; F.root.traverse(o =>
     const eye = /iris|sclera|pupil|cornea|(^|[^a-z])eyes?([^a-z]|$)/.test(nm) && !/brow|lash|lid/.test(nm), teeth = /teeth/.test(nm); if (!eye && !teeth) return; done.add(o.geometry);
     const g = o.geometry.clone(); f3Shells(o).forEach(c => { c.geometry = g; });   // fighters share geometry: this model gets its own
     const sk = o.skeleton.bones, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; if (!si || !sw || sw.normalized) return;
-    const want = eye ? F.R.eyes : F.id === 'lucia' ? ['upperTeeth', 'lowerTeeth'] : []; const wi = want.map(n => sk.findIndex(b => b.name === n)); if (!wi.length || wi.some(i => i < 0)) return;
+    const want = eye ? F.R.eyes : F.id === 'base' ? ['upperTeeth', 'lowerTeeth'] : []; const wi = want.map(n => sk.findIndex(b => b.name === n)); if (!wi.length || wi.some(i => i < 0)) return;
     f3Pieces(g).forEach(L => { if (teeth && L.length > 200) return;   // the gums / mouth bag bend with the lips
       const t = wi.map(() => 0); L.forEach(i => { for (let k = 0; k < 4; k++) { const w = wi.indexOf(si.array[i * 4 + k]); if (w >= 0) t[w] += sw.array[i * 4 + k]; } });
       const best = t[0] >= t[1] ? 0 : 1; if (t[best] <= 0) return;
@@ -299,19 +309,19 @@ function f3CleanSkin(F) { const done = new Set(), all = []; F.root.traverse(o =>
     si.needsUpdate = sw.needsUpdate = true; }); }
 /* Lucia's upper lip: some points on its edge and lining follow the jaw by a tenth to a fifth, so an open mouth drags them down into a
    dark flap beside the corner. That share goes back to the upper lip (this model's own copy only). */
-function f3UpperLip(F) { if (F.id !== 'lucia') return; const done = new Set(), all = []; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name)) all.push(o); });
+function f3UpperLip(F) { if (F.id !== 'base') return; const done = new Set(), all = []; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name)) all.push(o); });
   all.forEach(o => { if (done.has(o.geometry)) return; const sk = o.skeleton.bones, s0 = o.geometry.attributes.skinIndex, w0 = o.geometry.attributes.skinWeight; if (!s0 || !w0 || w0.normalized) return;
     const up = new Set(), low = new Set(); let jaw = -1; sk.forEach((b, i) => { if (/^lipUpper/.test(b.name)) up.add(i); else if (/^lipLower/.test(b.name)) low.add(i); else if (b.name === F.R.jaw) jaw = i; });
     const fix = []; for (let i = 0; i < s0.count; i++) { let u = 0, l = 0, j = -1, m = -1; for (let k = 0; k < 4; k++) { const b = s0.array[i * 4 + k], w = w0.array[i * 4 + k]; if (w <= 0) continue; if (up.has(b)) { u += w; if (m < 0 || w > w0.array[i * 4 + m]) m = k; } else if (low.has(b)) l += w; else if (b === jaw) j = k; } if (j >= 0 && u > .35 && l < .1 && w0.array[i * 4 + j] < .35) fix.push([i * 4 + j, i * 4 + m]); }
     if (!fix.length) return; const g = o.geometry.clone(); done.add(g); f3Shells(o).forEach(c => { c.geometry = g; }); const sw = g.attributes.skinWeight; fix.forEach(([j, m]) => { sw.array[m] += sw.array[j]; sw.array[j] = 0; }); sw.needsUpdate = true; }); }
 /* Fangs: each canine gets a bone of its own at its gum line (under the teeth bone it sits on), so "baring fangs" is a
    bone's length too. 0 = the tooth as modelled. Only for teeth modelled one by one. */
-function f3Fangs(F, W) { if (F.id !== 'lucia') return; let T = null; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /teeth/i.test((o.material && o.material.name) || '')) T = o; }); if (!T) return;
+function f3Fangs(F, W) { if (F.id !== 'base') return; let T = null; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /teeth/i.test((o.material && o.material.name) || '')) T = o; }); if (!T) return;
   const g = T.geometry, v = new THREE.Vector3(), sk = T.skeleton, up = sk.bones.findIndex(b => b.name === 'upperTeeth'), lo = sk.bones.findIndex(b => b.name === 'lowerTeeth'), si = g.attributes.skinIndex; if (up < 0 || lo < 0) return;
   const inv = new THREE.Matrix4().copy(F.root.matrixWorld).invert(), at = i => { v.fromBufferAttribute(g.attributes.position, i); T.boneTransform(i, v); return v.applyMatrix4(T.matrixWorld).applyMatrix4(inv); };
   const teeth = f3Pieces(g).filter(L => L.length <= 200).map(L => { const lo3 = [9, 9, 9], hi = [-9, -9, -9]; L.forEach(i => at(i).toArray().forEach((a, k) => { lo3[k] = Math.min(lo3[k], a); hi[k] = Math.max(hi[k], a); })); return {L, a: lo3, b: hi, x: (lo3[0] + hi[0]) / 2 - F.cx, z: hi[2], j: si.array[L[0] * 4] === up ? up : si.array[L[0] * 4] === lo ? lo : -1}; });
   F.fangs = []; const ibs = [];
-  [up, lo].forEach(j => [1, -1].forEach(sd => { const row = teeth.filter(t => t.j === j && t.x * sd > .03 * F.u).sort((p, q) => q.z - p.z), t = row[1]; if (!t) return;   // front to back: lateral incisor, canine
+  [up, lo].forEach(j => [1, -1].forEach(sd => { const row = teeth.filter(t => t.j === j && t.x * sd > (F.fit ? .1 * F.kx : .03) * F.u).sort((p, q) => q.z - p.z), t = row[1]; if (!t) return;   // front to back: lateral incisor, canine
     const par = sk.bones[j], y = j === up ? t.b[1] : t.a[1], hold = new THREE.Bone(), b = new THREE.Bone(); b.name = 'Swing_Fang_' + (j === up ? 'U' : 'D') + (sd > 0 ? 'L' : 'R'); hold.name = b.name + '_0'; b.userData.f3k = j === up ? 1 : .6;
     const loc = W(par).invert().multiply(new THREE.Matrix4().makeTranslation((t.a[0] + t.b[0]) / 2, y, (t.a[2] + t.b[2]) / 2)); loc.decompose(hold.position, hold.quaternion, hold.scale); par.add(hold); hold.add(b);   // hold = the socket, b only ever scales
     t.L.forEach(i => { si.array[i * 4] = sk.bones.length + F.fangs.length; }); F.fangs.push(b); ibs.push(loc.invert().multiply(sk.boneInverses[j])); }));
@@ -321,7 +331,7 @@ function f3Fangs(F, W) { if (F.id !== 'lucia') return; let T = null; F.root.trav
 /* Irises: a bone at the middle of each iris disc and one for the pupil on it (both under the eyeball's bone, only ever
    scaled), so eyes can stare with small irises or widen their pupils. The iris disc is a ring: its inner edge belongs to the
    pupil, its outer edge to the iris. The white of the eye has a hole as big as the iris: the hole's edge goes with the iris too. */
-function f3Irises(F, W) { if (F.id !== 'lucia') return; const ms = []; F.root.traverse(o => { const n = (o.material && o.material.name) || ''; if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /iris|pupil|sclera/i.test(n)) ms.push({o, pupil: /pupil/i.test(n), white: /sclera/i.test(n)}); });
+function f3Irises(F, W) { if (F.id !== 'base') return; const ms = []; F.root.traverse(o => { const n = (o.material && o.material.name) || ''; if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /iris|pupil|sclera/i.test(n)) ms.push({o, pupil: /pupil/i.test(n), white: /sclera/i.test(n)}); });
   if (!ms.some(m => m.pupil) || !ms.some(m => !m.pupil && !m.white)) return; const v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(F.root.matrixWorld).invert(), E = [null, null];
   const at = (o, i) => { v.fromBufferAttribute(o.geometry.attributes.position, i); o.boneTransform(i, v); return v.applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone(); };
   ms.forEach(m => { m.P = f3Pieces(m.o.geometry).map(L => { const q = L.map(i => at(m.o, i)), c = new THREE.Box3().setFromPoints(q); return {L, q, c: c.getCenter(new THREE.Vector3()), r: (c.max.x - c.min.x) / 2}; }); });
