@@ -104,6 +104,7 @@ function f3Setup(root) {
   F.spots.forEach(s => { s.par = by[s.b.parent.name] || null; s.parInv = s.par ? null : A(s.b.parent).invert(); });
   F.by = by; f3CleanSkin(F); f3UpperLip(F); f3Fangs(F, A); f3Irises(F, A); f3MouthInk(F); f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
 
+const _f3tilt = new THREE.Quaternion();
 /* one spot's place for this frame -> s.q (point) and s.jq (its share of the jaw's turn) */
 function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p.x >= F.cx ? 1 : -1, q = s.q.copy(s.p); s.jq.identity();
   const j = c.j || 0; if (j) { _f3v.copy(s.p).applyMatrix4(F.J); q.lerp(_f3v, j); s.jq.slerp(F.Jq, c.turn == null ? j : c.turn); }
@@ -111,8 +112,9 @@ function f3Point(F, s, x) { const c = s.spec, u = F.u, sg = s.side < 0 ? 1 : s.p
   if (c.mean) for (const k in c.mean) { const [a, b] = F3_IDX[k], w = c.mean[k] * u / 2; q.x += (x[a] - x[b]) * w; q.y += (x[a + 1] + x[b + 1]) * w; q.z += (x[a + 2] + x[b + 2]) * w; }
   if (c.bulge) { const o = F3_IDX.corner[s.side], d = Math.max(0, x[o]) * c.bulge * u; q.x += sg * d * .45; q.z += d; }   // skin a stretched corner pushes together piles up in front of it: that is the fold, and the cheek
   if (c.mid) { const o = F3_IDX[c.mid][0]; q.x += x[o] * u; q.y += x[o + 1] * u; q.z += x[o + 2] * u; }
-  if (c.sink) q.y -= c.sink * u * Math.min(.14, Math.max(0, x[F3_IDX.lipLM[0] + 1]));   // a raised lower lip covers the lower teeth: hers are modelled so high that they also have to give way
-  if (c.drop) { const t = Math.max(x[F3_IDX.jaw[0]] / 7, x[F3_IDX.lipUM[0] + 1] / .1), k = Math.max(0, Math.min(1, t)); q.y -= (F.R.drop || 0) * u * k * k * (3 - 2 * k); }
+  if (c.sink) { const k = Math.min(.14, Math.max(0, x[F3_IDX.lipLM[0] + 1])), a = -Math.min(1, k / .09) * 23 * F3_RAD; q.y -= c.sink * u * (k + Math.min(.06, k * .7)); q.y += .2 * u * Math.sin(a); q.z += .4 * u * Math.sin(a); s.jq.multiply(_f3tilt.setFromAxisAngle(F3_X, a)); }   // and lie flatter: her back teeth stand ~.15 u higher than the front ones and would stick up as tusks beside a small opening
+  // a raised lower lip covers the lower teeth: hers are modelled so high that they also have to give way
+  if (c.drop) { const t = Math.max(x[F3_IDX.jaw[0]] / 4.5, x[F3_IDX.lipUM[0] + 1] / .1), k = Math.max(0, Math.min(1, t)); q.y -= (F.R.drop || 0) * u * k * k * (3 - 2 * k); }
   if (c.tongue) { const o = F3_IDX.tongue[0], w = c.tongue * u; q.x += x[o] * w; q.y += x[o + 1] * w; q.z += x[o + 2] * w; }
   return s; }
 /* how far (degrees, + = down) a lid spot turns round its eyeball */
@@ -203,7 +205,7 @@ const F3_MOUTH_LINES = [
   {id: 'smile', at: [['nostril$', .03, 0, .3], ['lipCorner$', -.12, .055, 1], ['lipCorner$', -.045, -.045, 1.4], ['lipCorner$', -.035, -.19, .05]], cut: 3, deep: .23, how: (x, s) => 6 * Math.min(.22, x[F3_IDX.corner[s] + 1]) - 6 * Math.max(0, x[F3_IDX.corner[s] + 1] - .38) + 1.5 * x[F3_IDX.corner[s]] - .55 - Math.max(0, x[F3_IDX.jaw[0]] - 20) * .4},
   {id: 'sneer', at: [['nostril$', .03, .1, .1], ['nostril$', .085, .02, 1], ['nostril$', .15, -.12, .05]], deep: .36, how: (x, s) => 11 * x[F3_IDX.noseS[s] + 1] - 4 * f3TautK(x, s) - 4 * Math.max(0, x[F3_IDX.corner[s] + 1]) - .6},
   {id: 'dimple', at: [['lipCorner$', .01, .03, .3], ['lipCorner$', .03, 0, .7], ['lipCorner$', .02, -.05, .05]], deep: .4, how: (x, s) => 7 * Math.max(0, x[F3_IDX.corner[s] + 1]) + 3 * x[F3_IDX.corner[s]] - 4 * f3TautK(x, s) - .5},
-  {id: 'frown', at: [['lipCorner$', .02, -.02, .7], ['lipCorner$', .07, -.12, .9], ['lipCorner$', .08, -.26, .05]], deep: .42, how: (x, s) => -9 * x[F3_IDX.corner[s] + 1] - 4 * f3TautK(x, s) - .25},
+  {id: 'frown', at: [['lipCorner$', .02, -.02, .7], ['lipCorner$', .07, -.12, .9], ['lipCorner$', .08, -.26, .05]], deep: .28, how: (x, s) => -9 * x[F3_IDX.corner[s] + 1] - 4 * f3TautK(x, s) - .25},
   {id: 'chin', mid: 1, at: [['lipBelow', 0, -.02, .9], ['lipBelow', .13, -.035, .7], ['lipBelow', .25, -.1, .05]], deep: .34, how: x => 9 * x[F3_IDX.chin[0] + 1] + 2 * x[F3_IDX.lipLM[0] + 1] - .06 * x[F3_IDX.jaw[0]] - .3}];
 const F3_EYE_CUT = l => l.cut ? l.cut : l.at.length > 2 ? 2 : 1;   // pieces between two points
 const [F3_EYE_SEG, F3_MOUTH_SEG] = [F3_EYE_LINES, F3_MOUTH_LINES].map(L => L.reduce((n, l) => n + (l.at.length - 1) * F3_EYE_CUT(l), 0));   // straight pieces, one side
@@ -340,7 +342,7 @@ const F3_EYES = {
   neutral: {label: 'Neutral', on: 300, hold: 2000, off: 300, loop: true, blink: 1, live: {amp: .012}, p: {}},
   stoic: {label: 'Stoic', on: 380, hold: 3000, off: 420, loop: true, soft: true, blink: .45, live: {amp: .004}, p: {browI: [0, -.015, 0], browM: [0, -.015, 0], browO: [0, -.01, 0], lidU: .16, lidL: .02}},
   glare: {label: 'Glare', on: 130, hold: 2400, off: 320, loop: true, over: .06, asym: .1, blink: .25, live: {amp: .03}, p: {
-    browI: [-.07, -.155, .04], browM: [-.03, -.1, .02], browO: {L: [.01, .055, 0], R: [.01, .015, 0]}, browC: [0, -.05, .03], bridge: [0, .015, .01], pupil: -.2, lidU: .12, lidL: .3, cheek: {L: [0, .055, .015], R: [0, .025, .01]}, noseS: [0, .02, .005]}},
+    browI: [-.07, -.155, .04], browM: [-.03, -.1, .02], browO: {L: [.01, .075, 0], R: [.01, .04, 0]}, browC: [0, -.05, .03], bridge: [0, .015, .01], pupil: -.2, lidU: .12, lidL: .3, cheek: {L: [0, .055, .015], R: [0, .025, .01]}, noseS: [0, .02, .005]}},
   fury: {label: 'Fury', on: 75, hold: 700, off: 380, over: .1, asym: .14, blink: 0, live: {amp: .04, trem: .009}, p: {
     browI: [-.07, -.15, .04], browM: {L: [-.02, -.04, .02], R: [-.03, -.12, .02]}, browO: {L: [.01, .11, 0], R: [.01, .02, 0]}, browC: [0, -.065, .03], bridge: [0, .045, .02], noseS: [0, .06, .015], iris: -.1, pupil: -.25,
     lidU: {L: -.24, R: .04}, lidL: {L: .16, R: .34}, cheek: {L: [0, .03, .01], R: [0, .06, .02]}}},
@@ -365,24 +367,74 @@ const F3_EYES = {
     {t: 1050, d: 160, p: {lidU: .3, lidL: .56, browI: [-.095, .09, .035], browM: [-.02, -.07, .014], browO: [0, -.12, 0], browC: [0, .05, .025], cheek: [0, .17, .05], gaze: [1, -12]}, e: 'io'},
     {t: 1500, d: 320, p: {lidU: .1, lidL: .12, browI: [-.05, .15, .01], browM: [-.01, .06, 0], browO: [0, -.04, 0], browC: [0, .07, .01], cheek: [0, .02, 0], gaze: [0, -4]}, e: 'io'}]},
   sad: {label: 'Sad', on: 420, hold: 2800, off: 520, loop: true, soft: true, asym: .07, blink: .7, live: {amp: .02, breath: [3200, {browI: [0, .012, 0], lidU: .03}]}, p: {
-    browI: [-.07, .17, .02], browM: [-.025, .02, .01], browO: [0, -.1, 0], browC: [0, .05, .015], lidU: .24, lidL: .12, pupil: .25, gaze: [0, -7], cheek: [0, .02, 0]}},
+    browI: [-.08, .18, .025], browM: [-.03, .02, .012], browO: [0, -.1, 0], browC: [0, .055, .02], lidU: .22, lidL: .18, pupil: .25, gaze: [0, -4], cheek: [0, .02, 0]}},
   scared: {label: 'Scared', on: 95, hold: 1800, off: 460, loop: true, over: .06, asym: .06, blink: .35, live: {amp: .015, trem: .008}, p: {
     browI: [-.085, .21, .025], browM: [-.03, .1, .01], browO: [0, -.035, 0], browC: [0, .07, .02], lidU: -.33, lidL: .1, iris: -.16, pupil: .3, gaze: [0, 0]}},
   suspicious: {label: 'Suspicious', on: 240, hold: 2400, off: 360, loop: true, blink: .4, live: {amp: .02}, p: {
     browI: {L: [-.02, .02, .01], R: [-.06, -.12, .03]}, browM: {L: [0, .15, .01], R: [-.02, -.1, .015]}, browO: {L: [.01, .13, 0], R: [0, -.02, 0]}, browC: [0, -.02, .015], lidU: {L: .1, R: .24}, lidL: {L: .24, R: .42}, gaze: [9, 0], cheek: {L: [0, .02, 0], R: [0, .06, .02]}}},
   smug: {label: 'Smug', on: 300, hold: 2600, off: 400, loop: true, soft: true, blink: .4, live: {amp: .02}, p: {
-    browI: {L: [0, .03, 0], R: [-.01, -.03, .01]}, browM: {L: [0, .13, 0], R: [0, -.02, 0]}, browO: {L: [.01, .1, 0], R: [.01, .02, 0]}, lidU: {L: .34, R: .4}, lidL: .3, gaze: [5, -5], cheek: [0, .08, .025]}},
-  tired: {label: 'Tired', on: 520, hold: 3000, off: 520, loop: true, soft: true, asym: .1, blink: .9, live: {amp: .015, breath: [2600, {lidU: .13, browM: [0, -.012, 0]}]}, p: {
-    browI: [-.01, .045, 0], browM: [0, .02, 0], browO: [0, -.05, 0], lidU: .5, lidL: .08, gaze: [0, -9]}},
+    browI: {L: [0, .03, 0], R: [-.01, -.03, .01]}, browM: {L: [0, .16, 0], R: [0, -.025, 0]}, browO: {L: [.01, .12, 0], R: [.01, .02, 0]}, lidU: {L: .34, R: .4}, lidL: .3, gaze: [5, -5], cheek: [0, .08, .025]}},
+  tired: {label: 'Tired', on: 520, hold: 3000, off: 520, loop: true, soft: true, asym: .1, blink: .9, live: {amp: .015, breath: [2600, {lidU: .13, browM: [0, -.012, 0]}]}, p: {browC: [0, .025, .01], 
+    browI: [-.04, .1, .012], browM: [-.01, .03, .005], browO: [0, -.05, 0], lidU: .44, lidL: .08, gaze: [0, -9]}},
   closed: {label: 'Closed, calm', on: 320, hold: 2600, off: 380, loop: true, soft: true, blink: 0, live: {amp: .006}, p: {browI: [0, .005, 0], browM: [0, -.01, 0], lidU: .97, lidL: .05}},
   cold: {label: 'Cold stare', on: 340, hold: 2800, off: 360, loop: true, soft: true, blink: .12, live: {amp: .004}, p: {
     browI: [-.02, -.065, .02], browM: [-.01, -.085, .015], browO: [0, -.045, 0], browC: [0, -.02, .015], lidU: .28, lidL: .14, iris: -.12, pupil: -.45, gaze: [0, 2]}},
   wink: {label: 'Wink', on: 95, hold: 260, off: 240, over: .04, blink: 0, live: {amp: .01}, p: {
-    browI: {L: [0, .02, 0], R: [-.02, -.05, .015]}, browM: {L: [0, .1, 0], R: [0, -.07, .01]}, browO: {L: [0, .07, 0], R: [0, -.04, 0]}, lidU: {L: 0, R: .85}, lidL: {L: .2, R: .5}, cheek: {L: [0, .04, .01], R: [.01, .17, .05]}}},
+    browI: {L: [-.02, -.03, .015], R: [0, .04, 0]}, browM: {L: [0, -.05, .01], R: [0, .09, 0]}, browO: {L: [0, -.035, 0], R: [0, .06, 0]}, lidU: {L: .9, R: .06}, lidL: {L: .46, R: .2}, cheek: {L: [.01, .17, .05], R: [0, .05, .015]}}},
   dazed: {label: 'Dazed', on: 200, hold: 500, off: 620, asym: .3, blink: .5, live: {amp: .03}, keys: [
     {t: 200, d: 200, p: {browI: [0, .08, 0], browM: {L: [0, .15, 0], R: [0, .04, 0]}, browO: {L: [0, .08, 0], R: [0, -.02, 0]}, lidU: {L: 0, R: .26}, lidL: 0, pupil: .85, gaze: [-10, 5, 5]}, e: 'io'},
     {t: 760, d: 520, p: {browI: [0, .1, 0], browM: {L: [0, .12, 0], R: [0, .05, 0]}, browO: {L: [0, .06, 0], R: [0, -.02, 0]}, lidU: {L: .16, R: .1}, lidL: 0, pupil: .9, gaze: [7, 9, 7]}, e: 'io'},
-    {t: 1400, d: 600, p: {browI: [-.01, .09, 0], browM: {L: [0, .13, 0], R: [0, .03, 0]}, browO: {L: [0, .06, 0], R: [0, -.04, 0]}, lidU: {L: .08, R: .38}, lidL: .02, pupil: .8, gaze: [5, -6, 6]}, e: 'io'}]}};
+    {t: 1400, d: 600, p: {browI: [-.01, .09, 0], browM: {L: [0, .13, 0], R: [0, .03, 0]}, browO: {L: [0, .06, 0], R: [0, -.04, 0]}, lidU: {L: .08, R: .38}, lidL: .02, pupil: .8, gaze: [5, -6, 6]}, e: 'io'}]},
+  bored: {label: 'Bored, half lids', on: 420, hold: 3000, off: 460, loop: true, soft: true, asym: .06, blink: .8, live: {amp: .012, breath: [3600, {lidU: .05}]}, p: {
+    browI: [-.02, -.06, .015], browM: [0, -.06, .01], browO: [0, .01, 0], lidU: .4, lidL: .1, gaze: [0, -2]}},
+  weary: {label: 'Fed up', on: 460, hold: 3000, off: 500, loop: true, soft: true, blink: .7, live: {amp: .015, breath: [3400, {lidU: .05, browI: [0, .012, 0]}]}, p: {
+    browI: {L: [-.05, .13, .02], R: [-.05, .09, .02]}, browM: {L: [-.01, .05, .01], R: [-.01, -.01, .01]}, browO: [0, -.045, 0], browC: [0, .03, .015], lidU: {L: .34, R: .42}, lidL: {L: .12, R: .2}, gaze: [0, -3]}},
+  side_eye: {label: 'Side glance, wary', on: 260, hold: 2600, off: 380, loop: true, blink: .35, live: {amp: .015}, p: {
+    browI: [-.07, -.12, .035], browM: {L: [-.02, -.05, .02], R: [-.02, -.09, .02]}, browO: {L: [0, .05, 0], R: [0, .01, 0]}, browC: [0, -.035, .025], lidU: .2, lidL: {L: .28, R: .34}, pupil: -.1, gaze: [-15, 0], cheek: [0, .03, .01]}},
+  contempt: {label: 'Contempt, narrowed', on: 240, hold: 2600, off: 380, loop: true, asym: .1, blink: .2, live: {amp: .02, twitch: {noseS: [0, .02, .004]}}, p: {
+    browI: [-.07, -.16, .045], browM: [-.03, -.11, .025], browO: [0, .035, 0], browC: [0, -.055, .03], bridge: [0, .025, .012], lidU: .38, lidL: .42, pupil: -.2, noseS: [0, .05, .01], cheek: [0, .06, .02]}},
+  judging: {label: 'Judging, one brow up', on: 260, hold: 2600, off: 380, loop: true, soft: true, blink: .35, live: {amp: .015}, p: {
+    browI: {L: [0, .1, 0], R: [-.03, -.05, .02]}, browM: {L: [0, .21, 0], R: [0, -.05, .01]}, browO: {L: [.01, .13, 0], R: [0, -.01, 0]}, lidU: {L: .36, R: .44}, lidL: .16, gaze: [-3, -3], cheek: [0, .02, 0]}},
+  incredulous: {label: 'Incredulous', on: 130, hold: 1800, off: 380, loop: true, over: .06, asym: .1, blink: .3, live: {amp: .02}, p: {
+    browI: [-.05, -.02, .02], browM: [-.01, .05, .012], browO: [.005, .09, 0], browC: [0, .01, .015], lidU: -.07, lidL: .06, iris: 0, pupil: -.15}},
+  eye_roll: {label: 'Eye roll', on: 260, hold: 800, off: 460, asym: .1, blink: .1, live: {amp: .015}, keys: [
+    {t: 240, d: 240, p: {browI: [-.01, .05, 0], browM: [0, .06, 0], browO: [0, .02, 0], lidU: .24, lidL: .1, gaze: [-15, 5]}, e: 'io'},
+    {t: 620, d: 420, p: {browI: [-.05, .15, .02], browM: [-.01, .1, 0], browO: [0, .01, 0], browC: [0, .05, .015], lidU: .02, lidL: .04, gaze: [-5, 19]}, e: 'io'},
+    {t: 1050, d: 460, p: {browI: [-.05, .13, .02], browM: [-.01, .08, 0], browO: [0, 0, 0], browC: [0, .045, .015], lidU: .08, lidL: .06, gaze: [10, 15]}, e: 'io'}]},
+  hurt_shut: {label: 'Hurting, eyes shut', on: 130, hold: 900, off: 480, loop: true, asym: .1, blink: 0, live: {amp: .025, trem: .005}, p: {
+    browI: [-.09, .08, .035], browM: [-.035, -.05, .02], browO: [-.005, -.1, 0], browC: [0, .02, .03], bridge: [0, .02, .012], noseS: [0, .05, .01], lidU: .97, lidL: .34, cheek: [0, .11, .035]}},
+  hurt: {label: 'Hurting', on: 160, hold: 1600, off: 480, loop: true, blink: .4, live: {amp: .02, trem: .004}, p: {
+    browI: [-.085, .04, .035], browM: [-.03, -.05, .02], browO: [0, -.07, 0], browC: [0, .01, .03], lidU: {L: .34, R: .42}, lidL: {L: .28, R: .36}, noseS: [0, .03, .005], cheek: [0, .07, .02]}},
+  soft: {label: 'Soft, warm', on: 320, hold: 2800, off: 440, loop: true, soft: true, asym: .06, blink: .9, live: {amp: .018}, p: {
+    browI: [0, .08, 0], browM: [0, .07, 0], browO: [0, .01, 0], lidU: .14, lidL: .26, pupil: .25, cheek: [0, .09, .025]}},
+  coy: {label: 'Coy, looking away', on: 300, hold: 2400, off: 420, loop: true, soft: true, asym: .08, blink: .8, live: {amp: .02}, p: {
+    browI: [-.005, .11, 0], browM: [0, .1, 0], browO: [0, .03, 0], browC: [0, .03, 0], lidU: .16, lidL: .26, pupil: .25, gaze: [-14, 5], cheek: [0, .09, .028]}},
+  bright: {label: 'Bright, playful', on: 170, hold: 2200, off: 400, loop: true, over: .06, asym: .08, blink: .7, live: {amp: .025}, p: {
+    browI: [0, .15, 0], browM: [0, .18, 0], browO: [0, .11, 0], browC: [0, .05, 0], lidU: -.1, lidL: .26, pupil: .25, cheek: [0, .11, .03]}},
+  cheeky: {label: 'Cheeky squint', on: 190, hold: 1700, off: 400, loop: true, over: .04, blink: .3, live: {amp: .025}, p: {
+    browI: {L: [-.02, .09, 0], R: [-.04, .03, .02]}, browM: {L: [0, .08, 0], R: [0, -.04, .01]}, browO: {L: [0, .02, 0], R: [0, -.04, 0]}, lidU: {L: .2, R: .34}, lidL: {L: .34, R: .44}, pupil: .15, cheek: {L: [0, .12, .035], R: [0, .19, .055]}}},
+  dreamy: {label: 'Dreamy, half lids', on: 420, hold: 3000, off: 520, loop: true, soft: true, asym: .05, blink: .8, live: {amp: .015, breath: [3400, {lidU: .05}]}, p: {
+    browI: [-.02, .11, .005], browM: [0, .06, 0], browO: [0, -.03, 0], lidU: .36, lidL: .22, pupil: .5, gaze: [0, -2], cheek: [0, .05, .015]}},
+  longing: {label: 'Longing', on: 420, hold: 3000, off: 520, loop: true, soft: true, asym: .06, blink: .8, live: {amp: .015, breath: [3200, {browI: [0, .012, 0]}]}, p: {
+    browI: [-.06, .19, .01], browM: [-.01, .1, 0], browO: [0, -.05, 0], browC: [0, .05, .01], lidU: .22, lidL: .2, pupil: .5, cheek: [0, .04, .01]}},
+  kiss_closed: {label: 'Closed, tender', on: 380, hold: 2200, off: 460, loop: true, soft: true, blink: 0, live: {amp: .008}, p: {
+    browI: [0, .11, 0], browM: [0, .1, 0], browO: [0, .01, 0], lidU: 1, lidL: .12, cheek: [0, .03, .01]}},
+  grieving: {label: 'Grieving, eyes shut', on: 420, hold: 2400, off: 560, loop: true, soft: true, asym: .06, blink: 0, live: {amp: .015, trem: .003, breath: [1700, {browI: [0, .015, 0]}]}, p: {
+    browI: [-.085, .17, .03], browM: [-.03, .01, .012], browO: [0, -.11, 0], browC: [0, .05, .025], lidU: 1, lidL: .24, cheek: [0, .05, .015]}},
+  tearful: {label: 'Holding back tears', on: 360, hold: 2800, off: 520, loop: true, soft: true, asym: .05, blink: .35, live: {amp: .012, trem: .003}, p: {
+    browI: [-.085, .2, .025], browM: [-.03, .06, .01], browO: [0, -.08, 0], browC: [0, .06, .02], lidU: .02, lidL: .26, pupil: .4, cheek: [0, .03, .01]}},
+  seethe: {label: 'Seething, hooded', on: 200, hold: 2600, off: 360, loop: true, over: .03, asym: .1, blink: .2, live: {amp: .025}, p: {
+    browI: [-.08, -.16, .045], browM: [-.03, -.07, .025], browO: {L: [.01, .08, 0], R: [.01, .055, 0]}, browC: [0, -.05, .03], bridge: [0, .02, .01], lidU: .28, lidL: .26, pupil: -.2, cheek: [0, .035, .01], noseS: [0, .03, .006]}},
+  glare_wide: {label: 'Glare, eyes wide', on: 120, hold: 2000, off: 340, loop: true, over: .07, asym: .08, blink: .15, live: {amp: .03, trem: .004}, p: {
+    browI: [-.08, -.135, .045], browM: [-.03, -.05, .022], browO: [.01, .09, 0], browC: [0, -.045, .03], bridge: [0, .03, .014], lidU: -.1, lidL: .2, iris: -.05, pupil: -.25, cheek: [0, .04, .012], noseS: [0, .05, .01]}},
+  weighing: {label: 'Weighing up', on: 260, hold: 2600, off: 380, loop: true, asym: .1, blink: .35, live: {amp: .015}, p: {
+    browI: [-.075, -.07, .035], browM: [-.02, -.05, .02], browO: [0, .02, 0], browC: [0, -.01, .025], lidU: .08, lidL: .2, pupil: -.1, cheek: [0, .015, .005]}},
+  bright_side: {label: 'Bright, up to something', on: 180, hold: 2200, off: 400, loop: true, over: .05, asym: .08, blink: .7, live: {amp: .025}, p: {
+    browI: [0, .15, 0], browM: [0, .17, 0], browO: [0, .1, 0], browC: [0, .05, 0], lidU: -.08, lidL: .24, pupil: .25, gaze: [-13, 6], cheek: [0, .1, .03]}},
+  disinterest: {label: 'Not interested', on: 340, hold: 3000, off: 440, loop: true, soft: true, asym: .1, blink: .7, live: {amp: .012, breath: [3600, {lidU: .04}]}, p: {
+    browI: [-.045, -.09, .03], browM: [-.01, -.07, .02], browO: [0, .02, 0], browC: [0, -.02, .02], lidU: .3, lidL: .16, pupil: -.05, gaze: [-5, -1]}},
+  squeeze: {label: 'Squeezed shut', on: 100, hold: 800, off: 440, loop: true, asym: .1, blink: 0, live: {amp: .025, trem: .005}, p: {
+    browI: [-.09, -.07, .045], browM: [-.035, -.12, .025], browO: [-.008, -.09, 0], browC: [0, -.035, .035], bridge: [0, .05, .02], noseS: [0, .09, .018], lidU: .98, lidL: .46, cheek: [0, .16, .05]}}};
 const F3_MOUTHS = {
   neutral: {label: 'Neutral', on: 300, hold: 2000, off: 300, loop: true, live: {amp: .008, breath: [3400, {nostril: [.008, .003, 0]}]}, p: {}},
   stoic: {label: 'Stoic (set)', on: 380, hold: 3000, off: 420, loop: true, soft: true, live: {amp: .003, breath: [4200, {nostril: [.008, .003, 0]}]}, p: {lipUM: [0, -.008, 0], lipLM: [0, .01, 0], lipLI: [0, .008, 0], corner: [0, -.012, 0], chin: [0, .012, .005]}},
@@ -399,7 +451,7 @@ const F3_MOUTHS = {
   growl_fangs: {label: 'Growl, baring fangs', on: 105, hold: 1800, off: 360, loop: true, over: .08, asym: .1, live: {amp: .035, trem: .003, twitch: {noseS: [0, .025, .005], lipUO: [0, .025, 0], nostril: [0, .012, 0]}}, p: {
     jaw: 9, fang: .55, corner: {L: [.19, .12, -.07], R: [.16, .03, -.06]}, lipUM: [0, 0.160, .012], lipUI: {L: [.01, 0.220, .01], R: [.01, 0.180, .01]}, lipUO: {L: [.025, .13, 0], R: [.02, .12, 0]}, lipLM: [0, -.045, 0], lipLI: [.01, -.06, 0], lipLO: [.03, -.075, 0],
     nostril: {L: [.05, .075, 0], R: [.045, .05, 0]}, noseS: {L: [0, .1, .02], R: [0, .07, .015]}, crease: {L: [.045, .1, .02], R: [.035, .06, .016]}, bridge: [0, .03, .015], cheek: {L: [0, .08, .025], R: [0, .05, .015]}, chin: [0, 0, 0], jowl: [.035, 0, 0]}},
-  shout_growl: {label: 'Shout, growling', on: 100, hold: 700, off: 340, over: .08, asym: .14, lead: {jaw: 0, jawSh: 0, corner: 0, noseS: 40, fang: 60}, live: {amp: .03, trem: .007, jawTrem: 1.3}, keys: [
+  shout_growl: {label: 'Shout, growling', on: 100, hold: 700, off: 340, over: .08, asym: .14, lead: {jaw: 0, jawSh: 0, corner: 0, lipUM: 0, lipUI: 0, lipUO: 0, noseS: 40, fang: 60}, live: {amp: .03, trem: .007, jawTrem: 1.3}, keys: [
     {t: 90, d: 90, p: {jaw: 6, lipLM: [0, .02, .01], lipLI: [0, .02, .01], corner: [.06, -.02, -.03], nostril: [.03, .03, 0], noseS: [0, .05, .01], chin: [0, .03, .01]}, e: 'io'},
     {t: 185, d: 95, p: {jaw: 30, fang: .4, corner: [.14, .09, -.15], lipUM: [0, 0.185, .01], lipUI: [.02, 0.205, .008], lipUO: [.05, .16, -.04], lipLM: [0, -.03, -.005], lipLI: [.025, -.035, -.004], lipLO: [.05, -.06, -.04],
       nostril: [.05, .06, 0], noseS: [0, .1, .02], crease: [.05, .08, -.01], bridge: [0, .03, .015], cheek: [.015, .08, .035], jowl: [.02, -.01, 0], jawSh: [0, -.03, 0], tongue: [0, -.07, -.09]}, e: 'over'}]},
@@ -422,8 +474,8 @@ const F3_MOUTHS = {
     {t: 1500, d: 330, p: {jaw: 17, corner: [-.095, .01, .03], lipLI: [-.005, .13, .01], lipLO: [-.04, .1, .015], lipUO: [-.035, .005, .015], lipUM: [0, 0.01, .012], lipUI: [-.005, 0.01, .012], lipLM: [0, 0.132, .01], jowl: [-.022, 0, -.004], nostril: [.05, .02, 0], tongue: [0, -.01, .02]}, e: 'io'}]},
   rally: {label: 'Battle call', on: 120, hold: 800, off: 380, over: .06, asym: .08, lead: {jaw: 10, jawSh: 10, corner: 0, lipLO: 0, lipLI: 0, lipLM: 0}, live: {amp: .025, breath: [620, {jaw: 2.4, corner: [-.012, 0, .004]}]}, p: {
     jaw: 32, corner: [.14, .12, -.16], lipUM: [0, .09, .01], lipUI: [.03, .1, .004], lipUO: [.05, .06, -.045], lipLM: [0, .04, 0], lipLI: [.03, .035, 0], lipLO: [.06, 0, -.04], cheek: [.02, .09, .035], crease: [.03, .05, -.01], nostril: [.045, .025, 0], noseS: [0, .05, .01], jowl: [-.045, -.025, -.012], jawSh: [0, -.05, 0], chin: [0, -.05, .015], tongue: [0, -.07, -.08]}},
-  smirk: {label: 'Smirk', on: 240, hold: 2400, off: 420, loop: true, over: .03, live: {amp: .025}, p: {
-    corner: {L: [.13, .2, -.05], R: [.01, -.01, 0]}, lipUO: {L: [.02, .02, -.005], R: [0, 0, 0]}, lipLO: {L: [.04, .06, -.012], R: [0, 0, 0]}, lipUI: {L: [.01, .006, 0], R: [0, -.004, 0]}, lipUM: [.01, -.006, 0], lipLM: [.01, .008, 0], cheek: {L: [.015, .08, .03], R: [0, 0, 0]}, noseS: {L: [0, .02, 0], R: [0, 0, 0]}, nostril: {L: [.012, .006, 0], R: [0, 0, 0]}}},
+  smirk: {label: 'Smirk', on: 240, hold: 2400, off: 420, loop: true, over: .03, live: {amp: .025}, p: {jowl: {L: [.03, .03, 0], R: [0, 0, 0]}, crease: {L: [.045, .045, .01], R: [0, 0, 0]}, 
+    corner: {L: [.15, .21, -.06], R: [.015, -.01, 0]}, lipUO: {L: [.02, .02, -.005], R: [0, 0, 0]}, lipLO: {L: [.04, .06, -.012], R: [0, 0, 0]}, lipUI: {L: [.01, .006, 0], R: [0, -.004, 0]}, lipUM: [.01, -.006, 0], lipLM: [.01, .008, 0], cheek: {L: [.018, .1, .035], R: [0, 0, 0]}, noseS: {L: [0, .02, 0], R: [0, 0, 0]}, nostril: {L: [.012, .006, 0], R: [0, 0, 0]}}},
   grin: {label: 'Cocky grin', on: 200, hold: 2200, off: 420, loop: true, over: .05, live: {amp: .03}, p: {
     jaw: 2.5, corner: {L: [.2, .27, -.075], R: [.07, .05, -.02]}, lipUO: {L: [.03, -.06, -.02], R: [.02, .03, 0]}, lipUI: {L: [.018, .13, 0], R: [.004, .055, 0]}, lipUM: [.01, .09, 0], lipLO: {L: [.045, .05, -.014], R: [.02, .02, 0]}, lipLI: {L: [.012, .025, 0], R: [.004, .03, 0]}, lipLM: [.01, .03, 0], cheek: {L: [.02, .11, .035], R: [0, .03, .01]}, noseS: {L: [0, .04, .008], R: [0, 0, 0]}, nostril: {L: [.03, .016, 0], R: [.01, 0, 0]}}},
   laugh: {label: 'Laugh', on: 180, hold: 1100, off: 460, asym: .1, live: {amp: .02}, keys: [
@@ -433,8 +485,8 @@ const F3_MOUTHS = {
     {t: 620, d: 140, p: {jaw: 11, corner: [.2, .315, -.075], lipUO: [.025, -.045, -.016], lipUI: [.018, .09, 0], lipUM: [0, .078, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.025, .11, .04], noseS: [0, .025, 0], nostril: [.02, .008, 0]}, e: 'io'},
     {t: 775, d: 145, p: {jaw: 18, corner: [.2, .335, -.075], lipUO: [.025, -.045, -.016], lipUI: [.018, .095, 0], lipUM: [0, .08, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.025, .125, .04], noseS: [0, .03, 0], nostril: [.03, .01, 0]}, e: 'io'},
     {t: 960, d: 170, p: {jaw: 10, corner: [.19, .295, -.07], lipUO: [.025, -.045, -.016], lipUI: [.018, .09, 0], lipUM: [0, .078, 0], lipLO: [.045, .07, -.014], lipLI: [.012, .06, 0], lipLM: [0, .05, 0], cheek: [.022, .1, .035], noseS: [0, .02, 0], nostril: [.02, .008, 0]}, e: 'io'}]},
-  frown: {label: 'Frown, sad', on: 380, hold: 2800, off: 520, loop: true, soft: true, asym: .08, live: {amp: .02, trem: .0015, breath: [3200, {nostril: [.01, .004, 0]}]}, p: {
-    corner: [.03, -.12, -.005], lipUO: [.01, -.035, 0], lipLO: [.02, -.03, .004], lipUM: [0, .006, .008], lipUI: [0, .004, .006], lipLM: [0, .04, .016], lipLI: [0, .036, .014], chin: [0, .06, .025], jowl: [.012, -.015, 0]}},
+  frown: {label: 'Frown, sad', on: 380, hold: 2800, off: 520, loop: true, soft: true, asym: .08, live: {amp: .02, trem: .0015, breath: [3200, {nostril: [.01, .004, 0]}]}, p: {crease: [.012, .02, .005], 
+    corner: [.03, -.14, -.005], lipUO: [.01, -.035, 0], lipLO: [.02, -.03, .004], lipUM: [0, .022, .012], lipUI: [0, .016, .01], lipLM: [0, .058, .022], lipLI: [0, .05, .018], chin: [0, .09, .034], jowl: [.012, -.015, 0]}},
   scared: {label: 'Scared', on: 150, hold: 2000, off: 480, loop: true, asym: .06, live: {amp: .02, trem: .004, jawTrem: .5}, p: {
     jaw: 8, corner: [.23, -.12, -.15], lipUM: [0, .085, 0], lipUI: [.02, .09, 0], lipUO: [.06, .02, -.045], lipLM: [0, .035, 0], lipLI: [.03, .015, 0], lipLO: [.08, -.05, -.05], nostril: [.03, .008, 0], jowl: [.02, -.03, 0], chin: [0, -.01, 0]}},
   grit: {label: 'Gritted teeth', on: 120, hold: 2000, off: 340, loop: true, asym: .1, live: {amp: .03, trem: .005, breath: [900, {nostril: [.014, .008, 0], jowl: [.014, 0, 0]}]}, p: {
@@ -448,16 +500,112 @@ const F3_MOUTHS = {
   pressed: {label: 'Lips pressed', on: 200, hold: 2400, off: 360, loop: true, asym: .08, live: {amp: .015, breath: [2200, {nostril: [.018, .008, 0]}]}, p: {
     corner: [.12, -.055, -.05], lipUM: [0, -.05, -.05], lipUI: [.012, -.045, -.05], lipUO: [.03, -.025, -.03], lipLM: [0, .055, -.055], lipLI: [.012, .05, -.055], lipLO: [.03, .03, -.035], chin: [0, .075, .03], jowl: [.05, .015, .005], nostril: [.02, .008, 0]}},
   pant: {label: 'Panting', on: 200, hold: 1500, off: 460, asym: .06, loop: true, live: {amp: .02, breath: [620, {jaw: 4.5, nostril: [.018, .006, 0], lipLM: [0, .01, 0]}]}, p: {
-    jaw: 13, corner: [.03, -.015, -.01], lipUM: [0, .035, .004], lipUI: [.004, .035, .004], lipUO: [.01, -.01, 0], lipLM: [0, .035, .008], lipLI: [.004, .03, .006], lipLO: [.01, .03, 0], tongue: [0, .0, .02], nostril: [.02, .005, 0]}}};
+    jaw: 13, corner: [.03, -.015, -.01], lipUM: [0, .035, .004], lipUI: [.004, .035, .004], lipUO: [.01, -.01, 0], lipLM: [0, .035, .008], lipLI: [.004, .03, .006], lipLO: [.01, .03, 0], tongue: [0, .0, .02], nostril: [.02, .005, 0]}},
+  bored: {label: 'Bored, flat', on: 380, hold: 3000, off: 440, loop: true, soft: true, asym: .1, live: {amp: .01, breath: [3600, {nostril: [.012, .004, 0]}]}, p: {
+    corner: [.015, -.055, 0], lipUO: [.005, -.015, 0], lipLO: [.01, -.01, .003], lipLM: [0, .02, .012], lipLI: [0, .018, .01], chin: [0, .03, .012], jowl: [.012, -.008, 0]}},
+  mouth_aside: {label: 'Mouth to one side', on: 280, hold: 2400, off: 400, loop: true, live: {amp: .015}, p: {
+    corner: {L: [.09, .03, -.02], R: [-.1, .0, .025]}, lipUM: [.06, .008, .012], lipUI: {L: [.05, .008, .01], R: [-.06, .008, .014]}, lipUO: {L: [.06, .012, -.004], R: [-.08, .004, .018]}, lipLM: [.06, .025, .014], lipLI: {L: [.05, .025, .01], R: [-.06, .025, .016]}, lipLO: {L: [.06, .02, -.004], R: [-.08, .015, .018]}, chin: [.02, .05, .02], cheek: {L: [.01, .04, .015], R: [0, 0, 0]}, crease: {L: [.02, .02, .005], R: [0, 0, 0]}}},
+  tucked: {label: 'Corner tucked, doubtful', on: 260, hold: 2600, off: 380, loop: true, live: {amp: .015}, p: {
+    corner: {L: [.13, .06, -.06], R: [.05, -.035, -.015]}, lipUO: {L: [.04, .004, -.02], R: [.015, -.01, 0]}, lipLO: {L: [.045, .03, -.02], R: [.02, 0, 0]}, lipUM: [.01, -.012, -.004], lipUI: [.006, -.01, -.004], lipLM: [.01, .028, .004], lipLI: [.006, .026, .002], chin: [0, .05, .02], cheek: {L: [.01, .05, .02], R: [0, 0, 0]}, crease: {L: [.03, .025, .006], R: [0, 0, 0]}, jowl: {L: [.03, .01, 0], R: [.01, 0, 0]}}},
+  purse: {label: 'Pursed, disapproving', on: 240, hold: 2400, off: 380, loop: true, asym: .14, live: {amp: .012}, p: {
+    corner: [-.045, -.015, .012], lipUM: [0, .01, .035], lipUI: [-.004, .008, .032], lipUO: [-.02, -.008, .02], lipLM: [0, .05, .045], lipLI: [-.002, .048, .04], lipLO: [-.012, .03, .025], chin: [0, .085, .032], nostril: [.02, .015, 0], noseS: [0, .03, .005], jowl: [.02, 0, .004]}},
+  smile_soft: {label: 'Soft smile, lips parted', on: 300, hold: 2600, off: 460, loop: true, soft: true, asym: .1, live: {amp: .02}, p: {
+    jaw: 3.6, corner: [.11, .165, -.045], lipUO: [.03, .0, -.01], lipUI: [.01, .055, .002], lipUM: [0, .055, .002], lipLO: [.03, .1, -.01], lipLI: [.008, .09, .002], lipLM: [0, .09, .002], cheek: [.015, .08, .03], crease: [.03, .03, .008], jowl: [.02, .02, 0]}},
+  smile_dimple: {label: 'Dimpled smile', on: 280, hold: 2600, off: 460, loop: true, over: .02, asym: .06, live: {amp: .02}, p: {
+    corner: [.17, .23, -.085], lipUO: [.05, .03, -.025], lipLO: [.05, .055, -.025], lipUI: [.014, -.012, -.006], lipLI: [.012, .012, -.006], lipUM: [0, -.022, -.004], lipLM: [0, .008, -.002], cheek: [.025, .13, .045], crease: [.055, .05, .01], noseS: [0, .015, 0], jowl: [.045, .05, .0], chin: [0, .02, .008]}},
+  parted: {label: 'Lips softly parted', on: 340, hold: 2600, off: 440, loop: true, soft: true, asym: .05, live: {amp: .012, breath: [3000, {jaw: .7}]}, p: {
+    jaw: 6, corner: [-.045, .07, .012], lipUM: [0, .078, .026], lipUI: [0, .07, .024], lipUO: [-.006, .012, .008], lipLM: [0, .1, .032], lipLI: [0, .115, .028], lipLO: [-.02, .165, .014]}},
+  playful_open: {label: 'Playful, open', on: 200, hold: 2000, off: 420, loop: true, over: .04, asym: .1, live: {amp: .025, breath: [1100, {jaw: 1}]}, p: {
+    jaw: 7.8, corner: [.12, .215, -.045], lipUO: [.03, .0, -.015], lipUI: [.012, .105, 0], lipUM: [0, .1, 0], lipLO: [.03, .175, -.01], lipLI: [.008, .125, .006], lipLM: [0, .1, .006], cheek: [.02, .1, .035], crease: [.045, .04, .01], noseS: [0, .015, 0], nostril: [.02, .006, 0], jowl: [.02, .03, 0]}},
+  laugh_side: {label: 'Lopsided laugh', on: 200, hold: 1900, off: 420, loop: true, over: .05, live: {amp: .03, breath: [760, {jaw: 1.6}]}, p: {
+    jaw: 12.5, corner: {L: [.12, .17, -.04], R: [.19, .36, -.075]}, lipUO: {L: [.025, -.02, -.01], R: [.03, .02, -.02]}, lipUI: {L: [.01, .06, 0], R: [.018, .11, 0]}, lipUM: [-.01, .1, 0], lipLO: {L: [.025, .15, -.006], R: [.04, .185, -.012]}, lipLI: {L: [.008, .12, 0], R: [.012, .145, 0]}, lipLM: [-.01, .11, 0], cheek: {L: [.015, .07, .025], R: [.025, .14, .045]}, crease: {L: [.03, .03, .006], R: [.06, .07, .012]}, noseS: {L: [0, .01, 0], R: [0, .04, .006]}, nostril: [.025, .01, 0]}},
+  kiss: {label: 'Kiss', on: 320, hold: 1100, off: 420, loop: true, soft: true, over: .02, live: {amp: .01}, p: {
+    corner: [-.115, .07, .045], lipUO: [-.055, .045, .08], lipUI: [-.02, .076, .16], lipUM: [0, .055, .175], lipLO: [-.03, .085, .075], lipLI: [-.004, .06, .13], lipLM: [0, .03, .16], chin: [0, .04, .02], jowl: [-.035, 0, -.004], cheek: [-.005, 0, 0]}},
+  snarl_talk: {label: 'Snarl through parted lips', on: 160, hold: 2200, off: 360, loop: true, over: .04, asym: .14, live: {amp: .025, trem: .002, breath: [1300, {nostril: [.015, .01, 0]}]}, p: {
+    jaw: 6.3, corner: [-.03, .01, 0], lipUM: [0, .125, .026], lipUI: [0, .13, .024], lipUO: [-.01, .04, .006], lipLM: [0, .1, .022], lipLI: [0, .1, .018], lipLO: [-.008, .15, .01], nostril: [.045, .045, 0], noseS: [0, .08, .015], crease: [.02, .05, .008], cheek: [0, .05, .015], chin: [0, .02, .01], jowl: [.02, 0, 0]}},
+  sneer: {label: 'Sneer, one side', on: 190, hold: 2200, off: 380, loop: true, over: .04, live: {amp: .025, twitch: {noseS: [0, .025, .005], lipUO: [0, .015, 0]}}, p: {
+    jaw: 7, corner: {L: [.07, .08, -.03], R: [.0, -.07, 0]}, lipUM: [.012, .12, .01], lipUI: {L: [.02, .17, .008], R: [0, .06, .008]}, lipUO: {L: [.04, .15, -.01], R: [.005, -.005, 0]}, lipLM: [.008, .13, .008], lipLI: {L: [.012, .145, .004], R: [0, .14, .008]}, lipLO: {L: [.03, .165, -.008], R: [.005, .145, .002]}, nostril: {L: [.05, .075, 0], R: [.025, .02, 0]}, noseS: {L: [0, .15, .025], R: [0, .05, .01]}, crease: {L: [.04, .11, .015], R: [.005, .02, .004]}, cheek: {L: [.005, .09, .03], R: [0, .02, .005]}, chin: [0, .03, .012]}},
+  scowl: {label: 'Scowl, chin up', on: 240, hold: 2600, off: 400, loop: true, asym: .1, live: {amp: .02, trem: .0015}, p: {
+    corner: [.06, -.16, -.02], lipUO: [.02, -.045, -.004], lipUI: [.004, .03, .01], lipUM: [0, .045, .014], lipLO: [.03, -.04, -.004], lipLI: [.004, .065, .02], lipLM: [0, .085, .024], chin: [0, .13, .045], nostril: [.04, .035, 0], noseS: [0, .07, .012], crease: [.025, .03, .006], jowl: [.04, -.02, .004]}},
+  loathing: {label: 'Lip raised in loathing', on: 240, hold: 2400, off: 400, loop: true, asym: .14, live: {amp: .02, twitch: {noseS: [0, .02, .004]}}, p: {
+    jaw: 3.6, corner: [.03, -.035, -.01], lipUO: [.012, -.02, 0], lipUI: [.004, .085, .018], lipUM: [0, .075, .02], lipLO: [.016, .125, .004], lipLI: [.002, .115, .02], lipLM: [0, .115, .022], chin: [0, .07, .028], nostril: [.045, .06, 0], noseS: [0, .12, .02], crease: [.025, .08, .012], cheek: [0, .05, .015], jowl: [.025, -.01, 0]}},
+  shout_narrow: {label: 'Shout, narrow', on: 105, hold: 800, off: 360, over: .06, asym: .06, lead: {jaw: 0, jawSh: 0, corner: 0, lipUM: 0, lipUI: 0, lipUO: 0}, live: {amp: .025, trem: .005, jawTrem: 1}, keys: [
+    {t: 85, d: 85, p: {jaw: 4, lipLM: [0, .02, .01], corner: [.02, -.01, 0], nostril: [.02, .02, 0]}, e: 'io'},
+    {t: 185, d: 100, p: {jaw: 25, corner: [-.08, .05, -.005], lipUM: [0, .1, .02], lipUI: [-.008, .1, .018], lipUO: [-.02, .06, .008], lipLM: [0, .125, .018], lipLI: [-.008, .12, .016], lipLO: [-.03, .1, .01], nostril: [.05, .035, 0], noseS: [0, .07, .014], crease: [.01, .06, 0], cheek: [0, .03, .01], jowl: [-.045, -.01, -.006], tongue: [0, -.05, -.05]}, e: 'over'}]},
+  lip_curl: {label: 'Lip curl, "really?"', on: 220, hold: 2000, off: 380, loop: true, live: {amp: .02}, p: {
+    jaw: 6.8, corner: {L: [-.05, .03, .016], R: [-.04, -.02, .01]}, lipUM: [.01, .115, .03], lipUI: {L: [.004, .145, .028], R: [0, .08, .024]}, lipUO: {L: [-.016, .085, .014], R: [-.018, .01, .012]}, lipLM: [0, .1, .04], lipLI: [-.002, .105, .034], lipLO: {L: [-.018, .13, .018], R: [-.018, .15, .018]}, nostril: {L: [.03, .04, 0], R: [.02, .02, 0]}, noseS: {L: [0, .08, .014], R: [0, .03, .006]}, crease: {L: [.015, .06, .01], R: [.005, .02, .004]}, chin: [0, .03, .012]}},
+  appalled: {label: 'Appalled, "ugh"', on: 170, hold: 1700, off: 420, loop: true, asym: .14, live: {amp: .02, breath: [1500, {jaw: 1.2}]}, p: {
+    jaw: 17.5, corner: [-.05, .01, .002], lipUM: [0, .125, .02], lipUI: [0, .13, .018], lipUO: [-.022, .07, .008], lipLM: [0, .14, .016], lipLI: [0, .135, .014], lipLO: [-.022, .14, .01], nostril: [.035, .035, 0], noseS: [0, .08, .015], crease: [.012, .07, .008], cheek: [0, .04, .012], tongue: [0, -.02, -.02]}},
+  moan: {label: 'Moan of pain', on: 180, hold: 1300, off: 480, loop: true, live: {amp: .02, trem: .004, breath: [1300, {jaw: 1.6}]}, p: {
+    jaw: 13, corner: {L: [-.03, -.05, -.004], R: [-.04, -.02, .002]}, lipUM: [0, .065, .016], lipUI: [-.002, .068, .014], lipUO: {L: [-.018, .015, .006], R: [-.02, .03, .006]}, lipLM: [0, .135, .018], lipLI: [-.002, .14, .016], lipLO: [-.018, .165, .01], nostril: [.03, .02, 0], noseS: [0, .05, .01], crease: [.012, .04, .006], cheek: [0, .05, .015], chin: [0, .02, .01], jowl: [.0, -.012, 0]}},
+  cry_out: {label: 'Cry out, crooked', on: 130, hold: 900, off: 460, over: .04, live: {amp: .025, trem: .005, jawTrem: .8}, p: {
+    jaw: 20, corner: {L: [-.07, .06, .005], R: [.07, -.02, -.04]}, lipUM: [-.035, .11, .01], lipUI: {L: [-.03, .13, .014], R: [.03, .1, .004]}, lipUO: {L: [-.04, .1, .008], R: [.06, .04, -.025]}, lipLM: [-.04, .12, .012], lipLI: {L: [-.03, .125, .012], R: [.035, .08, .002]}, lipLO: {L: [-.035, .11, .008], R: [.04, .08, -.02]}, nostril: [.04, .03, 0], noseS: {L: [0, .05, .01], R: [0, .09, .016]}, crease: {L: [.01, .04, .004], R: [.03, .07, .0]}, cheek: {L: [0, .05, .015], R: [.005, .08, .025]}, tongue: [0, 0, 0]}},
+  grimace_thin: {label: 'Grimace, lips just open', on: 150, hold: 1300, off: 460, loop: true, asym: .08, live: {amp: .02, trem: .004, breath: [1100, {nostril: [.014, .008, 0]}]}, p: {
+    jaw: 4, corner: [.15, .045, -.085], lipUM: [0, .095, .002], lipUI: [.014, .1, 0], lipUO: [.055, .01, -.025], lipLM: [0, .085, .002], lipLI: [.014, .085, 0], lipLO: [.055, .135, -.022], nostril: [.03, .04, 0], noseS: [0, .1, .018], crease: [.04, .06, .004], cheek: [.005, .09, .03], jowl: [.035, .005, 0], chin: [0, .02, .008]}},
+  sad_pout: {label: 'Sad pout', on: 380, hold: 2800, off: 520, loop: true, soft: true, asym: .08, live: {amp: .015, trem: .0015}, p: {
+    corner: [-.02, -.13, .005], lipUO: [-.006, -.03, .012], lipUI: [0, .02, .024], lipUM: [0, .028, .026], lipLO: [.0, -.02, .014], lipLI: [0, .05, .045], lipLM: [0, .062, .05], chin: [0, .11, .04], jowl: [.005, -.02, 0], crease: [.01, .015, .004]}},
+  quiver: {label: 'Quivering lips', on: 340, hold: 2400, off: 520, loop: true, asym: .08, live: {amp: .015, trem: .006, breath: [1700, {jaw: .8, nostril: [.014, .005, 0]}]}, p: {
+    jaw: 4.9, corner: [-.01, -.06, .004], lipUO: [-.004, -.035, .014], lipUI: [0, .046, .03], lipUM: [0, .052, .034], lipLO: [0, .15, .02], lipLI: [0, .118, .042], lipLM: [0, .115, .05], chin: [0, .06, .025], jowl: [0, -.014, 0], nostril: [.016, .008, 0]}},
+  tight_sad: {label: 'Tight, holding it in', on: 320, hold: 2800, off: 460, loop: true, soft: true, asym: .06, live: {amp: .01, trem: .002}, p: {
+    corner: [.06, -.045, -.02], lipUM: [0, -.03, -.022], lipUI: [.004, -.028, -.022], lipUO: [.014, -.02, -.014], lipLM: [0, .045, -.022], lipLI: [.004, .042, -.022], lipLO: [.015, .02, -.014], chin: [0, .09, .035], jowl: [.02, -.005, 0], nostril: [.014, .005, 0]}},
+  smile_faint: {label: 'Gentle smile', on: 320, hold: 2800, off: 460, loop: true, soft: true, asym: .1, live: {amp: .015}, p: {
+    corner: [.085, .115, -.03], lipUO: [.022, .012, -.006], lipLO: [.025, .028, -.006], lipUI: [.006, 0, .004], lipLI: [.006, .004, .006], lipUM: [0, -.004, .005], lipLM: [0, .004, .008], cheek: [.012, .065, .022], crease: [.025, .025, .006], jowl: [.018, .018, 0]}},
+  clench: {label: 'Clenched, teeth bared', on: 130, hold: 2000, off: 360, loop: true, over: .04, asym: .1, live: {amp: .025, trem: .005, breath: [1000, {nostril: [.014, .008, 0], jowl: [.012, 0, 0]}]}, p: {
+    jaw: 5, corner: [.08, .0, -.07], lipUM: [0, .15, .01], lipUI: [.012, .16, .006], lipUO: [.045, .105, -.025], lipLM: [0, -.005, .01], lipLI: [.012, -.01, .006], lipLO: [.045, -.015, -.02], nostril: [.035, .04, 0], noseS: [0, .08, .015], crease: [.03, .06, .004], cheek: [.005, .08, .028], jowl: [.04, .005, .004], chin: [0, .02, .01]}}};
 /* the emotions Daniel named, each only a pick of eyes + mouth (delay = the mouth starts this much later) */
 const F3_EMOTIONS = {
-  anger: {label: 'Anger', note: 'a warrior charging into battle', eyes: 'glare', mouth: 'growl_teeth', delay: 0},
-  shock: {label: 'Shock', note: 'hit when they believed they would dodge it', eyes: 'shocked', mouth: 'shock_slack', delay: 40},
-  surprised: {label: 'Surprised', note: 'blasted by an attack far stronger than expected', eyes: 'surprised', mouth: 'surprise_drop', delay: 0},
-  courage: {label: 'Courage', note: 'a leader charging their army forward', eyes: 'resolve', mouth: 'rally', delay: 60},
-  rage: {label: 'Rage', note: 'swinging as hard as they can after three misses', eyes: 'fury', mouth: 'shout_growl', delay: 0},
-  stoic: {label: 'Stoic', note: 'a monk without emotion', eyes: 'stoic', mouth: 'stoic', delay: 0},
-  winded: {label: 'Winded', note: 'punched in the gut, breathless', eyes: 'winded', mouth: 'winded_gasp', delay: 0}};
+  anger: {label: 'Anger', group: 'Battle', note: 'a warrior charging into battle', eyes: 'glare', mouth: 'growl_teeth', delay: 0},
+  shock: {label: 'Shock', group: 'Battle', note: 'hit when they believed they would dodge it', eyes: 'shocked', mouth: 'shock_slack', delay: 40},
+  surprised: {label: 'Surprised', group: 'Battle', note: 'blasted by an attack far stronger than expected', eyes: 'surprised', mouth: 'surprise_drop', delay: 0},
+  courage: {label: 'Courage', group: 'Battle', note: 'a leader charging their army forward', eyes: 'resolve', mouth: 'rally', delay: 60},
+  rage: {label: 'Rage', group: 'Battle', note: 'swinging as hard as they can after three misses', eyes: 'fury', mouth: 'shout_growl', delay: 0},
+  stoic: {label: 'Stoic', group: 'Battle', note: 'a monk without emotion', eyes: 'stoic', mouth: 'stoic', delay: 0},
+  winded: {label: 'Winded', group: 'Battle', note: 'punched in the gut, breathless', eyes: 'winded', mouth: 'winded_gasp', delay: 0},
+  angry_1: {label: 'Seething', group: 'Angry', note: 'glaring and snarling the words out', eyes: 'seethe', mouth: 'snarl_talk', delay: 0},
+  angry_2: {label: 'Cold fury', group: 'Angry', note: 'furious but holding their tongue', eyes: 'glare', mouth: 'growl_closed', delay: 0},
+  angry_3: {label: 'Yelling', group: 'Angry', note: 'yelling at someone right in front of them', eyes: 'glare_wide', mouth: 'shout_narrow', delay: 0},
+  angry_4: {label: 'Baring teeth', group: 'Angry', note: 'teeth clenched, about to snap', eyes: 'glare_wide', mouth: 'clench', delay: 0},
+  angry_5: {label: 'Roaring', group: 'Angry', note: 'roaring with everything they have', eyes: 'fury', mouth: 'shout_growl', delay: 0},
+  bored_1: {label: 'Deadpan', group: 'Bored', note: 'waiting for a weak opponent to finish talking', eyes: 'bored', mouth: 'bored', delay: 0},
+  bored_2: {label: 'Unimpressed', group: 'Bored', note: 'is that all you have?', eyes: 'bored', mouth: 'mouth_aside', delay: 0},
+  bored_3: {label: 'Not listening', group: 'Bored', note: 'looking anywhere but at you', eyes: 'disinterest', mouth: 'pressed', delay: 0},
+  bored_4: {label: 'Weary', group: 'Bored', note: 'having done this a hundred times', eyes: 'tired', mouth: 'bored', delay: 0},
+  bored_5: {label: 'Over it', group: 'Bored', note: 'ready to go home', eyes: 'weary', mouth: 'mouth_aside', delay: 0},
+  cute_1: {label: 'Sweet', group: 'Cute', note: 'a gentle, friendly smile', eyes: 'soft', mouth: 'smile_faint', delay: 0},
+  cute_2: {label: 'Charmed', group: 'Cute', note: 'pleasantly surprised by a kind word', eyes: 'soft', mouth: 'smile_soft', delay: 0},
+  cute_3: {label: 'Beaming', group: 'Cute', note: 'happy and trying to hide it', eyes: 'soft', mouth: 'smile_dimple', delay: 0},
+  cute_4: {label: 'Teasing', group: 'Cute', note: 'teasing a friend', eyes: 'soft', mouth: 'playful_open', delay: 0},
+  cute_5: {label: 'Shy', group: 'Cute', note: 'shy and looking away', eyes: 'coy', mouth: 'parted', delay: 0},
+  despise_1: {label: 'Loathing', group: 'Despise', note: 'looking at something they cannot stand', eyes: 'contempt', mouth: 'loathing', delay: 0},
+  despise_2: {label: 'Scowl', group: 'Despise', note: 'deep contempt, chin up', eyes: 'contempt', mouth: 'scowl', delay: 0},
+  despise_3: {label: 'Sneer', group: 'Despise', note: 'sneering at a beaten opponent', eyes: 'seethe', mouth: 'sneer', delay: 0},
+  despise_4: {label: 'Hiss', group: 'Despise', note: 'hissing an insult', eyes: 'weighing', mouth: 'clench', delay: 0},
+  despise_5: {label: 'Grudge', group: 'Despise', note: 'quietly planning revenge', eyes: 'glare', mouth: 'purse', delay: 0},
+  distrust_1: {label: 'Doubtful', group: 'Distrust', note: 'not believing a single word', eyes: 'side_eye', mouth: 'tucked', delay: 0},
+  judge_1: {label: 'Excuse me?', group: 'Judgemental', note: 'cannot believe what they just heard', eyes: 'incredulous', mouth: 'appalled', delay: 0},
+  judge_2: {label: 'Disapproving', group: 'Judgemental', note: 'weighing someone up', eyes: 'weighing', mouth: 'purse', delay: 0},
+  judge_3: {label: 'Side-eye', group: 'Judgemental', note: 'silently judging from the side', eyes: 'side_eye', mouth: 'purse', delay: 0},
+  judge_4: {label: 'Really?', group: 'Judgemental', note: 'one brow up at a silly excuse', eyes: 'judging', mouth: 'lip_curl', delay: 0},
+  judge_5: {label: 'Ugh', group: 'Judgemental', note: 'rolling their eyes at a foolish move', eyes: 'eye_roll', mouth: 'appalled', delay: 0},
+  pain_1: {label: 'Moaning', group: 'Pain', note: 'hurting after a heavy hit', eyes: 'hurt_shut', mouth: 'moan', delay: 0},
+  pain_2: {label: 'Clenched', group: 'Pain', note: 'biting through the pain', eyes: 'hurt_shut', mouth: 'clench', delay: 0},
+  pain_3: {label: 'Pleading', group: 'Pain', note: 'hurt and close to begging', eyes: 'sad', mouth: 'moan', delay: 0},
+  pain_4: {label: 'Crying out', group: 'Pain', note: 'crying out as the wound is hit again', eyes: 'hurt', mouth: 'cry_out', delay: 0},
+  pain_5: {label: 'Grimace', group: 'Pain', note: 'a sharp sting', eyes: 'squeeze', mouth: 'grimace_thin', delay: 0},
+  playful_1: {label: 'Wink', group: 'Playful', note: 'letting you in on the joke', eyes: 'wink', mouth: 'smirk', delay: 0},
+  playful_2: {label: 'Cheeky', group: 'Playful', note: 'about to do something naughty', eyes: 'longing', mouth: 'smile_dimple', delay: 0},
+  playful_3: {label: 'Delighted', group: 'Playful', note: 'having the time of their life', eyes: 'bright', mouth: 'smile_teeth', delay: 0},
+  playful_4: {label: 'Mocking laugh', group: 'Playful', note: 'laughing at a missed attack', eyes: 'cheeky', mouth: 'laugh_side', delay: 0},
+  playful_5: {label: 'Mischief', group: 'Playful', note: 'looking away with a plan', eyes: 'bright_side', mouth: 'playful_open', delay: 0},
+  romantic_1: {label: 'Kiss', group: 'Romantic', note: 'a kiss with closed eyes', eyes: 'kiss_closed', mouth: 'kiss', delay: 0},
+  romantic_2: {label: 'Breathless', group: 'Romantic', note: "lost in someone's eyes", eyes: 'dreamy', mouth: 'parted', delay: 0},
+  romantic_3: {label: 'Flirting', group: 'Romantic', note: 'a glance over the shoulder', eyes: 'coy', mouth: 'smile_soft', delay: 0},
+  romantic_4: {label: 'Tender', group: 'Romantic', note: 'looking at someone they love', eyes: 'longing', mouth: 'smile_faint', delay: 0},
+  romantic_5: {label: 'Longing', group: 'Romantic', note: 'asking them to stay', eyes: 'longing', mouth: 'smile_soft', delay: 0},
+  sad_1: {label: 'Down', group: 'Sad', note: 'bad news sinking in', eyes: 'sad', mouth: 'sad_pout', delay: 0},
+  sad_2: {label: 'Hurt feelings', group: 'Sad', note: 'trying not to cry', eyes: 'hurt', mouth: 'frown', delay: 0},
+  sad_3: {label: 'Weeping', group: 'Sad', note: 'crying quietly', eyes: 'grieving', mouth: 'quiver', delay: 0},
+  sad_4: {label: 'Holding it in', group: 'Sad', note: 'eyes wet, keeping it together', eyes: 'tearful', mouth: 'tight_sad', delay: 0}};
 
 /* ================================================================== 4. player ================================== */
 const f3Clamp = t => t < 0 ? 0 : t > 1 ? 1 : t;
