@@ -84,7 +84,7 @@ function carryStep(f){for(const e of foesOf(f.side)){const c=e&&e.carry;if(!c||c
     let slam=cx!==nx||cy!==ny?'WALL SPLAT':'';
     if(!slam&&PLANET&&typeof nearSolids==='function'&&world)for(const s of nearSolids()){if(e.z>s.h)continue;
       if(Math.hypot(e.x-s.x,e.y-s.y)<s.r+BODY_R){slam=s.it.group==='scenery'?'TREE SPLAT':s.it.group==='buildings'?'WALL SPLAT':'PILLAR SPLAT';
-        if(s.it.breakable)try{world.hitItem(s.it,c.cfg.slam_dmg,1200,world.tangentAt(s.it.u,c.dir[0],c.dir[1]));}catch(err){console.error('carry slam',err);}
+        if(s.it.breakable)try{world.hitItem(s.it,c.cfg.slam_dmg,1200,world.tangentAt(s.it.u,c.dir[0],c.dir[1]),typeof planetAt==='function'?planetAt(e.x,e.y,0):null);}catch(err){console.error('carry slam',err);}
         e.x=s.x-c.dir[0]*(s.r+BODY_R);e.y=s.y-c.dir[1]*(s.r+BODY_R);break;}}
     if(slam){if(c.cfg.slam_dmg>0)damage(f,e,c.cfg.slam_dmg,'H',false,null,0,true);hitstopMs=Math.max(hitstopMs,70);
       if(e.on&&!e.ko)callout(slam,'','#ffaa1a',.5,true);carryDrop(e,true);continue;}

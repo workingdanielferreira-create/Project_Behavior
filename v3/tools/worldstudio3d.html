@@ -119,6 +119,7 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../js/landscape.js"></script>
 <script src="../js/regions.js"></script>   <!-- regions: towns, farms, swamps, deserts, caves (before world3d.js) -->   <!-- landscape composer (before world3d.js) -->
 <script src="../js/world3d.js"></script>
+<script src="../js/destruct3d.js"></script>  <!-- structures break cell by cell and collapse, caves cave in (patches world3d.js) -->
 <script src="../lib/GLTFLoader.js"></script>
 <script src="../js/skindent.js"></script>   <!-- scenes of Interaction Studio 3D on the planet: skin dents, bodies, clips -->
 <script src="../js/retarget.js"></script>
@@ -167,6 +168,7 @@ function rebuild(keepCam) {
   const pn = +$('showPlanet').value || 1, theme = S.cfg.kits ? S.cfg.kits['planet' + pn] : null;
   world = new World3D.World(scene, S.cfg, {seed: ((S.cfg.planet.seed || S.seed) + 7919 * (pn - 1)) % 2147483647 || pn, studio: true, theme});
   world.setAnchor(0, 0, true);
+  world.onCave = () => setTimeout(drawHud, 0);   // js/destruct3d.js: the HUD shows the cave coming down / caved in
   scene.background = new THREE.Color(world.pal.sky[1]); const fr = world.fogRange();
   scene.fog = new THREE.Fog(world.pal.fog, fr ? fr[0] : 1e5, fr ? fr[1] : 2e5); S.fog = fr;
   figs = standIns(); scene.add(figs.g);
@@ -207,10 +209,13 @@ function drawHud() { if (!world) return; const J = jumpInfo(), C = S.cfg, P = C.
   $('hud').innerHTML = '<b>' + esc(world.lookName) + '</b> · ' + kitNote() + ' · seed ' + (P.seed || S.seed) + (P.seed ? ' (fixed)' : ' (random each fight)') + '<br>' +
     'radius ' + world.R.toFixed(0) + ' m · once round ' + circ.toFixed(0) + ' m (' + (circ / 1.8).toFixed(0) + ' bodies)' + (P.enabled ? '' : ' · <b>planet OFF: the game uses the flat arena</b>') + '<br>' +
     'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · buildings ' + n('buildings') + ' · marks ' + world.marks.length + '<br>' +
-    waterHud() +
+    waterHud() + caveHud() +
     'jump ' + (J.h1 / 88).toFixed(1) + ' bodies · air time ' + J.t1.toFixed(2) + ' s · ' + J.G.maxJumps + ' jumps reach ' + (J.top / 88).toFixed(1) + ' bodies';
 }
 
+// caves (js/destruct3d.js): standing / coming down / caved in, roof wear
+function caveHud() { const L = world.caveState ? world.caveState() : []; if (!L.length) return '';
+  return 'caves: ' + L.map(c => c.down ? 'caved in' : c.warn ? 'COMING DOWN' : 'roof ' + Math.max(0, Math.round(100 - c.wear / Math.max(1, c.hp) * 100)) + ' %').join(' · ') + ' (click the mouth or the mountain over it)<br>'; }
 // water line: each lake / the sea with what it still holds (the game keeps this hidden)
 function waterHud() { const L = world.waterInfo(); if (!L.length) return S.cfg.water.enabled ? 'water: no lake this world (no valley picked)<br>' : '';
   const lakes = L.filter(w => w.kind === 'lake'), sea = L.find(w => w.kind === 'sea');
@@ -228,6 +233,13 @@ cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - d
     const hold = world.holdOf(b), res = world.waterHit(b, u, null, sp, {down: 1});
     status('Test splash ' + sp + ' px/s into the ' + b.kind + ' (it held ' + Math.round(hold) + ' px/s): ' + (res === 'empty' ? 'EMPTIED it' : res === 'splash' ? 'splash, ' + Math.round(b.amount * 100) + ' % left (some rains back)' : 'ripple only') + '.');
     drawHud(); return; }
+  // a structure in front of the ground: a test hit right where you clicked (js/destruct3d.js: cells break, floors fall, collapse)
+  const bl = world.items.filter(i => i.group === 'buildings' && !i.dead && i.mesh.visible), bh = bl.length ? ray.intersectObjects(bl.map(i => i.mesh), true)[0] : null;
+  if (bh && (!hit || bh.distance < hit.distance) && $('clickFx').value === 'blast') { let o = bh.object; while (o && !bl.some(i => i.mesh === o)) o = o.parent;
+    const it = bl.find(i => i.mesh === o); if (it) { const p = world.root.worldToLocal(bh.point.clone()), d = world.root.worldToLocal(bh.point.clone().add(ray.ray.direction)).sub(p);
+      const res = world.hitItem(it, 80, 0, d.addScaledVector(it.u, -d.dot(it.u)).normalize(), p), st = it.st;
+      status('Test hit on a structure (damage 80): ' + (st ? (st.down ? 'it comes down.' : st.alive + ' of ' + st.total + ' cells standing (collapses below ' + S.cfg.structures.collapse_pct + ' %).') : res));
+      drawHud(); return; } }
   if (!hit) return;
   const u = world.root.worldToLocal(hit.point.clone()).normalize();
   if (window.WScene && WScene.click(u)) return;   // "Click to place"

@@ -253,7 +253,7 @@ const SECTIONS = [
     ['planet1', 'Planet 1 theme (where the fight starts)', 'pick', 'nature', KIT_THEMES, 0, 0, ''],
     ['planet2', 'Planet 2 theme', 'pick', 'village', KIT_THEMES, 0, 0, ''],
     ['planet3', 'Planet 3 theme', 'pick', 'scifi', KIT_THEMES, 0, 0, 'Random = a theme the other planets do not use, if one is left.'],
-    ['buildings', 'Buildings / set pieces', 'num', 7, 0, 40, 1, 'Over the whole planet: village houses, city blocks, sci-fi rooms and landing pads, or (nature) giant trees and rock faces. Solid, never break.'],
+    ['buildings', 'Buildings / set pieces', 'num', 7, 0, 40, 1, 'Over the whole planet: village houses, city blocks, sci-fi rooms and landing pads, or (nature) giant trees and rock faces. They break cell by cell and collapse (section Structures: destruction); the old houses / city blocks / rooms / pads are drafting placeholders, left out unless Placeholder buildings is ticked there.'],
     ['building_size_pct', 'Building size (%)', 'num', 100, 30, 300, 5, ''],
     ['props', 'Props per 1,000 m²', 'num', 2.5, 0, 40, 0.5, 'Small breakable props of the theme (bushes, crates, barrels, stalls, bollards, terminals ...). They use the "Destructible: scenery" break rules.'],
     ['tint_pct', 'Tint plants to the planet look (%)', 'num', 35, 0, 100, 1, 'Leaves, grass and rocks lean toward the planet look colours (0 = the packs\' own colours).'],
@@ -793,7 +793,9 @@ class World {
     if (!it.fadeU) { const U = it.fadeU = {value: 1}; const made = new Map(); it.fadeMats = [];
       it.mesh.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const m = o.material; let c = made.get(m);
         if (!c) { c = m.clone(); c.defines = Object.assign({}, m.defines || {}); c.transparent = true;
-          c.onBeforeCompile = sh => { sh.uniforms.pbFade = U; sh.fragmentShader = 'uniform float pbFade;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+          // keep the material's own shader hooks (structure cut-outs js/destruct3d.js, kit wind, ink push): clone() drops them
+          const prev = m.onBeforeCompile, key0 = m.customProgramCacheKey ? m.customProgramCacheKey() : ''; c.customProgramCacheKey = () => key0 + 'pbFade';
+          c.onBeforeCompile = (sh, r) => { if (prev) prev.call(c, sh, r); sh.uniforms.pbFade = U; sh.fragmentShader = 'uniform float pbFade;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
             '#include <dithering_fragment>\n{ vec2 pbA = floor(gl_FragCoord.xy), pbH = floor(pbA * .5);\n  float pbB = fract(dot(pbH, vec2(.5, pbH.y * .75))) * .25 + fract(dot(pbA, vec2(.5, pbA.y * .75)));\n  if (pbB >= pbFade) discard; }'); };
           made.set(m, c); it.fadeMats.push(c); }
         o.userData.pbMat = m; o.material = c; }); }
@@ -879,11 +881,12 @@ class World {
   // ---------------------------------------------------------------- kit buildings / set pieces (group buildings: solid, never break)
   _buildKitBuilds() {
     const KT = this.kitTheme(), KC = this.cfg.kits; if (!KT || !KT.builds || !(KC.buildings > 0)) return; const s = KC.building_size_pct / 100;
-    for (let i = 0; i < Math.min(40, KC.buildings); i++) { const b = this._kitBuild(this.pick(KT.builds), s); if (!b) continue;
+    for (let i = 0; i < Math.min(40, KC.buildings); i++) { const kind = this.pick(KT.builds); if (this.placeholderSkip && this.placeholderSkip(kind)) continue;   // js/destruct3d.js: old builds are drafting placeholders
+      const b = this._kitBuild(kind, s); if (!b) continue;
       const u = this.freeU(b.rad, 60, 'building'); if (!u) continue;
       this.orient(b.g, u, -.15, this.r(0, Math.PI * 2), Math.min(b.rad * .6, 6));
       const cols = b.cols.map(c => ({u: new THREE.Vector3(c[0], 0, c[1]).applyQuaternion(b.g.quaternion).add(b.g.position).normalize(), r: c[2], h: c[3]}));
-      this._addItem('building', 'buildings', u, b.g, cols, {breakable: false, solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme}); } }
+      this._addItem('building', 'buildings', u, b.g, cols, {solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme, bkind: kind, mat: b.mat}); } }   // breakable: js/destruct3d.js
   /* one set piece of the theme, built round its own origin: {g, h, rad (footprint radius, m), cols: [[x, z, r, h]] (local, m)}
      house / tower_house = Medieval Village modular walls (2 m x 3.12 m) on a W x D module grid, corner posts, a round-tile
      roof sized to it, a door, sometimes a second floor / chimney; room = Sci-Fi 4 m cells walled round with one door; pad =

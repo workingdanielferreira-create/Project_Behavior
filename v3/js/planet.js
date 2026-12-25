@@ -34,13 +34,40 @@ function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='funct
   world=new World3D.World(scene,WORLD_CFG,seed?{seed}:{});world.setAnchor(ax||0,az||0,true);
   world.onBreak=(it,dir)=>{if(typeof camBreak==='function')camBreak(it);   // a camera hook (the destruction shot is archived: archive/camera_modes_2026-12-06)
     const a=world.flatOf(it.u);let dx=0,dy=0;if(dir){const b=world.flatOf(it.u.clone().addScaledVector(dir,.02).normalize());dx=b.x-a.x;dy=b.z-a.z;}
-    impactEvent('break',a.x/K+W/2,a.z/K+H/2,dx,dy,it.kind==='pillar'?1.2:.8);};   // impactlive.js
+    impactEvent('break',a.x/K+W/2,a.z/K+H/2,dx,dy,it.kind==='pillar'?1.2:it.group==='buildings'?1.6:.8);};   // impactlive.js
+  world.onHazard=planetHazard;world.onCave=planetCave;   // falling rubble, cave-ins (js/destruct3d.js)
   scene.background=new THREE.Color(world.pal.sky[1]);const fr=world.fogRange();
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
   if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));   // new ground: walk from here
   if(typeof sysBuild==='function')sysBuild();}   // space3d.js: the planet system (the other planets, wells, planet HP)
 let planetFog=null;
+/* Falling rubble (js/destruct3d.js, Daniel 2026-12-25; World Studio 3D "Structures: destruction" rock_hits): a falling floor,
+   a collapse or a cave-in lands on the fighters under it. push (default) = hurt + pushed clear, hurt = hurt only, trap = hurt
+   + pinned trap_ms, off = harmless. A cave-in moves the fighters inside out of its mouth (trap: pinned on the mountain over
+   where they were, since the tunnel is filled). */
+function planetHazard(h){const S=WORLD_CFG.structures;if(!S||!world)return;const mode=S.rock_hits||'push';
+  const p=world.flatOf(h.u),hx=p.x/K+W/2,hy=p.z/K+H/2,rPx=(h.r||2)/K,cave=h.cave;let hit=0;
+  const mo=cave?world.flatOf(cave.mouth):null,cc=cave?world.flatOf(cave.c):null;
+  for(const f of allFighters()){
+    if(cave){if(!world.inCave||!world.inCave(cave,world.surfaceU(pX(f.x),pZ(f.y))))continue;}   // on the cave's floor, not on the rock round it
+    else if(Math.hypot(f.x-hx,f.y-hy)>rPx+BODY_R)continue;
+    hit++;fx_dust(f.x,f.y,8);fx_sparks(f.x,f.y,0xc8b8a0,10,6,1.5);
+    let ax=f.x-hx,ay=f.y-hy;
+    if(cave){const dx=mo.x-cc.x,dz=mo.z-cc.z,d=Math.hypot(dx,dz)||1;ax=dx;ay=dz;
+      if(mode!=='trap'){f.x=(mo.x+dx/d*4.5)/K+W/2;f.y=(mo.z+dz/d*4.5)/K+H/2;f.z=0;f.vz=0;}f.tgP=null;}
+    if(mode==='off')continue;
+    f.hp=Math.max(0,f.hp-(S.rock_damage||0)*(h.k||1));
+    const al=Math.hypot(ax,ay)||1;
+    if(mode==='push'){f.vx=ax/al*(S.push_px_s||0);f.vy=ay/al*(S.push_px_s||0);f.stun=Math.max(f.stun,ms2t(380));}
+    else if(mode==='trap'){f.vx=f.vy=0;f.stun=Math.max(f.stun,ms2t(S.trap_ms||1400));}
+    else f.stun=Math.max(f.stun,ms2t(200));
+    if(f.hp<=0)ko(f);}
+  if(hit||cave||h.k>=1){shake=Math.max(shake,cave?1:h.k>=1?.6:.3);if(hit)hitstopMs=Math.max(hitstopMs,60);}
+  if(hit&&mode!=='off'&&typeof callout==='function')callout(cave?'CAVE-IN':mode==='trap'?'BURIED':'CRUSHED','','#d8c8a8',.5,true);}
+function planetCave(g,phase){if(phase==='warn'){shake=Math.max(shake,.35);if(typeof callout==='function')callout('THE CAVE IS COMING DOWN','','#d8c8a8',.45,true);}
+  else{shake=Math.max(shake,1);planetSolids=null;const m=world.flatOf(g.mouth);impactEvent('break',m.x/K+W/2,m.z/K+H/2,0,0,2);
+    if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f)f.tgP=null;}));}}
 // environment kit art that finished loading after a planet was built with the hand-made shapes (theme changed live in
 // World Studio 3D, or the art came in late): rebuild round the fight with the same seed (as worldlive.js does)
 if(typeof EnvKits!=='undefined')EnvKits.onLoad(()=>{if(!PLANET||!world)return;
@@ -89,11 +116,14 @@ function allFighters(){const out=[];sides.forEach(s=>s.team.forEach(f=>{if(f&&f.
 /* ---------------- sim side */
 let planetSolids=null;
 // this tick's solids near the fight, in sim px: {c (collider), it (item), x, y, r (px), h (px)}
-function nearSolids(){if(planetSolids&&planetSolids.t===tick)return planetSolids.l;const l=[];
-  for(const c of world.solids){const it=c.item;if(it.dead)continue;const p=world.flatOf(c.u);if(p.th*world.R>140)continue;
+function nearSolids(){if(world.solidsDirty){world.solidsDirty=false;planetSolids=null;}   // a structure lost cells / fell (js/destruct3d.js)
+  if(planetSolids&&planetSolids.t===tick)return planetSolids.l;const l=[];
+  for(const c of world.solids){const it=c.item;if(it.dead||c.off)continue;const p=world.flatOf(c.u);if(p.th*world.R>140)continue;
     l.push({c,it,x:p.x/K+W/2,y:p.z/K+H/2,r:c.r/K,h:c.h/K});}
   planetSolids={t:tick,l};return l;}
-function cfgOf(it){return it.group==='pillars'?WORLD_CFG.pillars:it.group==='scenery'?WORLD_CFG.scenery:null;}   // buildings: never break, no settings
+// sim spot (px, height px) -> planet-root point (m): where a hit lands on a structure (js/destruct3d.js)
+function planetAt(x,y,z){const u=world.surfaceU(pX(x),pZ(y));return u.multiplyScalar(world.R+world.hU(u)+Math.max(0,z||0)*K+1);}
+function cfgOf(it){return it.group==='pillars'?WORLD_CFG.pillars:it.group==='scenery'?WORLD_CFG.scenery:it.group==='buildings'?(WORLD_CFG.structures||null):null;}   // buildings = structures (js/destruct3d.js)
 /* Keep flying round (Daniel 2026-11-24): the sim plane is flat, the world is a globe. A point more than half way round
    from the anchor is the same globe spot as the point (once round) closer in from the other side, so it is moved there:
    a fighter thrown past the far side keeps going the same way and comes back round from behind, and the AI / distances
@@ -176,11 +206,11 @@ function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for
     for(const s of L){if(f.z>s.h)continue;const dx=f.x-s.x,dy=f.y-s.y,d=Math.hypot(dx,dy)||.001,rr=s.r+BODY_R;if(d>=rr)continue;
       const nx=dx/d,ny=dy/d,sp=Math.hypot(f.vx,f.vy),into=-(f.vx*nx+f.vy*ny);const C=cfgOf(s.it);
       if(s.it.breakable&&C&&f.stun>0&&sp>=C.break_speed){   // smash straight through
-        if(world.hitItem(s.it,0,sp,world.tangentAt(s.it.u,f.vx,f.vy))==='break'){f.vx*=.7;f.vy*=.7;shake=Math.max(shake,.5);hitstopMs=Math.max(hitstopMs,60);fx_dust(s.x,s.y,6);director.hits++;planetSolids=null;continue;}}
+        if(world.hitItem(s.it,0,sp,world.tangentAt(s.it.u,f.vx,f.vy),planetAt(f.x,f.y,f.z))==='break'){f.vx*=.7;f.vy*=.7;shake=Math.max(shake,.5);hitstopMs=Math.max(hitstopMs,60);fx_dust(s.x,s.y,6);director.hits++;planetSolids=null;continue;}}
       f.x=s.x+nx*rr;f.y=s.y+ny*rr;
       if(into>0){f.vx+=nx*into*1.3;f.vy+=ny*into*1.3;
-        if(f.stun>0&&into>700){if(s.it.breakable)world.hitItem(s.it,into/40,0,world.tangentAt(s.it.u,-nx,-ny));
-          if(s.it.group!=='pillars'||C.splat){wallSplat(f,s.it.group==='scenery'?'TREE SPLAT':s.it.group==='buildings'?'WALL SPLAT':'PILLAR SPLAT');}}}}
+        if(f.stun>0&&into>700){if(s.it.breakable)world.hitItem(s.it,into/40,0,world.tangentAt(s.it.u,-nx,-ny),planetAt(f.x,f.y,f.z));
+          if(s.it.group==='scenery'||(C&&C.splat)){wallSplat(f,s.it.group==='scenery'?'TREE SPLAT':s.it.group==='buildings'?'WALL SPLAT':'PILLAR SPLAT');}}}}
     // knockback slides carve trenches: square-cut pieces laid end to end from the last spot, rounded at both ends of the
     // slide (one seamless trench; digChain, world3d.js _bowl)
     const sp=Math.hypot(f.vx,f.vy);if(f.stun>0&&f.z<12&&sp>900&&tick-(f.trenchT||0)>=5){f.trenchT=tick;let L=f.trL;
@@ -192,12 +222,12 @@ function planetShot(s){if(!PLANET||!world)return false;if(world.waterOn)waterSho
     if(s.tgA==null){s.tgA=s.z+h;s.tgP=[s.x,s.y,h];}
     else{s.tgA+=(s.vz||0)*DT;const P=s.tgP,d=Math.hypot(s.x-P[0],s.y-P[1]);s.z=s.tgA-h;   // keeps its true height (stepShots' floor clamp ignored)
       if(s.z*K+1.1<.15){if(WORLD_CFG.terrain.block_shots&&h-P[2]>d*terrSlope()*.5&&d<=TERR_TELE){   // into a mountain side / cliff
-          fx_sparks(s.x,s.y,0xffc857,8,4,.4);fx_dust(s.x,s.y,2);world.scorch(world.surfaceU(pX(s.x),pZ(s.y)),.5);return true;}
+          fx_sparks(s.x,s.y,0xffc857,8,4,.4);fx_dust(s.x,s.y,2);const su=world.surfaceU(pX(s.x),pZ(s.y));world.scorch(su,.5);if(world.groundHit)world.groundHit(su,s.dmg,.5);return true;}
         s.tgA=h+(.15-1.1)/K;s.z=s.tgA-h;}   // skims a gentle slope
       P[0]=s.x;P[1]=s.y;P[2]=h;}}
   for(const o of nearSolids()){if((s.z||0)>o.h)continue;if(Math.hypot(s.x-o.x,s.y-o.y)>o.r+10)continue;const it=o.it;
     if(it.group==='pillars'&&!WORLD_CFG.pillars.block_shots)continue;
-    const res=world.hitItem(it,s.dmg,0,world.tangentAt(it.u,s.vx,s.vy));
+    const res=world.hitItem(it,s.dmg,0,world.tangentAt(it.u,s.vx,s.vy),planetAt(s.x,s.y,s.z));
     if(res==='break'){planetSolids=null;fx_dust(o.x,o.y,5);continue;}
     fx_sparks(s.x,s.y,0xffc857,8,4,(s.z||0)*K+1.1);world.scorch(world.surfaceU(pX(o.x+(s.x-o.x)*.9),pZ(o.y+(s.y-o.y)*.9)),.5);return true;}
   return false;}
@@ -206,7 +236,8 @@ function planetHit(t,wv,dm){if(!PLANET||!world)return;planetBlast(t.x,t.y,t.z,40
 // blast at sim spot: radius px, damage; z = height (px) of the blast
 function planetBlast(x,y,z,rPx,dmg){if(!PLANET||!world)return 0;let n=0;
   for(const o of nearSolids()){if((z||0)>o.h+40)continue;const d=Math.hypot(x-o.x,y-o.y)-o.r;if(d>rPx)continue;
-    const k=1-.5*Math.max(0,d)/rPx;if(world.hitItem(o.it,dmg*k,0,world.tangentAt(o.it.u,o.x-x,o.y-y))==='break'){n++;fx_dust(o.x,o.y,4);}}
+    const k=1-.5*Math.max(0,d)/rPx;if(world.hitItem(o.it,dmg*k,0,world.tangentAt(o.it.u,o.x-x,o.y-y),planetAt(x,y,z))==='break'){n++;fx_dust(o.x,o.y,4);}}
+  if(world.groundHit)world.groundHit(world.surfaceU(pX(x),pZ(y)),dmg,rPx*K);   // caves (js/destruct3d.js)
   if(n){planetSolids=null;shake=Math.max(shake,.35);}return n;}
 /* FX and the world (Daniel 2026-11-25; World Studio 3D section "FX and the world"). Each tick fxlive.js hands over a
    fighter's live FX (fx3d.js Runner.worldFx: head / tail in scene metres on the flat plane, radius, damage):
@@ -225,11 +256,12 @@ function planetFx(list){if(!PLANET||!world||!list||!list.length)return;const C=W
   for(const e0 of list){const I=e0.inst,e=world.terrOn?Object.assign({},e0,{H:rel(e0.H),T:rel(e0.T)}):e0;
     if(C.props&&e.moving&&e.dmg>0&&e.dmg>=C.props_min_damage)fxProps(e,I);
     if(world.waterOn&&(e.moving||e.prim==='beam'))waterFx(e,I);
-    if(e.prim==='beam'){if(C.beam_trench&&e.dmg>=C.beam_min_damage)fxFurrow(e,I,C.beam_low_m,Math.max(.25,Math.min(2.5,e.r*1.3*C.beam_width_pct/100)),{kind:'trench',depth:1,lip:1,debris:2});}
+    if(e.prim==='beam'){if(world.groundHit&&!I._wCv&&e.dmg>0&&e.H.y<=C.beam_low_m){I._wCv=1;world.groundHit(world.surfaceU(e.H.x,e.H.z),e.dmg,e.r||.5);}   // a low beam into a cave (once per beam)
+      if(C.beam_trench&&e.dmg>=C.beam_min_damage)fxFurrow(e,I,C.beam_low_m,Math.max(.25,Math.min(2.5,e.r*1.3*C.beam_width_pct/100)),{kind:'trench',depth:1,lip:1,debris:2});}
     else if(e.prim==='pulse'){
       if(C.impacts&&!I._wCr&&e.H.y<=C.impact_low_m&&((e.dmg>0&&e.dmg>=C.impact_min_damage)||(C.impact_min_px>0&&e.rEnd>=C.impact_min_px))){I._wCr=1;
         const rr=Math.max(.6,Math.min(4.5,e.rEnd*FX3D.U*.3))*C.impact_size_pct/100,u=world.surfaceU(e.H.x,e.H.z);
-        world.crater(u,rr);world.scorch(u,rr*1.25);shake=Math.max(shake,Math.min(.6,rr*.12));
+        world.crater(u,rr);world.scorch(u,rr*1.25);shake=Math.max(shake,Math.min(.6,rr*.12));if(world.groundHit)world.groundHit(u,e.dmg,rr);
         impactEvent('fx_impact',e.H.x/K+W/2,e.H.z/K+H/2,0,0,Math.max(.4,Math.min(2,rr/2.4)));}}   // impactlive.js
     else if(e.moving&&C.streaks&&e.dmg>0&&e.dmg>=C.streak_min_damage)fxFurrow(e,I,C.streak_low_m,Math.max(.15,Math.min(1.2,e.r*1.2*C.streak_width_pct/100)),{kind:'streak',depth:.55,lip:.5,debris:1});
     I._wPrev=e.H.clone();}}
@@ -238,7 +270,7 @@ function fxProps(e,I){const A=e.T||I._wPrev||e.H,B=e.H,ax=A.x/K+W/2,ay=A.z/K+H/2
   const seen=I._wHit||(I._wHit=new Set());
   for(const o of nearSolids()){if(o.it.dead||seen.has(o.it))continue;const [d,t]=fxSegDist(o.x,o.y,ax,ay,bx,by);if(d>o.r+rp)continue;
     const z=(A.y+(B.y-A.y)*t)/K;if(z-rp>o.h)continue;seen.add(o.it);
-    const hx=ax+(bx-ax)*t,hy=ay+(by-ay)*t,res=world.hitItem(o.it,e.dmg,0,world.tangentAt(o.it.u,bx-ax||o.x-ax,by-ay||o.y-ay));
+    const hx=ax+(bx-ax)*t,hy=ay+(by-ay)*t,res=world.hitItem(o.it,e.dmg,0,world.tangentAt(o.it.u,bx-ax||o.x-ax,by-ay||o.y-ay),planetAt(hx,hy,z));
     if(res==='break'){planetSolids=null;fx_dust(o.x,o.y,5);shake=Math.max(shake,.3);}
     else fx_sparks(hx,hy,0xffc857,6,4,Math.max(0,z)*K+.2);}}
 // lay a trench / furrow under the effect's head while it is low: one piece from the last laid spot to here
