@@ -441,6 +441,7 @@ async function openBase(path, keep) {
   W.rawJoints = rfJointsOf(root);
   const keyOf = new Map(), list = rfMeshes(root); list.forEach((m, mi) => keyOf.set(m.geometry, list.filter(o => o.name === m.name).length > 1 || !m.name ? '#' + mi : m.name));
   W.bs = W.rig0 && W.rig0.breast_base ? JSON.parse(JSON.stringify(W.rig0.breast_base)) : null; bsFill();
+  const faceOf = new Map(); list.forEach(m => faceOf.set(keyOf.get(m.geometry), rfFacePoints(m)));   // the points the model itself gives to lips, lids ... (read before the rig goes on)
   let info = null; if (W.rig0) { try { info = rfApply(root, rfNoBase(W.rig0)); } catch (e) { console.error(e); status('The rig file could not be applied: ' + e.message, true); } }
   root.updateMatrixWorld(true);
   bodyGroup.clear(); overGroup.clear(); scene.remove(W.root || new THREE.Object3D()); W.root = root; scene.add(root);
@@ -458,7 +459,7 @@ async function openBase(path, keep) {
   W.meshes = []; let off = 0;
   root.traverse(o => { if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return; const g = o.geometry, n = g.attributes.position.count;
     const key = keyOf.get(g) || (o.name || '#?'); const sk = o.skeleton, I = g.attributes.skinIndex, A = g.attributes.skinWeight;
-    const M = {src: o, key, name: o.name || key, n, off, bones: [], inv: [], si: new Uint16Array(n * 4), sw: new Float32Array(n * 4), mk: null};
+    const M = {src: o, key, name: o.name || key, n, off, face: faceOf.get(key) || null, bones: [], inv: [], si: new Uint16Array(n * 4), sw: new Float32Array(n * 4), mk: null};
     sk.bones.forEach((b, j) => { let gi = W.bgid.get(b); if (gi === undefined) { gi = W.bones.length; W.bgid.set(b, gi); W.bones.push(b); W.bname.push(b.name); W.parent.push(-1); W.twin.push(gi); W.rest.push({p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone()}); W.restW.push(b.matrixWorld.clone()); }
       M.bones.push(gi); M.inv.push(sk.boneInverses[j].clone()); });
     M.c0 = W.restW[M.bones[0]].clone().multiply(M.inv[0]);   // rest-to-bind offset (identity when bound at rest): new bones get the same
@@ -803,9 +804,12 @@ function bulk(label, nodes, f) { const rec = [], touched = new Map(); nodes.forE
   touched.forEach((l, mi) => recolourMesh(W.meshes[mi], l)); skinSome(touched); if (rec.length) pushHist(rec, label); fillInf(); status(label + ': ' + rec.length + ' spots changed.' + (rec.length ? ' Undo (Ctrl+Z) takes it back.' : '')); return rec.length; }
 const allNodes = () => { const a = new Array(W.nodes); for (let i = 0; i < W.nodes; i++) a[i] = i; return a; };
 function boneNodes(g, ring) { const s = new Set(); for (let k = 0; k < W.nodes; k++) if (W.nodeVis[k] && wOfBone(getW(k), g) > 0) s.add(k); for (let r = 0; r < (ring || 0); r++) { [...s].forEach(k => { for (let q = W.nbS[k]; q < W.nbS[k + 1]; q++) if (W.nodeVis[W.nbL[q]]) s.add(W.nbL[q]); }); } return [...s]; }
+const faceNodes = () => { const s = new Set(); W.meshes.forEach(M => { if (M.face) for (let i = 0; i < M.n; i++) if (M.face[i]) s.add(W.wOf[M.off + i]); }); return s; };
 $('floodBtn').onclick = () => { const b = W.act; if (b < 0) return; if (locked(b) && W.op !== 'smooth') { status(W.bname[b] + ' is locked.', true); return; }
-  const to = $('floodTo').value, nodes = to === 'bone' ? boneNodes(b, W.op === 'smooth' ? 1 : 0) : to === 'mesh' ? (W.lastMesh >= 0 ? visNodes().filter(k => W.repM[k] === W.lastMesh) : []) : visNodes();
+  const to = $('floodTo').value; let nodes = to === 'bone' ? boneNodes(b, W.op === 'smooth' ? 1 : 0) : to === 'mesh' ? (W.lastMesh >= 0 ? visNodes().filter(k => W.repM[k] === W.lastMesh) : []) : visNodes();
   if (to === 'mesh' && W.lastMesh < 0) { status('Paint a stroke on the mesh first (Flood uses the mesh under the last stroke).', true); return; }
+  /* smoothing a whole mesh / body leaves the face alone (lips would bleed into each other and the teeth); a brush or a picked face bone still smooths it */
+  if (W.op === 'smooth' && to !== 'bone') { const f = faceNodes(); nodes = nodes.filter(k => !f.has(k)); }
   if (W.op === 'smooth') { const cur = new Map(); nodes.forEach(k => cur.set(k, getW(k))); bulk('Flood smooth', nodes, k => smoothOne(k, W.str, cur)); }
   else bulk('Flood ' + W.op + ' ' + W.bname[b], nodes, (k, m) => setBone(m, b, opValue(wOfBone(m, b), W.str))); };
 $('smoothBtn').onclick = () => { const b = W.act; if (b < 0) return; const nodes = boneNodes(b, 2), n = Math.max(1, Math.min(50, +$('smoothN').value || 1)), start = new Map(); nodes.forEach(k => start.set(k, getW(k)));
@@ -861,16 +865,16 @@ function boneIdOf(name) { const tpl = rfTpl(W.rig0 && W.rig0.template); let x = 
   while (x) { const i = W.bname.indexOf(x); if (i >= 0) return i; x = RF_PARENT[x] !== undefined ? RF_PARENT[x] : tpl.parent[x]; } return W.bname.indexOf('Hips'); }
 async function makeWeights(label, gen) { if (!W.buf) return; status(label + ': working…'); await new Promise(r => setTimeout(r, 30));
   const {pairs} = await freshPairs(false); if (!pairs.length) { status(label + ': the meshes do not line up with this body.', true); return; }
-  const J = rigJoints(), out = new Map(), v = new THREE.Vector3(), seen = new Set(visNodes());
+  const J = rigJoints(), out = new Map(), v = new THREE.Vector3(), seen = new Set(visNodes()), face = faceNodes();   // lips, lids ... keep theirs: made weights hang them on the teeth and the eyeballs (rigfit rfFaceBack)
   for (const [o, M] of pairs) { if (!meshShown(M)) continue; const g = o.geometry, P = g.attributes.position, pos = new Float32Array(P.count * 3);
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); v.toArray(pos, i * 3); }
     let nor = null; const NA = g.attributes.normal; if (NA) { nor = new Float32Array(P.count * 3); const nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
       for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(NA, i).applyMatrix3(nm).normalize(); v.toArray(nor, i * 3); } }
     const A = gen(J, pos, g.index ? g.index.array : null, nor); if (!A) return; const ids = A.bones.map(boneIdOf);
-    for (let i = 0; i < M.n; i++) { const node = W.wOf[M.off + i]; if (out.has(node) || !seen.has(node)) continue; const m = {ids: [], ws: []};
+    for (let i = 0; i < M.n; i++) { const node = W.wOf[M.off + i]; if (face.has(node) || out.has(node) || !seen.has(node)) continue; const m = {ids: [], ws: []};
       for (let k = 0; k < 4; k++) { const w = A.sw[i * 4 + k], gi = ids[A.si[i * 4 + k]]; if (!(w > 1e-6) || gi < 0) continue; const j = m.ids.indexOf(gi); if (j >= 0) m.ws[j] += w; else { m.ids.push(gi); m.ws.push(w); } }
       if (m.ids.length) out.set(node, m); } }
-  bulk(label, visNodes(), k => out.get(k) || null); }
+  bulk(label + (face.size ? ' (the face keeps its own)' : ''), visNodes(), k => out.get(k) || null); }
 $('autoBtn').onclick = () => makeWeights('Auto weights from joints (softness ' + W.soft.toFixed(2) + ', smoothing ' + W.smooth + ')', (J, pos, idx, nor) => rfAutoWeights(J, pos, idx, {soft: W.soft, smooth: W.smooth, normals: nor}));
 $('luciaBtn').onclick = async () => { if (!W.lsrc) { const ref = RF_TEMPLATES.lucia_female.ref; status('Reading Lucia\'s skin weights…'); const b = await load(ref);
     if (!b) { status('From Lucia needs characters/' + ref + ' (connect the characters folder, or run Update V3).', true); return; } W.lsrc = rfTransferSource((await c3dParse(b)).scene, 'lucia_female'); }
@@ -1041,7 +1045,7 @@ function skinEntries() { const out = {}; W.meshes.forEach(M => { const names = M
 async function rigToSave() { const rr = await readRig(W.path), base = rr ? rr.rig : null;
   const out = base && base.format === RF_FORMAT ? base : {format: RF_FORMAT, version: RF_VERSION, base: W.path, made: 'Weight Studio 3D', mirror_x: Math.round(W.mx * 1e5) / 1e5, joints: W.rawJoints};
   if (W.wver !== W.wverSaved || !(base && base.format === RF_FORMAT)) { out.weights = 'painted'; out.skin = Object.assign({}, out.skin || {}, skinEntries());
-    out.painted = {by: 'Weight Studio 3D', at: new Date().toISOString(), meshes: W.meshes.length, points: W.meshes.reduce((a, M) => a + M.n, 0)}; }
+    out.painted = {by: 'Weight Studio 3D', at: new Date().toISOString(), meshes: W.meshes.length, points: W.meshes.reduce((a, M) => a + M.n, 0), face: 1}; }
   out.soft = Math.round(W.soft * 100) / 100; out.smooth = W.smooth;   // Auto from joints' settings
   { const c = rfBaseCfg(W.bs); delete out.breast_base; if (c) { const o = {on: 1}; for (const k in RF_BASE_DEF) if (W.bs[k] != null && Math.abs(c[k] - RF_BASE_DEF[k]) > 1e-9) o[k] = c[k];
       const f = {}; for (const k in RF_FLESH_DEF) if (W.bs.flesh && W.bs.flesh[k] != null && Math.abs(c.flesh[k] - RF_FLESH_DEF[k]) > 1e-9) f[k] = c.flesh[k]; if (Object.keys(f).length) o.flesh = f; out.breast_base = o; } }   // breast base set (whole body)

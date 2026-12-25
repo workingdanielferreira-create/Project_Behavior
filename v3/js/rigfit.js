@@ -281,14 +281,15 @@ function rfApply(scene, rig) {
       const C0 = corr.find(Boolean) || new THREE.Matrix4();
       if (sk && sk.n === m.geometry.attributes.position.count) {
         const nb = sk.bones.map(n => B[n] || byName(n)); if (nb.some(b => !b)) return;
+        const D = rfSkinData(sk); if (!(rig.painted && rig.painted.face)) info.face = (info.face || 0) + rfFaceBack(m, D, nb);
         const ninv = nb.map(b => { const j = bones.indexOf(b); return want.get(b).clone().invert().multiply(j >= 0 && corr[j] ? corr[j] : C0); });
-        rfSetSkin(m.geometry, sk); m.bind(new THREE.Skeleton(nb, ninv), m.bindMatrix); info.skinned++; }
+        rfSetSkin(m.geometry, D); m.bind(new THREE.Skeleton(nb, ninv), m.bindMatrix); info.skinned++; }
       else { bones.forEach((b, j) => { if (corr[j]) inv[j].copy(want.get(b) || b.matrixWorld).invert().multiply(corr[j]); }); } }
     else if (sk && sk.n === m.geometry.attributes.position.count) {   // a plain mesh becomes skinned (a body that came without a rig)
       const nb = sk.bones.map(n => B[n] || byName(n)); if (nb.some(b => !b)) return;
       const sm = new THREE.SkinnedMesh(m.geometry, m.material); sm.name = m.name; sm.position.copy(m.position); sm.quaternion.copy(m.quaternion); sm.scale.copy(m.scale);
       m.parent.add(sm); m.parent.remove(m); sm.updateMatrixWorld(true);
-      rfSetSkin(sm.geometry, sk); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
+      rfSetSkin(sm.geometry, rfSkinData(sk)); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
   info.glutes = rfGluteScene(scene);   // glute bones with no skin yet: carved as Freya's (rfGluteCarve)
   rfMeshes(scene).forEach(m => { if (rfPieceOff(rig, m.name)) { m.visible = false; m.userData.rfOff = true; info.off = (info.off || 0) + 1; } });
   try { info.breast_base = rfBaseScene(scene, rig); } catch (e) { console.warn('breast base: could not build', e); }   // the breast base set (off unless rig.breast_base.on)
@@ -300,7 +301,28 @@ function rfPieceOff(rig, name) { return !!(rig && Array.isArray(rig.pieces_off) 
 /* a model-space rotation (stored [x, y, z, w]) as a world rotation (scene matrix S) */
 function rfModelQ(S, r) { const sq = new THREE.Quaternion(); S.decompose(new THREE.Vector3(), sq, new THREE.Vector3());
   return sq.clone().multiply(new THREE.Quaternion().fromArray(r)).multiply(sq.clone().invert()); }
-function rfSetSkin(g, sk) { const D = rfSkinData(sk);
+/* Lips, lids, teeth ... keep the MODEL'S OWN weights (Daniel 2026-12-25: "the skinning of the models lips is poorly done
+   and had bled unto each other"): saved weights that were generated or smoothed over a whole head hang the lips on the
+   teeth bones and the lids on the eyeballs. Nothing shows until a face moves, then the mouth tears open as a slit. Every
+   point the .glb gives to a face bone gets those weights back as the rig is applied, so a rig file saved long ago is right
+   in every studio and the game without being changed; all other points stay as saved. A file saved by Weight Studio 3D since
+   (painted.face) started from the right face, so it is used as saved. m = the mesh as loaded, D = the stored weights,
+   nb = their bones; returns how many points changed. Same bones as v3/tools/face_weights_restore.py */
+const RF_FACEB = /^(DEF-)?(lip|brow|jaw|lid|eyelid|squint|cheek|teeth|tongue|eye|nos|forehead|temple|chin|nasolabial|centerBrow|midNose|belowJaw|upperTeeth|lowerTeeth|upperFaceRig|lowerFaceRig)|^(Jaw|LeftEye|RightEye)$/;
+/* per point: does the model itself give it to a face bone (more than 2 %)? null = no such point */
+function rfFacePoints(m) { const g = m.geometry, I = g.attributes.skinIndex, W = g.attributes.skinWeight; if (!m.isSkinnedMesh || !I || !W) return null;
+  const face = m.skeleton.bones.map(b => RF_FACEB.test(b.name)); if (!face.some(Boolean)) return null;
+  const on = new Uint8Array(I.count); let any = 0; for (let i = 0; i < I.count; i++) { let t = 0, f = 0; for (let k = 0; k < 4; k++) { const w = rfComp(W, i, k); t += w; if (face[rfComp(I, i, k)]) f += w; } if (f > .02 * t) { on[i] = 1; any++; } }
+  return any ? on : null; }
+function rfFaceBack(m, D, nb) { const on = rfFacePoints(m); if (!on) return 0; const I = m.geometry.attributes.skinIndex, W = m.geometry.attributes.skinWeight, bones = m.skeleton.bones, at = new Map(); let changed = 0;
+  nb.forEach((b, j) => { if (!at.has(b)) at.set(b, j); });
+  for (let i = 0; i < D.n; i++) { if (!on[i]) continue; let t = 0, off = 0; for (let k = 0; k < 4; k++) t += rfComp(W, i, k);
+    const was = {}; for (let k = 0; k < 4; k++) was[D.si[i * 4 + k]] = (was[D.si[i * 4 + k]] || 0) + D.sw[i * 4 + k];
+    for (let k = 0; k < 4; k++) { const w = rfComp(W, i, k) / t, b = bones[rfComp(I, i, k)]; let j = 0; if (w > 0) { j = at.get(b); if (j === undefined) { j = nb.length; nb.push(b); D.bones.push(b.name); at.set(b, j); } was[j] = (was[j] || 0) - w; }
+      D.si[i * 4 + k] = j; D.sw[i * 4 + k] = w > 0 ? w : 0; }
+    for (const j in was) off = Math.max(off, Math.abs(was[j])); if (off > .002) changed++; }
+  return changed; }
+function rfSetSkin(g, D) {
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(D.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(D.sw, 4)); }
 /* a stored skin entry -> {n, bones, si (Uint16, 4 per point), sw (Float32, normalised)}. Weights are bytes (w, /255:
    auto / From Lucia) or, from Weight Studio 3D, 16-bit (w16, /65535: painted weights keep their precision) */
