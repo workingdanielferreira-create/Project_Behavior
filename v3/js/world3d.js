@@ -258,7 +258,8 @@ const SECTIONS = [
     ['props', 'Props per 1,000 m²', 'num', 2.5, 0, 40, 0.5, 'Small breakable props of the theme (bushes, crates, barrels, stalls, bollards, terminals ...). They use the "Destructible: scenery" break rules.'],
     ['tint_pct', 'Tint plants to the planet look (%)', 'num', 35, 0, 100, 1, 'Leaves, grass and rocks lean toward the planet look colours (0 = the packs\' own colours).'],
     ['wind_pct', 'Wind sway (%)', 'num', 100, 0, 300, 5, 'Grass, flowers and leaves of the kit art sway in the wind (on the GPU: free). 0 = still.'],
-    ['outline', 'Ink outline', 'bool', true, 0, 0, 0, 'A thin dark outline round solid kit pieces, like the fighters.']]},
+    ['outline', 'Ink outline', 'bool', true, 0, 0, 0, 'A thin dark outline round solid kit pieces, like the fighters.'],
+    ['merge', 'Merge buildings (fast)', 'bool', true, 0, 0, 0, 'Each modular building / set piece is drawn as a few merged meshes instead of one per wall, window and roof piece (150-500 draw calls down to 3-6). Its walls still break one by one.']]},
   // Purposeful placement (js/placement.js, Daniel 2026-12-25): every piece is placed for a reason, sparingly
   {id: 'placement', title: 'Purposeful placement', help: 'Every tree, rock, crystal, column, prop and building comes from a place with a reason: forests by shores, valley floors and mountain feet; single trees at forest edges, along water, a few alone on hills; boulders fanned down from cliff feet; pillars on high ground and as cover round the start; columns as ruins; crystals in gorges and on peaks; buildings in hamlets with props round them. Open land is kept between places. Off = everything scattered at random over the planet, as before.', fields: [
     ['enabled', 'Purposeful placement on', 'bool', true, 0, 0, 0, 'Off = the old random scatter (the per-1,000 m\u00b2 numbers placed evenly everywhere).'],
@@ -945,16 +946,20 @@ class World {
       const u = this.freeU(b.rad, 60, 'building'); if (!u) continue;
       this.orient(b.g, u, -.15, this.r(0, Math.PI * 2), Math.min(b.rad * .6, 6));
       const cols = b.cols.map(c => ({u: new THREE.Vector3(c[0], 0, c[1]).applyQuaternion(b.g.quaternion).add(b.g.position).normalize(), r: c[2], h: c[3]}));
-      this._addItem('building', 'buildings', u, b.g, cols, {breakable: false, solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme}); } }
+      this._addItem('building', 'buildings', u, b.g, cols, {breakable: false, solid: true, color: this.pal.rock[0], height: b.h, theme: this.theme, mat: b.mat, placeholder: !(b.modular || b.mat === 'plant' || b.mat === 'stone')}); } }   // a solid man-made piece = placeholder
   /* one set piece of the theme, built round its own origin: {g, h, rad (footprint radius, m), cols: [[x, z, r, h]] (local, m)}
      house / tower_house = Medieval Village modular walls (2 m x 3.12 m) on a W x D module grid, corner posts, a round-tile
      roof sized to it, a door, sometimes a second floor / chimney; room = Sci-Fi 4 m cells walled round with one door; pad =
      a round landing pad ringed by tall columns; Building_* = a whole Downtown City building; grand_tree / rock_face = the
      nature kit's giant twisted trees and the Poly Haven rock faces. */
-  _kitBuild(kind, s) {
+  // a set piece, merged per material with its module table (EnvKits.mergeStructure: a few draw calls, modules still breakable)
+  _kitBuild(kind, s, o) { const b = this._kitBuildRaw(kind, s, o); if (b) { let n = 0; b.g.traverse(q => { if (q.userData && q.userData.module) n++; }); b.modular = n > 1; }   // built from modules = breakable piece by piece
+    if (b && this.cfg.kits.merge !== false && EnvKits.mergeStructure) EnvKits.mergeStructure(this, b.g); return b; }
+  _kitBuildRaw(kind, s, o) {   // o.fit = longest footprint side allowed (m), city buildings only
     const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); const cols = [], th = this.theme, tint = this.cfg.kits.tint_pct / 100;
     const piece = (kit, name, x, y, z, ry, sc, parent) => { const p = EnvKits.part(kit, name); if (!p) return null;
-      const b = EnvKits.build(this, p, sc || 1, {centre: false, tint}); b.g.position.set(x, y, z); b.g.rotation.y = ry || 0; (parent || inner).add(b.g); return b; };
+      const b = EnvKits.build(this, p, sc || 1, {centre: false, tint}); b.g.position.set(x, y, z); b.g.rotation.y = ry || 0; (parent || inner).add(b.g);
+      b.g.name = name; b.g.userData.module = name; b.g.userData.mat = EnvKits.matOf(name); return b; };   // one node per module (destruction reads name + mat)
     const grid = (w, d, h, k) => { const st = Math.max(1.4, Math.min(w, d) / 2), nx = Math.max(1, Math.round(w / st)), nz = Math.max(1, Math.round(d / st));
       for (let a = 0; a < nx; a++) for (let c = 0; c < nz; c++) cols.push([(-w / 2 + (a + .5) * w / nx) * k, (-d / 2 + (c + .5) * d / nz) * k, Math.max(w / nx, d / nz) * .62 * k, h * k]); };
     if (kind === 'house' || kind === 'tower_house') {
@@ -972,7 +977,9 @@ class World {
       if (!rf) return null;
       if (!tower && this.rnd() < .5) piece('village', 'Prop_Chimney', W - .8, top - 1.2, -D + 1, 0);
       inner.scale.setScalar(sc); grid(W * 2, D * 2, top, sc);
-      return {g, h: (top + rf.h * .8) * sc, rad: Math.hypot(W, D) * sc + .5, cols}; }
+      return {g, h: (top + rf.h * .8) * sc, rad: Math.hypot(W, D) * sc + .5, cols, mat: brick ? 'brick' : 'wood'}; }
+    if (kind === 'ruin' || kind === 'colonnade') return this._ruinBuild(kind === 'colonnade', s, g, inner, cols, piece);
+    if (kind === 'city_block' || kind === 'city_tower') return this._cityBuild(kind === 'city_tower', s, g, inner, cols, piece, grid, o && o.fit);
     if (kind === 'room') {
       const shapes = [[[0, 0]], [[0, 0], [1, 0]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]]], cells = this.pick(shapes), C = 4, sc = s * this.r(.95, 1.1);
       const has = (a, b) => cells.some(c => c[0] === a && c[1] === b), mx = Math.max(...cells.map(c => c[0])), mz = Math.max(...cells.map(c => c[1]));
@@ -988,25 +995,90 @@ class World {
           for (const q of [-1, 1]) cols.push([(ex + along[0] * q * 2.1) * sc, (ez + along[1] * q * 2.1) * sc, .45 * sc, 5 * sc]); return; }
         piece('scifi', this.pick(walls), x, 0, z, ry);
         for (const q of [-1, 1]) cols.push([(ex + along[0] * q) * sc, (ez + along[1] * q) * sc, 1.1 * sc, 3 * sc]); });
-      inner.scale.setScalar(sc); return {g, h: 5 * sc, rad: Math.hypot(mx + 1, mz + 1) * C / 2 * sc + .5, cols}; }
+      inner.scale.setScalar(sc); return {g, h: 5 * sc, rad: Math.hypot(mx + 1, mz + 1) * C / 2 * sc + .5, cols, mat: 'metal'}; }
     if (kind === 'pad') { const sc = s * this.r(1, 1.25), n = 2 + (this.rnd() * 3 | 0), a0 = this.r(0, 6.28);
       if (!piece('scifi', 'Platform_Round1', 0, .03, 0, 0)) return null;
       for (let k = 0; k < n; k++) { const a = a0 + k / n * Math.PI * 2, x = Math.cos(a) * 3.6, z = Math.sin(a) * 3.6;
         piece('scifi', 'Column_Large_Straight', x, 0, z, -a, this.r(.55, .8)); cols.push([x * sc, z * sc, .8 * sc, 8 * sc]); }
       for (let k = 0; k < 4; k++) { const a = a0 + (k + .5) / 4 * Math.PI * 2; piece('scifi', 'Prop_Light_Floor', Math.cos(a) * 2.6, .05, Math.sin(a) * 2.6, -a); }
-      inner.scale.setScalar(sc); return {g, h: 8 * sc, rad: 4.4 * sc, cols}; }
+      inner.scale.setScalar(sc); return {g, h: 8 * sc, rad: 4.4 * sc, cols, mat: 'concrete'}; }
     if (kind === 'grand_tree') { const p = EnvKits.part('nature', 'TwistedTree_' + (1 + (this.rnd() * 5 | 0))); if (!p) return null; const sc = s * this.r(.85, 1.15);
-      const b = EnvKits.build(this, p, sc, {centre: false, tint}); inner.add(b.g); cols.push([0, 0, 1.1 * sc, b.h]); return {g, h: b.h, rad: 3 * sc, cols}; }
+      const b = EnvKits.build(this, p, sc, {centre: false, tint}); inner.add(b.g); cols.push([0, 0, 1.1 * sc, b.h]); return {g, h: b.h, rad: 3 * sc, cols, mat: 'plant'}; }
     if (kind === 'rock_face') { const p = EnvKits.part('rocks', this.pick(['rock_face_01_1k', 'rock_face_02_1k'])); if (!p) return null;
-      const b = EnvKits.build(this, p, s * this.r(1.8, 2.6), {tint}); inner.add(b.g); grid(b.w, b.d, b.h, 1); return {g, h: b.h, rad: Math.hypot(b.w, b.d) * .42, cols}; }
+      const b = EnvKits.build(this, p, s * this.r(1.8, 2.6), {tint}); inner.add(b.g); grid(b.w, b.d, b.h, 1); return {g, h: b.h, rad: Math.hypot(b.w, b.d) * .42, cols, mat: 'stone'}; }
     if (/^part:/.test(kind)) { const T = EnvKits.THEMES[th], p = EnvKits.part(T.kit, kind.slice(5)); if (!p) return null;   // a whole piece of a baked kit (grand tree, tower)
       const ph = Math.max(.1, p.box.max.y - p.box.min.y), sc = T.grand ? s * this.r(T.grand[0], T.grand[1]) / ph : s * this.r(.5, .62);
       const b = EnvKits.build(this, p, sc, {tint: T.grand ? tint : 0}); inner.add(b.g);
       if (T.grand) cols.push([0, 0, Math.max(.8, Math.min(b.w, b.d) * .08), b.h]); else grid(b.w * .9, b.d * .9, b.h, 1);
-      return {g, h: b.h, rad: T.grand ? Math.max(2.5, Math.min(b.w, b.d) * .35) : Math.hypot(b.w, b.d) * .5, cols}; }
+      return {g, h: b.h, rad: T.grand ? Math.max(2.5, Math.min(b.w, b.d) * .35) : Math.hypot(b.w, b.d) * .5, cols, mat: EnvKits.matOf(kind.slice(5))}; }
     if (/^Building_/.test(kind)) { const p = EnvKits.part('city', kind); if (!p) return null;
       const b = EnvKits.build(this, p, s * this.r(.5, .62), {tint: 0}); inner.add(b.g); grid(b.w * .9, b.d * .9, b.h, 1); return {g, h: b.h, rad: Math.hypot(b.w, b.d) * .5, cols}; }
     return null; }
+  /* Modular city building (2026-12-25, replaces the whole Downtown City Building_* meshes: 18-45k triangles each, one
+     solid piece): assembled from the same kit's 2 m x 3 m facade modules on a W x D module grid, one row per floor, so it
+     is a fraction of the triangles and every wall / window / column / cornice / roof is its own node for destruction.
+     block = brick facades, 2-4 floors; tower = glass / metal facades, 5-7 floors. Ground floor = shop fronts + a door. */
+  _cityBuild(tower, s, g, inner, cols, piece, grid, fit) {
+    const sc = s * this.r(.92, 1.05), cap = fit ? Math.max(1, Math.floor(fit / (2 * sc))) : 9, FH = 3;   // a side = 2 W m (x sc)
+    const W = Math.min(cap, tower ? 3 : 3 + (this.rnd() * 3 | 0)), D = Math.min(cap, tower ? 3 + (this.rnd() < .35 ? 1 : 0) : 3 + (this.rnd() < .5 ? 1 : 0));
+    const floors = tower ? 5 + (this.rnd() * 3 | 0) : 2 + (this.rnd() * 3 | 0);
+    // (Brick_Plain_* / Metal_Plain_* bake to nothing and Metal_FirstFloor_Wall has a broken red band: left out)
+    // facade bays: each column of a side keeps one module up all its floors (reads as architecture, not noise)
+    const bays = tower ? ['Metal_FullWindow', 'Metal_FullWindow', 'Trim_Plain_3'] : ['Brick_Window_Square_Single', 'Brick_Window_Square_Single', 'Brick_Window_Trim_Single'];
+    const bayOf = {}, bay = (si, i) => bayOf[si + ':' + i] || (bayOf[si + ':' + i] = i % 2 && this.rnd() < .5 ? bays[bays.length - 1] : bays[(this.rnd() * (bays.length - 1)) | 0]);
+    const shop = ['Trim_FirstFloor_Window_001', 'Trim_FirstFloor_Wall'];
+    const sides = [[W, i => [-W + 1 + 2 * i, D], 0], [W, i => [W - 1 - 2 * i, -D], Math.PI], [D, i => [-W, D - 1 - 2 * i], -Math.PI / 2], [D, i => [W, -D + 1 + 2 * i], Math.PI / 2]];
+    const doorAt = (W / 2) | 0, row = st => st === 0 ? 'ground' : 'floor' + st;
+    for (let st = 0; st < floors; st++) { const y = st * FH;
+      sides.forEach(([n, at, ry], si) => { for (let i = 0; i < n; i++) { const [x, z] = at(i), door = st === 0 && si === 0 && i === doorAt;
+        const name = door ? 'DoorFrame_Metal_Single' : st === 0 ? (i % 2 && si > 1 ? shop[1] : shop[0]) : bay(si, i);
+        const w = piece('city', name, x, y, z, ry); if (!w) continue; w.g.userData.row = row(st); this._dropInk(w.g);   // facades: the corner columns + cornice carry the outline
+        if (door) piece('city', this.pick(['Door_2', 'Door_3']), .5, 0, -.1, 0, 1, w.g); } });
+      for (const [x, z] of [[-W, -D], [W, -D], [-W, D], [W, D]]) { const c = piece('city', st === 0 ? 'Trim_Column_Bottom' : st === floors - 1 ? 'Trim_Column_Top' : 'Trim_Column_Center', x, y, z, 0); if (c) c.g.userData.row = row(st); } }
+    const top = floors * FH;
+    sides.forEach(([n, at, ry]) => { for (let i = 0; i < n; i++) { const [x, z] = at(i), c = piece('city', 'Cornice_Trim_Center', x, top, z, ry); if (c) c.g.userData.row = 'roof'; } });
+    const rf = piece('city', 'Roof_4x4', 0, top + .25, 0, 0); if (!rf) return null; rf.g.scale.set(W / 2, 1, D / 2); rf.g.userData.row = 'roof';
+    for (let k = 0, n = this.rnd() * 3 | 0; k < n; k++) { const a = piece('city', 'Prop_ACUnit', this.r(-W + 1, W - 1), top + .05, this.r(-D + 1, D - 1), this.pick([0, Math.PI / 2])); if (a) a.g.userData.row = 'roof'; }
+    inner.scale.setScalar(sc); grid(W * 2, D * 2, top, sc);
+    return {g, h: (top + 1) * sc, rad: Math.hypot(W, D) * sc + .5, cols, mat: tower ? 'glass' : 'brick'}; }
+  /* Stone ruins for the nature themes (2026-12-25, Quaternius Modular Dungeon kit 'ruins', CC0): breakable remains instead of
+     the removed landmarks. ruin = a roofless hall: a back wall, broken side walls (each 2 m bay 0-2 courses high), corner
+     columns (some missing or fallen), an arch doorway, a statue / plinth inside, rubble round it. colonnade = two rows of
+     columns 4 m apart (some broken off or fallen), an arch at one end, scattered floor stones. Every piece is a module. */
+  // take the ink copies off a kit piece (pieces whose own detail lines already read as outline: half the triangles)
+  _dropInk(g) { const ink = EnvKits.inkFor(this), drop = []; g.traverse(o => { if (o.isMesh && o.material === ink) drop.push(o); }); drop.forEach(o => o.parent.remove(o)); }
+  _ruinBuild(colonnade, s, g, inner, cols, piece) {
+    // walls and arches carry their own dark mortar lines: no ink copy (it would double their ~1,700 / 4,500 triangles)
+    const NOINK = /^(Wall_Modular|Arch|Floor_)/;
+    const sc = s * this.r(.9, 1.1), P = (n, x, y, z, ry, row) => { const b = piece('ruins', n, x, y, z, ry); if (!b) return null; b.g.userData.row = row || 'ground';
+      if (NOINK.test(n)) this._dropInk(b.g); return b; };
+    const fallen = (n, x, z, a) => { const b = P(n, x, .65, z, a); if (!b) return; b.g.rotation.set(0, a, Math.PI / 2, 'YXZ'); b.g.position.y = .65;   // tipped over about its base
+      const mid = new THREE.Vector3(0, 2, 0).applyEuler(b.g.rotation); cols.push([(x + mid.x) * sc, (z + mid.z) * sc, 1.3 * sc, 1.3 * sc]); };
+    const column = (x, z) => { const k = this.rnd(), n = this.pick(['Column', 'Column2']);
+      if (k < .15) return; if (k < .3) { fallen(n, x + this.r(-.5, .5), z + this.r(-.5, .5), this.r(0, 6.28)); return; }
+      P(n, x, 0, z, this.pick([0, Math.PI / 2])); cols.push([x * sc, z * sc, .7 * sc, 4 * sc]); };
+    const rubble = (n, R) => { for (let i = 0; i < n; i++) { const a = this.r(0, 6.28), d = this.r(.6, 1) * R; P(this.pick(['Brick', 'Brick', 'Floor_BricksSeparate']), Math.cos(a) * d, 0, Math.sin(a) * d, this.r(0, 6.28)); } };
+    let W, D;
+    if (colonnade) { const n = 3 + (this.rnd() * 3 | 0); W = 2.4; D = (n - 1) * 2;
+      for (let i = 0; i < n; i++) for (const x of [-W, W]) column(x, -D + i * 4);
+      if (this.rnd() < .6) { P('Arch', 0, 0, D + 3, 0); cols.push([-1.8 * sc, (D + 3) * sc, .6 * sc, 4 * sc], [1.8 * sc, (D + 3) * sc, .6 * sc, 4 * sc]); }   // clear of the last column pair
+      for (let i = 0; i < 4 + (this.rnd() * 4 | 0); i++) P('Floor_BricksSeparate2', this.r(-W + .5, W - .5), 0, this.r(-D, D), this.r(0, 6.28));
+      if (this.rnd() < .5) P('Pedestal2', 0, 0, -D - 1.5, 0);
+      rubble(4 + (this.rnd() * 4 | 0), Math.max(W, D) + 1.5); }
+    else { W = 2 + (this.rnd() < .5 ? 1 : 0); D = 2 + (this.rnd() < .5 ? 1 : 0);
+      const wall = (x, z, ry, courses) => { for (let c = 0; c < courses; c++) { P('Wall_Modular', x, c * 2, z, ry, 'course' + c); }
+        if (courses) { if (this.rnd() < .5) P('WallCover_Modular', x, courses * 2, z, ry, 'course' + courses); cols.push([x * sc, z * sc, 1.05 * sc, courses * 2 * sc]); } };
+      for (let i = 0; i < W; i++) wall(-W + 1 + 2 * i, -D, 0, i === (W / 2 | 0) && this.rnd() < .5 ? 2 : this.rnd() < .85 ? 1 : 0);   // the back wall stands best (walls are ~1,700 triangles a bay: kept few)
+      for (const [sx, ry] of [[-W, Math.PI / 2], [W, Math.PI / 2]]) for (let i = 0; i < D; i++) wall(sx, -D + 1 + 2 * i, ry, this.rnd() < .3 ? 1 : 0);
+      for (const [x, z] of [[-W, -D], [W, -D], [-W, D], [W, D]]) column(x, z);
+      if (this.rnd() < .65) { P('Arch', 0, 0, D, 0); cols.push([-1.8 * sc, D * sc, .6 * sc, 4 * sc], [1.8 * sc, D * sc, .6 * sc, 4 * sc]); }
+      if (this.rnd() < .45) { const pd = P('Pedestal', 0, 0, -D / 3, 0), st = EnvKits.part('ruins', 'Statue_Horse');   // the statue's own pivot sits off the model: centre it from its box
+        if (pd && st) { P('Statue_Horse', -(st.box.min.x + st.box.max.x) / 2, pd.h, -D / 3 - (st.box.min.z + st.box.max.z) / 2, 0); cols.push([0, -D / 3 * sc, 1 * sc, 6 * sc]); } }
+      else if (this.rnd() < .6) { P('Pedestal2', 0, 0, -D / 3, 0); cols.push([0, -D / 3 * sc, .9 * sc, 2.3 * sc]); }
+      for (let i = 0; i < 3 + (this.rnd() * 4 | 0); i++) P('Floor_BricksSeparate2', this.r(-W + .8, W - .8), 0, this.r(-D + .8, D - .8), this.r(0, 6.28));
+      rubble(5 + (this.rnd() * 5 | 0), Math.max(W, D) + 1.2); }
+    inner.scale.setScalar(sc);
+    return {g, h: (colonnade ? 4 : 6) * sc, rad: Math.hypot(W, D) * sc + 1.5, cols, mat: 'stone'}; }
   // ---------------------------------------------------------------- hits on items
   cfgOf(it) { return it.group === 'pillars' ? this.cfg.pillars : it.group === 'scenery' ? this.cfg.scenery : null; }
   // dmg = damage of a hit / shot / blast, speed = px/s of a thrown fighter (0 if none). dir = planet tangent (optional).
