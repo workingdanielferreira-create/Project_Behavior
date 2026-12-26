@@ -282,7 +282,8 @@ function kitNote() { if (!world || !world.theme) return S.cfg.kits && S.cfg.kits
   if (world.kitsOn) { $('artBtn').hidden = true; return 'theme <b>' + esc(name) + '</b>'; }
   if (EnvKits.wanted(world.theme)) return 'theme <b>' + esc(name) + '</b> · loading the art…';
   $('artBtn').hidden = false; return 'theme <b>' + esc(name) + '</b> · <b>art not found</b>: click Art folder… and pick v3/assets/env'; }
-async function artSource(h) { EnvKits.source = async f => { try { return await (await (await h.getFileHandle(f)).getFile()).arrayBuffer(); } catch (e) { return null; } }; }
+async function artSource(h) { EnvKits.source = async f => { try { return await (await (await h.getFileHandle(f)).getFile()).arrayBuffer(); } catch (e) { return null; } };
+  if (window.WorldPaint && WorldPaint.groundRetry) WorldPaint.groundRetry(); }   // ground textures (Paths & ground) that could not be read are tried again
 $('artBtn').onclick = () => { if (!window.showDirectoryPicker || inFrame()) { status('This browser cannot open a folder: open World Studio 3D with "World Studio 3D.bat".', true); return; }
   window.showDirectoryPicker({id: 'pbart', mode: 'read'}).then(h => { artSource(h); db('readwrite', st => st.put(h, 'art')).catch(() => {}); EnvKits.retry(); rebuild(true); })
     .catch(e => { if (e && e.name !== 'AbortError') status('Could not open the folder: ' + e.message, true); }); };

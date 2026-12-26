@@ -17,7 +17,7 @@ window.AIcons = (() => {
       scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, .75)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(3, 5, 2); scene.add(sun);
       return true; } catch (e) { R = null; return false; } }
   // the key a picture is cached under: assets that take this planet's art change with the planet's theme
-  const keyOf = d => d.id + (d.theme || d.kind === 'land' || d.kind === 'tool' ? '' : '|' + (world && world.theme || '') + (world && world.kitsOn && world.kitTheme && world.kitTheme() ? '+art' : ''));
+  const keyOf = d => d.id + (d.theme || d.kind === 'land' || d.kind === 'tool' || d.kind === 'path' ? '' : '|' + (world && world.theme || '') + (world && world.kitsOn && world.kitTheme && world.kitTheme() ? '+art' : ''));
   const toon = (col, o) => new THREE.MeshToonMaterial(Object.assign({color: col, gradientMap: world && world.grad}, o || {}));
   // frame the camera on obj (seen from the front-right, a little above) and take the picture
   function shoot(obj, tilt) { scene.add(obj); obj.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(obj); scene.remove(obj);
@@ -41,7 +41,10 @@ window.AIcons = (() => {
   /* ---------------- land: a patch of ground raised by the brush's own ops */
   const ss = k => k * k * (3 - 2 * k);
   function heightAt(P, u) { let h = 0; const R0 = P.R;
-    for (const [c, rad, H, sh] of P.blobs) { const d = c.distanceTo(u) * R0; if (d >= rad) continue; const e = ss(1 - d / rad); h += H * (sh === 1 ? e : Math.pow(e, sh)); }
+    let gH = NaN, gC = -1, gE = 0;   // shaped blobs (Land depth / Water brushes): world3d.js shapedE, joined like there
+    for (const [c, rad, H, sh] of P.blobs) { if (sh >= 10) { const e = World3D.shapedE(u.x, u.y, u.z, c.x, c.y, c.z, rad, sh, R0), k = Math.floor(sh);
+        if (H === gH && k === gC) { if (e > gE) { h += H * (e - gE); gE = e; } } else { gH = H; gC = k; gE = e; h += H * e; } continue; }
+      gH = NaN; const d = c.distanceTo(u) * R0; if (d >= rad) continue; const e = ss(1 - d / rad); h += H * (sh === 1 ? e : Math.pow(e, sh)); }
     for (const pass of [0, 2, 1, 3]) for (const [a, b, w, hA, hB, m] of P.strips) { if (m !== pass) continue;
       const ab = b.clone().sub(a), ll = ab.lengthSq(), q = ll > 0 ? Math.max(0, Math.min(1, u.clone().sub(a).dot(ab) / ll)) : 0, d = a.clone().addScaledVector(ab, q).distanceTo(u) * R0; if (d >= w) continue;
       const v = hA + (hB - hA) * q;
@@ -103,9 +106,19 @@ window.AIcons = (() => {
     else { x.strokeStyle = '#2b3048'; x.lineWidth = 3; [[-22, -6], [6, -6], [-8, -30]].forEach(([a, b], k) => { x.fillStyle = ['#7fd3ff', '#ffc86b', '#9be37a'][k]; x.fillRect(a, b, 24, 24); x.strokeRect(a, b, 24, 24); });
       x.fillStyle = '#2b3048'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.fillText('?', 18, 44); }
     return c.toDataURL('image/png'); }
+  // a path: a patch of grass with a curving path of its texture across it (null until the picture is in)
+  function pathPic(d) { const tex = WP.groundTex(d.tex); if (!tex) return null; const im = tex.image; if (!(im && (im.naturalWidth || im.width))) return null;
+    const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d'), m = SZ / 2;
+    x.save(); x.beginPath(); x.ellipse(m, m * 1.08, m * .92, m * .7, 0, 0, 7); x.clip();
+    x.fillStyle = '#5f9a45'; x.fillRect(0, 0, SZ, SZ); x.fillStyle = 'rgba(40,80,30,.35)'; for (let i = 0; i < 90; i++) x.fillRect((i * 53) % SZ, (i * 97) % SZ, 3, 3);
+    x.beginPath(); x.moveTo(-10, SZ * .95); x.bezierCurveTo(SZ * .3, SZ * .7, SZ * .45, SZ * .45, SZ + 10, SZ * .38); x.lineTo(SZ + 10, SZ * .38 - SZ * .3); x.bezierCurveTo(SZ * .4, SZ * .12, SZ * .2, SZ * .4, -10, SZ * .55); x.closePath();
+    x.save(); x.clip(); const p = x.createPattern(im, 'repeat'); const k = .3; p.setTransform && p.setTransform(new DOMMatrix().scale(k, k)); x.fillStyle = p; x.fillRect(0, 0, SZ, SZ); x.restore();
+    x.restore(); x.lineWidth = 3; x.strokeStyle = 'rgba(20,24,40,.7)'; x.beginPath(); x.ellipse(m, m * 1.08, m * .92, m * .7, 0, 0, 7); x.stroke();
+    return c.toDataURL('image/png'); }
   // the picture of asset d: a data URL, or null (its art is not in yet)
   function draw(d) {
     if (d.kind === 'tool' || d.pick) return flat(d);
+    if (d.kind === 'path') return pathPic(d);
     if (!world || !setup()) return null;
     let obj = null;
     if (d.kind === 'land') { const P = WP.preview(d.id); if (P) obj = land(P); }
@@ -124,6 +137,7 @@ window.AIcons = (() => {
     const d = WP.def(imgs.length ? imgs[0].dataset.icon : ''); if (!d) return true;
     let url = null; try { url = draw(d); } catch (e) { console.warn('PB3 asset icon', d.id, e); }
     // its art is not loaded yet: ask for it, the picture follows when it is in (EnvKits.onLoad below)
+    if (!url && d.kind === 'path') { mark(imgs, 'wait'); WP.groundTex(d.tex, ok => { if (ok) imgs.forEach(want); else mark(imgs, 'fail'); }); return true; }
     if (!url && d.kits && !WP.kitsReady(d) && !WP.kitsFailed(d) && typeof EnvKits !== 'undefined') { artWait.push(...imgs); mark(imgs, 'wait');
       need(d.kits); return true; }   // the background loader fetches its packs next
     if (keyOf(d) !== next) { imgs.forEach(want); return true; }   // the planet changed meanwhile: draw it again under the new key

@@ -1786,6 +1786,15 @@ background while the page is idle, the ones on screen first; the art packs the t
 background once the painter is open (after the planet's own art). A spinning ring = its art pack is still loading;
 `!` = no picture (its art pack failed to load, e.g. the Art folder isn't found). A lost graphics context starts a new
 icon renderer.
+Paths & ground (Daniel 2026-12-26): 25 real ground textures (Poly Haven, CC0; `v3/assets/env/ground_<k>.jpg`, 512 px,
+`v3/assets/env/CREDITS.md`) laid ON the ground: gravel, tar road, sand, beaten earth, cobblestone, rocky, pavement,
+grass path, brick, herringbone, yellow brick, river cobbles, mossy cobbles, stony dirt, slabs, flagstones, crazy paving,
+hex paving, boardwalk, wood chips, mud, snow, leaves, cracked mud, red sand. A drag = a path as wide as the brush (round
+ends, ragged edge), a click = a round patch; Size % = texture scale; later strokes cover earlier ones; things the
+generator placed there make way (`WorldPaint.paths`, no collisions). **Land depth (shaped)** raises (+) / digs (-) by
+exactly Height in a brush shape (round, square, hexagon, star, ring, natural) with soft / flat / cone sides; a drag is one
+even trench, painting over it does not stack (world3d.js `shapedE`, painted blobs with sh >= 10). **Water (with depth)**
+digs that shape Water depth deep and fills it (Water level %).
 - Assets (210 with the art kits, built from `World3D` + `EnvKits.THEMES`): Eraser; land (mountain, great mountain (massif),
   mountain range, hill, round hill, ridge, valley, gorge, flatten / plateau, sea / big lake, lake); landforms (all 36 Landscape
   composer links: twin peak, crater, mesa, mountain pass, river run, delta, amphitheatre ...; one per click, `Landscape.one`); regions (village, city, farm, swamp, desert, cave with its mountain);

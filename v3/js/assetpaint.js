@@ -20,7 +20,8 @@ window.APaint = (() => {
   const D = () => WP.def(A.id) || WP.def('tree:round');
   // the brush settings of the picked asset (remembered per asset)
   const B = () => { const d = D(), s = A.set[d.id] || {};
-    return {r: s.r != null ? s.r : d.r || 4, n: s.n != null ? s.n : d.n || 1, s: s.s != null ? s.s : 100, j: s.j != null ? s.j : 20, h: s.h != null ? s.h : d.h || 0, turn: s.turn || 'random'}; };
+    return {r: s.r != null ? s.r : d.r || 4, n: s.n != null ? s.n : d.n || 1, s: s.s != null ? s.s : 100, j: s.j != null ? s.j : 20, h: s.h != null ? s.h : d.h || 0, turn: s.turn || (d.sculpt ? 'stroke' : 'random'),
+      f: s.f || 'round', p: s.p || (d.water ? 'flat' : 'soft'), w: s.w != null ? s.w : 100}; };
   function setB(k, v) { const d = D(), s = A.set[d.id] = A.set[d.id] || {}; s[k] = v; try { localStorage.setItem(LS_SET, JSON.stringify(A.set)); } catch (e) {} }
 
   /* ---------------------------------------------------------------- the panel section */
@@ -68,11 +69,13 @@ window.APaint = (() => {
     '<div class="f"><div class="row"><input type="search" id="apQ" placeholder="Find an asset…" aria-label="Find an asset"></div><label class="row apsz" title="Size of the asset pictures (remembered)">Icon size <input type="range" id="apIcon" min="40" max="160" step="4" aria-label="Icon size"> <output id="apIconV"></output></label><div class="aptabs" id="apTabs" role="tablist" aria-label="Asset groups"></div><div class="aplist" id="apList" aria-label="Assets"></div></div>' +
     '<div class="f" id="apModel" hidden><div class="row"><label for="apKit">Art kit</label><select id="apKit"></select></div><div class="row"><label for="apName">Model</label><select id="apName"></select></div></div>' +
     '<div class="apnote" id="apNow"></div>' +
-    '<div class="f"><div class="row"><label for="apR">Brush radius (m)</label></div><div class="row"><input type="range" id="apRs" min="0.5" max="80" step="0.5" aria-label="Brush radius (m)"><input type="number" id="apR" step="0.5"></div></div>' +
+    '<div class="f"><div class="row"><label for="apR" id="apRl">Brush radius (m)</label></div><div class="row"><input type="range" id="apRs" min="0.5" max="80" step="0.5" aria-label="Brush radius (m)"><input type="number" id="apR" step="0.5"></div></div>' +
     '<div class="f" id="apNf"><div class="row"><label for="apN" id="apNl">Per dab</label></div><div class="row"><input type="range" id="apNs" min="1" max="40" step="1" aria-label="How many per dab"><input type="number" id="apN" step="1"></div></div>' +
-    '<div class="f" id="apSf"><div class="row"><label for="apS">Size (%)</label></div><div class="row"><input type="range" id="apSs" min="20" max="400" step="5" aria-label="Size (%)"><input type="number" id="apS" step="5"></div></div>' +
+    '<div class="f" id="apSf"><div class="row"><label for="apS" id="apSl">Size (%)</label></div><div class="row"><input type="range" id="apSs" min="20" max="400" step="5" aria-label="Size (%)"><input type="number" id="apS" step="5"></div></div>' +
     '<div class="f" id="apJf"><div class="row"><label for="apJ">Size spread (%)</label></div><div class="row"><input type="range" id="apJs" min="0" max="80" step="5" aria-label="Size spread (%)"><input type="number" id="apJ" step="5"></div></div>' +
     '<div class="f" id="apHf"><div class="row"><label for="apH" id="apHl">Height (m)</label></div><div class="row"><input type="range" id="apHs" min="-40" max="80" step="0.5" aria-label="Height (m)"><input type="number" id="apH" step="0.5"></div></div>' +
+    '<div class="f" id="apShf"><div class="row"><label for="apSh">Brush shape</label><select id="apSh"></select></div><div class="row"><label for="apPf">Sides</label><select id="apPf"><option value="soft">Soft (rounded)</option><option value="flat">Flat (steep walls, flat floor / top)</option><option value="cone">Cone (pointed)</option></select></div></div>' +
+    '<div class="f" id="apWf"><div class="row"><label for="apW">Water level (%)</label></div><div class="row"><input type="range" id="apWs" min="10" max="100" step="5" aria-label="Water level (%)"><input type="number" id="apW" step="5"></div></div>' +
     '<div class="f" id="apTf"><div class="row"><label for="apT">Turn</label><select id="apT"><option value="random">Random</option><option value="stroke">Face along the drag</option></select></div></div>' +
     '<div class="apnote" id="apCount"></div></div>';
   const q = id => el.querySelector('#' + id);
@@ -99,13 +102,16 @@ window.APaint = (() => {
   q('apTabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; A.tab = b.dataset.tab; try { localStorage.setItem('pbWorld3dPaintTab', A.tab); } catch (x) {} drawList(); q('apList').scrollTop = 0; });
   function drawBrush() { const d = D(), b = B(), kind = d.kind;
     const put = (id, v) => { q(id).value = v; q(id + 's').value = v; };
-    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); q('apT').value = b.turn;
-    const item = kind === 'item', cover = kind === 'cover';
-    q('apNf').hidden = !(item || cover); q('apSf').hidden = q('apJf').hidden = !(item || cover); q('apTf').hidden = !item;
-    q('apHf').hidden = !(kind === 'land' && !d.level || d.type === 'cave'); q('apHl').textContent = d.type === 'cave' ? 'Mountain height (m)' : d.h < 0 ? 'Depth (m, below 0 = down)' : 'Height (m)';
+    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); put('apW', b.w); q('apT').value = b.turn; q('apSh').value = b.f; q('apPf').value = b.p;
+    const item = kind === 'item', cover = kind === 'cover', path = kind === 'path';
+    q('apNf').hidden = !(item || cover); q('apSf').hidden = !(item || cover || path); q('apJf').hidden = !(item || cover); q('apTf').hidden = !(item || d.sculpt);
+    q('apShf').hidden = !d.sculpt; q('apWf').hidden = !d.water; q('apSl').textContent = path ? 'Texture scale (%)' : 'Size (%)';
+    q('apRl').textContent = path ? 'Brush radius (m) = half the path width' : 'Brush radius (m)';
+    q('apHf').hidden = !(kind === 'land' && !d.level || d.type === 'cave');
+    q('apHl').textContent = d.type === 'cave' ? 'Mountain height (m)' : d.water ? 'Water depth (m)' : d.sculpt ? 'Height (+ raise) / depth (- dig) (m)' : d.h < 0 ? 'Depth (m, below 0 = down)' : 'Height (m)';
     q('apNl').textContent = cover ? 'Pieces per dab' : 'Things per dab'; q('apNs').max = cover ? 200 : 40;
     q('apModel').hidden = !(d.pick || /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id));
-    const tip = {land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
+    const tip = {land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', path: 'Laid on the ground as you drag (no collisions); later paths cover earlier ones.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
       item: 'Each thing lands where it fits (no piling on other solids).', cover: 'Small decoration, no collisions.', tool: 'Drag over what should go.'}[kind] || '';
     q('apNow').innerHTML = '<b>' + esc(d.label) + '</b> · ' + esc(d.group) + (d.note ? '<br>' + esc(d.note) : '') + '<br>' + esc(tip); syncRing(); }
   function drawCount() { const L = list(), by = {}; L.forEach(x => { const d = WP.def(x.a); const g = d ? d.group : '?'; by[g] = (by[g] || 0) + 1; });
@@ -127,7 +133,9 @@ window.APaint = (() => {
   q('apQ').addEventListener('input', () => { A.q = q('apQ').value; drawList(); });
   q('apKit').onchange = () => { A.kit = q('apKit').value; drawModel(); };
   q('apName').onchange = () => { if (q('apName').value) pick('model:' + A.kit + ':' + q('apName').value); };
-  for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h']]) {
+  q('apSh').innerHTML = World3D.SHAPES.map(n => '<option value="' + n + '">' + n.charAt(0).toUpperCase() + n.slice(1) + '</option>').join('');
+  q('apSh').onchange = () => setB('f', q('apSh').value); q('apPf').onchange = () => setB('p', q('apPf').value);
+  for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h'], ['apW', 'w']]) {
     const f = v => { v = parseFloat(v); if (!isFinite(v)) return; setB(k, v); q(id).value = v; q(id + 's').value = v; if (k === 'r') syncRing(); };
     q(id).addEventListener('input', () => f(q(id).value)); q(id + 's').addEventListener('input', () => f(q(id + 's').value)); }
   q('apT').onchange = () => setB('turn', q('apT').value);
@@ -144,7 +152,7 @@ window.APaint = (() => {
     const g = new THREE.BufferGeometry().setFromPoints(pts), r = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .9}));
     const inner = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .35})); inner.scale.setScalar(.12); r.add(inner);
     r.renderOrder = inner.renderOrder = 40; r.visible = false; scene.add(r); return r; })();
-  const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a};
+  const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a, path: 0xe0b070};
   let hov = null;
   function syncRing() { if (!A.on || !hov) { ring.visible = false; return; } const c = world.root.position, n = hov.p.clone().sub(c).normalize();
     ring.visible = true; ring.position.copy(hov.p).addScaledVector(n, .05); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); ring.scale.setScalar(Math.max(.3, B().r)); ring.material.color.setHex(KCOL[D().kind] || 0xffffff); }
@@ -172,7 +180,7 @@ window.APaint = (() => {
     dabAt(h.u, null); }
   function moveStroke(h) { const s = A.down; if (!s || !s.last) return; const R = world.R, d = s.d, r = s.b.r;
     if (d.kind === 'region') { if (s.region) { const dir = h.u.clone().sub(s.region.uv); if (dir.length() * R > 2) { s.region.y = headingOf(s.region.uv, dir, d); } } return; }
-    const gap = d.kind === 'land' ? (d.peaks ? r * 1.2 : d.line != null ? r * .5 : r) : d.kind === 'item' ? Math.max(.6, r * .8) : d.kind === 'cover' ? Math.max(.4, r * .7) : Math.max(.3, r * .4);
+    const gap = d.kind === 'path' ? Math.max(.4, r * .6) : d.kind === 'land' ? (d.peaks ? r * 1.2 : d.line != null || d.sculpt ? r * .5 : r) : d.kind === 'item' ? Math.max(.6, r * .8) : d.kind === 'cover' ? Math.max(.4, r * .7) : Math.max(.3, r * .4);
     let dist = s.last.angleTo(h.u) * R; if (dist < gap) return;
     while (dist >= gap) { const t = gap / dist, p = s.last.clone().lerp(h.u, t).normalize(); dabAt(p, p.clone().sub(s.last)); dist = s.last.angleTo(h.u) * R; } }
   // region / cave heading: the angle round its own frame (regions.js frameAt(c, 0)); things: a yaw for world.orient
@@ -181,12 +189,16 @@ window.APaint = (() => {
     if (d.kind === 'tool') { const R = world.R, rad = b.r; let land = false;
       const gone = new Set(), orig = L.slice();
       for (let i = L.length - 1; i >= 0; i--) { const x = L[i]; if (x.a === 'erase') continue; const xd = WP.def(x.a); if (new THREE.Vector3(...x.u).normalize().angleTo(u) * R > rad) continue;
-        if (xd && (xd.kind === 'land' || xd.kind === 'region')) land = true; gone.add(x); L.splice(i, 1); }
+        if (xd && (xd.kind === 'land' || xd.kind === 'region')) land = true; if (xd && xd.kind === 'path') s.paths = true; gone.add(x); L.splice(i, 1); }
       // a ridge / gorge / range / lake stroke cut in two by the eraser: the part after the cut becomes a stroke of its own
       // (else the rebuild would join the two ends again across the gap)
-      if (land) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || xd.kind !== 'land' || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
+      if (land || s.paths) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || (xd.kind !== 'land' && xd.kind !== 'path') || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
           if (gone.has(x)) { t.cut = true; continue; } if (t.cut) { t.k = seed(); t.cut = false; } if (t.k != null) x.k = t.k; } }
-      L.push({a: 'erase', u: f5(u), r: rad}); WP.erase(world, u, rad); if (land) s.rebuild = true; s.n++; return; }
+      L.push({a: 'erase', u: f5(u), r: rad}); WP.erase(world, u, rad); if (land) s.rebuild = true; if (s.paths && !land) livePaths(); s.n++; return; }
+    if (d.kind === 'path') { L.push({a: d.id, u: f5(u), r: b.r, s: b.s, z: seed(), k: s.k}); WP.erase(world, u, b.r + .6, true); livePaths(); s.n++; return; }
+    if (d.sculpt) { const x = {a: d.id, u: f5(u), r: b.r, h: b.h, z: seed(), k: s.k, f: b.f, p: b.p}; if (d.water) x.w = b.w;
+      x.y = b.turn === 'stroke' ? (dir && dir.lengthSq() > 1e-12 ? sculptTurn(u, dir) : (s.lastTurn || 0)) : +rnd(0, Math.PI * 2).toFixed(3); s.lastTurn = x.y;
+      L.push(x); ghost(u, b.r); s.n++; return; }
     if (d.kind === 'land' && d.link) { if (s.region) return; const x = {a: d.id, u: f5(u), r: b.r, h: b.h, z: seed(), k: s.k}; L.push(x); s.region = x; ghost(u, b.r); s.n++; return; }
     if (d.kind === 'land') { const x = {a: d.id, u: f5(u), r: b.r, z: seed(), k: s.k}; x.h = d.level ? +s.level.toFixed(2) : b.h; L.push(x); ghost(u, b.r); s.n++; return; }
     if (d.kind === 'region') { if (s.region) return; const x = {a: d.id, u: f5(u), r: b.r, z: seed()}; if (d.type === 'cave') x.h = b.h; Object.defineProperty(x, 'uv', {value: u.clone(), enumerable: false}); L.push(x); s.region = x; ghost(u, b.r); s.n++; return; }
@@ -201,6 +213,11 @@ window.APaint = (() => {
       if (d.kits && !WP.kitsReady(d)) { L.push(x); wait = true; made++; continue; }   // the art is still loading: kept, shown once it is in (rebuild)
       if (WP.place(world, x, true)) { L.push(x); made++; } }
     if (wait) { s.rebuild = true; s.waitArt = true; } s.n += made; }
+  // the paths while painting (cheap: only the path meshes are made again, at most every 60 ms)
+  let lpT = 0, lpQ = false; function livePaths() { const now = performance.now(); if (now - lpT < 60) { if (!lpQ) { lpQ = true; setTimeout(() => { lpQ = false; livePaths(); }, 70); } return; } lpT = now; WP.paths(world, list(), false); }
+  // a Land depth / Water dab's turn: the drag's heading in the blob's own frame (world3d.js shapedE)
+  function sculptTurn(c, dir) { const a = Math.abs(c.y) < .9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), t1 = a.cross(c).normalize(), t2 = new THREE.Vector3().crossVectors(c, t1);
+    const t = dir.clone().addScaledVector(c, -dir.dot(c)); return +Math.atan2(t.dot(t2), t.dot(t1)).toFixed(4); }
   function ghost(u, r) { const g = new THREE.Mesh(new THREE.RingGeometry(Math.max(.2, r * .92), Math.max(.3, r), 40), new THREE.MeshBasicMaterial({color: KCOL[D().kind], transparent: true, opacity: .45, depthTest: false, side: THREE.DoubleSide}));
     g.rotation.x = -Math.PI / 2; const h = new THREE.Group(); h.add(g); world.orient(h, u, .3, 0); world.root.add(h); h.renderOrder = 39; A.ghosts.push(h); }
   function clearGhosts() { A.ghosts.forEach(h => { if (h.parent) h.parent.remove(h); h.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); }); A.ghosts = []; }
@@ -209,7 +226,7 @@ window.APaint = (() => {
     histOk(); A.hist.length = A.at; A.hist.push({p: key(), before: A.before, after, label: s.d.label}); if (A.hist.length > 60) A.hist.shift(); A.at = A.hist.length;
     const msg = (s.d.kind === 'tool' ? 'Erased' : 'Painted ' + s.d.label + (s.n > 1 ? ' x' + s.n : '')) + (A.note ? ' · ' + A.note : '');
     if (s.rebuild) { status(msg + ' · rebuilding the planet…'); setTimeout(() => { rebuild(true); clearGhosts(); status(msg + (s.waitArt ? ' (its art is loading: it shows as soon as it is in)' : '') + '.'); }, 30); }
-    else { if (s.cover || s.d.kind === 'tool') WP.cover(world, list()); status(msg + '.'); drawHud(); }
+    else { if (s.cover || s.d.kind === 'tool') WP.cover(world, list()); if (s.d.kind === 'path' || s.paths) WP.paths(world, list(), false); status(msg + '.'); drawHud(); }
     saved(); drawCount(); }
   // a change to the painting: kept like any other setting (draft, auto-save to world3d.json -> the running game)
   function saved() { S.dirty = true; try { localStorage.setItem('pbWorld3dDraft', JSON.stringify(S.cfg)); } catch (e) {}

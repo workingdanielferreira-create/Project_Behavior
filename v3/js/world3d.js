@@ -396,6 +396,30 @@ function gradMap() { const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 2
   const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
 const NB = {PB_NOBEND: ''};
 const PASSES = [0, 2, 1, 3];
+/* Shaped land (the Asset painter's Land depth and Water brushes, Daniel 2026-12-26 "land depth (including different
+   shaped brushes)", "water + depth"): a PAINTED blob whose shape value is 10 or more has a plan shape and a side
+   profile: sh = 10 + shape * 3 + profile + turn / 2 pi (the fraction). Shapes (SHAPES): round, square, hexagon, star,
+   ring, natural (a wobbly edge); profiles (PROFILES): soft (rounded), flat (steep walls, flat top / floor), cone. Every
+   shape fits inside the blob's radius. Generated blobs keep 1..1.5, so old worlds are untouched. Returns the height
+   share 0..1 at unit vector n (0 outside). */
+const SHAPES = ['round', 'square', 'hexagon', 'star', 'ring', 'natural'], PROFILES = ['soft', 'flat', 'cone'];
+function shapedE(nx, ny, nz, cx, cy, cz, rad, sh, R) {
+  const f = Math.floor(sh), code = f - 10, shape = Math.floor(code / 3), prof = code - shape * 3, ang = (sh - f) * Math.PI * 2;
+  // the blob's own tangent frame: t1 = a x c (a = +Y, or +X near the poles), t2 = c x t1
+  const ax = Math.abs(cy) < .9 ? 0 : 1, ay = 1 - ax; let t1x = ay * cz, t1y = -ax * cz, t1z = ax * cy - ay * cx; const l1 = Math.hypot(t1x, t1y, t1z) || 1; t1x /= l1; t1y /= l1; t1z /= l1;
+  const t2x = cy * t1z - cz * t1y, t2y = cz * t1x - cx * t1z, t2z = cx * t1y - cy * t1x, dx = nx - cx, dy = ny - cy, dz = nz - cz;
+  const x0 = (dx * t1x + dy * t1y + dz * t1z) * R, z0 = (dx * t2x + dy * t2y + dz * t2z) * R, ca = Math.cos(ang), sa = Math.sin(ang), x = x0 * ca + z0 * sa, z = z0 * ca - x0 * sa, d = Math.hypot(x, z);
+  let q;   // 0 in the middle .. 1 on the edge
+  if (shape === 1) q = Math.max(Math.abs(x), Math.abs(z)) / (rad * Math.SQRT1_2);
+  else if (shape === 2) { const A = rad * .866; q = Math.max(Math.abs(x), Math.abs(x * .5 + z * .866), Math.abs(x * .5 - z * .866)) / A; }
+  else if (shape === 3) { const t = Math.atan2(z, x); q = d / (rad * (.42 + .58 * Math.pow(Math.abs(Math.cos(t * 2.5)), 1.6))); }
+  else if (shape === 4) q = Math.abs(d - rad * .68) / (rad * .32);
+  else if (shape === 5) { const t = Math.atan2(z, x); q = d / (rad * (.78 + .13 * Math.sin(t * 3 + 1.3 + ang * 5) + .09 * Math.sin(t * 5 + ang * 11))); }
+  else q = d / rad;
+  if (!(q < 1)) return 0; const k = 1 - q;
+  if (prof === 1) { const m = Math.min(1, k / .22); return m * m * (3 - 2 * m); }
+  if (prof === 2) return k;
+  return k * k * (3 - 2 * k); }
 const WP = () => typeof WorldPaint !== 'undefined' ? WorldPaint : null;   // js/worldpaint.js: the Asset painter's painted land, regions and things (optional)   // terrain strip modes in order: add (ridges), flatten, carve (gorges), cave carve
 const RG = typeof Regions !== 'undefined' ? Regions : null;   // js/regions.js (load it before this file)
 // water (see _planWater): ring waves per body, spray drops at once, metres per game px (a fighter = 1.8 m = 88 px)
@@ -669,8 +693,15 @@ class World {
       const q = Math.max(0, Math.min(1, (sd - a) / (b - a))); h *= q * q * (3 - 2 * q); }
     // the Asset painter's land on top, in painting order (js/worldpaint.js): not flattened at the start spot, so it stays
     // where it was painted. _noPaint = the ground as generated (the generator places its things on that: worldpaint.js)
-    const P = this.pOrd; if (P && !this._noPaint) for (let i = 0; i < P.length; i += 2) { const j = P[i + 1];
-      if (P[i] === 0) blobs(j, j + 1); else { const m = G[j * 10 + 9]; if (!(m === 3 && this._noCave)) seg(j * 10, m); } }
+    // shaped blobs (sh >= 10) painted one after another with the same height and shape JOIN (the highest share wins, not
+    // the sum): a dragged dig is one even floor at its depth, painting over it again does not dig deeper
+    const P = this.pOrd; if (P && !this._noPaint) { let gH = NaN, gC = -1, gE = 0;
+      for (let i = 0; i < P.length; i += 2) { const j = P[i + 1];
+        if (P[i] === 0) { const o = j * 6, sh = t[o + 5];
+          if (sh >= 10) { const e = shapedE(nx, ny, nz, t[o], t[o + 1], t[o + 2], t[o + 3], sh, R), H = t[o + 4], c = Math.floor(sh);
+            if (H === gH && c === gC) { if (e > gE) { h += H * (e - gE); gE = e; } } else { gH = H; gC = c; gE = e; h += H * e; } continue; }
+          gH = NaN; blobs(j, j + 1); }
+        else { gH = NaN; const m = G[j * 10 + 9]; if (!(m === 3 && this._noCave)) seg(j * 10, m); } } }
     const st = this.tStep; if (st > 0) { const raw = h, q = h / st, fl = Math.floor(q), x = Math.max(0, Math.min(1, (q - fl - (1 - this.tRamp)) / this.tRamp)); h = (fl + x * x * (3 - 2 * x)) * st;
       // smooth zones (Regions: dunes, swamps, caves): no layers there, blended back in at the edge
       if (this.tSm) { const S = t === this.tp ? this.tSm : this.tSmS; let m = 0;
@@ -1391,7 +1422,7 @@ class World {
       for (const b of v) capM = Math.max(capM, c.angleTo(b.c) * R + b.r); capM += 1.5;
       const S = this._disk(c, capM, 14); let floor = Infinity; for (const s of S) floor = Math.min(floor, s.h);
       let rim = Infinity; for (const q of this._ring(c, capM, 40)) rim = Math.min(rim, this.hU(q));   // never spills past its area
-      const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, Wt.fill_pct)) / 100;
+      const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, v.fill != null ? v.fill : Wt.fill_pct)) / 100;   // v.fill: the Asset painter's Water brush
       if (full - floor < .35 || full <= seaFull + .05) continue;
       let vol = 0; const cell = Math.PI * capM * capM / S.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
       this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region, painted: !!v.painted,
@@ -1670,6 +1701,6 @@ function gravityOf(cfg) { const G = cfg.gravity;
   return {gravity: 2600 * G.gravity_pct / 100, jump: G.jump_pct / 100, maxJumps: Math.max(1, Math.round(G.max_jumps)), fastFall: 3.2 * G.fast_fall_pct / 100,
     bounce: G.bounce_pct / 100, splat: G.splat_speed, launchPower: G.launch_power_pct / 100, airFric: 1.1 * 100 / Math.max(1, G.launch_carry_pct), groundFric: 7 * 100 / Math.max(1, G.ground_slide_pct)}; }
 
-return {SECTIONS, LOOKS, PAL, defaults, merge, rangeField, rangeOf, rollCfg, installBend, bendV, BEND, World, gravityOf};
+return {SECTIONS, LOOKS, PAL, defaults, merge, rangeField, rangeOf, rollCfg, installBend, bendV, BEND, World, gravityOf, SHAPES, PROFILES, shapedE};
 })();
 if (typeof window !== 'undefined') window.World3D = World3D;
