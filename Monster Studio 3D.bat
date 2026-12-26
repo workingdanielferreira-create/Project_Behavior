@@ -1,6 +1,6 @@
 @echo off
 rem Opens Monster Studio 3D (V3): every creature's rank, stats, levels, group, behaviour, places and spawn times.
-rem Link your game folder once (remembered); Save writes characters\monsters3d.json and a running Wild world shows it
+rem Link the characters folder once (remembered); Save writes characters\monsters3d.json and a running Wild world shows it
 rem a second later. Play opens the game right beside the monster.
 rem It opens in the game's own window profile (like v3\run_v3.bat) with --allow-file-access-from-files, so the studio
 rem and Play can read the models straight from disk.

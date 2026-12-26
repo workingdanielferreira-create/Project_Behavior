@@ -3145,6 +3145,7 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
 - **Time**: `world.day_min` real minutes a day, `start_hour`, dark nights (lights, haze, sky dome). Groups come in out of your sight (in a small place you stand in, they grow in a few steps away) and walk off before they go.
 - **Same planets every time** (`world.seed`): the map is the game's own land (same settings `planetCfgs`, same seeds; checked equal at Planet size 100 %). Off = new land every visit; picking
   a spot switches it on.
+- **Link the `characters` folder**, never the game folder or `v3`: this window's browser profile is `v3/.window-profile`, and Chrome / Edge refuse any folder that contains the running profile.
 - **Place all for me** (list on "Not placed yet", follows the search): one group each where `Monsters3D.suggest` puts it (planet + area from `themes`).
 - **Play** = `index.html?wild=1&see=<id>&place=<n>` (tries that place, then the others; makes room when the world is full; `&draft=1` = unsaved settings through localStorage). The .bat opens the studio in the game's window profile with file access.
 - **Moves**: "Edit moves in Rig Forge 3D" copies the model to `characters/monsters/<model>.glb` under a node `pb_monster_fit` (metres, feet on the floor, facing forward);
