@@ -2,6 +2,14 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Creature library moves (2026-12-26)
+- 43 of the 105 library creatures (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
+  `tools/creature_moves` (lib.js, roles.js, make_lib.sh; its README) and scored 8+/10 by a reviewer agent over 5 rounds. Entries patched: clips,
+  lacks, measured walk speed. The other 62 keep their original files: still under 8 (worst: blackdragon, robin, scourger at 4; mimic, odingolem,
+  orcwarrior, oldking, catfishmech, spermwhale, cragle, shadowhand at 5). Common faults: props / limbs that stick up when dead, deaths that rear up
+  (long serpents, dragons), walks too faint on rigs with short leg chains. Odd rigs: orcwarrior (bind pose = a lunge), wrecker (teeth node splits off),
+  walkerbot (gun node floats in hurt), mimic (flat rig, idle is mid-stride), redwyvern (wing planes), nightbeast (foot IK stretches the skin, FK walk).
+
 ## Monster Studio 3D (2026-12-26)
 - New studio + `js/monsters3d.js`; creatures3d.js `Pop` now spawns from slots (monster x place x hours) instead of WILD_PLANETS directly. README "Monster Studio 3D".
 - Next step offered to Mr D: fighting (monsters that chase, hit, take damage and die, on the saved stats). Attack / hurt / death clips are not baked yet.

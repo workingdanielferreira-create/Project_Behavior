@@ -19,3 +19,17 @@ clip reads well in the game it is kept (`OWN_*` in `make.sh`, picked in review r
 Setup: `python3 -m http.server 8123` in the repo root, node with `playwright`, `npm i @gltf-transform/core @gltf-transform/extensions
 @gltf-transform/functions` in this folder. Source = the creature files in `v3/assets/creatures` (clips are replaced by name, so a re-run is safe;
 the skeletons' clips are KayKit's own, CC0).
+
+## The creature library (creaturelib.gen.js, Daniel 2026-12-26: "there are more creatures added, lets get to them as well")
+
+- `roles.js`: the bones of each library creature by role (found by name per rig, hand fixes per creature at the bottom) + its body type and options.
+- `lib.js`: generic makers per body type: `biped`, `quad`, `bug` and `gen` (modes swim, fly, rigid = objects / one-bone bodies that hop, plant =
+  rooted, stays in place, crawl, worm), `own` = whole-body models without a skeleton for the move. Each makes idle / walk where the entry `lacks`
+  one, and hurt / death / dead / attack. Walks: foot IK (`walkQuad` / `walkBiped`, `byHip` = leg length from the hip height) or FK hip swing
+  (`walkQuadFK`, for rigs whose foot IK stretches the skin, e.g. nightbeast).
+- `make_lib.sh [ids]`: bakes what the entry `lacks` + always death / dead (an own death is kept, cut where it lies lowest if it stands back up;
+  a made death lasts at most 2.2 s) into `work/glb/`. Copy the ones that passed review to `v3/assets/creatures/`, then patch their
+  creaturelib.gen.js entries (clips, lacks, walk speed: `node ../creatures_gen.js <[] file> <sheet dir> ids...` prints the measures and writes nothing).
+  NOTE: once shipped, an entry's `lacks` is empty, so a re-run must start from the creature's ORIGINAL file and entry (git history).
+- `dump_run.js ids` = skeleton tree + a still of each into `work/dump` (for writing roles.js entries).
+- Status 2026-12-26: 43 of 105 passed review (8+/10) and are shipped; the other 62 are still on their original files (see v3/HANDOFF.md).

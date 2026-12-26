@@ -20,7 +20,7 @@ function biped(r,o){o=o||{};const s=r.spine,arm=r.arms,leg=r.legs,sw=o.sw||s.map
   const F=o.fall||'back', sgn=F==='back'?-1:1;
   const LG=(a,b,c,d)=>leg?{[leg.L[0]]:a,[leg.R[0]]:b,[leg.L[1]]:c,[leg.R[1]]:d}:{};
   const kneel={bones:LG([-38,0,4],[-30,4,-6],[62,0,0],[50,0,0])};
-  const die={dur:1.5*big,ground:'touch',touchFrom:0,digOut:o.digOut,settle:{torsoDrop:1,torso:[...s],loose:esc([r.neck,r.head]),looseMax:15,floppy:esc([...arm.L,...arm.R,...(leg?[...leg.L,...leg.R]:[])].filter(n=>!(o.weapon&&arm[o.weapon].includes(n)))),floppyMax:o.limbMax||35,...(o.settle||{})},settleFrom:.97*big,lag:{[r.head]:.06,[arm.L[0]]:.08,[arm.R[0]]:.1,[arm.L[1]]:.12,[arm.R[1]]:.12},
+  const die={dur:1.5*big,ground:'touch',touchFrom:0,digOut:o.digOut,settle:{torsoDrop:1,torso:[...s],loose:esc([r.neck,r.head]),looseMax:15,floppy:esc([...arm.L,...arm.R,...(leg?[...leg.L,...leg.R]:[])].filter(n=>!(o.weapon&&!o.flopWeapon&&arm[o.weapon].includes(n)))),floppyMax:o.limbMax||35,...(o.settle||{})},settleFrom:.97*big,lag:{[r.head]:.06,[arm.L[0]]:.08,[arm.R[0]]:.1,[arm.L[1]]:.12,[arm.R[1]]:.12},
     show:[0,.08,.3,.55,.75,.86,.95,1.1,1.5].map(x=>x*big),
     keys:[K(0,'lin',{}),K(.07*big,'snap',hitP(1.2)),
       K(.32*big,'out',{root:{t:[0,-.1,-.02]},bones:B(back(6),{[r.head]:[10,6,4]},kneel.bones,{[arm.L[0]]:[-20,0,10],[arm.R[0]]:[-15,0,-12]})}),
@@ -61,7 +61,7 @@ function quad(r,o){o=o||{};const big=o.big||1,s=r.spine,n=r.neck,legs=r.legs,ear
       // the upper legs droop toward the ground once lying, the lower ones stay out
       if(sideK){o[b[0]]=o[b[0]].map((v,q)=>q===2?v+side*(up?14:-4)*sideK:v);}});return o;};
   const dd=1.6*big,ti=.9*big*(o.tiK||1),piv=[-side*(o.pivot||.13),0,0];
-  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop==null?1:o.torsoDrop,torso:s,loose:esc([...n,r.head]),looseMax:o.neckMax||30,floppy:esc([r.jaw,...ear,...tail,...(r.trunk||[])]),floppyMax:45},settleFrom:ti+.1*big,settleDur:o.settleDur,lag:Object.assign({[r.head]:.05},lagE),show:[0,.07,.3,.55,.75,.9,1,1.2,1.6].map(x=>x*big),
+  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop==null?1:o.torsoDrop,torso:s,loose:esc([...n,r.head]),looseMax:o.neckMax||30,floppy:esc([r.jaw,...ear,...tail,...(r.trunk||[]),...(o.legFlop?legs.map(L=>L.b.slice(1)).flat():[])]),floppyMax:o.flopMax||45},settleFrom:ti+.1*big,settleDur:o.settleDur,lag:Object.assign({[r.head]:.05},lagE),show:[0,.07,.3,.55,.75,.9,1,1.2,1.6].map(x=>x*big),
     keys:[K(0,'lin',{}),K(.07*big,'snap',hitP(1.25)),
       K(.36*big,'out',{plant:false,root:{t:[0,-(o.sink||.15),0],r:[8,0,side*6]},bones:B(sp(s,sw,[3,0,0]),head(o.trunkUp?-12:10,0,0),legPose(1.25*(o.fold||1)),o.trunkUp?sp(r.trunk,r.trunk.map((_,i)=>1+i*.3),[-14,0,0]):{})}),
       K(.62*big,'in',{plant:false,root:{t:[0,-(o.sink||.15)-.02,0],r:[5,side*4,side*38],pivot:piv},bones:B(head(o.trunkUp?-8:8,0,side*10),legPose(.9*(o.fold||1)),o.trunkUp?sp(r.trunk,r.trunk.map((_,i)=>1+i*.3),[-10,0,0]):{})}),
@@ -70,13 +70,13 @@ function quad(r,o){o=o||{};const big=o.big||1,s=r.spine,n=r.neck,legs=r.legs,ear
       K(dd,'io',{plant:false,root:{t:[0,-.17,0],r:[1,side*7,side*((o.roll||88)+2)],pivot:piv},bones:B(sp(s,sw,[2,side*6,0]),head(6,side*14,side*34),o.deadHead?{[r.head]:o.deadHead}:{},legPose(.25,1),r.jaw?{[r.jaw]:[14,0,0]}:{},...ear.map(e=>({[e]:[20,0,side*20]})),spN(tail,tw,[-10,side*40,0]),sp(r.trunk||[],(r.trunk||[]).map((_,i)=>1+i*.2),[6,side*6,side*8]))})]};
   const last=die.keys[die.keys.length-1].pose;
   const dead={dur:1,ground:'touch',show:[0,1],keys:[K(0,'lin',last),K(1,'lin',last)]};
-  const atk=o.attack?o.attack(r,{head,sw,s,n,big}):(()=>{const ad=.85*big;return {dur:ad,ground:'touch',lag:Object.assign({[r.head]:.025},lagE),show:[0,.22,.32,.38,.44,.6,ad].map(x=>x*big),
+  const atk=o.attack?o.attack(r,{head,sw,s,n,big}):(()=>{const ad=.85*big,lk=o.lunge||1;return {dur:ad,ground:'touch',lag:Object.assign({[r.head]:.025},lagE),show:[0,.22,.32,.38,.44,.6,ad].map(x=>x*big),
     keys:[K(0,'lin',{}),
-      K(.22*big,'io',{root:{t:[0,-.01,-.05],r:[-5,0,0]},bones:B(sp(s,sw,[-3,0,0]),head(-16,0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
-      K(.34*big,'in',{root:{t:[0,-.03,-.02],r:[2,0,0]},bones:B(sp(s,sw,[2,0,0]),head(26*(o.atkK||1),0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
-      K(.41*big,'snap',{root:{t:[0,-.01,.05],r:[5,0,0]},bones:B(sp(s,sw,[4,0,0]),head(34*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[18,0,0]}:{})}),
-      K(.49*big,'out',{root:{t:[0,.01,.05],r:[1,0,0]},bones:B(sp(s,sw,[1,0,0]),head(-14*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[6,0,0]}:{})}),
-      K(.6*big,'io',{root:{t:[0,0,.05]},bones:B(head(-6,0,0))}),
+      K(.22*big,'io',{root:{t:[0,-.01,-.05*lk],r:[-5,0,0]},bones:B(sp(s,sw,[-3,0,0]),head(-16,0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
+      K(.34*big,'in',{root:{t:[0,-.03,-.02*lk],r:[2,0,0]},bones:B(sp(s,sw,[2,0,0]),head(26*(o.atkK||1),0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
+      K(.41*big,'snap',{root:{t:[0,-.01,.05*lk],r:[5,0,0]},bones:B(sp(s,sw,[4,0,0]),head(34*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[18,0,0]}:{})}),
+      K(.49*big,'out',{root:{t:[0,.01,.05*lk],r:[1,0,0]},bones:B(sp(s,sw,[1,0,0]),head(-14*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[6,0,0]}:{})}),
+      K(.6*big,'io',{root:{t:[0,0,.05*lk]},bones:B(head(-6,0,0))}),
       K(ad,'io',{})]};})();
   return {hit,die,dead,attack:atk};}
 const P4=(pre,names)=>names.map(n=>pre+n);
