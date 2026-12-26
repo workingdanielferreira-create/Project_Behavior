@@ -1,0 +1,14 @@
+<body style="margin:0"><script src="/v3/lib/three.min.js"></script><script src="/v3/lib/GLTFLoader.js"></script><script src="/v3/js/creaturecast.js"></script><script src="/v3/js/creaturelib.gen.js"></script>
+<script src="common.js?4"></script><script src="engine.js?19"></script><script src="view.js?8"></script>
+<script>
+// skeleton dump of one creature: every bone with its spot in the model frame [left, up, forward] in body heights (from the bottom centre), and how many skin vertices it moves most
+window.dump=async function(id,cell){const g=await loadGlb(id);const k=CREATURES[id]||{};const base=g.animations.find(a=>a.name==='idle')?'idle':(g.animations.find(a=>a.name==='walk')?'walk':(g.animations[0]||{}).name);
+  const R=E.setup(g,{yaw:k.yaw||0,base});E.settle(R,{liftOnly:true});E.reset(R);g.scene.updateMatrixWorld(true);
+  const mb=R.mesh[0],c=R.box0.min.clone().add(R.box0.max).multiplyScalar(.5);c.y=R.ground;
+  const cnt=new Map();R.dom.forEach(b=>{const q=R.canon.get(b)||b;cnt.set(q,(cnt.get(q)||0)+1);});
+  const pos=b=>{const v=b.getWorldPosition(new THREE.Vector3()).applyMatrix4(mb.bindMatrixInverse).sub(c);return [v.dot(R.Lv)/R.H,v.y/R.H,v.dot(R.Fv)/R.H].map(x=>+x.toFixed(2));};
+  const lines=[];const walk=(b,d)=>{if(R.canon.get(b)!==b&&R.canon.get(b))return;const n=cnt.get(b)||0;lines.push(' '.repeat(d)+b.name+' '+JSON.stringify(pos(b))+(n?' v'+n:''));b.children.forEach(ch=>{if(!ch.isMesh&&R.bones.includes(ch))walk(ch,d+1);});};
+  walk(R.root,0);const bb=R.box0;const ext=[(bb.max.x-bb.min.x),(bb.max.y-bb.min.y),(bb.max.z-bb.min.z)].map(x=>+(x/R.H).toFixed(2));
+  const sheet=await VIEW.sheet(R,{keys:[{t:0,pose:{}}],dur:1},[0],{cell:cell||260,views:['side','front','top']});
+  return {id,H:R.H,root:R.root.name,ext,clips:g.animations.map(a=>a.name+':'+a.duration.toFixed(2)),tree:lines.join('\n'),sheet};};
+</script>
