@@ -468,7 +468,7 @@ class World {
     // regions left out, the water planned without them: same random numbers), so painting never moves them;
     // worldpaint.js build() then seats them on the painted ground, clears them out of painted lakes / regions and adds
     // the painted things
-    const allR = this.regions, painted = !!(this.pOrd || (allR && allR.some(g => g.painted)) || this.tValleys.some(v => v.painted));
+    const allR = this.regions, painted = !!(this.pOrd || (allR && allR.some(g => g.painted)) || this.tValleys.some(v => v.painted) || this.cvN);
     let genW = null;
     if (painted) { const tv = this.tValleys; this._noPaint = true; this.tValleys = tv.filter(v => !v.painted); this._planWater(); genW = [this.waters, this.waterOn, this.drops, this.wTime];
       this.tValleys = tv; this._noPaint = false; }
@@ -481,7 +481,9 @@ class World {
     if (painted) { this._noPaint = false; this.regions = allR; this._genWaters = genW[0]; [this.waters, this.waterOn, this.drops, this.wTime] = fullW; }
     this._buildWater();
     if (WP()) WP().build(this, painted);   // the Asset painter's regions, things + ground cover, and its erasing
+    if (this.cvN) Cave3D.finish(this);   // painted caves and tunnels (js/cave3d.js)
     if (this.place) Placement.finish(this); this._place();
+    if (typeof Flow3D !== 'undefined') Flow3D.build(this);   // running water (js/flow3d.js)
   }
   /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
      system (space3d.js), else the Planet 1 setting; 'random' = one not in opts.usedThemes. kitsOn only once the theme's
@@ -712,7 +714,7 @@ class World {
     // layers never sink it under the sea)
     if (this.tIsl != null) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, q = Math.max(0, Math.min(1, (sd - this.tIslR) / this.tBlend));
       if (q < 1) { const hi = this.tIsl - (this.tIsl + 1.5) * q * q * (3 - 2 * q); if (hi > h) h = hi; } }
-    return h; }
+    return this.rn && !this._noPaint ? this._runBed(nx, ny, nz, h, t === this.tp) : h; }   // running water digs its own level bed (js/flow3d.js)
   // planet-space unit vector u -> ground height (m)
   hU(u) { if (!this.terrOn) return 0; const l = Math.hypot(u.x, u.y, u.z) || 1; return this._th(u.x / l, u.y / l, u.z / l, this.tp, this.tS); }
   // flat sim-plane spot (scene units x, z) -> ground height (m) there right now
@@ -1420,17 +1422,19 @@ class World {
     for (const v of this.tValleys || []) { if (!v.always && rnd() * 100 >= Wt.lake_chance) continue;
       const c = v.reduce((a, b) => a.add(b.c), new THREE.Vector3()).normalize(); let capM = 0;
       for (const b of v) capM = Math.max(capM, c.angleTo(b.c) * R + b.r); capM += 1.5;
-      const S = this._disk(c, capM, 14); let floor = Infinity; for (const s of S) floor = Math.min(floor, s.h);
+      const S0 = this._disk(c, capM, v.dabs ? 24 : 14), S = v.dabs ? S0.filter(s => v.dabs.some(q => q.c.distanceTo(s.u) * R < q.r)) : S0; let floor = Infinity; for (const s of S) floor = Math.min(floor, s.h);
       let rim = Infinity; for (const q of this._ring(c, capM, 40)) rim = Math.min(rim, this.hU(q));   // never spills past its area
       const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, v.fill != null ? v.fill : Wt.fill_pct)) / 100;   // v.fill: the Asset painter's Water brush
       if (full - floor < .35 || full <= seaFull + .05) continue;
-      let vol = 0; const cell = Math.PI * capM * capM / S.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
-      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region, painted: !!v.painted,
+      let vol = 0; const cell = Math.PI * capM * capM / S0.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
+      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region, painted: !!v.painted, run: v.run, dabs: v.dabs,
         sizeK: Math.max(.35, Math.min(4, Math.sqrt(vol / 900)))}); }
     if (Wt.sea) this.waters.push({kind: 'sea', c: new THREE.Vector3(0, 1, 0), capM: Math.PI * R, cosCap: -2, full: Wt.sea_level_m,
       floor: Math.min(Wt.sea_level_m - 1, -(this.cfg.terrain.valley_depth_m || 9) * 1.4 - 1), amount: 1, shown: 1, vol: Infinity, sizeK: 1});
     this.waterOn = this.waters.length > 0;
   }
+  // u lies in the area body b may cover: its disk, or (running water, js/flow3d.js) only where it was painted
+  _inB(b, u) { if (u.x * b.c.x + u.y * b.c.y + u.z * b.c.z < b.cosCap) return false; return !b.dabs || b.dabs.some(q => q.c.distanceTo(u) * this.R < q.r + .3); }
   // ground samples {u, h} on a grid over a disk of radius rad (m) round u (n per side of the middle)
   _disk(u, rad, n) { const t1 = new THREE.Vector3(Math.abs(u.y) < .9 ? 0 : 1, Math.abs(u.y) < .9 ? 1 : 0, 0).cross(u).normalize(), t2 = new THREE.Vector3().crossVectors(u, t1), out = [];
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = i / n * rad, z = j / n * rad; if (x * x + z * z > rad * rad) continue;
@@ -1441,17 +1445,17 @@ class World {
   holdOf(b) { const Wt = this.cfg.water; return b.kind === 'sea' ? Wt.sea_hold_px_s * b.amount : Wt.hold_px_s * (Wt.size_holds ? b.sizeK : 1) * b.amount; }
   // planet-space unit u with ground height h (m) -> the deepest water over it {b, level, depth} or null
   waterU(u, h) { if (!this.waterOn) return null; if (h == null) h = this.hU(u); let best = null;
-    for (const b of this.waters) { if (b.shown <= .002) continue; if (u.x * b.c.x + u.y * b.c.y + u.z * b.c.z < b.cosCap) continue;
+    for (const b of this.waters) { if (b.shown <= .002) continue; if (!this._inB(b, u)) continue;
       const L = this.levelOf(b); if (h < L && (!best || L - h > best.depth)) best = {b, level: L, depth: L - h}; }
     return best; }
   // flat sim spot (scene units) -> {b, level, depth, ground (m), u} or null
   waterFlat(x, z) { if (!this.waterOn) return null; const u = this.surfaceU(x, z), h = this.hFlat(x, z), w = this.waterU(u, h);
     if (w) { w.ground = h; w.u = u; } return w; }
   // the basin a drop landing at u falls into (a lake's valley under its full line, or the sea), or null
-  basinU(u, h) { for (const b of this.waters) { if (u.x * b.c.x + u.y * b.c.y + u.z * b.c.z < b.cosCap) continue; if (h < b.full) return b; } return null; }
+  basinU(u, h) { for (const b of this.waters) { if (!this._inB(b, u)) continue; if (h < b.full) return b; } return null; }
   // placement: would u be under a full lake / the sea?
   wetU(u) { if (!this.waterOn) return false; const h = this.hU(u);
-    return this.waters.some(b => u.dot(b.c) >= b.cosCap && h < b.full - .05); }
+    return this.waters.some(b => this._inB(b, u) && h < b.full - .05); }
   _buildWater() {
     if (!this.waterOn) return; const R = this.R, pal = this.pal, Wt = this.cfg.water, foam = new THREE.Color(pal.foam || 0xffffff);
     const op = 1 - Math.max(0, Math.min(.95, Wt.clarity_pct / 100));
@@ -1467,6 +1471,7 @@ class World {
           const id = pos.length / 3; pos.push(v.x, v.y, v.z); hgt.push(this.hU(v.clone().applyQuaternion(q))); at.set(k, id); return id; };
         for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
           if (Math.hypot((i + .5) * step, (j + .5) * step) > b.capM + step) continue;
+          if (b.dabs) { const x = (i + .5) * step, z = (j + .5) * step, l = Math.hypot(x, z) || 1, th = l / R; v.set(x / l * Math.sin(th), Math.cos(th), z / l * Math.sin(th)).applyQuaternion(q); if (!b.dabs.some(d => d.c.distanceTo(v) * R < d.r + step * .5)) continue; }
           const a = vert(i, j), c = vert(i + 1, j), d = vert(i + 1, j + 1), e = vert(i, j + 1);
           if (Math.min(hgt[a], hgt[c], hgt[d], hgt[e]) > b.full + .6) continue; idx.push(a, e, c, c, e, d); }
         g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); }

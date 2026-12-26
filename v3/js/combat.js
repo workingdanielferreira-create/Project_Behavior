@@ -139,6 +139,7 @@ let HIT_TAG='';   // the tag of the FX about to hit (fxlive.js fxHit), for condi
 function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isShot?'bullet':'melee');HIT_TAG='';const pinst=PP_INST;PP_INST=null;const kd=fx3&&fx3.dir||null;
   if(t.ko||!t.on||t.gone>0)return false;
   if(t.act&&t.act.def&&t.act.def.track3d)return false;   // ult3d.js: invulnerable through a tracked ultimate
+  if(typeof caveBlocked==='function'&&caveBlocked(a,t))return false;   // planet.js: rock between them (a painted tunnel's roof)
   if(clashLocked(t))return false;   // clash3d.js: locked in a clash / beam struggle = untouchable until it resolves
   if(!shot&&!fx3&&Math.abs(a.z-t.z)>(isShot?520:420)&&t.stun<=0)return false; // too far above / below
   if(t.iframe>0){if(t.side===0&&t.perfectReady&&tick<=(t.perfectUntil||0)){t.perfectReady=false;perfect(t,a);}return false;}   // perfect snap: a hit that really reaches you during your dash's i-frames (Daniel 2026-12-03)

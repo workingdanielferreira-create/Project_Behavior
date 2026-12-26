@@ -159,6 +159,7 @@ function catalog() {
     const base = new Map(); G.list.forEach(e => { const b = nameOf(e).replace(/_\d+$/, ''); if (!base.has(b)) base.set(b, []); base.get(b).push(e); });
     for (const [b, es] of base) { const id = 'cover:' + kitOfEntry(t, es[0]) + ':' + b; if (gk.has(id)) continue; gk.add(id);
       add({id, label: nice(b), group: 'Ground cover', kind: 'cover', sub: key, theme: t, list: es, h: G.h, wide: G.wide, kits: [...new Set(es.map(e => kitOfEntry(t, e)))], r: 4, n: key === 'grass' ? 12 : 6}); } }
+  if (typeof window !== 'undefined') (window.PAINT_EXTRA || []).forEach(add);   // js/cave3d.js, js/flow3d.js
   // the same name twice (two themes' "Common tree"): say whose art it is
   const cnt = {}; L.forEach(o => { const k = o.group + '|' + o.label; cnt[k] = (cnt[k] || 0) + 1; });
   L.forEach(o => { if (cnt[o.group + '|' + o.label] > 1 && o.theme && !/\(/.test(o.label)) o.label += ' (' + tl(o.theme) + ')'; });
@@ -204,7 +205,7 @@ function terrain(w, K) { const L = dabsOf(w.cfg, w.planetNo), last = {}, R = w.R
       continue; }
     if (D.sculpt) { const S = typeof World3D !== 'undefined' ? World3D : null, si = Math.max(0, S ? S.SHAPES.indexOf(d.f || 'round') : 0), pi = Math.max(0, S ? S.PROFILES.indexOf(d.p || (D.water ? 'flat' : 'soft')) : 0);
       const turn = (((d.y || 0) / (Math.PI * 2)) % 1 + 1) % 1;
-      K.add(c, r, D.water ? -Math.max(.2, Math.abs(h)) : h, 10 + si * 3 + pi + Math.min(.998, turn));
+      K.add(c, r, d.b != null ? -.01 : D.water ? -Math.max(.2, Math.abs(h)) : h, 10 + si * 3 + pi + Math.min(.998, turn));
       if (D.water) { if (!lake) lake = {k: d.k, v: [], fill: d.w != null ? d.w : 100}; lake.v.push({c: c.clone(), r}); }
       continue; }
     if (D.peaks) { const pv = last[d.a + d.k]; K.add(c, r, h, 1.2); if (pv) K.strip(pv, c, r * .7, h * .45, h * .45, 0); last[d.a + d.k] = c; continue; }   // range: a peak per dab + the ridge to the last one

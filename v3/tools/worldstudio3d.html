@@ -139,6 +139,8 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../js/regions.js"></script>   <!-- regions: towns, farms, swamps, deserts, caves (before world3d.js) -->   <!-- landscape composer (before world3d.js) -->
 <script src="../js/worldpaint.js"></script>   <!-- Asset painter runtime: painted land, regions, things (used by world3d.js; the game shares it) -->
 <script src="../js/world3d.js"></script>
+<script src="../js/cave3d.js"></script>  <!-- Asset painter: caves and tunnels (patches world3d.js) -->
+<script src="../js/flow3d.js"></script>  <!-- Asset painter: running water (after cave3d.js) -->
 <script src="../js/destruct3d.js"></script>  <!-- structures break cell by cell and collapse, caves cave in (patches world3d.js) -->
 <script src="../lib/GLTFLoader.js"></script>
 <script src="../js/skindent.js"></script>   <!-- scenes of Interaction Studio 3D on the planet: skin dents, bodies, clips -->
@@ -303,7 +305,7 @@ function drawHud() { if (!world) return; const J = jumpInfo(), C = S.cfg, P = C.
     'radius ' + world.R.toFixed(0) + ' m · once round ' + circ.toFixed(0) + ' m (' + (circ / 1.8).toFixed(0) + ' bodies)' + (P.enabled ? '' : ' · <b>planet OFF: the game uses the flat arena</b>') + '<br>' +
     'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · buildings ' + n('buildings') + ' · marks ' + world.marks.length + '<br>' +
     placeHud() + (window.APaint ? APaint.hud() : '') +
-    waterHud() + caveHud() +
+    waterHud() + flowHud() + caveHud() +
     'jump ' + (J.h1 / 88).toFixed(1) + ' bodies · air time ' + J.t1.toFixed(2) + ' s · ' + J.G.maxJumps + ' jumps reach ' + (J.top / 88).toFixed(1) + ' bodies';
 }
 
@@ -321,6 +323,10 @@ function waterHud() { const L = world.waterInfo(); if (!L.length) return S.cfg.w
   const lakes = L.filter(w => w.kind === 'lake'), sea = L.find(w => w.kind === 'sea');
   return 'water: ' + (sea ? 'sea ' + sea.pct + ' % · ' : '') + lakes.length + ' lake' + (lakes.length === 1 ? '' : 's') +
     (lakes.length ? ' (' + lakes.map(w => w.pct + ' % hold ' + w.hold).join(', ') + ' px/s)' : '') + '<br>'; }
+// running water (js/flow3d.js): what runs out of each opened pool
+function flowHud() { const L = world.flowInfo ? world.flowInfo() : []; if (!L.length) return '';
+  return 'running water: ' + L.map(f => (f.rate > .02 ? f.rate.toFixed(1) + ' m³/s over ' + f.area + ' m²' : f.area ? 'still, ' + f.area + ' m² filled' : 'bank closed') + (f.full ? ' (at its size limit)' : '')).join(' · ') + '<br>'; }
+setInterval(() => { if (world && world.flows && world.flows.length) drawHud(); }, 1000);
 /* Test splash gauge = also the tested FX's size + damage (Daniel 2026-12-25): 2000 px/s (its start) = x1, linear
    (100 px/s = x0.05 .. 8000 px/s = x4). Test blast / structure hit: radius, crater, scorch + damage; Impact FX: size (they
    deal no damage in this studio, only their crater); cleaves: length + size + damage. */
@@ -333,7 +339,7 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let downAt = nul
 cvs.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || !world) return; downAt = null;
   const r = cvs.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
-  const hit = ray.intersectObject(world.ground, false)[0], wh = ray.intersectObjects(world.waterMeshes(), false)[0];
+  const hit = ray.intersectObjects(world.cvTop ? [world.ground, world.cvTop] : [world.ground], false)[0], wh = ray.intersectObjects(world.waterMeshes(), false)[0];
   // water nearer than the ground there: drop something in (straight down) at the test speed
   if (wh && (!hit || wh.distance <= hit.distance + .05)) { const b = wh.object.userData.water, u = world.root.worldToLocal(wh.point.clone()).normalize(), sp = +$('tSpeed').value;
     const hold = world.holdOf(b), res = world.waterHit(b, u, null, sp, {down: 1});
@@ -429,12 +435,15 @@ function povStart() { if (!world) return;
 const povSolids = () => world.solids.filter(c => c.item && !c.item.dead && !c.off && c.h > POV_STEP && !(c.item.mesh && !c.item.mesh.visible));
 /* what the feet stand on at u (height over the planet radius): the ground, the water's surface over a lake / the sea
    (you wade, head above it), or the top of a solid under you whose top is no higher than the feet + a step */
-function povFloor(u, feet) { const g = world.hU(u), w = world.waterOn && world.waterU ? world.waterU(u, g) : null; let fl = w ? Math.max(g, w.level - 1.1) : g;
-  for (const c of povSolids()) { const top = world.hU(c.u) + c.h; if (top <= fl || top > feet + POV_STEP) continue;
+// under the roof of a painted tunnel (js/cave3d.js) the ground is its floor; its vault stops a jump
+function povGround(u, feet) { const I = world.caveU ? world.caveU(u) : null; POV.vault = null; if (I && I.roofed && feet < I.top - 1.2) { POV.vault = I.vault; return I.floor; } return world.hU(u); }
+function povFloor(u, feet) { const g = povGround(u, feet), w = world.waterOn && world.waterU ? world.waterU(u, g) : null; let fl = w ? Math.max(g, w.level - 1.1) : g;
+  if (POV.vault == null) for (const c of povSolids()) { const top = world.hU(c.u) + c.h; if (top <= fl || top > feet + POV_STEP) continue;
     if (u.angleTo(c.u) * world.R < c.r + POV_BODY * .5) fl = top; }
   return fl; }
 // out of every solid the walker is in (standing on one / above it = fine): put back on its edge along the ground
 function povPush() { const R = world.R, u = POV.u;
+  povGround(u, POV.feet); if (POV.vault != null) { tan(POV.f, POV.u); return; }   // in a tunnel: what stands on the rock over it is not in the way
   for (let pass = 0; pass < 2; pass++) for (const c of povSolids()) {
     if (POV.feet > world.hU(c.u) + c.h - POV_STEP) continue;
     const ang = u.angleTo(c.u), need = (c.r + POV_BODY) / R; if (ang >= need) continue;
@@ -455,13 +464,14 @@ function povStep(dt) { if (!world) return; if (!POV.u) povStart(); const K = POV
   if (turn) f.applyAxisAngle(u, -turn * POV_TURN * dt);
   const sp = (run ? POV_RUN : POV_WALK) * dt, right = new THREE.Vector3().crossVectors(f, u).normalize();
   const mv = f.clone().multiplyScalar(fw).addScaledVector(right, side); POV.moving = mv.length() ? (run ? 2 : 1) : 0;
-  if (POV.moving) { mv.normalize().multiplyScalar(sp / R); u.add(mv).normalize(); tan(f, u); }   // a step along the sphere, the facing carried along
+  if (POV.moving) { mv.normalize().multiplyScalar(sp / R); const u0 = u.clone(), v0 = POV.feet; u.add(mv).normalize(); povGround(u0, v0); const in0 = POV.vault != null, g1 = povGround(u, v0); if ((in0 || POV.vault != null) && g1 > v0 + 1.2) u.copy(u0); tan(f, u); }   // a step along the sphere, the facing carried along
   povPush();
   // gravity: the world's jump (same maths as the jumping stand-in, px -> m at 1.8 m = 88 px)
   const J = jumpInfo(), PXM = 1.8 / 88, fl = povFloor(u, POV.feet);
   if (!POV.air) { if (POV.feet - fl > POV_STEP) POV.air = true; else POV.feet = fl; }   // walked off a ledge / a rock: drops; else follows the ground
   if (jump && !POV.jumpHeld && !POV.air) { POV.vz = J.v1 * PXM; POV.air = true; } POV.jumpHeld = jump;
   if (POV.air) { POV.vz -= J.g * PXM * dt; POV.feet += POV.vz * dt;
+    if (POV.vault != null && POV.feet > POV.vault - 1.9) { POV.feet = Math.max(fl, POV.vault - 1.9); POV.vz = Math.min(0, POV.vz); }
     if (POV.vz <= 0 && POV.feet <= fl) { POV.feet = fl; POV.vz = 0; POV.air = false; } }
   if (POV.feet < fl - POV_STEP) POV.feet = fl;   // never under the ground (a crater / the terrain changed under you)
   povCam(); }

@@ -1834,6 +1834,38 @@ digs that shape Water depth deep and fills it (Water level %).
   under **My planets** in the **Planet preset** menu; picking one makes it the world (auto-save writes `world3d.json`,
   the battles fight on it).
 
+### Caves, tunnels and running water (Mr D 2026-12-26)
+
+Asset painter brushes that dig and let water run. Runtime `js/cave3d.js` and `js/flow3d.js` (loaded right after `world3d.js`, shared by the studios
+and the game); brush settings and strokes in `js/assetpaint.js`, tile pictures in `js/asseticons.js`.
+
+**Caves & tunnels** (group after Land; the planet is rebuilt when a stroke ends; while one of these brushes is on, the roofs are see-through):
+
+- **Cave (into a mountain)**: level with where you start. Drag into the mountain, or right through it. A click digs *Length* m straight in.
+- **Tunnel (into the ground)**: ramps down (*Ramp slope*) to *Depth*, then runs on under your drag. *Far end* = ends in the rock / comes back up.
+  A roof only stands with at least half a metre of rock over the ceiling, so the first part of a ramp is an open cutting.
+- **Cavern**: a wide hall; over a tunnel it opens into it at the same floor. **Shaft**: a hole straight down, opens the roof of what is under it.
+- *Ceiling height*, *Crystals and rocks inside*. The Eraser, Undo and Redo work on them; erasing the middle of a tunnel leaves two.
+- Dabs store the floor height, so land painted over a tunnel later does not move it.
+
+How it works: a roofed spot has two grounds. `hU` / `hFlat` = the surface (the rock over the tunnel, or the dug floor where it is open), `hFloorU` /
+`hFloorFlat` = the dug floor, `hTopU` = before digging, `caveU` / `caveFlat` = the tunnel at a spot (`floor`, `vault`, `top`, `roofed`). The ground mesh is
+the dug one; the roof is the ground's own faces at their old height plus a vault (`buildRoof`). In a fight `planet.js` keeps `f.cvU` (this fighter is under
+the roof): floor, head room, solid rock walls (`caveWall`), the camera following inside (`caveCam`), no hits through rock (`caveBlocked`), and the AI walking round
+through the mouths (`caveRoute`). A blink to an enemy still goes through rock.
+Not done: painted tunnels do not take part in the *Cave collapse* of region caves.
+
+**Running water** (Land): paints water like *Water (with depth)*. Dig its bank open (Land depth, Gorge, Valley, a cave or tunnel; in a fight a crater or trench) and the
+water runs out through the gap: down a channel, over cliffs, into tunnels, filling hollows until they brim over; thin water soaks away.
+
+- *When its bank opens*: **Runs dry** (Mr D's pick, the default: only the painted water runs out, once per world; the pool is full again when the world is built again) or
+  **Keeps flowing** (a spring: a first rush, then a steady river).
+- The pool gets a level floor (`b`) under a level surface (`l`), so it is a proper lake on a mountain top or cut into a slope. A channel already dug to the spot is
+  recognised (`rimLevel`) and the pool runs out of it at once. Strokes that touch are one body of water. A channel's floor stays wet: it holds water like any hollow.
+- Settings section **Running water**: on / off, flow speed, spring strength, soak, foam, fights can open a bank, rivers already running at the start.
+- The preview's readout shows m³ a second and the area under water. A pool keeps the surface height it was painted with (`l`), so a channel dug through it is filled from it.
+- It is a small shallow-water simulation (virtual pipes, 30 steps a second, cells of about 1 m, only where water is, at most 9,000 cells); it sleeps once the water is still.
+
 ## The planet system (Doodo 2026-12-12)
 
 Three planets instead of one. Settings: World Studio 3D section **Planet system** (`system` in `characters/world3d.json`;
