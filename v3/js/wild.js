@@ -8,7 +8,7 @@
      saved changes show in the running world at once (wildLive). World time runs from it too (day length, dark nights, U = +2 h).
    - Clock: at Settings "Worldwalker wakes after" (10 min) the hill on planet 1 gets up and walks. It only runs while you play.
    - Keys: N = go to the next creature group (every planet), M = go to the Worldwalker, B = wake it now, U = two hours later, H = hide the panel and the name tags.
-   - ?wild=1 (the studio's Play button) starts here: &see=<monster id> takes you to it, &draft=1 plays the unsaved settings. */
+   - ?wild=1 (the studio's Play button) starts here: &see=<monster id> takes you to it (&place=<n> = its nth place), &draft=1 plays the unsaved settings. */
 let wild=false;
 const WILD={pop:null,cfg:null,t:0,woke:false,next:0,hudT:0,hide:false,found:{},stops:null,last:0,loading:false,coverTris:200,skip:0,live:{url:'../characters/monsters3d.json',last:null,next:0,fails:0},play:null};
 const wildCfg=i=>wild&&WILD.cfg?WILD.cfg[i]||WILD.cfg[0]:null;
@@ -22,11 +22,12 @@ const wildSec=()=>WILD.t+WILD.skip;   // seconds this world has lived (U skips a
 function wildRead(){const L=WILD.live;let txt=null;try{const x=new XMLHttpRequest();x.open('GET',L.url,false);x.overrideMimeType('application/json');x.send();if((x.status===0||x.status===200)&&x.responseText)txt=x.responseText;}catch(e){}
   if(txt==null){L.fails++;return false;}L.fails=0;if(txt===L.last)return false;let o;try{o=JSON.parse(txt);}catch(e){return false;}   // caught mid-write: next time
   L.last=txt;try{Monsters3D.set(o);}catch(e){console.warn('monsters3d.json: '+e.message);return false;}return true;}
-// once a second while you play: only the monsters that changed are placed again
+// once a second while you play: only the monsters that changed are touched, and they stay where they are
 function wildLive(){const L=WILD.live,now=performance.now();if(now<L.next||WILD.play&&WILD.play.draft)return;L.next=now+(L.fails>3?15000:1000);
   const sig=()=>Object.fromEntries(Monsters3D.ids().map(id=>[id,JSON.stringify(Monsters3D.get(id))])),a=sig(),w0=JSON.stringify(Monsters3D.world());if(!wildRead())return;const b=sig(),w1=JSON.stringify(Monsters3D.world());
   const ch=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(id=>a[id]!==b[id]);if(!ch.length&&w0===w1)return;
-  WILD.pop.reload(ch);callout('MONSTERS UPDATED',ch.length?ch.length+(ch.length===1?' monster':' monsters')+' changed':'World clock changed','#8fe0b0',1.2,true);}
+  const s=Monsters3D.world().seed;if(s&&SYS.pl[0]&&s!==SYS.pl[0].w.seed){callout('NEW PLANETS','The studio changed which planets these are','#8fe0b0',2,true);setTimeout(()=>{if(!wild)return;const k={t:WILD.t,skip:WILD.skip};wildMakeCfg();newWild();Object.assign(WILD,k);WILD.pop.nextSpawn=0;wildSee();},60);return;}
+  const W=Monsters3D.world();if(!W.walker_on)WILD.woke=false;WILD.pop.setWalker(W.walker_on);WILD.pop.reload(ch,wildYou());callout('MONSTERS UPDATED',ch.length?ch.length+(ch.length===1?' monster':' monsters')+' changed':'World settings changed','#8fe0b0',1.2,true);}
 function wildLoad(done){const need=[];WILD.cfg.forEach(c=>{const T=EnvKits.THEMES[c.kits.planet1];if(c.kits.enabled&&T)need.push(...T.kits);need.push(...Regions.kitsFor(c,c.kits.planet1));});
   const ids=['worldwalker',...Monsters3D.models()];
   let n=2,fin=false;const one=()=>{if(--n<=0&&!fin){fin=true;done();}};setTimeout(()=>{if(!fin){fin=true;done();}},30000);
@@ -113,9 +114,13 @@ function wildStops(){const p=WILD.pop,L=[];if(!p)return L;const stop=(P,i,h)=>({
     all.filter(h=>h.boss||h.cave).sort((a,b)=>a.cave-b.cave).forEach(h=>o.push(stop(P,i,h)));L.push(...o);});
   return L;}
 // the studio's Play button: straight to that monster (its hour is set, "comes after" is skipped)
-function wildSee(){const p=WILD.pop,id=WILD.play&&WILD.play.see;if(!p||!id)return;const q=p.slots.filter(q=>q.id===id).sort((a,b)=>b.herds.length-a.herds.length)[0];if(!q){callout('NOT IN THE WORLD',(Monsters3D.get(id)||{name:id}).name+' has no place to live yet','#ff9a5a',3);return;}
-  if(!q.herds.length){const W=Monsters3D.world(),h=Monsters3D.hourAt(wildSec(),W);if(!Monsters3D.inHours(h,q.s.hours))WILD.skip+=((q.s.hours[0]-h+24)%24+.05)/24*W.day_min*60;p.forced.add(id);p.fill(q,null);q.was=true;}
-  if(!q.herds.length){callout('NO ROOM FOR IT',({none:'This planet has no such place',nospot:'Pick its spot in the studio',drown:'It cannot swim',dry:'It lives in water: pick In the water',cap:'The world is full: fewer groups',full:'No free flat ground there'})[q.skip]||'','#ff9a5a',4);return;}
+function wildSee(){const p=WILD.pop,id=WILD.play&&WILD.play.see,m=id&&Monsters3D.get(id);if(!p||!id)return;const say=(a,b)=>callout(a,b,'#ff9a5a',4);
+  if(!m)return;if(!m.on){say(m.name.toUpperCase()+' IS SWITCHED OFF','Tick "In the game" in the studio');return;}
+  // the place picked in the studio first, then places that have a group already, then the rest
+  const at=WILD.play.place,L=p.slots.filter(q=>q.id===id).sort((a,b)=>(b.n===at)-(a.n===at)||b.herds.length-a.herds.length),skip0=WILD.skip;if(!L.length){say('NOT IN THE WORLD',m.name+' has no place to live yet');return;}
+  let q=null;for(const s of L){if(!s.herds.length){const W=Monsters3D.world(),h=Monsters3D.hourAt(wildSec(),W);if(!Monsters3D.inHours(h,s.s.hours))WILD.skip+=((s.s.hours[0]-h+24)%24+.05)/24*W.day_min*60;p.forced.add(id);p.room(s.m.herd[1]+1,id);p.fill(s,null);s.was=true;}
+    if(s.herds.length){q=s;break;}WILD.skip=skip0;}
+  if(!q){say('NO ROOM FOR IT',({none:'This planet has no such place',nospot:'Pick its spot in the studio',drown:'It cannot swim',dry:'It lives in water: pick In the water',cap:'The world is full: fewer groups',full:'No free flat ground there'})[L[0].skip]||'');return;}
   wildGoStop({i:q.P.i,h:q.herds[0],c:q.herds[0].lead});}
 const wildGoStop=s=>wildGoTo(s.i,s.c.u,s.c.cave?Math.min(7,s.c.roam):s.c.boss?s.c.size*1.7+4:9,s.c);
 function wildGoNext(){const L=WILD.stops||(WILD.stops=wildStops());if(!L.length)return;const s=L[WILD.next%L.length];WILD.next++;wildGoStop(s);callout(s.name.toUpperCase(),s.sub+' · '+(WILD.next-1)%L.length+1+' of '+L.length,'#8fe0b0',1.8,true);}
@@ -152,6 +157,6 @@ function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const
 window.addEventListener('keydown',ev=>{if(!wild||!running||paused||ended||Menu.isOpen()||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
   if(ev.code==='KeyN')wildGoNext();else if(ev.code==='KeyM')wildGoWalker();else if(ev.code==='KeyB')wildWake();else if(ev.code==='KeyU'){WILD.skip+=Monsters3D.world().day_min*60/12;WILD.hudT=0;}else if(ev.code==='KeyH'){WILD.hide=!WILD.hide;WILD.hudT=0;WILD.html='';}else return;ev.preventDefault();});
 // ?wild=1 (Monster Studio 3D, Play): main.js calls this once the title is up
-function wildFromUrl(){const q=new URLSearchParams(location.search);if(q.get('wild')!=='1')return;WILD.play={see:q.get('see')||'',draft:false};
+function wildFromUrl(){const q=new URLSearchParams(location.search);if(q.get('wild')!=='1')return;WILD.play={see:q.get('see')||'',place:+(q.get('place')||0),draft:false};
   if(q.get('draft')==='1')try{const o=JSON.parse(localStorage.getItem('pbMonsters3dPlay')||'null');if(o){WILD.play.saved=JSON.parse(JSON.stringify(Monsters3D.cfg));Monsters3D.set(o);WILD.play.draft=true;}}catch(e){console.warn(e);}
   wildBegin();}
