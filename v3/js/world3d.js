@@ -714,7 +714,7 @@ class World {
     // layers never sink it under the sea)
     if (this.tIsl != null) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, q = Math.max(0, Math.min(1, (sd - this.tIslR) / this.tBlend));
       if (q < 1) { const hi = this.tIsl - (this.tIsl + 1.5) * q * q * (3 - 2 * q); if (hi > h) h = hi; } }
-    return h; }
+    return this.rn && !this._noPaint ? this._runBed(nx, ny, nz, h, t === this.tp) : h; }   // running water digs its own level bed (js/flow3d.js)
   // planet-space unit vector u -> ground height (m)
   hU(u) { if (!this.terrOn) return 0; const l = Math.hypot(u.x, u.y, u.z) || 1; return this._th(u.x / l, u.y / l, u.z / l, this.tp, this.tS); }
   // flat sim-plane spot (scene units x, z) -> ground height (m) there right now

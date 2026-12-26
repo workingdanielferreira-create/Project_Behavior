@@ -39,18 +39,33 @@ if (W3 && !W3.SECTIONS.some(s => s.id === 'flow')) W3.SECTIONS.push({id: 'flow',
 const MEM = new Map();   // seed | planet | radius -> the last streams there
 
 /* ---------------------------------------------------------------- the painted pools */
-if (P) { const _bt = P._buildTerrain; P._buildTerrain = function () { _bt.call(this); const by = new Map(); if (!WP() || !this.tValleys) return;
+/* Its bed (`b` = the floor's height, stored with the level): the ground is dug down to one level floor in the brush's shape, on
+   a mountain top or a slope too, after the layers. rp / rs = [xyz, radius, bed, shape] in planet space / the scene frame. */
+if (P) { const _bt = P._buildTerrain; P._buildTerrain = function () { this.rn = 0; _bt.call(this); const by = new Map(); if (!WP() || !this.tValleys) return;
     WP().dabsOf(this.cfg, this.planetNo).forEach(d => { if (d.a !== 'water:run') return; if (!by.has(d.k)) by.set(d.k, []); by.get(d.k).push(d); });
+    const bed = []; for (const L of by.values()) for (const d of L) if (d.b != null) { const c = V3().fromArray(d.u).normalize(); bed.push(c.x, c.y, c.z, d.r, d.b, 10 + Math.max(0, W3.SHAPES.indexOf(d.f || 'round')) * 3 + Math.max(0, W3.PROFILES.indexOf(d.p || 'flat')) + Math.min(.998, (((d.y || 0) / (Math.PI * 2)) % 1 + 1) % 1)); }
+    if (bed.length) { this.rp = new Float64Array(bed); this.rs = new Float64Array(bed); this.rn = bed.length / 6; }
     // the painted lake each stroke made (worldpaint.js terrain(): one per stroke while nothing else was painted between)
-    for (const L of by.values()) { const c = V3().fromArray(L[0].u).normalize(), v = this.tValleys.find(t => t.painted && !t.run && t[0].c.distanceTo(c) < 1e-4); if (!v) continue;
-      v.run = {spring: L[0].q !== 'dry', k: L[0].k}; v.dabs = L.map(d => ({c: V3().fromArray(d.u).normalize(), r: d.r})); if (L[0].l != null) v.level = L[0].l; } }; }
-/* the surface height a full pool painted here gets: the lowest bank round it on the ground as it is now, except that a gap
-   narrower than ~2 x win (a channel already dug to this spot) does not count: that is the opening it will run out of */
-function rimLevel(w, L) { const R = w.R, D = L.map(d => ({c: V3().fromArray(d.u).normalize(), r: d.r})), pts = [];
-  D.forEach(d => w._ring(d.c, d.r * 1.06, Math.max(20, Math.min(64, Math.round(d.r * 5)))).forEach(u => { if (!D.some(q => q.c.distanceTo(u) * R < q.r * 1.03)) pts.push({u, h: w.hFloorU ? w.hFloorU(u) : w.hU(u)}); }));
-  if (!pts.length) return w.hU(D[0].c); const win = Math.max(1, Math.min(4, D[0].r * .5)) / R; let lo = Infinity;
-  for (const p of pts) { let hi = -Infinity; for (const q of pts) if (q.h > hi && p.u.distanceTo(q.u) <= win) hi = q.h; lo = Math.min(lo, hi); }
-  return lo - .15; }
+    const own = []; for (const L of by.values()) { const c = V3().fromArray(L[0].u).normalize(), v = this.tValleys.find(t => t.painted && !t.run && t[0].c.distanceTo(c) < 1e-4); if (!v) continue;
+      v.run = {spring: L[0].q !== 'dry', k: L[0].k}; v.dabs = L.map(d => ({c: V3().fromArray(d.u).normalize(), r: d.r})); if (L[0].l != null) v.level = L[0].l; own.push(v); }
+    // strokes that touch are one body of water, at the lower of their levels
+    for (let i = 0; i < own.length; i++) for (let j = i + 1; j < own.length; j++) { const a = own[i], b = own[j]; if (!a.dabs.some(p => b.dabs.some(q => p.c.distanceTo(q.c) * this.R < (p.r + q.r) * .95))) continue;
+      a.push(...b); a.dabs.push(...b.dabs); a.run.spring = a.run.spring || b.run.spring; if (b.level != null) a.level = a.level == null ? b.level : Math.min(a.level, b.level); this.tValleys.splice(this.tValleys.indexOf(b), 1); own.splice(j, 1); j = i; } };
+  P._runBed = function (nx, ny, nz, h, planet) { const T = planet ? this.rp : this.rs, R = this.R; let F = NaN, h0 = h, e = 0;
+    for (let j = 0, n = this.rn * 6; j < n; j += 6) { const r = T[j + 3] / R; if (T[j + 4] !== F) { h0 = h; F = T[j + 4]; e = 0; } if ((nx - T[j]) ** 2 + (ny - T[j + 1]) ** 2 + (nz - T[j + 2]) ** 2 >= r * r || h0 <= F) continue;
+      e = Math.max(e, W3.shapedE(nx, ny, nz, T[j], T[j + 1], T[j + 2], T[j + 3], T[j + 5], R)); h = h0 + (F - h0) * e; }
+    return h; };
+  const _ts = P._tScene; P._tScene = function () { _ts.call(this); if (!this.rn) return; const v = V3(); for (let j = 0; j < this.rp.length; j += 6) { v.set(this.rp[j], this.rp[j + 1], this.rp[j + 2]).applyQuaternion(this.Q); this.rs[j] = v.x; this.rs[j + 1] = v.y; this.rs[j + 2] = v.z; } }; }
+/* the surface height a full pool painted here gets: the lowest bank round it on the ground as it is now. A channel already dug
+   to this spot does not count (that is what it will run out of): a gap narrower than ~2 x win with a wall on both sides, that
+   goes on outward. A pool or lake beside it counts with its water. */
+function rimLevel(w, L) { const R = w.R, D = L.map(d => ({c: V3().fromArray(d.u).normalize(), r: d.r})), win = Math.max(2, Math.min(6, D[0].r * .75)); let lo = Infinity, any = null;
+  const ring = off => { const pts = []; D.forEach((d, i) => w._ring(d.c, d.r + off, Math.max(24, Math.min(160, Math.round(d.r * 12)))).forEach(u => { if (D.some((q, j) => j !== i && q.c.distanceTo(u) * R < q.r + off - .01)) return;
+    const g = w.hU(u), a = w.waterOn ? w.waterU(u, g) : null, full = a && a.b.kind !== 'stream' ? w.levelOf(a.b, true) : g; pts.push({u, h: full > g ? full + .15 : g, wet: full > g}); })); return pts; };
+  const gap = (pts, p, u) => { let ax = null, a = 9e9, b = 9e9; const W = []; for (const q of pts) { const d = q.u.distanceTo(u) * R; if (d < win * 2 && q.h - p.h >= .5 + .35 * d) { W.push({d, t: q.u.clone().sub(u)}); if (d < a) { a = d; ax = W[W.length - 1].t; } } }   // the nearest wall, and the nearest one across from it
+    for (const q of W) if (q.d < b && q.t.dot(ax) < 0) b = q.d; return a + b < win * 2; };
+  const far = ring(3.4); for (const off of [.35, .9, 1.5]) { const pts = ring(off); for (const p of pts) { any = p; if (p.h >= lo) continue; if (!p.wet && gap(pts, p, p.u)) { let o = null, b = 9; for (const q of far) { const d = q.u.distanceTo(p.u); if (d < b) { b = d; o = q; } } if (!o || gap(far, o, o.u) || o.h > p.h + 1) continue; } lo = p.h; } }
+  return (lo < Infinity ? lo : any ? any.h : w.hU(D[0].c)) - .15; }
 
 /* ---------------------------------------------------------------- one stream = the pools that lie together + their water */
 class Stream {

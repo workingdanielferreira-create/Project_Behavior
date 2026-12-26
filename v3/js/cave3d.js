@@ -115,7 +115,8 @@ function buildRoof(w, cols) { const geo = w.ground.geometry, pos = geo.attribute
     for (let q = 0; q < 3; q++) { outC.push(g0.r, g0.g, g0.b); inC.push(tc.r * .85, tc.g * .85, tc.b * .85); }
     for (const [p, q] of [[a, b], [b, d], [d, a]]) { const k = p.k < q.k ? p.k + '|' + q.k : q.k + '|' + p.k, e = edges.get(k); if (e) e.n++; else edges.set(k, {n: 1, p, q}); } }
   // the open edges: rock from the surface down to the vault (the rim of a mouth or a shaft)
-  for (const e of edges.values()) { if (e.n > 1) continue; const {p, q} = e, j = Math.abs((p.u.x + q.u.z) * 9341.7 % 1); vtx(inP, p.u, p.top); vtx(inP, p.u, p.vault); vtx(inP, q.u, q.vault); vtx(inP, p.u, p.top); vtx(inP, q.u, q.vault); vtx(inP, q.u, q.top); tc.copy(rk1).multiplyScalar(.7 + j * .2); for (let i = 0; i < 6; i++) inC.push(tc.r, tc.g, tc.b); }
+  for (const e of edges.values()) { if (e.n > 1) continue; const {p, q} = e; if (p.top - p.h < .05 && q.top - q.h < .05) continue;   // (against whole ground: nothing open there)
+    const j = Math.abs((p.u.x + q.u.z) * 9341.7 % 1); vtx(inP, p.u, p.top); vtx(inP, p.u, p.vault); vtx(inP, q.u, q.vault); vtx(inP, p.u, p.top); vtx(inP, q.u, q.vault); vtx(inP, q.u, q.top); tc.copy(rk1).multiplyScalar(.7 + j * .2); for (let i = 0; i < 6; i++) inC.push(tc.r, tc.g, tc.b); }
   { const hull = w.ground.children[0], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(inkP, 3)); if (geo.attributes.normal) g.setAttribute('normal', geo.attributes.normal); g.boundingSphere = geo.boundingSphere; w.geos.push(g); hull.geometry = g; }
   col.needsUpdate = true; w.cvMeshes = []; w.cvFade = {value: 1};
   const mesh = (p, cl, key, side) => { if (!p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); w.geos.push(g);

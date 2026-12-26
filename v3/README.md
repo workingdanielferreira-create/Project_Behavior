@@ -1860,6 +1860,8 @@ water runs out through the gap: down a channel, over cliffs, into tunnels, filli
 
 - *When its bank opens*: **Runs dry** (Mr D's pick, the default: only the painted water runs out, once per world; the pool is full again when the world is built again) or
   **Keeps flowing** (a spring: a first rush, then a steady river).
+- The pool gets a level floor (`b`) under a level surface (`l`), so it is a proper lake on a mountain top or cut into a slope. A channel already dug to the spot is
+  recognised (`rimLevel`) and the pool runs out of it at once. Strokes that touch are one body of water. A channel's floor stays wet: it holds water like any hollow.
 - Settings section **Running water**: on / off, flow speed, spring strength, soak, foam, fights can open a bank, rivers already running at the start.
 - The preview's readout shows m³ a second and the area under water. A pool keeps the surface height it was painted with (`l`), so a channel dug through it is filled from it.
 - It is a small shallow-water simulation (virtual pipes, 30 steps a second, cells of about 1 m, only where water is, at most 9,000 cells); it sleeps once the water is still.

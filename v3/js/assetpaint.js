@@ -242,7 +242,7 @@ window.APaint = (() => {
     if (C && !d.room && !d.shaft) { if (C.length === 1) { let dir = Cave3D.uphill(world, s.u0, b.r); if (!dir) { dir = s.u0.clone().applyQuaternion(world.root.quaternion).multiplyScalar(world.R).add(world.root.position).sub(cam.position).applyQuaternion(world.root.quaternion.clone().invert()); }   // level ground: away from you
         dir.addScaledVector(s.u0, -dir.dot(s.u0)); if (dir.lengthSq() > 1e-10) { const ax = new THREE.Vector3().crossVectors(s.u0, dir).normalize(), g = Math.max(1, b.r * .7); let p = s.u0.clone(); for (let t = 0; t < b.len; t += g) { const q2 = p.clone().applyAxisAngle(ax, g / world.R).normalize(); dabAt(q2, q2.clone().sub(p)); p = q2; } } }
       if (b.end === 'out') Cave3D.surfaceEnd(world, s.cave, b.sl); }
-    if (s.run) { const L = s.run, lv = Flow3D.rimLevel(world, L) - Math.abs(b.h) * (1 - Math.max(0, Math.min(100, b.w)) / 100) * .9; L.forEach(x => { x.l = +lv.toFixed(2); }); } }
+    if (s.run) { const L = s.run, top = Flow3D.rimLevel(world, L), dp = Math.max(.6, Math.abs(b.h)), lv = top - dp * (1 - Math.max(0, Math.min(100, b.w)) / 100) * .9; L.forEach(x => { x.l = +lv.toFixed(2); x.b = +(top - dp).toFixed(2); }); } }
   function endStroke() { const s = A.down; A.down = null; if (!s) return; if (s.n) { A.down = s; finishStroke(s); A.down = null; } const after = snap();
     if (after === A.before) { clearGhosts(); status(s.d.kind === 'item' ? 'No room there: every spot under the brush is taken or under water (erase, or paint somewhere open and dry).' : 'Nothing painted.', s.d.kind === 'item'); return; }
     histOk(); A.hist.length = A.at; A.hist.push({p: key(), before: A.before, after, label: s.d.label}); if (A.hist.length > 60) A.hist.shift(); A.at = A.hist.length;
