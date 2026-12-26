@@ -56,7 +56,7 @@ function hud(rdt){const [a,b]=onField();
   feelPanel();}
 /* feel panel: rolling 20 s window vs 2D duel ranges */
 let feelT=0;
-function feelPanel(){if(!settings.feel||training){$('feel').style.display='none';return;}$('feel').style.display='';if(tick-feelT<15)return;feelT=tick;
+function feelPanel(){if(!settings.feel||training||wild){$('feel').style.display='none';return;}$('feel').style.display='';if(tick-feelT<15)return;feelT=tick;
   const win=ms2t(20000),from=tick-win;const span=Math.min(tick,win)*DT||1;
   const hits=metr.hits.filter(t=>t>from);const ht=[...new Set(hits)];const gaps=[];for(let i=1;i<ht.length;i++)gaps.push((ht[i]-ht[i-1])*DT);gaps.sort((x,y)=>x-y);
   const med=a=>a.length?a[Math.floor(a.length/2)]:0;

@@ -18,7 +18,7 @@ const Menu=(function(){
   function title(){
     const t=settings.teams;const nm=a=>a.map(k=>esc(NAMES[k]||k)).join(' · ');
     return '<div class="scr title"><div class="brand"><span class="eyebrow">Project Behavior</span><h1>BEHAVIOR <em>3D</em></h1><span class="ver">V3 · foundation build</span></div>'+
-      '<nav class="stack">'+btn('fight','Fight','primary')+btn('training','Training')+btn('teams','Teams')+btn('settings','Settings')+btn('controls','Controls')+btn('fullscreen',document.fullscreenElement?'Leave fullscreen':'Fullscreen')+'</nav>'+
+      '<nav class="stack">'+btn('fight','Fight','primary')+btn('training','Training')+btn('wild','Wild world')+btn('teams','Teams')+btn('settings','Settings')+btn('controls','Controls')+btn('fullscreen',document.fullscreenElement?'Leave fullscreen':'Fullscreen')+'</nav>'+
       '<p class="foot"><b>'+nm(t[0])+'</b> <span>vs</span> <b>'+nm(t[1])+'</b><br><small>F11 fullscreen · Alt+F4 quit</small></p></div>';}
 
   /* ---------- teams: the character select (Daniel 2026-12-04) ----------
@@ -298,6 +298,10 @@ const Menu=(function(){
       num('aiPerfectPct','AI perfect chance',0,100,1,'%','Chance the AI perfect-parries a threat (once per attack).')+
       num('aiGoodPct','AI good chance',0,100,1,'%','Chance the AI parries a threat in the good band.')+
       num('aiBlockPct','AI block chance',0,100,1,'%','Chance the AI blocks a threat (it stands its ground while it lasts).')+
+      num('wildWakeMin','Wild world: Worldwalker wakes after',1,30,1,' min','How long the hill on the first planet sleeps before it gets up and walks. B wakes it at once.')+
+      num('wildSizePct','Wild world: planet size',60,170,10,'%','100 % = a lap of the first planet is about 750 m. Bigger planets take longer to build. Used the next time you enter.')+
+      num('wildHerdsPct','Wild world: herds',25,250,25,'%','How many herds live on each planet. Used the next time you enter.')+
+      num('wildWalkerPct','Wild world: Worldwalker size',50,160,10,'%','100 % = about 70 m to the horns. Used the next time you enter.')+
       row('Quality',seg('quality',[['low','Low'],['medium','Medium'],['high','High']]),'Render resolution. Lower it if the game stutters.')+
       row('Fullscreen','<button type="button" class="tog" data-nav data-act="fullscreen" aria-pressed="'+!!document.fullscreenElement+'">'+(document.fullscreenElement?'On':'Off')+'</button>','Or press F11.')+
       '</div><nav class="row">'+btn('back','Back','primary')+'</nav></div>';}
@@ -308,7 +312,10 @@ const Menu=(function(){
       '<nav class="row">'+btn('back','Back','primary')+'</nav></div>';}
 
   function pause(){
-    return '<div class="scr"><h1>Paused</h1><nav class="stack">'+btn('resume','Resume','primary')+(running&&training?btn('training','Training settings')+btn('restart','Restart training'):btn('restart','Restart fight'))+btn('settings','Settings')+btn('controls','Controls')+btn('title','Quit to title')+'</nav></div>';}
+    return '<div class="scr"><h1>Paused</h1><nav class="stack">'+btn('resume','Resume','primary')+(running&&training?btn('training','Training settings')+btn('restart','Restart training'):btn('restart',running&&wild?'New wild world':'Restart fight'))+btn('settings','Settings')+btn('controls','Controls')+btn('title','Quit to title')+'</nav></div>';}
+
+  // the Wild world is being built (wild.js): the art loads, then three planets are made in one go
+  function wildLoad(){return '<div class="scr"><h1>Wild world</h1><p class="note">Growing three planets and waking the herds. This takes a few seconds.</p></div>';}
 
   function results(){
     const r=result||{win:false,rows:[]};
@@ -366,7 +373,7 @@ const Menu=(function(){
   window.addEventListener('mouseup',()=>{if(trDrag<0)return;trDrag=-1;saveSettings();});
   window.addEventListener('resize',()=>{if(cur==='training')trDraw();});
 
-  const SCREENS={title,teams,settings:settingsScr,controls,pause,results,training:trainingScr};
+  const SCREENS={title,teams,settings:settingsScr,controls,pause,results,training:trainingScr,wildload:wildLoad};
 
   /* ---------- actions ---------- */
   function act(id){
@@ -377,7 +384,8 @@ const Menu=(function(){
     case'controls':show('controls');break;
     case'back':back();break;
     case'resume':setPaused(false);break;
-    case'restart':if(training)trainBegin();else begin();break;
+    case'restart':if(training)trainBegin();else if(wild)wildBegin();else begin();break;
+    case'wild':wildBegin();break;
     case'training':show('training');break;
     case'trstart':trainBegin();break;
     case'trdel':trRemove(trSel);break;
@@ -431,6 +439,7 @@ const Menu=(function(){
   window.addEventListener('keydown',ev=>{
     if(!cur)return;
     const items=nav();const i=items.indexOf(document.activeElement);
+    if(cur==='wildload'){ev.preventDefault();ev.stopImmediatePropagation();return;}   // the Wild world is being built
     if(cur==='teams'&&selKey(ev))return;   // character select: 2D grid moves, slot keys, preset name typing
     if(ev.code==='Escape'||ev.code==='KeyP'&&cur==='pause'){ev.preventDefault();ev.stopImmediatePropagation();if(cur==='pause')setPaused(false);else if(cur!=='title'&&cur!=='results')back();return;}
     if(ev.code==='ArrowDown'||ev.code==='ArrowUp'||ev.code==='Tab'){ev.preventDefault();const d=(ev.code==='ArrowUp'||(ev.code==='Tab'&&ev.shiftKey))?-1:1;const n=items[(i+d+items.length)%items.length];n&&n.focus();return;}

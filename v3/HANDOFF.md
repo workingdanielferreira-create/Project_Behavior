@@ -2125,3 +2125,11 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   widest smile (UBC, YW, Kzu); no fangs on own teeth. A new base body: open it, look at every mood, correct `FF_MARKS` if needed.
 - Checked headless on rendered frames, not on Windows.
 - Next only when he asks: the game (faces on actions, hits, KO) in place of the shape-key moods.
+
+## Wild world: creatures (Daniel 2026-12-26)
+
+- He picked Apex + Worldwalker from the team-mode rounds and asked to see the creatures live in the world first, **no game mechanics yet**.
+- Built: title > Wild world (`js/wild.js`, `js/creaturecast.js`, `js/creatures3d.js`, `assets/creatures/`; README "Wild world").
+- Claude's calls, not his: which creature lives where, planet sizes, own mode instead of the normal fight, the N / M / B / H keys.
+- Checked headless on rendered frames, not on Windows; frame rate on his PC unknown.
+- Next, when he asks: the mechanics (fighting creatures, levels, teams of four, the Worldwalker as the final fight).

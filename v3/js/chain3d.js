@@ -14,7 +14,7 @@
      chain runs; input.js Q / E -> chainKey, other keys ignored while a partner strikes; combat.js damage -> chainDmgMul;
      realkits.js k.chainAtk; main.js clearAll -> chainClear. Settings group "Chain attack". */
 let CHAIN=null;
-function chainOn(){return !!settings.chainOn&&!training;}
+function chainOn(){return !!settings.chainOn&&!training&&!wild;}
 function chainBusy(){return !!CHAIN;}
 function chainAi(side){return !(side===0&&level!=='watch');}
 // the Q / E partners of a side, relative to the fighter that started the chain (same order as the tag keys)

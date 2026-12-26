@@ -122,6 +122,9 @@ Settings and teams are saved between sessions.
 | `pad.js` | **gamepad**: buttons sent as keys (A jump, B dash, X J, Y K, RB L, RT I, LB parry, LT hold lock-on, D-pad G / F / Q / E, View C, Start pause), left stick move (depth = speed, L3 sprint), right stick camera orbit, menus, rumble; Settings "Gamepad" |
 | `fxlib.js` | **FX animation**: every action effect (`runFx`) |
 | `fighter.js` | fighter creation, per-tick update, altitude, wall / ground splats |
+| `wild.js` | Wild world mode: three planets full of creatures, no fighting yet (README "Wild world") |
+| `creaturecast.js` | the creature cast (sizes, paces) + which ones live on which planet |
+| `creatures3d.js` | creatures living on the planets: herds, leaders, bosses, the Worldwalker |
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |
 | `input.js` | keyboard commands |
 | `camera.js` | **the single-player camera** (Daniel 2026-12-06): your orbit (mouse + right stick), the assist (behind your movement exploring, opponent kept in view in a fight, lock-on), distance / fov by pitch, jump dead zone, punch-in + smooth shake, **action camera shots** for your fighter (plays `cam3d`), off-screen arrows. The old modes are archived in `archive/camera_modes_2026-12-06/` |
@@ -3077,3 +3080,27 @@ the other sections.
 - **Check it**: World Studio's readout shows the open land (share of the planet more than 10 m from anything solid) and
   the places by reason; **Show placement reasons** draws a ring round each place in its reason's colour. Measured on the
   default settings: open land 23 % before, about 65 % now, with about half the solid pieces.
+
+## Wild world: creatures in the world (Daniel 2026-12-26)
+
+His pick from the team-mode rounds: Apex + Worldwalker together. "For now dont add any game mechanics yet, I first want to see
+how the creatures play out in the world". So nothing fights, takes damage or gives anything: title screen > **Wild world**, walk and watch.
+
+- **Who lives where** (`js/creaturecast.js` `WILD_PLANETS`): Heartland (r 120 m: elk, goblin shamans, slimes, wasps, rabbits; semi-boss
+  Mountain troll; cave: Mushroom king), Overgrowth (r 96: elephants, hybrid spiders, small fry, wasps; Rootwalker; Titanoboa), Cinder (r 86:
+  skeletons, demons, zombies; Hell drake; Blight queen). A herd = 4-8 of one kind + 1 leader (bigger, gold outline). About 180 creatures.
+- **Behaviour** (`js/creatures3d.js`): herds wander with their leader, graze, keep apart; shy kinds run from you, bold ones turn and watch, bosses
+  roar; all keep out of water, houses and steep ground. When the Worldwalker comes near, everything runs sideways off its path and
+  the herd settles where it ends up; a mob cut off from its herd is put back once you are out of sight. A cave boss never leaves its cave.
+  The clip plays at the real ground speed (`walk` / `run` in heights per second), so feet do not slide.
+- **Worldwalker**: sleeps as a hill on Heartland, 90-125 m from the start. At 10:00 (`settings.wildWakeMin`) it gets up in 13 s and walks wandering laps for good.
+  Feet are planted on the real ground (two-bone IK), each step shakes the camera by distance and flattens the trees and houses under it. Built by `tools/worldwalker_bake.mjs`.
+- **Mode** (`js/wild.js`): own planets made from the planet presets (`wildCfg(i)`, read by planet.js `planetReset` and space3d.js `sysBuild`);
+  `characters/world3d.json` and the normal fight are untouched. The other side is training's phantom at height 0 (a phantom that copies your height lifts flyers for ever).
+  Tag swaps in place. Clock and creatures stop with the pause.
+- **Keys**: N next creatures (goes through every planet), M go to the Worldwalker, B wake it now, H hide the panel. Hold V = planet leap as always.
+- **Settings**: wake time, planet size %, herds %, Worldwalker size %.
+- **Cost**: one draw + one outline per creature, outline and thinking rate drop with distance, at most 2 new bodies a frame, light ground cover only
+  (`WILD.coverTris`). About 0.5 ms of script a frame headless; the frame rate on a real graphics card is not measured.
+- **Models**: `assets/creatures/*.glb`, credits in `assets/creatures/CREDITS.md`. Rebake: `node tools/creatures_bake.mjs <downloads folder> <out folder>` (needs
+  `@gltf-transform/core|functions|extensions`, `meshoptimizer`, `sharp`). A new creature: a line in its `CAST`, a line in `CREATURES` (measure height, lowest point, middle and clip speed).

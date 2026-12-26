@@ -31,7 +31,7 @@
      space and falls to the nearest planet; it is gone for the rest of the match (last_safe keeps the last one).
    Training mode keeps the single planet. */
 const SYS={on:false,pl:[],home:0,c0:new THREE.Vector3(),edgeR:0,cam:null,leapHold:0,chunks:[],ms:0,msT:0,el:null,lastEdge:0};
-const SC=()=>WORLD_CFG.system;
+const SC=()=>{const c=typeof wildCfg==='function'?wildCfg(0):null;return (c||WORLD_CFG).system;};   // wild.js: the Wild world always has its three planets
 const S_UP=new THREE.Vector3(0,1,0);
 function sysNB(m){m.defines=Object.assign({},m.defines||{},{PB_NOBEND:''});return m;}
 function sysActive(){return SYS.on&&PLANET&&!!world&&!training;}
@@ -67,16 +67,16 @@ function sysBuild(){sysTeardown();const C=SC();if(!PLANET||!world||!C||!C.enable
   SYS.pl=[{i:0,w:world,c:new THREE.Vector3(),R:R0,hp:C.planet_hp,max:C.planet_hp,dead:false,cracks:0,flash:0,imp:null,acc:0}];
   const used=[world.lookName],looks=(WORLD_CFG.planet.looks&&WORLD_CFG.planet.looks.length?WORLD_CFG.planet.looks:World3D.LOOKS);
   const S0=new THREE.Vector3(0,R0,0),az=[.55,.55+2.35];
-  for(let k=1;k<n;k++){const sd=(world.seed+7919*k)%2147483647||k;
+  for(let k=1;k<n;k++){const sd=(world.seed+7919*k)%2147483647||k;const wc=typeof wildCfg==='function'?wildCfg(k):null,CF=wc||WORLD_CFG;   // the Wild world gives each planet its own settings
     // World Studio ranges: a Planet 2 / 3 radius range of its own sets its size, else Planet 1's size x the size difference
-    const ownR=World3D.rangeOf(WORLD_CFG,k+1,'planet','radius_m',true)?World3D.rollCfg(WORLD_CFG,k+1,sd).planet.radius_m:0;
+    const ownR=wc?wc.planet.radius_m:World3D.rangeOf(WORLD_CFG,k+1,'planet','radius_m',true)?World3D.rollCfg(WORLD_CFG,k+1,sd).planet.radius_m:0;
     const R=ownR>0?ownR:R0*(1+(k===1?.8:-.6)*C.size_mix_pct/100),T=R0+R+C.gap_m;
     const d=new THREE.Vector3(Math.cos(el)*Math.cos(az[k-1]),Math.sin(el),Math.cos(el)*Math.sin(az[k-1])),b=S0.dot(d);
     const D=-b+Math.sqrt(Math.max(0,b*b-S0.lengthSq()+T*T)),c=S0.clone().addScaledVector(d,D);
-    const free=looks.filter(l=>!used.includes(l)),look=(free.length?free:looks)[(world.seed*(k+3))%(free.length||looks.length)];used.push(look);
+    const free=looks.filter(l=>!used.includes(l)),look=wc?wc.planet.looks[0]:(free.length?free:looks)[(world.seed*(k+3))%(free.length||looks.length)];used.push(look);
     // environment kit theme (envkits.js): the Planet 2 / 3 setting ('random' = one the planets before it don't use)
-    const KC=WORLD_CFG.kits,theme=KC?KC['planet'+(k+1)]:null,usedT=SYS.pl.map(p=>p.w.theme).filter(Boolean);
-    const w=new World3D.World(scene,WORLD_CFG,{seed:sd,planet:k+1,sat:true,radius:R,look,theme,usedThemes:usedT});
+    const KC=CF.kits,theme=KC?KC[wc?'planet1':'planet'+(k+1)]:null,usedT=SYS.pl.map(p=>p.w.theme).filter(Boolean);
+    const w=new World3D.World(scene,CF,{seed:sd,planet:k+1,sat:true,radius:R,look,theme,usedThemes:usedT,coverTris:wc?WILD.coverTris:0});
     SYS.pl.push({i:k,w,c,R,hp:C.planet_hp,max:C.planet_hp,dead:false,cracks:0,flash:0,imp:null,acc:0});}
   SYS.c0.set(0,0,0);SYS.pl.forEach(p=>SYS.c0.add(p.c));SYS.c0.multiplyScalar(1/SYS.pl.length);
   SYS.edgeR=Math.max(...SYS.pl.map(p=>p.c.distanceTo(SYS.c0)+p.R))+C.edge_m;
@@ -266,7 +266,7 @@ function sysAimPlanet(){const f=sysPlayer();if(!f)return null;const O=sceneToSig
   SYS.pl.forEach((p,i)=>{if(p.dead)return;const oc=O.clone().sub(p.c),b=oc.dot(D),c=oc.lengthSq()-p.R*p.R,h=b*b-c;if(h<0)return;const t=-b-Math.sqrt(h);if(t<0)return;
     const P=O.clone().addScaledVector(D,t);if(P.distanceTo(me)<20)return;if(!best||t<best.t){const u=P.clone().sub(p.c).normalize();best={t,pl:i,P:p.c.clone().addScaledVector(u,p.R+sysGroundH(i,u))};}});
   return best;}
-function sysName(i){const p=SYS.pl[i];return p?(p.w.lookName+' planet'):'planet';}
+function sysName(i){const p=SYS.pl[i];return p?(p.name||p.w.lookName+' planet'):'planet';}
 
 /* ---------------- handover: another planet's gravity takes your fighter */
 function sysHandover(j){const h=SYS.home,Ph=SYS.pl[h],Pj=SYS.pl[j];if(!Pj||j===h)return;const wh=Ph.w,wj=Pj.w,C=SC(),you=sysPlayer();
@@ -344,7 +344,7 @@ function sysHud(build){if(build&&!SYS.el){const root=document.createElement('div
   if(build){E.root.innerHTML='';E.bars=SYS.pl.map((p,i)=>{const d=document.createElement('div');d.style.cssText='width:92px;text-align:center';
       d.innerHTML='<div class="n"></div><div style="height:5px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden;margin-top:2px"><b style="display:block;height:100%;width:100%;background:#'+p.w.pal.ground[1].toString(16).padStart(6,'0')+'"></b></div>';E.root.appendChild(d);return d;});}
   if(!on)return;
-  SYS.pl.forEach((p,i)=>{const d=E.bars[i];if(!d)return;const n=d.querySelector('.n'),b=d.querySelector('b');const lbl=(i===SYS.home?'▼ ':'')+p.w.lookName+(p.dead?' ✕':'');
+  SYS.pl.forEach((p,i)=>{const d=E.bars[i];if(!d)return;const n=d.querySelector('.n'),b=d.querySelector('b');const lbl=(i===SYS.home?'▼ ':'')+(p.name||p.w.lookName)+(p.dead?' ✕':'');
     if(n.textContent!==lbl)n.textContent=lbl;b.style.width=(p.dead?0:p.hp/p.max*100)+'%';d.style.opacity=p.dead?.4:1;b.style.filter=p.flash>0?'brightness(2.2)':'';});
   // layer readout
   const C=SC();E.rd.style.display=C.lod_readout&&on?'block':'none';

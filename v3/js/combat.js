@@ -192,7 +192,7 @@ function kbLift(t,vz,big){if(vz>300){t.vz=Math.max(t.vz,vz);t.stunKind='air';t.s
 function stun(f,ms,kind){if(f.act&&f.act.def&&f.act.def.track3d)return;   // ult3d.js: a tracked ultimate is invulnerable, never stunned out of it
   f.stun=Math.max(f.stun,ms2t(ms));f.stunKind=kind;f.stunId=(f.stunId||0)+1;f.snap=null;if(f.act)endAct(f);}
 function perfect(t,a){SND.snap(t);stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
-function ko(f){if(training){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
+function ko(f){if(training||wild){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
   f.ko=true;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
   callout('K.O.',f.k.name,'#ff3b55',.9);impactEvent('ko',f.x,f.y,f.vx,f.vy,1,f.k.fx);fx_dome(f.x,f.y,0xffffff,5);planetCrater(f.x,f.y,2.6);planetBlast(f.x,f.y,f.z,220,80);if(typeof sysKo==='function')sysKo(f);flash(.3);shake=1;slowmo=ms2t(400);
   later(450,()=>{const alive=s.team.map((g,i)=>i).filter(i=>!s.team[i].ko);if(!alive.length){endGame(f.side===1);return;}tagIn(f.side,alive[0],'rescue');});}
@@ -222,7 +222,7 @@ function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.re
   else{const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.2:-1.2);f.iframe=ms2t(220);snapTo(f,f.x+Math.cos(a)*200,f.y+Math.sin(a)*200,Math.random()<f.k.blink);if(f.snap)f.snap.dodge=true;}}
 
 /* ---- tagging ---- */
-function tagIn(side,idx,kind){if(training)return;const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}setOn(out,false);
+function tagIn(side,idx,kind){if(training)return;if(wild){if(side===0)wildTag(idx);return;}const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}setOn(out,false);
   s.on=idx;const f=s.team[idx];setOn(f,true);f.pose.rotation.set(0,0,0);f.stun=0;f.dazeUntil=0;f.vx=f.vy=0;f.act=null;f.snap=null;f.gone=0;
   const a=rnd(0,TAU);f.x=clamp(e.x+Math.cos(a)*420,60,W-60);f.y=clamp(e.y+Math.sin(a)*420,60,H-60);f.z=clamp(e.z+300,0,ZMAX);f.vz=0;f.face=Math.atan2(e.y-f.y,e.x-f.x);
   enter(f,'engage');f.snapCd=0;const tx=e.x-Math.cos(f.face)*70,ty=e.y-Math.sin(f.face)*70;

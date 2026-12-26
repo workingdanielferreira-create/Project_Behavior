@@ -36,6 +36,7 @@ const DEFAULT_SETTINGS={
   xrayPct:55,                 // silhouette strength %
   labels:false,               // rhythm intent above each fighter (dev overlay, off by default 2026-12-03)
   feel:false,                 // live numbers vs the 2D duel (dev overlay, off by default 2026-12-03)
+  wildWakeMin:10,wildSizePct:100,wildHerdsPct:100,wildWalkerPct:100,   // Wild world (wild.js): minutes until the Worldwalker wakes, planet size, herds, its size
   quality:'high',             // low | medium | high (render resolution)
   aiParry:true,               // AI fighters parry by chance (parry.js)
   // parry & block (parryphase.js, Daniel 2026-12-11): tap = timed parry graded by time to the hit, hold = block, one ring cue

@@ -34,7 +34,7 @@ function unbendP(q){const B=World3D.BEND;if(!PLANET||!(B.w>0))return q.clone();c
   const th=Math.acos(Math.max(-1,Math.min(1,cy/r))),h=Math.hypot(cx,cz);
   return h<1e-6?new THREE.Vector3(B.x,r-R,B.z):new THREE.Vector3(B.x+cx/h*th*R,r-R,B.z+cz/h*th*R);}
 function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='function')sightClear();if(typeof sysTeardown==='function')sysTeardown();if(world)world.dispose();
-  world=new World3D.World(scene,WORLD_CFG,seed?{seed}:{});world.setAnchor(ax||0,az||0,true);
+  {const wc=typeof wildCfg==='function'?wildCfg(0):null;world=new World3D.World(scene,wc||WORLD_CFG,Object.assign(seed?{seed}:{},wc?{coverTris:WILD.coverTris}:{}));}   /* wild.js: the Wild world's own planets */ world.setAnchor(ax||0,az||0,true);
   world.onBreak=(it,dir)=>{if(typeof camBreak==='function')camBreak(it);   // a camera hook (the destruction shot is archived: archive/camera_modes_2026-12-06)
     const a=world.flatOf(it.u);let dx=0,dy=0;if(dir){const b=world.flatOf(it.u.clone().addScaledVector(dir,.02).normalize());dx=b.x-a.x;dy=b.z-a.z;}
     impactEvent('break',a.x/K+W/2,a.z/K+H/2,dx,dy,it.kind==='pillar'?1.2:it.group==='buildings'?1.6:.8);};   // impactlive.js
@@ -43,7 +43,8 @@ function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='funct
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
   if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));   // new ground: walk from here
-  if(typeof sysBuild==='function')sysBuild();}   // space3d.js: the planet system (the other planets, wells, planet HP)
+  if(typeof sysBuild==='function')sysBuild();   // space3d.js: the planet system (the other planets, wells, planet HP)
+  if(typeof wildPopulate==='function')wildPopulate();}   // wild.js: the creatures
 let planetFog=null;
 /* Falling rubble (js/destruct3d.js, Daniel 2026-12-25; World Studio 3D "Structures: destruction" rock_hits): a falling floor,
    a collapse or a cave-in lands on the fighters under it. push (default) = hurt + pushed clear, hurt = hurt only, trap = hurt

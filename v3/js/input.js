@@ -38,6 +38,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   const fail=c=>{if(busy()&&(!retry||(f.buf&&f.buf.lock&&!actLocked(f)))){const L=retry?0:actLockLeft(f);f.buf={code:c,until:tick+ms2t(400+L),lock:L>0};return;}if(!retry||tick>=(f.buf&&f.buf.until||0))deny(c);};
   if(code==='KeyC'){camRecenter();return;}   // camera.js: the camera behind your fighter now
   if(code==='KeyV'){if(level==='watch')return;sysLeapPress(f);return;}   // space3d.js: hold V = aim a planet leap, let go = leap
+  if(code==='Tab'&&typeof wild!=='undefined'&&wild)return;   // wild.js: nobody to watch
   if(code==='Tab'){const L=['watch','commander','handson'];setLevel(L[(L.indexOf(level)+1)%3]);return;}
   if(code==='KeyT'&&level!=='watch'){lockToggle();return;}   // lock-on (combo.js); middle mouse too
   if(level==='watch'){callout('Watch mode','Press Tab to take command','#9aa1bd',.6,true);return;}

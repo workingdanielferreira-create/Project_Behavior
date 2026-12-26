@@ -425,7 +425,7 @@ class World {
     opts = opts || {}; this.scene = scene; this.studio = !!opts.studio;
     // sat = a satellite planet of the planet system (v3/js/space3d.js): no sky / motes of its own, never writes the bend
     // (space3d.js places its root); radius / look may be given (opts.radius, opts.look)
-    this.sat = !!opts.sat;
+    this.sat = !!opts.sat; this.coverTris = opts.coverTris || 0;   // coverTris: heaviest ground-cover piece allowed (0 = the kit budget; the Wild world's big planets need light ones)
     this.seed = opts.seed || cfg.planet.seed || ((Math.random() * 1e9) | 0); this.rnd = rngOf(this.seed);
     // ranges: this planet's own picks (opts.planet = 1-3 of the planet system); this.cfg is what every part reads
     this.planetNo = opts.planet || 1; this.cfg = cfg = rollCfg(cfg, this.planetNo, opts.rollSeed != null ? opts.rollSeed : this.seed);
@@ -842,7 +842,7 @@ class World {
   /* Kit ground cover: up to 5 pieces of the theme's list, each mesh one InstancedMesh (same hide / show bookkeeping as the
      hand-made cover), n spread over them. Sized by the list's height range (or footprint width for stones). */
   _kitCover(L, n, clear, s) {
-    const all = L.list.slice().sort(() => this.rnd() - .5).map(e => EnvKits.partOf(this.theme, e)).filter(Boolean), cap = EnvKits.BUDGET[L === this.kitTheme().grass ? 'grass' : 'stones'];
+    const all = L.list.slice().sort(() => this.rnd() - .5).map(e => EnvKits.partOf(this.theme, e)).filter(Boolean), cap = Math.min(EnvKits.BUDGET[L === this.kitTheme().grass ? 'grass' : 'stones'], this.coverTris || 1e9);
     const light = all.filter(p => p.tris <= cap), vars = (light.length ? light : all).slice(0, 5); if (!vars.length) return;
     const zk = L === this.kitTheme().grass ? 'grass' : 'stones';
     const tint = this.cfg.kits.tint_pct / 100, o = new THREE.Object3D(), M = new THREE.Matrix4(), S = new THREE.Matrix4(), col = new THREE.Color();
