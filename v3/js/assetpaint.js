@@ -62,7 +62,7 @@ window.APaint = (() => {
   document.head.appendChild(css);
   const el = document.createElement('aside'); el.id = 'apSec'; el.className = 'side'; el.setAttribute('aria-label', 'Asset painter');
   el.innerHTML = '<div class="aphead"><h2>Asset painter</h2><button type="button" id="apOn" aria-pressed="false">Paint</button><button type="button" id="apClose" title="Hide the Asset painter (the Assets button over the preview brings it back)" aria-label="Hide the Asset painter">✕</button></div><div class="sec">' +
-    '<p class="help">Pick an asset, switch <b>Paint</b> on and click or drag over the planet. Left = paint · right drag = turn the view · wheel = zoom · <kbd>P</kbd> paint on / off · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo. Works on any planet of the preview (menu over it).</p>' +
+    '<p class="help">Pick an asset, switch <b>Paint</b> on and click or drag over the planet. Left = paint · right drag = turn the view · wheel = zoom · middle drag or Space + drag = slide (Detail view) · <kbd>F</kbd> go in close · <kbd>P</kbd> paint on / off · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo. Works on any planet of the preview (menu over it).</p>' +
     '<div class="f"><div class="row wrap"><button type="button" id="apUndo" title="Undo the last stroke (Ctrl+Z)">Undo</button><button type="button" id="apRedo" title="Redo (Ctrl+Y)">Redo</button>' +
     '<button type="button" id="apClear" title="Take everything painted on this planet away">Clear painting</button></div></div>' +
     '<div class="f"><div class="row wrap"><button type="button" id="apBlank" title="Start from scratch: a bare planet (no generated mountains, trees, rocks, buildings, grass or regions; sky, gravity and the rules stay) to paint on">Blank planet</button>' +
@@ -150,11 +150,11 @@ window.APaint = (() => {
   q('apT').onchange = () => setB('turn', q('apT').value); q('apE').onchange = () => setB('end', q('apE').value); q('apG').onchange = () => setB('g', q('apG').value); q('apQs').onchange = () => setB('q', q('apQs').value);
   // with a cave brush on, the roofs of the painted tunnels are see-through, so you see where they run
   setInterval(() => { if (!world || !world.cvFade) return; const see = A.on && D().kind === 'cave' && S.view !== 'pov' ? .3 : 1; world.cvFade.value += (see - world.cvFade.value) * .35; }, 60);
-  function setOn(v) { A.on = !!v; if (A.on) { S.spin = false; $('vSpin').setAttribute('aria-pressed', false); ctl.mouseButtons.RIGHT = THREE.MOUSE.ROTATE; if (S.view === 'pov') setView('orbit'); status('Paint on: ' + D().label + ' · left = paint · right drag = turn the view · P = off.'); }
+  function setOn(v) { A.on = !!v; if (A.on) { S.spin = false; $('vSpin').setAttribute('aria-pressed', false); ctl.mouseButtons.RIGHT = THREE.MOUSE.ROTATE; status('Paint on: ' + D().label + ' · left = paint · right drag = turn the view' + (S.view === 'orbit' ? ' · F = go in close at the pointer' : S.view === 'detail' ? ' · middle drag or Space + drag = slide' : '') + ' · P = off.'); }
     else { ctl.mouseButtons.RIGHT = THREE.MOUSE.PAN; ring.visible = false; status('Paint off: drag turns the planet again, a click fires the picked test.'); } drawAll(); }
   q('apOn').onclick = () => setOn(!A.on);
   { const v = document.createElement('button'); v.type = 'button'; v.id = 'vPaint'; v.setAttribute('aria-pressed', 'false'); v.textContent = 'Paint';
-    v.title = 'Asset painter: paint the asset picked in the Asset painter panel over the planet. P = on / off'; v.onclick = () => { setOn(!A.on); if (A.on) show(true); }; $('vOrbit').before(v);
+    v.title = 'Asset painter: paint the asset picked in the Asset painter panel over the planet. P = on / off'; v.onclick = () => { setOn(!A.on); if (A.on) show(true); }; $('vDetail').before(v);
     const a = document.createElement('button'); a.type = 'button'; a.id = 'vAssets'; a.textContent = 'Assets'; a.setAttribute('aria-pressed', 'false');
     a.title = 'Show / hide the Asset painter panel (left of the preview)'; a.onclick = () => show(!open); v.before(a); }
 
@@ -164,7 +164,7 @@ window.APaint = (() => {
     const inner = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .35})); inner.scale.setScalar(.12); r.add(inner);
     r.renderOrder = inner.renderOrder = 40; r.visible = false; scene.add(r); return r; })();
   const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a, path: 0xe0b070, cave: 0xc48cff};
-  let hov = null;
+  let hov = null, at = null;   // at = the pointer (client px)
   function syncRing() { if (!A.on || !hov) { ring.visible = false; return; } const c = world.root.position, n = hov.p.clone().sub(c).normalize();
     ring.visible = true; ring.position.copy(hov.p).addScaledVector(n, .05); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); ring.scale.setScalar(Math.max(.3, B().r)); ring.material.color.setHex(KCOL[D().kind] || 0xffffff); }
   const ray = new THREE.Raycaster(), m2 = new THREE.Vector2();
@@ -265,17 +265,20 @@ window.APaint = (() => {
     histOk(); const before = snap(); A.hist.length = A.at; A.hist.push({p: key(), before, after: '[]', label: 'clear painting'}); A.at = A.hist.length; restore(key(), '[]', 'painting of Planet ' + pn(), 'Cleared'); };
 
   // pointer: capture phase, so a painting press never reaches the orbit controls or the click test
-  const isPaint = e => A.on && world && (e.button === 0 || e.pointerType === 'touch') && !(window.WScene && WScene.on());
+  const isPaint = e => A.on && world && !(window.DetailCam && DetailCam.holds()) && (e.button === 0 || e.pointerType === 'touch') && !(window.WScene && WScene.on());
   // (pressed over the sky: the stroke starts where the pointer first reaches the planet)
-  cvs.addEventListener('pointerdown', e => { if (!isPaint(e)) return; e.stopImmediatePropagation(); e.preventDefault(); A.press = true; try { cvs.setPointerCapture(e.pointerId); } catch (er) {} const h = hit(e); hov = h; syncRing(); if (h) startStroke(h); }, true);
-  cvs.addEventListener('pointermove', e => { if (!A.on || !world) return; const h = hit(e); hov = h; syncRing(); if (A.press) { e.stopImmediatePropagation(); if (h) { if (A.down) moveStroke(h); else startStroke(h); } } }, true);
+  cvs.addEventListener('pointerdown', e => { if (!isPaint(e)) return; e.stopImmediatePropagation(); e.preventDefault(); cvs.focus({preventScroll: true}); at = [e.clientX, e.clientY]; A.press = true; try { cvs.setPointerCapture(e.pointerId); } catch (er) {} const h = hit(e); hov = h; syncRing(); if (h) startStroke(h); }, true);
+  cvs.addEventListener('pointermove', e => { at = [e.clientX, e.clientY]; if (!A.on || !world) return; const h = hit(e); hov = h; syncRing(); if (A.press) { e.stopImmediatePropagation(); if (h) { if (A.down) moveStroke(h); else startStroke(h); } } }, true);
   const up = e => { if (!A.press) return; A.press = false; e.stopImmediatePropagation(); endStroke(); };
   cvs.addEventListener('pointerup', up, true); cvs.addEventListener('pointercancel', up, true);
-  cvs.addEventListener('pointerleave', () => { if (!A.down) { hov = null; syncRing(); } });
+  cvs.addEventListener('pointerleave', () => { if (!A.down) { hov = null; at = null; syncRing(); } });
+  // the camera moved under a still pointer (keys, a flight, zoom): the ring and a running stroke follow the ground there (called after each camera step)
+  const camWas = new THREE.Matrix4();
+  function track() { if (!A.on || !at || !world || camWas.equals(cam.matrixWorld)) return; camWas.copy(cam.matrixWorld); hov = hit({clientX: at[0], clientY: at[1]}); syncRing(); if (A.press && A.down && hov) moveStroke(hov); }
   addEventListener('keydown', e => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) { if (A.at > 0) { e.preventDefault(); undo(); } return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'y' || e.key === 'Y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { if (A.at < A.hist.length) { e.preventDefault(); redo(); } return; }
-    if (e.ctrlKey || e.metaKey || e.altKey || S.view === 'pov') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyP') { setOn(!A.on); e.preventDefault(); }
     else if (A.on && (e.key === '[' || e.key === ']')) { const r = Math.max(.5, Math.min(80, +(B().r * (e.key === ']' ? 1.2 : 1 / 1.2)).toFixed(1))); setB('r', r); drawBrush(); status('Brush radius ' + r + ' m.'); e.preventDefault(); } });
 
@@ -329,7 +332,7 @@ window.APaint = (() => {
   if (typeof EnvKits !== 'undefined') EnvKits.onLoad(() => { clearTimeout(olT); olT = setTimeout(() => { drawList(); drawModel(); }, 350); });
   // after a rebuild: the tiles ask for their pictures again (new theme / art in = new pictures, the rest from the cache)
   function refresh() { if (open && el.parentNode) { AIcons.retry(); drawList(); } }
-  const api = {A, mount, scan: scanPlanets, hud, on: () => A.on, setOn, pick, refresh};
+  const api = {A, mount, track, hover: () => A.on ? hov : null, scan: scanPlanets, hud, on: () => A.on, setOn, pick, refresh};
   setTimeout(() => { mount(); scanPlanets(); });
   return api;
 })();
