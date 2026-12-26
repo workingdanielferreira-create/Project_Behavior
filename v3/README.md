@@ -2588,6 +2588,10 @@ Rig base (Joints section, Daniel 2026-12-16): **Male** = the game skeleton (ever
 rig: the game bones plus her 100 own bones (twist, pectorals, toes, face), placed from her layout (Weight Studio 3D's
 **From Lucia** copies her artist skin weights onto the body). Clips play on the game bones the
 same way on both (RIG_SPEC section 13, "Rig base").
+Picking another base on a body that already has a rig only adds the bones it lacks (Mr D 2026-12-26). Bones it has under
+another name (Freya's `DEF-breast.L` = `pectoralL`) are left out and listed under Rig base: **Not sure** (tick to add) and
+**Already on this body**. Bones already saved always stay, also when going back to Male. **Remove doubles** shows on a rig
+file saved earlier with a second set of bones; it takes off the ones nothing uses.
 
 Face (E): 24 small pink face joints on the skin (brows, lids, cheeks, nostrils, nose tip, lips, chin) plus Jaw and
 the eyes. Rest = drag them onto the face (they stay just under the skin), set each one's reach (cm, the pink

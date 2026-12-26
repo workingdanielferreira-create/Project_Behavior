@@ -16,6 +16,7 @@
    - the template's missing bones are added (fingers, toes, head top, jaw, eyes ...), so every base carries the whole
      skeleton. An original rig's OWN bones (hair / skirt / twist / face bones, retarget.js rtUseMap) can be moved and
      turned too: joints / rot keyed by their own name (Rig Studio saves only the ones moved). Clips still play: retarget.js carries each named bone's world rotation, extra bones follow their parent.
+   - base_same (optional): {base bone: the body's own bone that already does its job} (rfBaseMatch): not added;
    - template: the rig base (rfTpl: pb_humanoid_2 = Male, the game skeleton; lucia_female = Female, Lucia's rig).
    Needs three.js r128 + retarget.js (rtCanon). Nothing here runs unless a base has a .rig.json. */
 const RF_FORMAT = 'pb_rig', RF_VERSION = 1, RF_TEMPLATE = 'pb_humanoid_2';
@@ -136,6 +137,7 @@ const RF_TEMPLATES = {
   lucia_female: {id: 'lucia_female', label: "Female (Lucia's rig)", short: 'Female', bones: RF_BONES.concat(RF_LUCIA_EXTRA), ref: 'bases/supplied_bases/Lucia_Female.glb', rest: RF_LUCIA_J,
     fit: {gluteL: 'LeftUpLeg', gluteR: 'RightUpLeg'}}};   // placed from the thigh (the Hips -> Spine segment is ~0 long on her)
 Object.values(RF_TEMPLATES).forEach(t => { t.parent = {}; t.deform = {}; t.extra = {}; t.bones.forEach(([n, p, d]) => { t.parent[n] = p; t.deform[n] = !!d; if (RF_PARENT[n] === undefined) t.extra[n] = p; }); });
+const RF_LUCIA_PARENT = RF_TEMPLATES.lucia_female.parent;   // every base bone's parent (Lucia's set holds the Male one)
 /* a rig's base: its template id (none / unknown = Male, the one every rig had before) */
 function rfTpl(id) { return RF_TEMPLATES[id] || RF_TEMPLATES[RF_TEMPLATE]; }
 /* mirror twin of a rig-base extra (Lucia's names end in L / R: pectoralL, big_toe01R) */
@@ -157,6 +159,74 @@ function rfTplFit(J, id) { const tpl = rfTpl(id), R0 = tpl.rest, added = []; if 
       off.applyMatrix4(fl.m.clone().transpose()).multiplyScalar(fb.len / fl.len).applyMatrix4(fb.m); }
     J[n] = J[a].clone().add(off); added.push(n); });
   return added; }
+/* ---- which bones of a rig base does a body ALREADY have? (Mr D 2026-12-26: "if I select a different base rig for a
+   character that already has a rig, it should simply add the anchors and bones it doesn't already have")
+   Same-named bones are found by name (rfBoneMap / own names); this finds the ones that do the same JOB under another name:
+   Freya's DEF-breast.L is Lucia's pectoralL, DEF-lid.T.L her upper lid, a VRoid J_Adj_L_FaceEye the game's LeftEye.
+   A bone's job = its region (the words in its name: breast / glute / ear / brow / lid / lip / cheek / nose / jaw / chin /
+   teeth / tongue / toes / eye / limb twist / finger, toe and head tips) + the game bone it hangs from + its side (where it
+   sits, not its name: every rig writes L / R its own way).
+   own = [{name, parent, p: Vector3}] the body's own bones (not the game bones), H = its height, at = {base bone: Vector3}
+   (where the base would put its bones), ids = the base bones to look for. Returns {same: {base: own}, maybe: {base: own}}:
+   - same: the body has it. One whole part (breast, glute, ear, tongue, eye, limb twist) = every base bone of that part;
+     a zone of many small bones (brow, lids, lips, toes ...) = paired one to one, the nearest first;
+   - maybe: the body rigs that zone with fewer bones than the base (or only its middle / its sides), or the name is not
+     clear. Rig Studio leaves these out and shows them, so the person decides.
+   Hair, clothes, IK / control bones never count. */
+const RF_JOB_WHOLE = /^(breast|glute|ear|tongue|eye|twist|tip)$/, RF_JOB_NOT = /^(hair|bangs?|skirt|cloth|clothes|sleeve|cape|coat|hood|scarf|string|ribbon|bandana|lash|lashes|eyelash|eyelashes|leaves|flower|wings?|tail|horn|antennae?|shield|weapon|ik|fk|ctrl|control|pole|target|earrings?|glasses|mask|helmet)$/;
+function rfWords(n) { return String(n).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^A-Za-z]+/g, ' ').trim().toLowerCase().split(' '); }
+/* the side a name gives (only asked for a bone sitting on the middle line: Rigify's lip.T.L starts there and runs left), and
+   whether a name says upper (1) or lower (-1), 0 = neither */
+function rfNameSide(n) { const w = rfWords(n); return w.some(x => /^([tb]?l|left)$/.test(x)) ? 'L' : w.some(x => /^([tb]?r|right)$/.test(x)) ? 'R' : ''; }
+function rfNameUp(n) { const w = rfWords(n); return w.some(x => /^(upper|up|top|t[lr]?)$/.test(x)) ? 1 : w.some(x => /^(lower|low|down|dn|dw|bottom|b[lr]?)$/.test(x)) ? -1 : 0; }
+/* an own bone's job: {r: region, at: the game bone it belongs to ('' where it does not matter), sure} or null */
+function rfOwnJob(o, role) { const w = rfWords(o.name), has = re => w.some(x => re.test(x)), end = has(/^(end|nub|tip|top|leaf)$/), job = (r, sure, at) => ({r, at: at || '', sure: sure !== false && !has(/^(correction|corrective|helper)$/)});
+  if (has(RF_JOB_NOT) || /hair/i.test(o.name) || /(^|[^A-Za-z])IK/.test(o.name)) return null;
+  let m = role.match(/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)3$/);
+  if (m) return o.parent === role && (end || /(^|\D)0?4(\D|$)/.test(o.name)) ? job('tip', true, role.slice(0, -1) + '4') : null;
+  if (/^(Left|Right)ToeBase$/.test(role) && end && o.parent === role) return job('tip', true, role.replace('Base', '_End'));
+  if (role === 'Head' && o.parent === role && has(/^head$/) && has(/^(end|nub|tip|top)$/)) return job('tip', true, 'HeadTop_End');
+  const limb = /^(Left|Right)(Arm|ForeArm|UpLeg)$/.test(role); if (limb && has(/twist|roll/)) return job('twist', true, role);   // before the tips: Prix's LeafLeftForeArmRoll1
+  if (end && !/Head|Neck/.test(role)) return null;
+  if (/^(Hips|Spine\d?)$/.test(role)) { if (has(/^(breasts?|busts?|boobs?|pectorals?|pecs?)$/)) return job('breast'); if (has(/^chest$/)) return job('breast', false);
+    return has(/^(glutes?|butts?|buttocks?|but)$/) ? job('glute') : null; }
+  if (/UpLeg$/.test(role) && has(/^(glutes?|butts?|buttocks?)$/)) return job('glute');
+  if (limb) { const own = {Arm: /upper ?arm/, ForeArm: /fore ?arm|lower ?arm/, UpLeg: /thigh|up(per)? ?leg/}[role.replace(/^Left|^Right/, '')];
+    return own.test(w.join(' ')) ? job('twist', !has(/^sec$/), role) : null; }   // a limb's second segment (Rigify upper_arm.L.001) bends and turns like a twist bone
+  if (/^(Left|Right)(Foot|ToeBase)$/.test(role)) return has(/toe/) || has(/^(foot|feet)$/) && has(/^(thumb|index|middle|ring|pinky|finger)$/) ? job('toe') : null;
+  if (role !== 'Head' && role !== 'Jaw') return null;
+  return has(/brow/) ? job('brow') : has(/^(eye)?lids?$/) ? job('lid') : has(/^squint$/) ? job('squint') : has(/^nasolabial$/) ? job('nasolabial') : has(/^(lips?|mouth)$/) ? job('lip') : has(/^cheeks?$/) ? job('cheek')
+    : has(/^(nose|nostrils?)$/) ? job('nose') : has(/teeth|tooth/) ? job('teeth') : has(/^tongue$/) ? job('tongue') : has(/^chin$/) ? job('chin') : has(/^(jaw|mandible|mandibula)$/) ? job('jaw') : has(/^ears?$/) ? job('ear') : has(/^eyes?(ball)?$/) ? job('eye') : null; }
+/* a base bone's job: {r, at, s: side (L / R / '' = middle)} or null (a bone with no such twin: spine, limbs ...) */
+function rfBaseJob(n) { const s = /^Left/.test(n) || /L$/.test(n) ? 'L' : /^Right/.test(n) || /R$/.test(n) ? 'R' : '', t = n.match(/^(forearm|upper_arm|thigh)twist/), sd = s === 'L' ? 'Left' : 'Right';
+  if (t) return {r: 'twist', at: sd + {forearm: 'ForeArm', upper_arm: 'Arm', thigh: 'UpLeg'}[t[1]], s}; if (/Hand\D+4$|Toe_End$|^HeadTop_End$/.test(n)) return {r: 'tip', at: n, s: n === 'HeadTop_End' ? '' : s};
+  for (const [r, re] of [['breast', /^pectoral/], ['glute', /^glute/], ['toe', /_toe/], ['brow', /brow/i], ['lid', /^eyelid/], ['squint', /^squint/], ['nasolabial', /^nasolabial/], ['lip', /^lip/], ['cheek', /^cheek/], ['nose', /^nos|NoseBridge$/], ['teeth', /Teeth$/], ['tongue', /^tongue/], ['chin', /^chin/], ['jaw', /jaw/i], ['ear', /^ear[LR]$/], ['eye', /^(Left|Right)Eye$/]])
+    if (re.test(n)) return {r, at: '', s}; return null; }
+/* toe bones as rows, one per toe: from the middle of the body out, each from its root to its tip */
+function rfToeRows(L, pos, parent, mx) { const S = new Set(L), rows = L.filter(x => !S.has(parent(x))).map(x => { const r = [x]; for (let n; (n = L.find(y => parent(y) === r[r.length - 1])) && r.length < 9;) r.push(n); return r; });
+  return rows.sort((a, b) => Math.abs(pos(a[0]).x - mx) - Math.abs(pos(b[0]).x - mx)); }
+function rfBaseMatch(own, H, at, ids, mx) { const EX = RF_LUCIA_PARENT, toeRows = (L, pos, parent) => rfToeRows(L, pos, parent, mx || 0);
+   const by = {}, same = {}, maybe = {}, O = [], hold = /^(brow|lip|nose)$/; own.forEach(o => { by[o.name] = o; });
+  const role = o => { let x = o.parent, k = 0; while (x && by[x] && k++ < 99) x = by[x].parent; return x || ''; };
+  own.forEach(o => { const j = rfOwnJob(o, role(o)); if (!j) return; const dx = o.p.x - (mx || 0); O.push({o, r: j.r, at: j.at, sure: j.sure, s: /^(tip|twist)$/.test(j.r) ? '' : Math.abs(dx) >= .003 * H ? (dx > 0 ? 'L' : 'R') : rfNameSide(o.name)}); });
+  const G = {}; ids.forEach(n => { const j = rfBaseJob(n); if (!j) return; const side = /^(tip|twist)$/.test(j.r) ? '' : j.s, k = j.r + '|' + j.at + '|' + side; (G[k] = G[k] || {r: j.r, at: j.at, s: side, L: []}).L.push(n); });
+  const off = new THREE.Vector3(), tv = new THREE.Vector3(), d = (n, x) => at[n] ? tv.copy(x.o.p).add(off).distanceTo(at[n]) : 1e3, spot = n => /Below|Crease|Corner/.test(n) ? 1 : 0,
+    cost = (n, x) => d(n, x) + (rfNameUp(n) * rfNameUp(x.o.name) < 0 ? .5 * H : 0) + (spot(n) && !/below|crease|corner/i.test(x.o.name) ? .1 * H : 0),   // an upper lip never pairs with a lower one; the corner / crease spots only after the lips themselves
+    near = (n, L) => L.reduce((a, x) => !a || cost(n, x) < cost(n, a) ? x : a, null);
+  for (const k in G) { const g = G[k], zone = O.filter(x => x.r === g.r && x.at === g.at), mine = zone.filter(x => x.s === g.s), sure = mine.filter(x => x.sure); off.set(0, 0, 0);
+    if (!mine.length) { if (zone.length && hold.test(g.r) && (!g.s || zone.every(x => !x.s))) g.L.forEach(n => { maybe[n] = near(n, zone).o.name; }); continue; }   // rigged by its sides only / its middle only
+    if (RF_JOB_WHOLE.test(g.r)) { g.L.forEach(n => { (sure.length ? same : maybe)[n] = near(n, sure.length ? sure : mine).o.name; }); continue; }
+    if (g.r === 'toe') { const B = toeRows(g.L, n => at[n], n => (EX[n] || '')), C = toeRows(mine, x => x.o.p, x => mine.find(y => y.o.name === x.o.parent) || '');   // the same number of toes: toe by toe from the big one, joint by joint
+      if (B.length === C.length) { B.forEach((r, i) => r.forEach((n, k) => { same[n] = C[i][Math.min(k, C[i].length - 1)].o.name; })); continue; } }
+    const pairs = [], usedN = {}, usedO = new Set(), L = g.L.filter(n => at[n] && n !== 'Jaw'); off.set(0, 0, 0);
+    if (L.length) { mine.forEach(x => off.addScaledVector(x.o.p, -1 / mine.length)); L.forEach(n => off.addScaledVector(at[n], 1 / L.length)); }   // the zone as a whole laid over the base's: only the layout inside it counts
+    g.L.forEach(n => mine.forEach(x => pairs.push([n, x, n === 'Jaw' ? -1 : cost(n, x)])));   // the jaw itself first: the bones round it come after
+    pairs.sort((a, b) => a[2] - b[2] || d(a[0], a[1]) - d(b[0], b[1])).forEach(([n, x]) => { if (usedN[n] || usedO.has(x)) return; usedN[n] = 1; usedO.add(x); (x.sure ? same : maybe)[n] = x.o.name; });
+    g.L.forEach(n => { if (!usedN[n] && !/^(jaw|chin)$/.test(g.r)) maybe[n] = near(n, mine).o.name; }); }
+  return {same, maybe}; }
+/* the base bones a rig file says the body already has: rig.base_same {base bone: own bone}. They are never added; their
+   children (and any skin stored on them) go to the body's own bone */
+function rfSameBone(rig, n, find) { const o = rig && rig.base_same && rig.base_same[n]; return o ? find(o) : null; }
 /* ---- "From Lucia" skin weights: a body takes the reference body's own (artist) skin weights.
    src = {pos: Float32Array (model space), si, sw (n x 4), bones: [names], role: Uint8Array per vertex (its main game
    bone, index into RF_BONES)}, built by rfTransferSource from the reference scene's body mesh (its largest skinned
@@ -248,8 +318,11 @@ function rfApply(scene, rig) {
   const S = scene.matrixWorld, Si = S.clone().invert(), B = rfBoneMap(scene), old = new Map(), info = {added: 0, moved: 0, skinned: 0};
   scene.traverse(o => { if (o.isBone) old.set(o, o.matrixWorld.clone()); });
   // 1. the template's missing bones (under their parent; same world rotation as it)
-  let root = B.Hips ? B.Hips.parent : scene;
-  rfTpl(rig.template).bones.forEach(([n, p]) => { if (B[n] || !rig.joints || !rig.joints[n]) return; const par = p ? B[p] : root; if (!par) return;
+  //    A bone the body has under another name (rig.base_same) is not added: what hangs from it goes to the body's own.
+  //    Bones of another base the rig was saved with stay (picking a base only ever adds)
+  let root = B.Hips ? B.Hips.parent : scene; const byName = n => { let f = null; scene.traverse(o => { if (!f && o.isBone && o.name === n) f = o; }); return f; }, same = n => rfSameBone(rig, n, byName);
+  const T = rfTpl(rig.template), addB = T.bones.concat(...Object.values(RF_TEMPLATES).filter(t => t !== T).map(t => t.bones.filter(([n]) => T.parent[n] === undefined)));
+  addB.forEach(([n, p]) => { if (B[n] || !rig.joints || !rig.joints[n] || same(n)) return; let par = p ? B[p] || same(p) : root; while (!par && p) { p = RF_LUCIA_PARENT[p]; par = p ? B[p] || same(p) : root; } if (!par) return;
     const b = new THREE.Bone(); b.name = n; b.userData.rfAdded = true; if (RF_PARENT[n] === undefined) b.userData.rtOwn = true;   // a rig base's extra bone (Lucia's): follows the game bone above it
     par.add(b); b.updateMatrixWorld(true); B[n] = b; old.set(b, null); info.added++; });
   // 2. new world matrices, parents first: a template joint goes to its new spot keeping its world rotation / scale;
@@ -274,19 +347,18 @@ function rfApply(scene, rig) {
   // 3. every mesh: keep weights (inverse binds corrected) or take the stored auto / painted weights (new skeleton).
   //    A stored bone name is the bone's canonical name, else (two bones share one: Weight Studio 3D saves the bone's
   //    own name then) its own name
-  const byName = n => { let f = null; scene.traverse(o => { if (!f && o.isBone && o.name === n) f = o; }); return f; };
   rfMeshes(scene).forEach((m, mi) => { const sk = rig.skin && (rig.skin[m.name] || rig.skin['#' + mi]);
     if (m.isSkinnedMesh) { const bones = m.skeleton.bones, inv = m.skeleton.boneInverses;
       const corr = bones.map((b, j) => { const O = old.get(b); return O ? O.clone().multiply(inv[j]) : null; });   // rest-to-bind offset of each bone (I when bound at rest)
       const C0 = corr.find(Boolean) || new THREE.Matrix4();
       if (sk && sk.n === m.geometry.attributes.position.count) {
-        const nb = sk.bones.map(n => B[n] || byName(n)); if (nb.some(b => !b)) return;
+        const nb = sk.bones.map(n => B[n] || byName(n) || same(n)); if (nb.some(b => !b)) return;
         const D = rfSkinData(sk); if (!(rig.painted && rig.painted.face)) info.face = (info.face || 0) + rfFaceBack(m, D, nb);
         const ninv = nb.map(b => { const j = bones.indexOf(b); return want.get(b).clone().invert().multiply(j >= 0 && corr[j] ? corr[j] : C0); });
         rfSetSkin(m.geometry, D); m.bind(new THREE.Skeleton(nb, ninv), m.bindMatrix); info.skinned++; }
       else { bones.forEach((b, j) => { if (corr[j]) inv[j].copy(want.get(b) || b.matrixWorld).invert().multiply(corr[j]); }); } }
     else if (sk && sk.n === m.geometry.attributes.position.count) {   // a plain mesh becomes skinned (a body that came without a rig)
-      const nb = sk.bones.map(n => B[n] || byName(n)); if (nb.some(b => !b)) return;
+      const nb = sk.bones.map(n => B[n] || byName(n) || same(n)); if (nb.some(b => !b)) return;
       const sm = new THREE.SkinnedMesh(m.geometry, m.material); sm.name = m.name; sm.position.copy(m.position); sm.quaternion.copy(m.quaternion); sm.scale.copy(m.scale);
       m.parent.add(sm); m.parent.remove(m); sm.updateMatrixWorld(true);
       rfSetSkin(sm.geometry, rfSkinData(sk)); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });

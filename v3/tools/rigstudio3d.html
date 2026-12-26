@@ -156,7 +156,8 @@ input[type=range] { width: 150px; }
     </div>
     <div class="sec bodyOnly">
       <h2>Joints</h2>
-      <div class="row"><label title="The skeleton this body is rigged to. Male = the game skeleton (every rig so far). Female = Lucia's rig: the game bones plus her own bones (twist, pectorals, toes, face), placed from her layout; clips play the same">Rig base <select id="tplSel"></select></label><span class="note" id="tplNote" style="padding:2px 6px"></span></div>
+      <div class="row"><label title="The skeleton this body is rigged to. Male = the game skeleton (every rig so far). Female = Lucia's rig: the game bones plus her own bones (twist, pectorals, toes, face), placed from her layout; clips play the same. On a body that already has a rig, picking a base only adds the bones it does not have yet">Rig base <select id="tplSel"></select></label><span class="note" id="tplNote" style="padding:2px 6px"></span></div>
+      <div class="jl" id="tplMatch" hidden></div>
       <div class="jl" id="jl"></div>
       <div class="row">
         <button id="autoBtn" type="button" title="Place every joint from the body's shape (standing, arms down or A-pose): for bodies whose own rig is wrong or missing">Auto place</button>
@@ -192,7 +193,7 @@ input[type=range] { width: 150px; }
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const R = {X: {}, T: {}, tpl: RF_TEMPLATE, Q0: {}, rot: {}, gmode: 'translate', dir: null, bases: [], path: '', buf: null, scene: null, meshes: [], J: {}, J0: {}, H: 1.7, mx: 0, rig0: null, sel: '', hist: [], fut: [],
+const R = {X: {}, T: {}, same: {}, match: {same: {}, maybe: {}}, force: {}, stash: {}, tpl: RF_TEMPLATE, Q0: {}, rot: {}, gmode: 'translate', dir: null, bases: [], path: '', buf: null, scene: null, meshes: [], J: {}, J0: {}, H: 1.7, mx: 0, rig0: null, sel: '', hist: [], fut: [],
   xray: true, test: false, saved: '',
   jig: {}, fm: false, fe: '', amt: 1, mix: null, reach: {}, poses: {}, fuse: false, fJ0: {}, reach0: {}, hw: null, hwKey: ''};   // face: mode, expression edited, preview amount / mix, reaches, poses, used
 function status(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
@@ -254,6 +255,8 @@ const isTx = n => R.T[n] !== undefined;
 const isOwn = n => R.X[n] !== undefined, parOf = n => RF_PARENT[n] !== undefined ? RF_PARENT[n] : R.X[n] !== undefined ? R.X[n] : R.T[n];
 function ownMirror(n) { const swaps = [[/\.L$/, '.R', /\.R$/, '.L'], [/_L_/, '_R_', /_R_/, '_L_'], [/_L$/, '_R', /_R$/, '_L'], [/^Left/, 'Right', /^Right/, 'Left'], [/L$/, 'R', /R$/, 'L']];
   for (const [a, ar, b, br] of swaps) { const t = a.test(n) ? n.replace(a, ar) : b.test(n) ? n.replace(b, br) : null; if (t && t !== n && R.J[t]) return t; } return null; }
+/* a base bone this body already has under another name (R.same: base bone -> own bone): no anchor of its own */
+const isSame = n => R.same[n] !== undefined;
 const twinOf = n => isOwn(n) || isTx(n) ? ownMirror(n) : rfMirrorName(n);
 function anchorSize(n) { if (isOwn(n) || isTx(n)) return .008; return isFace(n) ? (R.fm ? .012 : .007) : /Hand(Thumb|Index|Middle|Ring|Pinky)|Toe_End|Eye|Jaw|HeadTop/.test(n) ? (R.fm ? .014 : .009) : .017; }
 function buildRigView() { rigGroup.clear(); for (const k in anchors) delete anchors[k];
@@ -267,7 +270,7 @@ function buildRigView() { rigGroup.clear(); for (const k in anchors) delete anch
 function syncRig() { if (!lines) return; const a = lines.geometry.attributes.position.array; let i = 0, B = null;
   if (R.fm && (R.fe || R.mix)) B = faceBaker();
   ALL().forEach(n => { const sp = anchors[n]; if (!sp) return; const face = isFace(n); sp.visible = R.fm ? face || FACE_BODY.test(n) : !face;
-    if (isOwn(n)) sp.visible = !R.fm && $('ownBones').checked; else if (isTx(n)) sp.visible = !R.fm;
+    if (isSame(n) && !R.fm) sp.visible = false; else if (isOwn(n)) sp.visible = !R.fm && $('ownBones').checked; else if (isTx(n)) sp.visible = !R.fm;
     sp.position.copy(B ? posed(n, B) : R.J[n]); const s = anchorSize(n) * (n === R.sel ? 1.35 : 1); sp.scale.set(s, s, 1);
     const moved = R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4 || !!R.rot[n];
     sp.material.map = n === R.sel ? TEX.s : face ? (moved ? TEX.m : TEX.f) : !R.J0src[n] ? TEX.x : moved ? TEX.m : isOwn(n) ? TEX.o : TEX.n;
@@ -302,14 +305,14 @@ async function openBase(path) {
     for (const n in R.X) { const b = R.scene.getObjectByName(n); R.Q0[n] = b ? b.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion(); } }   // each joint's own axes (Local axes)
   const J0 = {}; for (const n in own) J0[n] = new THREE.Vector3().fromArray(own[n]); const hf = handFill(J0, false); rfGuessMissing(J0, R.H);
   for (const n in J0) if (!R.J0src[n] && !hf.done.has(n)) centreLimb(J0[n], n, J0);
-  R.J0 = J0;
   // a saved rig, if any
   R.rig0 = null; try { const b = await load(rigPath(path)); if (b) R.rig0 = JSON.parse(new TextDecoder().decode(b)); } catch (e) { R.rig0 = null; }
+  dropTwins(J0); R.J0 = J0;
   R.wsrc = R.rig0; R.hw = null;   // its skin weighting (Weight Studio 3D's): kept as it is
   offVis();
   // its rig base: the saved one, else Female for a body that already has all of Lucia's bones (Lucia), else Male
   R.tpl = R.rig0 && RF_TEMPLATES[R.rig0.template] ? R.rig0.template : Object.keys(RF_TEMPLATES.lucia_female.extra).every(n => R.X[n] !== undefined || RF_GLUTE.side[n]) ? 'lucia_female' : RF_TEMPLATE;
-  R.T = {}; tplAdd(J0);
+  R.T = {}; R.force = {}; R.stash = {}; matchBase(J0); tplAdd(J0);
   R.J = {}; for (const n in J0) R.J[n] = J0[n].clone();
   if (R.rig0 && R.rig0.joints) for (const n in R.rig0.joints) R.J[n] = new THREE.Vector3().fromArray(R.rig0.joints[n]);
   R.rot = R.rig0 && R.rig0.rot ? JSON.parse(JSON.stringify(R.rig0.rot)) : {};
@@ -327,13 +330,13 @@ const GROUPS = [['Trunk + head', n => !/^(Left|Right)/.test(n)], ['Left arm', n 
   ['Right leg', n => /^Right(UpLeg|Leg|Foot|ToeBase|Toe_End)$/.test(n)]];
 const short = n => n.replace(/^(Left|Right)Hand(?=\D)/, '').replace(/^Left/, 'L ').replace(/^Right/, 'R ');
 function fillJointList() { const el = $('jl'); el.innerHTML = '';
-  GROUPS.forEach(([title, test], gi) => { const names = RF_BONES.map(b => b[0]).filter(n => R.J[n] && test(n)); if (!names.length) return;
+  GROUPS.forEach(([title, test], gi) => { const names = RF_BONES.map(b => b[0]).filter(n => R.J[n] && !isSame(n) && test(n)); if (!names.length) return;
     const d = document.createElement('details'); d.open = gi < 3 || gi > 4; d.innerHTML = '<summary>' + title + ' (' + names.length + ')</summary>'; const box = document.createElement('div'); box.className = 'js';
     names.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = gi === 3 || gi === 4 ? short(n) : n; b.dataset.j = n; b.title = n + (R.J0src[n] ? '' : ' (new: this body had no such bone)'); b.onclick = () => pick(n); box.appendChild(b); });
     d.appendChild(box); el.appendChild(d); });
-  const tx = Object.keys(R.T); if (tx.length) { const d = document.createElement('details'); d.innerHTML = '<summary>' + rfTpl(R.tpl).short + ' rig base bones (' + tx.length + ')</summary>';
+  const tx = Object.keys(R.T); if (tx.length) { const d = document.createElement('details'), of = R.tpl === RF_TEMPLATE ? RF_TEMPLATES.lucia_female : rfTpl(R.tpl); d.innerHTML = '<summary>' + of.short + ' rig base bones (' + tx.length + ')</summary>';
     const box = document.createElement('div'); box.className = 'js';
-    tx.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.j = n; b.title = n + ': a bone of the ' + rfTpl(R.tpl).label + ' this body did not have (follows ' + R.T[n] + ')'; b.onclick = () => pick(n); box.appendChild(b); });
+    tx.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.j = n; b.title = n + ': a bone of the ' + of.label + ' this body did not have (follows ' + R.T[n] + ')'; b.onclick = () => pick(n); box.appendChild(b); });
     d.appendChild(box); el.appendChild(d); }
   const own = Object.keys(R.X); if (own.length) { const d = document.createElement('details'); d.innerHTML = '<summary>Model\'s own bones (' + own.length + ')</summary>';
     const box = document.createElement('div'); box.className = 'js';
@@ -607,21 +610,57 @@ $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
 const meshKey = (pm, mi) => R.meshes.filter(o => o.name === pm.name).length > 1 || !pm.name ? '#' + mi : pm.name;
 function savedSkin(pm, mi) { const sk = R.wsrc && R.wsrc.skin && R.wsrc.skin[meshKey(pm, mi)]; return sk && sk.n === pm.geometry.attributes.position.count ? rfSkinData(sk) : null; }
 const weightsLabel = w => ({painted: 'painted', auto: 'auto from joints', lucia: 'from Lucia'})[w] || 'the model\'s own';
-function syncTpl() { $('tplSel').value = R.tpl; $('tplNote').textContent = Object.keys(R.T).length ? '+' + Object.keys(R.T).length + ' bones' : ''; }
+function syncTpl() { $('tplSel').value = R.tpl; $('tplNote').textContent = Object.keys(R.T).length ? '+' + Object.keys(R.T).length + ' bones' : ''; fillMatch(); }
 /* ---------------------------------------------------------------- rig base (Male = game skeleton, Female = Lucia's rig) */
-/* the rig base's bones this body lacks (not in its own rig): added to J (placed from the base's layout), listed in R.T */
-function tplAdd(J) { const ex = rfTpl(R.tpl).extra; const have = {}; for (const n in J) have[n] = 1;
-  rfTplFit(J, R.tpl).forEach(n => { if (ex[n] !== undefined && !have[n] && R.X[n] === undefined) { R.T[n] = ex[n]; R.Q0[n] = (R.Q0[ex[n]] || new THREE.Quaternion()).clone(); } else delete J[n]; }); }   // kept where Lucia has them (pectorals at the front, face bones under the skin): not centred
+/* Picking a base only ADDS what the body does not have (Mr D 2026-12-26). It has a base bone when: its own rig has one of
+   that name (R.J0src / R.X), one of its bones does that job under another name (rigfit.js rfBaseMatch -> R.match: same =
+   surely, maybe = the person decides, left out until ticked = R.force), or its rig file added it before (savedBone).
+   Joints, turns, jiggle and weights already there are never touched, and going to another base takes away only what was
+   added since the last save */
+const EXTRAS = Object.assign({}, ...Object.values(RF_TEMPLATES).map(t => t.extra));
+const savedBone = n => !!(R.rig0 && R.rig0.joints && R.rig0.joints[n] && !(R.rig0.base_same && R.rig0.base_same[n]));
+/* one bone, one anchor: a UE-named body lists its game bones twice (pelvis = Hips); the game name stays (rfApply reads that one) */
+function dropTwins(J0) { const B = rfBoneMap(R.scene), g = R.rig0 || {}, to = {}; for (const n in R.X) { const c = rtCanon(n), b = R.scene.getObjectByName(n); if (c !== n && RF_PARENT[c] !== undefined && B[c] === b && !(g.jiggle && g.jiggle[n]) && !(g.rot && g.rot[n])) to[n] = c; }
+  for (const n in to) { delete R.X[n]; delete J0[n]; delete R.J0src[n]; } for (const n in R.X) if (to[R.X[n]]) R.X[n] = to[R.X[n]]; }
+/* the rest spot of every base's extra bones on the joints J (all bases: a rig can hold bones of the one it had before) */
+function fitExtras(J) { const F = Object.assign({}, J); Object.keys(RF_TEMPLATES).forEach(id => rfTplFit(F, id)); return F; }
+function matchBase(J0) { const own = Object.keys(R.X).filter(n => J0[n]).map(n => ({name: n, parent: R.X[n], p: J0[n]}));
+  R.match = rfBaseMatch(own, R.H, fitExtras(J0), Object.keys(EXTRAS).concat(Object.keys(RF_PARENT)).filter(n => !R.J0src[n]), R.mx); }
+/* bring R.T (added base bones) and R.same (left out: the body has them) in line with the base picked: J (R.J0 / R.J) gets
+   the spots of new ones, the ones that stay keep theirs */
+function tplAdd(J, J2) { const ex = rfTpl(R.tpl).extra, M = R.match, F = fitExtras(J), F2 = J2 && fitExtras(J2); R.same = {};
+  const has = n => !savedBone(n) && !R.force[n] && (M.same[n] || M.maybe[n]);
+  Object.keys(RF_PARENT).forEach(n => { if (!R.J0src[n] && has(n)) R.same[n] = has(n); });
+  Object.keys(EXTRAS).forEach(n => { if (R.X[n] !== undefined || R.J0src[n]) return; const own = has(n), want = !!F[n] && (savedBone(n) || ex[n] !== undefined && !own);
+    if (ex[n] !== undefined && own) R.same[n] = own;
+    if (!want) { if (isTx(n)) { delete R.T[n]; delete J[n]; if (J2) { R.stash[n] = {j: J2[n], r: R.rot[n], g: R.jig[n]}; delete J2[n]; delete R.rot[n]; delete R.jig[n]; } } return; }
+    if (!isTx(n) || !J[n]) { J[n] = F[n]; if (J2 && !J2[n]) { const o = R.stash[n]; J2[n] = o && o.j || F2[n] || F[n].clone(); if (o && o.r) R.rot[n] = o.r; if (o && o.g) R.jig[n] = o.g; } }   // taken off before in this sitting: back as it was left
+    let p = EXTRAS[n]; while (p && !(R.J0src[p] || RF_PARENT[p] !== undefined && !isSame(p) || R.T[p] !== undefined || isSame(p))) p = EXTRAS[p];
+    R.T[n] = isSame(p) ? R.same[p] : p; R.Q0[n] = (R.Q0[R.T[n]] || new THREE.Quaternion()).clone(); }); }   // kept where Lucia has them (pectorals at the front, face bones under the skin): not centred
 /* the core joints moved (auto place, re-guess): put the base's added bones back on them */
-function tplRefit() { const keys = Object.keys(R.T); if (!keys.length) return; keys.forEach(n => { delete R.J[n]; }); const J = {}; for (const n in R.J) J[n] = R.J[n];
-  rfTplFit(J, R.tpl).forEach(n => { if (isTx(n)) R.J[n] = J[n]; }); }
-function setTpl(id) { if (!RF_TEMPLATES[id] || id === R.tpl) return;
-  Object.keys(R.T).forEach(n => { delete R.J[n]; delete R.J0[n]; delete R.rot[n]; }); R.T = {}; R.tpl = id;
-  const J0 = {}; for (const n in R.J0) J0[n] = R.J0[n]; tplAdd(J0); const J = {}; for (const n in R.J) J[n] = R.J[n].clone(); rfTplFit(J, id);
-  for (const n in R.T) { R.J0[n] = J0[n]; R.J[n] = J[n] || J0[n].clone(); }
-  if (R.sel && !R.J[R.sel]) R.sel = ''; R.hist = []; R.fut = [];
-  syncTpl(); buildRigView(); fillJointList(); pick(R.sel); commit(); drawFile();
-  status('Rig base: ' + rfTpl(id).label + (Object.keys(R.T).length ? ', ' + Object.keys(R.T).length + ' of its bones added (grey anchors, placed from Lucia\'s layout). Weight Studio 3D\'s From Lucia copies her skin weights onto them.' : '.') + ' Clips play on the game bones as before. Save to keep it (undo starts again from here).'); }
+function tplRefit() { const keys = Object.keys(R.T); if (!keys.length) return; const J = {}; for (const n in R.J) if (!isTx(n)) J[n] = R.J[n]; const F = fitExtras(J);
+  keys.forEach(n => { if (F[n]) R.J[n] = F[n]; }); }
+function tplChanged() { if (R.sel && !R.J[R.sel]) R.sel = ''; R.hist = []; R.fut = []; syncTpl(); buildRigView(); fillJointList(); pick(R.sel); commit(); drawFile(); }
+function setTpl(id) { if (!RF_TEMPLATES[id] || id === R.tpl) return; const was = Object.assign({}, R.T); R.tpl = id; tplAdd(R.J0, R.J); tplChanged();
+  const ex = rfTpl(id).extra, added = Object.keys(R.T).filter(n => was[n] === undefined).length, gone = Object.keys(was).filter(n => R.T[n] === undefined).length, kept = Object.keys(R.T).length - added,
+    had = Object.keys(R.same).filter(n => ex[n] !== undefined).length + Object.keys(ex).filter(n => R.J0src[n]).length, ask = askList().length, sure = had - ask;
+  status('Rig base: ' + rfTpl(id).label + '. ' + (added ? added + ' missing bones added (grey anchors, placed from Lucia\'s layout)' : 'Nothing to add') + (sure ? ', ' + sure + ' already on this body and left alone' : '') + (kept ? ', ' + kept + ' from your saved rig kept' : '') + (gone ? ', ' + gone + ' unsaved ones taken off again' : '') + '.' +
+    (ask ? ' ' + ask + ' may already be there under another name and were left out: see "Not sure" under Rig base.' : '') + ' The bones it had are unchanged' + (R.T.gluteL !== undefined && was.gluteL === undefined ? '; its weights too, except the buttocks: the new glute bones take that skin' : ', its weights too') + '. Save to keep it (undo starts again from here).'); }
+/* the base bones left out: "Not sure" (tick = add it anyway) and "Already on this body" */
+const askList = () => Object.keys(R.match.maybe).filter(n => rfTpl(R.tpl).extra[n] !== undefined && !savedBone(n));
+/* bones an earlier save added beside the body's own (before Rig Studio matched by job), with nothing on them */
+function doubles() { const F = R.wsrc || {}, skin = new Set(); for (const k in F.skin || {}) (F.skin[k].bones || []).forEach(b => skin.add(b)); return Object.keys(R.T).filter(n => R.match.same[n] && savedBone(n) && !skin.has(n) && !R.jig[n] && !R.rot[n]); }
+function fillMatch() { const el = $('tplMatch'), ex = rfTpl(R.tpl).extra, keep = el.querySelector('.sameList') && el.querySelector('.sameList').open; el.innerHTML = '';
+  const pairs = L => { const S = new Set(L), out = []; L.forEach(n => { const t = rfExtraMirror(n); if (t && S.has(t) && /R$/.test(n)) return; out.push(t && S.has(t) ? [n, t] : [n]); }); return out; };
+  const sec = (title, L, own, open, cls) => { if (!L.length) return; const d = document.createElement('details'); d.open = open; d.className = cls; const h = document.createElement('summary'); h.textContent = title + ' (' + L.length + ')'; d.appendChild(h);
+    pairs(L).forEach(ns => { const l = document.createElement('label'), c = document.createElement('input'); l.style.cssText = 'display:flex;gap:6px;align-items:baseline;font-size:12px;margin-top:4px'; c.type = 'checkbox'; c.checked = isTx(ns[0]); c.dataset.add = ns.join(' ');
+      l.title = 'Tick to add ' + ns.join(' + ') + ' anyway, beside ' + ns.map(n => own[n]).join(' + '); c.onchange = () => forceBone(ns, c.checked); l.append(c, ns[0].replace(ns[1] ? /L$/ : /$^/, '') + (ns[1] ? ' L + R' : '') + ' \u2192 has ' + own[ns[0]]); d.appendChild(l); }); el.appendChild(d); };
+  sec('Not sure: tick to add', Object.keys(R.match.maybe).filter(n => ex[n] !== undefined), R.match.maybe, true, 'askL'); sec('Already on this body', Object.keys(R.match.same).filter(n => ex[n] !== undefined), R.match.same, !!keep, 'sameList');
+  const D = doubles(); if (D.length) { const b = document.createElement('button'); b.type = 'button'; b.id = 'dblBtn'; b.textContent = 'Remove ' + D.length + ' doubles'; b.title = 'An earlier save added these beside the body\'s own bones. No skin, jiggle or turn uses them: ' + D.join(', '); b.onclick = () => dropDoubles(D); el.appendChild(b); }
+  el.hidden = !el.children.length; }
+function unsaveBones(L) { const g = Object.assign({}, R.rig0, {joints: Object.assign({}, R.rig0 && R.rig0.joints)}); L.forEach(n => { delete g.joints[n]; }); R.rig0 = g; }   // a copy: the file changes on Save
+function forceBone(ns, on) { if (!on && ns.some(savedBone)) unsaveBones(ns); ns.forEach(n => { if (on) R.force[n] = 1; else delete R.force[n]; }); tplAdd(R.J0, R.J); tplChanged(); status(ns.join(' + ') + (on ? ' added beside the body\'s own bone.' : ' left out: the body\'s own bone does that job.') + ' Save to keep it.'); }
+function dropDoubles(D) { unsaveBones(D); tplAdd(R.J0, R.J); tplChanged(); status(D.length + ' doubled bones taken off (the body\'s own stay). Save to keep it.'); }
 { const sel = $('tplSel'); Object.values(RF_TEMPLATES).forEach(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = t.label; sel.appendChild(o); });
   sel.onchange = () => setTpl(sel.value); }
 function heat(t) { const c = new THREE.Color(); c.setHSL((1 - t) * .66, .9, .5); return c; }
@@ -643,7 +682,8 @@ function offVis() { R.meshes.forEach(pm => { pm.visible = !(typeof rfPieceOff ==
 function rigData(withSkin) { const joints = {}; RF_BONES.forEach(([n]) => { if (R.J[n]) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5); });
   for (const n in R.X) if (R.J[n] && R.J0[n] && R.J[n].distanceTo(R.J0[n]) > 1e-5) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5);   // own bones: only the moved ones
   for (const n in R.T) if (R.J[n]) joints[n] = R.J[n].toArray().map(v => Math.round(v * 1e5) / 1e5);   // the rig base's added bones: all of them
-  const out = {format: RF_FORMAT, version: RF_VERSION, template: R.tpl, base: R.path, made: 'Rig Studio 3D', mirror_x: Math.round(R.mx * 1e5) / 1e5, joints};
+  const same = {}; Object.keys(R.same).sort().forEach(n => { same[n] = R.same[n]; });   // the base's bones this body has under its own names: never added
+  const out = {format: RF_FORMAT, version: RF_VERSION, template: R.tpl, base: R.path, made: 'Rig Studio 3D', mirror_x: Math.round(R.mx * 1e5) / 1e5, joints}; if (Object.keys(same).length) out.base_same = same;
   const rot = {}; for (const n in R.rot) { const q = R.rot[n]; if (R.J[n] && Math.abs(q[3]) < 1 - 1e-7) rot[n] = q.map(v => Math.round(v * 1e6) / 1e6); } if (Object.keys(rot).length) out.rot = rot;
   if (R.fuse) out.face = faceData();
   const jig = {}; for (const n in R.jig) if (R.J[n]) jig[n] = {amt: Math.round(R.jig[n].amt * 100) / 100, stiff: Math.round(R.jig[n].stiff * 100) / 100}; for (const n in jig) { const g = R.jig[n]; if (g.weight > 0) jig[n].weight = Math.round(g.weight * 100) / 100; if (g.col > 0) { jig[n].col = Math.round(g.col * 100) / 100; jig[n].thr = Math.round((g.thr != null ? g.thr : RF_JIG_DEF.thr) * 10) / 10; }
@@ -674,7 +714,7 @@ $('removeBtn').onclick = async () => { if (!R.dir || !R.rig0) { status('No saved
     PBSync.hold(); try { try { await PBSafe.backupFile(h, p[p.length - 1]); } catch (e) {} await h.removeEntry(p[p.length - 1]); } finally { await PBSync.release(); } R.rig0 = null; status('Removed: the body is back to its own rig.'); await openBase(R.path); }
   catch (e) { status('Could not remove: ' + e.message, true); } };
 function drawFile() { $('fileNote').innerHTML = R.path ? 'Body: <b>' + R.path + '</b><br>Rig file: <b>' + rigPath(R.path) + '</b> ' + (R.rig0 ? '(saved)' : '(none yet)') + '<br>Rig base: <b>' + rfTpl(R.tpl).label + '</b><br>Skin weights: <b>' + weightsLabel(R.wsrc && R.wsrc.weights) + '</b> (made and painted in Weight Studio 3D; kept as saved there)<br>Joints moved from the model\'s rig: ' +
-  Object.keys(R.J).filter(n => R.J0src[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4).length + ' · bones added: ' + Object.keys(R.J).filter(n => !R.J0src[n] && !isFace(n)).length +
+  Object.keys(R.J).filter(n => R.J0src[n] && R.J[n].distanceTo(R.J0[n]) > 1e-4).length + ' · bones added: ' + Object.keys(R.J).filter(n => !R.J0src[n] && !isFace(n) && !isSame(n)).length +
   '<br>Face rig: ' + (R.fuse ? '<b>used</b> (' + Object.keys(R.poses).filter(e => Object.keys(R.poses[e]).length).length + ' expressions posed)' : 'not used (the game makes the expressions itself)') + '<br>Jiggle: ' + (Object.keys(R.jig).length ? '<b>' + Object.keys(R.jig).join(', ') + '</b>' : 'none (off)') : ''; }
 
 /* ---------------------------------------------------------------- test: the body on this rig, playing any clip

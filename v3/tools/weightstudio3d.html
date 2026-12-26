@@ -862,8 +862,9 @@ $('aSmooth').oninput = () => { W.smooth = +$('aSmooth').value; $('aSmoothV').tex
 function rigJoints() { const J = {}, src = W.rig0 && W.rig0.joints ? W.rig0.joints : W.rawJoints || {}; for (const n in src) J[n] = new THREE.Vector3().fromArray(src[n]);
   for (const n in W.rawJoints || {}) if (!J[n]) J[n] = new THREE.Vector3().fromArray(W.rawJoints[n]); rfGuessMissing(J, W.H); return J; }
 /* a generated bone name -> a bone here (its own, else the nearest bone above it in the rig base that this body has) */
-function boneIdOf(name) { const tpl = rfTpl(W.rig0 && W.rig0.template); let x = name;
-  while (x) { const i = W.bname.indexOf(x); if (i >= 0) return i; x = RF_PARENT[x] !== undefined ? RF_PARENT[x] : tpl.parent[x]; } return W.bname.indexOf('Hips'); }
+function boneIdOf(name) { const tpl = rfTpl(W.rig0 && W.rig0.template), same = W.rig0 && W.rig0.base_same || {}; let x = name;
+  while (x) { let i = W.bname.indexOf(x); if (i < 0 && same[x]) i = W.bname.indexOf(same[x]);   // the body's own bone that does this base bone's job
+     if (i >= 0) return i; x = RF_PARENT[x] !== undefined ? RF_PARENT[x] : tpl.parent[x]; } return W.bname.indexOf('Hips'); }
 async function makeWeights(label, gen) { if (!W.buf) return; status(label + ': working…'); await new Promise(r => setTimeout(r, 30));
   const {pairs} = await freshPairs(false); if (!pairs.length) { status(label + ': the meshes do not line up with this body.', true); return; }
   const J = rigJoints(), out = new Map(), v = new THREE.Vector3(), seen = new Set(visNodes()), face = faceNodes();   // lips, lids ... keep theirs: made weights hang them on the teeth and the eyeballs (rigfit rfFaceBack)
