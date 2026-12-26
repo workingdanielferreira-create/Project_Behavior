@@ -2642,8 +2642,9 @@ measures the body as shown, posed or not (checked: same points as three.js's own
 - **Physical flesh** + **Breast base set** (Daniel 2026-12-23, `v3/BREAST_PHYSICS.md`): in Jiggle coverage, tick
   **Physical flesh** on a joint (pectorals) to simulate it as fat inside skin (11 sliders named by the anatomy: tissue
   softness, skin firmness, skin slack, slide on the chest, hold inner / fold / outer / top, damping, weight, cage cell);
-  **Breast base set** (above the joint list) gives a body without breasts a pair of its own (8 shape sliders + the
-  same 11). Both show in Live physics (P) with Lean / Tilt / Shake, and are saved in the rig for the game, Character
+  **Breast base set** (above the joint list) gives any body a pair of its own (8 shape sliders + the
+  same 11): it replaces the body's own chest (a breast it has is taken off, the skin cut out) and is joined to the cut
+  edge point for point, so no seam shows; off = the body as modelled. Both show in Live physics (P) with Lean / Tilt / Shake, and are saved in the rig for the game, Character
   Studio and Rig Forge. Double-click a slider = its default.
 - **Hang shapes** (Daniel 2026-12-23, in Jiggle coverage when a joint's **Tear drop** is above 0): pose buttons
   (Standing, Lean 45 / 90, On her back, Right / Left side, Upside down) turn Live physics to that pose; **Sculpt** (G)
@@ -3170,9 +3171,9 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   Runtime (`creatures3d.js`): `Pop.hurt(c, to)` / `Pop.attack(c, to)` play once, it stops and turns to `to`; `Pop.kill(c)` = death then dead (a flyer
   drops to the ground first), no thinking or moving, up again after 20-25 s (`revive`); `Pop.nearest(P, u, m)`. Still no damage: test keys on the
   nearest creature within 40 m: **Z** attack, **O** hurt, **X** die. After a `creatures_bake.mjs` rebake of these 18, run `tools/creature_moves/make.sh`.
-- **Library creatures** (Daniel 2026-12-26): 49 of the 105 in `creaturelib.gen.js` have walk / hurt / death / dead / attack (+ idle where it
+- **Library creatures** (Daniel 2026-12-26): 55 of the 105 in `creaturelib.gen.js` have walk / hurt / death / dead / attack (+ idle where it
   lacked one; plants and objects stay in place) made by `tools/creature_moves` `make_lib.sh` (generic makers per body type in `lib.js`, bones per
-  creature in `roles.js`), reviewed 8+/10. The other 56 keep their own clips for now (`lacks` still lists what is missing; HANDOFF).
+  creature in `roles.js`), reviewed 8+/10. The other 50 keep their own clips for now (`lacks` still lists what is missing; HANDOFF).
 - **Settings**: wake time, planet size %, herds %, Worldwalker size %.
 - **Cost**: one draw + one outline per creature, outline and thinking rate drop with distance, at most 2 new bodies a frame, light ground cover only
   (`WILD.coverTris`). About 0.5 ms of script a frame headless; the frame rate on a real graphics card is not measured.

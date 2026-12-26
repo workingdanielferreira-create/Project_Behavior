@@ -624,6 +624,8 @@ else the old landmark expressions (`c3dExprDelta`), unchanged. Face sliders move
   meshes at load (`rfBaseScene`, last step) on joints `pectoralL/R` (made under Spine2 if the body has none, marked
   `rfBaseBone`), and `rfJigList` gives those joints Physical flesh. Weight Studio paints the body without it
   (`rfNoBase`).
+  The set REPLACES the body's chest (Daniel 2026-12-26): own breasts taken off, skin cut out along the set's outline and
+  the set's edge joined to the cut point for point, at load only (`rfBaseUndo` restores); BREAST_PHYSICS 10.6.
 
 ## 16. Glute bones (Lucia + the Female rig base, Daniel 2026-12-17)
 - Daniel: "add glute bones to the Lucia model and the general female base rig too; the skin weighting applies

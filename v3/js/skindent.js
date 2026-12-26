@@ -15,7 +15,8 @@ const SkinDent = (() => {
   /* ---------------------------------------------------------------- one skin: points at one spot (seams) move as one */
   function skin(g) { const pa = g.attributes.position, n = pa.count, na = g.attributes.normal, key = new Map(), weld = new Uint32Array(n);
     for (let i = 0; i < n; i++) { const k = Math.round(pa.getX(i) * 2e4) + ',' + Math.round(pa.getY(i) * 2e4) + ',' + Math.round(pa.getZ(i) * 2e4); if (!key.has(k)) key.set(k, i); weld[i] = key.get(k); }
-    return {g, n, weld, P0: null, N0: null, y: new Float32Array(n * 3), on: new Set(), tri: null, twins: null, shown: null, hasN: !!na}; }
+    // n0: a body with the breast base set on has points its cut added past this one (rigfit.js rfBaseCut); dents are kept by the body's own
+    return {g, n, n0: g.userData.rfCut0 || 0, weld, P0: null, N0: null, y: new Float32Array(n * 3), on: new Set(), tri: null, twins: null, shown: null, hasN: !!na}; }
   /* triangles round each spot, for the new normals */
   function triOf(m) { if (m.tri) return m.tri; const ix = m.g.index ? m.g.index.array : null, nt = Math.floor(ix ? ix.length / 3 : m.n / 3), c = new Uint32Array(m.n + 1), at = t => ix ? ix[t] : t;
     for (let t = 0; t < nt * 3; t++) c[m.weld[at(t)] + 1]++; for (let i = 0; i < m.n; i++) c[i + 1] += c[i]; const L = new Uint32Array(nt * 3), p = c.slice(); for (let t = 0; t < nt * 3; t++) L[p[m.weld[at(t)]]++] = Math.floor(t / 3); return m.tri = {c, L, at}; }
@@ -39,12 +40,12 @@ const SkinDent = (() => {
   const un64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
   class Rec { constructor() { this.M = new Map(); }
     /* the dents drawn now, as frame f (30 a second) */
-    add(f, name, m) { if (!m.on.size) return; let e = this.M.get(name); if (!e) this.M.set(name, e = {n: m.n, f: [], i: [], d: [], max: 0}); let c = 0; [...m.on].sort((a, b) => a - b).forEach(i => { const x = m.y[i * 3], y = m.y[i * 3 + 1], z = m.y[i * 3 + 2]; if (Math.hypot(x, y, z) < MIN) return; e.i.push(i); e.d.push(x, y, z); e.max = Math.max(e.max, Math.abs(x), Math.abs(y), Math.abs(z)); c++; }); if (c) e.f.push([f, c]); }
-    pack() { const L = []; this.M.forEach((e, name) => { if (!e.i.length) return; const I = e.n > 65535 ? Uint32Array : Uint16Array; L.push({name, n: e.n, s: e.max, f: e.f, i: b64(I.from(e.i)), d: b64(Int16Array.from(e.d, v => Math.round(v / e.max * STEP)))}); }); return {fps: FPS, meshes: L}; } }
-  function unpack(P) { return P.meshes.map(e => { const I = e.n > 65535 ? Uint32Array : Uint16Array, ix = new I(un64(e.i)), d = new Int16Array(un64(e.d)), F = new Map(); let o = 0; e.f.forEach(([f, c]) => { F.set(f, [o, c]); o += c; }); return {name: e.name, n: e.n, k: e.s / STEP, ix, d, F, fps: P.fps || FPS}; }); }
+    add(f, name, m) { if (!m.on.size) return; let e = this.M.get(name); if (!e) this.M.set(name, e = {n: m.n, n0: m.n0, f: [], i: [], d: [], max: 0}); let c = 0; [...m.on].sort((a, b) => a - b).forEach(i => { const x = m.y[i * 3], y = m.y[i * 3 + 1], z = m.y[i * 3 + 2]; if (Math.hypot(x, y, z) < MIN) return; e.i.push(i); e.d.push(x, y, z); e.max = Math.max(e.max, Math.abs(x), Math.abs(y), Math.abs(z)); c++; }); if (c) e.f.push([f, c]); }
+    pack() { const L = []; this.M.forEach((e, name) => { if (!e.i.length) return; const I = e.n > 65535 ? Uint32Array : Uint16Array; L.push({name, n: e.n, ...(e.n0 ? {n0: e.n0} : {}), s: e.max, f: e.f, i: b64(I.from(e.i)), d: b64(Int16Array.from(e.d, v => Math.round(v / e.max * STEP)))}); }); return {fps: FPS, meshes: L}; } }
+  function unpack(P) { return P.meshes.map(e => { const I = e.n > 65535 ? Uint32Array : Uint16Array, ix = new I(un64(e.i)), d = new Int16Array(un64(e.d)), F = new Map(); let o = 0; e.f.forEach(([f, c]) => { F.set(f, [o, c]); o += c; }); return {name: e.name, n: e.n, n0: e.n0 || 0, k: e.s / STEP, ix, d, F, fps: P.fps || FPS}; }); }
   /* the dents at a moment -> m.y / m.on */
-  function sample(E, t, m) { m.on.forEach(i => { m.y[i * 3] = m.y[i * 3 + 1] = m.y[i * 3 + 2] = 0; }); m.on.clear(); const f = Math.max(0, t * E.fps), f0 = Math.floor(f + 1e-6), u = Math.max(0, f - f0);
-    [[f0, 1 - u], [f0 + 1, u]].forEach(([g, w]) => { const r = w > 1e-3 && E.F.get(g); if (!r) return; for (let k = r[0]; k < r[0] + r[1]; k++) { const i = E.ix[k]; m.on.add(i); for (let j = 0; j < 3; j++) m.y[i * 3 + j] += E.d[k * 3 + j] * E.k * w; } }); return m.on.size > 0; }
+  function sample(E, t, m, lim = Infinity) { m.on.forEach(i => { m.y[i * 3] = m.y[i * 3 + 1] = m.y[i * 3 + 2] = 0; }); m.on.clear(); const f = Math.max(0, t * E.fps), f0 = Math.floor(f + 1e-6), u = Math.max(0, f - f0);
+    [[f0, 1 - u], [f0 + 1, u]].forEach(([g, w]) => { const r = w > 1e-3 && E.F.get(g); if (!r) return; for (let k = r[0]; k < r[0] + r[1]; k++) { const i = E.ix[k]; if (i >= lim) continue; m.on.add(i); for (let j = 0; j < 3; j++) m.y[i * 3 + j] += E.d[k * 3 + j] * E.k * w; } }); return m.on.size > 0; }
 
   /* ---------------------------------------------------------------- fingerprint of a saved animation: changed = edited elsewhere */
   const SIG_B = ['Hips', 'Spine2', 'Head', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'LeftHand', 'RightHand'];
@@ -59,7 +60,11 @@ const SkinDent = (() => {
   const skins = new WeakMap(), skinOf = g => { let m = skins.get(g); if (!m) skins.set(g, m = skin(g)); return m; };
   /* a body whose skin is shared with another one on stage gets its own copy first */
   function own(root, g) { let top = root; while (top.parent) top = top.parent; const inside = new Set(); root.traverse(o => { if (o.geometry === g) inside.add(o); }); let shared = false; top.traverse(o => { if (o.geometry === g && !inside.has(o)) shared = true; }); if (!shared) return g; const c = g.clone(); c.userData = g.userData; inside.forEach(o => { o.geometry = c; }); return c; }
-  function press(root, name, t) { const E = root && of(name), out = []; if (!E) return out; const seen = new Set(); root.traverse(o => { if (!o.isSkinnedMesh || seen.has(o.geometry)) return; const e = E.find(x => x.name === o.name && x.n === o.geometry.attributes.position.count); if (!e) return; const g = own(root, o.geometry); seen.add(g); const m = skinOf(g); if (!sample(e, t, m)) return;
+  function press(root, name, t) { const E = root && of(name), out = []; if (!E) return out; const seen = new Set(), own0 = g => g.userData.rfCut0 || g.attributes.position.count;
+    /* saved with the breast base set on / off or in another size than now: only the body's own points fit (the cut's are
+       others), and the set and its joined edge both stay at rest, so the join stays closed */
+    let other = false; root.traverse(o => { if (o.isSkinnedMesh && E.some(x => x.name === o.name && x.n !== o.geometry.attributes.position.count && (x.n0 || x.n) === own0(o.geometry))) other = true; });
+    root.traverse(o => { if (!o.isSkinnedMesh || seen.has(o.geometry) || other && o.userData.rfBaseMesh) return; const e = E.find(x => x.name === o.name && (x.n === o.geometry.attributes.position.count || (x.n0 || x.n) === own0(o.geometry))); if (!e) return; const lim = e.n === o.geometry.attributes.position.count ? Infinity : own0(o.geometry); const g = own(root, o.geometry); seen.add(g); const m = skinOf(g); if (!sample(e, t, m, lim)) return;
       /* a file's own geometry may keep its points interleaved with other data: read and write through the attribute then */
       const p = g.attributes.position, n = g.attributes.normal, P = flat(p), N = n && (n.array instanceof Float32Array) && flat(n); m.P0 = m.N0 = null; rest(m, P, N); write(m, P, N); put(p, P, m.shown); if (N) put(n, N, m.shown); out.push({m, p, n: N && n, y: m.y, on: m.on}); }); return out; }
   const flat = a => { if (!a.isInterleavedBufferAttribute) return a.array; const o = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { o[i * 3] = a.getX(i); o[i * 3 + 1] = a.getY(i); o[i * 3 + 2] = a.getZ(i); } return o; };

@@ -372,6 +372,9 @@ function c3dSkinSet(ch) { const b = c3dSkinMesh(ch); if (ch.skinSet && ch.skinSe
    it, it hides under them and takes the skin tint. Not in c3dSkinSet: body landmarks, thickness and the region bones
    stay measured on the body as modelled */
 function c3dCoverSet(ch) { const s = c3dSkinSet(ch), b = ch.meshes.filter(m => m.kind === 'base' && m.mesh.userData.rfBaseMesh && s.indexOf(m) < 0); return b.length ? s.concat(b) : s; }
+/* the base mesh a breast base set is joined to (the skin, or a shirt that is the chest of a dressed body: VRoid, Kzu): the
+   set looks as that mesh does (texture, tint, shown or hidden), so no edge shows between them. Null = not a set */
+function c3dBaseHost(ch, m) { const R = m.mesh.userData.rfBaseMesh && m.mesh.geometry.userData.rfBase, n = R && R.under && R.under.hostName; return n ? ch.meshes.find(x => x.kind === 'base' && x.name === n && !x.mesh.userData.rfBaseMesh) || null : null; }
 const c3dIsSkin = (ch, m) => c3dCoverSet(ch).indexOf(m) >= 0;
 function c3dHeadMesh(ch) { const body = c3dSkinMesh(ch); let best = null, n = 0;
   ch.meshes.forEach(m => { if (m.kind !== 'base' || !m.mesh.userData.c3d.hw || (m !== body && /hair|brow|lash|eye|tooth|teeth|tongue|mouth/i.test(m.name))) return;
@@ -382,7 +385,7 @@ async function c3dSetSkin(ch, id) { const s = (ch.base.skins || []).find(x => x.
   let tex = mat.userData.map0 === 'none' ? null : mat.userData.map0;
   if (s) { try { tex = await c3dTexture(ch.load, s.file); } catch (e) { ch.problems.push('skin: ' + e.message); } }
   mat.map = tex; mat.needsUpdate = true;
-  ch.meshes.forEach(m => { if (m && m.mesh && m.mesh.userData && m.mesh.userData.rfBaseMesh) { const bm = m.mesh.material; if (bm && bm !== mat) { bm.map = tex; bm.needsUpdate = true; } } }); }   // the breast base set (rigfit.js rfBaseScene) wears the body's skin
+  ch.meshes.forEach(m => { if (m && m.mesh && m.mesh.userData && m.mesh.userData.rfBaseMesh) { const bm = m.mesh.material, h = c3dBaseHost(ch, m); if (bm && bm !== mat && (!h || h === body)) { bm.map = tex; bm.needsUpdate = true; } } }); }   // the breast base set (rigfit.js rfBaseScene) wears the body's skin (where it is joined to it)
 /* put a part on (cfg = {file, tint, fit, pos, rot, scale}) or take it off (cfg null) */
 async function c3dSetPart(ch, slot, cfg) {
   const T = ch.partTurn || (ch.partTurn = {}), turn = T[slot] = (T[slot] || 0) + 1;   // two picks in a row: only the last one goes on
@@ -777,8 +780,8 @@ function c3dLooks(ch) { const d = ch.design, ref = {}; c3dFullSkin(ch); c3dShade
       if (c.dye && !mat.map) { if (ref[m.slot] == null) ref[m.slot] = c3dDyeRef(ch, m.slot); const k = Math.min(1.4, c3dLum(base) / ref[m.slot]);
         mat.color.set(tint).multiplyScalar(k); o.visible = true; o.userData.c3d.ink.visible = true;
         if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; return; } } }
-    else { const bm = d.base_meshes[m.name]; on = c3dPieceOn(ch, m.name) && !gfOwnHidden(ch, m); if (bm) tint = bm.tint;
-      if (c3dIsSkin(ch, m)) tint = c3dMulHex(tint, d.skin_tint); }
+    else { const q = c3dBaseHost(ch, m) || m, bm = d.base_meshes[q.name]; on = c3dPieceOn(ch, q.name) && !gfOwnHidden(ch, q); if (bm) tint = bm.tint;
+      if (c3dIsSkin(ch, q)) tint = c3dMulHex(tint, d.skin_tint); }
     mat.color.copy(base).multiply(new THREE.Color(tint)); o.visible = on; o.userData.c3d.ink.visible = on;
     if (fit != null && o.morphTargetInfluences && o.morphTargetInfluences.length && o.userData.c3d.expr0 !== 0) o.morphTargetInfluences[0] = fit; }); }
 /* a base piece shown? the design's own choice, else the base's default (<Base>.rig.json pieces_off, rigfit.js) */
@@ -945,7 +948,8 @@ function c3dBodyMarks(ch) { const skin = c3dSkinSet(ch); if (!skin.length) retur
   return out; }
 /* the body region field for the design (null = nothing to do): displacement (model space) at p */
 function c3dBodyField(ch) { const B = ch.bm, d = ch.design.body; if (!B) return null;
-  const use = [['bust', 'bust'], ['glutes', 'glutes']].filter(([k]) => d[k] != null && d[k] !== 1 && !(ch.rb && ch.rb[k])); if (!use.length) return null;   // the rig's own breast / glute bones do it (c3dBoneScales)
+  const set = ch.meshes.some(m => m.mesh.userData.rfBaseMesh);   // a breast base set took the place of the chest: the slider shapes the set (c3dBaseBust), never the skin it is joined to
+  const use = [['bust', 'bust'], ['glutes', 'glutes']].filter(([k]) => d[k] != null && d[k] !== 1 && !(ch.rb && ch.rb[k]) && !(set && k === 'bust')); if (!use.length) return null;   // the rig's own breast / glute bones do it (c3dBoneScales)
   return p => { const out = new THREE.Vector3();
     use.forEach(([k]) => { const v = d[k] - 1; ['L', 'R'].forEach(n => { const m = B[k + n]; if (!m) return;
       const dx = (p.x - m.c.x) / m.r, dy = (p.y - m.c.y) / (m.r * 1.1), dz = (p.z - m.c.z) / (m.r * 1.6), q = dx * dx + dy * dy + dz * dz; if (q > 9) return;
@@ -956,8 +960,8 @@ function c3dBodyField(ch) { const B = ch.bm, d = ch.design.body; if (!B) return 
    further off the chest (its projection, the base set's own size) by the slider, its footprint and its tucked rim stay
    where they lie on the body, so it never comes off the chest or sinks into it; the body skin under it is left alone */
 function c3dBaseBust(ch, o) { const v = ch.design.body.bust; if (!o.userData.rfBaseMesh || v == null || v === 1 || typeof rfBaseData !== 'function') return null;
-  const Bd = rfBaseData(o).body; if (!Bd) return null;
-  return p => { const zb = rfBaseBodyZ(Bd, p.x, p.y), d = p.z - zb; return new THREE.Vector3(0, 0, d > 0 ? d * (v - 1) * Math.min(1, d / C3D_BUST_RIM) : 0); }; }
+  const {body: Bd, SR} = rfBaseData(o); if (!Bd) return null;
+  return (p, i) => { const zb = rfBaseBodyZ(Bd, p.x, p.y), d = p.z - zb; return new THREE.Vector3(0, 0, d > 0 && !(SR && SR[i] > 1.2499) ? d * (v - 1) * Math.min(1, d / C3D_BUST_RIM) : 0); }; }   // the joined edge never moves
 const C3D_BUST_RIM = .03;   // m: the rim eases in over the first 3 cm off the chest (no ledge where the breast meets the chest)
 /* the pre-bake (rest pose, model space, before the bones): face edit + body regions + the expression shape keys.
    Returns the rest positions (mesh space) the bone bake starts from; cached per values */
@@ -973,7 +977,7 @@ function c3dFaceBake(ch, o) { const U = o.userData.c3d, bf = c3dBaseBust(ch, o) 
   for (let i = 0; i < n; i++) { const w = U.hw ? U.hw[i] : 0; fpos[i * 3] = s[i * 3]; fpos[i * 3 + 1] = s[i * 3 + 1]; fpos[i * 3 + 2] = s[i * 3 + 2];
     if (w < .01 && !bf) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
     p.set(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]).applyMatrix4(bind);
-    if (bf) { q.copy(bf(p)); if (q.x || q.y || q.z) { p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; } }
+    if (bf) { q.copy(bf(p, i)); if (q.x || q.y || q.z) { p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; } }
     if (w < .01) { if (U.expr0 != null) C3D_EXPR.forEach((_, e) => { const m = U.src.morph[U.expr0 + e]; m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = 0; }); continue; }
     if (f) { q.copy(f(p)).multiplyScalar(w); p.add(q); q.applyMatrix3(b3); fpos[i * 3] += q.x; fpos[i * 3 + 1] += q.y; fpos[i * 3 + 2] += q.z; }
     const W = fb ? fb.weights(p) : null;

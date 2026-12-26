@@ -364,7 +364,7 @@ function rfApply(scene, rig) {
       rfSetSkin(sm.geometry, rfSkinData(sk)); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
   info.glutes = rfGluteScene(scene);   // glute bones with no skin yet: carved as Freya's (rfGluteCarve)
   rfMeshes(scene).forEach(m => { if (rfPieceOff(rig, m.name)) { m.visible = false; m.userData.rfOff = true; info.off = (info.off || 0) + 1; } });
-  try { info.breast_base = rfBaseScene(scene, rig); } catch (e) { console.warn('breast base: could not build', e); }   // the breast base set (off unless rig.breast_base.on)
+  try { info.breast_base = rfBaseScene(scene, rig); } catch (e) { console.warn('breast base: could not build', e); rfBaseFail(scene, rig); }   // the breast base set (off unless rig.breast_base.on)
   return info; }
 /* pieces a base opens without (Daniel 2026-12-19): rig.pieces_off = mesh names as three.js names them (each material
    of a multi-material mesh by its own name). Hidden in every studio and the game; the .glb keeps them, its weights
@@ -1054,8 +1054,9 @@ const rfJigNum = (v, d) => { v = +v; return isFinite(v) ? Math.max(0, Math.min(1
    missing / negative = off: the weights' own soft fade, as before); crease 0..1 = how strongly a fold in the skin
    (a crease / crevice where this part meets the next) stops the jiggle weight crossing it (0 = off, as before);
    floor 0..0.9 = clean up: faint weight under it (the soft spill round the part) is dropped (0 = off, as before) */
-function rfJigList(rig, over) { let J = rig && rig.jiggle; const out = [], bs = typeof rfBaseCfg === 'function' ? rfBaseCfg(rig && rig.breast_base) : null;
-  if (bs) { J = Object.assign({}, J && typeof J === 'object' ? J : {}); RF_BASE_JOINTS.forEach(n => { J[n] = Object.assign({}, J[n] || {}, {flesh: bs.flesh}); if (!(rfJigNum(J[n].amt, RF_JIG_DEF.amt) > 0)) J[n].amt = 1; }); }   // the breast base set: its joints play Physical flesh
+function rfJigList(rig, over) { let J = rig && rig.jiggle; const out = [], bs = rig && RF_BASE_FAILED.has(rig) ? null : rfBaseCfg(rig && rig.breast_base);
+  if (bs) { J = Object.assign({}, J && typeof J === 'object' ? J : {}); RF_BASE_JOINTS.forEach(n => { J[n] = Object.assign({}, J[n] || {}, {flesh: bs.flesh}); if (!(rfJigNum(J[n].amt, RF_JIG_DEF.amt) > 0)) J[n].amt = 1; });
+    for (const n in J) if (RF_BASE_OWN.test(n) && !RF_BASE_JOINTS.includes(n)) delete J[n]; }   // (a breast bone of the body's own swings nothing: its skin is gone)   // the breast base set: its joints play Physical flesh
   if (!J || typeof J !== 'object') return out;
   for (const n in J) { const r = J[n] || {}, o = over && over[n] || {};
     const amt = rfJigNum(o.swing != null ? o.swing : r.amt, RF_JIG_DEF.amt), stiff = rfJigNum(o.stiff != null ? o.stiff : r.stiff, RF_JIG_DEF.stiff);
@@ -1067,7 +1068,7 @@ function rfJigList(rig, over) { let J = rig && rig.jiggle; const out = [], bs = 
     const mo = {}; Object.keys(RF_JIG_RANGE).forEach(k => { mo[k] = rfJigVal(r, o, k); });
     const sg = rfJigSag(r, o);
     const shape = r.shape && typeof r.shape === 'object' ? r.shape : null;   // hang settings + hand sculpting (Weight Studio 3D), base only
-    const surf = +(o.surf != null ? o.surf : r.surf) > 0 ? 1 : 0;   // smooth surface (finer, curved skin round the part: rfJigSurface)
+    const surf = !(bs && RF_BASE_JOINTS.includes(n)) && +(o.surf != null ? o.surf : r.surf) > 0 ? 1 : 0;   // smooth surface (finer, curved skin round the part: rfJigSurface)
     const flesh = rfFleshCfg(r.flesh, o.flesh);   // physics-based flesh (BREAST_PHYSICS.md): replaces the bone spring / sag / hang for this part
     if (amt > 0) out.push(Object.assign({n, amt, stiff, weight, col, thr, cov, spread, crease, floor, fade_up, len, painted: rig.weights === 'painted', shape, surf, flesh}, mo, sg)); }
   return out; }
@@ -1949,7 +1950,7 @@ function rfFleshCfg(r, o) { const a = r && typeof r === 'object' ? r : null, b =
   for (const k in RF_FLESH_DEF) { const v = +(b && b[k] != null ? b[k] : a && a[k] != null ? a[k] : RF_FLESH_DEF[k]), R = RF_FLESH_RANGE[k];
     out[k] = isFinite(v) ? Math.max(R[0], Math.min(R[1], v)) : RF_FLESH_DEF[k]; } out.sub = Math.round(out.sub); return out; }
 const RF_FLESH = {KICK: .25, FADE: 4, SMOOTH: 4, SKIN_SM: 3, NRM_SM: 4, AV: 1e-12, SKIN_BEND: .3, SETTLE: 0, DROP_AT: [.5, -.02, .06, 0, 1], SH0: .15, KSC: 4, KSF: 1, LSC: 10, E_FILL: 250, E_SKIN: 4000, T_SKIN: .0015, TIGHT: 150, RHO: 980, G: 9.81, HOLD_DEC: 4, RIB_MIN: .08, RIB_MAX: .4, RIB: 1, STR_MAX: 1.6, STR_MIN: .5, STR_MIN_SKIN: .85, STR_IT: 2, REACH: .09, EDGE: .07, FORM: .1, CHEST: /spine|chest|shoulder|clavicle/i, RW0: .2, RW1: .6, RW_TURN: .98, FELT: 60, FELT_ACC: 50, FELT_SPIN: 15, FELT_LAG: .1, FELT_TURN: .35,
-  BASE_HIDE: 2, WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .2, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_BODY: .45, MEM_SECT: 8, MEM_SECT_P: 2, MEM_LRA: .8, MEM_VREL: .8};   // WRINKLE..: the base set's sack (rfMemBuild)
+  WRINKLE: .1, SETTLE_F: 600, SETTLE_DMP: .02, SETTLE_V: .002, MEM_BEND: .2, MEM_IT: 2, MEM_PRE: .1, MEM_PRE_UP: .2, MEM_KS: 25, MEM_PROF: .6, MEM_HOLD: .3, MEM_PUSH: 5, MEM_GAP: .003, MEM_BODY: .45, MEM_SECT: 8, MEM_SECT_P: 2, MEM_LRA: .8, MEM_VREL: .8, MEM_FOLD: 4};   // WRINKLE..: the base set's sack (rfMemBuild)
 const rfFleshSm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Kuhn split of a cube into 6 tetrahedra along the 0 -> 7 diagonal (corners by bits x=1 y=2 z=4): conforming across cubes */
 const RF_KUHN = (() => { const out = [], P = [[1, 2, 4], [1, 4, 2], [2, 1, 4], [2, 4, 1], [4, 1, 2], [4, 2, 1]]; P.forEach(p => out.push([0, p[0], p[0] | p[1], 7])); return out; })();
@@ -1976,7 +1977,7 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
   for (let k = 0; k < 2; k++) for (const r of [...ride]) { const b = root.getObjectByName(r); if (b) b.children.forEach(c => { if (c.isBone && RF_FLESH.CHEST.test(c.name)) ride.add(c.name); }); }
   // clothes carried onto the body from another one (Character Studio's wardrobe) have a skeleton of their own without the
   // breast bones, but ride the same chest bones: they are moved with the skin under them, so the breast never pokes through
-  const M = []; meshes.forEach(m => { const bones = m.skeleton.bones, ai = bones.indexOf(A), own = bones.map(b => ride.has(b.name) && (ai >= 0 || root.getObjectByName(b.name) === b)); if (ai < 0 && (m.userData.rfBaseMesh || !own.some(Boolean))) return;   /* the other breast's base never rides this one */ const ix = names.map(n => bones.findIndex(b => b.name === n)).filter(k => k >= 0);
+  const M = []; meshes.forEach(m => { const bones = m.skeleton.bones, ai = bones.indexOf(A), own = bones.map(b => ride.has(b.name) && (ai >= 0 || root.getObjectByName(b.name) === b)); const bj = m.userData.rfBaseMesh && m.geometry.userData.rfBase && m.geometry.userData.rfBase.joint; if (bj ? !names.some(n => n.endsWith(bj)) : ai < 0 && (m.userData.rfBaseMesh || !own.some(Boolean))) return;   /* the other breast's base never rides this one (a body with both joints has both in every skeleton) */ const ix = names.map(n => bones.findIndex(b => b.name === n)).filter(k => k >= 0);
     const g = m.geometry, Pa = g.attributes.position, n = Pa.count, I = g.attributes.skinIndex, W = g.attributes.skinWeight; if (!I || !W) return;
     const P = new Float32Array(n * 3), sh = new Float32Array(n), rw = new Float32Array(n), v = new THREE.Vector3(), rb = own;
     for (let i = 0; i < n; i++) { for (let q = 0; q < 4; q++) { const bi = rfFleshGc(I, i, q), w = rfFleshGc(W, i, q); if (ix.includes(bi)) sh[i] += w; if (rb[bi]) rw[i] += w; }
@@ -2072,20 +2073,21 @@ function rfFleshBuild(j, meshes, root) { const cfg = j.d.flesh, A = j.b.parent, 
    empties into a neck: the bulb and the teardrop come out of the physics. The fat's mass rides the skin points (its
    inertia: sway, bounce). The chest carries what lies on it (the pressure on the chest wall is not on the skin) and is
    a wall. The rim and the skirt past it are held on the body. Built unloaded (a round dome), settled under gravity */
-function rfMemBuild(j, cfg, A, Bm, root, M) { const x0 = Bm[0], m = x0.m, g = m.geometry, ix = rfIx(g), n = x0.n; if (!ix) return rfFleshNo(j, 'base mesh has no index');
+function rfMemBuild(j, cfg, A, Bm, root, M) { const x0 = Bm[0], m = x0.m, g = m.geometry, ix0 = rfIx(g), tw = g.userData.rfBase && g.userData.rfBase.twin, n = tw ? tw.at : x0.n; if (!ix0) return rfFleshNo(j, 'base mesh has no index');
+  const ix = {count: ix0.count, getX: q => { const i = ix0.getX(q); return i >= n ? tw.of[i - n] : i; }};   // a twin (texture only) is one point with its first
   // the sack (sr <= 1, its rim on the chest, held there softly by side) and the skin past it (the skirt, sr > 1): the
   // skirt lies on the body and rides the body's own skinning (rfBaseScene), so it is fixed here
   /* a body copy whose sack has settled already (the game's fighters share one geometry): its points hold the standing
      shape, so the rest shape is taken back off them and the settle is reused, never hung a second time */
   const H = g.userData.rfBase && g.userData.rfBase.hang, done = H && H.post && rfSameArr(g.attributes.position.array, H.post) ? H.d : null;
-  const BD = rfBaseData(m, root), P = done ? x0.P.map((v, i) => v - done[i]) : x0.P, sh = x0.sh, np = n, SR = BD.SR, pin = new Uint8Array(np); if (!SR || SR.length !== np) return rfFleshNo(j, 'base mesh rings missing');
-  let srM = 0; for (let i = 0; i < np; i++) srM = Math.max(srM, SR[i]); for (let i = 0; i < np; i++) if (SR[i] > 1 + 1e-4) pin[i] = 1;
+  const BD = rfBaseData(m, root), P = done ? x0.P.map((v, i) => i < n * 3 ? v - done[i] - (H.f ? H.f[i] : 0) : v) : x0.P, sh = x0.sh, np = n, SR = BD.SR, pin = new Uint8Array(np); if (!SR || SR.length !== x0.n) return rfFleshNo(j, 'base mesh rings missing');
+  let srM = 0, srL = 0; for (let i = 0; i < np; i++) srM = Math.max(srM, SR[i]); for (let i = 0; i < np; i++) srL = SR[i] < srM - 1e-4 ? Math.max(srL, SR[i]) : srL; for (let i = 0; i < np; i++) if (SR[i] > srL - 1e-4) pin[i] = 1;   // only the edge joined to the body and the ring beside it (free, that one slid over the edge): the skirt is free skin, so the pull runs out over all of it
   const tris = [], sack = []; for (let q = 0; q < ix.count; q += 3) { const a = ix.getX(q), b = ix.getX(q + 1), c = ix.getX(q + 2); if (pin[a] && pin[b] && pin[c]) continue; tris.push(a, b, c); if (SR[a] <= 1 + 1e-4 && SR[b] <= 1 + 1e-4 && SR[c] <= 1 + 1e-4) sack.push(a, b, c); }
   if (tris.length < 60) return rfFleshNo(j, 'base sack too small');
   // edges + the bending pair across each (the two corners facing it)
   const EM = new Map(); for (let q = 0; q < tris.length; q += 3) for (let e = 0; e < 3; e++) { const a = tris[q + e], b = tris[q + (e + 1) % 3], o = tris[q + (e + 2) % 3], k = a < b ? a * np + b : b * np + a; const r = EM.get(k); if (r) r.push(o); else EM.set(k, [Math.min(a, b), Math.max(a, b), o]); }
   const E = [], BP = []; EM.forEach(r => { if (pin[r[0]] && pin[r[1]]) return; E.push(r[0], r[1]); if (r.length > 3 && !(pin[r[2]] && pin[r[3]])) BP.push(r[2], r[3]); });
-  const Ei = Int32Array.from(E), Bi = Int32Array.from(BP), ne = Ei.length / 2, nbp = Bi.length / 2, Xr = Float64Array.from(P);
+  const Ei = Int32Array.from(E), Bi = Int32Array.from(BP), ne = Ei.length / 2, nbp = Bi.length / 2, Xr = Float64Array.from(P.subarray(0, np * 3));
   const len = (I, q) => { const a = I[q * 2] * 3, b = I[q * 2 + 1] * 3; return Math.hypot(Xr[a] - Xr[b], Xr[a + 1] - Xr[b + 1], Xr[a + 2] - Xr[b + 2]); };
   const L0 = new Float64Array(ne), LB = new Float64Array(nbp); for (let q = 0; q < ne; q++) L0[q] = len(Ei, q); for (let q = 0; q < nbp; q++) LB[q] = len(Bi, q);
   // a membrane's edge stiffness goes with the skin area it spans over its length squared (a short edge between long
@@ -2117,7 +2119,7 @@ function rfMemBuild(j, cfg, A, Bm, root, M) { const x0 = Bm[0], m = x0.m, g = m.
   const hk = new Float64Array(np); { let cu = 0, cv = 0, cn = 0; for (let i = 0; i < np; i++) if (SR[i] < .5) { cu += Xr[i * 3]; cv += Xr[i * 3 + 1]; cn++; } cu /= cn || 1; cv /= cn || 1;
     const med = p0.x > 0 ? -1 : 1; for (let i = 0; i < np; i++) { if (SR[i] < 1 - 1e-4 || pin[i]) continue; const dx = Xr[i * 3] - cu, dy = Xr[i * 3 + 1] - cv, l = Math.hypot(dx, dy) || 1, ex = dx / l * med, ey = dy / l;
       const S = [[1, 0, cfg.med], [-1, 0, cfg.lat], [0, -1, cfg.inf], [0, 1, cfg.sup]]; let a = 0, w = 0; S.forEach(q => { const c = Math.max(0, ex * q[0] + ey * q[1]); a += c * c * q[2]; w += c * c; });
-      const t = (SR[i] - 1) / Math.max(1e-4, srM - 1); hk[i] = Math.pow(10, RF_FLESH.HOLD_DEC * ((w > 0 ? a / w : .5) - 1) * (1 - t)) * (.15 + .85 * t * t); } }
+      const t = Math.min(1, (SR[i] - 1) / Math.max(1e-4, srM - 1) * (1.4 + RF_FLESH.MEM_FOLD * rfFleshSm(.3, .9, -dy / l))); hk[i] = Math.pow(10, RF_FLESH.HOLD_DEC * ((w > 0 ? a / w : .5) - 1) * (1 - t)) * (.15 + .85 * t * t); } }
   const kS = RF_FLESH.MEM_KS * Math.pow(10, 1.2 * (cfg.skin - .5));
   const Ti = new Int32Array(np * 4); for (let i = 0; i < np; i++) Ti.fill(i, i * 4, i * 4 + 4);
   const fl = {j, A, cfg, vol, np, nt, ne, Xr, X0: Float64Array.from(Xr), mass, winv, pin, base: new Uint8Array(np), surf: new Uint8Array(np).fill(1), hk, aH: 1 / (kS * RF_FLESH.MEM_HOLD), Ei, Et: new Uint8Array(ne), Ti, L0, ek, LB, Bi, nbp, T3, V0: vol,
@@ -2141,16 +2143,10 @@ function rfMemBuild(j, cfg, A, Bm, root, M) { const x0 = Bm[0], m = x0.m, g = m.
     for (let i = 0; i < np; i++) if (pin[i]) { dist[i] = 0; src[i] = i; push(0, i); }
     while (H.length) { const [d, p] = pop(); if (d > dist[p]) continue; const A2 = adj[p]; for (let k = 0; k < A2.length; k += 2) { const q = A2[k], nd = d + A2[k + 1]; if (nd < dist[q]) { dist[q] = nd; src[q] = src[p]; push(nd, q); } } }
     fl.lra = src; fl.lrd = Float64Array.from(dist, d => isFinite(d) ? d : 0); }
-  // the body's LIVE skin under each point (its host triangle, skinned each frame): in a clip the arms and shoulders move
-  // the chest's skin, which the bind-space depth map does not see. wd = how far the point lay over it (the rim: tucked under)
-  { const U = BD.under; if (U && U.host && U.host.boneTransform && U.host.geometry) { const hp = U.host.geometry.attributes.position, bm = U.host.bindMatrix, v = new THREE.Vector3(), B = new THREE.Vector3(); fl.wd = new Float64Array(np); let ok = 0;
-      for (let i = 0; i < np; i++) { if (pin[i] || U.q[i * 3] < 0) { fl.wd[i] = NaN; continue; } B.set(0, 0, 0); for (let k = 0; k < 3; k++) B.addScaledVector(v.fromBufferAttribute(hp, U.q[i * 3 + k]).applyMatrix4(bm), U.b[i * 3 + k]);
-        const dz = U.dz ? U.dz[i] : 0; fl.wd[i] = Math.min(0, (Xr[i * 3] - B.x) * nO.x + (Xr[i * 3 + 1] - B.y) * nO.y + (Xr[i * 3 + 2] - B.z) * nO.z - dz) + dz; ok++; }   // over the body's skin as it was (before it sank under the sack)
-      if (ok) { fl.uh = U.host; fl.uq = U.q; fl.ub = U.b; fl.wl = new Float64Array(np * 3); } } }
   fl.body = BD.body || null; fl.Ki = new THREE.Matrix4();   // the body's own front skin (a depth map, bind = rest space): the wall the sack lies on
   fl.bi = new THREE.Matrix4().copy(m.skeleton.boneInverses[x0.ai]);
-  const idx = []; for (let i = 0; i < np; i++) if (!pin[i]) idx.push(i);
-  fl.meshes.push({m, g, idx: Int32Array.from(idx), tq: Int32Array.from(idx), bw: Float32Array.from(idx.flatMap(() => [1, 0, 0, 0])), fade: new Float32Array(idx.length).fill(1), Q: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().copy(m.bindMatrix).invert())}); fl.n = idx.length;
+  const idx = [], tq = []; for (let i = 0; i < x0.n; i++) { const q = i < np ? i : tw.of[i - np]; if (!pin[q]) { idx.push(i); tq.push(q); } }
+  fl.meshes.push({m, g, idx: Int32Array.from(idx), tq: Int32Array.from(tq), bw: Float32Array.from(idx.flatMap(() => [1, 0, 0, 0])), fade: new Float32Array(idx.length).fill(1), Q: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().copy(m.bindMatrix).invert())}); fl.n = idx.length;
   fl.done = done; if (done) rfMemSettle(fl); rfMemCloth(fl, M || [], BD.under && BD.under.host); if (!done) rfMemSettle(fl);   /* clothes bound to the sack as laid, then hung with it */ rfFleshMorph(fl, root); return fl; }
 /* clothes over a base set (Daniel 2026-12-24, Character Studio tops on a body with the base set): a top is laid over
    the breast as it is laid on the chest (char3d.js c3dOverBase), but the sack then hangs into its standing shape and
@@ -2217,8 +2213,7 @@ function rfMemStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x = 
   const Bd = fl.body, K = T1 ? fl.K1.elements : null, KI = T1 ? fl.Ki.elements : null;
   const wp = wall ? wall.p : fl.p0b, wn = wall ? wall.n : fl.nb; for (let p = 0; p < np; p++) { if (fl.pin[p]) continue;
     if (fl.hk[p] > 0) { const i = p * 3, k = w[p] / (w[p] + fl.aH / fl.hk[p] / s / h2); x[i] += (tg(p, 0) - x[i]) * k; x[i + 1] += (tg(p, 1) - x[i + 1]) * k; x[i + 2] += (tg(p, 2) - x[i + 2]) * k; }   // the rim's soft hold first: the wall has the last word
-    if (fl.wlOn && T1 && isFinite(fl.wd[p])) { const i = p * 3, c = (x[i] - fl.wl[i]) * wn.x + (x[i + 1] - fl.wl[i + 1]) * wn.y + (x[i + 2] - fl.wl[i + 2]) * wn.z - (fl.wd[p] + RF_FLESH.MEM_GAP) * s; if (c < 0) { x[i] -= c * wn.x; x[i + 1] -= c * wn.y; x[i + 2] -= c * wn.z; } }   // never into the body's skin as it is now
-    else if (Bd) { const i = p * 3; let bx = x[i], by = x[i + 1], bz = x[i + 2]; if (KI) { const X = bx, Y = by, Z = bz; bx = KI[0] * X + KI[4] * Y + KI[8] * Z + KI[12]; by = KI[1] * X + KI[5] * Y + KI[9] * Z + KI[13]; bz = KI[2] * X + KI[6] * Y + KI[10] * Z + KI[14]; }
+    if (Bd) { const i = p * 3; let bx = x[i], by = x[i + 1], bz = x[i + 2]; if (KI) { const X = bx, Y = by, Z = bz; bx = KI[0] * X + KI[4] * Y + KI[8] * Z + KI[12]; by = KI[1] * X + KI[5] * Y + KI[9] * Z + KI[13]; bz = KI[2] * X + KI[6] * Y + KI[10] * Z + KI[14]; }
       const fx = Math.max(0, Math.min(Bd.NX - 1.001, (bx - Bd.x0) / Bd.c - .5)), fy = Math.max(0, Math.min(Bd.NX - 1.001, (by - Bd.yb) / Bd.c - .5)), ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, k0 = ix * Bd.NX + iy, Zb = Bd.Z;
       const zb = (1 - tx) * (1 - ty) * Zb[k0] + tx * (1 - ty) * Zb[k0 + Bd.NX] + (1 - tx) * ty * Zb[k0 + 1] + tx * ty * Zb[k0 + Bd.NX + 1] + RF_FLESH.MEM_GAP + fl.fz[p];
       if (bz < zb) { const d = zb - bz; if (K) { x[i] += K[8] * d; x[i + 1] += K[9] * d; x[i + 2] += K[10] * d; } else x[i + 2] += d; } }   // never into the body (its own skin, not a plane)
@@ -2232,22 +2227,34 @@ function rfMemStep(fl, dt, g, T0, T1, f, dmp, sc, wall) { const np = fl.np, x = 
     if (r2 > vr * vr) { const k = vr / Math.sqrt(r2); for (let c = 0; c < 3; c++) v[i + c] = vc[c] + (v[i + c] - vc[c]) * k; } } }   // a clip's snap (keyed motion can jolt the chest 10 g and more) never flings the flesh faster than MEM_VREL past the body
 /* the sack hangs under gravity in the bind pose until it stops; that is its standing shape (written into the mesh) */
 const rfSameArr = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+/* the angle where the sack leaves the chest, rounded off (drawn shape only, the simulation keeps its own): real skin runs
+   over from chest to breast in a curve, a corner there reads as a seam. Points near the rim ease toward the middle of
+   their neighbours, whole at the rim, none at the cut edge and none on the breast itself; the fold under it keeps most of
+   its crease (a breast rests on it). Returns the move per point (bind space) or null */
+const RF_MEM_FILLET = {IT: 14, IN: .7, FOLD: .35};   // passes, how far in it starts (share of the footprint), how much of it the fold gets
+function rfMemFillet(fl, SR) { const C = RF_MEM_FILLET, np = fl.np; if (!SR || !(C.IT > 0)) return null; const w = new Float32Array(np), X = Float64Array.from(fl.x), nb = Array.from({length: np}, () => []); let cx = 0, cy = 0, n = 0;
+  for (let q = 0; q < fl.ne; q++) { const a = fl.Ei[q * 2], b = fl.Ei[q * 2 + 1]; nb[a].push(b); nb[b].push(a); } for (let i = 0; i < np; i++) if (Math.abs(SR[i] - 1) < 1e-4) { cx += fl.x[i * 3]; cy += fl.x[i * 3 + 1]; n++; } if (!n) return null; cx /= n; cy /= n;
+  for (let i = 0; i < np; i++) { if (fl.pin[i]) continue; const dx = fl.x[i * 3] - cx, dy = fl.x[i * 3 + 1] - cy, dn = Math.max(0, -dy / (Math.hypot(dx, dy) || 1)); w[i] = rfFleshSm(C.IN, .95, SR[i]) * (1 - .8 * rfFleshSm(1.05, 1.25, SR[i])) * (1 - (1 - C.FOLD) * rfFleshSm(.5, .9, dn)); }
+  for (let it = 0; it < C.IT; it++) { const Y = X.slice(); for (let i = 0; i < np; i++) { const N = nb[i]; if (!(w[i] > 0) || !N.length) continue; for (let k = 0; k < 3; k++) { let s = 0; for (const j of N) s += Y[j * 3 + k]; X[i * 3 + k] += .6 * w[i] * (s / N.length - Y[i * 3 + k]); } } }
+  const o = new Float32Array(np * 3); for (let i = 0; i < np * 3; i++) o[i] = X[i] - fl.x[i]; return o; }
 function rfMemSettle(fl) { if (fl.done) { const d = fl.done; for (let i = 0; i < fl.np * 3; i++) fl.x[i] = fl.Xr[i] + d[i]; fl.Xr.set(fl.x); fl.v.fill(0); fl.settle = {cm: 0, frames: 0, v: 0, reused: 1}; return; }   // settled on another copy of this body
-  const np = fl.np, sub = fl.cfg.sub, dt = 1 / 60 / sub, g = [0, -RF_FLESH.G, 0]; fl.x.set(fl.Xr); fl.v.fill(0); let f = 0, vm = 0;
+  const np = fl.np, sub = fl.cfg.sub, dt = 1 / 60 / sub, g = [0, -RF_FLESH.G, 0]; fl.x.set(fl.Xr); fl.v.fill(0); let f = 0, vm = 0, last = null;
   for (; f < RF_FLESH.SETTLE_F; f++) { for (let s = 0; s < sub; s++) rfMemStep(fl, dt, g, null, null, 1, RF_FLESH.SETTLE_DMP, 1, null);
-    if (f > 30 && f % 10 === 0) { vm = 0; for (let i = 0; i < np * 3; i++) vm = Math.max(vm, Math.abs(fl.v[i])); if (vm < RF_FLESH.SETTLE_V) break; } }
+    if (f > 30 && f % 10 === 0) { const q = []; for (let i = 0; i < np; i++) if (!fl.pin[i]) q.push(Math.max(Math.abs(fl.v[i * 3]), Math.abs(fl.v[i * 3 + 1]), Math.abs(fl.v[i * 3 + 2]))); q.sort((a, b) => a - b); vm = q[Math.floor(.96 * (q.length - 1))]; if (vm < RF_FLESH.SETTLE_V) break; }
+    if (f % 30 === 0) { if (last) { const q = []; for (let i = 0; i < np * 3; i++) q.push(Math.abs(fl.x[i] - last[i])); q.sort((a, b) => a - b); if (q[Math.floor(.98 * (q.length - 1))] < .0004) break; } last = fl.x.slice(); } }   // (a few points of the skirt may tremble on the chest by a fraction of a millimetre: they never hold the load up)
   let dm = 0; const e = fl.meshes[0], Pa = e.g.attributes.position, Q = e.Q.elements, pre = Float32Array.from(Pa.array), hang = new Float32Array(np * 3);
   for (let p = 0; p < np; p++) { if (fl.pin[p]) continue; const i = p * 3, x = fl.x[i] - fl.Xr[i], y = fl.x[i + 1] - fl.Xr[i + 1], z = fl.x[i + 2] - fl.Xr[i + 2]; dm = Math.max(dm, Math.hypot(x, y, z)); hang[i] = x; hang[i + 1] = y; hang[i + 2] = z;
     Pa.setXYZ(p, Pa.getX(p) + Q[0] * x + Q[3] * y + Q[6] * z, Pa.getY(p) + Q[1] * x + Q[4] * y + Q[7] * z, Pa.getZ(p) + Q[2] * x + Q[5] * y + Q[8] * z); }
-  const Na = e.g.attributes.normal, N0 = Na ? Float32Array.from(Na.array) : null, SR = rfBaseData(e.m).SR;
-  Pa.needsUpdate = true; e.g.computeVertexNormals(); e.g.computeBoundingSphere();
+  const Na = e.g.attributes.normal, N0 = Na ? Float32Array.from(Na.array) : null, SR = rfBaseData(e.m).SR, fil = rfMemFillet(fl, SR);
+  if (fil) for (let p = 0; p < np; p++) { const i = p * 3, x = fil[i], y = fil[i + 1], z = fil[i + 2]; if (x || y || z) Pa.setXYZ(p, Pa.getX(p) + Q[0] * x + Q[3] * y + Q[6] * z, Pa.getY(p) + Q[1] * x + Q[4] * y + Q[7] * z, Pa.getZ(p) + Q[2] * x + Q[5] * y + Q[8] * z); }
+  const tw = e.g.userData.rfBase && e.g.userData.rfBase.twin; rfBaseTwin(Pa, tw); Pa.needsUpdate = true; rfBaseNormals(e.g, tw); e.g.computeBoundingSphere();
   fl.meshes.forEach(c => { if (!c.cloth) return; const A = c.g.attributes.position, q = c.Q.elements;   // clothes on the sack hang with it (rfMemCloth)
     for (let k = 0; k < c.idx.length; k++) { const p = c.tq[k], i = p * 3, w = c.bw[k * 4] * c.fade[k], x = (fl.x[i] - fl.Xr[i]) * w, y = (fl.x[i + 1] - fl.Xr[i + 1]) * w, z = (fl.x[i + 2] - fl.Xr[i + 2]) * w, v = c.idx[k];
       A.setXYZ(v, A.getX(v) + q[0] * x + q[3] * y + q[6] * z, A.getY(v) + q[1] * x + q[4] * y + q[7] * z, A.getZ(v) + q[2] * x + q[5] * y + q[8] * z); }
     A.needsUpdate = true; c.g.computeBoundingSphere(); });
-  if (N0 && SR) { const N = e.g.attributes.normal, t = new THREE.Vector3(), o = new THREE.Vector3(); for (let i = 0; i < np; i++) { const k = rfFleshSm(.8, 1, SR[i]); if (!(k > 0)) continue; t.fromBufferAttribute(N, i).lerp(o.fromArray(N0, i * 3), k).normalize(); N.setXYZ(i, t.x, t.y, t.z); } N.needsUpdate = true; }   // the band round the rim and the skirt keep the body's own normals (no line where they meet it)
+  if (N0 && SR) { const N = e.g.attributes.normal, t = new THREE.Vector3(), o = new THREE.Vector3(); for (let i = 0; i < np; i++) { const k = rfFleshSm(1.1, 1.25, SR[i]); if (!(k > 0)) continue; t.fromBufferAttribute(N, i).lerp(o.fromArray(N0, i * 3), k).normalize(); N.setXYZ(i, t.x, t.y, t.z); } rfBaseTwin(N, tw); N.needsUpdate = true; }   // the edge keeps the body's own normals, the skirt eases into the breast's (no line where they meet)
   fl.Xr.set(fl.x); fl.v.fill(0); fl.settle = {cm: dm * 100, frames: f, v: vm};
-  { const RB = e.g.userData.rfBase; if (RB) RB.hang = {pre, d: hang, post: Float32Array.from(Pa.array)}; } }   // the standing shape (bind space) for the shape the body was laid in (pre, mesh space): a body copy sharing these points reuses it (rfMemBuild)
+  { const RB = e.g.userData.rfBase; if (RB) RB.hang = {pre, d: hang, f: fil, post: Float32Array.from(Pa.array)}; } }   // the standing shape (bind space) for the shape the body was laid in (pre, mesh space): a body copy sharing these points reuses it (rfMemBuild)
 /* rest lengths / volumes from the (unloaded) rest shape X0 */
 function rfFleshRestLen(fl) { const X = fl.X0, E = fl.Ei, T = fl.Ti;
   for (let q = 0; q < fl.ne; q++) { const a = E[q * 2] * 3, b = E[q * 2 + 1] * 3; fl.L0[q] = Math.hypot(X[a] - X[b], X[a + 1] - X[b + 1], X[a + 2] - X[b + 2]); }
@@ -2535,8 +2542,7 @@ function rfFleshTick(st, steps, off) { if (!st.flesh || !st.flesh.length) return
     fl.wall.p.copy(fl.p0b).applyMatrix4(T.m); fl.wall.n.copy(fl.nb).transformDirection(T.m);
     if (fl.rR) { const u = T.v.copy(fl.ru).transformDirection(T.m), n = fl.wall.n, G = fl.wall.G || (fl.wall.G = new Float64Array(11));   // load across (out, normal) + both axes, world
       G[3] = g[0] * u.x + g[1] * u.y + g[2] * u.z; G[4] = g[0] * n.x + g[1] * n.y + g[2] * n.z; G[5] = u.x; G[6] = u.y; G[7] = u.z; G[8] = n.x; G[9] = n.y; G[10] = n.z; }
-    if (fl.mem) { fl.Ki.copy(T.m).invert(); if (fl.uh) { const h = fl.uh, v = fl.wv || (fl.wv = new THREE.Vector3()), q = fl.uq, b = fl.ub, wl = fl.wl, mw = h.matrixWorld; fl.wlOn = 1;   // the body's skin under the sack, now
-        for (let p = 0; p < np; p++) { if (!isFinite(fl.wd[p])) continue; let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { h.boneTransform(q[p * 3 + k], v); v.applyMatrix4(mw); const f = b[p * 3 + k]; x += v.x * f; y += v.y * f; z += v.z * f; } wl[p * 3] = x; wl[p * 3 + 1] = y; wl[p * 3 + 2] = z; } } }
+    if (fl.mem) fl.Ki.copy(T.m).invert();
     const t0 = performance.now(), N = Math.max(1, steps) * sub;
     if (steps > 0) for (let s = 0; s < N; s++) { const f0 = s / N, f1 = (s + 1) / N;
       for (let i = 0; i < np * 3; i++) { fl.Ta[i] = fl.T0[i] + (fl.T1[i] - fl.T0[i]) * f0; fl.Tb[i] = fl.T0[i] + (fl.T1[i] - fl.T0[i]) * f1; }
@@ -2579,11 +2585,11 @@ function rfFleshTurn(st, ALL) { const T = RF_FT; if (!st.ftn) { st.ftn = []; con
 /* the moves smoothed along the skin itself (RF_FLESH.SKIN_SM passes): the cage moves each point by a flat piece per
    tetrahedron, which shows as faint ridges in the shading. Points at one spot (seams, the parts of a split body) are one
    point here, so no seam opens; a moved point's unmoved neighbours count as 0, so the move still fades out */
-function rfFleshGroups(st, ALL) { const key = new Map(), at = new Map(); let ng = 0;
+function rfFleshGroups(st, ALL) { const key = new Map(), at = new Map(), held = new Set(); let ng = 0;   // held: a base set's edge joined to the body never moves off it, nor does its shading
     ALL.forEach(([fl, m]) => { if (!at.has(m.at)) at.set(m.at, {m, pts: new Set()}); const e = at.get(m.at); m.idx.forEach(i => e.pts.add(i)); if (m.tr) m.tr.forEach(i => e.pts.add(i)); });
-    const parts = []; at.forEach((e, a) => { const P = e.m.g.attributes.position, gm = new Map(), I = [], G = [];
+    const parts = []; at.forEach((e, a) => { const P = e.m.g.attributes.position, gm = new Map(), I = [], G = [], RB = e.m.g.userData.rfBase, e0 = RB && RB.edge ? RB.edge.at : Infinity, tw = RB && RB.twin;
       e.pts.forEach(i => { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); let g = key.get(k); if (g == null) key.set(k, g = ng++);
-        gm.set(i, g); I.push(i * 3); G.push(g * 3); });
+        if ((tw && i >= tw.at ? tw.of[i - tw.at] : i) >= e0) held.add(g); gm.set(i, g); I.push(i * 3); G.push(g * 3); });
       parts.push({at: a, an: e.m.an, m: e.m.m, Q: e.m.Q.elements, ix: e.m.g.index, gm, I: Int32Array.from(I), G: Int32Array.from(G)}); });
     const nb = Array.from({length: ng}, () => new Set()), out = new Uint8Array(ng);
     parts.forEach(pt => { const ix = pt.ix, gm = pt.gm; if (!ix) return; for (let q = 0; q < ix.count; q += 3) { const v = [ix.getX(q), ix.getX(q + 1), ix.getX(q + 2)];
@@ -2591,14 +2597,16 @@ function rfFleshGroups(st, ALL) { const key = new Map(), at = new Map(); let ng 
     parts.forEach(pt => { delete pt.gm; delete pt.ix; });
     const off = new Int32Array(ng + 1); nb.forEach((s, g) => { off[g + 1] = off[g] + s.size; }); const L = new Int32Array(off[ng]); nb.forEach((s, g) => { let k = off[g]; s.forEach(b => { L[k++] = b * 3; }); });
     const iv = new Float32Array(ng); for (let g = 0; g < ng; g++) { const n = off[g + 1] - off[g] + out[g]; iv[g] = n > 0 ? .5 / n : 0; }
-    return st.fsm = {ng, parts, off, L, iv, V: new Float32Array(ng * 3), W: new Float32Array(ng * 3), C: new Uint8Array(ng)}; }
+    return st.fsm = {ng, parts, held, off, L, iv, V: new Float32Array(ng * 3), W: new Float32Array(ng * 3), C: new Uint8Array(ng)}; }
 function rfFleshSkinSmooth(st, ALL, nrm) { const N = nrm ? RF_FLESH.NRM_SM : RF_FLESH.SKIN_SM; if (!N) return; let S = st.fsm || rfFleshGroups(st, ALL);
   const {ng, parts, off, L, iv, C} = S; let V = S.V, W = S.W; V.fill(0); C.fill(0);
   parts.forEach(pt => { const at = nrm ? pt.an : pt.at; if (!at || !pt.m.visible) return; const O = at.array, I = pt.I, G = pt.G; for (let k = 0; k < I.length; k++) { const o = I[k], g = G[k]; V[g] += O[o]; V[g + 1] += O[o + 1]; V[g + 2] += O[o + 2]; C[(g / 3) | 0]++; } });
   for (let g = 0; g < ng; g++) if (C[g] > 1) { const o = g * 3, c = C[g]; V[o] /= c; V[o + 1] /= c; V[o + 2] /= c; }
+  S.held.forEach(g => { V[g * 3] = V[g * 3 + 1] = V[g * 3 + 2] = 0; C[g] = 1; });
   for (let p = 0; p < N; p++) { for (let g = 0; g < ng; g++) { if (!C[g]) continue; const o = g * 3, s = iv[g]; if (!s) { W[o] = V[o]; W[o + 1] = V[o + 1]; W[o + 2] = V[o + 2]; continue; }
       let x = 0, y = 0, z = 0; for (let k = off[g], e = off[g + 1]; k < e; k++) { const b = L[k]; x += V[b]; y += V[b + 1]; z += V[b + 2]; }
       W[o] = .5 * V[o] + s * x; W[o + 1] = .5 * V[o + 1] + s * y; W[o + 2] = .5 * V[o + 2] + s * z; }
+    S.held.forEach(g => { W[g * 3] = W[g * 3 + 1] = W[g * 3 + 2] = 0; });
     const t = V; V = W; W = t; }
   parts.forEach(pt => { const at = nrm ? pt.an : pt.at; if (!at || !pt.m.visible) return; const O = at.array, I = pt.I, G = pt.G; for (let k = 0; k < I.length; k++) { const o = I[k], g = G[k]; O[o] = V[g]; O[o + 1] = V[g + 1]; O[o + 2] = V[g + 2]; } at.needsUpdate = true; }); }
 
@@ -2619,6 +2627,7 @@ const RF_BASE_UI = {width: ['Footprint width (cm)', .5, 'across the chest, stern
   spacing: ['From the middle (%)', 1, 'centre of each breast from the midline, % of the way to the side of the chest (real: the nipple about 9 to 11 cm from the middle)'], lift: ['Up / down (cm)', .5, 'moves both up or down on the chest'],
   out_deg: ['Points outward (°)', 1, 'real breasts point a little outward, not straight ahead'], nipple: ['Nipple', .01, 'nipple size (0 = none)']};
 const RF_BASE_JOINTS = ['pectoralL', 'pectoralR'];
+const RF_BASE_OWN = /breast|bust(?!er)|boob|pectoral/i;   // a body's own breast bones
 /* the base set's own flesh defaults (over RF_FLESH_DEF): a finer cage (a small breast needs cells through its depth to round out) */
 const RF_BASE_FLESH = {slack: .5, skin: .3, mass: 1.2};
 /* the flesh settings the base set's sack uses (rfMemBuild; Weight Studio shows only these: it has no cage, so no cell / softness / slide) */
@@ -2633,126 +2642,289 @@ function rfBaseCfg(b) { if (!b || typeof b !== 'object' || !(+b.on > 0)) return 
 function rfBaseData(m, root) { const G = m.geometry && m.geometry.userData.rfBase; if (!G) return {SR: m.userData.rfSR, body: m.userData.rfBody, under: m.userData.rfUnder};
   let under = G.under; if (under && root) { let h = null; root.traverse(o => { if (!h && o.isSkinnedMesh && o.name === under.hostName && !o.userData.rfBaseMesh) h = o; }); under = h ? Object.assign({}, under, {host: h}) : null; }
   else if (under) under = null; return {SR: G.SR, body: G.body, under}; }
-function rfBaseUndo(scene) { const rm = []; scene.traverse(o => { if (o.userData && o.userData.rfBaseMesh) rm.push(o);
-    if (o.userData && o.userData.rfBaseHide && o.geometry) { const P = o.geometry.attributes.position; P.array.set(o.userData.rfBaseHide); P.needsUpdate = true; delete o.userData.rfBaseHide; } });   /* the body's skin under it back where it was */ rm.forEach(o => { o.parent && o.parent.remove(o); o.geometry && o.geometry.dispose(); }); }
+/* ---- the set REPLACES the body's own chest (Daniel 2026-12-26: "it should not simply be added over the existing model,
+   it should replace the mesh that's currently there, then ensure it's seamed in perfectly"). Per side, at load:
+   1. a breast (or a full pectoral) the body has already is taken off (rfBaseOff): its skin is laid flat onto a smooth
+      sheet drawn through the skin round it, sternum included, so one chest is left and never two pairs;
+   2. the body's skin is cut along the footprint + skirt (rfBaseCut): triangles inside go, triangles it crosses are split,
+      so the edge is the outline itself, whatever the size of the body's triangles. New points are only ever ADDED at the
+      end of the body's lists: every point it had keeps its number and weights (rfBaseUndo puts the old mesh back);
+   3. the breast's last ring IS the cut edge: the same points, normals, texture spots and bone weights, so the two meshes
+      stay closed in every pose and shade as one skin. From there normals and weights ease into the breast's own; between
+      the edge and the footprint the skirt lies on a sheet drawn through the body's skin round the hole (rfBaseFloor) */
+const RF_BASE_CUT = {TILT: 15, CELL: .4, REACH: 22, SKIRT: 1.45, KEEP: .78, OWN: 2.5, OWN_THR: .7, OWN_MARGIN: 1.2, OWN_R: 14, OWN_TENSE: .05, MID: .4, RING: .8, EASE: 5, TENSE: .02, IT: 700, NRM: 4, ANG: 96, ARM: .35, FACE: .35};
+/* degrees; cm on a 1.68 m body: TILT the outline's frame turned outward, CELL / REACH the depth maps, SKIRT x the footprint, KEEP the footprint's largest share of the hole,
+   OWN a bulge this high is a breast, OWN_THR / OWN_MARGIN its edge and how far past it, OWN_R the chest unrolled at this
+   radius, MID gap kept to the midline, RING spacing on the skirt, EASE the body's weights hand over to the joint over this far in from the edge, TENSE / IT the sheet's tension + solver steps, NRM normals
+   ease over, ANG angle steps, ARM arm share that ends the chest, FACE how far the skin may turn away */
+const RF_BASE_OLD = new WeakMap();   // body mesh -> its geometry before the cut
+const RF_BASE_FAILED = new WeakSet();   // rigs whose set could not be built: the body keeps its own breasts and their jiggle (rfJigList)
+function rfBaseFail(scene, rig) { rfBaseUndo(scene); const b = []; scene.traverse(o => { if (o.isBone && o.userData.rfBaseBone) b.push(o); }); b.forEach(o => o.parent && o.parent.remove(o)); if (rig) RF_BASE_FAILED.add(rig); }
+function rfBaseUndo(scene) { const rm = []; scene.traverse(o => { if (o.userData && o.userData.rfBaseMesh) rm.push(o); const g = RF_BASE_OLD.get(o); if (g) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = g; RF_BASE_OLD.delete(o); } });
+  rm.forEach(o => { o.parent && o.parent.remove(o); o.geometry && o.geometry.dispose(); }); }
 /* the body's own front skin under a base set at (x, y), bind space (the depth map rfBaseScene keeps: rfBaseData(m).body) */
-function rfBaseBodyZ(Bd, x, y) { const fx = Math.max(0, Math.min(Bd.NX - 1.001, (x - Bd.x0) / Bd.c - .5)), fy = Math.max(0, Math.min(Bd.NX - 1.001, (y - Bd.yb) / Bd.c - .5)), ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, k0 = ix * Bd.NX + iy, Z = Bd.Z;
-  return (1 - tx) * (1 - ty) * Z[k0] + tx * (1 - ty) * Z[k0 + Bd.NX] + (1 - tx) * ty * Z[k0 + 1] + tx * ty * Z[k0 + Bd.NX + 1]; }
-function rfBaseScene(scene, rig) { rfBaseUndo(scene); const cfg = rfBaseCfg(rig && rig.breast_base); if (!cfg) return 0; scene.updateMatrixWorld(true);
+function rfBaseBodyZ(Bd, x, y) { return rfBaseAt(Bd.Z, Bd.NX, (x - Bd.x0) / Bd.c, (y - Bd.yb) / Bd.c); }
+/* a value of a square map (column by column) at (fx, fy) cells, between its cell middles */
+function rfBaseAt(Z, NX, fx, fy) { fx = Math.max(0, Math.min(NX - 1.001, fx - .5)); fy = Math.max(0, Math.min(NX - 1.001, fy - .5)); const ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, k = ix * NX + iy;
+  return (1 - tx) * (1 - ty) * Z[k] + tx * (1 - ty) * Z[k + NX] + (1 - tx) * ty * Z[k + 1] + tx * ty * Z[k + NX + 1]; }
+/* triangles (corner numbers T, 3 each) drawn into a depth map as a camera along d sees them: the highest d per cell.
+   Q = points as (u, v, d); the map covers u, v = -R..R round (u0, v0). A = which triangle (index into T / 3), or -1 */
+function rfBaseDraw(T, Q, M, tag) { const {NX, c, u0, v0, D, A} = M, lo = u0 - NX * c / 2, lv = v0 - NX * c / 2;
+  for (let t = 0; t < T.length; t += 3) { const a = T[t] * 3, b = T[t + 1] * 3, e = T[t + 2] * 3, ax = Q[a], ay = Q[a + 1], bx = Q[b], by = Q[b + 1], ex = Q[e], ey = Q[e + 1], d = (bx - ax) * (ey - ay) - (ex - ax) * (by - ay); if (Math.abs(d) < 1e-14) continue;
+    const x1 = Math.max(0, Math.floor((Math.min(ax, bx, ex) - lo) / c)), x2 = Math.min(NX - 1, Math.floor((Math.max(ax, bx, ex) - lo) / c)), y1 = Math.max(0, Math.floor((Math.min(ay, by, ey) - lv) / c)), y2 = Math.min(NX - 1, Math.floor((Math.max(ay, by, ey) - lv) / c));
+    for (let gx = x1; gx <= x2; gx++) for (let gy = y1; gy <= y2; gy++) { const px = lo + (gx + .5) * c, py = lv + (gy + .5) * c, l1 = ((bx - px) * (ey - py) - (ex - px) * (by - py)) / d, l2 = ((ex - px) * (ay - py) - (ax - px) * (ey - py)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const z = l1 * Q[a + 2] + l2 * Q[b + 2] + l3 * Q[e + 2], k = gx * NX + gy; if (z > D[k]) { D[k] = z; A[k] = tag != null ? tag : t / 3; } } } return M; }
+const rfBaseMap = (NX, c, u0, v0) => ({NX, c, u0, v0, D: new Float32Array(NX * NX).fill(-1e9), A: new Int32Array(NX * NX).fill(-1)});
+/* a column of heights h[i] (-1e9 = none) -> how far each stands over the lowest curve that bends only inward (a string
+   pulled tight behind the column): a breast stands well over it, the collarbone and the fold under it touch it */
+function rfBaseBulge(h) { const n = h.length, H = [], out = new Float32Array(n); for (let i = 0; i < n; i++) { if (h[i] < -1e8) continue; while (H.length > 1) { const a = H[H.length - 2], b = H[H.length - 1]; if ((h[b] - h[a]) * (i - b) >= (h[i] - h[b]) * (b - a)) H.pop(); else break; } H.push(i); }
+  for (let q = 0; q + 1 < H.length; q++) { const a = H[q], b = H[q + 1]; for (let i = a; i <= b; i++) if (h[i] > -1e8) out[i] = h[i] - (h[a] + (h[b] - h[a]) * (i - a) / (b - a)); } return out; }
+/* a closed curve round a middle as radius per angle (RF_BASE_CUT.ANG steps), read between the steps */
+const rfBaseRad = (H, x, y) => { const n = H.length, a = (Math.atan2(y, x) / (2 * Math.PI) + 1) * n, i = Math.floor(a), t = a - i; return H[i % n] * (1 - t) + H[(i + 1) % n] * t; };
+/* the smooth sheet through the known cells (K = 1): least bending with a little tension, over the cells in use (On),
+   by conjugate gradients. Z in / out */
+function rfBaseFloor(Z, On, K, NX, tense) { const n = Z.length, id = [], nb = new Int32Array(n * 4).fill(-1), D = [NX, -NX, 1, -1]; let m = 0, s = 0;
+  for (let k = 0; k < n; k++) { if (!On[k]) continue; const gx = Math.floor(k / NX), gy = k % NX; id.push(k); [gx < NX - 1, gx > 0, gy < NX - 1, gy > 0].forEach((ok, e) => { if (ok && On[k + D[e]]) nb[k * 4 + e] = k + D[e]; }); if (K[k]) { m++; s += Z[k]; } }
+  if (!m) return; id.forEach(k => { if (!K[k]) Z[k] = s / m; }); const I = Int32Array.from(id), L = new Float64Array(n), L2 = new Float64Array(n);
+  // a first guess: each unknown cell the mean of its neighbours, a few rounds
+  for (let it = 0; it < 200; it++) for (const k of I) { if (K[k]) continue; let a = 0, c = 0; for (let e = 0; e < 4; e++) { const q = nb[k * 4 + e]; if (q >= 0) { a += Z[q]; c++; } } if (c) Z[k] = a / c; }
+  const lap = (X, O) => { for (const k of I) { let a = 0; for (let e = 0; e < 4; e++) { const q = nb[k * 4 + e]; if (q >= 0) a += X[k] - X[q]; } O[k] = a; } };
+  const op = (X, O) => { lap(X, L); lap(L, L2); for (const k of I) O[k] = K[k] ? 0 : L2[k] + tense * L[k]; };
+  const X = Float64Array.from(Z), r = new Float64Array(n), p = new Float64Array(n), Ap = new Float64Array(n); op(X, r); let rr = 0; for (const k of I) { r[k] = -r[k]; p[k] = r[k]; rr += r[k] * r[k]; } const r0 = rr;
+  for (let it = 0; it < RF_BASE_CUT.IT && rr > 1e-10 * r0 && rr > 1e-18; it++) { op(p, Ap); let pa = 0; for (const k of I) pa += p[k] * Ap[k]; if (!(pa > 0)) break; const a = rr / pa; let r2 = 0; for (const k of I) { X[k] += a * p[k]; r[k] -= a * Ap[k]; r2 += r[k] * r[k]; } const b = r2 / rr; rr = r2; for (const k of I) p[k] = r[k] + b * p[k]; }
+  for (const k of I) Z[k] = X[k]; }
+/* the body's mesh cut along f = 0 (f(i) < 0 = inside, per point; from triangle seed outward, so only the skin joined to
+   it is cut). at(i, j) = how far along the edge i -> j the outline crosses it. Points added at the end of every list.
+   Returns {g: the new geometry, loop: [{at: [new points at this spot]}] in order round the hole, gone: [corner numbers of
+   the skin taken out], inside: [points inside]} or {why} */
+function rfBaseCut(g0, weld, f, at, seed) { const ix = g0.index ? g0.index.array : Uint32Array.from({length: g0.attributes.position.count}, (_, i) => i), n0 = g0.attributes.position.count, nt = ix.length / 3, VT = new Map();
+  for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const w = weld[ix[t * 3 + k]]; let l = VT.get(w); if (!l) VT.set(w, l = []); l.push(t); }
+  const hit = new Uint8Array(nt), Q = [seed], inside = new Set(); hit[seed] = 1;
+  while (Q.length) { const t = Q.pop(); for (let k = 0; k < 3; k++) { const i = ix[t * 3 + k]; if (!(f(i) < 0)) continue; inside.add(i); VT.get(weld[i]).forEach(q => { if (!hit[q]) { hit[q] = 1; Q.push(q); } }); } }
+  if (!inside.size) return {why: 'no skin point inside the outline'};
+  const add = [], mid = new Map(), node = new Map(), gone = [], M = (i, o) => { const k = i + ',' + o; let r = mid.get(k); if (r == null) { r = n0 + add.length; add.push([i, o, at(i, o)]); mid.set(k, r); const wk = weld[i] + ',' + weld[o]; let q = node.get(wk); if (!q) node.set(wk, q = {at: [], to: []}); q.at.push(r); } return r; };
+  const nd = (i, o) => node.get(weld[i] + ',' + weld[o]), join = (a, b) => { if (a === b) return; if (!a.to.includes(b)) a.to.push(b); if (!b.to.includes(a)) b.to.push(a); };
+  const groups = g0.groups.length ? g0.groups : [{start: 0, count: ix.length, materialIndex: 0}], out = [], ng = [];
+  groups.forEach(gr => { const s0 = out.length; for (let t = gr.start / 3; t < Math.min(nt, (gr.start + gr.count) / 3); t++) { const c = [ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]], h = hit[t] ? c.map(i => f(i) < 0) : [], k = h.filter(Boolean).length;
+      if (!k) { out.push(...c); continue; } if (k === 3) { gone.push(...c); continue; }
+      const r = k === 1 ? h.indexOf(true) : h.indexOf(false), a = c[r], b = c[(r + 1) % 3], d = c[(r + 2) % 3];   // a = the corner on its own
+      if (k === 1) { const p = M(a, b), q = M(a, d); gone.push(a, p, q); out.push(p, b, d, p, d, q); join(nd(a, b), nd(a, d)); }
+      else { const p = M(b, a), q = M(d, a); out.push(a, p, q); gone.push(p, b, d, p, d, q); join(nd(b, a), nd(d, a)); } }
+    ng.push({start: s0, count: out.length - s0, materialIndex: gr.materialIndex}); });
+  // the cut edge as one closed ring
+  const N = [...node.values()]; if (N.length < 3) return {why: 'the outline crosses no skin'}; if (N.some(q => q.to.length !== 2)) return {why: 'the skin ends inside the outline'};
+  const loop = [N[0]]; for (let p = null, q = N[0]; ;) { const x = q.to[0] === p ? q.to[1] : q.to[0]; p = q; q = x; if (q === N[0]) break; loop.push(q); if (loop.length > N.length) return {why: 'open edge'}; }
+  if (loop.length !== N.length) return {why: 'more than one edge'};
+  const g = new THREE.BufferGeometry(), F = ['getX', 'getY', 'getZ', 'getW'], n = n0 + add.length; g.name = g0.name; g.userData = Object.assign({}, g0.userData); g.morphTargetsRelative = g0.morphTargetsRelative;
+  const grow = (A, unit) => { const k = A.itemSize, o = new Float32Array(n * k), S = A.array, sc = A.normalized && !(S instanceof Float32Array) ? Math.pow(2, 8 * S.BYTES_PER_ELEMENT - (S instanceof Int8Array || S instanceof Int16Array ? 1 : 0)) - 1 : 1;
+    for (let i = 0; i < n0; i++) for (let c = 0; c < k; c++) o[i * k + c] = A[F[c]](i) / sc;
+    add.forEach(([a, b, t], q) => { let l = 0; for (let c = 0; c < k; c++) { const v = o[a * k + c] * (1 - t) + o[b * k + c] * t; o[(n0 + q) * k + c] = v; if (c < 3) l += v * v; } if (unit && l > 0) { l = Math.sqrt(l); for (let c = 0; c < 3; c++) o[(n0 + q) * k + c] /= l; } });
+    const r = new THREE.BufferAttribute(o, k); r.name = A.name; return r; };
+  for (const nm in g0.attributes) if (nm !== 'skinIndex' && nm !== 'skinWeight') g.setAttribute(nm, grow(g0.attributes[nm], nm === 'normal'));
+  for (const nm in g0.morphAttributes) g.morphAttributes[nm] = g0.morphAttributes[nm].map(A => grow(A));
+  const sw = grow(g0.attributes.skinWeight).array, SI = g0.attributes.skinIndex, si = new Uint16Array(n * 4); for (let i = 0; i < n0; i++) for (let k = 0; k < 4; k++) si[i * 4 + k] = SI[F[k]](i);
+  add.forEach(([a, b, t], q) => { const W = new Map(); [[a, 1 - t], [b, t]].forEach(([i, s]) => { for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k] * s; if (w > 0) W.set(si[i * 4 + k], (W.get(si[i * 4 + k]) || 0) + w); } }); rfBaseTop4(W, si, sw, n0 + q); });
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(out), 1)); if (g0.groups.length) ng.forEach(gr => g.addGroup(gr.start, gr.count, gr.materialIndex));
+  return {g, loop, gone, inside}; }
+/* the four strongest of a point's bone weights (bone number -> weight), written at point i */
+function rfBaseTop4(W, si, sw, i) { const top = [...W].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), t = top.reduce((a, e) => a + e[1], 0) || 1; for (let k = 0; k < 4; k++) { si[i * 4 + k] = top[k] ? top[k][0] : 0; sw[i * 4 + k] = top[k] ? top[k][1] / t : 0; } }
+/* the skin taken out, laid flat (u, v per welded point): a breast hides skin from the front (under the fold), so its
+   texture is read from the skin itself: the edge stays where it is, every point inside is the mean of its neighbours */
+function rfBaseFlat(T, Q, weld, edge) { const E = new Set(edge.map(i => weld[i])), U = new Map(), NB = new Map(); T.forEach(i => { const w = weld[i]; if (!U.has(w)) { U.set(w, [Q[i * 3], Q[i * 3 + 1]]); NB.set(w, new Map()); } });
+  const ln = (a, b) => 1 / Math.max(1e-5, Math.hypot(Q[a * 3] - Q[b * 3], Q[a * 3 + 1] - Q[b * 3 + 1], Q[a * 3 + 2] - Q[b * 3 + 2]));
+  for (let t = 0; t < T.length; t += 3) for (let k = 0; k < 3; k++) { const a = T[t + k], b = T[t + (k + 1) % 3], w = ln(a, b); if (weld[a] === weld[b]) continue; NB.get(weld[a]).set(weld[b], w); NB.get(weld[b]).set(weld[a], w); }
+  const F = [...U.keys()].filter(w => !E.has(w)).map(w => [U.get(w), [...NB.get(w)].map(([q, l]) => [U.get(q), l])]);
+  for (let it = 0; it < 900; it++) { let mv = 0; for (const [p, L] of F) { let x = 0, y = 0, s = 0; for (const [q, l] of L) { x += q[0] * l; y += q[1] * l; s += l; } if (!s) continue; const nx = p[0] + 1.7 * (x / s - p[0]), ny = p[1] + 1.7 * (y / s - p[1]); mv = Math.max(mv, Math.abs(nx - p[0]), Math.abs(ny - p[1])); p[0] = nx; p[1] = ny; } if (mv < 1e-6) break; }
+  return i => U.get(weld[i]); }
+/* the body's own breasts taken off its mesh g (its positions + normals change, nothing else). The chest is unrolled round
+   its upright axis (mx, zc): u = round it, v = height, d = distance from the axis, both sides in one map. Each column's
+   bulge over its own chest line says where a breast is; that skin, a margin round it and the sternum between the two are
+   laid on a smooth sheet through the skin round them. A fold hides skin, so the points are first spread flat (rfBaseFlat).
+   hp = the points in bind space (updated), arm = the arms' share per point. Returns the height of the bulge (cm), 0 = none */
+function rfBaseOff(g, hp, weld, arm, ix, o) { const {mx, hy, cm, bind} = o, C = RF_BASE_CUT, n = hp.length / 3, c = C.CELL * cm, NX = Math.ceil(2 * C.REACH * 1.15 / C.CELL), R0 = C.OWN_R * cm; let zl = 1e9, zh = -1e9;
+  for (let i = 0; i < n; i++) if (Math.abs(hp[i * 3] - mx) < 3 * cm && Math.abs(hp[i * 3 + 1] - hy) < 5 * cm) { zl = Math.min(zl, hp[i * 3 + 2]); zh = Math.max(zh, hp[i * 3 + 2]); } if (!(zh - zl > 6 * cm)) return 0;
+  const zc = (zl + zh) / 2, Q = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const x = hp[i * 3] - mx, z = hp[i * 3 + 2] - zc; Q[i * 3] = Math.atan2(x, z) * R0; Q[i * 3 + 1] = hp[i * 3 + 1] - hy; Q[i * 3 + 2] = Math.hypot(x, z); }
+  const T = []; for (let t = 0; t < ix.length; t += 3) { const a = ix[t], b = ix[t + 1], e = ix[t + 2]; if (arm[a] + arm[b] + arm[e] > 3 * C.ARM || Math.max(Q[a * 3], Q[b * 3], Q[e * 3]) - Math.min(Q[a * 3], Q[b * 3], Q[e * 3]) > R0) continue; T.push(a, b, e); }
+  const M = rfBaseDraw(T, Q, rfBaseMap(NX, c, 0, 0)), mid = k => (k + .5 - NX / 2) * C.CELL, on = new Uint8Array(NX * NX); let top = 0;
+  for (let gx = 0; gx < NX; gx++) { const u = Math.abs(mid(gx)); if (u > 19) continue; const b = rfBaseBulge(Array.from({length: NX}, (_, k) => { const y = mid(k); return y > 14 || y < -20 ? -1e9 : M.D[gx * NX + k]; }));
+    for (let k = 0; k < NX; k++) { if (mid(k) > 10 || mid(k) < -16) continue; if (b[k] > C.OWN_THR * cm) on[gx * NX + k] = 1; if (u < 14 && Math.abs(mid(k)) < 9) top = Math.max(top, b[k]); } }
+  if (top < C.OWN * cm) return 0;
+  // the sternum between the two, then the margin round them
+  for (let k = 0; k < NX; k++) { let a = -1, b = -1; for (let gx = 0; gx < NX; gx++) if (on[gx * NX + k]) { if (mid(gx) < 0) a = gx; else if (b < 0) b = gx; } if (a >= 0 && b >= 0 && b - a < 14 / C.CELL) for (let gx = a; gx <= b; gx++) on[gx * NX + k] = 1; }
+  const grow = (A, r) => { const O = A.slice(), q = Math.ceil(r / C.CELL); for (let gx = 0; gx < NX; gx++) for (let gy = 0; gy < NX; gy++) { if (!A[gx * NX + gy]) continue; for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) if (a * a + b * b <= q * q && gx + a >= 0 && gy + b >= 0 && gx + a < NX && gy + b < NX) O[(gx + a) * NX + gy + b] = 1; } return O; };
+  const In = grow(on, C.OWN_MARGIN), On = grow(In, 2.5), Kn = new Uint8Array(NX * NX), Z = new Float64Array(NX * NX); for (let k = 0; k < Z.length; k++) if (On[k] && !In[k]) { if (M.A[k] >= 0) { Kn[k] = 1; Z[k] = M.D[k]; } else On[k] = 0; }
+  rfBaseFloor(Z, On, Kn, NX, C.OWN_TENSE);
+  // other skin of the body lying under this mesh there (a dressed body: the skin under its top) keeps its distance to it
+  o.under = p => { const x = p.x - mx, z = p.z - zc, u = Math.atan2(x, z) * R0, w = p.y - hy, r = Math.hypot(x, z), gx = Math.floor(u / c + NX / 2), gy = Math.floor(w / c + NX / 2), k = gx * NX + gy; if (gx < 0 || gy < 0 || gx >= NX || gy >= NX || !In[k] || M.A[k] < 0 || r > M.D[k] + .1 * cm || r < .35 * M.D[k]) return false; const q = r - M.D[k] + rfBaseAt(Z, NX, u / c + NX / 2, w / c + NX / 2), t = u / R0; p.x = mx + Math.sin(t) * q; p.z = zc + Math.cos(t) * q; return true; };
+  const cell = i => { const gx = Math.floor(Q[i * 3] / c + NX / 2), gy = Math.floor(Q[i * 3 + 1] / c + NX / 2); return gx < 0 || gy < 0 || gx >= NX || gy >= NX ? -1 : gx * NX + gy; };
+  // the skin on it: every triangle of the trunk with a point in there; points it shares with skin outside stay put
+  const inn = new Uint8Array(n); for (let i = 0; i < n; i++) { const k = cell(i); if (k >= 0 && In[k] && Q[i * 3 + 2] > .35 * M.D[k] && arm[i] <= C.ARM) inn[i] = 1; } { const W = new Map(); for (let i = 0; i < n; i++) if (inn[i]) W.set(weld[i], 1); for (let i = 0; i < n; i++) if (W.has(weld[i])) inn[i] = 1; }
+  const S = [], edge = []; for (let t = 0; t < ix.length; t += 3) { const q = [ix[t], ix[t + 1], ix[t + 2]]; if (!q.some(i => inn[i])) continue; S.push(...q); q.forEach(i => { if (!inn[i]) edge.push(i); }); } if (!S.length) return 0;
+  const flat = rfBaseFlat(S, Q, weld, edge), gn = () => { const N = new Float64Array(n * 3); for (let t = 0; t < S.length; t += 3) { const [a, b, e] = [S[t] * 3, S[t + 1] * 3, S[t + 2] * 3], ux = hp[b] - hp[a], uy = hp[b + 1] - hp[a + 1], uz = hp[b + 2] - hp[a + 2], vx = hp[e] - hp[a], vy = hp[e + 1] - hp[a + 1], vz = hp[e + 2] - hp[a + 2]; for (let k = 0; k < 3; k++) { const w = weld[S[t + k]] * 3; N[w] += uy * vz - uz * vy; N[w + 1] += uz * vx - ux * vz; N[w + 2] += ux * vy - uy * vx; } } return N; };
+  const G0 = gn(), P = g.attributes.position, Nn = g.attributes.normal, v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), bi = new THREE.Matrix4().copy(bind).invert(), bn = new THREE.Matrix3().getNormalMatrix(bind), bni = new THREE.Matrix3().getNormalMatrix(bi);
+  for (let i = 0; i < n; i++) { if (!inn[i]) continue; const f = flat(i); if (!f) continue; const r = rfBaseAt(Z, NX, f[0] / c + NX / 2, f[1] / c + NX / 2), t = f[0] / R0; hp[i * 3] = mx + Math.sin(t) * r; hp[i * 3 + 1] = hy + f[1]; hp[i * 3 + 2] = zc + Math.cos(t) * r; v.fromArray(hp, i * 3).applyMatrix4(bi); P.setXYZ(i, v.x, v.y, v.z); }
+  // normals: each changes as much as its triangles turned (the skin outside keeps its own, so no line shows)
+  if (Nn) { const G1 = gn(), seen = new Set(S); seen.forEach(i => { if (!inn[i]) return; const w = weld[i] * 3; a.fromArray(G0, w).normalize(); b.fromArray(G1, w).normalize(); if (!(b.lengthSq() > .5)) return; v.fromBufferAttribute(Nn, i).applyMatrix3(bn).normalize().sub(a); if (v.length() > .5) v.set(0, 0, 0); v.add(b).normalize().applyMatrix3(bni).normalize(); Nn.setXYZ(i, v.x, v.y, v.z); }); }
+  return top / cm; }
+/* the texture islands of the triangles T (3 corner numbers each): isl per triangle, of = corner number -> island. Corners at
+   one spot with one texture spot are joined, so only a real cut in the picture parts two islands */
+function rfBaseIslands(T, P, uv) { const par = [], id = new Map(), nd = new Map(), root = a => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }, r = v => Math.round(v * 1e5);
+  const node = i => { let n = nd.get(i); if (n == null) { const k = r(P.getX(i)) + ',' + r(P.getY(i)) + ',' + r(P.getZ(i)) + (uv ? ',' + r(uv.getX(i)) + ',' + r(uv.getY(i)) : ''); n = id.get(k); if (n == null) { n = par.length; par.push(n); id.set(k, n); } nd.set(i, n); } return n; };
+  for (let t = 0; t < T.length; t += 3) { const a = root(node(T[t])); if (!uv) { par[a] = root(0); } par[root(node(T[t + 1]))] = root(a); par[root(node(T[t + 2]))] = root(a); }
+  const of = new Map(); nd.forEach((n, i) => of.set(i, root(n))); return {isl: Int32Array.from({length: T.length / 3}, (_, t) => of.get(T[t * 3])), of}; }
+/* twins: points of a base set that stand twice at one spot for their texture (tw = {at: the first, of: whose twin each is}):
+   they carry their first one's value, and the shading is worked out as if they were one */
+function rfBaseTwin(A, tw) { if (tw) tw.of.forEach((i, q) => A.setXYZ(tw.at + q, A.getX(i), A.getY(i), A.getZ(i))); }
+function rfBaseNormals(g, tw) { if (!tw) { g.computeVertexNormals(); return; } const P = g.attributes.position, ix = g.index, n = P.count, N = new Float32Array(n * 3), w = i => i >= tw.at ? tw.of[i - tw.at] : i, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < ix.count; t += 3) { const q = [w(ix.getX(t)), w(ix.getX(t + 1)), w(ix.getX(t + 2))]; a.fromBufferAttribute(P, q[0]); b.fromBufferAttribute(P, q[1]).sub(a); c.fromBufferAttribute(P, q[2]).sub(a); b.cross(c); q.forEach(i => { N[i * 3] += b.x; N[i * 3 + 1] += b.y; N[i * 3 + 2] += b.z; }); }
+  for (let i = 0; i < n; i++) a.fromArray(N, i * 3).normalize().toArray(N, i * 3); const A = new THREE.BufferAttribute(N, 3); rfBaseTwin(A, tw); g.setAttribute('normal', A); }
+/* welded number per point (points at one spot share the first one's) */
+function rfBaseWeld(hp, q) { const n = hp.length / 3, K = new Map(), W = new Int32Array(n); for (let i = 0; i < n; i++) { const k = Math.round(hp[i * 3] / q) + ',' + Math.round(hp[i * 3 + 1] / q) + ',' + Math.round(hp[i * 3 + 2] / q); let r = K.get(k); if (r == null) K.set(k, r = i); W[i] = r; } return W; }
+function rfBaseScene(scene, rig) { rfBaseUndo(scene); if (rig) RF_BASE_FAILED.delete(rig); const cfg = rfBaseCfg(rig && rig.breast_base); if (!cfg) return 0; scene.updateMatrixWorld(true);
   const B = rfBoneMap(scene), chest = B.Spine2 || B.Spine1 || B.Spine; if (!chest) { console.warn('breast base: no chest bone'); return 0; }
   // the body's skin, world space at rest (bind = rest at load)
   const skins = rfMeshes(scene).filter(m => m.isSkinnedMesh && m.visible && !RF_NOT_SKIN.test(m.name) && !m.userData.rfBaseMesh), v = new THREE.Vector3(); if (!skins.length) return 0;
-  let y0 = 1e9, y1 = -1e9, xs = 0, xn = 0; const WP = skins.map(m => { const P = m.geometry.attributes.position, n = P.count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y; xs += v.x; xn++; } return a; });
+  const world = m => { const P = m.geometry.attributes.position, a = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix).toArray(a, i * 3); return a; };
+  let y0 = 1e9, y1 = -1e9, xs = 0, xn = 0; const WP = skins.map(world); WP.forEach(a => { for (let i = 0; i < a.length; i += 3) { y0 = Math.min(y0, a[i + 1]); y1 = Math.max(y1, a[i + 1]); xs += a[i]; xn++; } });
   const H = y1 - y0, mx = xs / xn, cm = H / 168;   // 1 cm on a 1.68 m body (sizes follow the body's height)
+  const RC = RF_BASE_CUT, py = B.pectoralL ? B.pectoralL.getWorldPosition(new THREE.Vector3()).y : y0 + .72 * H, hy = py + cfg.lift * cm, tri = g => g.index ? g.index.array : Uint32Array.from({length: g.attributes.position.count}, (_, i) => i);
   // the chest's half width at nipple height (the skin within 2 cm of that height, front half of the body)
-  const hy = (B.pectoralL ? B.pectoralL.getWorldPosition(new THREE.Vector3()).y : y0 + .72 * H) + cfg.lift * cm; let zf = -1e9; WP.forEach(a => { for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i + 1] - hy) < 2 * cm && Math.abs(a[i] - mx) < 6 * cm) zf = Math.max(zf, a[i + 2]); });
+  let zf = -1e9; WP.forEach(a => { for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i + 1] - hy) < 2 * cm && Math.abs(a[i] - mx) < 6 * cm) zf = Math.max(zf, a[i + 2]); });
   // walking out from the middle along that height, 1 cm columns: the chest ends where its front has turned 8 cm back or there is a gap (an arm beside it is not the chest)
   const colZ = new Map(); WP.forEach(a => { for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i + 1] - hy) < 1 * cm) { const k = Math.round((a[i] - mx) / cm); if (!(colZ.get(k) > a[i + 2])) colZ.set(k, a[i + 2]); } });
   const side = sg => { let e = 0; for (let k = 0; k < 40; k++) { const z = colZ.get(sg * k); if (z == null || z < zf - 8 * cm) break; e = k; } return e * cm; };
-  let half = .5 * (side(1) + side(-1)); if (!(half > 4 * cm)) half = 15 * cm;
-  let made = 0;
-  [['pectoralL', 1], ['pectoralR', -1]].forEach(([jn, s]) => {
-    const own = B[jn], cx = mx + s * cfg.spacing / 100 * half, cy = (own ? own.getWorldPosition(new THREE.Vector3()).y : y0 + .72 * H) + cfg.lift * cm;
-    const W = cfg.width * cm, Hh = cfg.height * cm, P = cfg.proj * cm, am = .44 * W, bu = .55 * Hh, bd = .45 * Hh, ax = .05 * W, ay = cfg.droop * Hh * .3; let al = .56 * W;   // droop: how high the sack's middle sits before gravity (the physics brings it down)
-    // the chest under it: the body's front skin drawn into a fine depth map (0.4 cm cells) with its texture spot, as a camera straight ahead would see it
-    const R = Math.max(al, am, bu, bd + P) * 1.25 + 3 * cm, c = .4 * cm, NX = Math.ceil(2 * R / c), x0 = cx - R, yb = cy - R;
-    const Z = new Float32Array(NX * NX).fill(-1e9), U = new Float32Array(NX * NX * 2), MI = new Int16Array(NX * NX).fill(-1), cnt = skins.map(() => 0);
-    skins.forEach((m, mi) => { const a = WP[mi], ix = m.geometry.index, uv = m.geometry.attributes.uv, nt = ix ? ix.count : a.length / 3;
-      for (let t = 0; t < nt; t += 3) { const A = ix ? ix.getX(t) : t, Bv = ix ? ix.getX(t + 1) : t + 1, C = ix ? ix.getX(t + 2) : t + 2, ax3 = a[A * 3], ay3 = a[A * 3 + 1], bx = a[Bv * 3], by = a[Bv * 3 + 1], cx3 = a[C * 3], cy3 = a[C * 3 + 1];
-        const lo = Math.min(ax3, bx, cx3), hi = Math.max(ax3, bx, cx3), lo2 = Math.min(ay3, by, cy3), hi2 = Math.max(ay3, by, cy3); if (hi < x0 || lo > x0 + 2 * R || hi2 < yb || lo2 > yb + 2 * R) continue;
-        const d = (bx - ax3) * (cy3 - ay3) - (cx3 - ax3) * (by - ay3); if (Math.abs(d) < 1e-14) continue;
-        for (let gx = Math.max(0, Math.floor((lo - x0) / c)); gx <= Math.min(NX - 1, Math.floor((hi - x0) / c)); gx++) for (let gy = Math.max(0, Math.floor((lo2 - yb) / c)); gy <= Math.min(NX - 1, Math.floor((hi2 - yb) / c)); gy++) {
-          const px = x0 + (gx + .5) * c, py = yb + (gy + .5) * c, l1 = ((bx - px) * (cy3 - py) - (cx3 - px) * (by - py)) / d, l2 = ((cx3 - px) * (ay3 - py) - (ax3 - px) * (cy3 - py)) / d, l3 = 1 - l1 - l2;
-          if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const z = l1 * a[A * 3 + 2] + l2 * a[Bv * 3 + 2] + l3 * a[C * 3 + 2], k = gx * NX + gy; if (z <= Z[k]) continue;
-          Z[k] = z; MI[k] = mi; if (uv) { U[k * 2] = l1 * uv.getX(A) + l2 * uv.getX(Bv) + l3 * uv.getX(C); U[k * 2 + 1] = l1 * uv.getY(A) + l2 * uv.getY(Bv) + l3 * uv.getY(C); } } } });
-    MI.forEach(mi => { if (mi >= 0) cnt[mi]++; }); const hi0 = cnt.indexOf(Math.max(...cnt)); if (hi0 < 0 || !cnt[hi0]) return; const host = skins[hi0];
-    const ANY = MI.map(x => x >= 0);
-    for (let k = 0; k < Z.length; k++) if (MI[k] !== hi0) MI[k] = -1;   // only the main skin's texture (a strap or a second mesh in front is passed over: filled from around it)
-    for (let pass = 0; pass < NX && MI.some(x => x < 0); pass++) { const M2 = MI.slice(); for (let gx = 0; gx < NX; gx++) for (let gy = 0; gy < NX; gy++) { const k = gx * NX + gy; if (M2[k] >= 0) continue; let n = 0, z = 0, u = 0, w = 0;
-        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const qx = gx + ox, qy = gy + oy; if (qx < 0 || qy < 0 || qx >= NX || qy >= NX) continue; const q = qx * NX + qy; if (M2[q] < 0) continue; n++; z += Z[q]; u += U[q * 2]; w += U[q * 2 + 1]; }
-        if (n) { Z[k] = z / n; U[k * 2] = u / n; U[k * 2 + 1] = w / n; MI[k] = hi0; } } }
-    // the chest's own shape, smoothed (2 cm): the breast stands on that, so it does not copy the chest's own relief (a man's pectoral edge); its rim tucks into the real skin
-    const Zb = Z.slice(); { const T = new Float32Array(Zb.length), rr = Math.max(1, Math.round(2 * cm / c)); for (let it = 0; it < 3; it++) for (let ax2 = 0; ax2 < 2; ax2++) { for (let gx = 0; gx < NX; gx++) for (let gy = 0; gy < NX; gy++) { let a = 0, n = 0;
-        for (let d = -rr; d <= rr; d++) { const qx = ax2 ? gx : gx + d, qy = ax2 ? gy + d : gy; if (qx < 0 || qy < 0 || qx >= NX || qy >= NX) continue; a += Zb[qx * NX + qy]; n++; } T[gx * NX + gy] = a / n; } Zb.set(T); } }
-    // the torso's side at this height: the footprint stops short of where the chest has turned 3 cm back (or the skin ends)
-    { const gy = Math.max(0, Math.min(NX - 1, Math.floor((cy - yb) / c))), g0 = Math.max(0, Math.min(NX - 1, Math.floor((cx - x0) / c))), z0 = Zb[g0 * NX + gy]; let edge = 0;
-      for (let gx = g0; gx >= 0 && gx < NX; gx += s) { const k = gx * NX + gy; if (!ANY[k] || Zb[k] < z0 - 6 * cm) break; edge = Math.abs(x0 + (gx + .5) * c - cx); }
-      const lim = edge - .8 * cm; if (lim > 2 * cm && al > lim) al = lim; }
-    const samp = (x, y) => { const fx = Math.max(0, Math.min(NX - 1.001, (x - x0) / c - .5)), fy = Math.max(0, Math.min(NX - 1.001, (y - yb) / c - .5)), ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
-      const k00 = ix * NX + iy, k10 = k00 + NX, k01 = k00 + 1, k11 = k10 + 1, w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-      return [w00 * Z[k00] + w10 * Z[k10] + w01 * Z[k01] + w11 * Z[k11], w00 * Zb[k00] + w10 * Zb[k10] + w01 * Zb[k01] + w11 * Zb[k11], w00 * U[k00 * 2] + w10 * U[k10 * 2] + w01 * U[k01 * 2] + w11 * U[k11 * 2], w00 * U[k00 * 2 + 1] + w10 * U[k10 * 2 + 1] + w01 * U[k01 * 2 + 1] + w11 * U[k11 * 2 + 1]]; };
-    const n = new THREE.Vector3(Math.sin(s * cfg.out_deg * Math.PI / 180), 0, Math.cos(cfg.out_deg * Math.PI / 180)).normalize(), vU = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), uL = new THREE.Vector3().crossVectors(vU, n);
-    if (uL.x * s < 0) uL.negate();   // u = toward the armpit
-    const NR = 20, NK = 5, NS = 110, pos = [], uvs = [], idx = [], shr = [], SR = [];
-    const put = (u, w, z, lift, sh, sr) => { const q = new THREE.Vector3(cx, cy, 0).addScaledVector(uL, u).addScaledVector(vU, w), S3 = samp(q.x, q.y), k = rfFleshSm(.7, 1, sr);
-      const p = new THREE.Vector3(q.x, q.y, S3[0] * k + S3[1] * (1 - k) + lift).addScaledVector(n, z); pos.push(p.x, p.y, p.z); uvs.push(S3[2], S3[3]); shr.push(sh); SR.push(sr); };   // [skin z, smoothed z, u, v]
-    // the UNLOADED sack (no gravity yet): a full round dome (MEM_PROF .6: near a half ball, so the far part has the skin
-    // to round out into a bulb; a pointed bell made a cone leaning and a peak lying back), the same all round.
-    // Its standing shape is not drawn: the physics hangs it (rfMemSettle), the upper slope stretching from the chest
-    // and the fill collecting over the fold. Apex (nipple) first, then rings out to the rim, which lies ON the body's
-    // skin, then a skirt lying on the skin past it (same texture spot, the body's normals): the join has no edge
-    const prof = (sr) => P * Math.pow(Math.max(0, 1 - sr * sr), RF_FLESH.MEM_PROF);
-    const nip = (d) => cfg.nipple * (.55 * cm * Math.exp(-Math.pow(d / (.55 * cm), 2)) + .12 * cm * Math.exp(-Math.pow(d / (1.9 * cm), 2)));
-    put(ax, ay, prof(0) + nip(0), 0, 1, 0);
+  let half = .5 * (side(1) + side(-1));
+  // the body mesh the chest is on: the one most of the chest's front belongs to
+  const NF = Math.ceil(56 / RC.CELL), front = () => rfBaseMap(NF, RC.CELL * cm, mx, hy), F0 = front(); skins.forEach((m, k) => rfBaseDraw(tri(m.geometry), WP[k], F0, k));
+  if (!(half > 6 * cm)) { const row = NF >> 1, walk = sg => { let e = 0; for (let q = 1; q < NF / 2 - 1; q++) { const z = F0.D[(row + sg * q) * NF + row]; if (z < zf - 8 * cm) break; e = q; } return e * F0.c; }; half = .5 * (walk(1) + walk(-1)); if (!(half > 4 * cm)) half = 15 * cm; }   // a coarse body has too few points at that height: read off its triangles
+  const cnt = skins.map(() => 0); for (let gx = 0; gx < NF; gx++) for (let gy = 0; gy < NF; gy++) { const k = F0.A[gx * NF + gy]; if (k >= 0 && Math.hypot(gx + .5 - NF / 2, gy + .5 - NF / 2) * RC.CELL < 14) cnt[k]++; }
+  const hi0 = cnt.indexOf(Math.max(...cnt)); if (hi0 < 0 || !cnt[hi0]) return 0; const host = skins[hi0], g00 = host.geometry; if (!g00.attributes.skinIndex || !g00.attributes.skinWeight) return 0;
+  const hb = host.skeleton.bones, limbOf = B => B.map(b => /^(Left|Right)(Arm|ForeArm|Hand)/.test(rtCanon(rtRole(b).name))), bindI = new THREE.Matrix4().copy(host.bindMatrix).invert(), bindN = new THREE.Matrix3().getNormalMatrix(host.bindMatrix), bindNI = new THREE.Matrix3().getNormalMatrix(bindI);
+  const armOf = (g, m) => { const limb = limbOf((m || host).skeleton.bones), n = g.attributes.position.count, A = new Float32Array(n), I = g.attributes.skinIndex, S = g.attributes.skinWeight, q = S.normalized && !(S.array instanceof Float32Array) ? 1 / (S.array instanceof Uint8Array ? 255 : 65535) : 1; for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (limb[rfComp(I, i, k)]) A[i] += q * rfComp(S, i, k); return A; };
+  // a breast of its own comes off first (on a copy of the mesh: the same lists, its own positions and normals)
+  { const g = new THREE.BufferGeometry(); g.name = g00.name; g.index = g00.index; g.userData = Object.assign({}, g00.userData); g.morphTargetsRelative = g00.morphTargetsRelative; Object.assign(g.attributes, g00.attributes); Object.assign(g.morphAttributes, g00.morphAttributes); g00.groups.forEach(q => g.addGroup(q.start, q.count, q.materialIndex));
+    ['position', 'normal'].forEach(nm => { const A = g00.attributes[nm]; if (!A) return; const o = new Float32Array(A.count * 3); for (let i = 0; i < A.count; i++) v.fromBufferAttribute(A, i).toArray(o, i * 3); g.setAttribute(nm, new THREE.BufferAttribute(o, 3)); });
+    const OO = {mx, hy, cm, bind: host.bindMatrix}, hp = world(host), off = rfBaseOff(g, hp, rfBaseWeld(hp, .002 * cm), armOf(g00), tri(g00), OO); host.geometry = g; RF_BASE_OLD.set(host, g00);
+    if (off && OO.under) skins.forEach((m, k) => { if (m === host || !m.geometry.attributes.skinIndex) return; const og = m.geometry, W0 = WP[k], arm = armOf(og, m), o = new Float32Array(W0.length), bi = new THREE.Matrix4().copy(m.bindMatrix).invert(); let mv = 0;
+      for (let i = 0; i < W0.length / 3; i++) { v.fromArray(W0, i * 3); if (arm[i] <= RC.ARM && OO.under(v)) { mv++; v.applyMatrix4(bi); } else v.fromBufferAttribute(og.attributes.position, i); v.toArray(o, i * 3); }
+      if (!mv) return; const q = og.clone(); q.userData = og.userData; q.setAttribute('position', new THREE.BufferAttribute(o, 3)); m.geometry = q; RF_BASE_OLD.set(m, og); });
+    if (rfBaseScene.dbg) rfBaseScene.dbg.push({off}); }
+  // skin left on a breast bone of the body's own (its swing would pull the cut edge off the set) goes to the chest that bone hangs on
+  { const g = host.geometry, to = hb.map((b, i) => { if (!RF_BASE_OWN.test(b.name)) return i; let q = b.parent; while (q && (RF_BASE_OWN.test(q.name) || hb.indexOf(q) < 0)) q = q.parent; const k = q ? hb.indexOf(q) : hb.indexOf(chest); return k >= 0 ? k : i; });
+    if (to.some((k, i) => k !== i)) { const I = g.attributes.skinIndex, S = g.attributes.skinWeight, n = I.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), W = new Map(), one = S.normalized && !(S.array instanceof Float32Array) ? 1 / (S.array instanceof Uint8Array ? 255 : 65535) : 1;
+      for (let i = 0; i < n; i++) { W.clear(); let mv = false; for (let k = 0; k < 4; k++) { const w = rfComp(S, i, k) * one, b = rfComp(I, i, k); si[i * 4 + k] = b; sw[i * 4 + k] = w; if (w > 0) { if (to[b] !== b) mv = true; W.set(to[b], (W.get(to[b]) || 0) + w); } } if (mv) rfBaseTop4(W, si, sw, i); }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); } }
+  let made = 0; const sheets = [];
+  [['pectoralL', 1], ['pectoralR', -1]].forEach(([jn, s]) => { const g0 = host.geometry, hp = world(host), hn = hp.length / 3, ix = tri(g0), own = B[jn], cx = mx + s * cfg.spacing / 100 * half, cy = (own ? own.getWorldPosition(new THREE.Vector3()).y : y0 + .72 * H) + cfg.lift * cm;
+    const no = why => { console.warn('breast base ' + jn + ': ' + why); };
+    const W = cfg.width * cm, Hh = cfg.height * cm, P = cfg.proj * cm, am = .44 * W, bu = .55 * Hh, bd = .45 * Hh, ax = .05 * W, ay = cfg.droop * Hh * .3, al = .56 * W;   // droop: how high the sack's middle sits before gravity (the physics brings it down)
+    const F1 = rfBaseDraw(ix, hp, front()), at = x => Math.max(0, Math.min(NF - 1, Math.floor(x / F1.c + NF / 2))), z0 = F1.D[at(cx - mx) * NF + at(cy - hy)]; if (z0 < -1e8) return no('no skin at its middle');
+    // the frame the outline is drawn in: u toward the armpit along the chest wall, v up, d out of the chest. Turned
+    // outward from straight ahead, so the skin round the side of the ribs is seen too
+    const tl = RC.TILT * Math.PI / 180, eu = new THREE.Vector3(Math.cos(tl) * s, 0, -Math.sin(tl)), en = new THREE.Vector3(Math.sin(tl) * s, 0, Math.cos(tl)), O = new THREE.Vector3(cx, cy, z0);
+    const FQ = new Float32Array(hp.length); for (let i = 0; i < hn; i++) { const x = hp[i * 3] - O.x, y = hp[i * 3 + 1] - O.y, z = hp[i * 3 + 2] - O.z; FQ[i * 3] = x * eu.x + z * eu.z; FQ[i * 3 + 1] = y; FQ[i * 3 + 2] = x * en.x + z * en.z; }
+    const toW = (u, w, d, o) => o.set(O.x + eu.x * u + en.x * d, O.y + w, O.z + eu.z * u + en.z * d);
+    const weld = rfBaseWeld(hp, .002 * cm), arm = armOf(g0);
+    // the trunk's skin round it (no arm, nothing behind) as a depth map in that frame
+    const R = RC.REACH * cm, c = RC.CELL * cm, NX = Math.ceil(2 * R / c), T0 = [], TI = []; for (let t = 0; t < ix.length; t += 3) { let ok = true; for (let k = 0; k < 3; k++) { const i = ix[t + k]; if (arm[i] > .6 || FQ[i * 3 + 2] < -14 * cm || Math.abs(FQ[i * 3]) > 1.5 * R || Math.abs(FQ[i * 3 + 1]) > 1.5 * R) { ok = false; break; } } if (ok) { T0.push(ix[t], ix[t + 1], ix[t + 2]); TI.push(t / 3); } }
+    const M = rfBaseDraw(T0, FQ, rfBaseMap(NX, c, 0, 0)), cell = (u, w) => { const gx = Math.floor((u + NX * c / 2) / c), gy = Math.floor((w + NX * c / 2) / c); return gx < 0 || gy < 0 || gx >= NX || gy >= NX ? -1 : gx * NX + gy; };
+    const k0 = cell(0, 0), seed0 = M.A[k0]; if (seed0 < 0) return no('no skin at its middle');
+    const soft = new Uint8Array(T0.length / 3), face = new Float32Array(T0.length / 3); { const a = new THREE.Vector3(), b = new THREE.Vector3(), q = (i, o) => o.fromArray(FQ, i * 3);
+      for (let t = 0; t < face.length; t++) { const i = T0[t * 3], j = T0[t * 3 + 1], k = T0[t * 3 + 2]; q(j, a).sub(q(i, v)); q(k, b).sub(v); a.cross(b).normalize(); face[t] = Math.abs(a.z); soft[t] = arm[i] + arm[j] + arm[k] > 3 * RC.ARM ? 1 : 0; } }   // how far each triangle faces the outline's view; skin the arm carries
+    // the outline round the middle (ax, ay), per angle: footprint + skirt; never over the
+    // midline, off the trunk's skin or onto the arm. The footprint itself gives way where there is no room for it
+    const NA = RC.ANG, rim = new Float32Array(NA), lim = new Float32Array(NA), hr = new Float32Array(NA);
+    { const E = []; for (let q = 0; q < 720; q++) { const th = q / 360 * Math.PI, co = Math.cos(th), sn = Math.sin(th), x = co * (co > 0 ? al : am) - ax, y = sn * (sn > 0 ? bu : bd) - ay; E.push([((Math.atan2(y, x) / (2 * Math.PI) + 1) * NA) % NA, Math.hypot(x, y)]); }
+      for (let a = 0; a < NA; a++) { let b = null, d0 = 1e9; for (const e of E) { const d = Math.abs(((e[0] - a + NA * 1.5) % NA) - NA / 2); if (d < d0) { d0 = d; b = e; } } rim[a] = b[1]; } }
+    for (let a = 0; a < NA; a++) { const co = Math.cos(a / NA * 2 * Math.PI), sn = Math.sin(a / NA * 2 * Math.PI); let r = 0; for (; r < R - 2 * cm; r += .5 * c) { const u = ax + co * r, w = ay + sn * r, k = cell(u, w); if (k < 0 || M.A[k] < 0 || soft[M.A[k]] || face[M.A[k]] < RC.FACE || (toW(u, w, M.D[k], v).x - mx) * s < RC.MID * cm) break; }
+      lim[a] = Math.max(1.5 * cm, r - .5 * cm); hr[a] = rim[a] * RC.SKIRT; }
+    const ease = (A, n) => { for (let it = 0; it < n; it++) { const Bq = A.slice(); for (let a = 0; a < NA; a++) A[a] = .5 * Bq[a] + .25 * (Bq[(a + 1) % NA] + Bq[(a + NA - 1) % NA]); } };
+    { const q = hr.slice(); for (let a = 0; a < NA; a++) for (let d = -2; d <= 2; d++) hr[a] = Math.max(hr[a], q[(a + d + NA) % NA]); const l = lim.slice(); for (let a = 0; a < NA; a++) for (let d = -2; d <= 2; d++) lim[a] = Math.min(lim[a], l[(a + d + NA) % NA]); }
+    for (let a = 0; a < NA; a++) hr[a] = Math.min(hr[a], lim[a]); ease(hr, 6);
+    for (let a = 0; a < NA; a++) rim[a] = Math.min(rim[a], RC.KEEP * hr[a]); ease(rim, 2);
+    const fr = (x, y) => { const d = Math.hypot(x - ax, y - ay) - rfBaseRad(hr, x - ax, y - ay); return Math.abs(d) < .02 * cm ? .02 * cm : d; }, fi = i => fr(FQ[i * 3], FQ[i * 3 + 1]);
+    const X = rfBaseCut(g0, weld, i => fi(i), (i, o) => { let a = 0, b = 1; for (let it = 0; it < 14; it++) { const t = (a + b) / 2, x = FQ[i * 3] * (1 - t) + FQ[o * 3] * t, y = FQ[i * 3 + 1] * (1 - t) + FQ[o * 3 + 1] * t; if (Math.hypot(x - ax, y - ay) < rfBaseRad(hr, x - ax, y - ay)) a = t; else b = t; } return Math.max(.01, Math.min(.99, (a + b) / 2)); }, TI[seed0]);
+    if (X.why) return no(X.why);
+    const G = X.g, gp = G.attributes.position, gn = G.attributes.normal, GQ = new Float32Array(gp.count * 3); GQ.set(FQ); for (let i = hn; i < gp.count; i++) { v.fromBufferAttribute(gp, i).applyMatrix4(host.bindMatrix).sub(O); GQ[i * 3] = v.dot(eu); GQ[i * 3 + 1] = v.y; GQ[i * 3 + 2] = v.dot(en); }
+    // the chest sheet: the skin round the hole is known (a band of 2.5 cm), inside is drawn through it
+    const Z = new Float64Array(NX * NX), On = new Uint8Array(NX * NX), Kn = new Uint8Array(NX * NX); for (let gx = 0; gx < NX; gx++) for (let gy = 0; gy < NX; gy++) { const k = gx * NX + gy, u = (gx + .5 - NX / 2) * c, w = (gy + .5 - NX / 2) * c, d = Math.hypot(u - ax, w - ay) - rfBaseRad(hr, u - ax, w - ay); if (d > 2.5 * cm) continue; On[k] = 1; if (d > 0 && M.A[k] >= 0) { Kn[k] = 1; Z[k] = M.D[k]; } }
+    X.loop.forEach(q => { const i = q.at[0], k = cell(GQ[i * 3], GQ[i * 3 + 1]); if (k >= 0) { On[k] = Kn[k] = 1; Z[k] = GQ[i * 3 + 2]; } }); rfBaseFloor(Z, On, Kn, NX, RC.TENSE); if (rfBaseScene.dbg) rfBaseScene.dbg.push({jn, own: !!own, hr: Array.from(hr, x => +(x / cm).toFixed(1)), lim: Array.from(lim, x => +(x / cm).toFixed(1)), rim: Array.from(rim, x => +(x / cm).toFixed(1)), loop: X.loop.length});
+    const flo = (u, w) => rfBaseAt(Z, NX, u / c + NX / 2, w / c + NX / 2), floN = (u, w, o) => { const e = .8 * cm, a = (flo(u + e, w) - flo(u - e, w)) / (2 * e), b = (flo(u, w + e) - flo(u, w - e)) / (2 * e); return o.copy(en).addScaledVector(eu, -a).setY(o.y - b).normalize(); };
+    // the body's own points inside the hole lie on that sheet from now on (nothing draws them; clothes read them)
+    X.inside.forEach(i => { toW(FQ[i * 3], FQ[i * 3 + 1], flo(FQ[i * 3], FQ[i * 3 + 1]), v).applyMatrix4(bindI); gp.setXYZ(i, v.x, v.y, v.z); if (gn) { floN(FQ[i * 3], FQ[i * 3 + 1], v).applyMatrix3(bindNI).normalize(); gn.setXYZ(i, v.x, v.y, v.z); } });
+    // ---- the breast: rings from the nipple to the footprint's rim, a skirt on the sheet, then the cut edge itself
+    const n = new THREE.Vector3(Math.sin(s * cfg.out_deg * Math.PI / 180), 0, Math.cos(cfg.out_deg * Math.PI / 180)).normalize(), NR = 20, NS = 110; let gap = 0; for (let a = 0; a < NA; a++) gap = Math.max(gap, hr[a] - rim[a]);
+    const NK = Math.max(4, Math.min(16, Math.ceil(gap / (RC.RING * cm)))), pos = [], nor = [], UV = [], idx = [], shr = [], SR = [], base = [];
+    // the unloaded sack (no gravity yet): a full round dome (MEM_PROF .6: near a half ball, so the far part has the skin
+    // to round out into a bulb; a pointed bell made a cone leaning and a peak lying back), the same all round. Its
+    // standing shape is not drawn: the physics hangs it (rfMemSettle)
+    const prof = (sr) => P * Math.pow(Math.max(0, 1 - sr * sr), RF_FLESH.MEM_PROF), nip = (d) => cfg.nipple * (.55 * cm * Math.exp(-Math.pow(d / (.55 * cm), 2)) + .12 * cm * Math.exp(-Math.pow(d / (1.9 * cm), 2)));
+    const nl = X.loop.length, LP = X.loop.map(q => { const i = q.at[0]; return {i, at: q.at, u: GQ[i * 3], w: GQ[i * 3 + 1], p: v.fromBufferAttribute(gp, i).applyMatrix4(host.bindMatrix).clone(), n: q.at.reduce((a, j) => a.add(new THREE.Vector3().fromBufferAttribute(gn, j)), new THREE.Vector3()).applyMatrix3(bindN).normalize()}; });
+    LP.forEach(q => { q.a = (Math.atan2(q.w - ay, q.u - ax) / (2 * Math.PI) + 1) % 1; }); { let tw = 0; for (let i = 0; i < nl; i++) { let d = LP[(i + 1) % nl].a - LP[i].a; tw += d - Math.round(d); } if (tw < 0) LP.reverse(); let b = 0; LP.forEach((q, i) => { if (q.a < LP[b].a) b = i; }); LP.push(...LP.splice(0, b)); }
+    // how the body's own normal at the edge differs from the sheet's: carried into the skirt, easing out over NRM cm
+    const dN = Array.from({length: NA}, () => new THREE.Vector3()), t3 = new THREE.Vector3(); LP.forEach(q => { q.d = q.n.clone().sub(floN(q.u, q.w, t3)); });
+    for (let a = 0; a < NA; a++) { let i = LP.findIndex(q => q.a * NA >= a); const q1 = LP[(i < 0 ? 0 : i)], q0 = LP[(i < 0 ? nl : i) - 1 < 0 ? nl - 1 : (i < 0 ? nl : i) - 1], w = ((q1.a - q0.a) + 1) % 1 || 1, t = (((a / NA - q0.a) + 1) % 1) / w; dN[a].copy(q0.d).lerp(q1.d, Math.max(0, Math.min(1, t))); }
+    const put = (u, w, z, sh, sr) => { toW(u, w, flo(u, w), v); base.push(v.x, v.y, v.z); v.addScaledVector(n, z); pos.push(v.x, v.y, v.z); UV.push(u, w); shr.push(sh); SR.push(sr);
+      floN(u, w, v); const e = rfBaseRad(hr, u - ax, w - ay) - Math.hypot(u - ax, w - ay), k = 1 - rfFleshSm(0, RC.NRM * cm, e); if (k > 0) { const a = (Math.atan2(w - ay, u - ax) / (2 * Math.PI) + 1) * NA, i = Math.floor(a); v.addScaledVector(dN[i % NA], k * (1 - a + i)).addScaledVector(dN[(i + 1) % NA], k * (a - i)).normalize(); } nor.push(v.x, v.y, v.z); };
+    put(ax, ay, prof(0) + nip(0), 1, 0);
     // rings with points about as far apart round as between rings (6 at the first, more outward): even triangles, so
     // the skin is as stiff every way (a fixed count would make thin slivers round the nipple: stiff hoops, a cone)
     const nsR = (r) => Math.max(6, Math.round(NS * Math.min(r, NR) / NR)), r0 = [0, 1]; for (let r = 1; r <= NR + NK; r++) r0.push(r0[r] + nsR(r));
-    for (let r = 1; r <= NR + NK; r++) for (let q = 0, NQ = nsR(r); q < NQ; q++) { const th = q / NQ * Math.PI * 2, co = Math.cos(th), sn = Math.sin(th), sr = r / NR, sk = r >= NR;
-      const bx = co * (co > 0 ? al : am), by = sn * (sn > 0 ? bu : bd); const u = ax + sr * (bx - ax), w = ay + sr * (by - ay), z = sk ? 0 : prof(sr), d = Math.hypot(u - ax, w - ay);
-      // the share of the joint: whole inside, fading over the outer fifth (the cage itself, held at its edge, runs the move
-      // out into the chest), the faintest on the rim (the physics finds the edge there), none on the skirt
-      put(u, w, z + (sk ? 0 : nip(d)), sk ? cm * (.06 - .1 * (r - NR) / NK) : 0, r > NR ? rfFleshSm(NR + NK, NR, r) : 1, sr); }
-    const ring = (r, q) => r0[r] + (q % nsR(r));
-    for (let q = 0; q < nsR(1); q++) idx.push(0, ring(1, q), ring(1, q + 1));
-    for (let r = 1; r < NR + NK; r++) { const n1 = nsR(r), n2 = nsR(r + 1); let a = 0, b = 0;   // stitch two rings by angle
-      while (a < n1 || b < n2) { if (b >= n2 || (a < n1 && (a + 1) / n1 < (b + 1) / n2)) { idx.push(ring(r, a), ring(r + 1, b), ring(r, a + 1)); a++; } else { idx.push(ring(r, a), ring(r + 1, b), ring(r + 1, b + 1)); b++; } } }
+    for (let r = 1; r <= NR + NK; r++) for (let q = 0, NQ = nsR(r); q < NQ; q++) { const th = q / NQ * Math.PI * 2, co = Math.cos(th), sn = Math.sin(th), rr = rfBaseRad(rim, co, sn), sk = (r - NR) / (NK + 1), d = r <= NR ? rr * r / NR : rr + (rfBaseRad(hr, co, sn) - rr) * sk;
+      // the share of the joint: none at the cut edge, whole EASE cm in. The arm or shoulder moves the edge by centimetres
+      // against the chest: the breast's outer part has to take that up, a narrow skirt alone would crumple
+      put(ax + co * d, ay + sn * d, r < NR ? prof(r / NR) + nip(d) : 0, rfFleshSm(0, RC.EASE * cm, rfBaseRad(hr, co, sn) - d), r <= NR ? r / NR : 1 + .25 * sk); }
+    const e0 = pos.length / 3; LP.forEach(q => { pos.push(q.p.x, q.p.y, q.p.z); base.push(q.p.x, q.p.y, q.p.z); nor.push(q.n.x, q.n.y, q.n.z); UV.push(q.u, q.w); shr.push(0); SR.push(1.25); });
+    const ring = (r, q) => r0[r] + (q % nsR(r)); for (let q = 0; q < nsR(1); q++) idx.push(0, ring(1, q), ring(1, q + 1));
+    const zip = (n1, n2, A1, A2, a1, a2) => { let a = 0, b = 0; while (a < n1 || b < n2) { if (b >= n2 || (a < n1 && a1(a + 1) < a2(b + 1))) { idx.push(A1(a), A2(b), A1(a + 1)); a++; } else { idx.push(A1(a), A2(b), A2(b + 1)); b++; } } };   // two rings stitched by angle
+    for (let r = 1; r < NR + NK; r++) { const n1 = nsR(r), n2 = nsR(r + 1); zip(n1, n2, a => ring(r, a), b => ring(r + 1, b), a => a / n1, b => b / n2); }
+    { const n1 = nsR(NR + NK), A = []; let last = -1; LP.forEach(q => { let a = q.a; while (a < last - .5) a += 1; A.push(last = Math.max(a, last)); }); A.push(A[0] + 1); zip(n1, nl, a => ring(NR + NK, a), b => e0 + b % nl, a => a / n1, b => A[b]); }   // the last ring to the cut edge
     { const a = new THREE.Vector3().fromArray(pos, 0), b = new THREE.Vector3().fromArray(pos, idx[1] * 3), c2 = new THREE.Vector3().fromArray(pos, idx[2] * 3); if (b.sub(a).cross(c2.sub(a)).dot(n) < 0) for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; } }   // face out
-    // the body's own skin normal under each point (from its depth map, over 1 cm): the outer band and the skirt take it,
-    // so the shading runs on into the chest with no line
-    const bodyN = (x, y) => { const e = cm, zx = samp(x + e, y)[0] - samp(x - e, y)[0], zy = samp(x, y + e)[0] - samp(x, y - e)[0]; return new THREE.Vector3(-zx / (2 * e), -zy / (2 * e), 1).normalize(); };
-    const hg = host.geometry.groups, mat0 = Array.isArray(host.material) ? host.material[(hg.find(g => g.count > 0) || {materialIndex: 0}).materialIndex || 0] : host.material;
+    const nv = pos.length / 3, g = new THREE.BufferGeometry(), dup = [];
+    // texture spot, vertex colour ...: read off the skin that was there
+    { const T = X.gone, cl = 1 * cm, Gd = new Map(), key = (a, b) => a + ',' + b, from = new Int32Array(nv), bc = new Float32Array(nv * 3), {isl, of: ofI} = rfBaseIslands(T, gp, G.attributes.uv), TU = new Float32Array(T.length * 2); T.forEach((i, k) => { TU[k * 2] = GQ[i * 3]; TU[k * 2 + 1] = GQ[i * 3 + 1]; });
+      for (let t = 0; t < T.length; t += 3) { const q = t * 2; for (let a = Math.floor(Math.min(TU[q], TU[q + 2], TU[q + 4]) / cl); a <= Math.floor(Math.max(TU[q], TU[q + 2], TU[q + 4]) / cl); a++) for (let b = Math.floor(Math.min(TU[q + 1], TU[q + 3], TU[q + 5]) / cl); b <= Math.floor(Math.max(TU[q + 1], TU[q + 3], TU[q + 5]) / cl); b++) { const k = key(a, b); let l = Gd.get(k); if (!l) Gd.set(k, l = []); l.push(t); } }
+      const find = (x, y, I) => { const fx = Math.floor(x / cl), fy = Math.floor(y / cl); let bw = -1e9, r0 = null;   // the taken-out triangle at (x, y), of island I (-1 = any), else the nearest one's border
+        for (let r = 0; r <= 6 && bw < -1e-3; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const l = Gd.get(key(fx + a, fy + b)); if (!l) continue; for (const t of l) { if (I >= 0 && isl[t / 3] !== I) continue; const q = t * 2, d = (TU[q + 2] - TU[q]) * (TU[q + 5] - TU[q + 1]) - (TU[q + 4] - TU[q]) * (TU[q + 3] - TU[q + 1]); if (Math.abs(d) < 1e-14) continue;
+            const l1 = ((TU[q + 2] - x) * (TU[q + 5] - y) - (TU[q + 4] - x) * (TU[q + 3] - y)) / d, l2 = ((TU[q + 4] - x) * (TU[q + 1] - y) - (TU[q] - x) * (TU[q + 5] - y)) / d, l3 = 1 - l1 - l2;
+            let c1 = Math.max(0, l1), c2 = Math.max(0, l2), c3 = Math.max(0, l3); const z = c1 + c2 + c3; c1 /= z; c2 /= z; c3 /= z; const m = -Math.hypot(c1 * TU[q] + c2 * TU[q + 2] + c3 * TU[q + 4] - x, c1 * TU[q + 1] + c2 * TU[q + 3] + c3 * TU[q + 5] - y) / cl; if (m > bw) { bw = m; r0 = [t, c1, c2, c3]; } } }
+        return r0; };
+      const own = new Int32Array(nv), set = (i, r) => { from[i] = r[0]; bc[i * 3] = r[1]; bc[i * 3 + 1] = r[2]; bc[i * 3 + 2] = r[3]; };
+      for (let i = 0; i < nv; i++) { if (i >= e0) { own[i] = ofI.get(LP[i - e0].i) ?? -1; continue; } const r = find(UV[i * 2], UV[i * 2 + 1], -1); if (r) { set(i, r); own[i] = isl[r[0] / 3]; } }
+      // a triangle over a cut in the body's texture (its corners in two islands of the picture) would draw everything between
+      // them: it is given to one island, a corner of the other gets a twin there (the same point, its own texture spot)
+      const tw = new Map(); for (let q = 0; q < idx.length; q += 3) { const c = [idx[q], idx[q + 1], idx[q + 2]], o = c.map(i => own[i]); if (o[0] === o[1] && o[1] === o[2]) continue;
+        const r = find((UV[c[0] * 2] + UV[c[1] * 2] + UV[c[2] * 2]) / 3, (UV[c[0] * 2 + 1] + UV[c[1] * 2 + 1] + UV[c[2] * 2 + 1]) / 3, -1); if (!r) continue; const I = isl[r[0] / 3];
+        for (let e = 0; e < 3; e++) { if (o[e] === I) continue; const i = c[e], ky = i + ',' + I; let d = tw.get(ky); if (d == null) { const j = i >= e0 ? LP[i - e0].at.find(a => ofI.get(a) === I) : null, f = j == null ? find(UV[i * 2], UV[i * 2 + 1], I) : null; if (j == null && !f) continue; d = nv + dup.length; dup.push({i, j, f}); tw.set(ky, d); } idx[q + e] = d; } }
+      for (const nm in G.attributes) { if (/^(position|normal|tangent|skinIndex|skinWeight)$/.test(nm)) continue; const A = G.attributes[nm], k = A.itemSize, o = new Float32Array((nv + dup.length) * k), mix = (t, a, b, c, e) => a * A.array[T[t] * k + e] + b * A.array[T[t + 1] * k + e] + c * A.array[T[t + 2] * k + e];
+        for (let e = 0; e < k; e++) { for (let i = 0; i < nv; i++) o[i * k + e] = i >= e0 ? A.array[LP[i - e0].i * k + e] : mix(from[i], bc[i * 3], bc[i * 3 + 1], bc[i * 3 + 2], e); dup.forEach((d, q) => { o[(nv + q) * k + e] = d.j != null ? A.array[d.j * k + e] : mix(d.f[0], d.f[1], d.f[2], d.f[3], e); }); }
+        g.setAttribute(nm, new THREE.BufferAttribute(o, k)); } }
     // the joint it rides: the body's own pectoral joint, else one made under the chest (behind the breast's middle)
     let jb = own; if (!jb) { jb = new THREE.Bone(); jb.name = jn; jb.userData.rfAdded = true; jb.userData.rtOwn = true; jb.userData.rfBaseBone = true; chest.add(jb); chest.updateMatrixWorld(true);
-      jb.position.copy(chest.worldToLocal(new THREE.Vector3(cx, cy, samp(cx, cy)[1]).addScaledVector(n, -2 * cm))); jb.updateMatrixWorld(true); B[jn] = jb; }
-    // the body's own skin under the sack sinks a little (RF_FLESH.BASE_HIDE cm, fading out to the rim): the base set IS the
-    // skin there, so the body under it can never show through when an arm or shoulder moves the chest's skin in a clip
-    const hide = new Float32Array(host.geometry.attributes.position.count); { const hp0 = WP[hi0], HP = host.geometry.attributes.position, Qh = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().copy(host.bindMatrix).invert()), d3 = new THREE.Vector3();
-      const keep = host.userData.rfBaseHide || Float32Array.from(HP.array);
-      for (let i = 0; i < hide.length; i++) { const x = hp0[i * 3], y = hp0[i * 3 + 1], z = hp0[i * 3 + 2], du = (x - cx) * uL.x + (y - cy) * uL.y, dw = (x - cx) * vU.x + (y - cy) * vU.y;
-        const ru = du - ax, rw = dw - ay, sr = Math.hypot(ru / (ru > 0 ? al - ax : am + ax), rw / (rw > 0 ? bu - ay : bd + ay)); if (!(sr < 1.15)) continue; if (z < samp(x, y)[0] - 3 * cm) continue;   // its front skin only (out under the skirt's inner part too)
-        const k = (RF_FLESH.BASE_HIDE || 0) * cm * rfFleshSm(1.15, .8, sr); if (!(k > 0)) continue; hide[i] = k; d3.copy(n).multiplyScalar(-k).applyMatrix3(Qh); HP.setXYZ(i, HP.getX(i) + d3.x, HP.getY(i) + d3.y, HP.getZ(i) + d3.z); }
-      host.userData.rfBaseHide = keep; HP.needsUpdate = true; }
-    // the body's own skinning under each point (nearest skin point of the host): the skirt and the rim ride the chest
-    // skin exactly as the body does (the shoulder and arm move it, not only the chest bone), so no edge opens in motion
-    const hb = host.skeleton.bones, HB = hb.includes(jb) ? hb.slice() : [jb, ...hb], hI = host.geometry.attributes.skinIndex, hW = host.geometry.attributes.skinWeight, hp = WP[hi0], near = new Int32Array(pos.length / 3).fill(-1);
-    if (hI && hW) { const G = new Map(), gk = (x, y, z) => Math.floor(x / (2 * cm)) + ',' + Math.floor(y / (2 * cm)) + ',' + Math.floor(z / (2 * cm));
-      for (let i = 0; i < hp.length; i += 3) { if (Math.abs(hp[i] - cx) > R + 4 * cm || Math.abs(hp[i + 1] - cy) > R + 4 * cm) continue; const k = gk(hp[i], hp[i + 1], hp[i + 2]); let L = G.get(k); if (!L) G.set(k, L = []); L.push(i / 3); }
-      for (let i = 0; i < near.length; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], fx = Math.floor(x / (2 * cm)), fy = Math.floor(y / (2 * cm)), fz = Math.floor(z / (2 * cm)); let bd = Infinity;
-        for (let r = 1; r <= 4 && near[i] < 0; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c3 = -r; c3 <= r; c3++) { const L = G.get((fx + a) + ',' + (fy + b) + ',' + (fz + c3)); if (L) for (const q of L) { const d = (hp[q * 3] - x) ** 2 + (hp[q * 3 + 1] - y) ** 2 + (hp[q * 3 + 2] - z) ** 2; if (d < bd) { bd = d; near[i] = q; } } } } }
-    // then the nearest spot on the host's skin TRIANGLES round that point (a weight copied from one point is off between
-    // points, so in motion the body's skin pushes through the skirt): blend its three corners by where it falls
-    const nb3 = new Float32Array(near.length * 3), nq3 = new Int32Array(near.length * 3).fill(-1), hix = host.geometry.index;
-    if (hI && hW && hix) { const VT = new Map(); for (let t = 0; t < hix.count; t += 3) for (let k = 0; k < 3; k++) { const q = hix.getX(t + k); let L = VT.get(q); if (!L) VT.set(q, L = []); L.push(t); }
-      const TA = new THREE.Triangle(), P3 = new THREE.Vector3(), C3 = new THREE.Vector3(), B3 = new THREE.Vector3(), V3 = (q, o) => o.set(hp[q * 3], hp[q * 3 + 1], hp[q * 3 + 2]);
-      for (let i = 0; i < near.length; i++) { if (near[i] < 0) continue; P3.fromArray(pos, i * 3); let bd = Infinity; const seen = new Set();
-        const ring = [near[i]]; (VT.get(near[i]) || []).forEach(t => { for (let k = 0; k < 3; k++) ring.push(hix.getX(t + k)); });
-        ring.forEach(q => (VT.get(q) || []).forEach(t => { if (seen.has(t)) return; seen.add(t); const a3 = hix.getX(t), b3 = hix.getX(t + 1), c3 = hix.getX(t + 2); V3(a3, TA.a); V3(b3, TA.b); V3(c3, TA.c);
-          TA.closestPointToPoint(P3, C3); const d = C3.distanceToSquared(P3); if (d < bd) { bd = d; TA.getBarycoord(C3, B3); nq3[i * 3] = a3; nq3[i * 3 + 1] = b3; nq3[i * 3 + 2] = c3; nb3[i * 3] = B3.x; nb3[i * 3 + 1] = B3.y; nb3[i * 3 + 2] = B3.z; } })); } }
-    const par = host.parent; par.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(par.matrixWorld).invert();
-    for (let i = 0; i < pos.length; i += 3) { v.fromArray(pos, i).applyMatrix4(inv); pos[i] = v.x; pos[i + 1] = v.y; pos[i + 2] = v.z; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
-    { const N = g.attributes.normal, nm = new THREE.Matrix3().setFromMatrix4(inv), t = new THREE.Vector3(), bw = new THREE.Vector3(), vw = new THREE.Vector3();
-      for (let i = 0; i < N.count; i++) { const k = rfFleshSm(.8, 1, SR[i]); if (!(k > 0)) continue; vw.fromArray(pos, i * 3).applyMatrix4(par.matrixWorld);
-        bw.copy(bodyN(vw.x, vw.y)).applyMatrix3(nm).normalize(); t.fromBufferAttribute(N, i).lerp(bw, k).normalize(); N.setXYZ(i, t.x, t.y, t.z); } }
-    const nv = pos.length / 3, si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), ji = HB.indexOf(jb), ci = HB.indexOf(chest);
-    for (let i = 0; i < nv; i++) { const W = new Map([[ji, shr[i]]]), q = near[i];
-      const add = (q, f) => { for (let k = 0; k < 4; k++) { const w = rfFleshGc(hW, q, k) * (1 - shr[i]) * f; if (w > 0) { const b = HB.indexOf(hb[rfFleshGc(hI, q, k)]); W.set(b, (W.get(b) || 0) + w); } } };
-      if (nq3[i * 3] >= 0) for (let k = 0; k < 3; k++) add(nq3[i * 3 + k], Math.max(0, nb3[i * 3 + k])); else if (q >= 0) add(q, 1); else W.set(ci, (W.get(ci) || 0) + 1 - shr[i]);
-      const top = [...W].sort((a, b) => b[1] - a[1]).slice(0, 4), t = top.reduce((a, e) => a + e[1], 0) || 1; top.forEach((e, k) => { si[i * 4 + k] = e[0]; sw[i * 4 + k] = e[1] / t; }); }
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    const mat = mat0.clone(); mat.skinning = true; mat.side = THREE.FrontSide; mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -24;   /* the skirt lies on the body's skin: drawn over it */ const sm = new THREE.SkinnedMesh(g, mat); sm.name = 'PB_BreastBase_' + (s > 0 ? 'L' : 'R'); sm.userData.rfBaseMesh = true; g.userData.rfBase = {SR: Float32Array.from(SR), body: {x0, yb, c, NX, Z: Float32Array.from(Z)}}; g.userData.rfBase.under = {hostName: host.name, q: nq3, b: nb3, dz: Float32Array.from({length: nq3.length / 3}, (_, i) => nq3[i * 3] < 0 ? 0 : hide[nq3[i * 3]] * nb3[i * 3] + hide[nq3[i * 3 + 1]] * nb3[i * 3 + 1] + hide[nq3[i * 3 + 2]] * nb3[i * 3 + 2])}; sm.frustumCulled = false;
-    par.add(sm); sm.updateMatrixWorld(true); const bones = HB; sm.bind(new THREE.Skeleton(bones, bones.map(b => new THREE.Matrix4().copy(b.matrixWorld).invert())), sm.matrixWorld.clone()); made++; });
+      jb.position.copy(chest.worldToLocal(toW(0, 0, flo(0, 0), new THREE.Vector3()).addScaledVector(n, -2 * cm))); jb.updateMatrixWorld(true); B[jn] = jb; }
+    // the skinning: at the edge the body's own, to the last digit; over the skirt the edge's weights run on inward (each
+    // by nearness) and hand over to the joint, so the shoulder and arm move it as they move the chest round it
+    const HB = hb.includes(jb) ? hb.slice() : [...hb, jb], ji = HB.indexOf(jb), si = new Uint16Array((nv + dup.length) * 4), sw = new Float32Array((nv + dup.length) * 4), gi = G.attributes.skinIndex.array, gw = G.attributes.skinWeight.array;
+    for (let i = 0; i < nv; i++) { if (i >= e0) { const q = LP[i - e0].i; for (let k = 0; k < 4; k++) { si[i * 4 + k] = gi[q * 4 + k]; sw[i * 4 + k] = gw[q * 4 + k]; } continue; }
+      const Wm = new Map(shr[i] > 0 ? [[ji, shr[i]]] : []); if (shr[i] < 1) { let t = 0; const L = LP.map(q => { const w = 1 / Math.pow((q.p.x - pos[i * 3]) ** 2 + (q.p.y - pos[i * 3 + 1]) ** 2 + (q.p.z - pos[i * 3 + 2]) ** 2 + .01 * cm * cm, 1.5); t += w; return w; });
+        LP.forEach((q, e) => { for (let k = 0; k < 4; k++) { const w = gw[q.i * 4 + k] * L[e] / t * (1 - shr[i]); if (w > 0) Wm.set(gi[q.i * 4 + k], (Wm.get(gi[q.i * 4 + k]) || 0) + w); } }); }
+      rfBaseTop4(Wm, si, sw, i); }
+    // into the body mesh's own space, on the body's own binds: the same point with the same weights lands on the same spot
+    for (let i = 0; i < nv; i++) { if (i >= e0) { const q = LP[i - e0].i; for (let k = 0; k < 3; k++) pos[i * 3 + k] = gp.array[q * 3 + k]; } else v.fromArray(pos, i * 3).applyMatrix4(bindI).toArray(pos, i * 3); v.fromArray(nor, i * 3).applyMatrix3(bindNI).normalize().toArray(nor, i * 3); }
+    dup.forEach((d, q) => { const i = d.i, o = nv + q; for (let k = 0; k < 3; k++) { pos.push(pos[i * 3 + k]); base.push(base[i * 3 + k]); } for (let k = 0; k < 4; k++) { si[o * 4 + k] = si[i * 4 + k]; sw[o * 4 + k] = sw[i * 4 + k]; } SR.push(SR[i]); });
+    const twin = dup.length ? {at: nv, of: Uint32Array.from(dup, d => d.i)} : null;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); rfBaseNormals(g, twin); { const N = g.attributes.normal, t = new THREE.Vector3(); for (let i = 0; i < nv; i++) { const k = rfFleshSm(.8, 1, SR[i]); if (k > 0) { t.fromBufferAttribute(N, i).lerp(v.fromArray(nor, i * 3), k).normalize(); N.setXYZ(i, t.x, t.y, t.z); } } for (let i = e0; i < nv; i++) N.setXYZ(i, nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); rfBaseTwin(N, twin); }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    host.geometry = G; G.userData.rfCut0 = g00.attributes.position.count;   // the points as modelled: saved dents name those (skindent.js)
+    const hg = g0.groups, mat = (Array.isArray(host.material) ? host.material[(hg.find(q => q.count > 0) || {materialIndex: 0}).materialIndex || 0] : host.material).clone(); mat.skinning = true; mat.morphTargets = false;
+    const sm = new THREE.SkinnedMesh(g, mat); sm.name = 'PB_BreastBase_' + (s > 0 ? 'L' : 'R'); sm.userData.rfBaseMesh = true; sm.frustumCulled = false; sm.position.copy(host.position); sm.quaternion.copy(host.quaternion); sm.scale.copy(host.scale);
+    g.userData.rfBase = {joint: jn, SR: Float32Array.from(SR), under: {hostName: host.name}, twin, edge: {at: e0, to: Uint32Array.from(LP, q => q.i)}}; sheets.push({g, base, idx});
+    host.parent.add(sm); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(HB, HB.map(b => { const k = hb.indexOf(b); return k >= 0 ? host.skeleton.boneInverses[k].clone() : new THREE.Matrix4().copy(b.matrixWorld).invert(); })), host.bindMatrix.clone()); made++; });
+  if (made < 2) { rfBaseFail(scene, rig); console.warn('breast base: could not join both sides, the body is left as modelled'); return 0; }
+  // the chest as it is now (the cut body and the sheets) seen from the front: the wall the sacks and the clothes lie on
+  if (made) { const M = front(); rfBaseDraw(tri(host.geometry), world(host), M); sheets.forEach(q => rfBaseDraw(q.idx, q.base, M)); const nx = M.NX, Z = M.D;
+    for (let pass = 0; pass < nx && Z.some(z => z < -1e8); pass++) { const Y = Z.slice(); let any = 0; for (let k = 0; k < Z.length; k++) { if (Y[k] > -1e8) continue; let a = 0, q = 0; [k >= nx ? k - nx : -1, k + nx < Z.length ? k + nx : -1, k % nx ? k - 1 : -1, k % nx < nx - 1 ? k + 1 : -1].forEach(j => { if (j >= 0 && Y[j] > -1e8) { a += Y[j]; q++; } }); if (q) { Z[k] = a / q; any = 1; } } if (!any) break; }
+    const body = {x0: M.u0 - nx * M.c / 2, yb: M.v0 - nx * M.c / 2, c: M.c, NX: nx, Z}; sheets.forEach(q => { q.g.userData.rfBase.body = body; }); }
   return made; }
 
 /* the skin's move as ONE precomputed linear map from the cage (Daniel 2026-12-23, frame cost): embedding (each point
@@ -2766,7 +2938,7 @@ function rfFleshSkinOp(st, ALL) { const S = st.fsm || rfFleshGroups(st, ALL), FL
     S.parts.forEach(pt => { const e = ent.get(pt.at); for (let k = 0; k < pt.I.length; k++) { const g = pt.G[k] / 3; cnt[g]++; const l = e && e.get(pt.I[k] / 3); if (l) for (let a = 0; a < l.length; a += 2) W[g].set(l[a], (W[g].get(l[a]) || 0) + l[a + 1]); } });
     W.forEach((M, g) => { if (cnt[g] > 1) M.forEach((w, k) => M.set(k, w / cnt[g])); });
     for (let p = 0; p < RF_FLESH.SKIN_SM; p++) { const W2 = W.map((M, g) => { const s = S.iv[g], R = new Map(); if (!s) { M.forEach((w, k) => R.set(k, w)); return R; } M.forEach((w, k) => R.set(k, .5 * w));
-        for (let q = S.off[g]; q < S.off[g + 1]; q++) W[S.L[q] / 3].forEach((w, k) => R.set(k, (R.get(k) || 0) + s * w)); return R; }); W = W2; }
+        for (let q = S.off[g]; q < S.off[g + 1]; q++) W[S.L[q] / 3].forEach((w, k) => R.set(k, (R.get(k) || 0) + s * w)); return R; }); W = W2; S.held.forEach(g => W[g].clear()); }
     const off = new Int32Array(ng + 1), I = [], Wt = []; W.forEach((M, g) => { M.forEach((w, k) => { if (w > 2e-4) { I.push(k * 3); Wt.push(w); } }); off[g + 1] = I.length; });
     O = st.fop = {off, I: Int32Array.from(I), W: Float32Array.from(Wt), D: new Float32Array(tot * 3), base, V: new Float32Array(ng * 3), ms: performance.now() - t0}; }
   const D = O.D; FL.forEach((fl, fi) => D.set(fl.D, O.base[fi] * 3));

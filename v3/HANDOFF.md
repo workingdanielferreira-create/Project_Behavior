@@ -6,9 +6,9 @@ Read this first in a new session to pick up the V3 (3D) work where it stopped.
 - New Detail view + See-through (`js/detailcam.js`), faster POV with painting. README "Detail view". Checked headless only.
 
 ## Creature library moves (2026-12-26)
-- 49 of the 105 library creatures (43 in #694, then robin, werewolf, plaguedoctor, unfallenking, iceelemental, chestmimic after rounds 6-8) (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
+- 55 of the 105 library creatures (43 in #694, then robin, werewolf, plaguedoctor, unfallenking, iceelemental, chestmimic after rounds 6-8, spirit, butterfly, butterflyblue, wolfpup, fox, fireelemental after round 9) (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
   `tools/creature_moves` (lib.js, roles.js, make_lib.sh; its README) and scored 8+/10 by a reviewer agent over 5 rounds. Entries patched: clips,
-  lacks, measured walk speed. The other 56 keep their original files: still under 8 (worst: blackdragon, robin, scourger at 4; mimic, odingolem,
+  lacks, measured walk speed. The other 50 keep their original files: still under 8 (worst: blackdragon, robin, scourger at 4; mimic, odingolem,
   orcwarrior, oldking, catfishmech, spermwhale, cragle, shadowhand at 5). Common faults: props / limbs that stick up when dead, deaths that rear up
   (long serpents, dragons), walks too faint on rigs with short leg chains. Odd rigs: orcwarrior (bind pose = a lunge), wrecker (teeth node splits off),
   walkerbot (gun node floats in hurt), mimic (flat rig, idle is mid-stride), redwyvern (wing planes), nightbeast (foot IK stretches the skin, FK walk).
@@ -2168,3 +2168,10 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - His pick on a card: once its bank opens, running water **runs dry**. "Keeps flowing (a spring)" stays as an option on the brush.
 - Claude's calls, not his: cavern and shaft brushes, crystals that light the rock, see-through roofs while painting, tunnels ending in the rock by default, craters opening a bank.
 - Checked headless on rendered frames and in simulated fights, not on Windows.
+
+## Breast base set replaces the chest (Mr D 2026-12-26)
+
+- Asked: switched on, the set must replace the mesh that is there, not lie over it, with no visible seam. Built: `rigfit.js` `rfBaseOff` / `rfBaseCut` /
+  `rfBaseScene`; how it works and what was measured: BREAST_PHYSICS 10.6.
+- Claude's calls, not his: a body's own breasts are flattened first; on a narrow chest the set is made smaller so it stays off the arm and the midline.
+- Checked with measurements headless (gap, shading, texture, folding in clips), not by eye on a textured body and not on Windows.
