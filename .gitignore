@@ -38,3 +38,21 @@ v3/tools/umodel/
 
 # Rig Forge 3D / FX Studio 3D save backups (v3/js/fxsafe.js: characters/<name>/_backups/, last 30 per file) — local only.
 _backups/
+
+# The PC-only asset pack (v3/README.md "Local pack"): models that may not be in a public repo. Never commit.
+v3/local/
+characters/bases/local/
+characters/weapons3d/local_*
+characters/monsters/clumps.glb
+characters/monsters/dilophosaurus.glb
+characters/monsters/dragonkin.glb
+characters/monsters/ghidorah.glb
+characters/monsters/homunculus.glb
+characters/monsters/hundra.glb
+characters/monsters/infinian.glb
+characters/monsters/ornithocheirus.glb
+characters/monsters/plesiosaur.glb
+characters/monsters/scp096lab.glb
+characters/monsters/trex.glb
+characters/monsters/triceratops.glb
+characters/monsters/xenomorph.glb

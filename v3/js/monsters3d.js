@@ -118,11 +118,11 @@ function areaHint(w,s){if(s.area==='spot')return s.u?{c:new THREE.Vector3(...s.u
 function forPlanet(i){const L=[];for(const id of ids()){const m=get(id);if(!m||!m.on)continue;m.spawns.forEach((s,n)=>{if(s.planet===i&&s.groups>0)L.push({id,m,s,n});});}
   return L.sort((a,b)=>isBoss(b.m.rank)-isBoss(a.m.rank));}   // bosses pick their ground first
 const models=()=>{const S=new Set();WILD_PLANETS.forEach((P,i)=>forPlanet(i).forEach(e=>{S.add(e.m.model);const l=CREATURES[e.m.model].lead;if(l&&e.m.leader)S.add(l);}));return [...S];};
-/* a first guess for a creature nobody placed: planet + area from its themes and rank */
+/* a first guess for a creature nobody placed: planet + area from its themes and rank. Water = Overgrowth: it is the planet with open water, Heartland's lakes are dry */
 const HOME={ruins:[2,'any'],meadow:[0,'plains'],village:[0,'town'],tech:[0,'town'],night:[2,'any'],fire:[2,'any'],lava:[2,'any'],undead:[2,'any'],demon:[2,'any'],desert:[2,'plains'],dark:[2,'any'],rock:[2,'high'],dragon:[2,'high'],jungle:[1,'forest'],swamp:[1,'swamp'],poison:[1,'swamp'],insect:[1,'forest'],reptile:[1,'low'],prehistoric:[1,'plains'],dinosaur:[1,'plains'],plant:[1,'forest'],
-  sea:[0,'water'],water:[0,'water'],ice:[0,'high'],snow:[0,'high'],mountain:[0,'high'],forest:[0,'forest'],cave:[0,'cave'],farm:[0,'farm'],town:[0,'town'],robot:[0,'town'],sky:[0,'high'],plains:[0,'plains'],grass:[0,'plains']};
+  sea:[1,'water'],water:[1,'water'],ice:[0,'high'],snow:[0,'high'],mountain:[0,'high'],forest:[0,'forest'],cave:[0,'cave'],farm:[0,'farm'],town:[0,'town'],robot:[0,'town'],sky:[0,'high'],plains:[0,'plains'],grass:[0,'plains']};
 function suggest(id){const m=get(id),k=CREATURES[m.model];let h=null;for(const t of k.themes||[])if(HOME[t]){h=HOME[t];break;}
-  if(k.swim)h=[h?h[0]:0,'water'];if(!h)h=[m.rank==='animal'?0:isBoss(m.rank)?2:1,isBoss(m.rank)?'high':'any'];if(h[1]==='water'&&h[0]===2)h=[0,'water'];if(h[1]==='water'&&!k.swim&&!k.hover)h=[h[0],'shore'];
+  if(k.swim)h=[1,'water'];if(!h)h=[m.rank==='animal'?0:isBoss(m.rank)?2:1,isBoss(m.rank)?'high':'any'];if(h[1]==='water'&&!k.swim&&!k.hover)h=[h[0],'shore'];
   return spawn({planet:h[0],area:h[1],groups:m.rank==='mob'||m.rank==='animal'?2:1,hours:(k.themes||[]).some(t=>t==='undead'||t==='dark'||t==='night')&&!isBoss(m.rank)?[19,6]:[0,24]});}
 return {FORMAT,RANKS,RANK,AREAS,REGION,TEMPERS,WORLD_DEF,LIMITS,MAX_ALIVE,MAX_GROUPS,get cfg(){return CFG;},parse,set,world,ids,modelOf,defaults,get,put,ranked,kind,stat,sizeAt,spawn,isBoss,planetCfgs,edited,hourAt,openNow,inHours,clock,daylight,hasArea,areaOk,areaHint,forPlanet,models,suggest,arcM};
 })();

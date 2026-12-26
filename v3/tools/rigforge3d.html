@@ -468,6 +468,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 </div>
 
 <script src="../lib/three.min.js"></script>
+<script src="../local/pack.js"></script><!-- optional PC-only assets (v3/local, not in the repo): README "Local pack" -->
 <script src="../lib/GLTFLoader.js"></script>
 <script src="../js/skindent.js"></script>   <!-- skin dents saved with a scene (Interaction Studio 3D) -->
 <script src="../lib/GLTFExporter.js"></script>
@@ -3265,7 +3266,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function chKind(rel) {
     var p = rel.split("/");
     if (p[0].toLowerCase() === "bases") {
-      if (/^bases\/[^\/]+_bases\/[^\/]+\.glb$/i.test(rel) || /^bases\/quaternius_ubc\/Superhero_[^\/]+\.glb$/i.test(rel) || /^bases\/girush_yw\/[^\/]+\.glb$/i.test(rel)) return "base";
+      if (/^bases\/[^\/]+_bases\/[^\/]+\.glb$/i.test(rel) || /^bases\/quaternius_ubc\/Superhero_[^\/]+\.glb$/i.test(rel) || /^bases\/(girush_yw|downloads|local)\/[^\/]+\.glb$/i.test(rel)) return "base";
       return "asset";
     }
     return p.length === 2 && p[1].replace(/\.glb$/i, "").toLowerCase() === p[0].toLowerCase() ? "fighter" : "asset";

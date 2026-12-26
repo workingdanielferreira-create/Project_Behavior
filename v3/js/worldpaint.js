@@ -51,7 +51,7 @@ const PATHS = [
   ['boardwalk', 'Boardwalk', 'Weathered wooden planks.', '#514239', 2], ['woodchip', 'Wood chip path', 'A garden path of wood chips.', '#835a38', 2.1],
   ['mud', 'Muddy track', 'Wet mud with wheel ruts.', '#532e18', 2.25], ['snow', 'Snow path', 'Trodden snow.', '#a5a5a7', 2],
   ['leaves', 'Leafy path', 'A forest floor of fallen leaves.', '#917033', 3], ['cracked_mud', 'Cracked dry mud', 'Sun-baked cracked clay.', '#d2a87b', 1.5],
-  ['red_sand', 'Red desert sand', 'Rust-red sand.', '#845842', 3]];
+  ['red_sand', 'Red desert sand', 'Rust-red sand.', '#845842', 3], ['overgrown_cobble', 'Overgrown cobbles', 'Wet cobbles with grass between them.', '#827a65', 3]];
 const PATH = Object.fromEntries(PATHS.map(p => [p[0], p]));
 const GTEX = {};   // k -> {tex, img (once in), wait: [callbacks]}
 const GBASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
@@ -77,7 +77,7 @@ function groundRetry() { for (const k in GTEX) if (GTEX[k].failed) delete GTEX[k
 /* ---------------------------------------------------------------- the catalog: every asset, its own item
    {id, label, group, kind, note, r (brush radius m), n (per dab), h (height m), kits (art it needs), ...build keys} */
 let CAT = null, BY = null;
-const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Kit models', 'Ground cover'];
+const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Vehicles & ships', 'People', 'Kit models', 'Ground cover'];
 function catalog() {
   if (CAT) return CAT; const L = [], T = TH(), seen = new Set(), add = o => { if (seen.has(o.id)) return; seen.add(o.id); L.push(o); };
   const tl = t => (T[t] && T[t].label || t).replace(/ \(baked\)$/, '');
@@ -147,6 +147,8 @@ function catalog() {
   [['house', 'Village house', 'village'], ['tower_house', 'Village tower house', 'village'], ['city_block', 'City block (brick)', 'city'], ['city_tower', 'City tower (glass)', 'city'],
    ['ruin', 'Ruin', 'ruins'], ['colonnade', 'Colonnade', 'ruins'], ['temple', 'Temple', 'ruins2'], ['arcade', 'Arcade', 'ruins2'], ['room', 'Sci-fi room', 'scifi'], ['pad', 'Landing pad', 'scifi']]
     .forEach(([k, lb, kit]) => add({id: 'build:' + k, label: lb, group: 'Buildings', kind: 'item', make: 'build', sub: k, kits: [kit], r: 8, n: 1}));
+  // model sets (EnvKits.SETS: Mr D's own downloads + the PC-only pack), one tile per piece, at the size they were made
+  if (typeof EnvKits !== 'undefined') for (const [kit, group, what, list] of EnvKits.SETS) for (const nm in list) if (!L.some(o => o.id === 'model:' + kit + ':' + nm)) add({id: 'model:' + kit + ':' + nm, label: list[nm], group, kind: 'item', make: 'model', kit, name: nm, kits: [kit], r: 3, n: 1, note: 'From ' + what + '. One per click; Size makes it bigger or smaller.'});
   // any model of any kit (cars, lamps, stalls, statues, walls ...): picked by name on the page
   add({id: 'model', label: 'Any model of any art kit…', group: 'Kit models', kind: 'item', make: 'model', r: 3, n: 1, pick: true, note: 'Pick the art kit and the model below the list (every model in v3/assets/env).'});
   // ground cover
@@ -277,7 +279,7 @@ function make(w, D, d) {
       else if (D.make === 'prop') { m = w.kit('props', null, ss); if (!m) return null; m.r = Math.max(.25, Math.min(1.6, Math.max(m.w, m.d) * .42)); m.col = pal.dirt; }
       else { const p = typeof EnvKits !== 'undefined' ? EnvKits.part(D.kit, D.name) : null; if (!p) { if (typeof EnvKits !== 'undefined') wantKits(w, D); return null; }
         const ph = Math.max(.02, p.box.max.y - p.box.min.y), sc = D.hr ? w.r(D.hr[0], D.hr[1]) * ss / ph : ss;
-        m = EnvKits.build(w, p, sc, {tint: (KC.tint_pct || 0) / 100}); m.r = Math.max(.25, Math.min(6, Math.max(m.w, m.d) * .42)); m.col = pal.dirt; m.g.userData.mat = EnvKits.matOf(D.name); }
+        m = EnvKits.build(w, p, sc, {tint: (KC.tint_pct || 0) / 100, curve: EnvKits.CURVE.has(D.kit + ':' + D.name) ? w.R : 0}); m.r = Math.max(.25, Math.min(6, Math.max(m.w, m.d) * .42)); m.col = pal.dirt; m.g.userData.mat = EnvKits.matOf(D.name, D.kit); }
       return {g: m.g, h: m.h, r: m.r, kind: D.make === 'model' ? 'prop' : D.make, group: 'scenery', lift: -.05, foot: m.r, opts: {hp: Sc.hp, maxHp: Sc.hp, solid: !!Sc.solid, color: m.col, height: m.h}, solid: !!Sc.solid}; }
     if (D.make === 'build') { if (!kitsReady(D)) return null; const b = w._kitBuild(D.sub, s * (KC.building_size_pct || 100) / 100); if (!b) return null;
       const ph = !(b.modular || b.mat === 'plant' || b.mat === 'stone');

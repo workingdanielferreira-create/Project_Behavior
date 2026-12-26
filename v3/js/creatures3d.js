@@ -31,7 +31,8 @@ function xhr(url){return new Promise(res=>{try{const x=new XMLHttpRequest();x.op
 const PEND={};   // file -> promise while it loads
 const loadOne=id=>LIB[id]?Promise.resolve(LIB[id]):PEND[id]||(PEND[id]=loadFile(id).then(v=>{delete PEND[id];return v;}));
 async function loadFile(id){let buf=null;if(api.source)buf=await api.source(id+'.glb').catch(()=>null);if(!buf&&Monsters3D.edited(id))for(const b of BASES){buf=await xhr(b.replace(/(v3\/)?assets\/creatures\/$/,b[0]==='v'?'characters/monsters/':'../characters/monsters/')+id+'.glb');if(buf)break;}   // its moves were edited in Rig Forge 3D
-  if(!buf)for(const b of BASES){buf=await xhr(b+id+'.glb');if(buf)break;}   // api.source = a folder picked in the studio
+  const own=typeof PB_LOCAL!=='undefined'&&PB_LOCAL.creatures&&PB_LOCAL.creatures[id];   // a creature of the PC-only pack: v3/local/creatures
+  if(!buf)for(const b of BASES){buf=await xhr((own?b.replace('assets/','local/'):b)+id+'.glb');if(buf)break;}   // api.source = a folder picked in the studio
   if(!buf){console.warn('Creature art missing: '+id+'.glb');return LIB[id]='missing';}
   return new Promise(res=>new THREE.GLTFLoader().parse(buf,'',g=>{
     // pb_monster_fit: Monster Studio stands the model on the floor in metres for Rig Forge 3D; here its own units count

@@ -35,6 +35,8 @@ const C3D_SRC = {
   anime: {name: 'unknown', lic: 'unknown', url: ''},
   girush: {name: 'unknown', lic: 'unknown', url: ''},
   weapons: {name: 'unknown', lic: 'unknown', url: ''},
+  downloads: {name: 'Sketchfab, one author per body (characters/bases/CREDITS.md)', lic: 'CC BY', url: 'https://sketchfab.com'},
+  local: {name: 'PC-only pack (v3/local)', lic: 'not in the repo', url: ''},
   wardrobe: {name: 'MakeHuman community', lic: 'CC0', url: 'https://static.makehumancommunity.org/assets/assetpacks.html'}};
 const C3D_BASES = [
   {id: 'ubc_male', name: 'Base male', file: 'bases/quaternius_ubc/Superhero_Male.glb', src: 'ubc', sex: 'male',
@@ -55,7 +57,16 @@ const C3D_BASES = [
   {id: 'lucia_female', name: 'Realistic female (Lucia)', file: 'bases/supplied_bases/Lucia_Female.glb', src: 'supplied', sex: 'female', skins: []},
   {id: 'mannequin_female', name: 'Mannequin female', file: 'bases/supplied_bases/Mannequin_Female.glb', src: 'stock', sex: 'female', skins: []},
   {id: 'mannequin_male', name: 'Mannequin male', file: 'bases/supplied_bases/Mannequin_Male.glb', src: 'stock', sex: 'male', skins: []},
+  // Mr D's own downloads (2026-12-26): their own skeletons, credits in characters/bases/CREDITS.md
+  {id: 'dl_goku', name: 'Goku', file: 'bases/downloads/Goku.glb', src: 'downloads', sex: 'male', skins: [], noface: true},
+  {id: 'dl_naruto', name: 'Naruto', file: 'bases/downloads/Naruto.glb', src: 'downloads', sex: 'male', skins: []},
+  {id: 'dl_raphael', name: 'Raphael (turtle)', file: 'bases/downloads/Raphael.glb', src: 'downloads', sex: 'male', skins: [], noface: true},
+  {id: 'dl_berserk_armour', name: 'Berserk armour', file: 'bases/downloads/Berserk_Armour.glb', src: 'downloads', sex: 'male', skins: [], noface: true},
+  {id: 'dl_martial_artist', name: 'Martial artist (scarf)', file: 'bases/downloads/Martial_Artist.glb', src: 'downloads', sex: 'female', skins: []},
+  {id: 'dl_kaggen', name: 'Kaggen (mantis, Smoldering Night)', file: 'bases/downloads/Kaggen.glb', src: 'downloads', sex: 'female', skins: []},
+  {id: 'dl_prix', name: 'Prix', file: 'bases/downloads/Prix.glb', src: 'downloads', sex: 'female', skins: [], noface: true},
   {id: 'ual', name: 'Game body (mannequin)', file: 'ual_swordsman/ual_swordsman.glb', src: 'ual', sex: '', skins: []}];
+if (typeof PB_LOCAL !== 'undefined' && PB_LOCAL.bases) C3D_BASES.splice(-1, 0, ...PB_LOCAL.bases);   // the PC-only pack (characters/bases/local, not in the repo)
 /* part slots, in the order they are listed. One part per slot. */
 const C3D_SLOTS = [
   ['hair', 'Hair'], ['eyebrows', 'Eyebrows'], ['beard', 'Beard'], ['head', 'Headwear'], ['face', 'Face (glasses, masks)'], ['neck', 'Neck'],
