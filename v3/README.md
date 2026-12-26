@@ -1748,6 +1748,13 @@ the game builds.
   (double-click too in Orbit / Detail view); wheeling in close in Orbit view hands over to it. While Paint is on, left paints: slide with the middle button
   or Space + drag. It tilts up by itself when a hill is in the way. Clicks have their own pick there (default "Click:
   nothing"), and the readout / test buttons hide so they don't cover the work.
+- **Underground** (Mr D 2026-12-26, button in Detail view or **C**; `detailcam.js` caves block): painted tunnels / caverns and
+  the regions' caves. Move in through a mouth and it goes under by itself; the button dives into the cave under the focus
+  (else flies to the nearest) and comes back up; **C** works in POV too. Close in, the camera is in the tunnel: follows the floor, slides along the
+  walls, is held off rock and roof (planned shape `clearRun` + a ray against the drawn rock). Wheel out past the ceiling =
+  the roof (and what stands on a painted tunnel's roof) is cut away and you look in from above. POV starts on the cave floor you were on, slides
+  along walls too, and its pulled-back camera stays inside. Caves & tunnels brushes and the Eraser work down there; things,
+  paths and land would land on the ground over a painted tunnel, so painting them there is refused with a message.
 - **See-through** (button in Detail + POV, on by default, remembered): scenery between the camera and the work fades to 12 %
   (`World.setFade` + `_sightShapes`, as in the fight), the near plane cuts grass / leaves at the lens, clouds, dust and haze
   are off, the POV walker passes through scenery. What the focus or the brush stands on stays solid. Off = all solid.

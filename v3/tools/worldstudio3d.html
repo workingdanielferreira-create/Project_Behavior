@@ -56,7 +56,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   border: 1px solid var(--line); border-radius: 7px; padding: 3px 9px; min-height: 32px; box-sizing: border-box; }
 /* Detail + POV: the readout and the buttons that belong to other views step aside, so they don't cover the work */
 .stage[data-view="detail"] .hud, .stage[data-view="pov"] .hud, .stage[data-view="detail"] #vSpin, .stage[data-view="pov"] #vSpin,
-.stage[data-view="detail"] #reroll, .stage[data-view="pov"] #reroll, .stage[data-view="orbit"] #vSee, .stage[data-view="ground"] #vSee, .stage[data-view="orbit"] #camSpL, .stage[data-view="ground"] #camSpL,
+.stage[data-view="detail"] #reroll, .stage[data-view="pov"] #reroll, .stage[data-view="orbit"] #vUnder, .stage[data-view="ground"] #vUnder, .stage[data-view="pov"] #vUnder, .stage[data-view="orbit"] #vSee, .stage[data-view="ground"] #vSee, .stage[data-view="orbit"] #camSpL, .stage[data-view="ground"] #camSpL,
 .stage[data-click="none"] #fxAgain, .stage[data-click="none"] #tSpL { display: none; }
 .stage[data-view="detail"] .vbar, .stage[data-view="pov"] .vbar { max-width: calc(100% - 20px); }
 .vbar .tsp input { width: 110px; accent-color: var(--accent); }
@@ -124,6 +124,7 @@ details[open] summary .chev { transform: rotate(90deg); }
       <button type="button" id="vOrbit" aria-pressed="true">Orbit view</button>
       <button type="button" id="vGround" aria-pressed="false">Ground view</button>
       <button type="button" id="vPov" aria-pressed="false" title="Walk the planet at a fighter's eye height. Paint works here too (left = paint, right drag = look). Arrow keys / d-pad = walk and turn, A / D = side step, Shift = run, Space = jump (this world's gravity), drag = look round, wheel = zoom (out behind you or in through a lens, no limit). A gamepad works too (d-pad, left stick walks + side steps, right stick looks, A jumps, a trigger runs).">POV view</button>
+      <button type="button" id="vUnder" aria-pressed="false" title="Go down into the cave or tunnel under the middle of the view (or the nearest one), and back up. Key: C. You can also just move in through its mouth.">Underground</button>
       <button type="button" id="vSee" aria-pressed="true" title="Detail view and POV view: scenery between you and the work fades out, clouds and haze are off, and the POV walker passes through scenery. Off = everything solid, as in a fight.">See-through</button>
       <label class="tsp" id="camSpL" title="How fast the keys move and turn you in Detail view and POV view">Move speed <input type="range" id="camSp" min="-2" max="2" step="0.25" value="0" aria-label="Move speed in Detail view and POV view"><span id="camSpV">x1</span></label>
       <button type="button" id="vSpin" aria-pressed="true">Spin</button>
@@ -283,21 +284,21 @@ function rebuild(keepCam) {
 function showRolled() { const R = (world && world.cfg.rolled) || {};
   document.querySelectorAll('#side [data-roll]').forEach(e => { const v = R[e.dataset.roll]; e.textContent = v == null ? '…' : String(+v.toFixed(3)); }); }
 const TIPS = {
-  detail: 'Drag = slide the ground · wheel = zoom to the pointer · right drag = turn / tilt · W A S D = glide (Shift faster) · Q / E = turn · double-click or F = fly to a spot · Orbit view = back to the whole planet · while painting: middle drag, or Space + drag, slides',
+  detail: 'Drag = slide the ground · wheel = zoom to the pointer · right drag = turn / tilt · W A S D = glide (Shift faster) · Q / E = turn · double-click or F = fly to a spot · C = into / out of the cave below · Orbit view = back to the whole planet · while painting: middle drag, or Space + drag, slides',
   orbit: 'Double-click a spot (or F) = go in close · wheel in = Detail view · drag = turn round the planet · right drag = pan · click = the picked test',
   ground: 'Drag = turn round the start spot · right drag = pan · wheel = zoom · click = the picked test · F = fly to the spot under the pointer in Detail view',
-  pov: 'W A S D / arrows = walk · Shift = run · Space = jump · drag = look · wheel = pull back / lens · Paint on: left paints, right drag looks · Move speed = how fast you walk'};
+  pov: 'W A S D / arrows = walk · Shift = run · Space = jump · drag = look · wheel = pull back / lens · Paint on: left paints, right drag looks · C = down into the cave under you / back up · Move speed = how fast you walk'};
 // Detail view keeps its own click pick (nothing, unless you choose a test): a click there never blows up the work
 const CLICK_KEY = () => S.view === 'detail' ? 'pbWorld3dClickDetail' : 'pbWorld3dClick';
 function showClick() { const sel = $('clickFx'); let v = null; try { v = localStorage.getItem(CLICK_KEY()); } catch (e) {} sel.value = v && sel.querySelector('option[value="' + v + '"]') ? v : S.view === 'detail' ? 'none' : 'blast'; stageClick(); }
 function stageClick() { document.querySelector('.stage').dataset.click = $('clickFx').value; }
-function setView(v, to) { const from = S.view, at = from === 'detail' && window.DetailCam ? DetailCam.spot() : from === 'pov' ? POV.u : null; POV.fromView = from; POV.keys.clear(); POV.drag = null; POVPT.clear();
+function setView(v, to) { const lv = S.view === 'detail' && window.DetailCam && DetailCam.under() ? DetailCam.level() : null, from = S.view, at = from === 'detail' && window.DetailCam ? DetailCam.spot() : from === 'pov' ? POV.u : null; POV.fromView = from; POV.keys.clear(); POV.drag = null; POVPT.clear();
   S.view = v; for (const [id, k] of [['vDetail', 'detail'], ['vOrbit', 'orbit'], ['vGround', 'ground'], ['vPov', 'pov']]) $(id).setAttribute('aria-pressed', v === k); $('tip').textContent = TIPS[v]; document.querySelector('.stage').dataset.view = v; showClick();
   const R = world ? world.R : 55; ctl.enabled = v === 'orbit' || v === 'ground'; ctl.still();
   if (v === 'detail' && window.DetailCam) { if (POV.body) POV.body.visible = false; S.spin = false; $('vSpin').setAttribute('aria-pressed', false); DetailCam.enter(to); return; }
   cam.up.set(0, 1, 0);
   if (v !== 'pov') { if (POV.body) POV.body.visible = false; cam.fov = 50; cam.near = .1; cam.far = 4000; cam.updateProjectionMatrix(); }
-  if (v === 'pov') { povStart(from === 'detail' ? at : null); return; }
+  if (v === 'pov') { povStart(from === 'detail' ? at : null, lv); return; }
   if (v === 'orbit') { ctl.target.set(0, -R, 0); if (at && world) { const w = at.clone().applyQuaternion(world.root.quaternion); if (Math.abs(w.y) > .98) cam.up.set(0, 0, -1); cam.position.copy(w).multiplyScalar(R * 3).add(ctl.target); } else cam.position.set(R * 1.6, R * .7, R * 1.9);
     ctl.minDistance = R * 1.05; ctl.maxDistance = Infinity; }
   else { const hy = world && world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0;   // on the start ground (Water: the start island)
@@ -456,13 +457,13 @@ function stepCleaves(dt) { if (!cleaves.length) return; World3D.BEND.w = world.R
 const POV = {back: 0, fov: 50, body: null, u: null, f: null, pitch: -.08, feet: 0, vz: 0, keys: new Set(), drag: null, jumpHeld: false, moving: 0, air: false};
 const POV_EYE = 1.6, POV_WALK = 8, POV_RUN = 26, POV_TURN = 2.6, POV_BODY = .35, POV_STEP = .45;
 const tan = (v, u) => v.addScaledVector(u, -v.dot(u)).normalize();
-function povStart(at) { if (!world) return;
+function povStart(at, lv) { if (!world) return;
   // the start ground (the top of the planet as it stands now), facing the way the camera looked
   const iq = world.root.quaternion.clone().invert();
   POV.u = at ? at.clone() : new THREE.Vector3(0, 1, 0).applyQuaternion(iq).normalize();   // from Detail view: on the spot you were working on
   const look = new THREE.Vector3(); cam.getWorldDirection(look); look.applyQuaternion(iq);
   POV.f = tan(look, POV.u); if (!isFinite(POV.f.x) || POV.f.lengthSq() < .5) POV.f = tan(new THREE.Vector3(0, 0, -1).applyQuaternion(iq), POV.u);
-  POV.feet = povFloor(POV.u, Infinity); POV.back = 0; POV.fov = 50; POV.vz = 0; POV.air = false; POV.pitch = -.08; povPush(); povCam();
+  POV.feet = povFloor(POV.u, lv == null ? Infinity : lv + .1); POV.back = 0; POV.fov = 50; POV.vz = 0; POV.air = false; POV.pitch = -.08; povPush(); povCam();
   status('POV view: arrows / d-pad walk and turn · A / D side step · Shift run · Space jump · drag to look · click still fires the picked test.'); }
 // live solids taller than a step
 const povGhost = () => !!(window.DetailCam && DetailCam.see()), povSpeed = () => window.DetailCam ? DetailCam.speed() : 1;   // See-through on: scenery never holds the walker
@@ -498,7 +499,14 @@ function povStep(dt) { if (!world) return; if (!POV.u) povStart(); const K = POV
   if (turn) f.applyAxisAngle(u, -turn * POV_TURN * Math.sqrt(povSpeed()) * dt);
   const sp = (run ? POV_RUN : POV_WALK) * povSpeed() * dt, right = new THREE.Vector3().crossVectors(f, u).normalize();
   const mv = f.clone().multiplyScalar(fw).addScaledVector(right, side); POV.moving = mv.length() ? (run ? 2 : 1) : 0;
-  if (POV.moving) { mv.normalize().multiplyScalar(sp / R); const u0 = u.clone(), v0 = POV.feet; u.add(mv).normalize(); povGround(u0, v0); const in0 = POV.vault != null, g1 = povGround(u, v0); if ((in0 || POV.vault != null) && g1 > v0 + 1.2) u.copy(u0); tan(f, u); }   // a step along the sphere, the facing carried along
+  // a step along the sphere, the facing carried along; near caves in short steps that slide along the rock instead of sticking to it
+  if (POV.moving) { mv.normalize(); const cave = v => window.DetailCam ? DetailCam.caveAt(v) : null, near = !!(world.cvN || (world.regions || []).some(g => g.type === 'cave')), n = near ? Math.max(1, Math.ceil(sp / .4)) : 1; let h = POV.feet;
+    for (let i = 0; i < n; i++) { const u0 = u.clone(), I0 = near ? cave(u0) : null, in0 = !!(I0 && I0.roofed && h < Math.min(I0.top - 1.2, I0.vault)); let ok = false;
+      for (const a of near ? [0, .45, -.45, .9, -.9, 1.3, -1.3] : [0]) { const d = tan(mv.clone(), u0).applyAxisAngle(u0, a); u.copy(u0).addScaledVector(d, sp / n * Math.cos(a) / R).normalize(); if (!near) { ok = true; break; }
+        const I = cave(u), in1 = !!(I && I.roofed && h < Math.min(I.top - 1.2, I.vault)), g = in1 ? I.floor : world.hU(u); if (!in0 && !in1 || g - h < DetailCam.rise() && !(in1 && I.vault - g < 1.7) && !DetailCam.tight(u, d, g, .5)) { h = Math.max(h, g); if (!POV.air) h = g; ok = true; break; } }
+      if (!ok) { u.copy(u0); break; } }
+    { const I = near ? cave(u) : null; if (I && I.roofed && h < Math.min(I.top - 1.2, I.vault)) DetailCam.keepOff(u, h, 1); }
+    if (near && !POV.air && povGround(u, POV.feet) > h + 1.2) POV.feet = h; tan(f, u); }
   povPush();
   // gravity: the world's jump (same maths as the jumping stand-in, px -> m at 1.8 m = 88 px)
   const J = jumpInfo(), PXM = 1.8 / 88, fl = povFloor(u, POV.feet);
@@ -514,19 +522,21 @@ function povCam() { const u = POV.u, f = POV.f, R = world.R, q = world.root.quat
   const eye = u.clone().multiplyScalar(R + feet + POV_EYE + bob);
   const upW = u.clone().applyQuaternion(q), right = new THREE.Vector3().crossVectors(f, u).normalize();
   const dir = f.clone().multiplyScalar(Math.cos(POV.pitch)).addScaledVector(u, Math.sin(POV.pitch)).applyQuaternion(q);
-  world.root.updateMatrixWorld(true); const eyeW = world.root.localToWorld(eye);
+  world.root.updateMatrixWorld(true); const eyeW = world.root.localToWorld(eye.clone());
   // zoom (wheel): pulled back behind the eyes along the look, no limit; zoomed in past the eyes = a narrower lens
-  cam.position.copy(eyeW).addScaledVector(dir, -POV.back);
-  { // looking up while pulled back must not push the camera under the ground / through the planet: keep it over the surface
+  const I = window.DetailCam ? DetailCam.caveAt(u) : null, inCave = !!(I && I.roofed && feet < Math.min(I.top - 1.2, I.vault));   // in a cave the pulled-back camera stays in it
+  const back = inCave ? Math.min(POV.back, Math.max(0, (x => x === Infinity ? 0 : x)(DetailCam.openWay(eye, dir.clone().applyQuaternion(q.clone().invert()).negate(), Math.min(60, POV.back))))) : POV.back;
+  cam.position.copy(eyeW).addScaledVector(dir, -back);
+  if (!inCave) { // looking up while pulled back must not push the camera under the ground / through the planet: keep it over the surface
     const c = world.root.getWorldPosition(new THREE.Vector3()), o = cam.position.clone().sub(c), L = o.length(), cu = o.clone().divideScalar(L || 1).applyQuaternion(q.clone().invert());
     const min = R + povFloor(cu, Infinity) + .5; if (L < min) cam.position.copy(c).addScaledVector(o.normalize(), min); }
   cam.up.copy(upW); cam.lookAt(eyeW.clone().add(dir));
-  const far = Math.max(4000, POV.back * 4), near = Math.max(.05, POV.back / 2000);
+  const far = Math.max(4000, POV.back * 4), near = Math.max(.05, back / 2000);
   if (cam.fov !== POV.fov || cam.far !== far || cam.near !== near) { cam.fov = POV.fov; cam.far = far; cam.near = near; cam.updateProjectionMatrix(); }
   // the walker's own body, seen once the camera is pulled back
   if (!POV.body) { POV.body = standIns().a; const v = new THREE.Mesh(new THREE.BoxGeometry(.26, .08, .1), new THREE.MeshBasicMaterial({color: 0x101828}));
     v.position.set(0, 1.52, -.17); POV.body.add(v); scene.add(POV.body); }   // a visor on its front (-z = the way it faces)
-  POV.body.visible = POV.back > .4; if (POV.body.visible) { POV.body.position.copy(world.root.localToWorld(u.clone().multiplyScalar(R + feet)));
+  POV.body.visible = back > .4; if (POV.body.visible) { POV.body.position.copy(world.root.localToWorld(u.clone().multiplyScalar(R + feet)));
     const fW = f.clone().applyQuaternion(q), rW = right.clone().applyQuaternion(q);
     POV.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rW, upW, fW.negate())); } }
 function povZoom(dy) { const k = Math.exp(Math.max(-300, Math.min(300, dy)) * .0015);
