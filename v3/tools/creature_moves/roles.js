@@ -190,7 +190,7 @@ for(const id of ['bandtroll','leathdrake','orc','pachy','skeleton_mage','skeleto
   T('griffin',{atkK:1.6,hitK:1.5});T('iceelemental',{atkK:2,hitK:1.8});T('fireelemental',{atkK:2.2,hitK:1.5});T('antqueen',{atkK:1.8,hitK:1.8});
   T('mythicwhale',{atkK:1.8});T('seamonster',{atkK:1.6});T('scarecrow',{atkK:1.5});T('arachnobeast',{hitK:1.8});T('moth',{atkK:1.6,hitK:1.6});
   T('beebird',{atkK:1.6});T('butterflyblue',{atkK:1.6});T('butterfly',{atkK:1.4});T('jellyfish',{atkK:1.5,hitK:1.5});T('chestmimic',{atkK:1.5});}
-{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('predator',{roll:62});T('robin',{fall:'fwd'});
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('predator',{roll:62});T('robin',{fallSide:1,hitRoot:15});
   ROLES.unfallenking.attach=[['Axe_bone','DEF-handR']];}   // the axe stands at the root: carried by the right hand
 ROLES.nightbeast.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:6,knee:10}))});   // its legs break under foot IK (stretched skin): hip-swing walk
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};for(const id of ['butterfly','butterflyblue','moth'])T(id,{landRoll:4});}
@@ -214,3 +214,22 @@ Object.assign(ROLES.redwyvern.o,{dieWingK:0,wingK:.001,landRoll:10});   // its w
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('spermwhale',{dieFlat:1,swimA:11});T('orca',{dieFlat:1});T('seamonster',{dieFlat:1});T('bladesword',{landPitch:88,landRoll:0});
   T('tentacleplant',{curlK:-.6});T('moonleviathan',{whipK:.3});T('scourger',{fallDeg:100,deadArmL:-50,deadArmR:-66});T('catfishmech',{fallDeg:100});T('werewolf',{fall:'fwd',deadArmL:-50,deadArmR:-66});}
 Object.assign(ROLES.spermwhale.o,{settle:false});Object.assign(ROLES.tentacleplant.o||(ROLES.tentacleplant.o={}),{settle:false,curlK:.35});
+// round 6: propped / upright deaths roll onto a flank instead (fallSide), hurts with no spine lean the whole body back (hitRoot)
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};
+  for(const id of ['scourger','catfishmech','cragle','scarecrowmonster','unfallenking'])T(id,{fallSide:1,hitRoot:8,hitK:1.4});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};
+  for(const id of ['oldking','cyborgoni','plaguedoctor','lizardman','werewolf','mimic','infandum','ghoul','orcwarrior'])T(id,{fallSide:1,hitRoot:6});
+  for(const id of ['zorag','moonleviathan','chinesedragon'])T(id,{dieFlat:1,settle:false});}
+// round 7: props / wings / robes / plates that stand up off a dead body: everything below the torso is a ragdoll part (falls until it touches)
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};const RAG={floppy:'.*',floppyMax:85,passes:3};
+  for(const id of ['oldking','cyborgoni','plaguedoctor','scourger','infandum','mimic','scarecrowmonster','lizardman','cragle','catfishmech'])T(id,{settle:RAG});
+  T('zorag',{settle:undefined,settleO:RAG});T('chinesedragon',{settle:undefined,settleO:RAG});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};const RAG={floppy:'.*',floppyMax:85,passes:3};
+  for(const id of ['leviathan','predator','blackdragon','fox','zagmatorah'])T(id,{settle:RAG});
+  for(const id of ['seal','orca','chestmimic','tentacle','redwyvern','bogking','crab','moth','seagull','swiftdragon','hatchling','seamonster','kraken','tentacleplant','moonleviathan'])
+    T(id,{settle:ROLES[id].o&&ROLES[id].o.settle===false?false:undefined,settleO:RAG});}
+// round 8: hurts that barely read
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('robin',{hitRoot:26,hitK:1.6});T('unfallenking',{hitRoot:0,hitK:1.7});
+  T('walkerbot',{hitK:1.6});T('scourger',{hitK:1.8,hitRoot:12});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('chestmonster',{hitK:1.7});T('seaserpent',{hitK:1.8});T('bat',{hitK:1.8});
+  T('chestmimic',{settle:undefined,settleO:undefined});T('predator',{settle:undefined});}   // the ragdoll broke the box apart / flipped the predator
