@@ -67,13 +67,11 @@ const Landscape = (function () {
 
   /* compose(K): K = the terrain builder's kit {R, T, flat, rnd, r, add, strip, along, beyond, away, spot, lake, mC, vC, hC}
      mC = mountains [{c, rad, H}], vC = valleys [{c, e, rad, D}], hC = hill spots [{c, rad, H}] (unit vectors, metres). */
-  function compose(K) {
+  // the link tables for kit K (shared by compose() and the Asset painter's one(); building them draws no random numbers).
+  // ov = sizes of a painted hill group {hH, hR}
+  function kit(K, ov) {
     const T = K.T, R = K.R, r = K.r, rnd = K.rnd, P2 = Math.PI * 2;
-    const st = STYLES[T.compose_style] && T.compose_style !== 'custom' ? STYLES[T.compose_style] : null;
-    const mL = st ? st[1] : T.mountain_links || [], vL = st ? st[2] : T.valley_links || [], hL = st ? st[3] : T.hill_links || [];
-    const pick = L => L[rnd() * L.length | 0], chance = Math.max(0, Math.min(100, T.link_pct == null ? 70 : T.link_pct)) / 100;
-    const each = Math.max(1, Math.min(3, Math.round(T.links_each || 1)));
-    const hH = T.hill_form === 'domes' ? Math.max(1, T.hill_height_m) : Math.max(2.5, T.hill_height_m * 2), hR = Math.max(3, T.hill_size_m || 10);
+    const hH = ov && ov.hH ? ov.hH : T.hill_form === 'domes' ? Math.max(1, T.hill_height_m) : Math.max(2.5, T.hill_height_m * 2), hR = ov && ov.hR ? ov.hR : Math.max(3, T.hill_size_m || 10);
     const vD = Math.max(1.5, T.valley_depth_m || 6), gw = Math.max(2, T.gorge_width_m || 6);
     // ---- pieces
     const dome = (c, rad, H) => { for (let k = 0; k < 3; k++) K.add(k ? K.away(c, rad * r(0, .07)) : c, rad * (1 - k * .3), H / 3, 1); };
@@ -140,6 +138,16 @@ const Landscape = (function () {
       islets: c => { K.add(c, hR * 1.5, -hH * .9, 1); K.lake(c, hR * 1.3); for (let k = 0; k < 2 + (rnd() * 2 | 0); k++) dome(at(c, r(0, P2), hR * r(0, .7)), hR * r(.25, .4), hH * r(.7, 1)); },
       drumlins: c => { const a = r(0, P2); for (let k = 0; k < 4 + (rnd() * 2 | 0); k++) { const p = at(c, r(0, P2), hR * r(0, 2.2)); for (let j = -1; j <= 1; j++) K.add(at(p, a, j * hR * .45), hR * .55, hH * .45 * (j ? .7 : 1), 1); } },
       arena_rim: () => { const d = Math.max(K.flat + hR * .7, 10), a0 = r(0, P2), N0 = new THREE.Vector3(0, 1, 0); for (let k = 0; k < 4; k++) dome(at(N0, a0 + k * .45, d), hR * r(.6, .85), hH * r(.8, 1.2)); }};
+    return {M, V, H}; }
+  // one link at a painted spot (js/worldpaint.js): group 'mountain' x = {c, rad, H}, 'valley' {c, e, rad, D}, 'hill' c
+  function one(K, group, id, x, ov) { const F = kit(K, ov)[group === 'mountain' ? 'M' : group === 'valley' ? 'V' : 'H']; if (!F[id]) return false; F[id](x); return true; }
+  function compose(K) {
+    const T = K.T, R = K.R, rnd = K.rnd;
+    const st = STYLES[T.compose_style] && T.compose_style !== 'custom' ? STYLES[T.compose_style] : null;
+    const mL = st ? st[1] : T.mountain_links || [], vL = st ? st[2] : T.valley_links || [], hL = st ? st[3] : T.hill_links || [];
+    const pick = L => L[rnd() * L.length | 0], chance = Math.max(0, Math.min(100, T.link_pct == null ? 70 : T.link_pct)) / 100;
+    const each = Math.max(1, Math.min(3, Math.round(T.links_each || 1)));
+    const {M, V, H} = kit(K), hR = Math.max(3, T.hill_size_m || 10);
     const used = {mountain: {}, valley: {}, hill: {}}, note = (g, id) => { used[g][id] = (used[g][id] || 0) + 1; };
     const apply = (L, F, g, x) => { for (let k = 0; k < each; k++) { const id = pick(L); if (!F[id]) continue; F[id](x); note(g, id); } };
     // links are sized from the mountain, but never bigger than a fair share of the planet (a great mountain stays the
@@ -171,6 +179,6 @@ const Landscape = (function () {
     prop:     {plain: 1, foot: .8, floor: .5, shore: .8, high: .5, peak: .1},
     column:   {plain: .8, foot: .8, floor: .6, shore: .5, high: .8, peak: .6}};
   function want(kind, z) { const t = WANT[kind]; return t && z in t ? t[z] : 1; }
-  return {MOUNTAIN, VALLEY, HILL, STYLES, compose, zone, want, WANT};
+  return {MOUNTAIN, VALLEY, HILL, STYLES, compose, one, zone, want, WANT};
 })();
 if (typeof window !== 'undefined') window.Landscape = Landscape;

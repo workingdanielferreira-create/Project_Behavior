@@ -1,0 +1,255 @@
+'use strict';
+/* assetpaint.js: World Studio 3D's "Asset painter" (Daniel 2026-12-25), the page half of js/worldpaint.js.
+   Works like Weight Studio's brush, but it paints environment assets: pick an asset (every one World Studio knows:
+   land shapes, regions, every tree / rock / column / prop / building of every art theme, any kit model, ground cover,
+   the eraser), switch Paint on and click / drag over the planet. Things land on the spot at once; land, regions and
+   erased land are rebuilt when the stroke ends. Paint over a generated world (its seed is fixed on the first stroke, so
+   the same world stays under the paint), or start from a Blank planet. Save planet keeps the whole world as
+   characters/planets/<name>.planet.json and lists it under "My planets" in the Planet preset menu, so it can be picked
+   for the battles (it becomes world3d.json, which the game reads).
+   Mouse (Paint on): left = paint, right drag = turn the view, wheel = zoom. Keys: P = Paint on / off, [ ] = brush size,
+   Ctrl+Z / Ctrl+Y = undo / redo. Uses the page's globals (S, world, scene, cam, cvs, ctl, $, esc, status, rebuild,
+   buildPanel, autoOn, autoSave, asT, setView). */
+window.APaint = (() => {
+  const WP = WorldPaint, LS_SET = 'pbWorld3dPaintSet', LS_MINE = 'pbWorld3dPlanets';
+  const A = {on: false, id: 'tree:round', q: '', set: {}, hist: [], at: 0, down: null, stroke: 0, ghosts: [], planets: [], kit: '', busy: false};
+  try { A.set = JSON.parse(localStorage.getItem(LS_SET) || '{}') || {}; } catch (e) {}
+  try { const a = localStorage.getItem('pbWorld3dPaintAsset'); if (a && WP.def(a)) A.id = a; } catch (e) {}
+  const pn = () => +$('showPlanet').value || 1, key = () => 'p' + pn();
+  const list = () => { const P = S.cfg.paint = S.cfg.paint || {}; return P[key()] = P[key()] || []; };
+  const D = () => WP.def(A.id) || WP.def('tree:round');
+  // the brush settings of the picked asset (remembered per asset)
+  const B = () => { const d = D(), s = A.set[d.id] || {};
+    return {r: s.r != null ? s.r : d.r || 4, n: s.n != null ? s.n : d.n || 1, s: s.s != null ? s.s : 100, j: s.j != null ? s.j : 20, h: s.h != null ? s.h : d.h || 0, turn: s.turn || 'random'}; };
+  function setB(k, v) { const d = D(), s = A.set[d.id] = A.set[d.id] || {}; s[k] = v; try { localStorage.setItem(LS_SET, JSON.stringify(A.set)); } catch (e) {} }
+
+  /* ---------------------------------------------------------------- the panel section */
+  const css = document.createElement('style'); css.textContent = `
+    #apSec .aplist { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); }
+    #apSec .aplist h4 { margin: 8px 2px 4px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    #apSec .aplist h4:first-child { margin-top: 2px; }
+    #apSec .aplist .chips button { min-height: 26px; padding: 2px 9px; font-size: 12px; }
+    #apSec .aplist .chips button.wait { border-style: dashed; }
+    #apSec .apnote { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    #apSec .apnote b { color: var(--fg); font-weight: 600; }
+    #apSec input[type=search] { font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; flex: 1; min-width: 0; }
+    #apSec .row.wrap { flex-wrap: wrap; }
+    #apOn[aria-pressed="true"], #vPaint[aria-pressed="true"] { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }`;
+  document.head.appendChild(css);
+  const el = document.createElement('details'); el.id = 'apSec'; el.dataset.id = 'assetpaint'; el.open = true;
+  el.innerHTML = '<summary><span class="dot" aria-hidden="true"></span>Asset painter<span class="chev" aria-hidden="true">›</span></summary><div class="sec">' +
+    '<p class="help">Pick an asset, switch <b>Paint</b> on and click or drag over the planet. Left = paint · right drag = turn the view · wheel = zoom · <kbd>P</kbd> paint on / off · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo. Works on any planet of the preview (menu over it).</p>' +
+    '<div class="f"><div class="row wrap"><button type="button" id="apOn" aria-pressed="false">Paint</button><button type="button" id="apUndo" title="Undo the last stroke (Ctrl+Z)">Undo</button><button type="button" id="apRedo" title="Redo (Ctrl+Y)">Redo</button>' +
+    '<button type="button" id="apClear" title="Take everything painted on this planet away">Clear painting</button></div></div>' +
+    '<div class="f"><div class="row wrap"><button type="button" id="apBlank" title="Start from scratch: a bare planet (no generated mountains, trees, rocks, buildings, grass or regions; sky, gravity and the rules stay) to paint on">Blank planet</button>' +
+    '<button type="button" id="apSave" class="primary" title="Keep this whole world (all its planets, settings and painting) as characters/planets/<name>.planet.json; it is listed under My planets in the Planet preset menu">Save planet…</button><button type="button" id="apBack" title="Bring back the world you had before you last opened a saved planet, made a blank one or put all settings back to defaults">Restore backup</button></div></div>' +
+    '<div class="f"><div class="row"><input type="search" id="apQ" placeholder="Find an asset…" aria-label="Find an asset"></div><div class="aplist" id="apList" role="listbox" aria-label="Assets"></div></div>' +
+    '<div class="f" id="apModel" hidden><div class="row"><label for="apKit">Art kit</label><select id="apKit"></select></div><div class="row"><label for="apName">Model</label><select id="apName"></select></div></div>' +
+    '<div class="apnote" id="apNow"></div>' +
+    '<div class="f"><div class="row"><label for="apR">Brush radius (m)</label></div><div class="row"><input type="range" id="apRs" min="0.5" max="80" step="0.5" aria-label="Brush radius (m)"><input type="number" id="apR" step="0.5"></div></div>' +
+    '<div class="f" id="apNf"><div class="row"><label for="apN" id="apNl">Per dab</label></div><div class="row"><input type="range" id="apNs" min="1" max="40" step="1" aria-label="How many per dab"><input type="number" id="apN" step="1"></div></div>' +
+    '<div class="f" id="apSf"><div class="row"><label for="apS">Size (%)</label></div><div class="row"><input type="range" id="apSs" min="20" max="400" step="5" aria-label="Size (%)"><input type="number" id="apS" step="5"></div></div>' +
+    '<div class="f" id="apJf"><div class="row"><label for="apJ">Size spread (%)</label></div><div class="row"><input type="range" id="apJs" min="0" max="80" step="5" aria-label="Size spread (%)"><input type="number" id="apJ" step="5"></div></div>' +
+    '<div class="f" id="apHf"><div class="row"><label for="apH" id="apHl">Height (m)</label></div><div class="row"><input type="range" id="apHs" min="-40" max="80" step="0.5" aria-label="Height (m)"><input type="number" id="apH" step="0.5"></div></div>' +
+    '<div class="f" id="apTf"><div class="row"><label for="apT">Turn</label><select id="apT"><option value="random">Random</option><option value="stroke">Face along the drag</option></select></div></div>' +
+    '<div class="apnote" id="apCount"></div></div>';
+  const q = id => el.querySelector('#' + id);
+  function mount() { $('side').prepend(el); drawAll(); }
+
+  function drawList() { const Q = A.q.trim().toLowerCase(), cat = WP.catalog(); let h = '';
+    for (const g of WP.GROUPS) { const L = cat.filter(o => o.group === g && (!Q || (o.label + ' ' + g + ' ' + (o.note || '') + ' ' + o.id).toLowerCase().includes(Q))); if (!L.length) continue;
+      h += '<h4>' + esc(g) + '</h4><div class="chips">' + L.map(o => '<button type="button" role="option" data-ap="' + esc(o.id) + '" aria-pressed="' + (o.id === A.id || o.pick && /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id)) + '"' +
+        (o.kits && !WP.kitsReady(o) ? ' class="wait"' : '') + ' title="' + esc((o.note || o.label) + (o.kits && !WP.kitsReady(o) ? ' (its art loads on the first dab)' : '')) + '">' + esc(o.label) + '</button>').join('') + '</div>'; }
+    q('apList').innerHTML = h || '<div class="apnote">Nothing matches.</div>'; }
+  function drawBrush() { const d = D(), b = B(), kind = d.kind;
+    const put = (id, v) => { q(id).value = v; q(id + 's').value = v; };
+    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); q('apT').value = b.turn;
+    const item = kind === 'item', cover = kind === 'cover';
+    q('apNf').hidden = !(item || cover); q('apSf').hidden = q('apJf').hidden = !(item || cover); q('apTf').hidden = !item;
+    q('apHf').hidden = !(kind === 'land' && !d.level || d.type === 'cave'); q('apHl').textContent = d.type === 'cave' ? 'Mountain height (m)' : d.h < 0 ? 'Depth (m, below 0 = down)' : 'Height (m)';
+    q('apNl').textContent = cover ? 'Pieces per dab' : 'Things per dab'; q('apNs').max = cover ? 200 : 40;
+    q('apModel').hidden = !(d.pick || /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id));
+    const tip = {land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
+      item: 'Each thing lands where it fits (no piling on other solids).', cover: 'Small decoration, no collisions.', tool: 'Drag over what should go.'}[kind] || '';
+    q('apNow').innerHTML = '<b>' + esc(d.label) + '</b> · ' + esc(d.group) + (d.note ? '<br>' + esc(d.note) : '') + '<br>' + esc(tip); syncRing(); }
+  function drawCount() { const L = list(), by = {}; L.forEach(x => { const d = WP.def(x.a); const g = d ? d.group : '?'; by[g] = (by[g] || 0) + 1; });
+    const parts = Object.entries(by).map(([g, n]) => esc(g) + ' ' + n);
+    q('apCount').innerHTML = 'Planet ' + pn() + ': ' + (L.length ? L.length + ' dabs painted (' + parts.join(' · ') + ')' : 'nothing painted yet') + (S.cfg.planet.seed ? ' · world seed ' + S.cfg.planet.seed + ' (fixed)' : '');
+    histOk(); q('apUndo').disabled = A.at <= 0; q('apRedo').disabled = A.at >= A.hist.length; el.querySelector('.dot').className = 'dot' + (A.on ? ' on' : ''); }
+  function drawAll() { drawList(); drawBrush(); drawCount(); drawModel(); q('apOn').setAttribute('aria-pressed', A.on); const v = $('vPaint'); if (v) v.setAttribute('aria-pressed', A.on); }
+  // "Any model of any art kit": kit + model menus (the names come from the loaded kit)
+  function drawModel() { if (q('apModel').hidden) return; const kits = Object.keys(EnvKits.FILES); if (!A.kit) A.kit = (/^model:([^:]+):/.exec(A.id) || [])[1] || 'vehicles';
+    q('apKit').innerHTML = kits.map(k => '<option value="' + k + '"' + (k === A.kit ? ' selected' : '') + '>' + esc(k + ' (' + EnvKits.FILES[k] + ')') + '</option>').join('');
+    const names = EnvKits.names ? EnvKits.names(A.kit) : [];
+    if (!names.length) { q('apName').innerHTML = '<option value="">' + (EnvKits.state(A.kit) === -1 ? 'art not found' : 'loading the kit…') + '</option>'; if (EnvKits.state(A.kit) == null) EnvKits.loadKits([A.kit], () => drawModel()); return; }
+    const cur = (/^model:[^:]+:(.+)$/.exec(A.id) || [])[1];
+    q('apName').innerHTML = '<option value="">Pick a model…</option>' + names.map(n => '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join(''); }
+  function pick(id) { A.id = id; try { localStorage.setItem('pbWorld3dPaintAsset', id); } catch (e) {} drawAll(); const d = D();
+    if (d.kits && !WP.kitsReady(d) && typeof EnvKits !== 'undefined') EnvKits.loadKits(d.kits.filter(k => EnvKits.state(k) == null), () => drawList());
+    if (!A.on) status('Picked ' + d.label + ': switch Paint on (P) and click / drag over the planet.'); }
+  q('apList').addEventListener('click', e => { const b = e.target.closest('button[data-ap]'); if (!b) return; const d = WP.def(b.dataset.ap); if (d.pick) { A.id = 'model'; drawAll(); return; } pick(b.dataset.ap); });
+  q('apQ').addEventListener('input', () => { A.q = q('apQ').value; drawList(); });
+  q('apKit').onchange = () => { A.kit = q('apKit').value; drawModel(); };
+  q('apName').onchange = () => { if (q('apName').value) pick('model:' + A.kit + ':' + q('apName').value); };
+  for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h']]) {
+    const f = v => { v = parseFloat(v); if (!isFinite(v)) return; setB(k, v); q(id).value = v; q(id + 's').value = v; if (k === 'r') syncRing(); };
+    q(id).addEventListener('input', () => f(q(id).value)); q(id + 's').addEventListener('input', () => f(q(id + 's').value)); }
+  q('apT').onchange = () => setB('turn', q('apT').value);
+  function setOn(v) { A.on = !!v; if (A.on) { S.spin = false; $('vSpin').setAttribute('aria-pressed', false); ctl.mouseButtons.RIGHT = THREE.MOUSE.ROTATE; if (S.view === 'pov') setView('orbit'); status('Paint on: ' + D().label + ' · left = paint · right drag = turn the view · P = off.'); }
+    else { ctl.mouseButtons.RIGHT = THREE.MOUSE.PAN; ring.visible = false; status('Paint off: drag turns the planet again, a click fires the picked test.'); } drawAll(); }
+  q('apOn').onclick = () => setOn(!A.on);
+  { const v = document.createElement('button'); v.type = 'button'; v.id = 'vPaint'; v.setAttribute('aria-pressed', 'false'); v.textContent = 'Paint';
+    v.title = 'Asset painter: paint the asset picked in the panel (section Asset painter) over the planet. P = on / off'; v.onclick = () => { setOn(!A.on); el.open = true; }; $('vOrbit').before(v); }
+
+  /* ---------------------------------------------------------------- the brush ring */
+  const ring = (() => { const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); }
+    const g = new THREE.BufferGeometry().setFromPoints(pts), r = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .9}));
+    const inner = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .35})); inner.scale.setScalar(.12); r.add(inner);
+    r.renderOrder = inner.renderOrder = 40; r.visible = false; scene.add(r); return r; })();
+  const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a};
+  let hov = null;
+  function syncRing() { if (!A.on || !hov) { ring.visible = false; return; } const c = world.root.position, n = hov.p.clone().sub(c).normalize();
+    ring.visible = true; ring.position.copy(hov.p).addScaledVector(n, .05); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); ring.scale.setScalar(Math.max(.3, B().r)); ring.material.color.setHex(KCOL[D().kind] || 0xffffff); }
+  const ray = new THREE.Raycaster(), m2 = new THREE.Vector2();
+  function hit(e) { if (!world) return null; const r = cvs.getBoundingClientRect(); m2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(m2, cam);
+    const h = ray.intersectObject(world.ground, false)[0]; if (!h) return null; world.root.updateMatrixWorld(true); return {p: h.point.clone(), u: world.root.worldToLocal(h.point.clone()).normalize()}; }
+
+  /* ---------------------------------------------------------------- painting */
+  const seed = () => (Math.random() * 2147483646 | 0) + 1, rnd = (a, b) => a + Math.random() * (b - a), f5 = u => u.toArray().map(x => +x.toFixed(5));
+  // a spot d m from c along a random heading
+  function near(c, d) { const t = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-8) return c.clone(); t.normalize();
+    return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / world.R).normalize(); }
+  // the planet needs these sections on before painted land / lakes / regions can show (counts 0 = nothing generated)
+  function ensure(d) { const C = S.cfg, notes = [];
+    if (!C.planet.enabled) { C.planet.enabled = true; notes.push('Planet on'); }
+    if ((d.kind === 'land' || d.kind === 'region') && !C.terrain.enabled) { Object.assign(C.terrain, {enabled: true, mountains: 0, valleys: 0, hills: 0, compose: false}); notes.push('Mountains & valleys on (none generated)'); }
+    if ((d.lake || d.type === 'swamp') && !C.water.enabled) { Object.assign(C.water, {enabled: true, lake_chance: 0, sea: false}); notes.push('Water on (no generated lakes)'); }
+    if (notes.length && C.ranges) for (const p in C.ranges) { const R = C.ranges[p];   // ranges would generate them anyway
+      if (R.terrain) ['mountains', 'valleys', 'hills', 'compose'].forEach(k => delete R.terrain[k]); if (R.water) ['lake_chance', 'sea'].forEach(k => delete R.water[k]); }
+    if (!C.planet.seed) { C.planet.seed = S.seed; notes.push('world seed fixed at ' + S.seed + ' so the same world stays under the paint'); }
+    if (notes.length) { buildPanel(); return notes.join(' · '); } return ''; }
+  function snap() { return JSON.stringify(list()); }
+  function startStroke(h) { const d = D(); A.note = ensure(d); A.before = snap(); A.stroke = (A.stroke || 0) + 1; const k = (Date.now() % 1e6) * 10 + (A.stroke % 10);
+    A.down = {u0: h.u.clone(), last: null, k, d, b: B(), rebuild: d.kind === 'land' || d.kind === 'region', n: 0, level: d.level ? (world.terrOn ? world.hU(h.u) : 0) : null, region: null};
+    dabAt(h.u, null); }
+  function moveStroke(h) { const s = A.down; if (!s || !s.last) return; const R = world.R, d = s.d, r = s.b.r;
+    if (d.kind === 'region') { if (s.region) { const dir = h.u.clone().sub(s.region.uv); if (dir.length() * R > 2) { s.region.y = headingOf(s.region.uv, dir, d); } } return; }
+    const gap = d.kind === 'land' ? (d.peaks ? r * 1.2 : d.line != null ? r * .5 : r) : d.kind === 'item' ? Math.max(.6, r * .8) : d.kind === 'cover' ? Math.max(.4, r * .7) : Math.max(.3, r * .4);
+    let dist = s.last.angleTo(h.u) * R; if (dist < gap) return;
+    while (dist >= gap) { const t = gap / dist, p = s.last.clone().lerp(h.u, t).normalize(); dabAt(p, p.clone().sub(s.last)); dist = s.last.angleTo(h.u) * R; } }
+  // region / cave heading: the angle round its own frame (regions.js frameAt(c, 0)); things: a yaw for world.orient
+  function headingOf(c, dir, d) { const F = Regions.frameAt(c, 0); const t = dir.clone().addScaledVector(c, -dir.dot(c)); return +Math.atan2(t.dot(F.e2), t.dot(F.e1)).toFixed(4); }
+  function dabAt(u, dir) { const s = A.down, d = s.d, b = s.b, L = list(); s.last = u.clone();
+    if (d.kind === 'tool') { const R = world.R, rad = b.r; let land = false;
+      const gone = new Set(), orig = L.slice();
+      for (let i = L.length - 1; i >= 0; i--) { const x = L[i]; if (x.a === 'erase') continue; const xd = WP.def(x.a); if (new THREE.Vector3(...x.u).normalize().angleTo(u) * R > rad) continue;
+        if (xd && (xd.kind === 'land' || xd.kind === 'region')) land = true; gone.add(x); L.splice(i, 1); }
+      // a ridge / gorge / range / lake stroke cut in two by the eraser: the part after the cut becomes a stroke of its own
+      // (else the rebuild would join the two ends again across the gap)
+      if (land) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || xd.kind !== 'land' || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
+          if (gone.has(x)) { t.cut = true; continue; } if (t.cut) { t.k = seed(); t.cut = false; } if (t.k != null) x.k = t.k; } }
+      L.push({a: 'erase', u: f5(u), r: rad}); WP.erase(world, u, rad); if (land) s.rebuild = true; s.n++; return; }
+    if (d.kind === 'land' && d.link) { if (s.region) return; const x = {a: d.id, u: f5(u), r: b.r, h: b.h, z: seed(), k: s.k}; L.push(x); s.region = x; ghost(u, b.r); s.n++; return; }
+    if (d.kind === 'land') { const x = {a: d.id, u: f5(u), r: b.r, z: seed(), k: s.k}; x.h = d.level ? +s.level.toFixed(2) : b.h; L.push(x); ghost(u, b.r); s.n++; return; }
+    if (d.kind === 'region') { if (s.region) return; const x = {a: d.id, u: f5(u), r: b.r, z: seed()}; if (d.type === 'cave') x.h = b.h; Object.defineProperty(x, 'uv', {value: u.clone(), enumerable: false}); L.push(x); s.region = x; ghost(u, b.r); s.n++; return; }
+    if (d.kind === 'cover' && WP.kitsFailed(d)) { if (!s.failed) status('The art of ' + d.label + ' could not be loaded: nothing painted.', true); s.failed = true; return; }
+    if (d.kind === 'cover') { L.push({a: d.id, u: f5(u), r: b.r, n: Math.round(b.n), s: +(b.s * (1 + rnd(-1, 1) * b.j / 100)).toFixed(1), z: seed()}); s.cover = true; s.n++; return; }
+    // things: n per dab, each where it fits inside the brush (a single click with 1 = right on the spot)
+    if (WP.kitsFailed(d)) { if (!s.failed) status('The art of ' + d.label + ' could not be loaded (missing file in v3/assets/env?): nothing painted. Run Update V3, then reload.', true); s.failed = true; return; }
+    const want = Math.max(1, Math.round(b.n)); let made = 0, wait = false;
+    for (let t = 0; t < want * 6 && made < want; t++) { const p = want === 1 && t === 0 ? u.clone() : near(u, Math.sqrt(Math.random()) * b.r);
+      let y = +rnd(0, Math.PI * 2).toFixed(3); if (b.turn === 'stroke' && dir && dir.lengthSq() > 1e-12) y = +(Regions.yawTo(p, dir, 'z')).toFixed(3);
+      const x = {a: d.id, u: f5(p), s: +(b.s * (1 + rnd(-1, 1) * b.j / 100)).toFixed(1), y, z: seed()};
+      if (d.kits && !WP.kitsReady(d)) { L.push(x); wait = true; made++; continue; }   // the art is still loading: kept, shown once it is in (rebuild)
+      if (WP.place(world, x, true)) { L.push(x); made++; } }
+    if (wait) { s.rebuild = true; s.waitArt = true; } s.n += made; }
+  function ghost(u, r) { const g = new THREE.Mesh(new THREE.RingGeometry(Math.max(.2, r * .92), Math.max(.3, r), 40), new THREE.MeshBasicMaterial({color: KCOL[D().kind], transparent: true, opacity: .45, depthTest: false, side: THREE.DoubleSide}));
+    g.rotation.x = -Math.PI / 2; const h = new THREE.Group(); h.add(g); world.orient(h, u, .3, 0); world.root.add(h); h.renderOrder = 39; A.ghosts.push(h); }
+  function clearGhosts() { A.ghosts.forEach(h => { if (h.parent) h.parent.remove(h); h.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); }); A.ghosts = []; }
+  function endStroke() { const s = A.down; A.down = null; if (!s) return; const after = snap();
+    if (after === A.before) { clearGhosts(); status(s.d.kind === 'item' ? 'No room there: every spot under the brush is taken or under water (erase, or paint somewhere open and dry).' : 'Nothing painted.', s.d.kind === 'item'); return; }
+    histOk(); A.hist.length = A.at; A.hist.push({p: key(), before: A.before, after, label: s.d.label}); if (A.hist.length > 60) A.hist.shift(); A.at = A.hist.length;
+    const msg = (s.d.kind === 'tool' ? 'Erased' : 'Painted ' + s.d.label + (s.n > 1 ? ' x' + s.n : '')) + (A.note ? ' · ' + A.note : '');
+    if (s.rebuild) { status(msg + ' · rebuilding the planet…'); setTimeout(() => { rebuild(true); clearGhosts(); status(msg + (s.waitArt ? ' (its art is loading: it shows as soon as it is in)' : '') + '.'); }, 30); }
+    else { if (s.cover || s.d.kind === 'tool') WP.cover(world, list()); status(msg + '.'); drawHud(); }
+    saved(); drawCount(); }
+  // a change to the painting: kept like any other setting (draft, auto-save to world3d.json -> the running game)
+  function saved() { S.dirty = true; try { localStorage.setItem('pbWorld3dDraft', JSON.stringify(S.cfg)); } catch (e) {}
+    if (autoOn() && S.dir) { clearTimeout(asT); asT = setTimeout(autoSave, 600); } }
+  function restore(p, txt, label, how) { const P = S.cfg.paint = S.cfg.paint || {}; P[p] = JSON.parse(txt); if (!P[p].length) delete P[p];
+    if ($('showPlanet').value !== p.slice(1)) { $('showPlanet').value = p.slice(1); buildPanel(); }
+    rebuild(true); saved(); drawCount(); status(how + ': ' + label + '.'); }
+  // the history belongs to one world: opening a file, a folder, a preset or a saved planet (a new S.cfg) starts it again
+  function histOk() { if (A.cfgRef !== S.cfg) { A.hist = []; A.at = 0; A.cfgRef = S.cfg; } }
+  function undo() { histOk(); if (A.at <= 0) return; const h = A.hist[--A.at]; restore(h.p, h.before, h.label, 'Undid'); }
+  function redo() { histOk(); if (A.at >= A.hist.length) return; const h = A.hist[A.at++]; restore(h.p, h.after, h.label, 'Redid'); }
+  q('apUndo').onclick = undo; q('apRedo').onclick = redo;
+  q('apClear').onclick = () => { const L = list(); if (!L.length) { status('Nothing painted on Planet ' + pn() + '.'); return; } if (!confirm('Take everything painted on Planet ' + pn() + ' away (' + L.length + ' dabs)? Undo brings it back.')) return;
+    histOk(); const before = snap(); A.hist.length = A.at; A.hist.push({p: key(), before, after: '[]', label: 'clear painting'}); A.at = A.hist.length; restore(key(), '[]', 'painting of Planet ' + pn(), 'Cleared'); };
+
+  // pointer: capture phase, so a painting press never reaches the orbit controls or the click test
+  const isPaint = e => A.on && world && (e.button === 0 || e.pointerType === 'touch') && !(window.WScene && WScene.on());
+  // (pressed over the sky: the stroke starts where the pointer first reaches the planet)
+  cvs.addEventListener('pointerdown', e => { if (!isPaint(e)) return; e.stopImmediatePropagation(); e.preventDefault(); A.press = true; try { cvs.setPointerCapture(e.pointerId); } catch (er) {} const h = hit(e); hov = h; syncRing(); if (h) startStroke(h); }, true);
+  cvs.addEventListener('pointermove', e => { if (!A.on || !world) return; const h = hit(e); hov = h; syncRing(); if (A.press) { e.stopImmediatePropagation(); if (h) { if (A.down) moveStroke(h); else startStroke(h); } } }, true);
+  const up = e => { if (!A.press) return; A.press = false; e.stopImmediatePropagation(); endStroke(); };
+  cvs.addEventListener('pointerup', up, true); cvs.addEventListener('pointercancel', up, true);
+  cvs.addEventListener('pointerleave', () => { if (!A.down) { hov = null; syncRing(); } });
+  addEventListener('keydown', e => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) { if (A.at > 0) { e.preventDefault(); undo(); } return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'y' || e.key === 'Y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { if (A.at < A.hist.length) { e.preventDefault(); redo(); } return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || S.view === 'pov') return;
+    if (e.code === 'KeyP') { setOn(!A.on); e.preventDefault(); }
+    else if (A.on && (e.key === '[' || e.key === ']')) { const r = Math.max(.5, Math.min(80, +(B().r * (e.key === ']' ? 1.2 : 1 / 1.2)).toFixed(1))); setB('r', r); drawBrush(); status('Brush radius ' + r + ' m.'); e.preventDefault(); } });
+
+  /* ---------------------------------------------------------------- Blank planet (start from scratch) */
+  q('apBack').onclick = () => { let j = null; try { j = JSON.parse(localStorage.getItem('pbWorld3dBackup') || 'null'); } catch (e) {} if (!j) { status('No backup yet (one is kept each time you open a saved planet or make a blank one).'); return; }
+    if (!confirm('Bring back the world you had before (it replaces this one; this one becomes the backup)?')) return;
+    try { localStorage.setItem('pbWorld3dBackup', JSON.stringify(S.cfg)); } catch (e) {}
+    S.cfg = World3D.merge(j); buildPanel(); rebuild(true); saved(); drawAll(); status('Backup restored.'); };
+  q('apBlank').onclick = () => { if (!confirm('Start from a blank planet? Nothing generated (no mountains, valleys, trees, rocks, columns, props, buildings, grass, regions or lakes; sky, haze, gravity, water and the break rules stay as set) and everything painted on all planets is cleared. Undo does not bring the old world back; Restore backup does.')) return;
+    try { localStorage.setItem('pbWorld3dBackup', JSON.stringify(S.cfg)); } catch (e) {}
+    const C = S.cfg; Object.assign(C.planet, {enabled: true, seed: C.planet.seed || S.seed});
+    Object.assign(C.terrain, {enabled: true, mountains: 0, valleys: 0, hills: 0, compose: false}); Object.assign(C.regions, {urban: 0, rural: 0, swamp: 0, desert: 0, caves: 0, start_in: 'none'});
+    Object.assign(C.scenery, {trees: 0, forest: false, groves: 0, crystals: 0, columns: 0}); Object.assign(C.pillars, {density: 0});
+    Object.assign(C.cover, {grass: 0, stones: 0, crystals: 0}); Object.assign(C.kits, {buildings: 0, props: 0}); Object.assign(C.water, {enabled: true, lake_chance: 0, sea: false});
+    Object.assign(C.placement, {arena_cover: 0});
+    if (C.ranges) for (const p in C.ranges) { const R = C.ranges[p]; ['terrain', 'scenery', 'pillars', 'cover', 'kits', 'regions'].forEach(s => { if (R[s]) delete R[s]; }); if (R.water) delete R.water.lake_chance; if (!Object.keys(R).length) delete C.ranges[p]; }
+    C.paint = {}; A.hist = []; A.at = 0; buildPanel(); rebuild(true); saved(); drawAll(); status('Blank planet: paint it from scratch (pick an asset, Paint on). Save planet keeps it.'); };
+
+  /* ---------------------------------------------------------------- Save planet + My planets in the Planet preset menu */
+  const slug = n => String(n).trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_').slice(0, 60);
+  async function scanPlanets() { const out = [];
+    if (S.dir) try { const d = await S.dir.getDirectoryHandle('planets'); for await (const [n, h] of d.entries()) { if (h.kind !== 'file' || !/\.planet\.json$/i.test(n)) continue;
+      try { const j = JSON.parse(await (await h.getFile()).text()); if (j && j.cfg) out.push({file: n, name: j.name || n.replace(/\.planet\.json$/i, ''), j}); } catch (e) {} } } catch (e) {}
+    try { const M = JSON.parse(localStorage.getItem(LS_MINE) || '{}'); for (const n in M) if (!out.some(o => o.name === n)) out.push({file: '', name: n, j: M[n], local: true}); } catch (e) {}
+    A.planets = out.sort((a, b) => a.name.localeCompare(b.name)); fillMenu(); }
+  function fillMenu() { const sel = $('presetSel'); sel.querySelectorAll('optgroup[data-mine]').forEach(g => g.remove()); if (!A.planets.length) return;
+    const g = document.createElement('optgroup'); g.label = 'My planets (Asset painter)'; g.dataset.mine = '1';
+    A.planets.forEach((p, i) => { const o = document.createElement('option'); o.value = 'mine:' + i; o.textContent = p.name + (p.local ? ' (this browser)' : ''); o.title = 'Saved ' + (p.j.saved || '') + (p.file ? ' · characters/planets/' + p.file : ''); g.appendChild(o); });
+    sel.appendChild(g); }
+  const pre = $('presetSel').onchange;
+  $('presetSel').onchange = function () { const v = this.value; if (!/^mine:/.test(v)) return pre.call(this); this.value = ''; const p = A.planets[+v.slice(5)]; if (!p) return;
+    if (!confirm('Open your planet “' + p.name + '”? It replaces the whole world here' + (autoOn() && S.dir ? ' and in world3d.json (auto-save is on)' : '') + '. The world you have now is kept as a backup in this browser (Asset painter: Restore backup).')) return;
+    try { localStorage.setItem('pbWorld3dBackup', JSON.stringify(S.cfg)); } catch (e) {}
+    S.cfg = World3D.merge(p.j.cfg); S.dirty = true; A.hist = []; A.at = 0; buildPanel(); rebuild(true); saved(); drawAll();
+    status('Opened your planet ' + p.name + (autoOn() && S.dir ? ': auto-saved as world3d.json, so the battles fight on it (a running game updates within a second).' : ': press Save to make it the battle planet (world3d.json).')); };
+  q('apSave').onclick = async () => { const last = A.lastName || ''; const name = prompt('Save this world as a planet. Name:', last); if (!name || !slug(name)) return; const nm = name.trim(); A.lastName = nm;
+    const cfg = World3D.merge(S.cfg); if (!cfg.planet.seed) cfg.planet.seed = S.seed;   // the same world every time it is opened
+    if (!S.cfg.planet.seed) { S.cfg.planet.seed = cfg.planet.seed; buildPanel(); }
+    const doc = {format: 'pb_planet', version: 1, name: nm, saved: new Date().toISOString(), cfg}, txt = JSON.stringify(doc, null, 1) + '\n', file = slug(nm) + '.planet.json';
+    if (S.dir) { try { const d = await S.dir.getDirectoryHandle('planets', {create: true}); try { await d.getFileHandle(file); if (!confirm('characters/planets/' + file + ' exists. Replace it?')) return; } catch (e) {}
+        const w = await (await d.getFileHandle(file, {create: true})).createWritable(); await w.write(txt); await w.close();
+        status('Saved planet ' + nm + ' as characters/planets/' + file + ': pick it under My planets in the Planet preset menu to fight on it.'); }
+      catch (e) { status('Could not save the planet: ' + e.message + (e.name === 'NotAllowedError' ? ' (click Reconnect)' : ''), true); return; } }
+    else { try { const M = JSON.parse(localStorage.getItem(LS_MINE) || '{}'); M[nm] = doc; localStorage.setItem(LS_MINE, JSON.stringify(M)); } catch (e) { status('This browser could not keep it (' + e.message + ').', true); }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = file; a.click();
+      status('Saved planet ' + nm + ' in this browser (and downloaded ' + file + ': put it in characters/planets/). Pick the characters folder to keep planets beside the game.'); }
+    scanPlanets(); };
+
+  function hud() { const L = list(); if (!L.length) return ''; const st = world && world.paintStats; return 'painted: <b>' + L.length + '</b> dabs' + (st ? ' · ' + st.things + ' things standing' : '') + (A.on ? ' · <b>Paint on</b> (' + esc(D().label) + ', ' + B().r + ' m)' : '') + '<br>' + (world && world.paintCap ? '<b style="color:#ff9a7a">painted land is full on this planet (900 shapes / 1,500 ridge pieces): new land strokes no longer change the ground (erase some)</b><br>' : ''); }
+  if (typeof EnvKits !== 'undefined') EnvKits.onLoad(() => { drawList(); drawModel(); });
+  const api = {A, mount, scan: scanPlanets, hud, on: () => A.on, setOn, pick};
+  setTimeout(() => { mount(); scanPlanets(); });
+  return api;
+})();
