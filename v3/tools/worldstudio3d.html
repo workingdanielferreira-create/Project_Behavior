@@ -111,7 +111,7 @@ details[open] summary .chev { transform: rotate(90deg); }
     <div class="vbar">
       <button type="button" id="vOrbit" aria-pressed="true">Orbit view</button>
       <button type="button" id="vGround" aria-pressed="false">Ground view</button>
-      <button type="button" id="vPov" aria-pressed="false" title="Walk the planet at a fighter's eye height: arrow keys / d-pad = walk and turn, A / D = side step, Shift = run, Space = jump (this world's gravity), drag = look round. A gamepad works too (d-pad, left stick walks + side steps, right stick looks, A jumps, a trigger runs).">POV view</button>
+      <button type="button" id="vPov" aria-pressed="false" title="Walk the planet at a fighter's eye height: arrow keys / d-pad = walk and turn, A / D = side step, Shift = run, Space = jump (this world's gravity), drag = look round, wheel = zoom (out behind you or in through a lens, no limit). A gamepad works too (d-pad, left stick walks + side steps, right stick looks, A jumps, a trigger runs).">POV view</button>
       <button type="button" id="vSpin" aria-pressed="true">Spin</button>
       <button type="button" id="reroll">New random world</button>
       <select id="showPlanet" aria-label="Which planet of the planet system to preview" title="Preview planet 1, 2 or 3 (their themes: section Environment kits)"><option value="1">Planet 1</option><option value="2">Planet 2</option><option value="3">Planet 3</option></select>
@@ -119,13 +119,12 @@ details[open] summary .chev { transform: rotate(90deg); }
       <button type="button" id="fxAgain" title="Fire the picked FX again at the last spot (a new random roll each time)">Again</button>
       <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it. It also sizes the tested FX and their damage: 2000 px/s = as set (x1), 4000 = twice as big and twice the damage, 1000 = half.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s), also the size and damage of the tested FX"><span id="tSpeedV">2000</span>&nbsp;px/s · FX <span id="tFxK">x1.00</span></label>
     </div>
-    <div class="tip">Drag = turn · wheel = zoom · click the planet = the picked test (test blast, an Impact FX blown away from the camera, or a ground cleave running away from the camera) · click water = test splash · Test splash also sizes the tested FX + their damage · Ground view to watch FX up close · POV view = walk the planet (arrows / d-pad, Shift run, Space jump, drag look)</div>
+    <div class="tip">Drag = turn round the planet (any way, over the poles) · right drag = pan · wheel = zoom (no limit) · click the planet = the picked test (test blast, an Impact FX blown away from the camera, or a ground cleave running away from the camera) · click water = test splash · Test splash also sizes the tested FX + their damage · Ground view to watch FX up close · POV view = walk the planet (arrows / d-pad, Shift run, Space jump, drag look, wheel zoom)</div>
     <div id="flashOv" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
   </div>
   <div class="side" id="side"></div>
 </div>
 <script src="../lib/three.min.js"></script>
-<script src="../lib/OrbitControls.js"></script>
 <script src="../js/landscape.js"></script>
 <script src="../js/placement.js"></script>   <!-- purposeful placement (before world3d.js) -->
 <script src="../js/regions.js"></script>   <!-- regions: towns, farms, swamps, deserts, caves (before world3d.js) -->   <!-- landscape composer (before world3d.js) -->
@@ -161,7 +160,45 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xb0c0ff, 0x201018, .8)); const sun = new THREE.DirectionalLight(0xffffff, .8); sun.position.set(-10, 20, 10); scene.add(sun);
 const cam = new THREE.PerspectiveCamera(50, 1, .1, 4000);
-const ctl = new THREE.OrbitControls(cam, cvs); ctl.enableDamping = true;
+/* Free orbit (Daniel 2026-12-26): you turn round the planet, it never stops you. Replaces three's OrbitControls, whose
+   up axis locks at the poles: a drag turns the camera about its OWN up and right axes (a trackball), so it goes over the
+   poles and round again with no end, and there is no zoom-out limit (only Orbit view's "not inside the planet").
+   Left drag = turn, right drag = pan (mouseButtons.RIGHT = ROTATE turns instead: the Asset painter), wheel / pinch =
+   zoom, a flick keeps turning a moment. Same fields the page and its modules use: target, min / maxDistance, enabled,
+   mouseButtons, update(). */
+const ctl = (() => {
+  const C = {target: new THREE.Vector3(), minDistance: .5, maxDistance: Infinity, enabled: true, enableDamping: true,
+    mouseButtons: {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN}};
+  const pts = new Map(); let mode = null, vx = 0, vy = 0, pend = [0, 0], pinch = 0, zoomK = 1;
+  const axes = () => { const fwd = C.target.clone().sub(cam.position).normalize(); let right = new THREE.Vector3().crossVectors(fwd, cam.up);
+    if (right.lengthSq() < 1e-10) right = new THREE.Vector3().crossVectors(fwd, Math.abs(fwd.x) < .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1));
+    right.normalize(); return {fwd, right, up: new THREE.Vector3().crossVectors(right, fwd).normalize()}; };
+  function turn(dx, dy) { if (!dx && !dy) return; const {right, up} = axes();
+    const q = new THREE.Quaternion().setFromAxisAngle(up, -dx).multiply(new THREE.Quaternion().setFromAxisAngle(right, -dy));
+    cam.position.sub(C.target).applyQuaternion(q).add(C.target); cam.up.copy(up).applyQuaternion(q).normalize(); }
+  function pan(dx, dy) { const {right, up} = axes(), k = cam.position.distanceTo(C.target) * 2 * Math.tan(cam.fov * Math.PI / 360) / Math.max(1, cvs.clientHeight);
+    const d = right.multiplyScalar(-dx * k).addScaledVector(up, dy * k); cam.position.add(d); C.target.add(d); }
+  const H = () => Math.max(1, cvs.clientHeight);
+  cvs.addEventListener('contextmenu', e => e.preventDefault());
+  cvs.addEventListener('pointerdown', e => { if (!C.enabled) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { cvs.setPointerCapture(e.pointerId); } catch (er) {}
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); mode = 'pinch'; return; }
+    const b = e.pointerType === 'touch' ? C.mouseButtons.LEFT : e.button === 2 ? C.mouseButtons.RIGHT : e.button === 1 ? C.mouseButtons.MIDDLE : C.mouseButtons.LEFT;
+    mode = b === THREE.MOUSE.PAN ? 'pan' : b === THREE.MOUSE.DOLLY ? 'dolly' : 'turn'; vx = vy = 0; });
+  cvs.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p || !C.enabled) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+    if (mode === 'pinch') { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && d) zoomK *= pinch / d; pinch = d; return; }
+    if (mode === 'pan') pan(dx, dy); else if (mode === 'dolly') zoomK *= Math.exp(dy * .005);
+    else { pend[0] += 2 * Math.PI * dx / H(); pend[1] += 2 * Math.PI * dy / H(); } });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2 && mode === 'pinch') mode = pts.size ? 'turn' : null; if (!pts.size) mode = null; };
+  cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  cvs.addEventListener('wheel', e => { if (!C.enabled) return; e.preventDefault(); zoomK *= Math.exp(Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode ? 33 : 1))) * .0012); }, {passive: false});
+  C.update = () => {
+    if (mode === 'turn') { vx = pend[0]; vy = pend[1]; turn(vx, vy); } else if (C.enableDamping && (Math.abs(vx) + Math.abs(vy) > 1e-5)) { vx *= .9; vy *= .9; turn(vx, vy); } else vx = vy = 0;
+    pend = [0, 0];
+    const off = cam.position.clone().sub(C.target); let d = off.length() || 1; d = Math.max(C.minDistance, Math.min(C.maxDistance, d * zoomK)); zoomK = 1;
+    cam.position.copy(C.target).addScaledVector(off.normalize(), d);
+    const {up: u} = axes(); cam.up.copy(u); cam.lookAt(C.target);
+    const far = Math.max(4000, d * 4), near = Math.max(.1, d / 2000); if (Math.abs(cam.far - far) > far * .05 || cam.near !== near) { cam.far = far; cam.near = near; cam.updateProjectionMatrix(); } };
+  return C; })();
 function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(cvs); resize();
 let world = null, figs = null;
@@ -200,10 +237,11 @@ function showRolled() { const R = (world && world.cfg.rolled) || {};
   document.querySelectorAll('#side [data-roll]').forEach(e => { const v = R[e.dataset.roll]; e.textContent = v == null ? '…' : String(+v.toFixed(3)); }); }
 function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v === 'orbit'); $('vGround').setAttribute('aria-pressed', v === 'ground'); $('vPov').setAttribute('aria-pressed', v === 'pov');
   const R = world ? world.R : 55; ctl.enabled = v !== 'pov'; cam.up.set(0, 1, 0);
+  if (v !== 'pov') { if (POV.body) POV.body.visible = false; cam.fov = 50; cam.near = .1; cam.far = 4000; cam.updateProjectionMatrix(); }
   if (v === 'pov') { povStart(); return; }
-  if (v === 'orbit') { ctl.target.set(0, -R, 0); cam.position.set(R * 1.6, R * .7, R * 1.9); ctl.minDistance = R * 1.05; ctl.maxDistance = R * 8; }
+  if (v === 'orbit') { ctl.target.set(0, -R, 0); cam.position.set(R * 1.6, R * .7, R * 1.9); ctl.minDistance = R * 1.05; ctl.maxDistance = Infinity; }
   else { const hy = world && world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0;   // on the start ground (Water: the start island)
-    ctl.target.set(0, 1 + hy, 0); cam.position.set(0, 4.5 + hy, 11); ctl.minDistance = 2; ctl.maxDistance = R * 3; }
+    ctl.target.set(0, 1 + hy, 0); cam.position.set(0, 4.5 + hy, 11); ctl.minDistance = .5; ctl.maxDistance = Infinity; }
   ctl.update(); }
 $('showPlanet').onchange = () => { buildPanel(); rebuild(true); };   // ranges are per planet
 // kit art: rebuild once it has loaded; if it can't be read from disk (browser without file access), offer the folder link
@@ -343,7 +381,7 @@ function stepCleaves(dt) { if (!cleaves.length) return; World3D.BEND.w = world.R
    jump, drag = look round. Gamepad (standard mapping): d-pad or left stick, right stick looks, A jumps, a trigger runs.
    The walker lives in the planet's own space (POV.u, a unit vector, + POV.f, the way it faces along the ground), so the
    spin, a test cleave turning the planet or a rebuild never move it off its spot. Clicks still fire the picked test. */
-const POV = {u: null, f: null, pitch: -.08, feet: 0, vz: 0, keys: new Set(), drag: null, jumpHeld: false, moving: 0, air: false};
+const POV = {back: 0, fov: 50, body: null, u: null, f: null, pitch: -.08, feet: 0, vz: 0, keys: new Set(), drag: null, jumpHeld: false, moving: 0, air: false};
 const POV_EYE = 1.6, POV_WALK = 4, POV_RUN = 11, POV_TURN = 1.9, POV_BODY = .35, POV_STEP = .45;
 const tan = (v, u) => v.addScaledVector(u, -v.dot(u)).normalize();
 function povStart() { if (!world) return;
@@ -352,7 +390,7 @@ function povStart() { if (!world) return;
   POV.u = new THREE.Vector3(0, 1, 0).applyQuaternion(iq).normalize();
   const look = new THREE.Vector3(); cam.getWorldDirection(look); look.applyQuaternion(iq);
   POV.f = tan(look, POV.u); if (!isFinite(POV.f.x) || POV.f.lengthSq() < .5) POV.f = tan(new THREE.Vector3(0, 0, -1).applyQuaternion(iq), POV.u);
-  POV.feet = povFloor(POV.u, Infinity); POV.vz = 0; POV.air = false; POV.pitch = -.08; povPush(); povCam();
+  POV.feet = povFloor(POV.u, Infinity); POV.back = 0; POV.fov = 50; POV.vz = 0; POV.air = false; POV.pitch = -.08; povPush(); povCam();
   status('POV view: arrows / d-pad walk and turn · A / D side step · Shift run · Space jump · drag to look · click still fires the picked test.'); }
 // live solids taller than a step
 const povSolids = () => world.solids.filter(c => c.item && !c.item.dead && !c.off && c.h > POV_STEP && !(c.item.mesh && !c.item.mesh.visible));
@@ -399,17 +437,36 @@ function povCam() { const u = POV.u, f = POV.f, R = world.R, q = world.root.quat
   const eye = u.clone().multiplyScalar(R + feet + POV_EYE + bob);
   const upW = u.clone().applyQuaternion(q), right = new THREE.Vector3().crossVectors(f, u).normalize();
   const dir = f.clone().multiplyScalar(Math.cos(POV.pitch)).addScaledVector(u, Math.sin(POV.pitch)).applyQuaternion(q);
-  world.root.updateMatrixWorld(true); cam.position.copy(world.root.localToWorld(eye)); cam.up.copy(upW); cam.lookAt(cam.position.clone().add(dir)); }
+  world.root.updateMatrixWorld(true); const eyeW = world.root.localToWorld(eye);
+  // zoom (wheel): pulled back behind the eyes along the look, no limit; zoomed in past the eyes = a narrower lens
+  cam.position.copy(eyeW).addScaledVector(dir, -POV.back); cam.up.copy(upW); cam.lookAt(eyeW.clone().add(dir));
+  const far = Math.max(4000, POV.back * 4), near = Math.max(.05, POV.back / 2000);
+  if (cam.fov !== POV.fov || cam.far !== far || cam.near !== near) { cam.fov = POV.fov; cam.far = far; cam.near = near; cam.updateProjectionMatrix(); }
+  // the walker's own body, seen once the camera is pulled back
+  if (!POV.body) { POV.body = standIns().a; scene.add(POV.body); }
+  POV.body.visible = POV.back > .4; if (POV.body.visible) { POV.body.position.copy(world.root.localToWorld(u.clone().multiplyScalar(R + feet)));
+    const fW = f.clone().applyQuaternion(q), rW = right.clone().applyQuaternion(q);
+    POV.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rW, upW, fW.negate())); } }
+function povZoom(dy) { const k = Math.exp(Math.max(-300, Math.min(300, dy)) * .0015);
+  if (dy > 0) { if (POV.fov < 50) POV.fov = Math.min(50, POV.fov * k); else POV.back = POV.back < .5 ? .5 : POV.back * k; }
+  else { if (POV.back > .5) POV.back *= k; else if (POV.back > 0) POV.back = 0; else POV.fov = Math.max(.05, POV.fov * k); }
+  status(POV.back ? 'POV zoom: ' + (POV.back < 10 ? POV.back.toFixed(1) : Math.round(POV.back)) + ' m behind the eyes' : POV.fov < 50 ? 'POV zoom: x' + (Math.tan(25 * Math.PI / 180) / Math.tan(POV.fov * Math.PI / 360)).toFixed(1) + ' (lens)' : 'POV: through the eyes'); }
+cvs.addEventListener('wheel', e => { if (S.view !== 'pov') return; e.preventDefault(); povZoom(e.deltaY * (e.deltaMode ? 33 : 1)); }, {passive: false});
 const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
 const POV_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight']);
 addEventListener('keydown', e => { if (S.view !== 'pov' || typing(e) || e.ctrlKey || e.metaKey || e.altKey || !POV_KEYS.has(e.code)) return; POV.keys.add(e.code); e.preventDefault(); const a = document.activeElement; if (a && a.tagName === 'BUTTON') a.blur(); });
 addEventListener('keyup', e => { POV.keys.delete(e.code); if (S.view === 'pov' && !typing(e) && POV_KEYS.has(e.code)) e.preventDefault(); });   // Space never presses the last clicked button
 addEventListener('blur', () => POV.keys.clear());
 cvs.tabIndex = 0;   // focusable, so the keys reach the page after a click on the preview
-cvs.addEventListener('pointerdown', e => { if (S.view !== 'pov') return; cvs.focus(); POV.drag = [e.clientX, e.clientY]; try { cvs.setPointerCapture(e.pointerId); } catch (er) {} });
-cvs.addEventListener('pointermove', e => { if (S.view !== 'pov' || !POV.drag || !POV.f) return; const dx = e.clientX - POV.drag[0], dy = e.clientY - POV.drag[1]; POV.drag = [e.clientX, e.clientY];
+const POVPT = new Map();   // touch: two fingers pinch = POV zoom
+const povPinch = () => { const [a, b] = [...POVPT.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+cvs.addEventListener('pointerdown', e => { if (S.view !== 'pov') return; cvs.focus(); POVPT.set(e.pointerId, [e.clientX, e.clientY]); POV.pinch = POVPT.size === 2 ? povPinch() : 0;
+  POV.drag = POVPT.size === 1 ? [e.clientX, e.clientY] : null; try { cvs.setPointerCapture(e.pointerId); } catch (er) {} });
+cvs.addEventListener('pointermove', e => { const pt = POVPT.get(e.pointerId); if (pt) { pt[0] = e.clientX; pt[1] = e.clientY; }
+  if (S.view === 'pov' && POVPT.size === 2) { const d = povPinch(); if (POV.pinch && d) povZoom(Math.log(POV.pinch / d) / .0015); POV.pinch = d; return; }
+  if (S.view !== 'pov' || !POV.drag || !POV.f) return; const dx = e.clientX - POV.drag[0], dy = e.clientY - POV.drag[1]; POV.drag = [e.clientX, e.clientY];
   POV.f.applyAxisAngle(POV.u, -dx * .0045); tan(POV.f, POV.u); POV.pitch = Math.max(-1.35, Math.min(1.35, POV.pitch - dy * .0045)); });
-const povUp = () => { POV.drag = null; }; cvs.addEventListener('pointerup', povUp); cvs.addEventListener('pointercancel', povUp);
+const povUp = e => { POVPT.delete(e.pointerId); POV.drag = null; POV.pinch = 0; }; cvs.addEventListener('pointerup', povUp); cvs.addEventListener('pointercancel', povUp);
 
 let last = performance.now(), t0 = last;
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!world) return;
@@ -423,7 +480,10 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
     figs.b.position.set(2, z * K, 0); figs.b.userData.sh.position.y = -z * K + .02;
     figs.g.position.y = world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0; }   // on the start ground (Water: the start island)
   if (world.waterOn && Math.round(t * 2) !== S.wHud) { S.wHud = Math.round(t * 2); drawHud(); }   // water held, as it drains / rains back
-  if (S.fog && scene.fog) { const far = S.view === 'orbit'; scene.fog.near = far ? Math.max(S.fog[0], R * 3) : S.fog[0]; scene.fog.far = far ? Math.max(S.fog[1], R * 6) : S.fog[1]; }
+  // fog moves out with the camera, so zooming far out never fogs the planet away (orbit / ground: camera to its target; POV: pulled back)
+  if (S.fog && scene.fog) { const d = cam.position.distanceTo(ctl.target);
+    if (S.view === 'orbit') { scene.fog.near = Math.max(S.fog[0], R * 3, d - R * 1.5); scene.fog.far = Math.max(S.fog[1], R * 6, d + R * 2); }
+    else { const ex = S.view === 'pov' ? POV.back : Math.max(0, d - 12); scene.fog.near = S.fog[0] + ex; scene.fog.far = S.fog[1] + ex; } }
   stepCleaves(dt); world.update(dt, cam.position); if (S.view === 'pov') povStep(dt); else ctl.update();
   if (IMP.sys) IMP.sys.step(dt);
   if (IMP.shake > .01) { const k = IMP.shake * .12; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; IMP.shake *= Math.pow(.02, dt); }
