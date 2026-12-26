@@ -233,3 +233,10 @@ Object.assign(ROLES.spermwhale.o,{settle:false});Object.assign(ROLES.tentaclepla
   T('walkerbot',{hitK:1.6});T('scourger',{hitK:1.8,hitRoot:12});}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('chestmonster',{hitK:1.7});T('seaserpent',{hitK:1.8});T('bat',{hitK:1.8});
   T('chestmimic',{settle:undefined,settleO:undefined});T('predator',{settle:undefined});}   // the ragdoll broke the box apart / flipped the predator
+// round 9: attacks that stayed in place
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('fox',{lunge:5.5});T('wolfpup',{lunge:5.5});T('hare',{lunge:5,atkK:-1.3});
+  T('butterfly',{lunge:.6});T('butterflyblue',{lunge:.6});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};
+  T('fireelemental',{lean:15,hop:.1,rock:7});T('squidlich',{hop:.08,rock:8,lean:10});
+  T('spirit',{walk:Object.assign(ROLES.spirit.o.walk,{lift:.24,stride:1.3})});T('griffin',{walk:Object.assign(ROLES.griffin.o.walk,{stride:1.5,lift:.26})});
+  T('hydra',{walk:Object.assign(ROLES.hydra.o.walk,{yaw:14,tail:26,stride:1.4})});}
