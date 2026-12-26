@@ -26,7 +26,8 @@ var PBEditIn = (function () {
     {id: 'rigforge', name: 'Rig Forge 3D', file: 'rigforge3d.html', note: 'clips: key poses, timing, anchors'},
     {id: 'fxstudio', name: 'FX Studio 3D', file: 'fxstudio3d.html', note: 'FX, action settings, conditions'},
     {id: 'interactionstudio', name: 'Interaction Studio 3D', file: 'interactionstudio3d.html', note: 'scenes: characters meeting, colliding, reacting'},
-    {id: 'worldstudio', name: 'World Studio 3D', file: 'worldstudio3d.html', note: 'the planet, environment, destructibles; where a scene stands'}
+    {id: 'worldstudio', name: 'World Studio 3D', file: 'worldstudio3d.html', note: 'the planet, environment, destructibles; where a scene stands'},
+    {id: 'monsterstudio', name: 'Monster Studio 3D', file: 'monsterstudio3d.html', note: 'monsters: stats, levels, groups, where and when they live'}
   ];
   var KEYS = ['char', 'base', 'file', 'action'];
   var P = (function () { var q = new URLSearchParams(location.search), o = {}; KEYS.forEach(function (k) { o[k] = q.get(k) || ''; }); return o; })();
