@@ -1,11 +1,13 @@
 'use strict';
 /* Creatures 3D (Wild world, 2026-12-26): the creatures that live on the planets. No game mechanics: they roam, graze, look
-   at you, keep to their herd and their ground; nothing here deals or takes damage.
+   at you, keep to their herd and their ground; nothing here deals or takes damage. Pop.hurt / attack / kill only PLAY those
+   clips: a hurt or attack stops it and turns it to you, a dead one lies still (a flyer drops first) and gets up after 20-25 s.
    - Everything lives in its PLANET's own frame (World3D.root: unit vector u + height hU(u)), so it works the same on the
      home planet, on the satellites and across a planet handover (space3d.js) with no re-charting.
    - WHO lives where, when, how many, how big and which level = monsters3d.js (characters/monsters3d.json, Monster Studio 3D).
      Groups come and go with the world clock (Pop.spawnTick) and re-spawn live when the studio saves (Pop.reload).
-   - Models: assets/creatures/<kind>.glb (one skinned mesh, one texture, clips idle / idle2 / walk / run / special), cast in
+   - Models: assets/creatures/<kind>.glb (one skinned mesh, one texture, clips idle / idle2 / walk / run / special + hurt / death /
+     dead / attack: the model's own where it has one, else made by tools/creature_moves; dead = death's last frame), cast in
      creaturecast.js. Toon material + ink outline like the fighters. Herd leaders are bigger, with a gold outline.
    - Herd = 4-8 of a kind + its leader. The leader picks the next spot of its territory, walks there, rests; the others
      follow in a loose, uneven bunch, each with its own delay, pace and spot, and stroll or graze while it rests.
@@ -107,18 +109,20 @@ let SEQ=0;
 function mk(P,kind,u,o){const k=Monsters3D.kind(kind);return Object.assign({id:SEQ++,P,kind,file:Monsters3D.modelOf(kind),k,u:u.clone(),f:someTan(u),size:k.size,level:1,lead:false,crown:false,boss:!!k.boss,home:u.clone(),roam:CREA.territoryM,
   spd:0,want:0,dest:null,y:null,pitch:0,state:'rest',until:R(0,6),mood:R(.88,1.14),ph:R(0,50),side:pick([-1,1]),nextLook:R(0,.3),block:0,g:null,acc:0,seenAt:-99,delay:0,playUntil:0,hov:k.hover||0},o||{});}
 // what clip, how fast: the clip follows the real ground speed, so feet stay planted
+const ONCE={special:1,hurt:1,attack:1,death:1};
 function animate(c,dt,t){const k=c.k,A=c.act;let n='idle',ts=c.mood;
   const v=c.spd/c.size;
-  if(t<c.playUntil&&A[c.play]){n=c.play;}
+  if(c.dead&&A.death){n=t<c.deadAt+A.death.getClip().duration||!A.dead?'death':'dead';ts=1;}
+  else if(t<c.playUntil&&A[c.play]){n=c.play;ts=1;}
   else if(k.hover&&!A.walk){n='idle';ts=c.mood*(1+Math.min(.8,v*.2));}
   else if(v>.06){n='walk';const w=k.walk||1;if(A.run&&k.run&&v>w*1.7){n='run';ts=Math.max(.45,Math.min(2.2,v/k.run));}else ts=Math.max(.4,Math.min(2.4,v/w));}
   else if(c.idle2&&A.idle2)n='idle2';
   if(!A[n])n=A.idle?'idle':k.still||'walk';
   if(n===k.still&&v<=.06)ts=.12;   // no idle of its own: its walk, almost standing still, is the sway
-  if(c.cur!==n){const a=A[n],b=A[c.cur];a.reset();a.time=n==='special'||n==='idle2'?0:(c.ph%1)*a.getClip().duration;a.setLoop(n==='special'?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
-    a.play();if(b)a.crossFadeFrom(b,k.boss?.45:.25,false);c.cur=n;}
+  if(c.cur!==n){const a=A[n],b=A[c.cur];a.reset();a.time=ONCE[n]||n==='idle2'||n==='dead'?0:(c.ph%1)*a.getClip().duration;a.setLoop(ONCE[n]?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
+    a.play();if(b)a.crossFadeFrom(b,n==='dead'?.05:n==='hurt'||n==='attack'||n==='death'?.12:k.boss?.45:.25,false);c.cur=n;}
   A[n].timeScale=ts;c.mx.update(dt);}
-function play(c,n,t){if(!c.act||!c.act[n])return false;c.play=n;c.playUntil=t+c.act[n].getClip().duration;return true;}
+function play(c,n,t){if(!c.act||!c.act[n])return false;c.play=n;c.playUntil=t+c.act[n].getClip().duration;if(c.cur===n)c.cur=null;return true;}   // the same one-shot again starts over
 
 /* steering: head for c.dest at c.want m/s, round what is in the way. True = arrived / nothing to do */
 function steer(c,dt,t){const P=c.P,w=P.w,k=c.k,Rr=w.R;let v=c.want;
@@ -185,7 +189,8 @@ function place(c,dt,t,near){const w=c.P.w;let h=w.hU(c.u);if(c.wade&&w.waterU){c
   if(c.y==null)c.y=h;const k=1-Math.exp(-dt*(c.boss?5:c.k.hover?3:11));c.y+=(h-c.y)*k;
   let p=0;if(near&&!c.k.hover){const L=Math.max(.5,c.size*.45);p=Math.max(-.42,Math.min(.42,Math.atan2(w.hU(from(c.u,c.f,L,w.R))-w.hU(from(c.u,c.f,-L,w.R)),L*2)))*(c.file==='elk'||c.file==='elephant'||c.file==='rabbit'||c.file==='spider'||c.file==='helldrake'||c.file==='titanoboa'||c.file==='blightqueen'?1:.25);}
   c.pitch+=(p-c.pitch)*Math.min(1,dt*5);
-  const bob=c.k.hover?c.hov+Math.sin(t*1.7+c.ph)*.22*c.size+Math.sin(t*.63+c.ph*2)*.25*c.hov*.4:0;
+  if(c.dead&&c.hov>0){c.hv=(c.hv||0)+9.8*dt;c.hov=Math.max(0,c.hov-c.hv*dt);}   // a flyer that dies drops to the ground
+  const bob=c.k.hover?c.hov+(c.dead?0:Math.sin(t*1.7+c.ph)*.22*c.size+Math.sin(t*.63+c.ph*2)*.25*c.hov*.4):0;
   c.g.position.copy(c.u).multiplyScalar(w.R+c.y+bob);basis(c.u,c.f,c.g.quaternion);if(Math.abs(c.pitch)>.002)c.g.quaternion.multiply(_q.setFromAxisAngle(_x.set(1,0,0),-c.pitch));}
 
 /* ---------------------------------------------------------------- the Worldwalker */
@@ -330,8 +335,10 @@ Pop.prototype={
       // over the horizon? the arc the camera can see + the arc a thing this tall can be seen from
       const hz=Math.acos(Math.min(1,w.R/Math.max(w.R,cd)))+Math.acos(w.R/(w.R+c.size*1.3+10)),seen=w.root.visible&&d<max&&C.angleTo(c.u)<hz;
       const every=!seen?0:d<CREA.fullM?1:d<CREA.midM?2:4;
-      if(!seen){if(c.g)c.g.visible=false;c.acc+=dt;if(c.acc<1/CREA.thinkHz)continue;const a=Math.min(1,c.acc);c.acc=0;this.think(c,a,t,you);steer(c,a,t);c.y=null;continue;}
-      drawn++;this.think(c,dt,t,you);steer(c,dt,t);
+      if(c.dead&&t>c.reviveAt)this.revive(c);
+      const busy=c.dead||(t<c.playUntil&&(c.play==='hurt'||c.play==='attack'));if(busy){c.spd=0;if(c.faceTo&&!c.dead)face(c,c.faceTo,dt,c.k.turn*2);}
+      if(!seen){if(c.g)c.g.visible=false;if(c.dead)c.hov=0;c.acc+=dt;if(c.acc<1/CREA.thinkHz)continue;const a=Math.min(1,c.acc);c.acc=0;if(!busy){this.think(c,a,t,you);steer(c,a,t);}c.y=null;continue;}
+      drawn++;if(!busy){this.think(c,dt,t,you);steer(c,dt,t);}
       if(!c.g){if(c.nobody||!LIB[c.file]){if(!c.nobody)buildBody(c);continue;}if(this.made!==this.frame||this.madeN<2){if(this.made!==this.frame){this.made=this.frame;this.madeN=0;}this.madeN++;buildBody(c);}if(!c.g)continue;}   // two new bodies a frame at most: no hitch
       c.g.visible=true;if(c.born!=null){const g=Math.min(1,(t-c.born)/.9);c.g.scale.setScalar(Math.max(.02,g*g*(3-2*g)));if(g>=1)c.born=null;}c.adt=(c.adt||0)+dt;place(c,dt,t,every===1);const inkOn=d<CREA.inkM*(c.boss?2.5:1);if(c.inkOn!==inkOn){c.inkOn=inkOn;c.inks.forEach(i=>i.visible=inkOn);}
       if((this.frame+c.id)%every===0){animate(c,c.adt,t);c.adt=0;if(every===1)full++;}
@@ -342,6 +349,13 @@ Pop.prototype={
   think(c,dt,t,you){if(c.lead&&c.herd.leaving&&!c.k.stay&&!walkerThreat(c))leave(c,t,you);else if(c.lead)thinkLead(c,t,you);else thinkMob(c,t,you);
     if(c.state==='watch'&&you&&you.P===c.P){if(t>c.until-7.2)face(c,you.u,dt);}
     if(c.roar&&c.g&&c.spd<.3&&(c.state!=='watch'||t>c.until-5)){c.roar=false;if(play(c,'special',t))this.event('roar',c);else play(c,'idle2',t);}},
+  /* being hit, attacking, dying (no damage or fighting yet: these only play the clips). to = a planet spot to face, or null */
+  hurt(c,to){if(!c||c.dead)return false;c.faceTo=to||null;return play(c,'hurt',this.t);},
+  attack(c,to){if(!c||c.dead)return false;c.faceTo=to||null;return play(c,'attack',this.t);},
+  kill(c,reviveS){if(!c||c.dead)return false;c.dead=true;c.deadAt=this.t;c.reviveAt=this.t+(reviveS||R(20,25));c.play=null;c.playUntil=0;c.dest=null;c.want=0;c.spd=0;c.hv=0;if(c.cur==='death')c.cur=null;this.event('die',c);return true;},
+  revive(c){c.dead=false;c.hov=c.k.hover||0;c.hv=0;c.state='rest';c.until=this.t+R(2,6);c.dest=null;},   // gets up after a while (no respawn rules yet)
+  // the nearest living creature to spot u on planet P (bosses too), within maxM metres
+  nearest(P,u,maxM){let b=null,bd=maxM||1e9;for(const c of this.list){if(c.P!==P||c.dead)continue;const d=arc(c.u,u,P.w.R);if(d<bd){bd=d;b=c;}}return b;},
   event(k,a,u){if(this.onEvent)this.onEvent(k,a,u);const W=this.walker;
     if(k==='foot'){const w=a.P.w,rr=5.2*a.s/WALK.scale*1.25;let n=0;for(const it of w.items){if(it.dead)continue;const d=arc(it.u,u,w.R);if(d>rr+Math.min(3,it.cols&&it.cols[0]?it.cols[0].r:0))continue;if(++n>6)break;const dir=tan(u,it.u);
           try{if(it.group==='buildings')w.hitItem(it,500,0,dir);else if(it.breakable)w.breakItem(it,dir,20);}catch(e){console.error(e);}}   // what it steps on goes flat (it grows back as set in World Studio 3D)

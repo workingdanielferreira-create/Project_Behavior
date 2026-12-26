@@ -3101,6 +3101,15 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   `characters/world3d.json` and the normal fight are untouched. The other side is training's phantom at height 0 (a phantom that copies your height lifts flyers for ever).
   Tag swaps in place. Clock and creatures stop with the pause.
 - **Keys**: N next creatures (goes through every planet), M go to the Worldwalker, B wake it now, U two hours later, H hide the panel and name tags. Hold V = planet leap as always.
+- **Hurt / death / dead / attack** (Daniel 2026-12-26: "being hit - flinching back, dying - falling to the ground, dead - laying on the ground
+  (this can be ragdolled), basic attack - simple hitting animation"): all 18 creatures of the world have all four. Each is the model's own clip where
+  that one reads well in the game, else one made by `tools/creature_moves` (its README; the list of own clips kept = `OWN_*` in its `make.sh`): key
+  poses per body type (biped / four-legged / many-legged / snake / slime) in `specs.js`, eased with per-bone lag, feet planted by IK, on the ground
+  every frame, the end of a death settled ragdoll-style (torso to the ground, loose limbs swung down by gravity, nothing through the floor).
+  `dead` = the last frame of its death. A reviewer agent scored every creature 8+/10 on contact sheets (6 rounds, the last one picking own vs made).
+  Runtime (`creatures3d.js`): `Pop.hurt(c, to)` / `Pop.attack(c, to)` play once, it stops and turns to `to`; `Pop.kill(c)` = death then dead (a flyer
+  drops to the ground first), no thinking or moving, up again after 20-25 s (`revive`); `Pop.nearest(P, u, m)`. Still no damage: test keys on the
+  nearest creature within 40 m: **Z** attack, **O** hurt, **X** die. After a `creatures_bake.mjs` rebake of these 18, run `tools/creature_moves/make.sh`.
 - **Settings**: wake time, planet size %, herds %, Worldwalker size %.
 - **Cost**: one draw + one outline per creature, outline and thinking rate drop with distance, at most 2 new bodies a frame, light ground cover only
   (`WILD.coverTris`). About 0.5 ms of script a frame headless; the frame rate on a real graphics card is not measured.

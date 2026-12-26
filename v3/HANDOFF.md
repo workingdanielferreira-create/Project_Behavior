@@ -2139,4 +2139,9 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - **Creature library (2026-12-26)**: "fill up the enemy repository with all the shortlisted creatures". 105 more creatures (`js/creaturelib.gen.js`, README "Creature library").
   Not placed on any planet: Monster Studio does that. Still out: 5 whose licence does not allow a public repo or is unclear, and 5 Quaternius packs (their download was
   over its daily limit). 9 have `held: 'moves'` until the repo is private. Which moves each one still needs = `lacks`.
+- 2026-12-26 Daniel: "start working on the animations of the creatures": hurt (flinch back), death (fall to the ground), dead (lying, ragdoll ok),
+  basic attack for every creature. Done for the 18 of the world (`tools/creature_moves`, README "Wild world"): own clip where it reads well, else made;
+  reviewer agent scored every creature 8+/10 (contact sheets, not checked on Windows). Runtime plays them (Pop.hurt / attack / kill, up after 20-25 s),
+  test keys Z / O / X; still no damage. The 105 library creatures (`lacks`) are not done. Claude's calls: which way each body falls, own vs made per clip,
+  the 20-25 s get-up, the test keys.
 - Next, when he asks: the mechanics (fighting creatures, levels, teams of four, the Worldwalker as the final fight).

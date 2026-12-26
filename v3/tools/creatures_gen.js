@@ -52,6 +52,8 @@ its moves renamed, cut or left out (tools/creatures_bake.mjs). Each file stays u
 - CC0: https://creativecommons.org/publicdomain/zero/1.0/
 
 The Worldwalker (worldwalker.glb) was made for this game (tools/worldwalker_bake.mjs).
+The hurt / death / dead / attack moves (2026-12-26): where the model's own clip read badly in the game, one made for this game by
+tools/creature_moves replaces it (made from key poses on the model's own skeleton); dead is always made (the last frame of its death).
 
 | file | original | author | licence | source |
 |---|---|---|---|---|
