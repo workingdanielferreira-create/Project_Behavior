@@ -2165,3 +2165,10 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - His pick on a card: once its bank opens, running water **runs dry**. "Keeps flowing (a spring)" stays as an option on the brush.
 - Claude's calls, not his: cavern and shaft brushes, crystals that light the rock, see-through roofs while painting, tunnels ending in the rock by default, craters opening a bank.
 - Checked headless on rendered frames and in simulated fights, not on Windows.
+
+## Breast base set replaces the chest (Mr D 2026-12-26)
+
+- Asked: switched on, the set must replace the mesh that is there, not lie over it, with no visible seam. Built: `rigfit.js` `rfBaseOff` / `rfBaseCut` /
+  `rfBaseScene`; how it works and what was measured: BREAST_PHYSICS 10.6.
+- Claude's calls, not his: a body's own breasts are flattened first; on a narrow chest the set is made smaller so it stays off the arm and the midline.
+- Checked with measurements headless (gap, shading, texture, folding in clips), not by eye on a textured body and not on Windows.

@@ -463,8 +463,7 @@ every slider names a real structure, so "wrong at this angle" points to which on
   side stops where the chest has turned 6 cm back, every point stands on the chest smoothed over 2 cm (so a man's
   pectoral edge does not show through), the rim is tucked 2-5 mm under the skin, and each point takes the texture
   spot of the skin under it, with the body's own material (Character Studio skins carry over).
-- *Checked on the male mannequin (standing shape, lean 45 / 90, lying back, upside down) and in Character Studio's
-  build path (toon + ink). On a body with its own breasts it would sit on top of them: use Physical flesh there.*
+- Since 2026-12-26 the set replaces the body's own chest instead of lying on it, also on a body with breasts: see 10.6.
 - The painted body in Weight Studio never carries the base set (its points and its joint are made at load; painting
   them would save weights onto a bone the .glb does not have).
 
@@ -526,6 +525,39 @@ longer has a stored shape and no tet cage: `rfFleshBuild` hands a base-set mesh 
   bending near the base (radial wrinkles), a tapered fat floor (no effect), hard-edged sectors (seams).
 - **Left**: a faint soft band on the upper slope in some idle frames (much fainter than before), faint lines on the lower
   bulb in one sprint frame (as before). Not checked on Windows.
+
+### 10.6 The base set replaces the body's own chest (Daniel 2026-12-26)
+
+"It should not simply be added over the existing model, it should replace the mesh that's currently there, then ensure
+it's seamed in perfectly." Everything in 10.3 / 10.5 about the set lying ON the body (tucked rim, `BASE_HIDE`, the live
+skin wall `fl.wl`) is gone. `rfBaseScene` now, per body at load (the .glb on disk never changes; `rfBaseUndo` puts the
+loaded mesh back):
+1. **Own breasts off** (`rfBaseOff`): the chest is unrolled round its upright axis; a bulge over 2.5 cm is laid on a
+   smooth sheet through the skin round it, sternum included. Weights left on the body's own breast bones
+   (`RF_BASE_OWN`) go to the chest bone, and those joints' jiggle is off while the set is on (`rfJigList`): their swing
+   opened the join by 3 mm on Freya.
+2. **Cut** (`rfBaseCut`): the skin inside footprint + skirt is taken out; triangles the outline crosses are split. New
+   points are only added at the end, so every point keeps its number.
+3. **Join**: the set's last ring IS the cut edge (same points, normals, texture spots, weights). It and the ring beside it are pinned in the
+   simulation and `held` in the drawn-skin smoothing (`rfFleshGroups`), for its place and its shading.
+4. **Run-out**: the skirt between footprint and edge is free skin (pinning the whole skirt
+   made a 3 cm step in one ring of triangles right inside the rim), firmer at the fold (`MEM_FOLD`). The last corner is
+   rounded in the drawn shape only (`rfMemFillet`). The body's weights hand over to the joint across `EASE` 5 cm, so an
+   arm coming down is taken up by the breast's whole outer part, not a 1 cm strip that crumples.
+- Each set names its joint (`rfBase.joint`): on Lucia, whose skeleton holds both pectoral joints, the right joint used
+  to grab the left breast and the right one never moved.
+- **Texture cuts** (`rfBaseIslands`): a triangle of the set over a cut in the body's picture belongs to one side of it; its
+  other corners get a twin (`rfBase.twin`: same point, own texture spot, one particle in the simulation, one normal).
+- **Dressed bodies** (VRoid, Kzu: the chest IS the top): the set joins the top and follows its texture, tint and
+  visibility (`c3dBaseHost`); skin under the top is flattened with it, or it came through.
+- If one side cannot be joined the body is left as modelled with its own jiggle (`rfBaseFail`, console warning).
+  Saved skin dents still fit: a cut body remembers its own point count (`rfCut0`, skindent.js).
+- Measured headless: gap, texture and normals at the edge 0 standing and posed on all 11 body types; gap 0 in idle, run and
+  attack on the 10 played (all but VRoid male, which was only posed).
+  Skin next to the join folded past 90 degrees: 0.7-4.4 % in idle and run, against 0-10 % on the plain bodies.
+- **Left**: single thin triangles at the cut can stand on edge (their shading follows the body's). In a big attack a few points of the outer breast stretch more than the body does (Freya: 5 % of the edges
+  past 4x, plain 1.5x). The outline stops at the arm and the midline, so on a narrow chest the footprint is smaller than
+  the sliders ask for. Not looked at by eye on textured bodies, not checked on Windows.
 
 ## Sources
 
