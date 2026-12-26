@@ -11,7 +11,7 @@ const esc=a=>a.filter(Boolean).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).j
 /* ---------------- biped: hips, spine[], neck, head, arms {L:[u,l,h],R}, legs {L:[u,l,f],R} */
 function biped(r,o){o=o||{};const s=r.spine,arm=r.arms,leg=r.legs,sw=o.sw||s.map(()=>1/s.length),big=o.big||1;
   const back=(deg)=>sp(s,sw,[-deg,0,0]);
-  const hk=o.hitK||1,ak=o.armHitK||.6;const hitP=(k0)=>{const k=k0*hk,a=k0*ak;return {root:{t:[0,0,-.03*k]},bones:B(back(18*k),{[r.neck]:[-8*k,0,0],[r.head]:[-12*k,4*k,3*k]},
+  const hk=o.hitK||1,ak=o.armHitK||.6;const hitP=(k0)=>{const k=k0*hk,a=k0*ak;return {root:{t:[0,0,-.03*k],...(o.hitRoot?{r:[-o.hitRoot*k,0,0]}:{})},bones:B(back(18*k),{[r.neck]:[-8*k,0,0],[r.head]:[-12*k,4*k,3*k]},
      {[arm.L[0]]:[-14*a,0,10*a],[arm.R[0]]:[-12*a+(o.armComp?18*k:0),0,-12*a],[arm.L[1]]:[-12*a,0,0],[arm.R[1]]:[-10*a,0,0]})};};
   const hd=.42*big;
   const hit={dur:hd,ground:'touch',lag:{[r.head]:.035,[arm.L[0]]:.05,[arm.R[0]]:.05,[arm.L[1]]:.07,[arm.R[1]]:.07},show:[0,.07,.13,.22,hd],
@@ -29,7 +29,10 @@ function biped(r,o){o=o||{};const s=r.spine,arm=r.arms,leg=r.legs,sw=o.sw||s.map
       K(.86*big,'in3',{root:{t:[0,-.15,-.18*-sgn],r:[sgn*86,14,-10],pivot:[0,0,-.06*-sgn]},bones:B(back(-2),{[r.neck]:[sgn*-10,0,0],[r.head]:[sgn*-14,14,10]},(F==='back'?LG([-28,0,8],[-14,6,-10],[40,0,0],[22,0,0]):LG([4,0,6],[-6,4,-8],[16,0,0],[8,0,0])),F==='back'?{[arm.L[0]]:[-80,0,55],[arm.R[0]]:[-70,0,-60],[arm.L[1]]:[-15,0,0],[arm.R[1]]:[-30,0,0]}:{[arm.L[0]]:[-70,0,30],[arm.R[0]]:[-50,0,-40],[arm.L[1]]:[-40,0,0],[arm.R[1]]:[-20,0,0]})}),
       K(.97*big,'out',{root:{t:[0,-.13,-.19*-sgn],r:[sgn*82,14,-10],pivot:[0,0,-.06*-sgn]},bones:B(back(2),{[r.neck]:[sgn*-6,0,0],[r.head]:[sgn*-4,16,12]},(F==='back'?LG([-14,-4,10],[-20,8,-12],[24,0,0],[40,0,0]):LG([2,0,6],[-4,4,-8],[8,0,0],[16,0,0])),F==='back'?{[arm.L[0]]:[-30,0,74],[arm.R[0]]:[-20,0,-66],[arm.L[1]]:[-24,0,0],[arm.R[1]]:[-12,0,0]}:{[arm.L[0]]:[-80,0,50],[arm.R[0]]:[-60,0,-56],[arm.L[1]]:[-30,0,0],[arm.R[1]]:[-15,0,0]})}),
       K(1.5*big,'io',{root:{t:[0,-.15,-.19*-sgn],r:[sgn*(o.fallDeg||90),18,-12],pivot:[0,0,-.06*-sgn]},bones:B(back((F==='back'?2:-2)+(o.deadBack||0)),F==='back'?{[r.neck]:[-4,10,0],[r.head]:[-8,30,14]}:{[r.neck]:[0,12,0],[r.head]:[0,34,16]},(o.deadLG?LG(...o.deadLG):F==='back'?LG([2,-8,12],[-14,10,-14],[6,0,0],[38,0,0]):LG([2,-6,10],[-2,8,-14],[4,0,0],[16,0,0])),F==='back'?{[arm.L[0]]:[-6+(o.deadArm||0),0,80],[arm.R[0]]:[-10+(o.deadArm||0)+(o.deadArmR||0),0,-62],[arm.L[1]]:[-34,0,0],[arm.R[1]]:[-8,0,0],[arm.R[2]]:[o.deadHand||0,0,0]}:{[arm.L[0]]:[-60+(o.deadArmL||0),10,64],[arm.R[0]]:[-24+(o.deadArmR||0),-10,-70],[arm.L[1]]:[-40,0,0],[arm.R[1]]:[-12,0,0]})})]};
-  die.keys.forEach(k=>{if(k.t>.05)k.pose.plant=false;});
+  die.keys.forEach(k=>{if(k.t>(o.fallSide?.4*big:.05))k.pose.plant=false;});   // a side fall keeps the feet down while the knees give
+  // fall 'side' (round bodies, birds): the same fall turned into a roll onto one flank
+  if(o.fallSide){die.settleFrom=(o.sideSettle||.72)*big;die.settleDur=.3*big;}   // the ragdoll rest takes over during the fall: no limb props the body up mid-air
+  if(o.fallSide)die.keys.forEach(k=>{const R=k.pose.root;if(R&&R.r&&k.t>.3*big){const a=Math.abs(R.r[0]),sd=o.fallSide;R.r=[R.r[0]*.12,R.r[1]*.5,sd*a];if(R.pivot)R.pivot=[sd*.08,0,0];if(R.t)R.t=[sd*Math.abs(R.t[2]),R.t[1],0];}});
   const last=die.keys[die.keys.length-1].pose;
   const dead={dur:1,ground:'touch',show:[0,1],keys:[K(0,'lin',last),K(1,'lin',last)]};
   // attack: wind up (weapon arm raised behind), snap down onto the target, overshoot, recover
@@ -61,7 +64,7 @@ function quad(r,o){o=o||{};const big=o.big||1,s=r.spine,n=r.neck,legs=r.legs,ear
       // the upper legs droop toward the ground once lying, the lower ones stay out
       if(sideK){o[b[0]]=o[b[0]].map((v,q)=>q===2?v+side*(up?14:-4)*sideK:v);}});return o;};
   const dd=1.6*big,ti=.9*big*(o.tiK||1),piv=[-side*(o.pivot||.13),0,0];
-  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop==null?1:o.torsoDrop,torso:s,loose:esc([...n,r.head]),looseMax:o.neckMax||30,floppy:esc([r.jaw,...ear,...tail,...(r.trunk||[]),...(o.legFlop?legs.map(L=>L.b.slice(1)).flat():[])]),floppyMax:o.flopMax||45},settleFrom:ti+.1*big,settleDur:o.settleDur,lag:Object.assign({[r.head]:.05},lagE),show:[0,.07,.3,.55,.75,.9,1,1.2,1.6].map(x=>x*big),
+  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop==null?1:o.torsoDrop,torso:s,loose:esc([...n,r.head]),looseMax:o.neckMax||30,floppy:esc([r.jaw,...ear,...tail,...(r.trunk||[]),...(o.legFlop?legs.map(L=>L.b.slice(1)).flat():[])]),floppyMax:o.flopMax||45,...(o.settle||{})},settleFrom:ti+.1*big,settleDur:o.settleDur,lag:Object.assign({[r.head]:.05},lagE),show:[0,.07,.3,.55,.75,.9,1,1.2,1.6].map(x=>x*big),
     keys:[K(0,'lin',{}),K(.07*big,'snap',hitP(1.25)),
       K(.36*big,'out',{plant:false,root:{t:[0,-(o.sink||.15),0],r:[8,0,side*6]},bones:B(sp(s,sw,[3,0,0]),head(o.trunkUp?-12:10,0,0),legPose(1.25*(o.fold||1)),o.trunkUp?sp(r.trunk,r.trunk.map((_,i)=>1+i*.3),[-14,0,0]):{})}),
       K(.62*big,'in',{plant:false,root:{t:[0,-(o.sink||.15)-.02,0],r:[5,side*4,side*38],pivot:piv},bones:B(head(o.trunkUp?-8:8,0,side*10),legPose(.9*(o.fold||1)),o.trunkUp?sp(r.trunk,r.trunk.map((_,i)=>1+i*.3),[-10,0,0]):{})}),
@@ -121,7 +124,7 @@ function bug(r,o){o=o||{};const big=o.big||1,body=r.body||[],ab=r.abdomen||[],le
   const lag={};legs.forEach((L,i)=>{L.b.forEach((b,q)=>lag[b]=.02+q*.02+(i%3)*.012);});ab.forEach((a,i)=>lag[a]=.04+i*.02);
   const hd=.4*Math.min(big,1.2);const hit={dur:hd,ground:o.fly?'free':'touch',plantAll:1,lag,show:[0,.06,.12,.2,hd],keys:[K(0,'lin',{}),K(.06,'snap',hitP(1)),K(.13,'out',hitP(1.2)),K(.25,'io',hitP(.25)),K(hd,'io',{})]};
   const flip=o.flip||0,dd=1.3*big,ti=.7*big;
-  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop,torso:body,loose:esc([...legs.map(L=>L.b).flat(),r.head,...ab]),looseMax:25,floppy:[esc(jaw),o.loose].filter(Boolean).join('|'),floppyMax:o.looseMax||45},settleFrom:ti+.1*big,lag,show:[0,.06,.25,.45,.6,.7,.8,1,1.3].map(x=>x*big),
+  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop,torso:body,loose:esc([...legs.map(L=>L.b).flat(),r.head,...ab]),looseMax:25,floppy:[esc(jaw),o.loose].filter(Boolean).join('|'),floppyMax:o.looseMax||45,...(o.settle||{})},settleFrom:ti+.1*big,lag,show:[0,.06,.25,.45,.6,.7,.8,1,1.3].map(x=>x*big),
     keys:[K(0,'lin',{}),K(.06*big,'snap',hitP(1.3)),
       K(.3*big,'out',{plant:false,root:{t:[0,-.05,0],r:[0,0,flip*(o.roll0||.15)]},bones:B(curl(.4,1),jawO(24))}),
       o.roll1?K(.52*big,'in',{plant:false,root:{t:[0,-.08,0],r:[0,0,flip*o.roll1]},bones:B(curl(.6,1),jawO(26))}):null,
