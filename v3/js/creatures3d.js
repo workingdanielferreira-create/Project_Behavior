@@ -44,8 +44,10 @@ async function loadFile(id){let buf=null;if(api.source)buf=await api.source(id+'
 const load=ids=>Promise.all([...new Set(ids)].map(loadOne));
 // the ink outline: the body pushed out along its skinned normals by w (model units), drawn inside out
 const INKS={};
-function ink(w,col){const key=w.toPrecision(3)+'|'+col;if(INKS[key])return INKS[key];
-  const m=nb(new THREE.MeshBasicMaterial({color:col,side:THREE.BackSide,skinning:true}));m.customProgramCacheKey=()=>'pbCreatureInk'+w.toPrecision(3);
+// cut = the body's own material when it has see-through parts (fur, leaves): the outline is cut out the same way, else it shows as black patches
+function ink(w,col,cut){const a=cut&&cut.map&&cut.alphaTest>0?cut:null,key=w.toPrecision(3)+'|'+col+(a?'|'+a.map.uuid+'|'+a.alphaTest:'');if(INKS[key])return INKS[key];
+  const m=nb(new THREE.MeshBasicMaterial({color:col,side:THREE.BackSide,skinning:true,map:a?a.map:null,alphaTest:a?a.alphaTest:0}));m.customProgramCacheKey=()=>'pbCreatureInk'+w.toPrecision(3)+(a?'cut':'');
+  if(a)m.color.setHex(0);
   m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <skinning_vertex>',`#include <skinning_vertex>
 #ifdef USE_SKINNING
   { mat4 pbS = skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW;
@@ -60,7 +62,7 @@ function buildBody(c){const k=c.k,L=LIB[c.file];if(L==='missing'){c.nobody=true;
   m.position.set(-k.cx,-k.y0,-k.cz);inner.scale.setScalar(s);inner.rotation.y=(k.yaw||0)*D2R;
   const list=[];m.traverse(o=>{if(o.isSkinnedMesh)list.push(o);});const inks=[];
   for(const o of list){o.material=c.crown?o.userData.lead:o.userData.toon;const w=(c.crown?.034:.02)*Math.sqrt(Math.max(1,c.size/2))/s;
-    const i=new THREE.SkinnedMesh(o.geometry,ink(w,c.crown?CREA.leadInk:0x07060c));i.bind(o.skeleton,o.bindMatrix);i.frustumCulled=false;o.parent.add(i);inks.push(i);}
+    const i=new THREE.SkinnedMesh(o.geometry,ink(w,c.crown?CREA.leadInk:0x07060c,o.material));i.bind(o.skeleton,o.bindMatrix);i.frustumCulled=false;o.parent.add(i);inks.push(i);}
   const mx=new THREE.AnimationMixer(m),act={};for(const n in L.clips){act[n]=mx.clipAction(L.clips[n]);}
   c.g=g;c.mx=mx;c.act=act;c.inks=inks;c.cur=null;g.visible=false;c.P.w.root.add(g);return g;}
 

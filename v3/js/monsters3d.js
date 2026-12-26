@@ -53,8 +53,9 @@ const modelOf=id=>CREATURES[id]?id:(CFG.monsters[id]||{}).base;
 /* the monster with nothing changed (what "reset" goes back to) */
 function defaults(id){const model=modelOf(id),k=CREATURES[model];if(!k)return null;const spawns=CREATURES[id]?castSpawns(id):[],cave=spawns.some(s=>s.area==='cave');
   let rank=rankOf(k);if(cave&&!k.role)rank='boss';return ranked({id,model,custom:!CREATURES[id],on:true,name:k.name,size_m:k.size,temper:k.shy?'shy':k.bold?'bold':'calm',notice_m:k.shy||k.bold||12,
-    speed_pct:100,stay:rank==='prop',crit_pct:5,grow_pct:8,size_level_pct:0,leader_levels:3,leader_size_pct:145,notes:'',spawns},rank);}
-function ranked(m,rank){const R=RANK[rank];m.rank=rank;m.level=R.level.slice();m.herd=R.herd.slice();m.leader=R.leader;m.roam_m=isBoss(rank)?95:42;m.knockback_pct=isBoss(rank)?10:100;m.respawn_s=rank==='boss'?600:rank==='semiboss'?300:60;for(const s of ['hp','attack','defence','xp'])m[s]=R[s];return m;}
+    speed_pct:100,stay:rank==='prop',crit_pct:5,grow_pct:8,size_level_pct:0,leader_levels:3,leader_size_pct:145,notes:'',spawns},rank,k.tris);}
+// tris: a very detailed model comes in smaller groups (a whole group stays under about 40,000 triangles)
+function ranked(m,rank,tris){const R=RANK[rank];m.rank=rank;m.level=R.level.slice();const most=Math.max(1,Math.floor(40000/(tris||(CREATURES[m.model]||{}).tris||1)));m.herd=R.herd.map(n=>Math.min(n,most));m.leader=R.leader&&most>1;m.roam_m=isBoss(rank)?95:42;m.knockback_pct=isBoss(rank)?10:100;m.respawn_s=rank==='boss'?600:rank==='semiboss'?300:60;for(const s of ['hp','attack','defence','xp'])m[s]=R[s];return m;}
 const LIMITS={size_m:[.1,40],notice_m:[0,80],speed_pct:[10,400],respawn_s:[0,7200],crit_pct:[0,100],knockback_pct:[0,300],grow_pct:[0,100],size_level_pct:[0,20],leader_levels:[0,50],leader_size_pct:[50,400],roam_m:[3,200],hp:[1,9999999],attack:[0,999999],defence:[0,999999],xp:[0,999999]};
 /* the monster as the game uses it: defaults + the file */
 function get(id){const D=defaults(id);if(!D)return null;const f=CFG.monsters[id]||{};const m=Object.assign({},D);
@@ -118,11 +119,11 @@ function forPlanet(i){const L=[];for(const id of ids()){const m=get(id);if(!m||!
   return L.sort((a,b)=>isBoss(b.m.rank)-isBoss(a.m.rank));}   // bosses pick their ground first
 const models=()=>{const S=new Set();WILD_PLANETS.forEach((P,i)=>forPlanet(i).forEach(e=>{S.add(e.m.model);const l=CREATURES[e.m.model].lead;if(l&&e.m.leader)S.add(l);}));return [...S];};
 /* a first guess for a creature nobody placed: planet + area from its themes and rank */
-const HOME={fire:[2,'any'],lava:[2,'any'],undead:[2,'any'],demon:[2,'any'],desert:[2,'plains'],dark:[2,'any'],rock:[2,'high'],dragon:[2,'high'],jungle:[1,'forest'],swamp:[1,'swamp'],poison:[1,'swamp'],insect:[1,'forest'],reptile:[1,'low'],prehistoric:[1,'plains'],dinosaur:[1,'plains'],plant:[1,'forest'],
+const HOME={ruins:[2,'any'],meadow:[0,'plains'],village:[0,'town'],tech:[0,'town'],night:[2,'any'],fire:[2,'any'],lava:[2,'any'],undead:[2,'any'],demon:[2,'any'],desert:[2,'plains'],dark:[2,'any'],rock:[2,'high'],dragon:[2,'high'],jungle:[1,'forest'],swamp:[1,'swamp'],poison:[1,'swamp'],insect:[1,'forest'],reptile:[1,'low'],prehistoric:[1,'plains'],dinosaur:[1,'plains'],plant:[1,'forest'],
   sea:[0,'water'],water:[0,'water'],ice:[0,'high'],snow:[0,'high'],mountain:[0,'high'],forest:[0,'forest'],cave:[0,'cave'],farm:[0,'farm'],town:[0,'town'],robot:[0,'town'],sky:[0,'high'],plains:[0,'plains'],grass:[0,'plains']};
 function suggest(id){const m=get(id),k=CREATURES[m.model];let h=null;for(const t of k.themes||[])if(HOME[t]){h=HOME[t];break;}
   if(k.swim)h=[h?h[0]:0,'water'];if(!h)h=[m.rank==='animal'?0:isBoss(m.rank)?2:1,isBoss(m.rank)?'high':'any'];if(h[1]==='water'&&h[0]===2)h=[0,'water'];if(h[1]==='water'&&!k.swim&&!k.hover)h=[h[0],'shore'];
-  return spawn({planet:h[0],area:h[1],groups:m.rank==='mob'||m.rank==='animal'?2:1,hours:(k.themes||[]).some(t=>t==='undead'||t==='dark')&&!isBoss(m.rank)?[19,6]:[0,24]});}
+  return spawn({planet:h[0],area:h[1],groups:m.rank==='mob'||m.rank==='animal'?2:1,hours:(k.themes||[]).some(t=>t==='undead'||t==='dark'||t==='night')&&!isBoss(m.rank)?[19,6]:[0,24]});}
 return {FORMAT,RANKS,RANK,AREAS,REGION,TEMPERS,WORLD_DEF,LIMITS,MAX_ALIVE,MAX_GROUPS,get cfg(){return CFG;},parse,set,world,ids,modelOf,defaults,get,put,ranked,kind,stat,sizeAt,spawn,isBoss,planetCfgs,edited,hourAt,openNow,inHours,clock,daylight,hasArea,areaOk,areaHint,forPlanet,models,suggest,arcM};
 })();
 if(typeof window!=='undefined'){window.Monsters3D=Monsters3D;if(window.PB3_MONSTERS)try{Monsters3D.set(window.PB3_MONSTERS);}catch(e){console.warn('monsters3d.json: '+e.message);}}

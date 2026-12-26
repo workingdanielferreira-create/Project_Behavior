@@ -2136,4 +2136,7 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Built: title > Wild world (`js/wild.js`, `js/creaturecast.js`, `js/creatures3d.js`, `assets/creatures/`; README "Wild world").
 - Claude's calls, not his: which creature lives where, planet sizes, own mode instead of the normal fight, the N / M / B / H keys.
 - Checked headless on rendered frames, not on Windows; frame rate on his PC unknown.
+- **Creature library (2026-12-26)**: "fill up the enemy repository with all the shortlisted creatures". 105 more creatures (`js/creaturelib.gen.js`, README "Creature library").
+  Not placed on any planet: Monster Studio does that. Still out: 5 whose licence does not allow a public repo or is unclear, and 5 Quaternius packs (their download was
+  over its daily limit). 9 have `held: 'moves'` until the repo is private. Which moves each one still needs = `lacks`.
 - Next, when he asks: the mechanics (fighting creatures, levels, teams of four, the Worldwalker as the final fight).
