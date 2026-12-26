@@ -4,34 +4,43 @@
    - Your team against nobody: the other side is the invisible stand-in of the training mode (phantom).
    - Its own planets (WILD_PLANETS: a planet preset + changes, bigger than the fight's), built by the normal planet code:
      planet.js planetReset and space3d.js sysBuild ask wildCfg(i) first. characters/world3d.json is never touched.
+   - Who lives where + when = monsters3d.js (Monster Studio 3D). The file characters/monsters3d.json is read again every second:
+     saved changes show in the running world at once (wildLive). World time runs from it too (day length, dark nights, U = +2 h).
    - Clock: at Settings "Worldwalker wakes after" (10 min) the hill on planet 1 gets up and walks. It only runs while you play.
-   - Keys: N = go to the next creature group (every planet), M = go to the Worldwalker, B = wake it now, H = hide the panel.
-     Clip test on the nearest creature (within 40 m): U = it attacks, O = it is hit, X = it dies (gets up after 20-25 s). */
+   - Keys: N = go to the next creature group (every planet), M = go to the Worldwalker, B = wake it now, U = two hours later, H = hide the panel and the name tags.
+   - ?wild=1 (the studio's Play button) starts here: &see=<monster id> takes you to it (&place=<n> = its nth place), &draft=1 plays the unsaved settings. */
 let wild=false;
-const WILD={pop:null,cfg:null,t:0,woke:false,next:0,hudT:0,hide:false,found:{},stops:null,last:0,loading:false,coverTris:200};
+const WILD={pop:null,cfg:null,t:0,woke:false,next:0,hudT:0,hide:false,found:{},stops:null,last:0,loading:false,coverTris:200,skip:0,live:{url:'../characters/monsters3d.json',last:null,next:0,fails:0},play:null};
 const wildCfg=i=>wild&&WILD.cfg?WILD.cfg[i]||WILD.cfg[0]:null;
 const wildScale=()=>clamp(settings.wildSizePct||100,60,170)/100;
 
-function wildMakeCfg(){const base=JSON.parse(JSON.stringify(WORLD_CFG));base.ranges={};base.paint={};
-  WILD.cfg=WILD_PLANETS.map(D=>{const pr=PLANET_PRESETS.find(p=>p.id===D.preset),o=applyPlanetPreset(base,pr);
-    for(const s in D.cfg)o[s]=Object.assign({},o[s]||{},D.cfg[s]);
-    o.planet.radius_m=Math.round(D.r*wildScale());o.planet.seed=0;o.planet.enabled=true;o.kits.enabled=base.kits.enabled;
-    // the settings of the fight's world that are about you, not the place, stay yours
-    o.gravity=Object.assign({},base.gravity);o.system=Object.assign({},base.system,{enabled:true,planets:3,gap_m:Math.max(90,base.system.gap_m)});
-    const m=World3D.merge(o);m.ranges={};m.paint={};return m;});}
+function wildMakeCfg(){WILD.cfg=Monsters3D.planetCfgs(WORLD_CFG,wildScale());}
 // the art of the three planets + the creature models, then go
+const wildWake0=()=>{const m=Monsters3D.world().walker_min;return (m==null?settings.wildWakeMin||10:m)*60;};
+const wildSec=()=>WILD.t+WILD.skip;   // seconds this world has lived (U skips ahead; the Worldwalker's alarm only counts real ones)
+// characters/monsters3d.json, as the studio last saved it. True = it changed
+function wildRead(){const L=WILD.live;let txt=null;try{const x=new XMLHttpRequest();x.open('GET',L.url,false);x.overrideMimeType('application/json');x.send();if((x.status===0||x.status===200)&&x.responseText)txt=x.responseText;}catch(e){}
+  if(txt==null){L.fails++;return false;}L.fails=0;if(txt===L.last)return false;let o;try{o=JSON.parse(txt);}catch(e){return false;}   // caught mid-write: next time
+  L.last=txt;try{Monsters3D.set(o);}catch(e){console.warn('monsters3d.json: '+e.message);return false;}return true;}
+// once a second while you play: only the monsters that changed are touched, and they stay where they are
+function wildLive(){const L=WILD.live,now=performance.now();if(now<L.next||WILD.play&&WILD.play.draft)return;L.next=now+(L.fails>3?15000:1000);
+  const sig=()=>Object.fromEntries(Monsters3D.ids().map(id=>[id,JSON.stringify(Monsters3D.get(id))])),a=sig(),w0=JSON.stringify(Monsters3D.world()),h0=Monsters3D.hourAt(wildSec());if(!wildRead())return;const b=sig(),w1=JSON.stringify(Monsters3D.world());
+  const ch=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(id=>a[id]!==b[id]);if(!ch.length&&w0===w1)return;
+  const s=Monsters3D.world().seed;if(s&&SYS.pl[0]&&s!==SYS.pl[0].w.seed){callout('NEW PLANETS','The studio changed which planets these are','#8fe0b0',2,true);setTimeout(()=>{if(!wild)return;const k={t:WILD.t,skip:WILD.skip};wildMakeCfg();newWild();Object.assign(WILD,k);WILD.pop.nextSpawn=0;wildSee();},60);return;}
+  const W=Monsters3D.world();if(w0!==w1&&W.start_hour===JSON.parse(w0).start_hour)WILD.skip+=((h0-Monsters3D.hourAt(wildSec(),W)+24)%24)/24*W.day_min*60;   // another day length: the hour stays
+  if(!W.walker_on)WILD.woke=false;WILD.pop.setWalker(W.walker_on);WILD.pop.reload(ch,wildYou());callout('MONSTERS UPDATED',ch.length?ch.length+(ch.length===1?' monster':' monsters')+' changed':'World settings changed','#8fe0b0',1.2,true);}
 function wildLoad(done){const need=[];WILD.cfg.forEach(c=>{const T=EnvKits.THEMES[c.kits.planet1];if(c.kits.enabled&&T)need.push(...T.kits);need.push(...Regions.kitsFor(c,c.kits.planet1));});
-  const ids=['worldwalker'];WILD_PLANETS.forEach(P=>{P.herds.forEach(h=>{ids.push(h[0]);const l=CREATURES[h[0]].lead;if(l)ids.push(l);});ids.push(P.semi,P.cave);});
+  const ids=['worldwalker',...Monsters3D.models()];
   let n=2,fin=false;const one=()=>{if(--n<=0&&!fin){fin=true;done();}};setTimeout(()=>{if(!fin){fin=true;done();}},30000);
   Creatures3D.load(ids).then(one,one);const K=[...new Set(need)];if(K.length)EnvKits.loadKits(K,one);else one();}
 function wildBegin(){if(WILD.loading)return;if(!PLANET){callout('WILD WORLD','Turn the planet on in World Studio 3D first','#ff9a5a',2,true);return;}
   WILD.loading=true;Menu.show('wildload',true);
-  setTimeout(()=>{try{wildMakeCfg();}catch(e){console.error(e);WILD.loading=false;Menu.show('title',true);return;}
+  setTimeout(()=>{try{if(!(WILD.play&&WILD.play.draft))wildRead();wildMakeCfg();}catch(e){console.error(e);WILD.loading=false;Menu.show('title',true);return;}
     wildLoad(()=>setTimeout(()=>{WILD.loading=false;try{newWild();}catch(e){console.error(e);toTitle();return;}
       running=true;paused=false;Menu.close();host.focus();document.body.classList.add('playing','wild');camLockMouse();
-      callout('WILD WORLD','Nothing here fights yet. Walk, watch, press N for the next herd','#8fe0b0',3);},30));},60);}
+      callout('WILD WORLD','Nothing here fights yet. Walk, watch, press N for the next herd','#8fe0b0',3);wildSee();},30));},60);}
 
-function newWild(){clearAll();wild=true;training=false;document.body.classList.remove('training');level='handson';WILD.t=0;WILD.woke=false;   // before the planets: wildPopulate reads it
+function newWild(){clearAll();wild=true;training=false;document.body.classList.remove('training');level='handson';WILD.t=0;WILD.skip=0;WILD.woke=false;   // before the planets: wildPopulate reads it
   planetReset();trackReset();lockRelease();
   const T0=validTeam(settings.teams[0],DEFAULT_SETTINGS.teams[0]);sides[0].team=T0.map(k=>mkFighter(k,0));sides[1].team=[mkPhantom(T0[0])];
   sides[0].on=0;sides[1].on=0;sides.forEach(s=>s.tagCd=0);
@@ -43,12 +52,12 @@ function newWild(){clearAll();wild=true;training=false;document.body.classList.r
   sides.forEach(s=>s.team.forEach(f=>sync(f,0)));}
 // planet.js planetReset, once the three planets stand (also when World Studio 3D rebuilds the world live)
 function wildPopulate(){WILD.stops=null;WILD.next=0;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}if(!wild||!SYS.on)return;SYS.pl.forEach((p,i)=>{p.name=WILD_PLANETS[i].name;});
-  const pop=new Creatures3D.Pop(SYS.pl.map((p,i)=>({w:p.w,name:WILD_PLANETS[i].name,def:WILD_PLANETS[i]})),{herds:clamp(settings.wildHerdsPct||100,25,250)/100,walker:clamp(settings.wildWalkerPct||100,50,160)/100});
-  pop.build();pop.onEvent=wildEvent;WILD.pop=pop;
+  const pop=new Creatures3D.Pop(SYS.pl.map((p,i)=>({w:p.w,name:WILD_PLANETS[i].name,def:WILD_PLANETS[i]})),{herds:clamp(settings.wildHerdsPct||100,25,250)/100,walker:clamp(settings.wildWalkerPct||100,50,160)/100,walkerOn:Monsters3D.world().walker_on,clock:wildSec});
+  pop.build();pop.onEvent=wildEvent;pop.onChange=()=>{WILD.stops=null;};WILD.pop=pop;
   // the first things you see: you face the sleeping hill
   if(WILD.woke&&pop.walker){pop.walker.wake();pop.walker.t=99;}}
 // clearAll / newGame / training: back to the fight's own world
-function wildEnd(){if(!wild)return;wild=false;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}level=settings.level||'handson';document.body.classList.remove('wild');}
+function wildEnd(){if(!wild)return;wild=false;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}level=settings.level||'handson';document.body.classList.remove('wild');wildLight(1);if(WILD.play&&WILD.play.draft){Monsters3D.set(WILD.play.saved);WILD.live.last=null;}WILD.play=null;const t=$('wildtags');if(t)t.innerHTML='';TAGS.length=0;}
 // main.js simTick
 function wildSimTick(){level='handson';const [a,b]=onField();updFighter(a);updDummy2(b,a);clashPin();fxTick(a);clashAfterFx();enTick(a);
   if(a.hp<a.max&&tick-a.lastHurt>ms2t(1500))a.hp=Math.min(a.max,a.hp+a.max*DT);}
@@ -59,13 +68,30 @@ function wildTag(idx){const s=sides[0],o=s.team[s.on],f=s.team[idx];if(o.act)end
   if(f.sx){const S=f.sx;S.space=false;S.path=null;S.V.set(0,0,0);S.P=chartToSig(f.x,f.y,f.z);S.cx=f.x;S.cy=f.y;S.cz=f.z;S.well=sysWell(S.P,null);}
   s.tagCd=tick+ms2t(800);fx_ring(f.x,f.y,f.k.fx,3,.3,.2);if(SND.dash)SND.dash(f);callout(f.k.name,'','#e8ecfb',.6,true);hudFor=-1;}
 
+/* day and night: the lights, the haze and the sky's ground colour go down by "How dark nights get" */
+const hemi=scene.children.find(o=>o.isHemisphereLight),LIGHT0=[hemi?hemi.intensity:0,sun.intensity];
+function wildLight(k){if(hemi)hemi.intensity=LIGHT0[0]*k;sun.intensity=LIGHT0[1]*k;}
+function wildSky(){const W=Monsters3D.world(),d=Monsters3D.daylight(Monsters3D.hourAt(wildSec(),W)),k=1-(1-d)*W.night_dark_pct/100;wildLight(k);const p0=SYS.pl[0];
+  if(p0&&scene.background&&scene.background.isColor)scene.background.setHex(p0.w.pal.sky[1]).multiplyScalar(k);if(scene.fog&&world)scene.fog.color.setHex(world.pal.fog).multiplyScalar(k);
+  if(p0)for(const o of p0.w.sky.children)if(o.isMesh&&o.renderOrder===-10)o.material.color.setScalar(Math.max(.12,1-(1-k)*1.25));}   // the dome goes darker than the ground, so the stars come out
+/* names + levels over the creatures near you (at most 10, nearest first) */
+const TAGS=[],_tg=new THREE.Vector3(),_tu=new THREE.Vector3();
+function wildTags(you){const el=$('wildtags');if(!el)return;let n=0;
+  if(you&&!WILD.hide&&Monsters3D.world().tags){const r=cvs.getBoundingClientRect(),h=host.getBoundingClientRect(),L=[];
+    for(const c of WILD.pop.list){if(c.P!==you.P||!c.g||!c.g.visible)continue;const d=Creatures3D.arc(c.u,you.u,c.P.w.R);if(d<(c.boss?60:26)+c.size*2)L.push([d,c]);}
+    L.sort((a,b)=>a[0]-b[0]);for(const [,c] of L){if(n>=10)break;_tu.set(0,1,0).transformDirection(c.g.matrixWorld);_tg.setFromMatrixPosition(c.g.matrixWorld).addScaledVector(_tu,c.size*(c.k.hover?.7:1.08)+.25).project(cam);
+      if(_tg.z>1||Math.abs(_tg.x)>1.05||Math.abs(_tg.y)>1.05)continue;let t=TAGS[n];if(!t){t=TAGS[n]={e:document.createElement('div'),h:''};el.appendChild(t.e);}
+      const q=(c.boss?'boss|':c.crown?'lead|':'|')+c.level+'|'+c.k.name;if(t.h!==q){t.h=q;t.e.className=q.split('|')[0];t.e.innerHTML='<i>'+c.level+'</i><b></b>';t.e.lastChild.textContent=c.k.name;}
+      t.e.style.transform='translate('+(r.left-h.left+(_tg.x+1)/2*r.width).toFixed(1)+'px,'+(r.top-h.top+(1-_tg.y)/2*r.height).toFixed(1)+'px) translate(-50%,-100%)';t.e.style.display='';n++;}}
+  for(let i=n;i<TAGS.length;i++)TAGS[i].e.style.display='none';}
+
 /* where you are, for the creatures: the planet + the spot on it */
 function wildYou(){const f=sysPlayer();if(!f||!WILD.pop)return null;const Pp=sysPos(f);let bi=-1,bd=1e9;SYS.pl.forEach((p,i)=>{if(p.dead)return;const a=Pp.distanceTo(p.c)-p.R;if(a<bd){bd=a;bi=i;}});if(bi<0||bd>40)return null;
   return {P:WILD.pop.P[bi],u:Pp.sub(SYS.pl[bi].c).normalize(),alt:bd};}
 // main.js frame, after sysFrame
 function wildFrame(dt){if(!wild||!WILD.pop)return;const you=wildYou(),now=performance.now();WILD.t+=WILD.last?Math.min(1,(now-WILD.last)/1000):dt;WILD.last=now;   // the clock is real time, whatever the game speed
-  if(!WILD.woke&&WILD.t>=(settings.wildWakeMin||10)*60)wildWake();
-  WILD.pop.update(dt,cam.position,you);wildHud(dt,you);}
+  if(!WILD.woke&&WILD.t>=wildWake0())wildWake();
+  wildLive();WILD.pop.update(dt,cam.position,you);wildSky();wildTags(you);wildHud(dt,you);}
 function wildWake(){const w=WILD.pop&&WILD.pop.walker;if(!w||!w.wake())return;WILD.woke=true;callout('THE WORLDWALKER WAKES','The hill on '+w.P.name+' is getting up. Press M to go to it','#ffc857',4);shake=Math.max(shake,.9);wildSnd('wake',w,1);}
 // footsteps + roars: louder and shakier the nearer you are
 function wildSnd(k,c,vol){const f=sysPlayer();if(!f)return;sfxPlay(V=>k==='foot'?Math.max(sfxTone(V,'sine',58*vr(.08),20,.004,.9,1),sfxNoise(V,'lowpass',420,70,.5,.006,.8,.75))
@@ -78,12 +104,27 @@ function wildEvent(k,c,u){const you=wildYou();if(!you||you.P!==c.P){if(k==='up'&
   else if(k==='roar'){wildSnd('roar',c,q);if(q>.6)shake=Math.max(shake,.25*q);}}
 
 /* ---------------- go and look (N / M) */
-function wildStops(){const p=WILD.pop,L=[];if(!p)return L;p.P.forEach((P,i)=>{const at=p.herds.filter(h=>h.P===P).map(h=>({P,i,c:h.lead,name:h.name+' herd',sub:h.all.length-1+' + leader'}));
+const wildLv=h=>{const L=h.all.map(c=>c.level),a=Math.min(...L),b=Math.max(...L);return 'Lv '+(a===b?a:a+'-'+b);};
+const wildEsc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const wildNum=h=>h.all.length===1?'':h.lead.crown?h.all.length-1+' + leader':h.all.length+'';
+const wildRank=h=>Monsters3D.RANK[h.rank].name;
+function wildStops(){const p=WILD.pop,L=[];if(!p)return L;const stop=(P,i,h)=>({P,i,h,c:h.lead,name:h.name+(h.all.length>1?' group':''),sub:(h.cave?'Hidden in the cave of '+P.name:h.boss?wildRank(h)+' of '+P.name:wildNum(h)||wildRank(h))+' · '+wildLv(h)});
+  p.P.forEach((P,i)=>{const all=p.herds.filter(h=>h.P===P),at=all.filter(h=>!h.boss&&!h.cave).map(h=>stop(P,i,h));
     // nearest first, each next one the nearest of what is left: a walk round the planet, not zigzags
     let cur=i===0?new THREE.Vector3(0,1,0):at[0]&&at[0].c.u;const o=[];while(at.length){at.sort((a,b)=>b.c.u.dot(cur)-a.c.u.dot(cur));const n=at.shift();o.push(n);cur=n.c.u;}
-    if(P.semi)o.push({P,i,c:P.semi,name:P.semi.k.name,sub:'Semi-boss of '+P.name});if(P.cave)o.push({P,i,c:P.cave,name:P.cave.k.name,sub:'Hidden in the cave of '+P.name});L.push(...o);});
+    all.filter(h=>h.boss||h.cave).sort((a,b)=>a.cave-b.cave).forEach(h=>o.push(stop(P,i,h)));L.push(...o);});
   return L;}
-function wildGoNext(){const L=WILD.stops||(WILD.stops=wildStops());if(!L.length)return;const s=L[WILD.next%L.length];WILD.next++;wildGoTo(s.i,s.c.u,s.c.cave?Math.min(7,s.c.roam):s.c.boss?s.c.size*1.7+4:9,s.c);callout(s.name.toUpperCase(),s.sub+' · '+(WILD.next-1)%L.length+1+' of '+L.length,'#8fe0b0',1.8,true);}
+// the studio's Play button: straight to that monster (its hour is set, "comes after" is skipped)
+function wildSee(){const p=WILD.pop,id=WILD.play&&WILD.play.see,m=id&&Monsters3D.get(id);if(!p||!id)return;const say=(a,b)=>callout(a,b,'#ff9a5a',4);
+  if(!m)return;if(!m.on){say(m.name.toUpperCase()+' IS SWITCHED OFF','Tick "In the game" in the studio');return;}
+  // the place picked in the studio first, then places that have a group already, then the rest
+  const at=WILD.play.place,L=p.slots.filter(q=>q.id===id).sort((a,b)=>(b.n===at)-(a.n===at)||b.herds.length-a.herds.length),skip0=WILD.skip;if(!L.length){say('NOT IN THE WORLD',m.name+' has no place to live yet');return;}
+  let q=null;for(const s of L){if(!s.herds.length){const W=Monsters3D.world(),h=Monsters3D.hourAt(wildSec(),W);if(!Monsters3D.inHours(h,s.s.hours))WILD.skip+=((s.s.hours[0]-h+24)%24+.05)/24*W.day_min*60;p.forced.add(id);p.room(s.m.herd[1]+1,id);p.fill(s,null);s.was=true;}
+    if(s.herds.length){q=s;break;}WILD.skip=skip0;}
+  if(!q){say('NO ROOM FOR IT',({none:'This planet has no such place',nospot:'Pick its spot in the studio',drown:'It cannot swim',dry:'It lives in water: pick In the water',cap:'The world is full: fewer groups',full:'No free flat ground there'})[L[0].skip]||'');return;}
+  wildGoStop({i:q.P.i,h:q.herds[0],c:q.herds[0].lead});}
+const wildGoStop=s=>wildGoTo(s.i,s.c.u,s.c.cave?Math.min(7,s.c.roam):s.c.boss?s.c.size*1.7+4:9,s.c);
+function wildGoNext(){const L=WILD.stops||(WILD.stops=wildStops());if(!L.length)return;const s=L[WILD.next%L.length];WILD.next++;wildGoStop(s);callout(s.name.toUpperCase(),s.sub+' · '+(WILD.next-1)%L.length+1+' of '+L.length,'#8fe0b0',1.8,true);}
 function wildGoWalker(){const w=WILD.pop&&WILD.pop.walker;if(!w)return;const i=w.P.i,ahead=Creatures3D.turn(w.u,w.f.clone(),(w.state==='sleep'?.5:.42)*(Math.random()<.5?-1:1)),u=Creatures3D.from(w.u,ahead,(w.state==='sleep'?56:66)*w.s/2.2,w.P.w.R);
   wildGoTo(i,u,0,w);callout('THE WORLDWALKER',w.state==='sleep'?'Asleep. B wakes it now':'Awake','#ffc857',1.8,true);}
 // V let go with no planet in the middle of the view: the next planet, its side that faces you
@@ -92,7 +133,7 @@ function wildLeapAim(){const f=sysPlayer();if(!wild||!f)return null;for(let k=1;
 // put your fighter on planet i, about dist m from spot u, facing thing c
 function wildGoTo(i,u,dist,c){const f=sysPlayer(),p=SYS.pl[i];if(!f||!p||p.dead)return;const C3=Creatures3D,w=p.w,P=WILD.pop.P[i];let q=null;
   for(let n=0;n<40&&!q;n++){const e=dist>0||n?C3.from(u,c&&c.f&&!c.walker&&n<14?C3.turn(u,c.f.clone(),(Math.random()-.5)*1.4):C3.someTan(u),   // in front of it, so you see its face
-    (dist||3)*(1+(n%10)*.06)+(dist?0:n*.7),w.R):u.clone();if(w.wetU(e)||C3.solidAt(P,e,.8))continue;if(!(c&&c.cave)&&Math.abs(w.hU(e)-w.hU(u))>6)continue;q=e;}
+    (dist||3)*(1+(n%10)*.06)+(dist?0:n*.7),w.R):u.clone();if(w.wetU(e)&&!(c&&c.wade&&n>14)||C3.solidAt(P,e,.8))continue;if(!(c&&c.cave)&&Math.abs(w.hU(e)-w.hU(u))>6)continue;q=e;}
   q=q||u.clone();if(f.act)endAct(f);f.snap=null;f.vx=f.vy=f.vz=0;f.stun=0;const h=w.terrOn?w.hU(q):0,S=sysState(f);
   if(p.w===world&&!S.space){const a=world.flatOf(q);world.setAnchor(a.x,a.z,true);f.x=world.A.x/K+W/2;f.y=world.A.z/K+H/2;f.z=0;}
   else{if(!S.space)sysEnter(f);S.path=null;S.V.set(0,0,0);S.P.copy(p.c).addScaledVector(q,w.R+h+.1);S.grounded=true;const t=sigToChart(S.P);f.x=t[0];f.y=t[1];f.z=t[2];
@@ -101,21 +142,22 @@ function wildGoTo(i,u,dist,c){const f=sysPlayer(),p=SYS.pl[i];if(!f||!p||p.dead)
   S.P=chartToSig(f.x,f.y,0);S.cx=f.x;S.cy=f.y;S.cz=0;S.V.set(0,0,0);f.lx=f.x;f.ly=f.y;f.tgP=null;f.trL=null;f.lpos=null;planetSolids=null;planetSightC=null;planetWrapped=true;
   if(c){const a=world.flatOf(c.u);f.face=Math.atan2(a.z-pZ(f.y),a.x-pX(f.x));}camRecenterReq=true;sysPlace();}
 
-// test the creature clips on the nearest one (no damage yet)
-function wildTest(code){const you=wildYou(),p=WILD.pop;if(!you||!p)return;const c=p.nearest(you.P,you.u,40);if(!c){callout('NO CREATURE NEAR','Walk up to one (40 m)','#ff9a5a',1.2,true);return;}
-  const ok=code==='KeyU'?p.attack(c,you.u):code==='KeyO'?p.hurt(c,you.u):p.kill(c);if(ok&&code==='KeyX')callout(c.k.name.toUpperCase(),'Down. It gets up in a little while','#e8ecfb',1.2,true);}
 /* ---------------- panel */
 function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const el=$('wild');if(!el)return;if(WILD.hide){el.innerHTML='<div class="wk"><kbd>H</kbd> panel</div>';return;}
-  const p=WILD.pop,w=p.walker,left=Math.max(0,(settings.wildWakeMin||10)*60-WILD.t),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
+  const p=WILD.pop,w=p.walker,W=Monsters3D.world(),hr=Monsters3D.hourAt(wildSec(),W),left=Math.max(0,wildWake0()-WILD.t),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
   const row=(cls,n,s,d)=>'<li class="'+cls+'"><b>'+n+'</b><span>'+s+'</span><em>'+(d==null?'':Math.round(d)+' m')+'</em></li>',dist=c=>you&&you.P===c.P?Creatures3D.arc(you.u,c.u,c.P.w.R):null;
-  let h='<h3>'+(you?you.P.name:'Between planets')+'</h3>';
+  let h='<h3>'+(you?you.P.name:'Between planets')+'<time>'+Monsters3D.clock(Math.floor(hr*12)/12)+(Monsters3D.daylight(hr)<.5?' night':' day')+'</time></h3>';
   if(w)h+='<div class="ww'+(w.state==='sleep'?'':' up')+'">'+(w.state==='sleep'?'<span>Worldwalker wakes in</span><b>'+mm+':'+ss+'</b>':w.state==='wake'?'<span>Worldwalker</span><b>is getting up</b>':'<span>Worldwalker</span><b>'+(dist(w)==null?'walks '+w.P.name:Math.round(dist(w))+' m away')+'</b>')+'</div>';
-  if(you){const P=you.P;h+='<ul>';p.herds.filter(q=>q.P===P).map(q=>({q,d:dist(q.lead)})).sort((a,b)=>a.d-b.d).slice(0,4).forEach(({q,d})=>{h+=row('',q.name,(q.all.length-1)+' + leader',d);});
-    if(P.semi)h+=row('semi',P.semi.k.name,'semi-boss',dist(P.semi));
-    if(P.cave){const d=dist(P.cave);if(d<24&&(you.P.w.hNoCave?P.w.hNoCave(you.u)-P.w.hU(you.u)>1:true)||d<9)WILD.found[P.i]=1;h+=WILD.found[P.i]?row('cave',P.cave.k.name,'cave boss',d):row('cave','???','something lives in the cave',null);}
-    h+='</ul>';}
-  h+='<div class="wk"><kbd>N</kbd> next creatures <kbd>M</kbd> Worldwalker '+(w&&w.state==='sleep'?'<kbd>B</kbd> wake it now ':'')+'<kbd>V</kbd> hold: leap to another planet <kbd>H</kbd> hide<br>Nearest creature: <kbd>U</kbd> attack <kbd>O</kbd> hit <kbd>X</kbd> die</div>';
+  if(you){const P=you.P,all=p.herds.filter(q=>q.P===P).map(q=>({q,d:dist(q.lead)}));h+='<ul>';
+    all.filter(e=>!e.q.boss&&!e.q.cave).sort((a,b)=>a.d-b.d).slice(0,4).forEach(({q,d})=>{h+=row('',wildEsc(q.name),wildLv(q)+(wildNum(q)?' · '+wildNum(q):''),d);});
+    all.filter(e=>e.q.boss&&!e.q.cave).slice(0,3).forEach(({q,d})=>{h+=row('semi',wildEsc(q.name),wildLv(q)+' · '+wildRank(q),d);});
+    all.filter(e=>e.q.cave).slice(0,2).forEach(({q,d})=>{const k=P.i+'|'+q.kind;if(d<24&&(P.w.hNoCave?P.w.hNoCave(you.u)-P.w.hU(you.u)>1:true)||d<9)WILD.found[k]=1;h+=WILD.found[k]?row('cave',wildEsc(q.name),wildLv(q)+' · in the cave',d):row('cave','???','something lives in the cave',null);});
+    if(!all.length)h+='<li><b>Nobody here right now</b><span></span><em></em></li>';h+='</ul>';}
+  h+='<div class="wk"><kbd>N</kbd> next creatures <kbd>M</kbd> Worldwalker '+(w&&w.state==='sleep'?'<kbd>B</kbd> wake it now ':'')+'<kbd>V</kbd> hold: leap to another planet <kbd>U</kbd> 2 hours later <kbd>H</kbd> hide</div>';
   if(WILD.html!==h){WILD.html=h;el.innerHTML=h;}}
 window.addEventListener('keydown',ev=>{if(!wild||!running||paused||ended||Menu.isOpen()||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
-  if(ev.code==='KeyU'||ev.code==='KeyO'||ev.code==='KeyX'){wildTest(ev.code);ev.preventDefault();return;}
-  if(ev.code==='KeyN')wildGoNext();else if(ev.code==='KeyM')wildGoWalker();else if(ev.code==='KeyB')wildWake();else if(ev.code==='KeyH'){WILD.hide=!WILD.hide;WILD.hudT=0;WILD.html='';}else return;ev.preventDefault();});
+  if(ev.code==='KeyN')wildGoNext();else if(ev.code==='KeyM')wildGoWalker();else if(ev.code==='KeyB')wildWake();else if(ev.code==='KeyU'){WILD.skip+=Monsters3D.world().day_min*60/12;WILD.hudT=0;}else if(ev.code==='KeyH'){WILD.hide=!WILD.hide;WILD.hudT=0;WILD.html='';}else return;ev.preventDefault();});
+// ?wild=1 (Monster Studio 3D, Play): main.js calls this once the title is up
+function wildFromUrl(){const q=new URLSearchParams(location.search);if(q.get('wild')!=='1')return;WILD.play={see:q.get('see')||'',place:+(q.get('place')||0),draft:false};
+  if(q.get('draft')==='1')try{const o=JSON.parse(localStorage.getItem('pbMonsters3dPlay')||'null');if(o){WILD.play.saved=JSON.parse(JSON.stringify(Monsters3D.cfg));Monsters3D.set(o);WILD.play.draft=true;}}catch(e){console.warn(e);}
+  wildBegin();}

@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Monster Studio 3D (2026-12-26)
+- New studio + `js/monsters3d.js`; creatures3d.js `Pop` now spawns from slots (monster x place x hours) instead of WILD_PLANETS directly. README "Monster Studio 3D".
+- Next step offered to Mr D: fighting (monsters that chase, hit, take damage and die, on the saved stats). Attack / hurt / death clips are not baked yet.
+
 ## Where V3 is now (all merged to `main`)
 
 - **Window build** (PR #310): `v3/` is the 3D game, three.js r128 bundled. `run_v3.bat` opens it in an
@@ -2132,8 +2136,7 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Built: title > Wild world (`js/wild.js`, `js/creaturecast.js`, `js/creatures3d.js`, `assets/creatures/`; README "Wild world").
 - Claude's calls, not his: which creature lives where, planet sizes, own mode instead of the normal fight, the N / M / B / H keys.
 - Checked headless on rendered frames, not on Windows; frame rate on his PC unknown.
-- 2026-12-26 Daniel: "start working on the animations of the creatures": hit (flinch back), die (fall to the ground), dead (lying, ragdoll ok),
-  basic attack for every creature. Done for all 18 (`tools/creature_moves`, README "Wild world"); reviewer agent scored every creature 8+/10
-  after 5 rounds (contact sheets, not on Windows). Runtime plays them (Pop.hurt / attack / kill, revive after 20-25 s), test keys U / O / X;
-  still no damage. Claude's calls: which way each body falls, the 20-25 s get-up, the test keys.
+- **Creature library (2026-12-26)**: "fill up the enemy repository with all the shortlisted creatures". 105 more creatures (`js/creaturelib.gen.js`, README "Creature library").
+  Not placed on any planet: Monster Studio does that. Still out: 5 whose licence does not allow a public repo or is unclear, and 5 Quaternius packs (their download was
+  over its daily limit). 9 have `held: 'moves'` until the repo is private. Which moves each one still needs = `lacks`.
 - Next, when he asks: the mechanics (fighting creatures, levels, teams of four, the Worldwalker as the final fight).

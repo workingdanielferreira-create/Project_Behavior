@@ -20,14 +20,14 @@ const CREATURES={
   smallfry:{name:'Small fry',size:1.6,base:2.682,y0:.85,cx:0.02145695,cz:-0.270894,walk:.8,pace:1.1,hover:.15,r:.45,bold:12,turn:190,lift:.1},
   demon:{name:'Demon',size:2.2,base:3.503,y0:0,cx:-0.1891544,cz:-0.1821487,walk:1.97,pace:.62,r:.5,bold:14,turn:170,lift:.15},
   skeleton:{name:'Skeleton',size:1.5,base:2.108,y0:0,cx:-0.006325115,cz:0.006325115,walk:.6,run:2.48,pace:1.25,r:.5,bold:14,turn:190,lift:.1,lead:'skeleton_boss'},
-  skeleton_boss:{name:'Skeleton',size:1.7,base:2.398,y0:0,cx:0.01438684,cz:-0.01198903,walk:.6,run:2.31,pace:1.1,r:.5,bold:14,turn:160,lift:.15},
-  zombie:{attack:'special',name:'Zombie',size:1.65,base:1.628,y0:-4.216181,cx:0.2848771,cz:-0.6478918,walk:.42,pace:1.3,r:.45,bold:16,turn:120,lift:.2,still:'walk'},
+  skeleton_boss:{name:'Skeleton chief',size:1.7,base:2.398,y0:0,cx:0.01438684,cz:-0.01198903,walk:.6,run:2.31,pace:1.1,r:.5,bold:14,turn:160,lift:.15},
+  zombie:{name:'Zombie',size:1.65,base:1.628,y0:-4.216181,cx:0.2848771,cz:-0.6478918,walk:.42,pace:1.3,r:.45,bold:16,turn:120,lift:.2,still:'walk'},
   // one per planet: the semi-bosses
   troll:{name:'Mountain troll',size:6.6,base:174,y0:-0.8702389,cx:-5.047385,cz:10,walk:.33,run:1.36,pace:1.05,r:.5,bold:26,turn:50,lift:.55,boss:1},
   treemonster:{name:'Rootwalker',size:8.2,base:286.3,y0:1.431511,cx:0.2863022,cz:6.584951,walk:.24,pace:1.1,r:.6,bold:28,turn:40,lift:.35,boss:1},
   helldrake:{name:'Hell drake',size:4.8,base:2.304,y0:-0.0184328,cx:-0.009216402,cz:-.5,walk:1.3,pace:.62,r:1.1,bold:30,turn:60,lift:.5,boss:1},
   // hidden in the caves
-  mushroom:{attack:'special',name:'Mushroom king',size:4.3,base:3.227,y0:0,cx:0,cz:-0.09358012,walk:.25,pace:1.1,r:.45,bold:18,turn:70,lift:.2,boss:1},
+  mushroom:{name:'Mushroom king',size:4.3,base:3.227,y0:0,cx:0,cz:-0.09358012,walk:.25,pace:1.1,r:.45,bold:18,turn:70,lift:.2,boss:1},
   titanoboa:{name:'Titanoboa',size:1.35,base:0.5129,y0:-0.009232153,cx:-0.3503089,cz:-0.9370635,walk:1.1,pace:.8,r:3,bold:18,turn:45,lift:.35,boss:1},
   blightqueen:{name:'Blight queen',size:3,base:1.623,y0:0.06165573,cx:0.03082787,cz:-0.4689081,walk:1.5,pace:.45,r:1.1,bold:20,turn:60,lift:.5,boss:1},
 };
