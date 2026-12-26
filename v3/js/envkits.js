@@ -276,6 +276,7 @@ function mergeStructure(world, group) {
   group.userData.pbModules = mods; group.userData.merged = true; return mods.length; }
 
 return {FILES, THEMES, THEME_IDS, BUDGET, matOf, mergeStructure, load, loadKit, loadKits, addWind, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
-  onLoad: f => { LISTEN.push(f); }, set source(f) { source = f; }, get source() { return source; }, state: k => K[k] ? K[k].state : null};
+  onLoad: f => { LISTEN.push(f); }, set source(f) { source = f; }, get source() { return source; }, state: k => K[k] ? K[k].state : null,
+  names: k => K[k] && K[k].state === 1 ? Object.keys(K[k].nodes).filter(n => n).sort() : []};   // every model of a loaded kit (World Studio Asset painter: any model)
 })();
 if (typeof window !== 'undefined') window.EnvKits = EnvKits;

@@ -1760,6 +1760,44 @@ the game builds.
   every 15 s.
 - Title screen: the planet seen from orbit.
 
+### Asset painter (Daniel 2026-12-25)
+World Studio 3D section **Asset painter** (top of the panel; page `v3/js/assetpaint.js`, runtime `v3/js/worldpaint.js`
+shared with the game, so a painted planet is the same planet in a battle). Works like Weight Studio's brush, but paints
+environment assets: pick an asset, switch **Paint** on (button over the preview, or `P`), then click / drag over the
+planet. Left = paint, right drag = turn the view, wheel = zoom, `[` `]` = brush size, Ctrl+Z / Ctrl+Y = undo / redo.
+- Assets (210 with the art kits, built from `World3D` + `EnvKits.THEMES`): Eraser; land (mountain, great mountain (massif),
+  mountain range, hill, round hill, ridge, valley, gorge, flatten / plateau, sea / big lake, lake); landforms (all 36 Landscape
+  composer links: twin peak, crater, mesa, mountain pass, river run, delta, amphitheatre ...; one per click, `Landscape.one`); regions (village, city, farm, swamp, desert, cave with its mountain);
+  every tree species of every theme + "this planet's art" + forest grove (dense mixed trees); grand trees and rock faces; rock pillars / boulder stacks of
+  every theme, loose boulders, crystals; columns; props (random per theme and every single prop / column model); every
+  building type (house, tower house, city block / tower, ruin, colonnade, temple, arcade, sci-fi room, landing pad); any
+  model of any art kit (menu: kit + model, e.g. cars from `vehicles`); ground cover (grass, pebbles, small crystals, and
+  every grass / flower species of the baked kits). Sky, haze, clouds and gravity are planet-wide settings, not brushes.
+- Brush: radius (m), things / pieces per dab, size % + spread %, height / depth (land, cave mountain), turn (random or
+  along the drag). Things land at once where they fit (no piling on other solids); land, regions and erased land rebuild
+  the planet when the stroke ends. A stroke pressed over the sky starts where the pointer reaches the planet.
+- Data: `world3d.json` `paint = {p1: [dab ...], p2, p3}` (per planet of the planet system, painting order; dab = `{a, u, r,
+  h, s, y, z, k, n}`, see worldpaint.js). Painting never moves what the generator made: world3d.js places the
+  generated things on the ground AS GENERATED (`_noPaint`: painted land / lakes / regions left out, same random numbers),
+  then `WorldPaint.build` seats them on the painted ground (`reseat`: things, grass, region decor and roads follow the
+  height change), clears them out of painted lakes / regions, builds the painted regions (own random numbers) and the
+  painted things. Painted land + regions apply in painting order (`terrain`, world3d.js `pOrd`: a plateau over a
+  mountain levels it, a mountain over a plateau stands on it), after the start clearing is flattened (painted on the
+  start spot = stays); painted regions = `regions.js planAt` (drag = their heading). The eraser also hides region decor
+  (wheat, reeds ...; roads / yards stay).
+  The eraser stores an erase dab, so generated things / grass under it stay gone. The first stroke fixes the World seed
+  (the same world stays under the paint). Art of other themes loads for what needs it (`WorldPaint.kitsFor`, the game's
+  `main.js envKitsFirst`).
+- **Blank planet** = start from scratch: nothing generated (no mountains, trees, rocks, buildings, grass, regions, lakes;
+  sky, gravity, water and the rules stay), painting cleared. Opening a saved planet always asks first; the world you had
+  is kept in this browser (**Restore backup**). Undo history starts again whenever a different world is opened.
+- Planet 2 / 3 preview at the radius the battles give them (`system.size_mix_pct` / own radius range), so painting keeps
+  its proportions. Art that fails to load is reported and nothing is painted with it.
+- **Save planet…** writes the whole world (all planets, settings, painting, fixed seed) as
+  `characters/planets/<name>.planet.json` (`pb_planet`; without the folder: this browser + a download). They are listed
+  under **My planets** in the **Planet preset** menu; picking one makes it the world (auto-save writes `world3d.json`,
+  the battles fight on it).
+
 ## The planet system (Doodo 2026-12-12)
 
 Three planets instead of one. Settings: World Studio 3D section **Planet system** (`system` in `characters/world3d.json`;

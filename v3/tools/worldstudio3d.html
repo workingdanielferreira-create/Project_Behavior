@@ -129,6 +129,7 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../js/landscape.js"></script>
 <script src="../js/placement.js"></script>   <!-- purposeful placement (before world3d.js) -->
 <script src="../js/regions.js"></script>   <!-- regions: towns, farms, swamps, deserts, caves (before world3d.js) -->   <!-- landscape composer (before world3d.js) -->
+<script src="../js/worldpaint.js"></script>   <!-- Asset painter runtime: painted land, regions, things (used by world3d.js; the game shares it) -->
 <script src="../js/world3d.js"></script>
 <script src="../js/destruct3d.js"></script>  <!-- structures break cell by cell and collapse, caves cave in (patches world3d.js) -->
 <script src="../lib/GLTFLoader.js"></script>
@@ -177,7 +178,11 @@ function rebuild(keepCam) {
   if (typeof cleaves !== 'undefined') { cleaves.forEach(cv => cv.dispose()); cleaves = []; CVT.u = null; }
   if (world) world.dispose(); if (figs) scene.remove(figs.g); if (IMP.sys) { IMP.sys.clear(); IMP.u = null; }
   const pn = +$('showPlanet').value || 1, theme = S.cfg.kits ? S.cfg.kits['planet' + pn] : null;
-  world = new World3D.World(scene, S.cfg, {seed: ((S.cfg.planet.seed || S.seed) + 7919 * (pn - 1)) % 2147483647 || pn, studio: true, theme});
+  // Planet 2 / 3 at the size the battles give them (js/space3d.js sysBuild), so a painted planet keeps its proportions there
+  const sd = ((S.cfg.planet.seed || S.seed) + 7919 * (pn - 1)) % 2147483647 || pn; let radius;
+  if (pn > 1) { const C = S.cfg.system || {}, own = World3D.rangeOf(S.cfg, pn, 'planet', 'radius_m', true) ? World3D.rollCfg(S.cfg, pn, sd).planet.radius_m : 0;
+    const R0 = World3D.rollCfg(S.cfg, 1, S.cfg.planet.seed || S.seed).planet.radius_m; radius = own > 0 ? own : R0 * (1 + (pn === 2 ? .8 : -.6) * (C.size_mix_pct || 0) / 100); }
+  world = new World3D.World(scene, S.cfg, {seed: sd, studio: true, theme, planet: pn, radius});
   world.setAnchor(0, 0, true);
   world.onCave = () => setTimeout(drawHud, 0);   // js/destruct3d.js: the HUD shows the cave coming down / caved in
   scene.background = new THREE.Color(world.pal.sky[1]); const fr = world.fogRange();
@@ -225,7 +230,7 @@ function drawHud() { if (!world) return; const J = jumpInfo(), C = S.cfg, P = C.
   $('hud').innerHTML = '<b>' + esc(world.lookName) + '</b> · ' + kitNote() + ' · seed ' + (P.seed || S.seed) + (P.seed ? ' (fixed)' : ' (random each fight)') + '<br>' +
     'radius ' + world.R.toFixed(0) + ' m · once round ' + circ.toFixed(0) + ' m (' + (circ / 1.8).toFixed(0) + ' bodies)' + (P.enabled ? '' : ' · <b>planet OFF: the game uses the flat arena</b>') + '<br>' +
     'pillars ' + n('pillars') + ' · scenery ' + n('scenery') + ' · buildings ' + n('buildings') + ' · marks ' + world.marks.length + '<br>' +
-    placeHud() +
+    placeHud() + (window.APaint ? APaint.hud() : '') +
     waterHud() + caveHud() +
     'jump ' + (J.h1 / 88).toFixed(1) + ' bodies · air time ' + J.t1.toFixed(2) + ' s · ' + J.G.maxJumps + ' jumps reach ' + (J.top / 88).toFixed(1) + ' bodies';
 }
@@ -453,8 +458,11 @@ function buildPanel() {
       h += '</div>'; }
     h += '</div></details>'; }
   h += '<div class="foot"><button type="button" id="resetAll">All back to defaults</button></div>';
-  $('side').innerHTML = h; if (window.WScene) WScene.mount(); showRolled();
-  $('resetAll').onclick = () => { if (!confirm('Put every setting back to its default?')) return; S.cfg = World3D.defaults(); changed(true); };
+  $('side').innerHTML = h; if (window.WScene) WScene.mount(); if (window.APaint) APaint.mount(); showRolled();
+  $('resetAll').onclick = () => { const P = S.cfg.paint, n = Object.values(P || {}).reduce((a, L) => a + (L ? L.length : 0), 0);
+  if (!confirm('Put every setting back to its default?' + (n ? ' Your painting (' + n + ' dabs, Asset painter) stays: Clear painting removes it.' : ''))) return;
+  try { localStorage.setItem('pbWorld3dBackup', JSON.stringify(S.cfg)); } catch (e) {}
+  const seed = S.cfg.planet.seed; S.cfg = World3D.defaults(); if (n) { S.cfg.paint = P; S.cfg.planet.seed = seed; } changed(true); };   // the painting keeps the world it was painted on
 }
 let rbT = 0;
 function changed(panel) { S.dirty = true; try { localStorage.setItem('pbWorld3dDraft', JSON.stringify(S.cfg)); } catch (e) {}
@@ -504,7 +512,7 @@ function db(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.o
   r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
   r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => { d.close(); res(q && q.result); }; tx.onerror = () => { d.close(); rej(tx.error); }; }; }); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
-async function loadFromDir() { if (!S.dir) return; if (window.WScene) WScene.scan();
+async function loadFromDir() { if (!S.dir) return; if (window.WScene) WScene.scan(); if (window.APaint) APaint.scan();
   try { const f = await (await S.dir.getFileHandle('world3d.json')).getFile(); const j = JSON.parse(await f.text());
     if (S.dirty && !confirm('Load world3d.json from “' + S.dir.name + '”? Your unsaved changes here are replaced.')) { status('Folder: ' + S.dir.name + ' (kept your unsaved changes).'); return; }
     S.cfg = World3D.merge(j); S.dirty = false; buildPanel(); rebuild(true); status('Loaded ' + S.dir.name + '/world3d.json.'); }
@@ -545,5 +553,6 @@ if (window.showDirectoryPicker && window.indexedDB && !inFrame()) db('readonly',
 buildPanel(); rebuild(); requestAnimationFrame(frame);
 </script>
 <script src="../js/worldscene.js"></script>   <!-- section "Scenes": play a scene here, pick its place -->
+<script src="../js/assetpaint.js"></script>   <!-- section "Asset painter": paint any environment asset over the planet, Blank planet, Save planet -->
 </body>
 </html>

@@ -273,7 +273,7 @@ const SECTIONS = [
 function defaults() {
   const o = {format: 'pb_world3d', version: 1};
   for (const s of SECTIONS) { o[s.id] = {}; for (const f of s.fields) o[s.id][f[0]] = Array.isArray(f[3]) ? f[3].slice() : f[3]; }
-  o.ranges = {};
+  o.ranges = {}; o.paint = {};
   return o;
 }
 // Defaults + whatever the file holds (wrong types / unknown keys dropped; numbers kept as typed, no clamping).
@@ -285,9 +285,19 @@ function merge(src) {
       else if (f[2] === 'num' && typeof x === 'number' && isFinite(x)) o[s.id][f[0]] = x;
       else if (f[2] === 'list' && Array.isArray(x)) o[s.id][f[0]] = x.filter(k => f[4].includes(k));
       else if (f[2] === 'pick' && typeof x === 'string' && f[4].some(p => p[0] === x)) o[s.id][f[0]] = x; } }   // pick: one of [value, label] (Impact FX, js/impact3d.js)
-  o.ranges = mergeRanges(src.ranges);
+  o.ranges = mergeRanges(src.ranges); o.paint = mergePaint(src.paint);
   return o;
 }
+/* Asset painter (js/worldpaint.js, Daniel 2026-12-25): paint = {p1: [dab, ...], p2, p3}, one list per planet of the
+   planet system, in painting order. A dab = {a: asset id, u: [x, y, z] spot (planet space), r: brush radius m, h: height m,
+   s: size %, y: turn (rad), z: seed, k: stroke, n: count}; only those keys, numbers finite. */
+const PAINT_KEYS = ['r', 'h', 's', 'y', 'z', 'k', 'n'];
+function mergePaint(src) { const o = {}; if (!src || typeof src !== 'object') return o;
+  for (const p of ['p1', 'p2', 'p3']) { const L = src[p]; if (!Array.isArray(L)) continue; const out = [];
+    for (const d of L) { if (!d || typeof d.a !== 'string' || !Array.isArray(d.u) || d.u.length !== 3 || !d.u.every(x => typeof x === 'number' && isFinite(x))) continue;
+      const q = {a: d.a, u: d.u.slice()}; for (const k of PAINT_KEYS) if (typeof d[k] === 'number' && isFinite(d[k])) q[k] = d[k]; out.push(q); }
+    if (out.length) o[p] = out; }
+  return o; }
 
 /* ------------------------------------------------------------------ ranges (Daniel 2026-12-25)
    "The world generator is a randomly generated world, so put a range in which it can generate from": any number setting
@@ -385,7 +395,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 function gradMap() { const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]);
   const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
 const NB = {PB_NOBEND: ''};
-const PASSES = [0, 2, 1, 3];   // terrain strip modes in order: add (ridges), flatten, carve (gorges), cave carve
+const PASSES = [0, 2, 1, 3];
+const WP = () => typeof WorldPaint !== 'undefined' ? WorldPaint : null;   // js/worldpaint.js: the Asset painter's painted land, regions and things (optional)   // terrain strip modes in order: add (ridges), flatten, carve (gorges), cave carve
 const RG = typeof Regions !== 'undefined' ? Regions : null;   // js/regions.js (load it before this file)
 // water (see _planWater): ring waves per body, spray drops at once, metres per game px (a fighter = 1.8 m = 88 px)
 const WRIP = 24, DROPS = 420, PXM = 1.8 / 88;
@@ -428,8 +439,25 @@ class World {
     this.sky = new THREE.Group(); this.sky.name = 'pb_sky'; scene.add(this.sky);          // follows the camera
     this.area = 4 * Math.PI * this.R * this.R;
     this._pickTheme(opts);
-    this._buildTerrain(); this._planWater(); this._buildGround(); this._buildRegions(); this.place = typeof Placement !== 'undefined' ? Placement.plan(this) : null; this._buildSky(); this._buildAtmos(); this._buildCover();
-    this._buildKitBuilds(); this._buildPillars(); this._buildScenery(); this._buildWater(); if (this.place) Placement.finish(this); this._place();
+    this._buildTerrain();
+    // Asset painter (js/worldpaint.js): the generator places its things on the world AS GENERATED (painted land, lakes and
+    // regions left out, the water planned without them: same random numbers), so painting never moves them;
+    // worldpaint.js build() then seats them on the painted ground, clears them out of painted lakes / regions and adds
+    // the painted things
+    const allR = this.regions, painted = !!(this.pOrd || (allR && allR.some(g => g.painted)) || this.tValleys.some(v => v.painted));
+    let genW = null;
+    if (painted) { const tv = this.tValleys; this._noPaint = true; this.tValleys = tv.filter(v => !v.painted); this._planWater(); genW = [this.waters, this.waterOn, this.drops, this.wTime];
+      this.tValleys = tv; this._noPaint = false; }
+    this._planWater(); this._buildGround();
+    let fullW = null;
+    if (painted) { const genR = (allR || []).filter(g => !g.painted); this.regions = genR.length || (this.cfg.regions && this.cfg.regions.enabled) ? genR : null; this._noPaint = true;
+      fullW = [this.waters, this.waterOn, this.drops, this.wTime]; [this.waters, this.waterOn, this.drops, this.wTime] = genW; }
+    this._buildRegions(); this.place = typeof Placement !== 'undefined' ? Placement.plan(this) : null; this._buildSky(); this._buildAtmos(); this._buildCover();
+    this._buildKitBuilds(); this._buildPillars(); this._buildScenery();
+    if (painted) { this._noPaint = false; this.regions = allR; this._genWaters = genW[0]; [this.waters, this.waterOn, this.drops, this.wTime] = fullW; }
+    this._buildWater();
+    if (WP()) WP().build(this, painted);   // the Asset painter's regions, things + ground cover, and its erasing
+    if (this.place) Placement.finish(this); this._place();
   }
   /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
      system (space3d.js), else the Planet 1 setting; 'random' = one not in opts.usedThemes. kitsOn only once the theme's
@@ -448,7 +476,7 @@ class World {
   // Regions (js/regions.js): lay out the towns, farms, swamps, deserts and caves (their art kits load first if missing:
   // kitWait makes the host rebuild once they are in)
   _buildRegions() { if (!this.regions || !this.regions.length) return;
-    if (typeof EnvKits !== 'undefined') { const miss = RG.kitsFor(this.cfg, this.theme).filter(k => EnvKits.state(k) == null || EnvKits.state(k) === 0);
+    if (typeof EnvKits !== 'undefined') { const miss = (RG.kitsOf ? RG.kitsOf(this.regions) : RG.kitsFor(this.cfg, this.theme)).filter(k => EnvKits.state(k) == null || EnvKits.state(k) === 0);
       if (miss.length) { this.kitWait = true; EnvKits.loadKits(miss); } }
     RG.build(this); }
   // may a loose thing of this kind stand at u? (Regions keep their own ground: no stray rocks on roads, no trees in sand)
@@ -503,17 +531,34 @@ class World {
     const f = [], rnd = rngOf(this.seed * 7 + 13), r = (a, b) => a + rnd() * (b - a);
     // Regions (js/regions.js): planned last, with their own random numbers; ops = null without terrain (no ground shaping)
     const sm = [], RC = this.cfg.regions; this.regions = null;
-    const planRegions = ops => { if (!RG || !RC || !RC.enabled) return; const nop = () => false;
-      this.regions = RG.plan({R, G: RC, theme: this.theme, flat: Math.max(0, T.flat_start_m), rng: rngOf(this.seed * 23 + 7), terrain: !!ops,
-        add: ops ? ops.add : nop, strip: ops ? ops.strip : nop, along: ops ? ops.along : null, mC: ops ? ops.mC : [],
+    const planRegions = ops => { if (!RG || !RC) return; const nop = () => false;
+      const K = {R, G: RC, theme: this.theme, flat: Math.max(0, T.flat_start_m), rng: rngOf(this.seed * 23 + 7), terrain: !!ops,
+        add: ops ? ops.add : nop, strip: ops ? ops.strip : nop, along: ops ? ops.along : null, mC: ops ? ops.mC : [], vC: ops && ops.vC || [], beyond: ops ? ops.beyond : null, T,
         smooth: (c, rad) => { if (ops) sm.push(c.x, c.y, c.z, rad); },
-        lake: (c, rad, o) => { const v = [{c: c.clone(), r: rad}]; Object.assign(v, o || {}); this.tValleys.push(v); }}); };
+        lake: (c, rad, o) => { const v = [{c: c.clone(), r: rad}]; Object.assign(v, o || {}); this.tValleys.push(v); }};
+      this.regions = RC.enabled ? RG.plan(K) : [];
+      this.tSm0 = sm.length / 4;   // smooth zones the generator made (the painted ones follow)
+      // the Asset painter, in painting order: land shapes and whole regions (towns, farms, swamps, deserts, caves)
+      if (WP() && RG.planAt) WP().terrain(this, Object.assign({}, K, ops ? {add: addP, strip: stripP} : {},
+        {lake: (c, rad, o) => { const v = [{c: c.clone(), r: rad}]; Object.assign(v, o || {}, {painted: true}); this.tValleys.push(v); }}));
+      if (!RC.enabled && !this.regions.length) this.regions = null; };
     const randU = () => { const z = r(-1, 1), a = r(0, Math.PI * 2), q = Math.sqrt(1 - z * z); return new THREE.Vector3(Math.cos(a) * q, z, Math.sin(a) * q); };
     const flat = Math.max(0, T.flat_start_m);
     const away = (c, d) => { const t = new THREE.Vector3(r(-1, 1), r(-1, 1), r(-1, 1)); t.addScaledVector(c, -t.dot(c)); if (t.lengthSq() < 1e-6) t.set(1, 0, 0).addScaledVector(c, -c.x);
       t.normalize(); return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, t).normalize(), d / R).normalize(); };
     const spot = rad => { for (let k = 0; k < 40; k++) { const c = randU(); if (Math.acos(Math.min(1, c.y)) * R >= flat + rad * .5) return c; } return null; };
     const add = (c, rad, H, sh) => { if (f.length < 520 * 6 && rad > .2 && Math.abs(H) > 1e-3) { f.push(c.x, c.y, c.z, rad, H, sh); return true; } return false; };
+    // the Asset painter's land (js/worldpaint.js): own tables, applied AFTER the start clearing is flattened, so what is
+    // painted on the start spot stays (pf blobs, pg strips; same layouts as f / g)
+    // pord = the order they were painted in ([0 blob / 1 strip, index] pairs): a later dab works on what is under it (a
+    // mountain painted over a plateau stands on it, a plateau painted over a mountain levels it)
+    const pf = [], pg = [], pord = [];
+    this.paintCap = false;
+    const addP = (c, rad, H, sh) => { if (pf.length >= 900 * 6) this.paintCap = true; if (pf.length < 900 * 6 && rad > .2 && Math.abs(H) > 1e-3) { pord.push(0, pf.length / 6); pf.push(c.x, c.y, c.z, rad, H, sh); return true; } return false; };
+    const stripP = (a, b, w, hA, hB, mode) => { const n = Math.max(1, Math.ceil(a.angleTo(b) / .25));
+      if (pg.length + n * 10 > 1500 * 10) this.paintCap = true;
+      for (let k = 0; k < n && pg.length < 1500 * 10; k++) { const p0 = a.clone().lerp(b, k / n).normalize(), p1 = a.clone().lerp(b, (k + 1) / n).normalize();
+        pord.push(1, pg.length / 10); pg.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, w, hA + (hB - hA) * k / n, hA + (hB - hA) * (k + 1) / n, mode); } };
     // each valley's blobs are kept (Water: lakes fill some of them)
     let vb = null; const addV = (c, rad, H) => { if (add(c, rad, H, 1)) vb.push({c: c.clone(), r: rad}); };
     if (tOn) {
@@ -586,10 +631,12 @@ class World {
     this.tLinks = null;
     if (T.compose && LS) this.tLinks = LS.compose({R, T, flat, rnd, r, add, strip, along, beyond, away, spot, mC, vC,
       lake: (c, rad) => this.tValleys.push([{c: c.clone(), r: rad}])});
-    planRegions({add, strip, along, mC});
-    this.gn = g.length / 10; this.gp = new Float32Array(g); this.gs = new Float32Array(g);
+    planRegions({add, strip, along, mC, vC, beyond});
+    this.gn0 = g.length / 10; g.push(...pg); this.gn = g.length / 10; this.gp = new Float32Array(g); this.gs = new Float32Array(g);
     }
-    if (!tOn) { this.gn = 0; this.gp = this.gs = new Float32Array(0); planRegions(null); }
+    if (!tOn) { this.gn = this.gn0 = 0; this.gp = this.gs = new Float32Array(0); planRegions(null); }
+    this.tn0 = f.length / 6; f.push(...pf);   // painted blobs after the generated ones (tn0 = how many generated)
+    this.pOrd = null; if (pord.length) { const gn0 = this.gn0 || 0; this.pOrd = new Int32Array(pord); for (let i = 0; i < pord.length; i += 2) this.pOrd[i + 1] += pord[i] ? gn0 : this.tn0; }
     this.tSm = sm.length ? new Float32Array(sm) : null; this.tSmS = this.tSm ? this.tSm.slice() : null;
     this.tn = f.length / 6; this.tp = new Float32Array(f); this.ts = new Float32Array(f);
     this.tStep = tOn ? Math.max(0, T.layer_m) : 0; this.tRamp = Math.max(.02, 1 - T.cliff_pct / 100); this.tFlat = flat; this.tBlend = Math.max(6, flat * .6);
@@ -602,26 +649,32 @@ class World {
   // height (m) at unit vector n (nx, ny, nz) with table t (tp or ts) and start spot s
   _th(nx, ny, nz, t, s) {
     const R = this.R; let h = 0;
-    for (let j = 0, n = this.tn * 6; j < n; j += 6) { const dx = nx - t[j], dy = ny - t[j + 1], dz = nz - t[j + 2], rad = t[j + 3];
+    const blobs = (j0, j1) => { for (let j = j0 * 6, n = j1 * 6; j < n; j += 6) { const dx = nx - t[j], dy = ny - t[j + 1], dz = nz - t[j + 2], rad = t[j + 3];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) * R; if (d >= rad) continue; const k = 1 - d / rad, e = k * k * (3 - 2 * k);
-      h += t[j + 4] * (t[j + 5] === 1 ? e : Math.pow(e, t[j + 5])); }
+      h += t[j + 4] * (t[j + 5] === 1 ? e : Math.pow(e, t[j + 5])); } };
+    const tn0 = this.tn0 == null ? this.tn : this.tn0, gn0 = this.gn0 == null ? this.gn : this.gn0;
+    blobs(0, tn0);
     // strips (Landforms): ridges add along a segment; gorge carves pull the ground down to their floor (flat middle
     // 40 %, steep walls), applied after everything that adds so a gorge cuts straight through a mountain
-    if (this.gn) { const G = t === this.tp ? this.gp : this.gs;
-      for (const pass of PASSES) { if (pass === 3 && this._noCave) continue; for (let j = 0, n = this.gn * 10; j < n; j += 10) { if (G[j + 9] !== pass) continue;
-        const ax = G[j], ay = G[j + 1], az = G[j + 2], bx = G[j + 3] - ax, by = G[j + 4] - ay, bz = G[j + 5] - az, px = nx - ax, py = ny - ay, pz = nz - az;
+    const G = t === this.tp ? this.gp : this.gs;
+    const seg = (j, pass) => { const ax = G[j], ay = G[j + 1], az = G[j + 2], bx = G[j + 3] - ax, by = G[j + 4] - ay, bz = G[j + 5] - az, px = nx - ax, py = ny - ay, pz = nz - az;
         const ll = bx * bx + by * by + bz * bz, q = ll > 0 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / ll)) : 0;
-        const ex = px - bx * q, ey = py - by * q, ez = pz - bz * q, d = Math.sqrt(ex * ex + ey * ey + ez * ez) * R, w = G[j + 6]; if (d >= w) continue;
+        const ex = px - bx * q, ey = py - by * q, ez = pz - bz * q, d = Math.sqrt(ex * ex + ey * ey + ez * ez) * R, w = G[j + 6]; if (d >= w) return;
         const v = G[j + 7] + (G[j + 8] - G[j + 7]) * q;
         if (pass === 0) { const k = 1 - d / w; h += v * k * k * (3 - 2 * k); }
         else if (pass === 2) { const k = Math.min(1, (1 - d / w) / .25), e = k * k * (3 - 2 * k); h += (v - h) * e; }   // flatten (Regions: towns, farms)
-        else { const k = Math.min(1, (1 - d / w) / .6), e = k * k * (3 - 2 * k); if (h > v) h += (v - h) * e; } } } }
+        else { const k = Math.min(1, (1 - d / w) / .6), e = k * k * (3 - 2 * k); if (h > v) h += (v - h) * e; } };
+    if (gn0) for (const pass of PASSES) { if (pass === 3 && this._noCave) continue; for (let j = 0, n = gn0 * 10; j < n; j += 10) if (G[j + 9] === pass) seg(j, pass); }
     if (this.tFlat > 0 || this.tBlend > 0) { const sd = Math.sqrt((nx - s.x) ** 2 + (ny - s.y) ** 2 + (nz - s.z) ** 2) * R, a = this.tFlat, b = a + this.tBlend;
       const q = Math.max(0, Math.min(1, (sd - a) / (b - a))); h *= q * q * (3 - 2 * q); }
+    // the Asset painter's land on top, in painting order (js/worldpaint.js): not flattened at the start spot, so it stays
+    // where it was painted. _noPaint = the ground as generated (the generator places its things on that: worldpaint.js)
+    const P = this.pOrd; if (P && !this._noPaint) for (let i = 0; i < P.length; i += 2) { const j = P[i + 1];
+      if (P[i] === 0) blobs(j, j + 1); else { const m = G[j * 10 + 9]; if (!(m === 3 && this._noCave)) seg(j * 10, m); } }
     const st = this.tStep; if (st > 0) { const raw = h, q = h / st, fl = Math.floor(q), x = Math.max(0, Math.min(1, (q - fl - (1 - this.tRamp)) / this.tRamp)); h = (fl + x * x * (3 - 2 * x)) * st;
       // smooth zones (Regions: dunes, swamps, caves): no layers there, blended back in at the edge
       if (this.tSm) { const S = t === this.tp ? this.tSm : this.tSmS; let m = 0;
-        for (let j = 0; j < S.length; j += 4) { const d = Math.sqrt((nx - S[j]) ** 2 + (ny - S[j + 1]) ** 2 + (nz - S[j + 2]) ** 2) * R; if (d >= S[j + 3]) continue;
+        for (let j = 0, n = this._noPaint && this.tSm0 != null ? this.tSm0 * 4 : S.length; j < n; j += 4) { const d = Math.sqrt((nx - S[j]) ** 2 + (ny - S[j + 1]) ** 2 + (nz - S[j + 2]) ** 2) * R; if (d >= S[j + 3]) continue;
           const k = Math.min(1, (1 - d / S[j + 3]) / .35); m = Math.max(m, k * k * (3 - 2 * k)); }
         if (m > 0) h += (raw - h) * m; } }
     // dry start island (Water): flat top just over the sea, a beach sloping down over tBlend (after the layers, so the
@@ -913,15 +966,18 @@ class World {
     // kit props (crates, barrels, bushes, bollards ...): breakable scenery of the theme
     if (KT && this.cfg.kits.props > 0) add('prop', this.cfg.kits.props, () => { const m = this.kit('props', null, s); if (!m) return {g: new THREE.Group(), h: .1, r: .3, col: pal.rock[0]};
       m.r = Math.max(.25, Math.min(1.6, Math.max(m.w, m.d) * .42)); m.col = pal.dirt; return m; });
-    add('crystal', S.crystals, () => { const g = new THREE.Group(); const c = this.pick(pal.crystal); const cm = this.basic(c); let h = 0;
-      for (let k = 0; k < 4; k++) { const q = this.inked(new THREE.OctahedronGeometry(1, 0), cm, 1.1); const hh = this.r(1, 2.6) * s; q.scale.set(.35 * s, hh, .35 * s); const a = k * 1.7; q.position.set(Math.cos(a) * .4 * s, hh * .6, Math.sin(a) * .4 * s); q.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); g.add(q); h = Math.max(h, hh * 1.6); }
-      return {g, h, r: .8 * s, col: c}; });
-    add('column', S.columns, () => { const kc = this.kit('columns', null, s); if (kc) { kc.r = Math.max(.4, Math.min(2.4, Math.min(kc.w, kc.d) * .45)); kc.col = pal.rock[0]; return kc; }
-      const g = new THREE.Group(); const h = this.r(2, 5) * s; const m = this.toon(pal.rock[0]);
-      const c = this.inked(new THREE.CylinderGeometry(.5 * s, .55 * s, h, 10), m); c.position.y = h / 2; g.add(c); const b = this.inked(new THREE.BoxGeometry(1.4 * s, .35 * s, 1.4 * s), this.toon(pal.rock[1])); b.position.y = .17 * s; g.add(b);
-      if (this.rnd() < .5) { const t = this.inked(new THREE.BoxGeometry(1.3 * s, .3 * s, 1.3 * s), this.toon(pal.rock[1])); t.position.y = h; g.add(t); } else c.rotation.z = this.r(-.05, .05);
-      return {g, h, r: .6 * s, col: pal.rock[0]}; });
+    add('crystal', S.crystals, () => this._crystalMesh(s));
+    add('column', S.columns, () => this._columnMesh(s));
   }
+  // one crystal cluster / old column (null-free: the hand-made column when the theme has none); also the Asset painter's
+  _crystalMesh(s) { const pal = this.pal, g = new THREE.Group(); const c = this.pick(pal.crystal); const cm = this.basic(c); let h = 0;
+    for (let k = 0; k < 4; k++) { const q = this.inked(new THREE.OctahedronGeometry(1, 0), cm, 1.1); const hh = this.r(1, 2.6) * s; q.scale.set(.35 * s, hh, .35 * s); const a = k * 1.7; q.position.set(Math.cos(a) * .4 * s, hh * .6, Math.sin(a) * .4 * s); q.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); g.add(q); h = Math.max(h, hh * 1.6); }
+    return {g, h, r: .8 * s, col: c}; }
+  _columnMesh(s) { const pal = this.pal, kc = this.kit('columns', null, s); if (kc) { kc.r = Math.max(.4, Math.min(2.4, Math.min(kc.w, kc.d) * .45)); kc.col = pal.rock[0]; return kc; }
+    const g = new THREE.Group(); const h = this.r(2, 5) * s; const m = this.toon(pal.rock[0]);
+    const c = this.inked(new THREE.CylinderGeometry(.5 * s, .55 * s, h, 10), m); c.position.y = h / 2; g.add(c); const b = this.inked(new THREE.BoxGeometry(1.4 * s, .35 * s, 1.4 * s), this.toon(pal.rock[1])); b.position.y = .17 * s; g.add(b);
+    if (this.rnd() < .5) { const t = this.inked(new THREE.BoxGeometry(1.3 * s, .3 * s, 1.3 * s), this.toon(pal.rock[1])); t.position.y = h; g.add(t); } else c.rotation.z = this.r(-.05, .05);
+    return {g, h, r: .6 * s, col: pal.rock[0]}; }
   /* Forest groves (Daniel 2026-11-26: "fighting in very condensed areas like forests"): S.groves centres round the globe
      (never over the start clearing), each filled with trees thick in the middle and thinning out to grove_radius_m
      (uniform disk + a falloff), at least grove_gap_m apart, at most 700 grove trees per world. */
@@ -1338,7 +1394,7 @@ class World {
       const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, Wt.fill_pct)) / 100;
       if (full - floor < .35 || full <= seaFull + .05) continue;
       let vol = 0; const cell = Math.PI * capM * capM / S.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
-      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region,
+      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region, painted: !!v.painted,
         sizeK: Math.max(.35, Math.min(4, Math.sqrt(vol / 900)))}); }
     if (Wt.sea) this.waters.push({kind: 'sea', c: new THREE.Vector3(0, 1, 0), capM: Math.PI * R, cosCap: -2, full: Wt.sea_level_m,
       floor: Math.min(Wt.sea_level_m - 1, -(this.cfg.terrain.valley_depth_m || 9) * 1.4 - 1), amount: 1, shown: 1, vol: Infinity, sizeK: 1});

@@ -25,6 +25,7 @@ function worldLiveApply(cfg,quiet){
   const oldSeed=WORLD_CFG.planet.seed,wantPlanet=!!cfg.planet.enabled;
   for(const s of World3D.SECTIONS){const d=WORLD_CFG[s.id],v=cfg[s.id];for(const k in v)d[k]=Array.isArray(v[k])?v[k].slice():v[k];}
   WORLD_CFG.ranges=cfg.ranges;   // World Studio ranges (picked again as the planet is rebuilt)
+  WORLD_CFG.paint=cfg.paint;   // the Asset painter's painted land / regions / things (js/worldpaint.js)
   WORLD_CFG.planet.enabled=PLANET;   // planet on / off needs a restart
   Object.assign(GRAV,World3D.gravityOf(WORLD_CFG));
   JUMP.h1=300*GRAV.jump;JUMP.h2=240*GRAV.jump;JUMP.gravity=GRAV.gravity;JUMP.maxJumps=GRAV.maxJumps;JUMP.fastFall=GRAV.fastFall;

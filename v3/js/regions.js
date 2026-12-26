@@ -41,6 +41,30 @@ function kitsFor(cfg, theme) { const G = cfg && cfg.regions; if (!G || !G.enable
   if (G.urban > 0) add(KITS[styleOf(G, theme)]); if (G.rural > 0) add(KITS.rural); if (G.swamp > 0) add(KITS.swamp); if (G.desert > 0) add(KITS.desert); if (G.caves > 0) add(KITS.cave);
   return [...s]; }
 
+// one region of each type, laid out round c (shared by plan() and the Asset painter's planAt(); the random numbers are
+// drawn in the same order as before, so generated worlds come out the same)
+function caveInto(K, m, a, D, r, out) { const R = K.R, F = frameAt(m.c, 0);   // out = the regions so far (null = no checks: a painted cave)
+  const cr = Math.max(7, Math.min(15, m.rad * .4)), mouth = loc(F, Math.cos(a) * (m.rad * .95 + 4), Math.sin(a) * (m.rad * .95 + 4), R), cc = loc(F, Math.cos(a) * m.rad * .1, Math.sin(a) * m.rad * .1, R);
+  if (out && (Math.acos(Math.min(1, cc.y)) * R < K.flat + cr + 4 || out.some(o => o.c.angleTo(cc) * R < o.rad + cr + 6))) return null;
+  const path = [], fl = [], N = 7, side = V().crossVectors(mouth, cc).normalize(), wob = r(-3, 3);
+  for (let k = 0; k <= N; k++) { const t = k / N; let p = mouth.clone().lerp(cc, t).normalize(); if (k && k < N && side.lengthSq() > .5) p = p.addScaledVector(side, Math.sin(t * Math.PI) * wob / R).normalize();
+    path.push(p); fl.push(-D * ss(t / .65)); }
+  for (let k = 1; k <= N; k++) K.strip(path[k - 1], path[k], 6, fl[k - 1], fl[k], 3);
+  K.strip(cc, cc, cr * 1.4, -D, -D, 3); K.smooth(cc, cr * 1.7); for (let k = 1; k < N; k += 2) K.smooth(path[k], 9);
+  return {type: 'cave', c: cc, rad: cr, mr: m.rad, D, mouth, path, fl, w: 6, reach: mouth.angleTo(cc) * R + cr * 1.5}; }
+function desertAt(K, c, rad, start, r, rnd, aIn) { const R = K.R, G = K.G;
+  if (K.terrain) { const a0 = r(0, Math.PI), a = aIn == null ? a0 : aIn, F = frameAt(c, a), sp = r(9, 12), hD = Math.max(0, G.dune_height_m == null ? 2.2 : G.dune_height_m);   // rows of dunes across the wind
+    if (hD > 0) for (let o = -rad + sp / 2; o < rad; o += sp) { const L = Math.sqrt(Math.max(0, rad * rad - o * o)) * .95; if (L < 6) continue; const ph = r(0, 6.28), amp = r(.75, 1.15); let prev = null, h0 = 0;
+      for (let x = -L; x <= L + .01; x += 6) { const p = loc(F, x, o + Math.sin(x * .09 + ph) * sp * .3, R), tp = Math.max(0, 1 - (Math.hypot(x, o) / rad) ** 2), h = hD * amp * tp * (.7 + .3 * Math.sin(x * .2 + ph));
+        if (prev) K.strip(prev, p, sp * .6, h0, h, 0); prev = p; h0 = h; } }
+    K.smooth(c, rad * 1.12); }
+  return {type: 'desert', c, rad, start}; }
+function swampAt(K, c, rad, r, rnd) { const R = K.R;
+  const F = frameAt(c, 0); K.add(c, rad * 1.3, -3, .6);   // a wide shallow basin: the water spreads out to about the region's edge
+  for (let k = 0, m = Math.round(rad * rad / 75); k < m; k++) { const a = r(0, 6.28), d = rad * Math.sqrt(rnd()) * .85; K.add(loc(F, Math.cos(a) * d, Math.sin(a) * d, R), r(2.5, 5), r(3, 3.8), 1); }   // islets
+  K.smooth(c, rad * 1.12); K.lake(c, rad * 1.05, {always: true, level: -.55, color: 0x5a6b3c, region: 'swamp'});
+  return {type: 'swamp', c, rad, level: -.55}; }
+
 function plan(K) {
   const G = K.G, R = K.R, rnd = K.rng, r = (a, b) => a + rnd() * (b - a), out = [], N0 = new THREE.Vector3(0, 1, 0);
   const randU = () => { const z = r(-1, 1), a = r(0, Math.PI * 2), q = Math.sqrt(1 - z * z); return new THREE.Vector3(Math.cos(a) * q, z, Math.sin(a) * q); };
@@ -55,32 +79,32 @@ function plan(K) {
   if (K.terrain) { const mts = K.mC.filter(m => m.H >= 8 && m.rad >= 8).sort((a, b) => b.rad - a.rad);
     for (let i = 0, made = 0; i < mts.length && made < n('caves'); i++) { const m = mts[i], D = Math.max(2, G.cave_depth_m || 7), F = frameAt(m.c, 0);
       const toS = N0.clone().addScaledVector(m.c, -N0.dot(m.c)), a = (toS.lengthSq() > 1e-6 ? Math.atan2(toS.dot(F.e2), toS.dot(F.e1)) : 0) + r(-1.1, 1.1);   // mouth turned roughly towards the start
-      const cr = Math.max(7, Math.min(15, m.rad * .4)), mouth = loc(F, Math.cos(a) * (m.rad * .95 + 4), Math.sin(a) * (m.rad * .95 + 4), R), cc = loc(F, Math.cos(a) * m.rad * .1, Math.sin(a) * m.rad * .1, R);
-      if (Math.acos(Math.min(1, cc.y)) * R < K.flat + cr + 4 || out.some(o => o.c.angleTo(cc) * R < o.rad + cr + 6)) continue;
-      const path = [], fl = [], N = 7, side = V().crossVectors(mouth, cc).normalize(), wob = r(-3, 3);
-      for (let k = 0; k <= N; k++) { const t = k / N; let p = mouth.clone().lerp(cc, t).normalize(); if (k && k < N && side.lengthSq() > .5) p = p.addScaledVector(side, Math.sin(t * Math.PI) * wob / R).normalize();
-        path.push(p); fl.push(-D * ss(t / .65)); }
-      for (let k = 1; k <= N; k++) K.strip(path[k - 1], path[k], 6, fl[k - 1], fl[k], 3);
-      K.strip(cc, cc, cr * 1.4, -D, -D, 3); K.smooth(cc, cr * 1.7); for (let k = 1; k < N; k += 2) K.smooth(path[k], 9);
-      out.push({type: 'cave', c: cc, rad: cr, mr: m.rad, D, mouth, path, fl, w: 6, reach: mouth.angleTo(cc) * R + cr * 1.5}); made++; } }
+      const g = caveInto(K, m, a, D, r, out); if (!g) continue; out.push(g); made++; } }
   const theme = K.theme;
   for (let i = 0; i < n('urban'); i++) { const rad = G.urban_size_m * r(.92, 1.08), start = G.start_in === 'urban' && i === 0, c = spot(rad, start); if (!c) continue;
     K.strip(c, c, rad * 1.25, 0, 0, 2); out.push({type: 'urban', c, rad, style: styleOf(G, theme), a0: r(0, Math.PI / 2), start}); }
   for (let i = 0; i < n('rural'); i++) { const rad = G.rural_size_m * r(.92, 1.08), start = G.start_in === 'rural' && i === 0, c = spot(rad, start); if (!c) continue;
     K.strip(c, c, rad * 1.25, 0, 0, 2); out.push({type: 'rural', c, rad, a0: r(0, Math.PI / 2), start}); }
   for (let i = 0; i < n('desert'); i++) { const rad = G.desert_size_m * r(.92, 1.08), start = G.start_in === 'desert' && i === 0, c = spot(rad, start); if (!c) continue;
-    if (K.terrain) { const a = r(0, Math.PI), F = frameAt(c, a), sp = r(9, 12), hD = Math.max(0, G.dune_height_m == null ? 2.2 : G.dune_height_m);   // rows of dunes across the wind
-      if (hD > 0) for (let o = -rad + sp / 2; o < rad; o += sp) { const L = Math.sqrt(Math.max(0, rad * rad - o * o)) * .95; if (L < 6) continue; const ph = r(0, 6.28), amp = r(.75, 1.15); let prev = null, h0 = 0;
-        for (let x = -L; x <= L + .01; x += 6) { const p = loc(F, x, o + Math.sin(x * .09 + ph) * sp * .3, R), tp = Math.max(0, 1 - (Math.hypot(x, o) / rad) ** 2), h = hD * amp * tp * (.7 + .3 * Math.sin(x * .2 + ph));
-          if (prev) K.strip(prev, p, sp * .6, h0, h, 0); prev = p; h0 = h; } }
-      K.smooth(c, rad * 1.12); }
-    out.push({type: 'desert', c, rad, start}); }
+    out.push(desertAt(K, c, rad, start, r, rnd)); }
   if (K.terrain) for (let i = 0; i < n('swamp'); i++) { const rad = G.swamp_size_m * r(.92, 1.08), c = spot(rad, false); if (!c) continue;
-    const F = frameAt(c, 0); K.add(c, rad * 1.3, -3, .6);   // a wide shallow basin: the water spreads out to about the region's edge
-    for (let k = 0, m = Math.round(rad * rad / 75); k < m; k++) { const a = r(0, 6.28), d = rad * Math.sqrt(rnd()) * .85; K.add(loc(F, Math.cos(a) * d, Math.sin(a) * d, R), r(2.5, 5), r(3, 3.8), 1); }   // islets
-    K.smooth(c, rad * 1.12); K.lake(c, rad * 1.05, {always: true, level: -.55, color: 0x5a6b3c, region: 'swamp'});
-    out.push({type: 'swamp', c, rad, level: -.55}); }
+    out.push(swampAt(K, c, rad, r, rnd)); }
   return out; }
+/* Asset painter (js/worldpaint.js, Daniel 2026-12-25): one region of a type at a painted spot c, radius rad (m). No
+   clash / start checks (the painter puts it where it was painted); K.rng = the dab's own random numbers. o: {style
+   (urban: 'village' / 'city'), a (cave mouth heading, rad), D (cave depth m), H (cave mountain height m)}. A cave raises
+   its own mountain there first. Returns the region (world3d.js adds it to w.regions) or null. */
+function planAt(K, type, c, rad, o) { o = o || {}; const rnd = K.rng, r = (a, b) => a + rnd() * (b - a);
+  if (type === 'urban' || type === 'rural') { K.strip(c, c, rad * 1.25, 0, 0, 2); const a0 = r(0, Math.PI / 2), g = {type, c, rad, a0: o.a == null ? a0 : o.a, start: false}; if (type === 'urban') g.style = o.style === 'city' ? 'city' : 'village'; return g; }
+  if (!K.terrain) return null;   // the rest shape the ground
+  if (type === 'desert') return desertAt(K, c, rad, false, r, rnd, o.a);
+  if (type === 'swamp') return swampAt(K, c, rad, r, rnd);
+  if (type === 'cave') { const H = Math.max(8, o.H || 16), mr = Math.max(8, rad);   // its mountain: skirt + body + summit, like a massif
+    K.add(c, mr, H * .42, 1); K.add(c, mr * .62, H * .33, 1.1); K.add(c, mr * .3, H * .25, 1.25);
+    return caveInto(K, {c, rad: mr, H}, o.a == null ? r(0, 6.28) : o.a, Math.max(2, o.D || K.G.cave_depth_m || 7), r, null); }
+  return null; }
+// the kits a list of regions needs (painted ones included)
+function kitsOf(list) { const s = new Set(); (list || []).forEach(g => (KITS[g.type === 'urban' ? g.style : g.type] || []).forEach(k => s.add(k))); return [...s]; }
 
 // ---------------------------------------------------------------- synergy: what loose scenery may stand in a region
 const ALLOW = {
@@ -152,7 +176,7 @@ function patch(W, F, x0, x1, z0, z1, lift, mat, tile, step) { const R = W.R, st 
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = i * (nz + 1) + j, b = a + nz + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   return addMesh(W, pos, nrm, uv, idx, mat); }
 function addMesh(W, pos, nrm, uv, idx, mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); W.geos.push(g); const m = new THREE.Mesh(g, mat); W.root.add(m); return m; }
+  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); W.geos.push(g); const m = new THREE.Mesh(g, mat); m.userData.rgDecor = true; W.root.add(m); return m; }
 // crossed quads standing on y = 0 (a tuft of wheat / reeds)
 function tuftGeo(w, h, n) { const pos = [], uv = [], idx = [];
   for (let k = 0; k < n; k++) { const a = k / n * Math.PI, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = pos.length / 3;
@@ -163,14 +187,14 @@ function tuftGeo(w, h, n) { const pos = [], uv = [], idx = [];
 function inst(W, geo, mat, list, own) { if (!list.length) return null; if (own) W.geos.push(geo); const im = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(), col = new THREE.Color();
   list.forEach((p, i) => { W.orient(o, p.u, p.lift || 0, p.spin == null ? W.r(0, 6.28) : p.spin); const s = p.s == null ? 1 : p.s; if (typeof s === 'number') o.scale.setScalar(s); else o.scale.set(s[0], s[1], s[2]);
     if (p.rx) o.rotateX(p.rx); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (p.col != null) im.setColorAt(i, col.set(p.col)); });
-  im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; W.root.add(im); return im; }
+  im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.userData.rgDecor = true; W.root.add(im); return im; }
 // instanced copies of an env-kit piece (null if the kit is not loaded): list of {u, lift, spin, s (multiplies the fit)}
 function kitInst(W, kit, name, list, fitH) { if (typeof EnvKits === 'undefined' || !list.length) return null; const p = EnvKits.part(kit, name); if (!p) return null;
   const b = p.box, ph = Math.max(.02, b.max.y - b.min.y), base = fitH ? fitH / ph : 1, T = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   const o = new THREE.Object3D(), S = new THREE.Matrix4(), M = new THREE.Matrix4(), tint = W.cfg.kits ? W.cfg.kits.tint_pct / 100 : .35;
   const ims = p.meshes.map(mm => new THREE.InstancedMesh(mm.geo, EnvKits.matFor(W, mm.mat, tint), list.length));
   list.forEach((q, i) => { W.orient(o, q.u, q.lift || 0, q.spin == null ? W.r(0, 6.28) : q.spin); o.updateMatrix(); const k = base * (q.s || 1); S.makeScale(k, k, k); M.copy(o.matrix).multiply(S).multiply(T); ims.forEach(im => im.setMatrixAt(i, M)); });
-  ims.forEach(im => { im.instanceMatrix.needsUpdate = true; W.root.add(im); }); return ims; }
+  ims.forEach(im => { im.instanceMatrix.needsUpdate = true; im.userData.rgDecor = true; W.root.add(im); }); return ims; }
 // one copy of a kit piece sized by o.h (height), o.len (longest side) and capped by o.fit (longest side)
 function piece(W, kit, name, o) { if (typeof EnvKits === 'undefined') return null; const p = EnvKits.part(kit, name); if (!p) return null;
   const pw = p.box.max.x - p.box.min.x, pd = p.box.max.z - p.box.min.z, ph = p.box.max.y - p.box.min.y; let s = o.s || 1;
@@ -389,11 +413,11 @@ function distOnPath(g, t, side, R) { const N = g.path.length - 1, f = t * N, k =
   return u.addScaledVector(s, side / R).normalize(); }
 
 const BUILD = {urban: buildUrban, rural: buildRural, swamp: buildSwamp, desert: buildDesert, cave: buildCave};
-function build(W) { for (const g of W.regions) { try { BUILD[g.type](W, g); } catch (e) { console.error('PB3 region', g.type, e); } } }
+function build(W, list) { for (const g of list || W.regions) { try { BUILD[g.type](W, g); } catch (e) { console.error('PB3 region', g.type, e); } } }
 // per frame: a cave roof dithers away while the fight (the planet's anchor) is inside the cave
 function step(W, dt) { let u = null;
   for (const g of W.regions) { if (!g.lidU) continue; if (!u) u = W.surfaceU(W.A.x, W.A.z); const tgt = inside(W, g, u, 2) ? .18 : 1; g.lidU.value += (tgt - g.lidU.value) * Math.min(1, dt * 5); } }
 
-return {plan, build, step, tint, allow, kitsFor, styleOf, inside, frameAt, loc, yawTo};
+return {plan, planAt, kitsOf, KITS, build, step, tint, allow, kitsFor, styleOf, inside, frameAt, loc, yawTo};
 })();
 if (typeof window !== 'undefined') window.Regions = Regions;
