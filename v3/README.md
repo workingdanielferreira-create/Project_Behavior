@@ -1761,7 +1761,8 @@ the game builds.
 - Title screen: the planet seen from orbit.
 
 ### Asset painter (Daniel 2026-12-25)
-World Studio 3D section **Asset painter** (top of the panel; page `v3/js/assetpaint.js`, runtime `v3/js/worldpaint.js`
+World Studio 3D **Asset painter** (its own panel left of the preview, Daniel 2026-12-26; **Assets** over the preview shows /
+hides it; page `v3/js/assetpaint.js`, tile pictures `v3/js/asseticons.js`, runtime `v3/js/worldpaint.js`
 shared with the game, so a painted planet is the same planet in a battle). Works like Weight Studio's brush, but paints
 environment assets: pick an asset, switch **Paint** on (button over the preview, or `P`), then click / drag over the
 planet. Left = paint, right drag = turn the view, wheel = zoom, `[` `]` = brush size, Ctrl+Z / Ctrl+Y = undo / redo.
@@ -1773,6 +1774,12 @@ planet. Left = paint, right drag = turn the view, wheel = zoom, `[` `]` = brush 
   building type (house, tower house, city block / tower, ruin, colonnade, temple, arcade, sci-fi room, landing pad); any
   model of any art kit (menu: kit + model, e.g. cars from `vehicles`); ground cover (grass, pebbles, small crystals, and
   every grass / flower species of the baked kits). Sky, haze, clouds and gravity are planet-wide settings, not brushes.
+- Tiles with a picture of each asset (`asseticons.js`, one small offscreen renderer, drawn while the page is idle, only
+  for tiles on screen, cached per asset / planet theme): things = the very mesh the brush paints (`WorldPaint.mesh`),
+  land + landforms = a patch of ground raised by the brush's own ops (`WorldPaint.preview`), regions = their ground and
+  buildings / trees, cover = a tuft of its pieces; fixed ground colours so they read the same on every planet look.
+  Group tabs (All, Land, Landforms, ...) + Find. A landform brush raises its mountain / sinks its valley too, then adds the
+  feature (hill landforms are the whole group).
 - Brush: radius (m), things / pieces per dab, size % + spread %, height / depth (land, cave mountain), turn (random or
   along the drag). Things land at once where they fit (no piling on other solids); land, regions and erased land rebuild
   the planet when the stroke ends. A stroke pressed over the sky starts where the pointer reaches the planet.

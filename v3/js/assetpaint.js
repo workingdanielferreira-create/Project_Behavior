@@ -24,26 +24,44 @@ window.APaint = (() => {
   function setB(k, v) { const d = D(), s = A.set[d.id] = A.set[d.id] || {}; s[k] = v; try { localStorage.setItem(LS_SET, JSON.stringify(A.set)); } catch (e) {} }
 
   /* ---------------------------------------------------------------- the panel section */
+  // its own panel left of the preview (Daniel 2026-12-26: "separate to the standard menu"), tiles with a picture of each asset
   const css = document.createElement('style'); css.textContent = `
-    #apSec .aplist { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); }
-    #apSec .aplist h4 { margin: 8px 2px 4px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .app.ap-open { grid-template-columns: 360px minmax(0, 1fr) 400px; }
+    @media (max-width: 1280px) { .app.ap-open { grid-template-columns: 320px minmax(0, 1fr) 340px; } }
+    @media (max-width: 960px) { .app.ap-open { grid-template-columns: minmax(0, 1fr); } }
+    #apSec { display: flex; flex-direction: column; min-height: 0; }
+    #apSec .aphead { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+    #apSec .aphead h2 { font-family: var(--display); font-size: 16px; margin: 0; flex: 1; }
+    #apSec .sec { padding: 10px 12px 12px; }
+    #apSec .aptabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    #apSec .aptabs button { min-height: 24px; padding: 1px 8px; font-size: 11.5px; border-radius: 999px; }
+    #apSec .aplist { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); }
+    #apSec .aplist h4 { margin: 10px 2px 6px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
     #apSec .aplist h4:first-child { margin-top: 2px; }
-    #apSec .aplist .chips button { min-height: 26px; padding: 2px 9px; font-size: 12px; }
-    #apSec .aplist .chips button.wait { border-style: dashed; }
+    #apSec .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+    #apSec .tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 4px 6px; min-height: 0; border-radius: 8px; background: var(--panel); text-align: center; }
+    #apSec .tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
+    #apSec .tile .pic { width: 64px; height: 64px; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a4566, #1c2236); display: grid; place-items: center; overflow: hidden; }
+    #apSec .tile .pic img { width: 64px; height: 64px; opacity: 0; transition: opacity .2s; }
+    #apSec .tile .pic img.on { opacity: 1; }
+    #apSec .tile .pic span { position: absolute; font-size: 22px; font-weight: 700; color: #6d7894; }
+    #apSec .tile .pic img.on + span { display: none; }
+    #apSec .tile .nm { font-size: 11px; line-height: 1.2; max-height: 2.4em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+    #apSec .tile.wait .nm { color: var(--muted); }
     #apSec .apnote { font-size: 12px; color: var(--muted); line-height: 1.4; }
     #apSec .apnote b { color: var(--fg); font-weight: 600; }
     #apSec input[type=search] { font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; flex: 1; min-width: 0; }
     #apSec .row.wrap { flex-wrap: wrap; }
     #apOn[aria-pressed="true"], #vPaint[aria-pressed="true"] { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }`;
   document.head.appendChild(css);
-  const el = document.createElement('details'); el.id = 'apSec'; el.dataset.id = 'assetpaint'; el.open = true;
-  el.innerHTML = '<summary><span class="dot" aria-hidden="true"></span>Asset painter<span class="chev" aria-hidden="true">›</span></summary><div class="sec">' +
+  const el = document.createElement('aside'); el.id = 'apSec'; el.className = 'side'; el.setAttribute('aria-label', 'Asset painter');
+  el.innerHTML = '<div class="aphead"><h2>Asset painter</h2><button type="button" id="apOn" aria-pressed="false">Paint</button><button type="button" id="apClose" title="Hide the Asset painter (the Assets button over the preview brings it back)" aria-label="Hide the Asset painter">✕</button></div><div class="sec">' +
     '<p class="help">Pick an asset, switch <b>Paint</b> on and click or drag over the planet. Left = paint · right drag = turn the view · wheel = zoom · <kbd>P</kbd> paint on / off · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo. Works on any planet of the preview (menu over it).</p>' +
-    '<div class="f"><div class="row wrap"><button type="button" id="apOn" aria-pressed="false">Paint</button><button type="button" id="apUndo" title="Undo the last stroke (Ctrl+Z)">Undo</button><button type="button" id="apRedo" title="Redo (Ctrl+Y)">Redo</button>' +
+    '<div class="f"><div class="row wrap"><button type="button" id="apUndo" title="Undo the last stroke (Ctrl+Z)">Undo</button><button type="button" id="apRedo" title="Redo (Ctrl+Y)">Redo</button>' +
     '<button type="button" id="apClear" title="Take everything painted on this planet away">Clear painting</button></div></div>' +
     '<div class="f"><div class="row wrap"><button type="button" id="apBlank" title="Start from scratch: a bare planet (no generated mountains, trees, rocks, buildings, grass or regions; sky, gravity and the rules stay) to paint on">Blank planet</button>' +
     '<button type="button" id="apSave" class="primary" title="Keep this whole world (all its planets, settings and painting) as characters/planets/<name>.planet.json; it is listed under My planets in the Planet preset menu">Save planet…</button><button type="button" id="apBack" title="Bring back the world you had before you last opened a saved planet, made a blank one or put all settings back to defaults">Restore backup</button></div></div>' +
-    '<div class="f"><div class="row"><input type="search" id="apQ" placeholder="Find an asset…" aria-label="Find an asset"></div><div class="aplist" id="apList" role="listbox" aria-label="Assets"></div></div>' +
+    '<div class="f"><div class="row"><input type="search" id="apQ" placeholder="Find an asset…" aria-label="Find an asset"></div><div class="aptabs" id="apTabs" role="tablist" aria-label="Asset groups"></div><div class="aplist" id="apList" aria-label="Assets"></div></div>' +
     '<div class="f" id="apModel" hidden><div class="row"><label for="apKit">Art kit</label><select id="apKit"></select></div><div class="row"><label for="apName">Model</label><select id="apName"></select></div></div>' +
     '<div class="apnote" id="apNow"></div>' +
     '<div class="f"><div class="row"><label for="apR">Brush radius (m)</label></div><div class="row"><input type="range" id="apRs" min="0.5" max="80" step="0.5" aria-label="Brush radius (m)"><input type="number" id="apR" step="0.5"></div></div>' +
@@ -54,13 +72,23 @@ window.APaint = (() => {
     '<div class="f" id="apTf"><div class="row"><label for="apT">Turn</label><select id="apT"><option value="random">Random</option><option value="stroke">Face along the drag</option></select></div></div>' +
     '<div class="apnote" id="apCount"></div></div>';
   const q = id => el.querySelector('#' + id);
-  function mount() { $('side').prepend(el); drawAll(); }
+  // the panel sits left of the preview, its own column (shown / hidden with the Assets button, remembered)
+  let open = innerWidth > 960; try { const v = localStorage.getItem('pbWorld3dPaintOpen'); if (v != null) open = v !== '0'; } catch (e) {}
+  function show(v, keep) { open = !!v; if (!keep) try { localStorage.setItem('pbWorld3dPaintOpen', open ? '1' : '0'); } catch (e) {} el.hidden = !open; document.querySelector('.app').classList.toggle('ap-open', open);
+    const b = $('vAssets'); if (b) b.setAttribute('aria-pressed', open); if (open) AIcons.watch(q('apList')); }
+  function mount() { if (!el.parentNode) { document.querySelector('.stage').before(el); show(open, true); } drawAll(); }
+  q('apClose').onclick = () => show(false);
 
+  A.tab = ''; try { A.tab = localStorage.getItem('pbWorld3dPaintTab') || ''; } catch (e) {}
   function drawList() { const Q = A.q.trim().toLowerCase(), cat = WP.catalog(); let h = '';
-    for (const g of WP.GROUPS) { const L = cat.filter(o => o.group === g && (!Q || (o.label + ' ' + g + ' ' + (o.note || '') + ' ' + o.id).toLowerCase().includes(Q))); if (!L.length) continue;
-      h += '<h4>' + esc(g) + '</h4><div class="chips">' + L.map(o => '<button type="button" role="option" data-ap="' + esc(o.id) + '" aria-pressed="' + (o.id === A.id || o.pick && /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id)) + '"' +
-        (o.kits && !WP.kitsReady(o) ? ' class="wait"' : '') + ' title="' + esc((o.note || o.label) + (o.kits && !WP.kitsReady(o) ? ' (its art loads on the first dab)' : '')) + '">' + esc(o.label) + '</button>').join('') + '</div>'; }
-    q('apList').innerHTML = h || '<div class="apnote">Nothing matches.</div>'; }
+    const groups = WP.GROUPS.filter(g => cat.some(o => o.group === g)); if (A.tab && !groups.includes(A.tab)) A.tab = '';
+    q('apTabs').innerHTML = ['', ...groups].map(g => '<button type="button" role="tab" data-tab="' + esc(g) + '" aria-selected="' + (g === A.tab) + '" aria-pressed="' + (g === A.tab) + '">' + esc(g || 'All') + '</button>').join('');
+    for (const g of groups) { if (A.tab && g !== A.tab && !Q) continue; const L = cat.filter(o => o.group === g && (!Q || (o.label + ' ' + g + ' ' + (o.note || '') + ' ' + o.id).toLowerCase().includes(Q))); if (!L.length) continue;
+      h += '<h4>' + esc(g) + '</h4><div class="tiles">' + L.map(o => { const wait = o.kits && !WP.kitsReady(o);
+        return '<button type="button" class="tile' + (wait ? ' wait' : '') + '" data-ap="' + esc(o.id) + '" aria-pressed="' + (o.id === A.id || o.pick && /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id)) + '"' +
+          ' title="' + esc(o.label + ' · ' + (o.note || g) + (wait ? ' (its art loads when you paint it)' : '')) + '"><span class="pic" style="position:relative"><img alt="" data-icon="' + esc(o.id) + '"><span aria-hidden="true">' + esc(o.label.charAt(0)) + '</span></span><span class="nm">' + esc(o.label) + '</span></button>'; }).join('') + '</div>'; }
+    q('apList').innerHTML = h || '<div class="apnote">Nothing matches.</div>'; if (open) AIcons.watch(q('apList')); }
+  q('apTabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; A.tab = b.dataset.tab; try { localStorage.setItem('pbWorld3dPaintTab', A.tab); } catch (x) {} drawList(); q('apList').scrollTop = 0; });
   function drawBrush() { const d = D(), b = B(), kind = d.kind;
     const put = (id, v) => { q(id).value = v; q(id + 's').value = v; };
     put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); q('apT').value = b.turn;
@@ -75,7 +103,7 @@ window.APaint = (() => {
   function drawCount() { const L = list(), by = {}; L.forEach(x => { const d = WP.def(x.a); const g = d ? d.group : '?'; by[g] = (by[g] || 0) + 1; });
     const parts = Object.entries(by).map(([g, n]) => esc(g) + ' ' + n);
     q('apCount').innerHTML = 'Planet ' + pn() + ': ' + (L.length ? L.length + ' dabs painted (' + parts.join(' · ') + ')' : 'nothing painted yet') + (S.cfg.planet.seed ? ' · world seed ' + S.cfg.planet.seed + ' (fixed)' : '');
-    histOk(); q('apUndo').disabled = A.at <= 0; q('apRedo').disabled = A.at >= A.hist.length; el.querySelector('.dot').className = 'dot' + (A.on ? ' on' : ''); }
+    histOk(); q('apUndo').disabled = A.at <= 0; q('apRedo').disabled = A.at >= A.hist.length; }
   function drawAll() { drawList(); drawBrush(); drawCount(); drawModel(); q('apOn').setAttribute('aria-pressed', A.on); const v = $('vPaint'); if (v) v.setAttribute('aria-pressed', A.on); }
   // "Any model of any art kit": kit + model menus (the names come from the loaded kit)
   function drawModel() { if (q('apModel').hidden) return; const kits = Object.keys(EnvKits.FILES); if (!A.kit) A.kit = (/^model:([^:]+):/.exec(A.id) || [])[1] || 'vehicles';
@@ -99,7 +127,9 @@ window.APaint = (() => {
     else { ctl.mouseButtons.RIGHT = THREE.MOUSE.PAN; ring.visible = false; status('Paint off: drag turns the planet again, a click fires the picked test.'); } drawAll(); }
   q('apOn').onclick = () => setOn(!A.on);
   { const v = document.createElement('button'); v.type = 'button'; v.id = 'vPaint'; v.setAttribute('aria-pressed', 'false'); v.textContent = 'Paint';
-    v.title = 'Asset painter: paint the asset picked in the panel (section Asset painter) over the planet. P = on / off'; v.onclick = () => { setOn(!A.on); el.open = true; }; $('vOrbit').before(v); }
+    v.title = 'Asset painter: paint the asset picked in the Asset painter panel over the planet. P = on / off'; v.onclick = () => { setOn(!A.on); if (A.on) show(true); }; $('vOrbit').before(v);
+    const a = document.createElement('button'); a.type = 'button'; a.id = 'vAssets'; a.textContent = 'Assets'; a.setAttribute('aria-pressed', 'false');
+    a.title = 'Show / hide the Asset painter panel (left of the preview)'; a.onclick = () => show(!open); v.before(a); }
 
   /* ---------------------------------------------------------------- the brush ring */
   const ring = (() => { const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); }
@@ -249,7 +279,9 @@ window.APaint = (() => {
 
   function hud() { const L = list(); if (!L.length) return ''; const st = world && world.paintStats; return 'painted: <b>' + L.length + '</b> dabs' + (st ? ' · ' + st.things + ' things standing' : '') + (A.on ? ' · <b>Paint on</b> (' + esc(D().label) + ', ' + B().r + ' m)' : '') + '<br>' + (world && world.paintCap ? '<b style="color:#ff9a7a">painted land is full on this planet (900 shapes / 1,500 ridge pieces): new land strokes no longer change the ground (erase some)</b><br>' : ''); }
   if (typeof EnvKits !== 'undefined') EnvKits.onLoad(() => { drawList(); drawModel(); });
-  const api = {A, mount, scan: scanPlanets, hud, on: () => A.on, setOn, pick};
+  // after a rebuild: the tiles ask for their pictures again (new theme / art in = new pictures, the rest from the cache)
+  function refresh() { if (open && el.parentNode) { AIcons.retry(); drawList(); } }
+  const api = {A, mount, scan: scanPlanets, hud, on: () => A.on, setOn, pick, refresh};
   setTimeout(() => { mount(); scanPlanets(); });
   return api;
 })();
