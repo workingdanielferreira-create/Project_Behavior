@@ -85,7 +85,7 @@ function envKitsFirst(go){const KC=WORLD_CFG.kits;if(typeof EnvKits==='undefined
   if(!KC||!KC.enabled){if(!pk.length){go();return;}setTimeout(fin,20000);EnvKits.loadKits(pk,fin);return;}
   const ids=['planet1','planet2','planet3'].map(k=>KC[k]),want=ids.includes('random')?null:ids;
   setTimeout(fin,20000);EnvKits.load(want,()=>{const rk=(typeof Regions!=='undefined'&&EnvKits.loadKits?Regions.kitsFor(WORLD_CFG,KC.planet1):[]).concat(pk);if(rk.length)EnvKits.loadKits([...new Set(rk)],fin);else fin();});}   // + the kits the regions need (cars, farm props...)
-envKitsFirst(()=>loadGlbBody(()=>{newGame();Menu.show('title',true);requestAnimationFrame(frame);}));   // the .glb body parses async   // the .glb body parses async
+envKitsFirst(()=>loadGlbBody(()=>{newGame();Menu.show('title',true);requestAnimationFrame(frame);wildFromUrl();}));   // the .glb body parses async   // the .glb body parses async
 // Debug hook (console): __pt.s for a live snapshot.
 const ish={};setInterval(()=>{if(!running||paused||ended)return;const [a,b]=onField();[a,b].forEach(f=>{const k=f.k.short+':'+f.tp.intent;ish[k]=(ish[k]||0)+1;});},50);
 window.__pt={ish,get s(){const [a,b]=onField();return {tick,z:[Math.round(a.z),Math.round(b.z)],ended,hp:[a.hp,b.hp],on:[a.k.short,b.k.short],intent:[a.tp.intent,b.tp.intent],dir:director.phase,I:director.I.toFixed(2),stats,feel:$('feel').innerText};},level:v=>setLevel(v),pace:v=>{pace=v;}};

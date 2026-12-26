@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Monster Studio 3D (2026-12-26)
+- New studio + `js/monsters3d.js`; creatures3d.js `Pop` now spawns from slots (monster x place x hours) instead of WILD_PLANETS directly. README "Monster Studio 3D".
+- Next step offered to Mr D: fighting (monsters that chase, hit, take damage and die, on the saved stats). Attack / hurt / death clips are not baked yet.
+
 ## Where V3 is now (all merged to `main`)
 
 - **Window build** (PR #310): `v3/` is the 3D game, three.js r128 bundled. `run_v3.bat` opens it in an

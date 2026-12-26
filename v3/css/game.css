@@ -296,6 +296,14 @@ body.training .dir{visibility:hidden}
 body.wild .wildp{display:block}
 body.wild .tm.r,body.wild .dir{visibility:hidden}
 .wildp h3{margin:0 0 .45em;font-family:var(--f-display);font-size:1.25em;letter-spacing:.06em;color:var(--ink)}
+body:not(.wild) .wildtags{display:none}
+.wildtags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.wildtags div{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.4em;font-size:.72em;white-space:nowrap;color:#e8ecfb;text-shadow:0 1px 3px #000,0 0 2px #000;will-change:transform}
+.wildtags i{font-style:normal;font-family:var(--f-mono);font-size:.92em;padding:.05em .4em;border-radius:.3em;background:rgba(10,13,28,.72);color:#b9c0d8}
+.wildtags b{font-weight:600}
+.wildtags .lead i,.wildtags .lead b{color:var(--gold)}
+.wildtags .boss{font-size:.92em}.wildtags .boss i,.wildtags .boss b{color:#ff9d8a}
+.wildp h3 time{float:right;font-family:var(--f-mono);font-size:.68em;letter-spacing:0;color:#b9c0d8;padding-top:.3em}
 .wildp .ww{display:flex;justify-content:space-between;align-items:baseline;gap:1em;padding:.4em 0;color:#b9c0d8}
 .wildp .ww b{color:var(--gold);font-family:var(--f-mono);font-size:1.15em}
 .wildp ul{list-style:none;margin:.2em 0 .55em;padding:0}

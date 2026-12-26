@@ -124,6 +124,7 @@ Settings and teams are saved between sessions.
 | `fighter.js` | fighter creation, per-tick update, altitude, wall / ground splats |
 | `wild.js` | Wild world mode: three planets full of creatures, no fighting yet (README "Wild world") |
 | `creaturecast.js` | the creature cast (sizes, paces) + which ones live on which planet |
+| `monsters3d.js` | your settings over the cast (rank, stats, levels, groups, places, times) = `characters/monsters3d.json`, shared with Monster Studio 3D |
 | `creatures3d.js` | creatures living on the planets: herds, leaders, bosses, the Worldwalker |
 | `training.js` | training mode: dummies (stand / guard / fight back), target pick, HP refill, combo readout |
 | `input.js` | keyboard commands |
@@ -3098,9 +3099,33 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
 - **Mode** (`js/wild.js`): own planets made from the planet presets (`wildCfg(i)`, read by planet.js `planetReset` and space3d.js `sysBuild`);
   `characters/world3d.json` and the normal fight are untouched. The other side is training's phantom at height 0 (a phantom that copies your height lifts flyers for ever).
   Tag swaps in place. Clock and creatures stop with the pause.
-- **Keys**: N next creatures (goes through every planet), M go to the Worldwalker, B wake it now, H hide the panel. Hold V = planet leap as always.
+- **Keys**: N next creatures (goes through every planet), M go to the Worldwalker, B wake it now, U two hours later, H hide the panel and name tags. Hold V = planet leap as always.
 - **Settings**: wake time, planet size %, herds %, Worldwalker size %.
 - **Cost**: one draw + one outline per creature, outline and thinking rate drop with distance, at most 2 new bodies a frame, light ground cover only
   (`WILD.coverTris`). About 0.5 ms of script a frame headless; the frame rate on a real graphics card is not measured.
 - **Models**: `assets/creatures/*.glb`, credits in `assets/creatures/CREDITS.md`. Rebake: `node tools/creatures_bake.mjs <downloads folder> <out folder>` (needs
   `@gltf-transform/core|functions|extensions`, `meshoptimizer`, `sharp`). A new creature: a line in its `CAST`, a line in `CREATURES` (measure height, lowest point, middle and clip speed).
+
+## Monster Studio 3D (Mr D 2026-12-26)
+
+"Edit the monsters in terms of their stats, levels, times of spawn, areas to spawn in ... as intuitive as possible, start to play it myself."
+`Monster Studio 3D.bat` -> `v3/tools/monsterstudio3d.html` (page `v3/js/monsterstudio.js`, runtime `v3/js/monsters3d.js`, population `creatures3d.js` `Pop`).
+
+- **Flow**: pick (left, with pictures, search, "Not placed yet") -> tune (right) -> Planet map (middle) -> Play. The bar under the preview always names the next
+  thing to do (Place it for me / Fix it / Play). Undo / redo, auto-save, unsaved work kept in the browser.
+- **File** `characters/monsters3d.json` (`pb_monsters3d`): `world`, `monsters` (only what differs from the defaults; an id that is not in `CREATURES` + `base` = a variant
+  of your own) and `edited` (models with changed moves). Packed by `build_kits.py` into `data/monsters.gen.js`; the running Wild world re-reads the file every second
+  and re-spawns only the monsters that changed (`wildLive`, `Pop.reload`). No file = the old Wild world.
+- **Never edit model facts here**: `creaturecast.js` (first 18) and `creaturelib.gen.js` (the rest) own them. Defaults come from `role`, `themes`, `size`; new entries
+  show up by themselves as "Not placed yet" and only enter the world once given a place.
+- **Works in the game now**: name, size, bigger per level, level (rolled per creature, tags over heads), rank (boss looks, colours, panel), group size, leader, temper,
+  notice distance, speed, roaming, places, hours, first come after / gone after, extra levels. **Saved, no effect until fighting exists**: HP, attack,
+  defence, critical hits, knockback, XP, growth, back after defeat.
+- **Places**: planet + area (plains, among trees, high ground, valleys, lake shores, water, town, farmland, swamp, desert, cave, near the start, a spot you pick) +
+  groups. Region and spot areas are kept to. A planet without the area = nobody comes, and the studio says so. Hard cap `MAX_ALIVE` 340 in the world: bosses first, then a group each in turns. A place with no free ground is tried again every 8 s.
+- **Time**: `world.day_min` real minutes a day, `start_hour`, dark nights (lights, haze, sky dome). Groups come in out of your sight (in a small place you stand in, they grow in a few steps away) and walk off before they go.
+- **Same planets every time** (`world.seed`): the map is the game's own land (same settings `planetCfgs`, same seeds; checked equal at Planet size 100 %). Off = new land every visit; picking
+  a spot switches it on.
+- **Play** = `index.html?wild=1&see=<id>` (+ `&draft=1` = unsaved settings through localStorage). The .bat opens the studio in the game's window profile with file access.
+- **Moves**: "Edit moves in Rig Forge 3D" copies the model to `characters/monsters/<model>.glb` under a node `pb_monster_fit` (metres, feet on the floor, facing forward);
+  `creatures3d.js` takes the node out again. FX Studio 3D cannot open creatures (no `.fxkit.json`, they do not attack yet).

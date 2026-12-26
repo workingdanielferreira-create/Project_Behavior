@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monster Studio 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Monster Studio 3D (V3, Mr D 2026-12-26): every creature's rank, stats, levels, group, behaviour, places and times.
+   Page code v3/js/monsterstudio.js, runtime v3/js/monsters3d.js (shared with the game), file characters/monsters3d.json. */
+:root {
+  --bg: #0d1120; --panel: #151b2e; --line: #29314a; --fg: #e6e9f2; --muted: #98a1b8;
+  --accent: #8aa6ff; --accent-soft: #1e2847; --stage: #0a0e1a; --ok: #5fd39a; --warn: #ff9a6b; --on: #5fd39a;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #eef0f5; --panel: #ffffff; --line: #d5d9e4; --fg: #141a2b; --muted: #5b6479;
+  --accent: #1d3f9a; --accent-soft: #e2e8f8; --stage: #dfe3ec; --ok: #1f7a4d; --warn: #a2461c; --on: #1f7a4d; color-scheme: light;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #eef0f5; --panel: #ffffff; --line: #d5d9e4; --fg: #141a2b; --muted: #5b6479;
+  --accent: #1d3f9a; --accent-soft: #e2e8f8; --stage: #dfe3ec; --ok: #1f7a4d; --warn: #a2461c; --on: #1f7a4d; color-scheme: light } }
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.4 var(--body); }
+* { box-sizing: border-box; }
+.app { height: 100%; min-height: 560px; display: grid; grid-template: auto minmax(0, 1fr) / 270px minmax(0, 1fr) 410px; gap: 12px; padding: 12px 16px; }
+@media (max-width: 1240px) { .app { grid-template-columns: 220px minmax(0, 1fr) 350px; } }
+@media (max-width: 860px) { .app { height: auto; grid-template: auto 300px 60vh auto / minmax(0, 1fr); } }
+.bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar h1 { font: 700 20px var(--display); margin: 0 6px 0 0; letter-spacing: -.01em; }
+#status { font: 12px var(--mono); color: var(--ok); margin-left: auto; min-width: 0; overflow-wrap: anywhere; } #status.warn { color: var(--warn); }
+.auto { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+button, select, input, textarea { font: inherit; font-size: 13px; color: var(--fg); }
+button, select { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px; min-height: 32px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+.primary, .play { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; } .play { background: var(--ok); border-color: var(--ok); }
+:root[data-theme="light"] :is(.primary, .play) { color: #fff; } @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) :is(.primary, .play) { color: #fff; } }
+button[aria-pressed="true"], button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); }
+:is(button, input, select, summary, textarea, .mon):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; }
+input[type=range] { accent-color: var(--accent); min-width: 0; }
+input[type=number], input[type=text], input[type=search], textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; min-width: 0; }
+input[type=number] { font-family: var(--mono); font-size: 12.5px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; min-height: 0; }
+/* library */
+.lib { display: flex; flex-direction: column; overflow: hidden; } .lib .top { padding: 10px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.lib .top input, .lib .top select { width: 100%; }
+#list { overflow: auto; flex: 1; padding: 6px; }
+#list h2 { font: 600 12px var(--body); color: var(--muted); margin: 10px 6px 4px; display: flex; justify-content: space-between; }
+.mon { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 5px 7px; border-radius: 8px; cursor: pointer; width: 100%; background: none; border: 0; text-align: left; min-height: 54px; }
+.mon:hover { background: var(--bg); } .mon[aria-selected="true"] { background: var(--accent-soft); }
+.mon .pic { width: 44px; height: 44px; border-radius: 7px; background: var(--stage) center/cover; }
+.mon b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mon small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mon.off { opacity: .5; } .mon i { font: 500 11.5px var(--mono); color: var(--rk, var(--muted)); }
+[data-rk=animal] { --rk: #5fd39a; } [data-rk=mob] { --rk: #9fb2d8; } [data-rk=monster] { --rk: #ffb067; } [data-rk=leader] { --rk: #ffd24a; } [data-rk=semiboss] { --rk: #ff8d7a; } [data-rk=boss] { --rk: #ff6fa8; } [data-rk=prop] { --rk: #98a1b8; }
+/* stage */
+.stage { position: relative; overflow: hidden; background: var(--stage); } #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.tabs { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; } .tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+.foot { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; } .foot > * { pointer-events: auto; }
+.card { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; }
+.next { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .next span { flex: 1; min-width: 180px; } .next.warn { border-color: var(--warn); }
+.day { display: flex; align-items: center; gap: 10px; } .day input { flex: 1; } .day output { font: 500 15px var(--mono); min-width: 48px; }
+.lab { position: absolute; left: 0; top: 0; font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; }
+#busy { position: absolute; inset: 0; display: grid; place-items: center; color: #dfe5f7; background: rgba(10, 14, 26, .6); }
+/* settings */
+.side { overflow: auto; } .head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 9px; }
+.head .r { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .head input[type=text] { flex: 1; font: 700 17px var(--display); padding: 5px 8px; }
+details { border-bottom: 1px solid var(--line); } summary { cursor: pointer; padding: 11px 14px; font-weight: 600; list-style: none; display: flex; gap: 8px; align-items: baseline; } summary::-webkit-details-marker { display: none; }
+summary::after { content: "›"; margin-left: auto; color: var(--muted); transition: transform .15s; } details[open] > summary::after { transform: rotate(90deg); } summary small { color: var(--muted); font-weight: 400; }
+.sec { padding: 0 14px 14px; display: grid; gap: 11px; }
+.f { display: grid; grid-template-columns: 118px minmax(0, 1fr) 88px; gap: 4px 9px; align-items: center; } .f > :is(select, .two, .wide, textarea) { grid-column: 2 / -1; } .f small { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
+.f label.ck { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; } .f.mod > label:first-child::after { content: " •"; color: var(--accent); }
+.two { display: flex; gap: 6px; align-items: center; } .two input { flex: 1; width: 60px; }
+.note { margin: 0; font-size: 12.5px; color: var(--muted); } .wait { border-left: 0; background: var(--bg); border-radius: 7px; padding: 8px 10px; }
+table { border-collapse: collapse; width: 100%; font: 12.5px var(--mono); } th { font: 500 12px var(--body); color: var(--muted); } th, td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); } :is(th, td):first-child { text-align: left; }
+.place { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 10px; display: grid; gap: 9px; } .place.cur { border-color: var(--accent); } .place .f { grid-template-columns: 96px minmax(0, 1fr) 74px; }
+.place .t { display: flex; align-items: center; gap: 8px; } .place .t b { flex: 1; font-weight: 600; } .place .t button { min-height: 26px; padding: 2px 9px; font-size: 12px; }
+.hrs { grid-column: 1 / -1; display: grid; gap: 5px; } .hbar { display: grid; grid-template-columns: repeat(24, 1fr); height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); cursor: crosshair; touch-action: none; }
+.hbar i { background: #1a2140; border-right: 1px solid rgba(255, 255, 255, .06); } .hbar i.d { background: #35507e; } .hbar i.on { background: #ffc857; } .hbar i.on.d { background: #ffdf94; }
+.hlab { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); } .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips button { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+.bad { color: var(--warn); font-size: 12.5px; margin: 0; } .rowb { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <h1>Monster Studio 3D</h1>
+    <button id="undo" type="button" title="Ctrl+Z">Undo</button><button id="redo" type="button" title="Ctrl+Y">Redo</button>
+    <button id="dirBtn" type="button" title="Pick your game folder once (the one with run.bat, characters and v3). It is remembered.">Link game folder…</button>
+    <button id="reconnect" type="button" hidden>Reconnect</button>
+    <button id="saveBtn" type="button" class="primary" title="Ctrl+S: writes characters/monsters3d.json">Save</button>
+    <label class="auto" title="Saves half a second after every change. A running Wild world shows it a second later."><input id="autoSave" type="checkbox"> Auto-save</label>
+    <button id="playBtn" type="button" class="play" title="Opens Wild world and takes you straight to this monster">▶ Play</button>
+    <span id="status" role="status">Pick a monster on the left.</span>
+  </div>
+  <div class="panel lib">
+    <div class="top"><input id="find" type="search" placeholder="Find a monster" aria-label="Find a monster">
+      <select id="show" aria-label="Which monsters to list"><option value="">All monsters</option><option value="in">In the world</option><option value="no">Not placed yet</option><option value="off">Switched off</option><option value="mod">Changed by you</option></select></div>
+    <div id="list" role="listbox" aria-label="Monsters"></div>
+  </div>
+  <div class="panel stage">
+    <canvas id="view" aria-label="Preview"></canvas><div id="labs"></div>
+    <div class="tabs" role="tablist"><button type="button" id="tabM" role="tab" aria-selected="true">Monster</button><button type="button" id="tabP" role="tab" aria-selected="false">Planet map</button></div>
+    <div class="tools" id="tools"></div>
+    <div class="foot" id="foot"></div>
+    <div id="busy" hidden>Growing the planet…</div>
+  </div>
+  <div class="panel side" id="side"></div>
+</div>
+<script src="../lib/three.min.js"></script>
+<script src="../js/landscape.js"></script>
+<script src="../js/placement.js"></script>
+<script src="../js/regions.js"></script>
+<script src="../js/worldpaint.js"></script>
+<script src="../js/world3d.js"></script>
+<script src="../js/destruct3d.js"></script>
+<script src="../lib/GLTFLoader.js"></script>
+<script src="../js/envkits.js"></script>
+<script src="../js/planetpresets.js"></script>
+<script src="../js/creaturecast.js"></script>
+<script src="../js/creaturelib.gen.js"></script>
+<script src="../js/monsters3d.js"></script>
+<script src="../js/livesync.js"></script>
+<script src="../js/editin.js"></script>
+<script>const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const grad = new THREE.DataTexture(new Uint8Array([60, 60, 60, 255, 140, 140, 140, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;   // renderer.js</script>
+<script src="../js/creatures3d.js"></script>
+<script src="../js/monsterstudio.js"></script>
+</body>
+</html>
