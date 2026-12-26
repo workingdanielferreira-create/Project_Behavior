@@ -49,6 +49,9 @@ window.APaint = (() => {
     #apSec .tile .pic img.on + span { display: none; }
     #apSec .tile .nm { font-size: 11px; line-height: 1.2; max-height: 2.4em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
     #apSec .tile.wait .nm { color: var(--muted); }
+    #apSec .tile.artwait .pic::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: apSpin .8s linear infinite; }
+    #apSec .tile.artfail .pic::after { content: '!'; position: absolute; right: 4px; bottom: 3px; font-size: 11px; font-weight: 700; color: #ff8a8a; }
+    @keyframes apSpin { to { transform: rotate(360deg); } }
     #apSec .apnote { font-size: 12px; color: var(--muted); line-height: 1.4; }
     #apSec .apnote b { color: var(--fg); font-weight: 600; }
     #apSec input[type=search] { font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; flex: 1; min-width: 0; }
@@ -283,7 +286,8 @@ window.APaint = (() => {
     scanPlanets(); };
 
   function hud() { const L = list(); if (!L.length) return ''; const st = world && world.paintStats; return 'painted: <b>' + L.length + '</b> dabs' + (st ? ' · ' + st.things + ' things standing' : '') + (A.on ? ' · <b>Paint on</b> (' + esc(D().label) + ', ' + B().r + ' m)' : '') + '<br>' + (world && world.paintCap ? '<b style="color:#ff9a7a">painted land is full on this planet (900 shapes / 1,500 ridge pieces): new land strokes no longer change the ground (erase some)</b><br>' : ''); }
-  if (typeof EnvKits !== 'undefined') EnvKits.onLoad(() => { drawList(); drawModel(); });
+  let olT = 0;   // packs come in one after another: redraw the list once they pause, not once per pack
+  if (typeof EnvKits !== 'undefined') EnvKits.onLoad(() => { clearTimeout(olT); olT = setTimeout(() => { drawList(); drawModel(); }, 350); });
   // after a rebuild: the tiles ask for their pictures again (new theme / art in = new pictures, the rest from the cache)
   function refresh() { if (open && el.parentNode) { AIcons.retry(); drawList(); } }
   const api = {A, mount, scan: scanPlanets, hud, on: () => A.on, setOn, pick, refresh};
