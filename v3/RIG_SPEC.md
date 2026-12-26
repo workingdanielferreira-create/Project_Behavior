@@ -382,6 +382,15 @@ male version"). Rig Studio's Joints section has a **Rig base** dropdown, saved a
   clothes) copied onto the body: each point carried into her body through the joints (blended by its auto weights, so
   no seams), the 4 nearest of her points whose main bone is next to its own, smoothed along the skin, 4 strongest.
   Stored in the file like auto weights. Auto from joints / Model's own still work on Female.
+- **Only what is missing is added** (Mr D 2026-12-26). `rigfit.js` `rfBaseMatch` finds the base bones a body has under
+  another name by their job: the region in the name (breast, glute, ear, brow, lid, lip, cheek, nose, jaw, teeth, tongue,
+  toes, eye, limb twist, finger / toe / head tips), the game bone they hang from, their side and their spot. `same` = not
+  added; `maybe` (a zone rigged with fewer bones, or an unclear name) = not added until ticked in Rig Studio. Saved as
+  `base_same` {base bone: own bone}: `rfApply` never adds those, hangs their children on the body's own bone, and skin
+  stored on them goes to it (Weight Studio's From Lucia too). The game's own Jaw / eyes / tips follow the same rule on a
+  body with no rig file yet; their spots stay in `joints` for the face rig. Added bones that were saved stay on any base
+  (`rfApply` adds every base's bones that have a joint). Existing joints, turns, jiggle and weights are not touched; the
+  one exception is section 16: new glute bones take the buttocks' skin at load, on bodies that had no glute bone.
 - A body opens on its saved base; with no rig file, Lucia herself opens as Female (she has all its bones), every other
   body as Male. Nothing changes for a body until Female is picked and saved (Daniel chose "pick it per body").
 
