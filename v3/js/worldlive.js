@@ -29,7 +29,7 @@ function worldLiveApply(cfg,quiet){
   WORLD_CFG.planet.enabled=PLANET;   // planet on / off needs a restart
   Object.assign(GRAV,World3D.gravityOf(WORLD_CFG));
   JUMP.h1=300*GRAV.jump;JUMP.h2=240*GRAV.jump;JUMP.gravity=GRAV.gravity;JUMP.maxJumps=GRAV.maxJumps;JUMP.fastFall=GRAV.fastFall;
-  if(PLANET&&world){const seed=WORLD_CFG.planet.seed!==oldSeed?WORLD_CFG.planet.seed:world.seed,A=world.A.clone();
+  if(PLANET&&world&&!(typeof wild!=='undefined'&&wild)){const seed=WORLD_CFG.planet.seed!==oldSeed?WORLD_CFG.planet.seed:world.seed,A=world.A.clone();
     sides.forEach(s=>s.team.forEach(f=>{if(f)f.trL=null;}));   // knockback trenches belonged to the old world
     planetReset(seed,A.x,A.z);}
   if(!quiet&&typeof callout==='function'&&running&&!ended)
