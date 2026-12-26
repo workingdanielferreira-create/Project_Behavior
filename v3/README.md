@@ -1766,6 +1766,10 @@ hides it; page `v3/js/assetpaint.js`, tile pictures `v3/js/asseticons.js`, runti
 shared with the game, so a painted planet is the same planet in a battle). Works like Weight Studio's brush, but paints
 environment assets: pick an asset, switch **Paint** on (button over the preview, or `P`), then click / drag over the
 planet. Left = paint, right drag = turn the view, wheel = zoom, `[` `]` = brush size, Ctrl+Z / Ctrl+Y = undo / redo.
+Menu widths (Daniel 2026-12-26): drag the grip on the preview's left edge (Asset painter) or right edge (settings menu),
+arrow keys on a focused grip = 20 px, double-click = default (360 / 400 px, 320 / 340 at 1280 px and below); 240 px minimum, the preview keeps 360 px;
+remembered in localStorage `pbWorld3dWidths`. **Icon size** slider in the painter (40..160 px, `pbWorld3dPaintIcon`;
+pictures are drawn at 160 px).
 - Assets (210 with the art kits, built from `World3D` + `EnvKits.THEMES`): Eraser; land (mountain, great mountain (massif),
   mountain range, hill, round hill, ridge, valley, gorge, flatten / plateau, sea / big lake, lake); landforms (all 36 Landscape
   composer links: twin peak, crater, mesa, mountain pass, river run, delta, amphitheatre ...; one per click, `Landscape.one`); regions (village, city, farm, swamp, desert, cave with its mountain);

@@ -6,7 +6,7 @@
    cover is a tuft of its pieces. One small offscreen renderer, one picture at a time while the page is idle, only for
    tiles on screen; cached per asset (and per planet theme for "this planet's art"). Page globals: world, renderer. */
 window.AIcons = (() => {
-  const SZ = 112, WP = WorldPaint, cache = new Map(), wanted = new Map(), artWait = [];   // key -> data URL / null (no art yet); key -> [img]
+  const SZ = 160, WP = WorldPaint, cache = new Map(), wanted = new Map(), artWait = [];   // key -> data URL / null (no art yet); key -> [img]
   let R = null, scene = null, cam = null, busy = false, io = null;
   function setup() { if (R) return true; try {
       R = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); R.setPixelRatio(1); R.setSize(SZ, SZ, false);
@@ -94,7 +94,7 @@ window.AIcons = (() => {
       g.add(geo); geo.visible = false; }
     return g; }
   /* ---------------- tools: drawn flat */
-  function flat(d) { const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d'); x.translate(SZ / 2, SZ / 2);
+  function flat(d) { const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d'); x.translate(SZ / 2, SZ / 2); x.scale(SZ / 112, SZ / 112);   // drawn on a 112 px layout
     if (d.id === 'erase') { x.rotate(-.6); x.fillStyle = '#ff7a96'; x.fillRect(-34, -16, 46, 32); x.fillStyle = '#e8edf7'; x.fillRect(12, -16, 22, 32); x.strokeStyle = '#2b3048'; x.lineWidth = 3; x.strokeRect(-34, -16, 68, 32); }
     else { x.strokeStyle = '#2b3048'; x.lineWidth = 3; [[-22, -6], [6, -6], [-8, -30]].forEach(([a, b], k) => { x.fillStyle = ['#7fd3ff', '#ffc86b', '#9be37a'][k]; x.fillRect(a, b, 24, 24); x.strokeRect(a, b, 24, 24); });
       x.fillStyle = '#2b3048'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.fillText('?', 18, 44); }
