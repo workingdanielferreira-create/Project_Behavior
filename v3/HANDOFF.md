@@ -2132,4 +2132,8 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
 - Built: title > Wild world (`js/wild.js`, `js/creaturecast.js`, `js/creatures3d.js`, `assets/creatures/`; README "Wild world").
 - Claude's calls, not his: which creature lives where, planet sizes, own mode instead of the normal fight, the N / M / B / H keys.
 - Checked headless on rendered frames, not on Windows; frame rate on his PC unknown.
+- 2026-12-26 Daniel: "start working on the animations of the creatures": hit (flinch back), die (fall to the ground), dead (lying, ragdoll ok),
+  basic attack for every creature. Done for all 18 (`tools/creature_moves`, README "Wild world"); reviewer agent scored every creature 8+/10
+  after 5 rounds (contact sheets, not on Windows). Runtime plays them (Pop.hurt / attack / kill, revive after 20-25 s), test keys U / O / X;
+  still no damage. Claude's calls: which way each body falls, the 20-25 s get-up, the test keys.
 - Next, when he asks: the mechanics (fighting creatures, levels, teams of four, the Worldwalker as the final fight).

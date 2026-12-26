@@ -1,0 +1,16 @@
+<body style="margin:0"><script src="/v3/lib/three.min.js"></script><script src="/v3/lib/GLTFLoader.js"></script><script src="/v3/js/creaturecast.js"></script>
+<script src="common.js?4"></script><script src="engine.js?19"></script><script src="view.js?8"></script><script src="specs.js?54"></script>
+<script>
+window.run=async function(id,which,opt){opt=opt||{};const g=await loadGlb(id,opt.from?'/v3/tools/creature_moves/work/glb/'+id+'.glb':undefined);const S=SPECS[id](CREATURES[id]||{});S.yaw=(CREATURES[id]||{}).yaw||0;
+  const D=S.clips.die;if(D&&D.keys)D.keys.forEach(k=>{if(k.t>.03)k.pose.plant=false;});if(D&&!D.src&&D.settle!==false){D.settle=D.settle||S.settle||{};if(D.settleFrom==null)D.settleFrom=D.touchFrom||D.dur*.6;}
+  if(D&&!D.src&&S.clips.dead&&!S.clips.dead.src)S.clips.dead={dur:1,ground:'touch',deadOf:'die',show:[0,1],keys:[{t:0,pose:{}}]};
+  const R=E.setup(g,S);const out={id,H:R.H,clips:{},sheets:{}};
+  for(const name of which){const clip=S.clips[name];if(!clip)continue;if(clip.src&&!clip.dur){const d=g.animations.find(a=>a.name===clip.src).duration;clip.dur=d<.05?1:(clip.trim?(clip.trim[1]||d)-clip.trim[0]:d);}if(clip.deadOf){const d=S.clips[clip.deadOf];if(!d._baked){d._baked=E.bake(R,d);E.reset(R);}const bk=d._baked,i=bk.times.length-1,M=new Map();for(const tr of bk.tracks)M.set(tr.bone,{q:new THREE.Quaternion().fromArray(tr.q,i*4),p:new THREE.Vector3().fromArray(tr.p,i*3),s:tr.s?new THREE.Vector3().fromArray(tr.s,i*3):tr.bone.scale.clone()});R.bones.forEach(b=>{if(!M.has(b))M.set(b,{q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()});});clip.useS=M;}const bk=E.bake(R,clip);clip._baked=bk;
+    out.clips[name]={dur:clip.dur,lows:bk.lows.map(v=>+v.toFixed(4))};
+    if(opt.sheet!==false){const fr=clip.show||[0,clip.dur*.25,clip.dur*.5,clip.dur*.75,clip.dur];out.sheets[name]=await VIEW.sheet(R,clip,fr,{cell:opt.cell||180,views:opt.views||(name==='die'||name==='dead'?['side','front','top']:['side','front'])});}
+    if(opt.json){const idx=n=>g.parser.associations.get(n);out.clips[name].tracks=bk.tracks.map(tr=>({node:idx(tr.bone)&&idx(tr.bone).index,name:tr.bone.name,q:tr.q.map(v=>+v.toFixed(6)),p:tr.p&&tr.p.map(v=>+v.toPrecision(7)),s:tr.s&&tr.s.map(v=>+v.toFixed(5))}));out.clips[name].times=bk.times;}
+    E.reset(R);}
+  {const dd=out.clips.dead,di=out.clips.die;if(dd&&di&&dd.tracks&&di.tracks&&S.clips.dead&&S.clips.dead.deadOf){const n=di.times.length-1,map={};di.tracks.forEach(t=>map[t.name]=t);
+    dd.tracks.forEach(t=>{const s=map[t.name];if(!s)return;const m=dd.times.length;const rep=(a,k)=>a?[].concat(...Array(m).fill(a.slice(n*k,n*k+k))):a;t.q=rep(s.q,4);t.p=rep(s.p,3);t.s=s.s?rep(s.s,3):t.s;});const have=new Set(dd.tracks.map(t=>t.name)),m=dd.times.length,rep=(a,k)=>a?[].concat(...Array(m).fill(a.slice(n*k,n*k+k))):a;di.tracks.forEach(s=>{if(have.has(s.name))return;dd.tracks.push(Object.assign({},s,{q:rep(s.q,4),p:rep(s.p,3),s:s.s?rep(s.s,3):s.s}));});}}
+  return out;};
+</script>

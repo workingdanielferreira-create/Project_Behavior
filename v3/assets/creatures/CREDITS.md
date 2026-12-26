@@ -24,6 +24,8 @@ Every file here was baked by `tools/creatures_bake.mjs` from the original downlo
 | blightqueen | `blightqueen.glb` | [Fireborne Blight Queen](https://sketchfab.com/3d-models/fireborne-blight-queen-0f65f0ee9ae9425bb6154c4a95a9c62a) | HighPolyDensity | CC Attribution |
 | Worldwalker | `worldwalker.glb` | Built from scratch by `tools/worldwalker_bake.mjs` | this project | this project |
 
+**Hit / die / dead / attack clips** (2026-12-26): made for this project by `tools/creature_moves` (key poses on each model's own skeleton, ragdoll-style settle) and added to the files above. The two skeletons' four clips are KayKit's own (Hit_A, Death_A, Death_A_Pose, Unarmed_Melee_Attack_Punch_A / 1H_Melee_Attack_Chop, from the same CC0 pack). Zombie and Mushroom king attack with their own `special` clip. The troll's and Rootwalker's attack is their own `special`, trimmed and blended.
+
 CC Attribution = Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/. CC0 = https://creativecommons.org/publicdomain/zero/1.0/. The licence of each model is the one shown on its page when it was downloaded (2026-12-26).
 
 Left out on purpose: models whose moves may come from Mixamo (Old King, Goblin Ghoul, Minotaur, Mountain Ogre, Orc Warrior).

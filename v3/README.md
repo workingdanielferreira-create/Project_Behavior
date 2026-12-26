@@ -3099,8 +3099,17 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   `characters/world3d.json` and the normal fight are untouched. The other side is training's phantom at height 0 (a phantom that copies your height lifts flyers for ever).
   Tag swaps in place. Clock and creatures stop with the pause.
 - **Keys**: N next creatures (goes through every planet), M go to the Worldwalker, B wake it now, H hide the panel. Hold V = planet leap as always.
+- **Hit / die / dead / attack clips** (Daniel 2026-12-26, "being hit - flinching back, dying - falling to the ground, dead - laying on the
+  ground (can be ragdolled), basic attack - simple hitting animation"): every creature's .glb has `hit`, `die`, `dead`, `attack` next to its own
+  clips (zombie + Mushroom king attack with their `special`: `CREATURES[id].attack`). Baked by `tools/creature_moves` (its README): key poses per
+  body type (biped / four-legged / many-legged / snake / slime) in `specs.js`, eased with per-bone lag, feet planted by IK, kept on the ground every
+  frame, and the end of `die` settled ragdoll-style (torso down to the ground, loose limbs swung down by gravity, nothing through the floor);
+  `dead` = die's last frame. Skeletons use KayKit's own clips. Reviewed on contact sheets over 5 rounds until every creature scored 8+/10.
+  Runtime (`creatures3d.js`): `Pop.hurt(c, to)` / `Pop.attack(c, to)` play once, the creature stops and turns to `to`; `Pop.kill(c)` plays
+  die then dead (a flyer drops to the ground first), no thinking or moving, up again after 20-25 s (`revive`). `Pop.nearest(P, u, m)`.
+  Still no damage: test keys on the nearest creature within 40 m: **U** attack, **O** hit, **X** die.
 - **Settings**: wake time, planet size %, herds %, Worldwalker size %.
 - **Cost**: one draw + one outline per creature, outline and thinking rate drop with distance, at most 2 new bodies a frame, light ground cover only
   (`WILD.coverTris`). About 0.5 ms of script a frame headless; the frame rate on a real graphics card is not measured.
-- **Models**: `assets/creatures/*.glb`, credits in `assets/creatures/CREDITS.md`. Rebake: `node tools/creatures_bake.mjs <downloads folder> <out folder>` (needs
+- **Models**: `assets/creatures/*.glb`, credits in `assets/creatures/CREDITS.md`. A rebake with `creatures_bake.mjs` drops the hit / die / dead / attack clips: run `tools/creature_moves/make.sh` after it. Rebake: `node tools/creatures_bake.mjs <downloads folder> <out folder>` (needs
   `@gltf-transform/core|functions|extensions`, `meshoptimizer`, `sharp`). A new creature: a line in its `CAST`, a line in `CREATURES` (measure height, lowest point, middle and clip speed).

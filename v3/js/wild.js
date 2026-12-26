@@ -5,7 +5,8 @@
    - Its own planets (WILD_PLANETS: a planet preset + changes, bigger than the fight's), built by the normal planet code:
      planet.js planetReset and space3d.js sysBuild ask wildCfg(i) first. characters/world3d.json is never touched.
    - Clock: at Settings "Worldwalker wakes after" (10 min) the hill on planet 1 gets up and walks. It only runs while you play.
-   - Keys: N = go to the next creature group (every planet), M = go to the Worldwalker, B = wake it now, H = hide the panel. */
+   - Keys: N = go to the next creature group (every planet), M = go to the Worldwalker, B = wake it now, H = hide the panel.
+     Clip test on the nearest creature (within 40 m): U = it attacks, O = it is hit, X = it dies (gets up after 20-25 s). */
 let wild=false;
 const WILD={pop:null,cfg:null,t:0,woke:false,next:0,hudT:0,hide:false,found:{},stops:null,last:0,loading:false,coverTris:200};
 const wildCfg=i=>wild&&WILD.cfg?WILD.cfg[i]||WILD.cfg[0]:null;
@@ -100,6 +101,9 @@ function wildGoTo(i,u,dist,c){const f=sysPlayer(),p=SYS.pl[i];if(!f||!p||p.dead)
   S.P=chartToSig(f.x,f.y,0);S.cx=f.x;S.cy=f.y;S.cz=0;S.V.set(0,0,0);f.lx=f.x;f.ly=f.y;f.tgP=null;f.trL=null;f.lpos=null;planetSolids=null;planetSightC=null;planetWrapped=true;
   if(c){const a=world.flatOf(c.u);f.face=Math.atan2(a.z-pZ(f.y),a.x-pX(f.x));}camRecenterReq=true;sysPlace();}
 
+// test the creature clips on the nearest one (no damage yet)
+function wildTest(code){const you=wildYou(),p=WILD.pop;if(!you||!p)return;const c=p.nearest(you.P,you.u,40);if(!c){callout('NO CREATURE NEAR','Walk up to one (40 m)','#ff9a5a',1.2,true);return;}
+  const ok=code==='KeyU'?p.attack(c,you.u):code==='KeyO'?p.hurt(c,you.u):p.kill(c);if(ok&&code==='KeyX')callout(c.k.name.toUpperCase(),'Down. It gets up in a little while','#e8ecfb',1.2,true);}
 /* ---------------- panel */
 function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const el=$('wild');if(!el)return;if(WILD.hide){el.innerHTML='<div class="wk"><kbd>H</kbd> panel</div>';return;}
   const p=WILD.pop,w=p.walker,left=Math.max(0,(settings.wildWakeMin||10)*60-WILD.t),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
@@ -110,7 +114,8 @@ function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const
     if(P.semi)h+=row('semi',P.semi.k.name,'semi-boss',dist(P.semi));
     if(P.cave){const d=dist(P.cave);if(d<24&&(you.P.w.hNoCave?P.w.hNoCave(you.u)-P.w.hU(you.u)>1:true)||d<9)WILD.found[P.i]=1;h+=WILD.found[P.i]?row('cave',P.cave.k.name,'cave boss',d):row('cave','???','something lives in the cave',null);}
     h+='</ul>';}
-  h+='<div class="wk"><kbd>N</kbd> next creatures <kbd>M</kbd> Worldwalker '+(w&&w.state==='sleep'?'<kbd>B</kbd> wake it now ':'')+'<kbd>V</kbd> hold: leap to another planet <kbd>H</kbd> hide</div>';
+  h+='<div class="wk"><kbd>N</kbd> next creatures <kbd>M</kbd> Worldwalker '+(w&&w.state==='sleep'?'<kbd>B</kbd> wake it now ':'')+'<kbd>V</kbd> hold: leap to another planet <kbd>H</kbd> hide<br>Nearest creature: <kbd>U</kbd> attack <kbd>O</kbd> hit <kbd>X</kbd> die</div>';
   if(WILD.html!==h){WILD.html=h;el.innerHTML=h;}}
 window.addEventListener('keydown',ev=>{if(!wild||!running||paused||ended||Menu.isOpen()||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+  if(ev.code==='KeyU'||ev.code==='KeyO'||ev.code==='KeyX'){wildTest(ev.code);ev.preventDefault();return;}
   if(ev.code==='KeyN')wildGoNext();else if(ev.code==='KeyM')wildGoWalker();else if(ev.code==='KeyB')wildWake();else if(ev.code==='KeyH'){WILD.hide=!WILD.hide;WILD.hudT=0;WILD.html='';}else return;ev.preventDefault();});

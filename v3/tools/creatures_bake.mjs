@@ -1,6 +1,7 @@
 // Bakes downloaded creature models into game-ready .glb files (assets/creatures): one skinned mesh and one texture each,
 // only the clips the game plays (named idle / walk / run / special..., starting at 0 s), flat display floors dropped,
 // heavy meshes thinned. The cast, their sizes and the credits live in js/creaturecast.js.
+// The hit / die / dead / attack clips are NOT made here: run tools/creature_moves/make.sh on the baked files afterwards.
 //   npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer sharp   (any folder)
 //   node creatures_bake.mjs <folder with the original .glb files> <output folder>
 import { Document, NodeIO } from '@gltf-transform/core';
