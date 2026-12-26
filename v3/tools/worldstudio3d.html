@@ -470,11 +470,16 @@ function povCam() { const u = POV.u, f = POV.f, R = world.R, q = world.root.quat
   const dir = f.clone().multiplyScalar(Math.cos(POV.pitch)).addScaledVector(u, Math.sin(POV.pitch)).applyQuaternion(q);
   world.root.updateMatrixWorld(true); const eyeW = world.root.localToWorld(eye);
   // zoom (wheel): pulled back behind the eyes along the look, no limit; zoomed in past the eyes = a narrower lens
-  cam.position.copy(eyeW).addScaledVector(dir, -POV.back); cam.up.copy(upW); cam.lookAt(eyeW.clone().add(dir));
+  cam.position.copy(eyeW).addScaledVector(dir, -POV.back);
+  { // looking up while pulled back must not push the camera under the ground / through the planet: keep it over the surface
+    const c = world.root.getWorldPosition(new THREE.Vector3()), o = cam.position.clone().sub(c), L = o.length(), cu = o.clone().divideScalar(L || 1).applyQuaternion(q.clone().invert());
+    const min = R + povFloor(cu, Infinity) + .5; if (L < min) cam.position.copy(c).addScaledVector(o.normalize(), min); }
+  cam.up.copy(upW); cam.lookAt(eyeW.clone().add(dir));
   const far = Math.max(4000, POV.back * 4), near = Math.max(.05, POV.back / 2000);
   if (cam.fov !== POV.fov || cam.far !== far || cam.near !== near) { cam.fov = POV.fov; cam.far = far; cam.near = near; cam.updateProjectionMatrix(); }
   // the walker's own body, seen once the camera is pulled back
-  if (!POV.body) { POV.body = standIns().a; scene.add(POV.body); }
+  if (!POV.body) { POV.body = standIns().a; const v = new THREE.Mesh(new THREE.BoxGeometry(.26, .08, .1), new THREE.MeshBasicMaterial({color: 0x101828}));
+    v.position.set(0, 1.52, -.17); POV.body.add(v); scene.add(POV.body); }   // a visor on its front (-z = the way it faces)
   POV.body.visible = POV.back > .4; if (POV.body.visible) { POV.body.position.copy(world.root.localToWorld(u.clone().multiplyScalar(R + feet)));
     const fW = f.clone().applyQuaternion(q), rW = right.clone().applyQuaternion(q);
     POV.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rW, upW, fW.negate())); } }
@@ -512,6 +517,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
     figs.g.position.y = world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0; }   // on the start ground (Water: the start island)
   if (world.waterOn && Math.round(t * 2) !== S.wHud) { S.wHud = Math.round(t * 2); drawHud(); }   // water held, as it drains / rains back
   // fog moves out with the camera, so zooming far out never fogs the planet away (orbit / ground: camera to its target; POV: pulled back)
+  if (scene.fog && !S.fog && S.view !== 'pov') { const d = cam.position.distanceTo(ctl.target); scene.fog.near = Math.max(1e5, d + R * 2); scene.fog.far = scene.fog.near * 2; }   // no fog: never let the 1e5 stand-in catch up
   if (S.fog && scene.fog) { const d = cam.position.distanceTo(ctl.target);
     if (S.view === 'orbit') { scene.fog.near = Math.max(S.fog[0], R * 3, d - R * 1.5); scene.fog.far = Math.max(S.fog[1], R * 6, d + R * 2); }
     else { const ex = S.view === 'pov' ? POV.back : Math.max(0, d - 12); scene.fog.near = S.fog[0] + ex; scene.fog.far = S.fog[1] + ex; } }
