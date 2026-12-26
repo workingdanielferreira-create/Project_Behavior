@@ -1735,6 +1735,12 @@ the game builds.
   80: breaks things, crater + scorch); two 1.8 m stand-ins on the start spot, one jumping with the Gravity numbers (the
   readout gives jump height in bodies and air time). Characters folder (remembered) -> Save writes `world3d.json` there;
   without folder access Save downloads it. The current edit is also kept in the browser (draft) until saved.
+- **Free orbit** (Daniel 2026-12-26): the studio's own trackball `ctl` (OrbitControls removed: its up axis stopped at
+  the poles). Drag turns the camera round the planet about its own axes, over the poles and under the planet with no
+  stop; right drag pans (turns while the Asset painter paints); wheel / pinch zoom with no zoom-out limit (Orbit view
+  only keeps you outside the planet); fog and the camera's far plane move out with the distance.
+- POV zoom (Daniel 2026-12-26): wheel / pinch out pulls the camera back behind the walker's eyes along the look, no
+  limit (its stand-in body shows); wheel in past the eyes narrows the lens (down to 0.05 deg).
 - **POV view** (Daniel 2026-12-25, button beside Ground view): walk the planet as a fighter, eyes 1.6 m over the ground,
   following the terrain (wading in water, head above it), held back by every solid taller than a 0.45 m step (pillars,
   rocks, trees, buildings; jump onto / over them), jumping with the Gravity section's jump. Arrow keys / d-pad = walk
