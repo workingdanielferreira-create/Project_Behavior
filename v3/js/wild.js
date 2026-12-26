@@ -24,10 +24,11 @@ function wildRead(){const L=WILD.live;let txt=null;try{const x=new XMLHttpReques
   L.last=txt;try{Monsters3D.set(o);}catch(e){console.warn('monsters3d.json: '+e.message);return false;}return true;}
 // once a second while you play: only the monsters that changed are touched, and they stay where they are
 function wildLive(){const L=WILD.live,now=performance.now();if(now<L.next||WILD.play&&WILD.play.draft)return;L.next=now+(L.fails>3?15000:1000);
-  const sig=()=>Object.fromEntries(Monsters3D.ids().map(id=>[id,JSON.stringify(Monsters3D.get(id))])),a=sig(),w0=JSON.stringify(Monsters3D.world());if(!wildRead())return;const b=sig(),w1=JSON.stringify(Monsters3D.world());
+  const sig=()=>Object.fromEntries(Monsters3D.ids().map(id=>[id,JSON.stringify(Monsters3D.get(id))])),a=sig(),w0=JSON.stringify(Monsters3D.world()),h0=Monsters3D.hourAt(wildSec());if(!wildRead())return;const b=sig(),w1=JSON.stringify(Monsters3D.world());
   const ch=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(id=>a[id]!==b[id]);if(!ch.length&&w0===w1)return;
   const s=Monsters3D.world().seed;if(s&&SYS.pl[0]&&s!==SYS.pl[0].w.seed){callout('NEW PLANETS','The studio changed which planets these are','#8fe0b0',2,true);setTimeout(()=>{if(!wild)return;const k={t:WILD.t,skip:WILD.skip};wildMakeCfg();newWild();Object.assign(WILD,k);WILD.pop.nextSpawn=0;wildSee();},60);return;}
-  const W=Monsters3D.world();if(!W.walker_on)WILD.woke=false;WILD.pop.setWalker(W.walker_on);WILD.pop.reload(ch,wildYou());callout('MONSTERS UPDATED',ch.length?ch.length+(ch.length===1?' monster':' monsters')+' changed':'World settings changed','#8fe0b0',1.2,true);}
+  const W=Monsters3D.world();if(w0!==w1&&W.start_hour===JSON.parse(w0).start_hour)WILD.skip+=((h0-Monsters3D.hourAt(wildSec(),W)+24)%24)/24*W.day_min*60;   // another day length: the hour stays
+  if(!W.walker_on)WILD.woke=false;WILD.pop.setWalker(W.walker_on);WILD.pop.reload(ch,wildYou());callout('MONSTERS UPDATED',ch.length?ch.length+(ch.length===1?' monster':' monsters')+' changed':'World settings changed','#8fe0b0',1.2,true);}
 function wildLoad(done){const need=[];WILD.cfg.forEach(c=>{const T=EnvKits.THEMES[c.kits.planet1];if(c.kits.enabled&&T)need.push(...T.kits);need.push(...Regions.kitsFor(c,c.kits.planet1));});
   const ids=['worldwalker',...Monsters3D.models()];
   let n=2,fin=false;const one=()=>{if(--n<=0&&!fin){fin=true;done();}};setTimeout(()=>{if(!fin){fin=true;done();}},30000);
@@ -132,7 +133,7 @@ function wildLeapAim(){const f=sysPlayer();if(!wild||!f)return null;for(let k=1;
 // put your fighter on planet i, about dist m from spot u, facing thing c
 function wildGoTo(i,u,dist,c){const f=sysPlayer(),p=SYS.pl[i];if(!f||!p||p.dead)return;const C3=Creatures3D,w=p.w,P=WILD.pop.P[i];let q=null;
   for(let n=0;n<40&&!q;n++){const e=dist>0||n?C3.from(u,c&&c.f&&!c.walker&&n<14?C3.turn(u,c.f.clone(),(Math.random()-.5)*1.4):C3.someTan(u),   // in front of it, so you see its face
-    (dist||3)*(1+(n%10)*.06)+(dist?0:n*.7),w.R):u.clone();if(w.wetU(e)||C3.solidAt(P,e,.8))continue;if(!(c&&c.cave)&&Math.abs(w.hU(e)-w.hU(u))>6)continue;q=e;}
+    (dist||3)*(1+(n%10)*.06)+(dist?0:n*.7),w.R):u.clone();if(w.wetU(e)&&!(c&&c.wade&&n>14)||C3.solidAt(P,e,.8))continue;if(!(c&&c.cave)&&Math.abs(w.hU(e)-w.hU(u))>6)continue;q=e;}
   q=q||u.clone();if(f.act)endAct(f);f.snap=null;f.vx=f.vy=f.vz=0;f.stun=0;const h=w.terrOn?w.hU(q):0,S=sysState(f);
   if(p.w===world&&!S.space){const a=world.flatOf(q);world.setAnchor(a.x,a.z,true);f.x=world.A.x/K+W/2;f.y=world.A.z/K+H/2;f.z=0;}
   else{if(!S.space)sysEnter(f);S.path=null;S.V.set(0,0,0);S.P.copy(p.c).addScaledVector(q,w.R+h+.1);S.grounded=true;const t=sigToChart(S.P);f.x=t[0];f.y=t[1];f.z=t[2];

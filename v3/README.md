@@ -3132,7 +3132,7 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   notice distance, speed, roaming, places, hours, first come after / gone after, extra levels. **Saved, no effect until fighting exists**: HP, attack,
   defence, critical hits, knockback, XP, growth, back after defeat.
 - **Places**: planet + area (plains, among trees, high ground, valleys, lake shores, water, town, farmland, swamp, desert, cave, near the start, a spot you pick) +
-  groups. Region and spot areas are kept to. A planet without the area = nobody comes, and the studio says so. Hard cap `MAX_ALIVE` 340 in the world: bosses first, then a group each in turns. A place with no free ground is tried again every 8 s.
+  groups. Region and spot areas are kept to. Swamp dwellers wade (`c.wade`: a swamp is mostly shallow water), never deeper than their belly. A planet without the area = nobody comes, and the studio says so. Hard cap `MAX_ALIVE` 340 in the world: bosses first, then a group each in turns. A place with no free ground is tried again every 8 s.
 - **Time**: `world.day_min` real minutes a day, `start_hour`, dark nights (lights, haze, sky dome). Groups come in out of your sight (in a small place you stand in, they grow in a few steps away) and walk off before they go.
 - **Same planets every time** (`world.seed`): the map is the game's own land (same settings `planetCfgs`, same seeds; checked equal at Planet size 100 %). Off = new land every visit; picking
   a spot switches it on.

@@ -94,10 +94,12 @@ function walkerThreat(c){const W=c.P.walker;if(!W||c.cave)return false;if(W.stat
 function standable(P,u,c,h0,up){const w=P.w;if(P.walker&&!c.cave&&underWalker(P,u,c.size)&&!(underWalker(P,c.u,c.size)&&arc(u,P.walker.u,w.R)>arc(c.u,P.walker.u,w.R)))return false;if(!c.cave&&inCaveZone(P,u,3))return false;
   if(c.cave&&arc(u,c.home,w.R)>c.roam)return false;
   if(c.keep&&!(h0!=null&&arc(u,c.home,w.R)<arc(c.u,c.home,w.R))&&arc(u,c.home,w.R)>c.keep)return false;   // its area: never out of it
-  if(c.swim){if(!w.wetU(u))return false;}else if(!c.k.hover&&w.wetU(u)&&(h0==null||!w.wetU(c.u)))return false;const h=w.hU(u);if(h0!=null&&Math.abs(h-h0)>up)return false;
+  if(c.swim){if(!w.wetU(u))return false;}else if(!c.k.hover&&wetFor(w,u,c.wade)&&(h0==null||!w.wetU(c.u)))return false;const h=w.hU(u);if(h0!=null&&Math.abs(h-h0)>up)return false;
   return !solidAt(P,u,Math.min(2.5,c.size*c.k.r*.55));}
-function dryFlat(P,u,r,maxRise){const w=P.w,h=w.hU(u);let lo=h,hi=h;if(w.wetU(u)||inCaveZone(P,u,r+4))return false;const f=someTan(u);
-  for(let i=0;i<6;i++){const q=from(u,turn(u,f,TAU/6),r,w.R);if(w.wetU(q))return false;const a=w.hU(q);lo=Math.min(lo,a);hi=Math.max(hi,a);}return hi-lo<=maxRise;}
+// wade: swamp dwellers stand in the swamp's shallow water (most of a swamp is water)
+const swampy=(w,u)=>(w.regions||[]).some(g=>g.type==='swamp'&&Regions.inside(w,g,u,0)),wetFor=(w,u,wade)=>w.wetU(u)&&!(wade&&swampy(w,u));
+function dryFlat(P,u,r,maxRise,wade){const w=P.w,h=w.hU(u);let lo=h,hi=h;if(wetFor(w,u,wade)||inCaveZone(P,u,r+4))return false;const f=someTan(u);
+  for(let i=0;i<6;i++){const q=from(u,turn(u,f,TAU/6),r,w.R);if(wetFor(w,q,wade))return false;const a=w.hU(q);lo=Math.min(lo,a);hi=Math.max(hi,a);}return hi-lo<=maxRise;}
 
 /* ---------------------------------------------------------------- one creature */
 let SEQ=0;
@@ -132,7 +134,7 @@ function steer(c,dt,t){const P=c.P,w=P.w,k=c.k,Rr=w.R;let v=c.want;
   else v=0;
   // keep off the others of the herd
   if(c.herd&&v>=0){let px=0,n=0;for(const o of c.herd.all){if(o===c)continue;const d=arc(c.u,o.u,Rr),m=(c.size*k.r+o.size*o.k.r)*.8;if(d>=m||d<1e-4)continue;
-      const away=tan(c.u,o.u,_t2).multiplyScalar(-1);const s=(m-d)/m*Math.min(1.4,c.size*.8)*dt;const u2=V().copy(c.u).addScaledVector(away,s/Rr).normalize();if(c.swim?w.wetU(u2):!w.wetU(u2)||k.hover){c.u.copy(u2);c.f.addScaledVector(c.u,-c.f.dot(c.u)).normalize();}n++;if(n>3)break;}}
+      const away=tan(c.u,o.u,_t2).multiplyScalar(-1);const s=(m-d)/m*Math.min(1.4,c.size*.8)*dt;const u2=V().copy(c.u).addScaledVector(away,s/Rr).normalize();if(c.swim?w.wetU(u2):k.hover||!wetFor(w,u2,c.wade)){c.u.copy(u2);c.f.addScaledVector(c.u,-c.f.dot(c.u)).normalize();}n++;if(n>3)break;}}
   c.spd+=(v-c.spd)*Math.min(1,dt*(v>c.spd?2.2:4.5)/Math.max(.6,Math.sqrt(c.size)*.6));if(c.spd<.02)c.spd=v>0?.03:0;
   if(c.spd>0)go(c.u,c.f,c.spd*dt,Rr);}
 const face=(c,to,dt,rate)=>{const a=angleTo(c.u,c.f,tan(c.u,to,_t2)),m=(rate||c.k.turn)*D2R*dt;if(Math.abs(a)<.06)return true;turn(c.u,c.f,Math.max(-m,Math.min(m,a)));return Math.abs(a)<.3;};
@@ -177,7 +179,8 @@ function thinkMob(c,t,you){const L=c.herd.lead,P=c.P,Rr=P.w.R,dL=arc(c.u,L.u,Rr)
   if(!c.dest&&t>c.until){c.until=t+R(3,12);c.idle2=Math.random()<.55;if(Math.random()<.5||dL>13+c.size*2){const u=from(L.u,someTan(L.u),R(2.5,5)+c.size*c.k.r*2.4,Rr);if(standable(P,u,c,null)){c.dest=u;c.want=walkV(c)*R(.65,.95);c.idle2=false;}}}}
 
 /* place + pose one creature in its planet's frame */
-function place(c,dt,t,near){const w=c.P.w;let h=w.hU(c.u);if(c.hov&&!(!c.k.hover)){const wl=w.waterU?w.waterU(c.u,h):null;if(wl&&wl.level>h)h=wl.level;}
+function place(c,dt,t,near){const w=c.P.w;let h=w.hU(c.u);if(c.wade&&w.waterU){const wl=w.waterU(c.u,h);if(wl&&wl.level-h>c.size*.4)h=wl.level-c.size*.4;}   // never deeper than its belly
+  if(c.hov&&!(!c.k.hover)){const wl=w.waterU?w.waterU(c.u,h):null;if(wl&&wl.level>h)h=wl.level;}
   if(c.swim){const wl=w.waterU?w.waterU(c.u,h):null;if(wl)h=Math.max(h,wl.level-c.size*.55);}   // swims just under the surface
   if(c.y==null)c.y=h;const k=1-Math.exp(-dt*(c.boss?5:c.k.hover?3:11));c.y+=(h-c.y)*k;
   let p=0;if(near&&!c.k.hover){const L=Math.max(.5,c.size*.45);p=Math.max(-.42,Math.min(.42,Math.atan2(w.hU(from(c.u,c.f,L,w.R))-w.hU(from(c.u,c.f,-L,w.R)),L*2)))*(c.file==='elk'||c.file==='elephant'||c.file==='rabbit'||c.file==='spider'||c.file==='helldrake'||c.file==='titanoboa'||c.file==='blightqueen'?1:.25);}
@@ -261,7 +264,7 @@ Pop.prototype={
   spot(P,r,rise,avoid,gap,q,you){const w=P.w,s=q.s,hint=Monsters3D.areaHint(w,s),N=s.area==='any'?220:900,wet=s.area==='water',far=s.area==='spot'?-99:hint?5:26,keepOff=hint?Math.min(48,hint.r*.55):48;   // a small place you stand in: they rise out of the ground a few steps away
     for(let n=0;n<N;n++){const k=n/N,u=hint?from(hint.c,someTan(hint.c),Math.sqrt(Math.random())*hint.r,w.R):V().set(R(-1,1),R(-1,1),R(-1,1)).normalize();
       if(arc(u,V(0,1,0),w.R)<far+Math.min(r,6))continue;if(you&&arc(u,you,w.R)<keepOff*(1-k*(hint?0:.6)))continue;if(avoid.some(a=>arc(a,u,w.R)<Math.min(gap,hint?hint.r*.5:1e9)*(1-k*.85)))continue;
-      if(s.area!=='any'&&!Monsters3D.areaOk(w,u,s))continue;if(wet){if(solidAt(P,u,1))continue;return u;}if(!dryFlat(P,u,hint?Math.min(r,3):r*(s.area==='any'?1:1-k*.6),rise*(1+k*(s.area==='any'?1:2.5))))continue;if(solidAt(P,u,r*.5*(s.area==='any'?1:1-k*.7)))continue;return u;}return null;},
+      if(s.area!=='any'&&!Monsters3D.areaOk(w,u,s))continue;if(wet){if(solidAt(P,u,1))continue;return u;}if(!dryFlat(P,u,hint?Math.min(r,3):r*(s.area==='any'?1:1-k*.6),rise*(1+k*(s.area==='any'?1:2.5)),s.area==='swamp'))continue;if(solidAt(P,u,r*.5*(s.area==='any'?1:1-k*.7)))continue;return u;}return null;},
   // bring in what is missing of a slot
   fill(q,you,upTo){const {P,m,s}=q,w=P.w,used=this.used[P.i],boss=Monsters3D.isBoss(m.rank),want=boss?s.groups:Math.max(1,Math.round(s.groups*this.o.herds)),to=Math.min(want,upTo||want);q.skip=null;q.want=want;q.retry=this.t+8;
     if(!Monsters3D.hasArea(w,s.area)){q.skip='none';return;}   // no such place on this planet
@@ -275,10 +278,10 @@ Pop.prototype={
     if(n<1){q.skip='cap';return false;}const total=n+(m.leader?1:0),h={P,kind:id,slot:q,name:m.name,rank:m.rank,boss:Monsters3D.isBoss(m.rank),cave:!!o.cave,all:[],hurry:false,u:u.clone()};
     const cv=o.cave,keep=cv?0:s.area==='spot'?s.r_m:Monsters3D.REGION[s.area]?((cv||(w.regions||[]).filter(g=>g.type===Monsters3D.REGION[s.area]).sort((a,b)=>arc(a.c,u,w.R)-arc(b.c,u,w.R))[0]||{}).rad||0)*1.05:0;
     const hub=s.area==='spot'?V(...s.u):keep?(w.regions.filter(g=>g.type===Monsters3D.REGION[s.area]).sort((a,b)=>arc(a.c,u,w.R)-arc(b.c,u,w.R))[0]).c.clone():null;
-    const add=(at,lead)=>{const crown=lead&&m.leader,c=mk(P,id,at,{lead,crown,role:h.boss?m.rank:crown?'leader':'mob',herd:h,swim,cave:cv||null,keep});
+    const add=(at,lead)=>{const crown=lead&&m.leader,c=mk(P,id,at,{lead,crown,role:h.boss?m.rank:crown?'leader':'mob',herd:h,swim,wade:s.area==='swamp'&&!swim&&!fly,cave:cv||null,keep});
       c.roll=[Math.random(),h.boss?1:crown?R(.95,1.08):R(.88,1.12)];this.tune(c);if(hub){c.home=hub.clone();}else if(cv)c.home=cv.c.clone();h.all.push(c);return c;};
     const L=add(u,true);h.lead=L;L.until=R(2,14);
-    for(let i=1;i<total;i++){let at=null;for(let j=0;j<12&&!at;j++){const e=from(u,someTan(u),R(1.5,4)+L.size*k.r+Math.sqrt(i)*L.size*k.r*1.3,w.R);if((swim?w.wetU(e):fly||!w.wetU(e))&&!solidAt(P,e,.6)&&(!cv||arc(e,cv.c,w.R)<cv.rad*.85))at=e;}add(at||u,false);}
+    for(let i=1;i<total;i++){let at=null;for(let j=0;j<12&&!at;j++){const e=from(u,someTan(u),R(1.5,4)+L.size*k.r+Math.sqrt(i)*L.size*k.r*1.3,w.R);if((swim?w.wetU(e):fly||!wetFor(w,e,s.area==='swamp'))&&!solidAt(P,e,.6)&&(!cv||arc(e,cv.c,w.R)<cv.rad*.85))at=e;}add(at||u,false);}
     h.all.forEach(c=>{newSlot(c);this.list.push(c);});if(this.live)h.all.forEach(c=>{c.born=this.t;});this.herds.push(h);q.herds.push(h);this.used[P.i].push(h.u);if(this.onChange)this.onChange();return true;},
   // everything about a creature that its monster's settings decide, except where it stands. Also live, on one that is already walking
   tune(c){const {m,s}=c.herd.slot,k=Monsters3D.kind(c.kind),lo=m.level[0],size0=c.size,file0=c.file;c.k=k;c.file=Monsters3D.modelOf(c.kind);
