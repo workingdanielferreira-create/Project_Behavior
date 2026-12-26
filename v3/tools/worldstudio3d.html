@@ -190,6 +190,7 @@ function rebuild(keepCam) {
   figs = standIns(); scene.add(figs.g);
   if (!keepCam) setView(S.view);
   if (window.WScene) WScene.placed();   // the open scene stands on the new world
+  if (window.APaint) APaint.refresh();   // tile pictures of "this planet's art" follow the new world
   drawHud();
   if (world.kitWait) EnvKits.load([world.theme], () => drawHud());   // the HUD says when the art is missing
   showRolled();
@@ -553,6 +554,7 @@ if (window.showDirectoryPicker && window.indexedDB && !inFrame()) db('readonly',
 buildPanel(); rebuild(); requestAnimationFrame(frame);
 </script>
 <script src="../js/worldscene.js"></script>   <!-- section "Scenes": play a scene here, pick its place -->
+<script src="../js/asseticons.js"></script>
 <script src="../js/assetpaint.js"></script>   <!-- section "Asset painter": paint any environment asset over the planet, Blank planet, Save planet -->
 </body>
 </html>

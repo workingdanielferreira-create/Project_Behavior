@@ -58,8 +58,8 @@ function catalog() {
   // landforms (the Landscape composer's links, each its own brush: js/landscape.js)
   const LSX = typeof Landscape !== 'undefined' ? Landscape : null;
   if (LSX) [['MOUNTAIN', 'mountain', 'Mountain', 12, 12], ['VALLEY', 'valley', 'Valley', 7, 5], ['HILL', 'hill', 'Hills', 8, 3]].forEach(([T0, g, lb, r, h]) => LSX[T0].forEach(([id, l, note]) =>
-    add({id: 'link:' + g + ':' + id, label: l + ' (' + lb.toLowerCase() + ' landform)', group: 'Landforms', kind: 'land', link: g, lid: id, r, h: g === 'valley' ? -h : h,
-      note: note + ' One per click (its size = the brush, ' + (g === 'valley' ? 'depth' : 'height') + ' = Height); it ties to the generated mountains / valleys nearest to it.'})));
+    add({id: 'link:' + g + ':' + id, label: l, group: 'Landforms', kind: 'land', link: g, lid: id, r, h: g === 'valley' ? -h : h,
+      note: (g === 'hill' ? 'A group of hills: ' : 'A ' + g + ' with this feature: ') + note + ' One per click (its size = the brush, ' + (g === 'valley' ? 'depth' : 'height') + ' = Height); it ties to the generated mountains / valleys nearest to it.'})));
   // regions: whole places
   add({id: 'region:village', label: 'Village', group: 'Regions', kind: 'region', type: 'urban', style: 'village', r: 26, kits: ['village', 'props', 'rocks'], note: 'Dirt lanes, houses facing them, a square with a statue.'});
   add({id: 'region:city', label: 'City', group: 'Regions', kind: 'region', type: 'urban', style: 'city', r: 34, kits: ['vehicles', 'city', 'metro', 'rocks'], note: 'Asphalt streets with lanes, sidewalks, towers, a plaza, street lamps, parked cars.'});
@@ -149,6 +149,9 @@ function terrain(w, K) { const L = dabsOf(w.cfg, w.planetNo), last = {}, R = w.R
     if (D.link) { if (typeof Landscape === 'undefined' || !Landscape.one || !K.along) continue; const rr = (a, b) => a + q() * (b - a);
       const LK = {R, T: K.T || w.cfg.terrain, flat: K.flat || 0, rnd: q, r: rr, add: K.add, strip: K.strip, along: K.along, beyond: K.beyond || ((a, b, dd) => away(b, dd)), away, spot: () => c, mC: K.mC || [], vC: K.vC || [], lake: (lc, lr) => K.lake && K.lake(lc, lr, {always: true})};
       const x = D.link === 'mountain' ? {c, rad: r, H: Math.max(1, Math.abs(h)), src: null} : D.link === 'valley' ? {c, e: K.along(c, rr(0, 6.28), r * 1.6), rad: r, D: Math.max(.5, Math.abs(h))} : c;
+      // the mountain / valley the feature belongs to, then the feature (hills: the group is the whole thing)
+      if (D.link === 'mountain') K.add(c, r, x.H, 1.15);
+      else if (D.link === 'valley') { const n = 3; for (let k = 0; k < n; k++) K.add(c.clone().lerp(x.e, k / (n - 1)).normalize(), r * (.85 - k * .1), -x.D * (1 - k * .15), 1); }
       try { Landscape.one(LK, D.link, D.lid, x, D.link === 'hill' ? {hR: r, hH: Math.max(.5, Math.abs(h))} : null); } catch (e) { console.warn('PB3 paint landform', D.lid, e); }
       continue; }
     if (D.peaks) { const pv = last[d.a + d.k]; K.add(c, r, h, 1.2); if (pv) K.strip(pv, c, r * .7, h * .45, h * .45, 0); last[d.a + d.k] = c; continue; }   // range: a peak per dab + the ridge to the last one
@@ -305,10 +308,29 @@ function build(w, painted) { const L = dabsOf(w.cfg, w.planetNo); if (!L.length)
       if (PR.some(g => g.di > i && Regions.inside(w, g, u, .5)) || w.waters.some(b => b.painted && u.dot(b.c) >= b.cosCap && w.hU(u) < b.full - .05)) continue;
       if (place(w, d, false)) n++; } }
   cover(w, L); w.paintStats = {things: n, dabs: L.length}; }
+/* ---------------------------------------------------------------- previews (World Studio's asset icons: js/asseticons.js) */
+// the mesh of one thing as painted (not placed): {g, h, r} or null (its art not in yet)
+// (never asks the world for art: a picture must not make the planet rebuild when it comes in)
+function mesh(w, id) { const D = def(id); if (!D || D.kind !== 'item' || D.pick) return null; if (D.kits && !kitsReady(D) && (D.make === 'build' || D.make === 'model')) return null;
+  const kw = w.kitWait; try { return make(w, D, {a: id, s: 100, z: 7, y: 0}); } catch (e) { return null; } finally { w.kitWait = kw; } }
+// what a land / landform brush lays down, on a flat stand-in planet round +Y: {blobs: [[c, rad, H, sh]], strips: [[a, b, w, hA, hB, mode]], lakes, R}
+function preview(id) { const D = def(id); if (!D || D.kind !== 'land') return null; const R = 1000, r = D.r || 6, h = D.h || 0, at = x => [Math.sin(x / R), Math.cos(x / R), 0];
+  let dabs = [{a: id, u: at(0), r, h, z: 7, k: 1}];
+  if (D.level) dabs = [{a: 'land:massif', u: at(0), r: r * 1.8, h: r * 1.1, z: 7, k: 1}, ...[-1, 0, 1].map(k => ({a: id, u: at(k * r * .5), r, h: r * .45, k: 2}))];   // a terrace cut into a mountain
+  else if (D.line != null || D.peaks) dabs = [-1, 0, 1].map(k => ({a: id, u: at(k * r * (D.peaks ? 1.2 : 1)), r, h, z: 7 + k, k: 1}));
+  else if (D.lake) dabs = [-.5, .5].map(k => ({a: id, u: at(k * r), r, h, z: 7, k: 1}));
+  const ops = {blobs: [], strips: [], lakes: null, R}, w = {cfg: {paint: {p1: dabs}}, planetNo: 1, R, regions: null, tValleys: []};
+  const frame = c => { const t1 = new THREE.Vector3(Math.abs(c.y) < .9 ? 0 : 1, Math.abs(c.y) < .9 ? 1 : 0, 0).cross(c).normalize(); return [t1, new THREE.Vector3().crossVectors(c, t1)]; };
+  const along = (c, a, d) => { const [t1, t2] = frame(c), dir = t1.multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a)); return c.clone().applyAxisAngle(new THREE.Vector3().crossVectors(c, dir).normalize(), d / R).normalize(); };
+  const beyond = (b, c, d) => { const ax = new THREE.Vector3().crossVectors(b, c); if (ax.lengthSq() < 1e-10) return along(c, 0, d); return c.clone().applyAxisAngle(ax.normalize(), d / R).normalize(); };
+  const T = typeof World3D !== 'undefined' && World3D.defaults ? World3D.defaults().terrain : {};
+  terrain(w, {R, T, flat: 0, G: {}, mC: [], vC: [], along, beyond, add: (c, rad, H, sh) => { ops.blobs.push([c.clone(), rad, H, sh]); return true; },
+    strip: (a, b, wd, hA, hB, m) => { ops.strips.push([a.clone(), b.clone(), wd, hA, hB, m]); }, lake: (c, rad) => { w.tValleys.push([{c: c.clone(), r: rad}]); }});
+  ops.lakes = w.tValleys; return ops; }
 // the art of an asset that could not be loaded (painting it would place nothing)
 const kitsFailed = D => !!(D && D.kits && D.kits.some(k => kitState(k) === -1));
 const has = (cfg, n, kinds) => dabsOf(cfg, n).some(d => { const D = def(d.a); return D && kinds.includes(D.kind); });
 
-return {GROUPS, catalog, def, kitsFor, kitsReady, kitsFailed, terrain, build, place, erase, cover, fits, has, dabsOf, rng, nice};
+return {GROUPS, catalog, def, kitsFor, kitsReady, kitsFailed, terrain, build, mesh, preview, place, erase, cover, fits, has, dabsOf, rng, nice};
 })();
 if (typeof window !== 'undefined') window.WorldPaint = WorldPaint;
