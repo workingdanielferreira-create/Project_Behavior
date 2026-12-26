@@ -27,7 +27,7 @@
 html, body { height: 100%; margin: 0; }
 [hidden] { display: none !important; }
 body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
-.app { box-sizing: border-box; min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 400px;
+.app { box-sizing: border-box; min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) var(--sideW, 400px);
   grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding-block: 12px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 @media (max-width: 960px) { .app { grid-template-columns: minmax(0, 1fr); } }
@@ -56,6 +56,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   border: 1px solid var(--line); border-radius: 7px; padding: 3px 9px; min-height: 32px; box-sizing: border-box; }
 .vbar .tsp input { width: 110px; accent-color: var(--accent); }
 .tip { position: absolute; left: 12px; bottom: 10px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.grip { position: absolute; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 5; touch-action: none; }
+.grip::after { content: ''; position: absolute; top: 50%; left: 3px; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--line); opacity: .8; }
+.grip:hover::after, .grip.on::after, .grip:focus-visible::after { background: var(--accent); opacity: 1; }
+.grip:focus-visible { outline: none; }
+#gripL { left: 0; } #gripR { right: 0; }
+@media (max-width: 960px) { .grip { display: none; } }
 .side { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: calc(100vh - 90px); min-width: 0; }
 @media (max-width: 960px) { .side { max-height: none; } }
 details { border-bottom: 1px solid var(--line); }
@@ -120,6 +126,8 @@ details[open] summary .chev { transform: rotate(90deg); }
       <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it. It also sizes the tested FX and their damage: 2000 px/s = as set (x1), 4000 = twice as big and twice the damage, 1000 = half.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s), also the size and damage of the tested FX"><span id="tSpeedV">2000</span>&nbsp;px/s · FX <span id="tFxK">x1.00</span></label>
     </div>
     <div class="tip">Drag = turn round the planet (any way, over the poles) · right drag = pan · wheel = zoom (no limit) · click the planet = the picked test (test blast, an Impact FX blown away from the camera, or a ground cleave running away from the camera) · click water = test splash · Test splash also sizes the tested FX + their damage · Ground view to watch FX up close · POV view = walk the planet (arrows / d-pad, Shift run, Space jump, drag look, wheel zoom)</div>
+    <div class="grip" id="gripL" role="separator" aria-orientation="vertical" aria-label="Asset painter width (drag, or arrow keys; double-click = default)" tabindex="0" hidden></div>
+    <div class="grip" id="gripR" role="separator" aria-orientation="vertical" aria-label="Settings menu width (drag, or arrow keys; double-click = default)" tabindex="0"></div>
     <div id="flashOv" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
   </div>
   <div class="side" id="side"></div>
@@ -211,6 +219,29 @@ function standIns() {
     g.add(f); return f; };
   return {g, a: mk(0x6a8cff), b: mk(0xff5f7a)};
 }
+/* Adjustable menu widths (Daniel 2026-12-26): drag the grip on the preview's left edge (Asset painter) or right edge
+   (settings menu); arrow keys move it 20 px, double-click = the default. Remembered in localStorage pbWorld3dWidths. */
+const WMIN = 240, STAGE_MIN = 360, WANT = {}, shown = {};   // WANT = widths Daniel set (others follow the default), shown = clamped to the window
+const wdef = k => innerWidth <= 1280 ? {apW: 320, sideW: 340}[k] : {apW: 360, sideW: 400}[k];   // the old defaults, incl. the 1280 px step
+try { const v = JSON.parse(localStorage.getItem('pbWorld3dWidths') || '{}'); for (const k of ['apW', 'sideW']) if (+v[k] > 0) WANT[k] = +v[k]; } catch (e) {}
+const wantOf = k => WANT[k] || wdef(k), apOpen = () => document.querySelector('.app').classList.contains('ap-open');
+const clampW = (v, room) => Math.round(Math.max(WMIN, Math.min(Math.max(WMIN, room), v)));
+function applyWidths() { const app = document.querySelector('.app'), room = innerWidth - STAGE_MIN - 80, ap = apOpen();
+  shown.sideW = clampW(wantOf('sideW'), room - (ap ? WMIN : 0)); shown.apW = clampW(wantOf('apW'), room - shown.sideW);
+  app.style.setProperty('--sideW', shown.sideW + 'px'); app.style.setProperty('--apW', shown.apW + 'px'); $('gripL').hidden = !ap; }
+function setWidth(k, v, save) { const o = k === 'apW' ? shown.sideW : (apOpen() ? shown.apW : 0);
+  WANT[k] = clampW(v, innerWidth - STAGE_MIN - 80 - o); applyWidths();   // a grip never pushes the other menu
+  if (save) try { localStorage.setItem('pbWorld3dWidths', JSON.stringify(WANT)); } catch (e) {} }
+[['gripL', 'apW', 1], ['gripR', 'sideW', -1]].forEach(([id, k, dir]) => { const g = $(id);
+  g.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); g.focus(); g.setPointerCapture(e.pointerId); g.classList.add('on');
+    const x0 = e.clientX, w0 = shown[k]; let moved = false;
+    const mv = ev => { if (ev.clientX === x0 && !moved) return; moved = true; setWidth(k, w0 + (ev.clientX - x0) * dir); },
+      up = () => { g.classList.remove('on'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); if (moved) setWidth(k, WANT[k], true); };
+    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up); });
+  g.addEventListener('dblclick', () => { delete WANT[k]; applyWidths(); try { localStorage.setItem('pbWorld3dWidths', JSON.stringify(WANT)); } catch (e) {} });
+  g.addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setWidth(k, shown[k] + (e.key === 'ArrowRight' ? 20 : -20) * dir, true); }); });
+new MutationObserver(applyWidths).observe(document.querySelector('.app'), {attributes: true, attributeFilter: ['class']});
+addEventListener('resize', applyWidths); applyWidths();
 function rebuild(keepCam) {
   if (typeof cleaves !== 'undefined') { cleaves.forEach(cv => cv.dispose()); cleaves = []; CVT.u = null; }
   if (world) world.dispose(); if (figs) scene.remove(figs.g); if (IMP.sys) { IMP.sys.clear(); IMP.u = null; }
