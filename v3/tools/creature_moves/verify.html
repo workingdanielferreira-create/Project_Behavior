@@ -7,16 +7,15 @@ window.verify=async function(id,dir){const g=await loadGlb(id,'/v3/tools/creatur
   const snap=()=>bones.map(b=>b.quaternion.clone());const diff=(A,Bq)=>{let m=0;A.forEach((q,i)=>m=Math.max(m,q.angleTo(Bq[i])*57.3));return m;};
   const base=g.animations.find(a=>a.name==='idle')?'idle':'walk';poseAt(base,0);const idle0=snap();const g0=E.minY(R);
   const out={id,H:R.H,clips:{},sheets:{}};
-  const names=['hit','die','dead','attack'].concat(k.attack?[k.attack]:[]);
-  for(const n of ['hit','die','dead','attack']){const c=clips[n]||(n==='attack'&&k.attack&&clips[k.attack]);if(!c){out.clips[n]='MISSING';continue;}const d=c.duration,lows=[];
+    for(const n of ['hurt','death','dead','attack']){const c=clips[n];if(!c){out.clips[n]='MISSING';continue;}const d=c.duration,lows=[];
     for(let f=0;f<=Math.round(d*30);f++){poseAt(c.name,Math.min(d,f/30));lows.push(+((E.minY(R)-g0)/R.H).toFixed(4));}
     poseAt(c.name,0);const s0=diff(snap(),idle0);poseAt(c.name,d);const s1=diff(snap(),idle0);const endS=snap();
     out.clips[n]={src:c.name,dur:+d.toFixed(3),lowMin:Math.min(...lows),lowMax:Math.max(...lows),lowEnd:lows[lows.length-1],seamStartDeg:+s0.toFixed(1),seamEndDeg:+s1.toFixed(1),lows};
-    if(n==='die'){out._dieEnd=endS;}
+    if(n==='death'){out._dieEnd=endS;}
     if(n==='dead'&&out._dieEnd){poseAt(c.name,0);out.clips.dead.vsDieEndDeg=+diff(snap(),out._dieEnd).toFixed(2);}
     // sheet from the real clip
-    const fr=n==='dead'?[0,d]:n==='die'?[0,.08,.25,.45,.6,.75,.9,1.1,1.4,d].filter(x=>x<=d).map(x=>Math.min(x,d)):[0,d*.12,d*.25,d*.38,d*.45,d*.55,d*.7,d];
-    const fake={keys:[{t:0,pose:{}}],dur:d};const F=fr;out.sheets[n]=await sheetClip(R,c.name,F,n==='die'||n==='dead'||id==='titanoboa'?['side','front','top']:['side','front'],poseAt);}
+    const fr=n==='dead'?[0,d]:n==='death'?[0,.08,.25,.45,.6,.75,.9,1.1,1.4,d].filter(x=>x<=d).map(x=>Math.min(x,d)):[0,d*.12,d*.25,d*.38,d*.45,d*.55,d*.7,d];
+    const fake={keys:[{t:0,pose:{}}],dur:d};const F=fr;out.sheets[n]=await sheetClip(R,c.name,F,n==='death'||n==='dead'||id==='titanoboa'?['side','front','top']:['side','front'],poseAt);}
   delete out._dieEnd;return out;};
 async function sheetClip(R,name,frames,views,poseAt){// reuse VIEW.sheet with a pose function
   const clip={keys:[{t:0,pose:{}}],_play:t=>poseAt(name,t)};return VIEW.sheet2(R,frames,views,t=>poseAt(name,t));}
