@@ -85,6 +85,9 @@ function wildStops(){const p=WILD.pop,L=[];if(!p)return L;p.P.forEach((P,i)=>{co
 function wildGoNext(){const L=WILD.stops||(WILD.stops=wildStops());if(!L.length)return;const s=L[WILD.next%L.length];WILD.next++;wildGoTo(s.i,s.c.u,s.c.cave?Math.min(7,s.c.roam):s.c.boss?s.c.size*1.7+4:9,s.c);callout(s.name.toUpperCase(),s.sub+' · '+(WILD.next-1)%L.length+1+' of '+L.length,'#8fe0b0',1.8,true);}
 function wildGoWalker(){const w=WILD.pop&&WILD.pop.walker;if(!w)return;const i=w.P.i,ahead=Creatures3D.turn(w.u,w.f.clone(),(w.state==='sleep'?.5:.42)*(Math.random()<.5?-1:1)),u=Creatures3D.from(w.u,ahead,(w.state==='sleep'?56:66)*w.s/2.2,w.P.w.R);
   wildGoTo(i,u,0,w);callout('THE WORLDWALKER',w.state==='sleep'?'Asleep. B wakes it now':'Awake','#ffc857',1.8,true);}
+// V let go with no planet in the middle of the view: the next planet, its side that faces you
+function wildLeapAim(){const f=sysPlayer();if(!wild||!f)return null;for(let k=1;k<SYS.pl.length;k++){const i=(SYS.home+k)%SYS.pl.length,p=SYS.pl[i];if(p.dead)continue;
+    const n=sysPos(f).sub(p.c).normalize();for(let j=0;j<30;j++){const u=j?Creatures3D.from(n,Creatures3D.someTan(n),4+j,p.w.R):n;if(p.w.wetU(u))continue;return {pl:i,P:p.c.clone().addScaledVector(u,p.R+sysGroundH(i,u))};}}return null;}
 // put your fighter on planet i, about dist m from spot u, facing thing c
 function wildGoTo(i,u,dist,c){const f=sysPlayer(),p=SYS.pl[i];if(!f||!p||p.dead)return;const C3=Creatures3D,w=p.w,P=WILD.pop.P[i];let q=null;
   for(let n=0;n<40&&!q;n++){const e=dist>0||n?C3.from(u,c&&c.f&&!c.walker&&n<14?C3.turn(u,c.f.clone(),(Math.random()-.5)*1.4):C3.someTan(u),   // in front of it, so you see its face
