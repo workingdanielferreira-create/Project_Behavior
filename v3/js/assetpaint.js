@@ -26,8 +26,7 @@ window.APaint = (() => {
   /* ---------------------------------------------------------------- the panel section */
   // its own panel left of the preview (Daniel 2026-12-26: "separate to the standard menu"), tiles with a picture of each asset
   const css = document.createElement('style'); css.textContent = `
-    .app.ap-open { grid-template-columns: 360px minmax(0, 1fr) 400px; }
-    @media (max-width: 1280px) { .app.ap-open { grid-template-columns: 320px minmax(0, 1fr) 340px; } }
+    .app.ap-open { grid-template-columns: var(--apW, 360px) minmax(0, 1fr) var(--sideW, 400px); }
     @media (max-width: 960px) { .app.ap-open { grid-template-columns: minmax(0, 1fr); } }
     #apSec { display: flex; flex-direction: column; min-height: 0; }
     #apSec .aphead { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
@@ -35,16 +34,18 @@ window.APaint = (() => {
     #apSec .sec { padding: 10px 12px 12px; }
     #apSec .aptabs { display: flex; flex-wrap: wrap; gap: 4px; }
     #apSec .aptabs button { min-height: 24px; padding: 1px 8px; font-size: 11.5px; border-radius: 999px; }
-    #apSec .aplist { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); }
+    #apSec .aplist { max-height: 62vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); }
     #apSec .aplist h4 { margin: 10px 2px 6px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
     #apSec .aplist h4:first-child { margin-top: 2px; }
-    #apSec .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+    #apSec .apsz { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
+    #apSec .apsz input { flex: 1; min-width: 0; } #apSec .apsz output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+    #apSec .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--apIc, 64px) + 12px), 1fr)); gap: 6px; }
     #apSec .tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 4px 6px; min-height: 0; border-radius: 8px; background: var(--panel); text-align: center; }
     #apSec .tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
-    #apSec .tile .pic { width: 64px; height: 64px; border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a4566, #1c2236); display: grid; place-items: center; overflow: hidden; }
-    #apSec .tile .pic img { width: 64px; height: 64px; opacity: 0; transition: opacity .2s; }
+    #apSec .tile .pic { width: var(--apIc, 64px); height: var(--apIc, 64px); border-radius: 6px; background: radial-gradient(circle at 50% 40%, #3a4566, #1c2236); display: grid; place-items: center; overflow: hidden; }
+    #apSec .tile .pic img { width: var(--apIc, 64px); height: var(--apIc, 64px); opacity: 0; transition: opacity .2s; }
     #apSec .tile .pic img.on { opacity: 1; }
-    #apSec .tile .pic span { position: absolute; font-size: 22px; font-weight: 700; color: #6d7894; }
+    #apSec .tile .pic span { position: absolute; font-size: calc(var(--apIc, 64px) * .34); font-weight: 700; color: #6d7894; }
     #apSec .tile .pic img.on + span { display: none; }
     #apSec .tile .nm { font-size: 11px; line-height: 1.2; max-height: 2.4em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
     #apSec .tile.wait .nm { color: var(--muted); }
@@ -61,7 +62,7 @@ window.APaint = (() => {
     '<button type="button" id="apClear" title="Take everything painted on this planet away">Clear painting</button></div></div>' +
     '<div class="f"><div class="row wrap"><button type="button" id="apBlank" title="Start from scratch: a bare planet (no generated mountains, trees, rocks, buildings, grass or regions; sky, gravity and the rules stay) to paint on">Blank planet</button>' +
     '<button type="button" id="apSave" class="primary" title="Keep this whole world (all its planets, settings and painting) as characters/planets/<name>.planet.json; it is listed under My planets in the Planet preset menu">Save planet…</button><button type="button" id="apBack" title="Bring back the world you had before you last opened a saved planet, made a blank one or put all settings back to defaults">Restore backup</button></div></div>' +
-    '<div class="f"><div class="row"><input type="search" id="apQ" placeholder="Find an asset…" aria-label="Find an asset"></div><div class="aptabs" id="apTabs" role="tablist" aria-label="Asset groups"></div><div class="aplist" id="apList" aria-label="Assets"></div></div>' +
+    '<div class="f"><div class="row"><input type="search" id="apQ" placeholder="Find an asset…" aria-label="Find an asset"></div><label class="row apsz" title="Size of the asset pictures (remembered)">Icon size <input type="range" id="apIcon" min="40" max="160" step="4" aria-label="Icon size"> <output id="apIconV"></output></label><div class="aptabs" id="apTabs" role="tablist" aria-label="Asset groups"></div><div class="aplist" id="apList" aria-label="Assets"></div></div>' +
     '<div class="f" id="apModel" hidden><div class="row"><label for="apKit">Art kit</label><select id="apKit"></select></div><div class="row"><label for="apName">Model</label><select id="apName"></select></div></div>' +
     '<div class="apnote" id="apNow"></div>' +
     '<div class="f"><div class="row"><label for="apR">Brush radius (m)</label></div><div class="row"><input type="range" id="apRs" min="0.5" max="80" step="0.5" aria-label="Brush radius (m)"><input type="number" id="apR" step="0.5"></div></div>' +
@@ -88,6 +89,10 @@ window.APaint = (() => {
         return '<button type="button" class="tile' + (wait ? ' wait' : '') + '" data-ap="' + esc(o.id) + '" aria-pressed="' + (o.id === A.id || o.pick && /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id)) + '"' +
           ' title="' + esc(o.label + ' · ' + (o.note || g) + (wait ? ' (its art loads when you paint it)' : '')) + '"><span class="pic" style="position:relative"><img alt="" data-icon="' + esc(o.id) + '"><span aria-hidden="true">' + esc(o.label.charAt(0)) + '</span></span><span class="nm">' + esc(o.label) + '</span></button>'; }).join('') + '</div>'; }
     q('apList').innerHTML = h || '<div class="apnote">Nothing matches.</div>'; if (open) AIcons.watch(q('apList')); }
+  /* Icon size (Daniel 2026-12-26): 40..160 px, remembered in localStorage pbWorld3dPaintIcon. Pictures are drawn at 160 px. */
+  const icon = v => { v = Math.max(40, Math.min(160, Math.round(+v || 64))); el.style.setProperty('--apIc', v + 'px'); q('apIcon').value = v; q('apIconV').textContent = v + ' px'; return v; };
+  try { icon(localStorage.getItem('pbWorld3dPaintIcon') || 64); } catch (e) { icon(64); }
+  q('apIcon').addEventListener('input', e => { const v = icon(e.target.value); try { localStorage.setItem('pbWorld3dPaintIcon', String(v)); } catch (x) {} });
   q('apTabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; A.tab = b.dataset.tab; try { localStorage.setItem('pbWorld3dPaintTab', A.tab); } catch (x) {} drawList(); q('apList').scrollTop = 0; });
   function drawBrush() { const d = D(), b = B(), kind = d.kind;
     const put = (id, v) => { q(id).value = v; q(id + 's').value = v; };
