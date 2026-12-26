@@ -25,7 +25,7 @@ const W3 = typeof World3D !== 'undefined' ? World3D : null, P = W3 && W3.World.p
 const DT = 1 / 30, G = 9.8, FILM = .02, MAX = 9000, VMAX = 9;
 const V3 = () => new THREE.Vector3();
 const ASSET = {id: 'water:run', label: 'Running water', group: 'Land', kind: 'land', r: 6, h: 2.5, sculpt: true, lake: true, water: true, run: true,
-  note: 'Paints water like Water (with depth). Then dig its bank open (Land depth, Gorge, Valley, a cave or tunnel): the water runs out through the gap and follows the way down, fills hollows, falls over cliffs. Paint it on a mountain and dig a channel down for a river.'};
+  note: 'Paints water like Water (with depth). Then dig its bank open (Land depth, Gorge, Valley, a cave or tunnel): the water runs out through the gap and follows the way down, fills hollows, falls over cliffs. One stroke = one level pool. Paint it on a mountain and dig a channel down for a river.'};
 if (typeof window !== 'undefined') (window.PAINT_EXTRA = window.PAINT_EXTRA || []).push(ASSET);
 if (W3 && !W3.SECTIONS.some(s => s.id === 'flow')) W3.SECTIONS.push({id: 'flow', title: 'Running water', help: 'Water painted with the Asset painter\'s Running water brush: when its bank is open it runs down whatever channel it finds. Each pool\'s source (keeps flowing / runs dry) is picked on the brush.', fields: [
   ['enabled', 'Running water flows', 'bool', true, 0, 0, 0, 'Off = the pools stay, nothing runs out.'],
@@ -88,7 +88,7 @@ class Stream {
     const top = I ? I.top : w.hU(u), fl = I ? I.floor : top; o.a = this.node(o, u, o.roof ? top : fl); if (o.roof) o.b = this.node(o, u, fl);
     this.locs.set(K, o); this.list.push(o);
     for (const k of [o.a, o.b]) { if (k < 0) continue; const h = this.g0[k];
-      this.src.forEach((b, q) => { if (this.lake[k] < 0 && h < b.full - .02 && w._inB(b, u)) this.lake[k] = q; });
+      this.src.forEach((b, q) => { if (k === o.a && this.lake[k] < 0 && h < b.full - .02 && w._inB(b, u)) this.lake[k] = q; });
       if (this.lake[k] < 0 && k === o.a) for (const b of w.waters) if (!b.run && h < b.full && w._inB(b, u)) this.sink[k] = Math.max(this.sink[k], w.levelOf(b));
       if (this.old && this.lake[k] < 0) { const m = this.old.find(u, h); if (m >= 0 && this.old.lake[m] < 0 && Math.abs(this.old.g0[m] - h) < .3) this.d[k] = this.old.d[m]; } }
     // pipes to the neighbours that are already there
@@ -126,7 +126,7 @@ class Stream {
       if (lake[a] >= 0) { took[lake[a]] += q * dt; run += Math.max(0, q); } else d[a] -= v; if (lake[b] >= 0) { took[lake[b]] -= q * dt; run += Math.max(0, -q); } else d[b] += v; big = Math.max(big, Math.abs(q));
       const o = ex[e]; if (o === 1 || o === -1) { fx[a] += q * o; fx[b] += q * o; } else { fy[a] += q * o / 2; fy[b] += q * o / 2; } }
     const soak = this.C.soak_pct / 100 * dt, ease = Math.min(1, dt * 5); let change = 0;
-    for (let k = 0; k < n; k++) { if (lake[k] >= 0) d[k] = Math.max(0, H[k] - g[k]); else if (sink[k] > g[k]) d[k] = sink[k] - g[k]; else if (d[k] > 0) { d[k] = Math.max(0, d[k] - soak * (d[k] < .12 ? .011 : .0012)); change = Math.max(change, Math.abs(g[k] + d[k] - H[k])); } else d[k] = 0;
+    for (let k = 0; k < n; k++) { if (lake[k] >= 0) d[k] = Math.max(0, H[k] - g[k]); else if (sink[k] > g[k]) d[k] = sink[k] - g[k]; else if (d[k] > 0) { d[k] = Math.max(0, d[k] - soak * (d[k] < .12 ? .016 : .0012)); change = Math.max(change, Math.abs(g[k] + d[k] - H[k])); } else d[k] = 0;
       const f = d[k] > .015 ? .5 / (Math.max(.08, d[k]) * s) : 0; let vx = fx[k] * f, vy = fy[k] * f; const l = Math.hypot(vx, vy); if (l > vmax) { vx *= vmax / l; vy *= vmax / l; } vel[k * 2] += (vx - vel[k * 2]) * ease; vel[k * 2 + 1] += (vy - vel[k * 2 + 1]) * ease; }
     const spr = this.C.spring_mm / 1000 * dt, area = this.src.map(() => 0); for (let k = 0; k < n; k++) if (lake[k] >= 0) area[lake[k]] += A;
     this.src.forEach((b, q) => { if (b.run.spring) b.amount = Math.max(0, Math.min(1, b.amount + (spr * area[q] - took[q]) / Math.max(1, b.vol))); else if (took[q]) b.amount = Math.max(0, Math.min(1, b.amount - took[q] / Math.max(1, b.vol))); });
