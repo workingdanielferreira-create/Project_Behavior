@@ -129,7 +129,7 @@ for (const [id, [file, size, clips, opt = {}]] of Object.entries(CAST)) {
     }
     const ix = p.getIndices(), at0 = X.length; for (let i = 0, m = ix ? ix.getCount() : cnt; i < m; i++) X.push(base + (ix ? ix.getScalar(i) : i));
     if (opt.thin && new RegExp(opt.thin[0]).test(n.getName() + '|' + p.getMaterial().getName())) strands(P, X, at0, opt.thin[1]);
-    if (LIB[id] && p.getMaterial() && p.getMaterial().getDoubleSided()) sheets(P, X, at0).forEach(t => back.push(t));
+    if (LIB[id] && !opt.oneside && p.getMaterial() && p.getMaterial().getDoubleSided()) sheets(P, X, at0).forEach(t => back.push(t));
   }
   // thin sheets (wings, leaves, capes, fur) get a real back side: the ink outline would paint a one-sheet surface black from behind
   const twin = new Map(), twinOf = v => { let q = twin.get(v); if (q == null) { q = P.length / 3; twin.set(v, q); P.push(...P.slice(v * 3, v * 3 + 3)); N.push(-N[v * 3], -N[v * 3 + 1], -N[v * 3 + 2]); T.push(T[v * 2], T[v * 2 + 1]); J.push(...J.slice(v * 4, v * 4 + 4)); W.push(...W.slice(v * 4, v * 4 + 4)); if (paint) K.push(...K.slice(v * 3, v * 3 + 3)); } return q; };

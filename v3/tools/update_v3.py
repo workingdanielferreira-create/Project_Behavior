@@ -76,6 +76,8 @@ V3_PATHS = (
     "Import Unity Pack.bat",
     "tools/fx/studio/",
     "characters/",
+    ".gitignore",        # + upload_game.py: what must never be uploaded (the Local pack)
+    "upload_game.py",
 )
 RIGFORGE3D = ("v3/tools/rigforge3d.html", "v3/js/fxsafe.js", "v3/js/livesync.js", "v3/js/editin.js", "v3/js/groundcheck.js", "v3/lib/", "Rig Forge 3D.bat")
 FXSTUDIO3D = ("v3/tools/fxstudio3d.html", "v3/js/fx3d.js", "v3/js/eblade3d.js", "v3/js/cleave3d.js", "v3/js/fxsafe.js", "v3/js/livesync.js", "v3/js/editin.js", "v3/js/groundcheck.js", "v3/lib/", "FX Studio 3D.bat")

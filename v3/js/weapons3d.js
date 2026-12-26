@@ -44,6 +44,8 @@ const pbwHaft=(h,hd,nm)=>[pbwPL('haft_len','Haft length',h),pbwPW('haft_thick','
 const pbwGun=(st,bd,br,cy)=>(st?[pbwPL('stock_len','Stock length',st)]:[]).concat([pbwPL('body_len','Body length',bd),
   pbwPL('barrel_len','Barrel length',br),pbwPW('barrel_thick','Barrel thickness',[br[0]+.02,br[1]+.05],'yz',{c:[0,cy,0]})]);
 const PBW_MODELS={
+  dragonslayer:    {name:'Dragonslayer (giant slab)', kind:'Swords', hands:'two', hand:'R',grip:0,    roll:0,  note:'The huge sword of the Berserk armour, 2.7 m of blade. Size makes it smaller.',
+                    parts:pbwSword([-0.21,0.22],null,[0.22,2.75])},
   kk_sword:        {name:'Sword (low-poly)',         kind:'Swords', hands:'one', hand:'R',grip:0,    roll:0,  note:'Arming sword. Bulk widens the blade; Tilt leans it in the swing plane.',
                     parts:pbwSword([-0.25,0.05],[0.05,0.18],[0.18,0.94])},
   kk_greatsword:   {name:'Greatsword (low-poly)',    kind:'Swords', hands:'two', hand:'R',grip:0,    roll:0,  note:'Two-handed. Grip slides it up so the second hand fits on the long handle.',
@@ -119,6 +121,7 @@ const PBW_MODELS={
    plane (about the flat-face axis), tint = a colour laid over the model's own texture, tint_pct = how much (0 = its
    own colours). len on a model STRETCHES it along its length axis to that many metres (Daniel 2026-12-13: "length
    adjusts the actual length"; 0 = as modelled x size), it no longer scales it evenly. */
+if(typeof PB_LOCAL!=='undefined'&&PB_LOCAL.weapons)Object.assign(PBW_MODELS,PB_LOCAL.weapons);   // the PC-only pack (characters/weapons3d/local_*.glb)
 const PBW_MESH_DEF={size:1,bulk:1,side:0,tilt:0,tint:'#ffffff',tint_pct:0};
 const PBW_MESH_KEYS=['size','bulk','side','tilt','tint_pct'];
 const PBW_AXI={x:0,y:1,z:2};

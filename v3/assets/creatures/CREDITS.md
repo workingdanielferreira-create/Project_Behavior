@@ -137,3 +137,12 @@ tools/creature_moves replaces it (made from key poses on the model's own skeleto
 | tentacleplant.glb | Tentacle Plant | meowskie | CC Attribution | https://sketchfab.com/3d-models/tentacle-plant-8372c5e8dfca49a1ae1046e02f47e2d0 |
 | tentacle.glb | Animated Tentacle | CaptainFarhan | CC Attribution | https://sketchfab.com/3d-models/animated-tentacle-51220e15387d4f39b0dce750ef2f8c72 |
 | treeman.glb | Treeman | DJMaesen | CC Attribution | https://sketchfab.com/3d-models/treeman-e3a094316a8c4820a94d271afffe497c |
+| lion.glb | Black-Maned Male Lion - Rigged & Animated | Animal Animator | CC Attribution | https://sketchfab.com/3d-models/black-maned-male-lion-rigged-animated-2c724cd1629641389f58eaffce7e8a37 |
+| crocodile.glb | Nile Crocodile (Crocodylus niloticus) Animated | Animal Animator | CC Attribution | https://sketchfab.com/3d-models/nile-crocodile-crocodylus-niloticus-animated-e1c06a4e9d7044a1a72f4e5933b1a5a2 |
+| horse.glb | Title Midnight – Rigged & Animated Western Horse | Hoodbooger420 | CC Attribution | https://sketchfab.com/3d-models/title-midnight-rigged-animated-western-horse-3802d005903c4a4d8d0d689367f77b15 |
+| megalodon.glb | Megalodon now with its animations model free | joanatrevino816 | CC Attribution | https://sketchfab.com/3d-models/megalodon-now-with-its-animations-model-free-c8b10763fac24c15bc41a659a7a57d18 |
+| scorpiosrex.glb | Gmod Scorpios pill pack model | FlimflamSB | CC Attribution | https://sketchfab.com/3d-models/gmod-scorpios-pill-pack-model-2404a9eb00f544198fd1bc39712d159e |
+| kong.glb | Kong_2021__ animated | bensimulator2 | CC Attribution | https://sketchfab.com/3d-models/kong-2021---animated-87bf3a69d6a848d3a38dcbeabf9a80cd |
+| godzillasaurus.glb | Godzillasaurus minus zero | T rex 77 | CC Attribution | https://sketchfab.com/3d-models/godzillasaurus-minus-zero-0ed48026ec054a1492bdf034ca39e09d |
+| phoenix.glb | phoenix bird | NORBERTO-3D | CC Attribution | https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042 |
+| scp096.glb | SCP-096 : Unity | Smiley Man (models credited to Victor Tomioka) | CC Attribution | https://sketchfab.com/3d-models/scp-096-unity-f8ea0503541e4cef8b95271e09d751e4 |

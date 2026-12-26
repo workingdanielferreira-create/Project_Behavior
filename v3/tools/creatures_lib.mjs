@@ -6,7 +6,7 @@
 //         matching poses. Only moves the original really has; 'lacks' in the .gen file lists what is absent.
 // options hover (m over the ground), swim, yaw (deg to face forward), tris (triangle target), tex (texture px), keep / drop
 //         (regular expression on "node|material"), noclips (its moves may not be shared: model only), still (freeze on this clip),
-//         inplace, note
+//         inplace, note, oneside (no back sides made: a closed body only marked two-sided)
 export const LIB = {
   // ---- mobs
   skeleton_mage: ['mage', 'Skeleton mage', 'mob', ['cave', 'ruins', 'night'], 1.6, { idle: 'Idle', idle2: 'Taunt', walk: 'Walking_A', run: 'Running_A', attack: 'Spellcast_Shoot', attack2: 'Spellcast_Raise', hurt: 'Hit_A', death: 'Death_A' }],
@@ -118,6 +118,16 @@ export const LIB = {
   tentacleplant: ['8372', 'Tentacle plant', 'plant', ['jungle', 'swamp'], 2.4, { idle: 'Take 001' }],
   tentacle: ['5122', 'Giant tentacle', 'plant', ['sea', 'swamp'], 3.4, { idle: 'Animation' }, { tris: 14000, err: .01, smooth: true }],
   treeman: ['e3a0', 'Treeman', 'semiboss', ['forest', 'swamp'], 4.5, { idle: 'CINEMA_4D_Main' }],
+  // ---- Mr D's own downloads (2026-12-26)
+  lion: ['2c72', 'Black-maned lion', 'animal', ['meadow', 'desert'], 1.4, { idle: 'Idle_Breathe', walk: 'Walk', run: 'Run_Gallop', attack: 'Attack_Pounce', special: 'Roar' }, { tris: 20000, err: .05, oneside: true, drop: 'body_fur', thin: ['mane', .3] }],
+  crocodile: ['e1c0', 'Nile crocodile', 'animal', ['swamp', 'jungle', 'sea'], .8, { idle: 'Idle_Bask_Gape', idle2: 'Idle_Blink_Nictitating', walk: 'Walk_HighWalk', run: 'Swim', attack: 'Bite_Lunge', special: 'Death_Roll' }, { tris: 9000, err: .05, oneside: true, drop: 'Nictitating', run: 2 }],
+  horse: ['3802', 'Western horse', 'animal', ['meadow', 'desert', 'village'], 2.1, { idle: 'Idle_HeadTail', idle2: 'Graze_Loop', walk: 'Harness_Walk', run: 'Gallop', attack: 'Kick_Back', special: 'Rear' }, { tris: 30000, err: .01, oneside: true, run: 3.4 }],
+  megalodon: ['c8b1', 'Megalodon', 'boss', ['sea'], 3.2, { walk: 'SharkALL_Swim', attack: 'SharkALL_BiteRight', attack2: 'SharkALL_BiteLeft', death: 'SharkALL_Dead' }, { swim: true, hover: 1.2, walk: 1 }],
+  scorpiosrex: ['2404', 'Scorpios Rex', 'semiboss', ['jungle', 'cave', 'night'], 3.6, { idle: 'Idle', idle2: 'CIdle', walk: 'Walk', run: 'Run', attack: 'Attack1', attack2: 'Attack2', attack3: 'QuillThrow', special: 'Roar', hurt: 'Recover' }],
+  kong: ['87bf', 'Kong', 'boss', ['jungle', 'forest'], 6, { walk: 'Walk' }, { tris: 18000, err: .05, oneside: true, drop: 'Hairs' }],
+  godzillasaurus: ['0ed4', 'Godzillasaurus', 'boss', ['sea', 'jungle', 'fire'], 6, { attack: 'GodzillasaurusAction' }, { tris: 18000 }],
+  phoenix: ['844b', 'Phoenix', 'semiboss', ['sky', 'fire', 'forest'], 2.4, { idle: 'Take 001' }, { hover: 2.6, yaw: -90 }],
+  scp096: ['f8ea', 'SCP-096', 'monster', ['tech', 'night', 'cave'], 2.4, { idle: '096_Idle', walk: '096_Walk', run: '096_Sprint', special: ['096_DistressTest', 2.6, 10] }],
 };
 // attack / hurt / death moves the originals of the first cast have too (added to their .glb files, everything else unchanged)
 export const FIRST = {

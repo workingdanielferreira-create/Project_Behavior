@@ -18,7 +18,26 @@ const FILES = {nature: 'stylized_nature', props: 'fantasy_props', village: 'medi
   garden: 'baked_garden', jungle: 'baked_jungle', dunes: 'baked_dunes', metro: 'baked_metropolis',
   vehicles: 'vehicles',   // Kenney Car Kit (CC0): cars, trucks, tractor, cones, crash debris (Regions: towns, farms)
   ruins: 'dungeon_ruins',   // Quaternius LowPoly Modular Dungeon (CC0, opengameart.org/content/lowpoly-modular-dungeon-pack): stone walls, columns, arches, stairs -> breakable ruins
-  ruins2: 'modular_ruins'};   // Quaternius Ultimate Modular Ruins (CC0, quaternius.com/packs/ultimatemodularruins.html): broken / overgrown walls, arches, stairs, statues -> temples, arcades
+  ruins2: 'modular_ruins',   // Quaternius Ultimate Modular Ruins (CC0, quaternius.com/packs/ultimatemodularruins.html): broken / overgrown walls, arches, stairs, statues -> temples, arcades
+  // Mr D's own downloads (2026-12-26, credits in v3/assets/env/CREDITS.md): see SETS
+  slum: 'slum_village', giants: 'giant_trees', navy: 'navy_ship', space: 'black_hole', people: 'townspeople'};
+/* model sets: every piece of these kits gets its own tile in the Asset painter. [kit, painter group, what the set is, {piece: label}] */
+const SETS = [
+  ['giants', 'Trees', 'the giant trees', {Banyan_tree: 'Banyan tree (giant)', Old_tree: 'Old autumn tree (giant)'}],
+  ['slum', 'Buildings', 'the slum village', {Hut_corner: 'Slum hut', Hut_front: 'Slum hut with porch', Hut_wooden: 'Wooden slum hut', Hut_wooden_front: 'Wooden slum hut, open front', Big_house: 'Big tin house', Big_house_open: 'Big tin house, open sides', Big_house_open_back: 'Big tin house, open back', Market_shelter: 'Market shelter'}],
+  ['slum', 'Props', 'the slum village', {Walkway_side: 'Wooden platform', Walkway_narrow: 'Narrow walkway', Walkway_end: 'Walkway end', Walkway_stairs: 'Walkway corner', Fence: 'Tin fence', Barricade: 'Striped barricade', Roof_sheet: 'Roof sheet', Tarpaulin: 'Blue tarpaulin', Tyres: 'Tyre', Barrel: 'Blue barrel', Water_barrel: 'Rusty barrel', Box: 'Plastic crate', Wooden_crate: 'Wooden crate', Crate_stack: 'Stack of crates', Hen_cage: 'Hen cages', Air_conditioner: 'Air conditioner', Hoops: 'Barrel hoops', Sign_post: 'Wooden sign post', Power_pole_cable: 'Power poles with cable', Power_pole_cable_half: 'Power pole, loose cable'}],
+  ['navy', 'Vehicles & ships', 'the navy ship', {Patrol_ship: 'Navy patrol ship'}],
+  ['space', 'Rocks & crystals', 'the black hole', {Black_hole: 'Black hole'}],
+  ['people', 'People', 'the townspeople (they stand still)', Object.fromEntries([['Man', 12], ['Woman', 10]].flatMap(([k, n]) => Array.from({length: n}, (_, i) => [k + '_' + String(i + 1).padStart(2, '0'), k + ' ' + (i + 1)])))]];
+const LOCAL = typeof PB_LOCAL !== 'undefined' ? PB_LOCAL : {};   // the PC-only pack: its kits lie in v3/local/env
+Object.assign(FILES, LOCAL.kits || {}); SETS.push(...(LOCAL.sets || []));
+const CURVE = new Set(LOCAL.curve || []);   // 'kit:piece' = a wide flat sheet of ground: bent to the planet it lies on, or its edges would hang in the air
+// a copy of part geometry geo laid round a planet of radius R (m); s = its scale, (cx, y0, cz) = the spot that stays put. Kept per part, radius and size
+function curved(geo, R, s, cx, y0, cz) { const C = geo.userData.pbCurve || (geo.userData.pbCurve = {}), key = R.toFixed(2) + '|' + s.toFixed(3); if (C[key]) return C[key];
+  const g = geo.clone(), P = g.attributes.position, A = new Float32Array(P.count * 3); g.userData = {};
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i) - cx, y = P.getY(i) - y0, z = P.getZ(i) - cz, r = Math.hypot(x, z), a = r * s / R, h = R / s + y, k = r > 1e-6 ? Math.sin(a) * h / r : 1;
+    A[i * 3] = cx + x * k; A[i * 3 + 1] = y0 + Math.cos(a) * h - R / s; A[i * 3 + 2] = cz + z * k; }
+  g.setAttribute('position', new THREE.BufferAttribute(A, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); return C[key] = g; }
 // the game page sits in v3/, the studios in v3/tools/: try the likely folder first (a miss only logs a 'not found')
 const BASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
 const K = {};          // kit -> {state: 0 loading / 1 ok / -1 failed, nodes: {name: Object3D}, parts: {name: part}, wait: []}
@@ -117,17 +136,20 @@ const MATS = [['glass', /glass|fullwindow|metal_window/i], ['plant', /tree|pine|
   ['metal', /metal|steel|iron|pipe|vent|clamp|computer|terminal|fan|acunit|bollard|dumpster|hydrant|mailbox|anvil|cauldron|bucket|cage|lamp|antenna|column_(round|hollow|pipes|simple|large)|itemholder|cable|car|truck|tractor|silo/i],
   ['concrete', /concrete|sidewalk|trim|planter|kerb|barrier|platform|wallastra|wallband|wallwindow|shelter|cornice|roof_|floor|street|manhole|drain|tower_|office|apartment|store|rowhouse|warehouse|house_|garage/i],
   ['stone', /./]];
-function matOf(name) { name = Array.isArray(name) ? (name[2] || name[0]) : String(name || ''); if (/^(wood|stone|brick|concrete|metal|glass|plant)$/.test(name)) return name;
+// the model sets' own pieces, by name (kit = one of SETS): the list above was made for the older kits' names
+const SET_KITS = new Set(SETS.map(s => s[0])), SET_MATS = [['plant', /(^|_)tree|palm|cactus/i], ['stone', /rocks|mesa|beach|rubble|desert/i], ['metal', /ship|roof_sheet|rusty|water_barrel|fence|big_house|hen_cage|air_cond|conditioner|sign|lamp|lights|pole|hydrant|bin|meter|totem|railing|barrier|bollard|kiosk|shelter|hoops|barrel/i],
+  ['wood', /hut|walkway|crate|box|barricade|driftwood|root|market|bench|tarpaulin|tyre|^man_|^woman_/i], ['concrete', /skyscraper|mid_rise|shop|tower|media|bank|bridge|plaza|house|warehouse|toilet/i]];
+function matOf(name, kit) { if (kit && SET_KITS.has(kit)) for (const [m, re] of SET_MATS) if (re.test(name)) return m; name = Array.isArray(name) ? (name[2] || name[0]) : String(name || ''); if (/^(wood|stone|brick|concrete|metal|glass|plant)$/.test(name)) return name;
   for (const [m, re] of MATS) if (re.test(name)) return m; return 'stone'; }
 
 /* ---------------------------------------------------------------- loading */
 function xhr(url) { return new Promise(res => { try { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer';
   x.onload = () => res((x.status === 0 || x.status === 200) && x.response && x.response.byteLength > 20 ? x.response : null); x.onerror = () => res(null); x.send(); } catch (e) { res(null); } }); }
-async function fetchKit(file) { for (const b of BASES) { const r = await xhr(b + file + '.glb'); if (r) return r; }
+async function fetchKit(file, own) { for (const b of BASES) { const r = await xhr((own ? b.replace('assets/', 'local/') : b) + file + '.glb'); if (r) return r; }
   if (source) { try { const r = await source(file + '.glb'); if (r) return r; } catch (e) {} } return null; }
 function loadKit(kit) {
   let E = K[kit]; if (E) return E.p; E = K[kit] = {state: 0, nodes: {}, parts: {}};
-  E.p = fetchKit(FILES[kit]).then(buf => new Promise(res => {
+  E.p = fetchKit(FILES[kit], !!(LOCAL.kits && LOCAL.kits[kit])).then(buf => new Promise(res => {
     if (!buf || !THREE.GLTFLoader) { E.state = -1; res(false); return; }
     new THREE.GLTFLoader().parse(buf, '', g => { g.scene.updateMatrixWorld(true); g.scene.children.forEach(c => { E.nodes[c.name] = c; });
       // the game renders in linear space (no output encoding): show the packs' sRGB textures as authored
@@ -185,10 +207,11 @@ function matFor(world, m, tint) {
   const col = m.color ? m.color.clone() : new THREE.Color(1, 1, 1), pal = world.pal, nm = m.name || '';
   const pc = PLANT.test(nm) ? pal.leaf[0] : BARK.test(nm) ? pal.trunk : ROCKY.test(nm) ? pal.rock[0] : null;
   if (pc != null && tint > 0) col.lerp(new THREE.Color(pc).multiplyScalar(1.6), tint * .6);
-  c = new THREE.MeshToonMaterial({color: col, map: m.map || null, gradientMap: world.grad, side: THREE.DoubleSide, vertexColors: !!m.vertexColors,
+  const shell = /^blackhole_skin|^blackhole_ring2/i.test(nm);   // shells turned inside out: seen from both sides (or with an outline) they hide the black core
+  c = new THREE.MeshToonMaterial({color: col, map: m.map || null, gradientMap: world.grad, side: shell ? THREE.FrontSide : THREE.DoubleSide, vertexColors: !!m.vertexColors,
     alphaTest: alpha ? Math.max(.4, m.alphaTest || .5) : 0, transparent: blend && !alpha, opacity: blend ? Math.max(.35, m.opacity) : 1, depthWrite: !(blend && !alpha)});
   if (m.emissive && m.emissive.getHex()) { c.emissive = m.emissive.clone(); if (m.emissiveMap) c.emissiveMap = m.emissiveMap; }
-  c.defines = Object.assign({}, c.defines || {}, {PB_NOBEND: ''}); c.userData.kitAlpha = alpha || blend;
+  c.defines = Object.assign({}, c.defines || {}, {PB_NOBEND: ''}); c.userData.kitAlpha = alpha || blend || shell;
   if (PLANT.test(nm) && alpha && world.cfg.kits && world.cfg.kits.wind_pct !== 0) addWind(c, (world.cfg.kits.wind_pct == null ? 100 : world.cfg.kits.wind_pct) / 100);
   W.set(m, c); return c; }
 /* Wind (2026-12-13): grass, flowers and leaves sway on the GPU, no extra geometry or CPU work. The bend grows with the
@@ -223,8 +246,8 @@ function build(world, p, s, o) { o = o || {}; const g = new THREE.Group(), inner
   inner.position.set(-cx * s, -b.min.y * s, -cz * s); inner.scale.setScalar(s);
   const tint = o.tint == null ? .35 : o.tint, inkOn = o.ink !== false && world.cfg.kits && world.cfg.kits.outline !== false, ink = inkOn ? inkFor(world) : null;
   const flat = (b.max.y - b.min.y) * s < .06;
-  for (const mm of p.meshes) { const mat = matFor(world, mm.mat, tint); const mesh = new THREE.Mesh(mm.geo, mat); inner.add(mesh);
-    if (ink && !mat.userData.kitAlpha && !flat && mm.tris <= INK_MAX) { const im = new THREE.Mesh(mm.geo, ink); im.scale.setScalar(1); mesh.add(im); } }
+  for (const mm of p.meshes) { const geo = o.curve ? curved(mm.geo, o.curve, s, cx, b.min.y, cz) : mm.geo, mat = matFor(world, mm.mat, tint); const mesh = new THREE.Mesh(geo, mat); inner.add(mesh);
+    if (ink && !mat.userData.kitAlpha && !flat && mm.tris <= INK_MAX) { const im = new THREE.Mesh(geo, ink); im.scale.setScalar(1); mesh.add(im); } }
   const w = (b.max.x - b.min.x) * s, d = (b.max.z - b.min.z) * s;
   return {g, h: (b.max.y - b.min.y) * s, r: Math.max(.2, Math.min(w, d) * .45), w, d}; }
 // a random entry of a theme list as a built copy at wanted height h (or natural size x s when the list has no h range)
@@ -275,7 +298,7 @@ function mergeStructure(world, group) {
   const inner = new THREE.Group(); inner.name = 'merged'; meshes.forEach(m => inner.add(m)); group.add(inner);
   group.userData.pbModules = mods; group.userData.merged = true; return mods.length; }
 
-return {FILES, THEMES, THEME_IDS, BUDGET, matOf, mergeStructure, load, loadKit, loadKits, addWind, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
+return {FILES, SETS, CURVE, THEMES, THEME_IDS, BUDGET, matOf, mergeStructure, load, loadKit, loadKits, addWind, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
   onLoad: f => { LISTEN.push(f); }, set source(f) { source = f; }, get source() { return source; }, state: k => K[k] ? K[k].state : null,
   names: k => K[k] && K[k].state === 1 ? Object.keys(K[k].nodes).filter(n => n).sort() : []};   // every model of a loaded kit (World Studio Asset painter: any model)
 })();
