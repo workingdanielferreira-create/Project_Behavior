@@ -1776,6 +1776,11 @@ Menu widths (Daniel 2026-12-26): drag the grip on the preview's left edge (Asset
 arrow keys on a focused grip = 20 px, double-click = default (360 / 400 px, 320 / 340 at 1280 px and below); 240 px minimum, the preview keeps 360 px;
 remembered in localStorage `pbWorld3dWidths`. **Icon size** slider in the painter (40..160 px, `pbWorld3dPaintIcon`;
 pictures are drawn at 160 px).
+Tile pictures (Daniel 2026-12-26 "quite a few of them dont have icons"): every tile of the list is drawn in the
+background while the page is idle, the ones on screen first; the art packs the tiles use load one after another in the
+background once the painter is open (after the planet's own art). A spinning ring = its art pack is still loading;
+`!` = no picture (its art pack failed to load, e.g. the Art folder isn't found). A lost graphics context starts a new
+icon renderer.
 - Assets (210 with the art kits, built from `World3D` + `EnvKits.THEMES`): Eraser; land (mountain, great mountain (massif),
   mountain range, hill, round hill, ridge, valley, gorge, flatten / plateau, sea / big lake, lake); landforms (all 36 Landscape
   composer links: twin peak, crater, mesa, mountain pass, river run, delta, amphitheatre ...; one per click, `Landscape.one`); regions (village, city, farm, swamp, desert, cave with its mountain);

@@ -3,13 +3,15 @@
    icons"). Each asset is drawn small from the REAL thing it paints: trees, rocks, columns, props, buildings and kit models
    are the meshes js/worldpaint.js makes (mesh()), land shapes and landforms are a little patch of ground raised by the
    same ops the brush lays down (preview()), regions are a patch of their ground with the things that make them, ground
-   cover is a tuft of its pieces. One small offscreen renderer, one picture at a time while the page is idle, only for
-   tiles on screen; cached per asset (and per planet theme for "this planet's art"). Page globals: world, renderer. */
+   cover is a tuft of its pieces. One small offscreen renderer, a few pictures at a time while the page is idle, every
+   tile of the list (the ones on screen first), art packs loaded in the background; cached per asset (and per planet theme for "this planet's art"). Page globals: world, renderer. */
 window.AIcons = (() => {
   const SZ = 160, WP = WorldPaint, cache = new Map(), wanted = new Map(), artWait = [];   // key -> data URL / null (no art yet); key -> [img]
   let R = null, scene = null, cam = null, busy = false, io = null;
   function setup() { if (R) return true; try {
       R = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); R.setPixelRatio(1); R.setSize(SZ, SZ, false);
+      // a lost graphics context (GPU reset, too many contexts) would leave every later picture blank: start a new renderer
+      R.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); const r = R; R = null; try { r.dispose(); } catch (x) {} retry(); setTimeout(redo, 500); });
       if (typeof renderer !== 'undefined') { R.outputEncoding = renderer.outputEncoding; R.toneMapping = renderer.toneMapping; R.toneMappingExposure = renderer.toneMappingExposure; }
       scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(28, 1, .05, 5000);
       scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, .75)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(3, 5, 2); scene.add(sun);
@@ -22,7 +24,9 @@ window.AIcons = (() => {
     if (box.isEmpty()) return null; const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), rad = Math.max(.05, s.length() / 2);
     const dir = new THREE.Vector3(1, tilt == null ? .75 : tilt, 1.35).normalize(), dist = rad / Math.sin(cam.fov / 2 * Math.PI / 180) * 1.02;
     cam.position.copy(c).addScaledVector(dir, dist); cam.near = dist / 50; cam.far = dist * 4; cam.lookAt(c); cam.updateProjectionMatrix();
-    scene.add(obj); R.setClearColor(0x000000, 0); R.render(scene, cam); scene.remove(obj); return R.domElement.toDataURL('image/png'); }
+    scene.add(obj); R.setClearColor(0x000000, 0); R.render(scene, cam); scene.remove(obj);
+    if (R.getContext().isContextLost()) return null;   // a blank picture: not kept (one() sees no R once the loss event is in)
+    return R.domElement.toDataURL('image/png'); }
   const free = obj => obj.traverse(o => { if (o.userData.iconOwn) { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); } });
   const own = m => { m.userData.iconOwn = true; return m; };
   function disk(rad, col) { const m = own(new THREE.Mesh(new THREE.CircleGeometry(rad, 40), toon(new THREE.Color(col).multiplyScalar(.8)))); m.rotation.x = -Math.PI / 2; m.position.y = -.01; return m; }
@@ -111,26 +115,52 @@ window.AIcons = (() => {
     if (!obj) return null;
     try { return shoot(obj, d.kind === 'land' ? 1.05 : d.kind === 'region' ? 1.2 : null); } finally { free(obj); }
   }
-  /* ---------------- the queue: only tiles on screen, one at a time while the page is idle */
-  function pump() { if (busy) return; const next = [...wanted.keys()][0]; if (next == null) return; busy = true;
-    (window.requestIdleCallback || (f => setTimeout(f, 30)))(() => { busy = false; const imgs = wanted.get(next) || []; wanted.delete(next); const d = WP.def(imgs.length ? imgs[0].dataset.icon : '');
-      if (d) { let url = null; try { url = draw(d); } catch (e) { console.warn('PB3 asset icon', d.id, e); }
-        // its art is not loaded yet: ask for it, the picture follows when it is in
-        if (!url && d.kits && !WP.kitsReady(d) && !WP.kitsFailed(d) && typeof EnvKits !== 'undefined') { artWait.push(...imgs);
-          const miss = d.kits.filter(k => EnvKits.state(k) == null); if (miss.length) EnvKits.loadKits(miss); pump(); return; }
-        if (keyOf(d) !== next) { imgs.forEach(want); pump(); return; }   // the planet changed meanwhile: draw it again under the new key
-        cache.set(next, url); imgs.forEach(im => { if (url) { im.src = url; im.classList.add('on'); } }); }
-      pump(); }, {timeout: 200}); }
+  /* ---------------- the queue: every tile of the list, the ones on screen first, a few at a time while the page is idle
+     (Daniel 2026-12-26 "quite a few of them dont have icons": only tiles scrolled to were drawn, in arrival order) */
+  const vis = new Set();   // tile pictures on screen now
+  const mark = (imgs, c) => imgs.forEach(im => { const t = im.closest('.tile'); if (t) { t.classList.toggle('artwait', c === 'wait'); t.classList.toggle('artfail', c === 'fail'); } });
+  function nextKey() { let first = null; for (const [k, imgs] of wanted) { if (first == null) first = k; if (imgs.some(im => vis.has(im))) return k; } return first; }
+  function one() { const next = nextKey(); if (next == null) return false; const imgs = (wanted.get(next) || []).filter(im => im.isConnected); wanted.delete(next);
+    const d = WP.def(imgs.length ? imgs[0].dataset.icon : ''); if (!d) return true;
+    let url = null; try { url = draw(d); } catch (e) { console.warn('PB3 asset icon', d.id, e); }
+    // its art is not loaded yet: ask for it, the picture follows when it is in (EnvKits.onLoad below)
+    if (!url && d.kits && !WP.kitsReady(d) && !WP.kitsFailed(d) && typeof EnvKits !== 'undefined') { artWait.push(...imgs); mark(imgs, 'wait');
+      need(d.kits); return true; }   // the background loader fetches its packs next
+    if (keyOf(d) !== next) { imgs.forEach(want); return true; }   // the planet changed meanwhile: draw it again under the new key
+    if (url || R && !R.getContext().isContextLost()) cache.set(next, url);   // no picture with a working renderer = nothing to draw; no renderer = try again later
+    mark(imgs, url ? '' : 'fail'); imgs.forEach(im => { if (url) { im.src = url; im.classList.add('on'); } }); return true; }
+  function pump() { if (busy || !wanted.size) return; busy = true;
+    (window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 0}), 30)))(dl => { busy = false;
+      let n = 0; while (one() && ++n < 6 && dl.timeRemaining() > 12); pump(); }, {timeout: 250}); }
   function want(img) { const d = WP.def(img.dataset.icon); if (!d) return; const k = keyOf(d);
-    if (cache.has(k) && cache.get(k)) { img.src = cache.get(k); img.classList.add('on'); return; }
-    if (!wanted.has(k)) wanted.set(k, []); wanted.get(k).push(img); pump(); }
-  // watch the img[data-icon] in root: each gets its picture once it scrolls into view
-  function watch(root) { if (io) io.disconnect(); const imgs = root.querySelectorAll('img[data-icon]');
-    if (!('IntersectionObserver' in window)) { imgs.forEach(want); return; }
-    io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); want(e.target); } }), {root, rootMargin: '120px'});
-    imgs.forEach(im => io.observe(im)); }
+    if (cache.has(k) && cache.get(k)) { img.src = cache.get(k); img.classList.add('on'); mark([img], ''); return; }
+    if (cache.has(k)) { mark([img], 'fail'); return; }
+    if (!wanted.has(k)) wanted.set(k, []); if (!wanted.get(k).includes(img)) wanted.get(k).push(img); pump(); }
+  // every img[data-icon] in root is queued; the ones scrolled into view jump the queue
+  let root0 = null;
+  function redo() { if (root0 && root0.isConnected) watch(root0); }
+  function watch(root) { root0 = root; preload(); if (io) io.disconnect(); vis.clear(); wanted.clear(); const imgs = root.querySelectorAll('img[data-icon]');
+    if ('IntersectionObserver' in window) { io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) vis.add(e.target); else vis.delete(e.target); }), {root, rootMargin: '160px'});
+      imgs.forEach(im => io.observe(im)); }
+    imgs.forEach(want); }
   // art that came in / a new planet theme: pictures that had no art yet are tried again
   function retry() { for (const [k, v] of cache) if (v == null) cache.delete(k); }
   if (typeof EnvKits !== 'undefined' && EnvKits.onLoad) EnvKits.onLoad(() => { retry(); artWait.splice(0).forEach(want); });
-  return {watch, retry, draw, cache};
+  /* every art pack the tiles use, loaded ONE after another in the background once the painter is open (and the planet's
+     own art is in, so no extra planet rebuilds), so the pictures fill in without waiting for each tile to scroll into view
+     (Daniel 2026-12-26: "quite a few of them dont have icons"). Packs a tile on screen waits for go first (need()). After
+     every pack, loaded or failed, the waiting tiles are tried again: a failed pack's tiles show "!" instead of spinning. */
+  let todo = [], loading = false, held = false, flushT = 0;
+  const anyLoading = () => Object.keys(EnvKits.FILES || {}).some(k => EnvKits.state(k) === 0);   // the planet waits on a pack still coming
+  function need(kits) { kits.slice().reverse().forEach(k => { const i = todo.indexOf(k); if (i >= 0) todo.splice(i, 1); todo.unshift(k); }); step(); }
+  function step() { if (loading || held || typeof EnvKits === 'undefined') return;
+    if (world && world.kitWait && anyLoading()) { held = true; setTimeout(() => { held = false; step(); }, 600); return; }   // the planet's art first
+    let k; while ((k = todo.shift()) != null && EnvKits.state(k) != null);   // skip packs loaded / loading / failed already
+    if (k == null) { if (artWait.length && !flushT) flushT = setTimeout(() => { flushT = 0; flush(); }, 400); return; }
+    const next = () => { if (!loading) return; loading = false; flush(); setTimeout(step, 30); };
+    loading = true; const p = EnvKits.loadKits([k], next); if (p && p.catch) p.catch(next); }
+  function flush() { retry(); artWait.splice(0).forEach(want); }
+  function preload() { if (typeof EnvKits === 'undefined' || preload.done) return; preload.done = true; const s = new Set();
+    WP.catalog().forEach(d => (d.kits || []).forEach(k => s.add(k))); todo.push(...[...s].filter(k => !todo.includes(k))); step(); }
+  return {watch, retry, draw, cache, preload, stats: () => ({queued: wanted.size, busy, waiting: artWait.length})};
 })();
