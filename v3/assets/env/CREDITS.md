@@ -43,3 +43,10 @@ Credits removed (Daniel 2026-12-16): the source, author and licence of every ass
 | ground_leaves.jpg | [Poly Haven: forest_leaves_02](https://polyhaven.com/a/forest_leaves_02) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
 | ground_cracked_mud.jpg | [Poly Haven: mud_cracked_dry_03](https://polyhaven.com/a/mud_cracked_dry_03) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
 | ground_red_sand.jpg | [Poly Haven: red_sand](https://polyhaven.com/a/red_sand) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
+| ground_overgrown_cobble.jpg | [Overgrown Puddled Cobblestone 2 - PBR Seamless](https://sketchfab.com/3d-models/overgrown-puddled-cobblestone-2-pbr-seamless-4fc8afa860ac4d129c2d7a310f6b9997) (Sketchfab; colour picture, 512 px, lifted) | -Arthur- | CC Attribution |
+| giant_trees.glb: Banyan_tree | [Big banyan tree 3d model free](https://sketchfab.com/3d-models/big-banyan-tree-3d-model-free-730023dc312a45668e0734bf6c66c265) (Sketchfab; made lighter) | iGauravRajput | CC Attribution |
+| giant_trees.glb: Old_tree | [Low poly big old tree 3d model free](https://sketchfab.com/3d-models/low-poly-big-old-tree-3d-model-free-0fa336169ce544cd9125cb8103cc228c) (Sketchfab; made lighter) | iGauravRajput | CC Attribution |
+| slum_village.glb | [Slum Area Village Lowpoly](https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512) (Sketchfab; cut into 28 pieces) | 00amza | CC Attribution |
+| navy_ship.glb | [KOREA NAVY PKMR BATCH-II SHIP](https://sketchfab.com/3d-models/korea-navy-pkmr-batch-ii-ship-e6390a20ef7f442f86c7a63fea720982) (Sketchfab; made lighter, smaller) | credicardo | CC Attribution |
+| black_hole.glb | [Blackhole](https://sketchfab.com/3d-models/blackhole-74cbeaeae2174a218fe9455d77902b5c) (Sketchfab; made lighter) | rubykamen | CC Attribution |
+| townspeople.glb | [Characters_Extras_01](https://sketchfab.com/3d-models/characters-extras-01-1811cbd6cdb744a2beecf9f3ce7a0ded) (Sketchfab; 22 of the 24 people, one piece each) | Elbolillo | CC Attribution |

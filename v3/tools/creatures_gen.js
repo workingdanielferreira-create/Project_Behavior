@@ -23,7 +23,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     const e = { name, size, base: n(r.base), y0: n(r.y0), cx: n(r.cx), cz: n(r.cz) }; if (o.yaw) e.yaw = o.yaw; if (o.hover) e.hover = o.hover; if (o.swim) e.swim = true;
     e.walk = r.walk || 0; if (r.clips.includes('walk') && !e.walk) e.walk = o.hover ? 1 : .6; if (r.clips.includes('run')) e.run = r.run || +(e.walk * 2.6).toFixed(2);
     // no walk of its own: it glides, at a pace that suits its size
-    e.pace = r.clips.includes('walk') ? 1 : +Math.max(.25, Math.min(2.4, 1.3 / Math.sqrt(size) / Math.max(.6, size * .6))).toFixed(2); if (o.pace) e.pace = o.pace; if (o.run) e.run = o.run; e.r = r.r; if (role === 'animal') e.shy = Math.round(8 + big * 2); else if (role !== 'prop' && role !== 'plant') e.bold = Math.round(11 + size * 3);
+    e.pace = r.clips.includes('walk') ? 1 : +Math.max(.25, Math.min(2.4, 1.3 / Math.sqrt(size) / Math.max(.6, size * .6))).toFixed(2); if (o.pace) e.pace = o.pace; if (o.run) e.run = o.run; if (o.walk) e.walk = o.walk; e.r = r.r; if (role === 'animal') e.shy = Math.round(8 + big * 2); else if (role !== 'prop' && role !== 'plant') e.bold = Math.round(11 + size * 3);
     e.turn = Math.round(Math.max(40, Math.min(240, 230 / Math.sqrt(size)))); e.lift = r.lift; if (boss) e.boss = 1; if (!r.clips.includes('idle')) e.still = 'walk';
     Object.assign(e, { role, themes, clips: r.clips, made: r.made, lacks: need.filter(c => !r.clips.includes(c) || r.made.includes(c)), tris: r.tris, credit: cr(id) }); if (o.noclips) e.held = 'moves'; out.push('  ' + id + ':' + JSON.stringify(e)); }
   const add = Object.keys(FIRST_INFO).map(id => '  ' + id + ':' + JSON.stringify({ role: FIRST_INFO[id][0], themes: FIRST_INFO[id][1], clips: R[id].clips, made: R[id].made, lacks: need.filter(c => !R[id].clips.includes(c)), tris: R[id].tris, credit: cr(id) }));
@@ -39,6 +39,7 @@ ${out.join(',\n')}
 {const more={
 ${add.join(',\n')}
 };for(const k in more)Object.assign(CREATURES[k],more[k]);}
+if(typeof PB_LOCAL!=='undefined'&&PB_LOCAL.creatures)Object.assign(CREATURES,PB_LOCAL.creatures);   // the PC-only pack (v3/local/pack.js, not in the repo)
 `);
   const all = [...Object.keys(FIRST_INFO), ...Object.keys(LIB)].filter(i => R[i]), row = id => { const c = src(id); return `| ${id}.glb | ${c.name.replace(/\|/g, '/').trim()} | ${c.author.replace(/\|/g, '/')}${LIB[id] && LIB[id][6] && LIB[id][6].note ? ' (' + LIB[id][6].note + ')' : ''} | ${c.licence} | ${c.url} |`; };
   fs.writeFileSync(path.join(V3, 'assets/creatures/CREDITS.md'), `# Creature credits

@@ -47,7 +47,7 @@ function resize() { const r = cvs.getBoundingClientRect(); if (!r.width) return;
 function look(yaw, d) { const a = yaw * Math.PI / 180, r = (d || .78) * size; ctl.target.copy(face); cam.position.set(face.x + Math.sin(a) * r, face.y, face.z + Math.cos(a) * r); ctl.update(); }
 /* who can wear the faces: every base body (Character Studio's list + any .glb put in a characters/bases/<..>bases folder)
    and every saved character. key = 'base:<.glb>' or 'char:<name>' */
-const NOFACE = new Set(['mannequin_female', 'mannequin_male', 'ual']);   // smooth heads: no eyes or mouth modelled
+const NOFACE = new Set(['mannequin_female', 'mannequin_male', 'ual', ...C3D_BASES.filter(b => b.noface).map(b => b.id)]);   // smooth heads, masks and helmets: no eyes or mouth to move
 async function scanBodies() { const C = [], X = []; if (S.dir) {
     try { for await (const [n, e] of S.dir.entries()) { if (e.kind !== 'directory' || n === 'bases' || n[0] === '_') continue; try { await e.getFileHandle(n + '.char3d.json'); C.push(n); } catch (x) {} } } catch (e) {}
     try { const h = await S.dir.getDirectoryHandle('bases'); for await (const [n, e] of h.entries()) { if (e.kind !== 'directory' || !/bases$/i.test(n)) continue; for await (const [f, g] of e.entries()) { const p = 'bases/' + n + '/' + f; if (g.kind === 'file' && /\.glb$/i.test(f) && !C3D_BASES.some(b => b.file === p)) X.push({file: p, name: f.replace(/\.glb$/i, '').replace(/_/g, ' ')}); } } } catch (e) {} }

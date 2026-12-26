@@ -33,3 +33,4 @@ Credits removed (Daniel 2026-12-16): the source, author and licence of every ass
 | q_smg.glb | unknown | unknown | unknown |
 | q_sniper.glb | unknown | unknown | unknown |
 | q_spear.glb | unknown | unknown | unknown |
+| dragonslayer.glb | [Berserk Armor](https://sketchfab.com/3d-models/berserk-armor-1df49f839f674e3fb7a3d3481caf0855) (the sword of that model, on its own) | Angy97 | CC Attribution |

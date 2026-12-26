@@ -2144,4 +2144,8 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   reviewer agent scored every creature 8+/10 (contact sheets, not checked on Windows). Runtime plays them (Pop.hurt / attack / kill, up after 20-25 s),
   test keys Z / O / X; still no damage. The 105 library creatures (`lacks`) are not done. Claude's calls: which way each body falls, own vs made per clip,
   the 20-25 s get-up, the test keys.
+- **His own 46 downloads (2026-12-26)**: "sort and insert to the relevant libraries". Open licences in the repo, the rest in a pack only on his PC (`v3/local`, README
+  "Mr D's own downloads + the Local pack"; never commit it). Claude's calls: which creature gets which rank / themes / size, cities cut into single buildings and scaled
+  down for the small planet, people and ship as scenery that stands still, the bodies' own moves left out. Fixed on the way: "Place it for me" sent sea creatures to
+  Heartland, whose lakes are dry; they go to Overgrowth now. Not checked on Windows.
 - Next, when he asks: the mechanics (fighting creatures, levels, teams of four, the Worldwalker as the final fight).

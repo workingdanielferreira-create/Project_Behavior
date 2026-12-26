@@ -83,6 +83,10 @@ EXTRA_EXCLUDES = [
     "roster.json",  # start-menu roster (laser/roster.py), per player
     "Lib/",        # pip-installed packages (PyQt5, numpy) - huge, per-PC
     "Scripts/",    # pip-generated launchers, rewritten on every pip install
+    # The PC-only asset pack (v3/README.md "Local pack"): never in the public repo
+    "v3/local/",
+    "characters/bases/local/",
+    "characters/weapons3d/local_*",
 ]
 
 # GitHub refuses files over 100 MB and warns from 50 MB.
@@ -209,6 +213,13 @@ def _git_blob_sha(content):
 
 def load_ignore_patterns():
     patterns = list(EXTRA_EXCLUDES)
+    # Rig Forge copies of the pack's creatures (characters/monsters/<id>.glb)
+    try:
+        patterns += ["characters/monsters/" + n for n in os.listdir(
+            os.path.join(HERE, "v3", "local", "creatures"))
+            if n.lower().endswith(".glb")]
+    except OSError:
+        pass
     try:
         with open(os.path.join(HERE, ".gitignore"), "r",
                   encoding="utf-8-sig") as f:
