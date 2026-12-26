@@ -157,6 +157,7 @@ function catalog() {
     const base = new Map(); G.list.forEach(e => { const b = nameOf(e).replace(/_\d+$/, ''); if (!base.has(b)) base.set(b, []); base.get(b).push(e); });
     for (const [b, es] of base) { const id = 'cover:' + kitOfEntry(t, es[0]) + ':' + b; if (gk.has(id)) continue; gk.add(id);
       add({id, label: nice(b), group: 'Ground cover', kind: 'cover', sub: key, theme: t, list: es, h: G.h, wide: G.wide, kits: [...new Set(es.map(e => kitOfEntry(t, e)))], r: 4, n: key === 'grass' ? 12 : 6}); } }
+  if (typeof window !== 'undefined') (window.PAINT_EXTRA || []).forEach(add);   // js/cave3d.js, js/flow3d.js
   // the same name twice (two themes' "Common tree"): say whose art it is
   const cnt = {}; L.forEach(o => { const k = o.group + '|' + o.label; cnt[k] = (cnt[k] || 0) + 1; });
   L.forEach(o => { if (cnt[o.group + '|' + o.label] > 1 && o.theme && !/\(/.test(o.label)) o.label += ' (' + tl(o.theme) + ')'; });

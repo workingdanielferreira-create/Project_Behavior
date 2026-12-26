@@ -2145,3 +2145,11 @@ reading a VRM file's own spring settings in base_import.py; long hair lifting of
   test keys Z / O / X; still no damage. The 105 library creatures (`lacks`) are not done. Claude's calls: which way each body falls, own vs made per clip,
   the 20-25 s get-up, the test keys.
 - Next, when he asks: the mechanics (fighting creatures, levels, teams of four, the Worldwalker as the final fight).
+
+## Caves, tunnels and running water painters (Mr D 2026-12-26)
+
+- Asked: a "cave" painter (holes into mountains, tunnels into the ground) and a "running water" painter (water as normal; an opening in its space lets it flow into the
+  channel). Built: README "Caves, tunnels and running water" (`js/cave3d.js`, `js/flow3d.js`).
+- His pick on a card: once its bank opens, running water **runs dry**. "Keeps flowing (a spring)" stays as an option on the brush.
+- Claude's calls, not his: cavern and shaft brushes, crystals that light the rock, see-through roofs while painting, tunnels ending in the rock by default, craters opening a bank.
+- Checked headless on rendered frames and in simulated fights, not on Windows.

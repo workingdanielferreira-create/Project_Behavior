@@ -46,7 +46,7 @@ function updFighter(f){
   const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0&&!ppBlocking(f);   // parryphase.js: a block stands its ground
   let mx=0,my=0,drift=0,lv=1;
   if(f.side===0&&human&&inputDir&&playerDriven(f)){lv=playerLv(f);mx=inputDir[0];my=inputDir[1];drift=f.k.speed*1.25*lvMul(f,lv)*inputMag;f.manualUntil=tick+ms2t(600);}
-  else if(!handson&&!(f.side===0&&tick<f.manualUntil)){const sty=styleTarget(f,e);const tgt=sty||moveTarget(f,e);if(tgt){const dx=tgt[0]-f.x,dy=tgt[1]-f.y,d=Math.hypot(dx,dy);
+  else if(!handson&&!(f.side===0&&tick<f.manualUntil)){const cvw=typeof caveRoute==='function'?caveRoute(f,e):null,sty=cvw?null:styleTarget(f,e);const tgt=cvw||sty||moveTarget(f,e);if(tgt){const dx=tgt[0]-f.x,dy=tgt[1]-f.y,d=Math.hypot(dx,dy);
       const it=sty?'style':f.tp.intent;
       if(free&&(d>170||(f.k.blink>.5&&d>f.k.reach*1.3))&&['engage','punish','reset','feint','pressure'].includes(it)&&f.snapCd<=tick&&Math.random()<.35){const over=Math.min(d,rnd(260,520));snapTo(f,f.x+dx/d*over,f.y+dy/d*over,Math.random()<f.k.blink,false,['engage','punish','pressure'].includes(it)?e.z:f.zWant);}
       else if(d>4){lv=aiLv(f,it,d);mx=dx/d;my=dy/d;drift=f.k.speed*(sty?sty[2]:(SPEEDMUL[it]||1))*(burst()?1.15:1)*lvMul(f,lv)*Math.min(1,d/(['engage','pressure','punish'].includes(it)?30:90));}}

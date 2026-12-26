@@ -115,10 +115,26 @@ window.AIcons = (() => {
     x.save(); x.clip(); const p = x.createPattern(im, 'repeat'); const k = .3; p.setTransform && p.setTransform(new DOMMatrix().scale(k, k)); x.fillStyle = p; x.fillRect(0, 0, SZ, SZ); x.restore();
     x.restore(); x.lineWidth = 3; x.strokeStyle = 'rgba(20,24,40,.7)'; x.beginPath(); x.ellipse(m, m * 1.08, m * .92, m * .7, 0, 0, 7); x.stroke();
     return c.toDataURL('image/png'); }
+  // caves, tunnels and running water: a cut through the ground, the way a side view shows them
+  function cutPic(d) { const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d'), S0 = SZ / 100, id = d.id; x.scale(S0, S0); x.lineJoin = x.lineCap = 'round';
+    const line = (f, col, w) => { x.beginPath(); f(); x.lineWidth = w || 2.5; x.strokeStyle = col || '#1c2036'; x.stroke(); };
+    const hill = id === 'cave:hole', top = () => { x.moveTo(4, 88); if (hill) { x.lineTo(4, 74); x.lineTo(18, 72); x.bezierCurveTo(34, 60, 40, 14, 62, 12); x.bezierCurveTo(80, 12, 88, 40, 96, 48); } else { x.lineTo(4, 34); x.bezierCurveTo(30, 28, 66, 38, 96, 32); } x.lineTo(96, 88); x.closePath(); };
+    const rock = x.createLinearGradient(0, 10, 0, 90); rock.addColorStop(0, '#8d7f78'); rock.addColorStop(1, '#4d4653');
+    x.beginPath(); top(); x.fillStyle = rock; x.fill(); x.save(); x.clip(); line(() => { top(); }, '#6fb04c', 12);
+    const hollow = f => { x.beginPath(); f(); x.fillStyle = '#1d1a2c'; x.fill(); line(f, '#d9b48a', 2.2); };
+    if (hill) hollow(() => { x.moveTo(6, 73); x.lineTo(70, 73); x.bezierCurveTo(82, 72, 80, 50, 66, 50); x.lineTo(20, 52); });
+    else if (id === 'cave:tunnel') hollow(() => { x.moveTo(8, 22); x.lineTo(34, 24); x.bezierCurveTo(48, 40, 56, 50, 96, 50); x.lineTo(96, 72); x.bezierCurveTo(50, 74, 34, 58, 8, 30); });
+    else if (id === 'cave:cavern') { hollow(() => { x.moveTo(14, 78); x.bezierCurveTo(12, 44, 34, 46, 50, 45); x.bezierCurveTo(70, 45, 88, 48, 86, 78); x.closePath(); }); [[34, 78, 9], [66, 78, 12]].forEach(([a, b, h]) => { x.beginPath(); x.moveTo(a - 4, b); x.lineTo(a, b - h); x.lineTo(a + 5, b); x.fillStyle = '#7fe3ff'; x.fill(); }); }
+    else if (id === 'cave:shaft') hollow(() => { x.moveTo(36, 20); x.lineTo(38, 78); x.lineTo(62, 78); x.lineTo(64, 20); });
+    else { x.beginPath(); x.moveTo(8, 20); x.lineTo(52, 20); x.lineTo(56, 44); x.bezierCurveTo(68, 60, 80, 70, 98, 72); x.lineTo(98, 10); x.lineTo(8, 10); x.fillStyle = '#bfe3f5'; x.fill();
+      x.beginPath(); x.moveTo(12, 38); x.lineTo(54, 38); x.bezierCurveTo(68, 50, 78, 62, 98, 63); x.lineTo(98, 78); x.bezierCurveTo(74, 76, 62, 64, 52, 50); x.bezierCurveTo(40, 68, 18, 64, 12, 38); x.fillStyle = '#2f95dc'; x.fill();
+      line(() => { x.moveTo(12, 38); x.lineTo(54, 38); x.bezierCurveTo(68, 50, 78, 62, 98, 63); }, '#ffffff', 3.5); line(() => { x.moveTo(60, 50); x.bezierCurveTo(70, 60, 80, 68, 92, 70); }, '#a9dcff', 2.2); }
+    x.restore(); line(top, 'rgba(20,24,40,.85)', 2.5); return c.toDataURL('image/png'); }
   // the picture of asset d: a data URL, or null (its art is not in yet)
   function draw(d) {
     if (d.kind === 'tool' || d.pick) return flat(d);
     if (d.kind === 'path') return pathPic(d);
+    if (d.kind === 'cave' || d.run) return cutPic(d);
     if (!world || !setup()) return null;
     let obj = null;
     if (d.kind === 'land') { const P = WP.preview(d.id); if (P) obj = land(P); }

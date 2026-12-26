@@ -24,9 +24,35 @@ const bendP=v=>PLANET?World3D.bendV(v):v;          // a flat scene point -> wher
    ground below and fall; a gentle slope is walked; a cliff (steeper than max_slope_deg and higher than step_up_m) blocks
    (slide along it, the AI jumps up it, a hard throw = CLIFF SPLAT). Shots keep their true height (a level shot flies out
    over a valley, a mountain side stops it). */
-const terrM=(x,z)=>PLANET&&world&&world.terrOn?world.hFlat(x,z):0;   // scene units -> ground height (m)
-const terrPx=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y))/K:0;   // sim px -> ground height (px)
-terrHook=(x,y)=>PLANET&&world&&world.terrOn?world.hFlat(pX(x),pZ(y)):0;
+/* Painted tunnels (js/cave3d.js, Mr D 2026-12-26): a roofed spot has two grounds, the rock on top and the floor under it.
+   f.cvU = this fighter is under the roof. Everything else asked at a spot (FX, shots, dust, the camera) belongs to the
+   fight nearest to it, so it reads the ground of the nearest fighter. caveAny = somebody is in a tunnel (else no cost). */
+let caveAny=false,caveL=[];
+function caveUnderAt(x,y){let b=null,bd=Infinity;for(const f of caveL){const d=(f.x-x)**2+(f.y-y)**2;if(d<bd){bd=d;b=f;}}return !!(b&&b.cvU);}
+// solid rock stops a fighter in a tunnel, whatever moves it (a jump, a dash, a hard throw): no head room there, or no way up
+function caveWall(f,I){const P=f.tgP;if(!P||Math.hypot(f.x-P.x,f.y-P.y)>TERR_TELE)return false;
+  return I&&I.roofed?I.vault-I.floor<1.7&&I.floor>P.h*K+.02:(I?I.floor:world.hFlat(pX(f.x),pZ(f.y)))>(P.h+Math.max(0,f.z))*K+1.2;}
+function caveLayers(){if(!world.cvN){if(caveAny||caveL.length){caveL.forEach(f=>{f.cvU=f.cvR=false;});caveAny=false;caveL=[];}return;}
+  caveL=allFighters();
+  for(const f of caveL){let I=world.caveFlat(pX(f.x),pZ(f.y));
+    if(f.cvU&&caveWall(f,I)){const P=f.tgP;terrBlock(f,P,f.x-P.x,f.y-P.y,1e9);I=world.caveFlat(pX(f.x),pZ(f.y));if(caveWall(f,I)){f.x=P.x;f.y=P.y;f.tgP={x:f.x,y:f.y,h:P.h};I=world.caveFlat(pX(f.x),pZ(f.y));}}
+    const roof=!!(I&&I.roofed);
+    if(!roof){f.cvU=false;f.cvC=null;}
+    else{const P=f.tgP,far=!P||Math.hypot(f.x-P.x,f.y-P.y)>TERR_TELE;
+      if(far){const e=caveL.find(o=>o.side!==f.side&&o!==f&&Math.hypot(o.x-f.x,o.y-f.y)*K<5);f.cvU=e?!!(e.cvU||!e.cvR&&e.tgP&&e.tgP.h*K<I.top-1.2):!!f.cvU;}   // a blink lands on the layer of whoever it went to
+      else if(!f.cvR)f.cvU=(P.h+Math.max(0,f.z))*K<I.top-1.2;   // walked in under the roof, or onto it
+      f.cvC=f.cvU?Math.max(.15,I.vault-I.floor-2.1)/K:null;}   // head room: the highest the feet get (px)
+    f.cvR=roof;}
+  caveAny=caveL.some(f=>f.cvU);}
+// rock between two fighters: one is under a roof, the other on top of it or outside in another stretch
+function caveBlocked(a,b){return !!(caveAny&&a&&b&&!!a.cvU!==!!b.cvU&&(a.cvR&&b.cvR||Math.hypot(a.x-b.x,a.y-b.y)*K>9));}
+// the AI finds the way in or out: the next spot of the tunnel to walk to (sim px), or null = straight on
+function caveRoute(f,e){if(!caveAny||!world||(!f.cvU&&!e.cvU)||(f.sx&&f.sx.space))return null;
+  if(!f.cvWay||tick>=f.cvWayT){f.cvWayT=tick+ms2t(180);const at=o=>world.surfaceU(pX(o.x),pZ(o.y)),u=Cave3D.route(world,at(f),!!f.cvU,at(e),!!e.cvU);f.cvWay=[u];}
+  const u=f.cvWay[0];if(!u)return null;const p=world.flatOf(u);return [p.x/K+W/2,p.z/K+H/2];}
+const terrM=(x,z)=>PLANET&&world&&world.terrOn?(caveAny&&caveUnderAt(x/K+W/2,z/K+H/2)?world.hFloorFlat(x,z):world.hFlat(x,z)):0;   // scene units -> ground height (m)
+const terrPx=(x,y)=>terrM(pX(x),pZ(y))/K;   // sim px -> ground height (px)
+terrHook=(x,y)=>terrM(pX(x),pZ(y));
 // dug depth (m) of a crater / trench at a flat scene spot (x, z) (world3d.js holeAt; groundsense.js)
 const planetHole=(x,z)=>PLANET&&world?world.holeAt(x,z):0;
 // the inverse: a drawn (bent) point -> the flat scene point that bends onto it (camera framing in drawn space)
@@ -38,11 +64,12 @@ function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='funct
   world.onBreak=(it,dir)=>{if(typeof camBreak==='function')camBreak(it);   // a camera hook (the destruction shot is archived: archive/camera_modes_2026-12-06)
     const a=world.flatOf(it.u);let dx=0,dy=0;if(dir){const b=world.flatOf(it.u.clone().addScaledVector(dir,.02).normalize());dx=b.x-a.x;dy=b.z-a.z;}
     impactEvent('break',a.x/K+W/2,a.z/K+H/2,dx,dy,it.kind==='pillar'?1.2:it.group==='buildings'?1.6:.8);};   // impactlive.js
+  caveAny=false;caveL=[];world.underAt=u=>{if(!caveAny)return false;const p=world.flatOf(u);return caveUnderAt(p.x/K+W/2,p.z/K+H/2);};   // js/cave3d.js
   world.onHazard=planetHazard;world.onCave=planetCave;   // falling rubble, cave-ins (js/destruct3d.js)
   scene.background=new THREE.Color(world.pal.sky[1]);const fr=world.fogRange();
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
-  if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.wIn=false;f.wDepth=0;}}));   // new ground: walk from here
+  if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.cvU=f.cvR=false;f.wIn=false;f.wDepth=0;}}));   // new ground: walk from here
   if(typeof sysBuild==='function')sysBuild();   // space3d.js: the planet system (the other planets, wells, planet HP)
   if(typeof wildPopulate==='function')wildPopulate();}   // wild.js: the creatures
 let planetFog=null;
@@ -91,6 +118,7 @@ function planetFrame(rdt,idle){if(!PLANET||!world)return;
   const c=planetAnchor();if(c&&!idle)world.setAnchor(pX(c[0]),pZ(c[1]),false,rdt*(c[2]?3:1));   // tighter while tracking
   // seen from orbit (title) the haze would hide the planet: push it out there
   if(planetFog&&scene.fog){scene.fog.near=idle?Math.max(planetFog[0],world.R*3):planetFog[0];scene.fog.far=idle?Math.max(planetFog[1],world.R*6):planetFog[1];}
+  if(world.cvFade){const t=caveAny&&caveArm==null?.16:1;world.cvFade.value+=(t-world.cvFade.value)*Math.min(1,rdt*5);}   // the roof over the fight turns see-through when the camera is outside
   world.update(rdt,cam.position,it=>!allFighters().some(f=>{const p=world.flatOf(it.u);return Math.hypot(pX(f.x)-p.x,pZ(f.y)-p.z)<it.cols.reduce((m,c)=>Math.max(m,c.r),1)+1.5;}));}
 // title screen: the little planet seen from orbit
 function planetIdleCam(){const t=performance.now()/1000*.08,R=world.R,D=R*1.25+28,A=world.A;
@@ -99,7 +127,19 @@ function planetIdleCam(){const t=performance.now()/1000*.08,R=world.R,D=R*1.25+2
 // Mountains & valleys: the camera never sits inside the ground, and rises until its line of sight to the fight clears the
 // terrain between (eased, so it glides up over a ridge instead of popping).
 let camTerrLift=0;
+/* In a tunnel the camera stays in it: from the fight back toward where the shot wants it, stopping before the first rock
+   (floor, wall or vault). false = the look point itself is in rock (the two fighters are in different stretches): the
+   normal camera then looks down through the roof, which dithers see-through. */
+let caveArm=null;
+function caveCam(look){const lx=look.x/K+W/2,ly=look.z/K+H/2;if(!caveUnderAt(lx,ly)){caveArm=null;return false;}
+  const c=cam.position,d=new THREE.Vector3().subVectors(c,look),L=d.length();if(L<.01)return false;d.divideScalar(L);
+  const clear=(x,y,z)=>{const I=world.caveFlat(x,z);if(I&&I.roofed)return y>I.floor+.3&&y<I.vault-.3;return y>(I?I.floor:world.hFlat(x,z))+.3;};
+  if(!clear(look.x,look.y,look.z)){const I=world.caveFlat(look.x,look.z);if(!I||!I.roofed||I.vault-I.floor<1.6){caveArm=null;return false;}look.y=Math.max(I.floor+.8,Math.min(I.vault-.5,look.y));if(!clear(look.x,look.y,look.z)){caveArm=null;return false;}}
+  let t=0;for(const st=.25;t+st<=L;t+=st)if(!clear(look.x+d.x*(t+st),look.y+d.y*(t+st),look.z+d.z*(t+st)))break;if(t+.25>L)t=L;
+  if(t<1.2){caveArm=null;return false;}
+  caveArm=caveArm==null||t<caveArm?t:caveArm+(t-caveArm)*.08;c.copy(look).addScaledVector(d,Math.min(t,caveArm));return true;}
 function planetCam(look){
+  if(caveAny&&caveCam(look)){camTerrLift=0;const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);return;}
   if(world&&world.terrOn){const c=cam.position;let need=Math.max(0,terrM(c.x,c.z)+1.6-c.y);
     for(let i=1;i<10;i++){const t=i/10,x=c.x+(look.x-c.x)*t,z=c.z+(look.z-c.z)*t,y=c.y+(look.y-c.y)*t,d=terrM(x,z)+.9-y;if(d>0)need=Math.max(need,d/(1-t));}
     camTerrLift+=(need-camTerrLift)*(need>camTerrLift?.25:.06);c.y+=Math.max(camTerrLift,terrM(c.x,c.z)+1.6-c.y);}
@@ -123,7 +163,7 @@ let planetSolids=null;
 function nearSolids(){if(world.solidsDirty){world.solidsDirty=false;planetSolids=null;}   // a structure lost cells / fell (js/destruct3d.js)
   if(planetSolids&&planetSolids.t===tick)return planetSolids.l;const l=[];
   for(const c of world.solids){const it=c.item;if(it.dead||c.off)continue;const p=world.flatOf(c.u);if(p.th*world.R>140)continue;
-    l.push({c,it,x:p.x/K+W/2,y:p.z/K+H/2,r:c.r/K,h:c.h/K});}
+    l.push({c,it,x:p.x/K+W/2,y:p.z/K+H/2,r:c.r/K,h:c.h/K,rf:world.cvN?(c._rf===undefined?(c._rf=!!(world.caveU(c.u)||{}).roofed):c._rf):false});}   // rf: it stands on the rock over a tunnel
   planetSolids={t:tick,l};return l;}
 // sim spot (px, height px) -> planet-root point (m): where a hit lands on a structure (js/destruct3d.js)
 function planetAt(x,y,z){const u=world.surfaceU(pX(x),pZ(y));return u.multiplyScalar(world.R+world.hU(u)+Math.max(0,z||0)*K+1);}
@@ -178,7 +218,7 @@ function terrBlock(f,P,dx,dy,rise){const T=WC().terrain,e=6;
      (planetWaterDepth, gravity.js).
    Shots (planetShot) and travelling FX / beam heads (planetFx) that skim or dive into it ripple / splash it the same way.
    An 'empty' result (the whole lake thrown out) gets a callout + shake. */
-function waterAt(x,y){return PLANET&&world&&world.waterOn?world.waterFlat(pX(x),pZ(y)):null;}
+function waterAt(x,y){if(!PLANET||!world||!world.waterOn)return null;if(caveAny&&caveUnderAt(x,y)){world._cvMode=1;try{return world.waterFlat(pX(x),pZ(y));}finally{world._cvMode=0;}}return world.waterFlat(pX(x),pZ(y));}
 // depth of water over fighter f's feet if it stood at height z (px over the ground); 0 = dry
 function planetWaterDepth(f,z){const w=waterAt(f.x,f.y);return w?Math.max(0,w.level-(w.ground+Math.max(0,z==null?f.z:z)*K)):0;}
 function planetWade(f){if(!f.wDepth)return 1;const Wt=WC().water;return 1-Math.min(.95,Wt.wade_slow_pct/100)*Math.min(1,f.wDepth/Math.max(.05,Wt.wade_depth_m));}
@@ -205,9 +245,9 @@ function waterFx(e,I){if(!WC().water.shots)return;const G=e.H,w=world.waterFlat(
   if(tick-(I._wWT||0)<4)return;I._wWT=tick;I._wIn=dep>0;
   if(dep>0)world.waterHit(w.b,w.u,dir,sp,{size:sz*.7,wake:true,down:0});
   else world.ripple(w.b,w.u,.06*sz*WC().water.ripple_size_pct/100,1,3,1.5,0);}   // a low skim
-function planetTick(){if(!PLANET||!world)return;planetWrap();if(world.terrOn)for(const f of allFighters())planetTerrain(f);if(world.waterOn)planetWater();const L=nearSolids();
+function planetTick(){if(!PLANET||!world)return;planetWrap();caveLayers();if(world.terrOn)for(const f of allFighters()){planetTerrain(f);if(f.cvU&&f.cvC!=null&&f.z>f.cvC){f.z=f.cvC;if(f.vz>0)f.vz=0;}}if(world.waterOn)planetWater();const L=nearSolids();
   for(const f of allFighters()){
-    for(const s of L){if(f.z>s.h)continue;const dx=f.x-s.x,dy=f.y-s.y,d=Math.hypot(dx,dy)||.001,rr=s.r+BODY_R;if(d>=rr)continue;
+    for(const s of L){if(f.z>s.h||(f.cvU&&s.rf))continue;const dx=f.x-s.x,dy=f.y-s.y,d=Math.hypot(dx,dy)||.001,rr=s.r+BODY_R;if(d>=rr)continue;
       const nx=dx/d,ny=dy/d,sp=Math.hypot(f.vx,f.vy),into=-(f.vx*nx+f.vy*ny);const C=cfgOf(s.it);
       if(s.it.breakable&&C&&f.stun>0&&sp>=C.break_speed){   // smash straight through
         if(world.hitItem(s.it,0,sp,world.tangentAt(s.it.u,f.vx,f.vy),planetAt(f.x,f.y,f.z))==='break'){f.vx*=.7;f.vy*=.7;shake=Math.max(shake,.5);hitstopMs=Math.max(hitstopMs,60);fx_dust(s.x,s.y,6);director.hits++;planetSolids=null;continue;}}
@@ -229,7 +269,8 @@ function planetShot(s){if(!PLANET||!world)return false;if(world.waterOn)waterSho
           fx_sparks(s.x,s.y,0xffc857,8,4,.4);fx_dust(s.x,s.y,2);const su=world.surfaceU(pX(s.x),pZ(s.y));world.scorch(su,.5);if(world.groundHit)world.groundHit(su,s.dmg,.5);return true;}
         s.tgA=h+(.15-1.1)/K;s.z=s.tgA-h;}   // skims a gentle slope
       P[0]=s.x;P[1]=s.y;P[2]=h;}}
-  for(const o of nearSolids()){if((s.z||0)>o.h)continue;if(Math.hypot(s.x-o.x,s.y-o.y)>o.r+10)continue;const it=o.it;
+  const und=caveAny&&caveUnderAt(s.x,s.y);
+  for(const o of nearSolids()){if((s.z||0)>o.h||(und&&o.rf))continue;if(Math.hypot(s.x-o.x,s.y-o.y)>o.r+10)continue;const it=o.it;
     if(it.group==='pillars'&&!WC().pillars.block_shots)continue;
     const res=world.hitItem(it,s.dmg,0,world.tangentAt(it.u,s.vx,s.vy),planetAt(s.x,s.y,s.z));
     if(res==='break'){planetSolids=null;fx_dust(o.x,o.y,5);continue;}
@@ -239,7 +280,8 @@ function planetShot(s){if(!PLANET||!world)return false;if(world.waterOn)waterSho
 function planetHit(t,wv,dm){if(!PLANET||!world)return;planetBlast(t.x,t.y,t.z,40+wv*28,dm*(wv>=3?1.5:1));}
 // blast at sim spot: radius px, damage; z = height (px) of the blast
 function planetBlast(x,y,z,rPx,dmg){if(!PLANET||!world)return 0;let n=0;
-  for(const o of nearSolids()){if((z||0)>o.h+40)continue;const d=Math.hypot(x-o.x,y-o.y)-o.r;if(d>rPx)continue;
+  const und=caveAny&&caveUnderAt(x,y);
+  for(const o of nearSolids()){if((z||0)>o.h+40||(und&&o.rf))continue;const d=Math.hypot(x-o.x,y-o.y)-o.r;if(d>rPx)continue;
     const k=1-.5*Math.max(0,d)/rPx;if(world.hitItem(o.it,dmg*k,0,world.tangentAt(o.it.u,o.x-x,o.y-y),planetAt(x,y,z))==='break'){n++;fx_dust(o.x,o.y,4);}}
   if(world.groundHit)world.groundHit(world.surfaceU(pX(x),pZ(y)),dmg,rPx*K);   // caves (js/destruct3d.js)
   if(n){planetSolids=null;shake=Math.max(shake,.35);}return n;}
