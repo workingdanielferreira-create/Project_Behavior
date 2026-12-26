@@ -54,6 +54,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 70%; }
 .vbar .tsp { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--fg); background: var(--panel);
   border: 1px solid var(--line); border-radius: 7px; padding: 3px 9px; min-height: 32px; box-sizing: border-box; }
+/* Detail + POV: the readout and the buttons that belong to other views step aside, so they don't cover the work */
+.stage[data-view="detail"] .hud, .stage[data-view="pov"] .hud, .stage[data-view="detail"] #vSpin, .stage[data-view="pov"] #vSpin,
+.stage[data-view="detail"] #reroll, .stage[data-view="pov"] #reroll, .stage[data-view="orbit"] #vSee, .stage[data-view="ground"] #vSee, .stage[data-view="orbit"] #camSpL, .stage[data-view="ground"] #camSpL,
+.stage[data-click="none"] #fxAgain, .stage[data-click="none"] #tSpL { display: none; }
+.stage[data-view="detail"] .vbar, .stage[data-view="pov"] .vbar { max-width: calc(100% - 20px); }
 .vbar .tsp input { width: 110px; accent-color: var(--accent); }
 .tip { position: absolute; left: 12px; bottom: 10px; font-family: var(--mono); font-size: 11px; color: #a9b3cc; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .grip { position: absolute; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 5; touch-action: none; }
@@ -111,21 +116,24 @@ details[open] summary .chev { transform: rotate(90deg); }
     <select id="presetSel" title="Ready-made tiny-planet battle worlds (js/planetpresets.js). Applying one only changes what it lists; Save to keep it."><option value="">Planet preset…</option></select>
     <span id="status">Settings for the planet V3 fights on.</span>
   </div>
-  <div class="stage">
+  <div class="stage" data-view="orbit" data-click="blast">
     <canvas id="view" aria-label="Planet preview"></canvas>
     <div class="hud" id="hud"></div>
     <div class="vbar">
+      <button type="button" id="vDetail" aria-pressed="false" title="Close-up work on one spot: drag slides the ground, wheel zooms to the pointer, right drag turns and tilts, WASD glides. F flies to the spot under the pointer from any view; so does a double-click in Orbit view.">Detail view</button>
       <button type="button" id="vOrbit" aria-pressed="true">Orbit view</button>
       <button type="button" id="vGround" aria-pressed="false">Ground view</button>
-      <button type="button" id="vPov" aria-pressed="false" title="Walk the planet at a fighter's eye height: arrow keys / d-pad = walk and turn, A / D = side step, Shift = run, Space = jump (this world's gravity), drag = look round, wheel = zoom (out behind you or in through a lens, no limit). A gamepad works too (d-pad, left stick walks + side steps, right stick looks, A jumps, a trigger runs).">POV view</button>
+      <button type="button" id="vPov" aria-pressed="false" title="Walk the planet at a fighter's eye height. Paint works here too (left = paint, right drag = look). Arrow keys / d-pad = walk and turn, A / D = side step, Shift = run, Space = jump (this world's gravity), drag = look round, wheel = zoom (out behind you or in through a lens, no limit). A gamepad works too (d-pad, left stick walks + side steps, right stick looks, A jumps, a trigger runs).">POV view</button>
+      <button type="button" id="vSee" aria-pressed="true" title="Detail view and POV view: scenery between you and the work fades out, clouds and haze are off, and the POV walker passes through scenery. Off = everything solid, as in a fight.">See-through</button>
+      <label class="tsp" id="camSpL" title="How fast the keys move and turn you in Detail view and POV view">Move speed <input type="range" id="camSp" min="-2" max="2" step="0.25" value="0" aria-label="Move speed in Detail view and POV view"><span id="camSpV">x1</span></label>
       <button type="button" id="vSpin" aria-pressed="true">Spin</button>
       <button type="button" id="reroll">New random world</button>
       <select id="showPlanet" aria-label="Which planet of the planet system to preview" title="Preview planet 1, 2 or 3 (their themes: section Environment kits)"><option value="1">Planet 1</option><option value="2">Planet 2</option><option value="3">Planet 3</option></select>
       <select id="clickFx" aria-label="What a click on the planet does" title="What a click on the planet fires"></select>
       <button type="button" id="fxAgain" title="Fire the picked FX again at the last spot (a new random roll each time)">Again</button>
-      <label class="tsp" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it. It also sizes the tested FX and their damage: 2000 px/s = as set (x1), 4000 = twice as big and twice the damage, 1000 = half.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s), also the size and damage of the tested FX"><span id="tSpeedV">2000</span>&nbsp;px/s · FX <span id="tFxK">x1.00</span></label>
+      <label class="tsp" id="tSpL" title="Click a lake (or the sea) to drop something into it this fast. Below the Water section's splash speed it only ripples; at or over the lake's hold it empties it. It also sizes the tested FX and their damage: 2000 px/s = as set (x1), 4000 = twice as big and twice the damage, 1000 = half.">Test splash <input type="range" id="tSpeed" min="100" max="8000" step="50" value="2000" aria-label="Test splash speed (px/s), also the size and damage of the tested FX"><span id="tSpeedV">2000</span>&nbsp;px/s · FX <span id="tFxK">x1.00</span></label>
     </div>
-    <div class="tip">Drag = turn round the planet (any way, over the poles) · right drag = pan · wheel = zoom (no limit) · click the planet = the picked test (test blast, an Impact FX blown away from the camera, or a ground cleave running away from the camera) · click water = test splash · Test splash also sizes the tested FX + their damage · Ground view to watch FX up close · POV view = walk the planet (arrows / d-pad, Shift run, Space jump, drag look, wheel zoom)</div>
+    <div class="tip" id="tip"></div>
     <div class="grip" id="gripL" role="separator" aria-orientation="vertical" aria-label="Asset painter width (drag, or arrow keys; double-click = default)" tabindex="0" hidden></div>
     <div class="grip" id="gripR" role="separator" aria-orientation="vertical" aria-label="Settings menu width (drag, or arrow keys; double-click = default)" tabindex="0"></div>
     <div id="flashOv" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
@@ -190,18 +198,23 @@ const ctl = (() => {
   function pan(dx, dy) { const {right, up} = axes(), k = cam.position.distanceTo(C.target) * 2 * Math.tan(cam.fov * Math.PI / 360) / Math.max(1, cvs.clientHeight);
     const d = right.multiplyScalar(-dx * k).addScaledVector(up, dy * k); cam.position.add(d); C.target.add(d); }
   const H = () => Math.max(1, cvs.clientHeight);
+  // Orbit view: the ground follows the pointer, so close in a drag is a small move, not a lap round the planet (radians per picture height)
+  const turnRate = () => { if (S.view !== 'orbit' || !world) return 2 * Math.PI; const h = cam.position.distanceTo(C.target) - world.R;
+    return Math.max(.05, Math.min(2 * Math.PI, 2.5 * Math.tan(cam.fov * Math.PI / 360) * h / world.R)); };
+  const stopSpin = () => { if (S.spin && S.view === 'orbit') { S.spin = false; $('vSpin').setAttribute('aria-pressed', false); } };   // grabbing the planet stops its spin (the Spin button starts it again)
   cvs.addEventListener('contextmenu', e => e.preventDefault());
-  cvs.addEventListener('pointerdown', e => { if (!C.enabled) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { cvs.setPointerCapture(e.pointerId); } catch (er) {}
+  cvs.addEventListener('pointerdown', e => { if (!C.enabled) return; stopSpin(); pts.set(e.pointerId, [e.clientX, e.clientY]); try { cvs.setPointerCapture(e.pointerId); } catch (er) {}
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); mode = 'pinch'; return; }
     const b = e.pointerType === 'touch' ? C.mouseButtons.LEFT : e.button === 2 ? C.mouseButtons.RIGHT : e.button === 1 ? C.mouseButtons.MIDDLE : C.mouseButtons.LEFT;
     mode = b === THREE.MOUSE.PAN ? 'pan' : b === THREE.MOUSE.DOLLY ? 'dolly' : 'turn'; vx = vy = 0; });
   cvs.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p || !C.enabled) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
     if (mode === 'pinch') { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && d) zoomK *= pinch / d; pinch = d; return; }
     if (mode === 'pan') pan(dx, dy); else if (mode === 'dolly') zoomK *= Math.exp(dy * .005);
-    else { pend[0] += 2 * Math.PI * dx / H(); pend[1] += 2 * Math.PI * dy / H(); } });
+    else { const k = turnRate() / H(); pend[0] += k * dx; pend[1] += k * dy; } });
   const up = e => { pts.delete(e.pointerId); if (pts.size < 2 && mode === 'pinch') mode = pts.size ? 'turn' : null; if (!pts.size) mode = null; };
   cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
-  cvs.addEventListener('wheel', e => { if (!C.enabled) return; e.preventDefault(); zoomK *= Math.exp(Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode ? 33 : 1))) * .0012); }, {passive: false});
+  cvs.addEventListener('wheel', e => { if (!C.enabled) return; e.preventDefault(); stopSpin(); zoomK *= Math.exp(Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode ? 33 : 1))) * .0012); }, {passive: false});
+  C.still = () => { vx = vy = 0; zoomK = 1; pend = [0, 0]; mode = null; pts.clear(); };   // no leftover flick / zoom after another view
   C.update = () => {
     if (mode === 'turn') { vx = pend[0]; vy = pend[1]; turn(vx, vy); } else if (C.enableDamping && (Math.abs(vx) + Math.abs(vy) > 1e-5)) { vx *= .9; vy *= .9; turn(vx, vy); } else vx = vy = 0;
     pend = [0, 0];
@@ -269,11 +282,24 @@ function rebuild(keepCam) {
 // ranges: what this preview world picked, beside each range (world3d.js rollCfg)
 function showRolled() { const R = (world && world.cfg.rolled) || {};
   document.querySelectorAll('#side [data-roll]').forEach(e => { const v = R[e.dataset.roll]; e.textContent = v == null ? '…' : String(+v.toFixed(3)); }); }
-function setView(v) { S.view = v; $('vOrbit').setAttribute('aria-pressed', v === 'orbit'); $('vGround').setAttribute('aria-pressed', v === 'ground'); $('vPov').setAttribute('aria-pressed', v === 'pov');
-  const R = world ? world.R : 55; ctl.enabled = v !== 'pov'; cam.up.set(0, 1, 0);
+const TIPS = {
+  detail: 'Drag = slide the ground · wheel = zoom to the pointer · right drag = turn / tilt · W A S D = glide (Shift faster) · Q / E = turn · double-click or F = fly to a spot · Orbit view = back to the whole planet · while painting: middle drag, or Space + drag, slides',
+  orbit: 'Double-click a spot (or F) = go in close · wheel in = Detail view · drag = turn round the planet · right drag = pan · click = the picked test',
+  ground: 'Drag = turn round the start spot · right drag = pan · wheel = zoom · click = the picked test · F = fly to the spot under the pointer in Detail view',
+  pov: 'W A S D / arrows = walk · Shift = run · Space = jump · drag = look · wheel = pull back / lens · Paint on: left paints, right drag looks · Move speed = how fast you walk'};
+// Detail view keeps its own click pick (nothing, unless you choose a test): a click there never blows up the work
+const CLICK_KEY = () => S.view === 'detail' ? 'pbWorld3dClickDetail' : 'pbWorld3dClick';
+function showClick() { const sel = $('clickFx'); let v = null; try { v = localStorage.getItem(CLICK_KEY()); } catch (e) {} sel.value = v && sel.querySelector('option[value="' + v + '"]') ? v : S.view === 'detail' ? 'none' : 'blast'; stageClick(); }
+function stageClick() { document.querySelector('.stage').dataset.click = $('clickFx').value; }
+function setView(v, to) { const from = S.view, at = from === 'detail' && window.DetailCam ? DetailCam.spot() : from === 'pov' ? POV.u : null; POV.fromView = from; POV.keys.clear(); POV.drag = null; POVPT.clear();
+  S.view = v; for (const [id, k] of [['vDetail', 'detail'], ['vOrbit', 'orbit'], ['vGround', 'ground'], ['vPov', 'pov']]) $(id).setAttribute('aria-pressed', v === k); $('tip').textContent = TIPS[v]; document.querySelector('.stage').dataset.view = v; showClick();
+  const R = world ? world.R : 55; ctl.enabled = v === 'orbit' || v === 'ground'; ctl.still();
+  if (v === 'detail' && window.DetailCam) { if (POV.body) POV.body.visible = false; S.spin = false; $('vSpin').setAttribute('aria-pressed', false); DetailCam.enter(to); return; }
+  cam.up.set(0, 1, 0);
   if (v !== 'pov') { if (POV.body) POV.body.visible = false; cam.fov = 50; cam.near = .1; cam.far = 4000; cam.updateProjectionMatrix(); }
-  if (v === 'pov') { povStart(); return; }
-  if (v === 'orbit') { ctl.target.set(0, -R, 0); cam.position.set(R * 1.6, R * .7, R * 1.9); ctl.minDistance = R * 1.05; ctl.maxDistance = Infinity; }
+  if (v === 'pov') { povStart(from === 'detail' ? at : null); return; }
+  if (v === 'orbit') { ctl.target.set(0, -R, 0); if (at && world) { const w = at.clone().applyQuaternion(world.root.quaternion); if (Math.abs(w.y) > .98) cam.up.set(0, 0, -1); cam.position.copy(w).multiplyScalar(R * 3).add(ctl.target); } else cam.position.set(R * 1.6, R * .7, R * 1.9);
+    ctl.minDistance = R * 1.05; ctl.maxDistance = Infinity; }
   else { const hy = world && world.terrOn ? world.hU(new THREE.Vector3(0, 1, 0)) : 0;   // on the start ground (Water: the start island)
     ctl.target.set(0, 1 + hy, 0); cam.position.set(0, 4.5 + hy, 11); ctl.minDistance = .5; ctl.maxDistance = Infinity; }
   ctl.update(); }
@@ -336,12 +362,18 @@ $('tSpeed').oninput = () => { showFxK(); try { localStorage.setItem('pbWorld3dSp
 try { const v = +localStorage.getItem('pbWorld3dSplash'); if (v >= 100 && v <= 8000) $('tSpeed').value = v; } catch (e) {} showFxK();
 // click the planet = a test blast (game: hits, throws, K.O.s and splats do this)
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let downAt = null;
-cvs.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+cvs.addEventListener('pointerdown', e => { downAt = e.button === 0 ? [e.clientX, e.clientY] : null; });
 cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || !world) return; downAt = null;
-  const r = cvs.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
+  // where a double-click flies you in (Orbit / Detail view) the test waits for Windows' double-click time first; Ground and POV fire at once
+  clearTimeout(clickT); if ($('clickFx').value === 'none' && !(window.WScene && WScene.on())) return; const x = e.clientX, y = e.clientY; if (window.WScene && WScene.on() || S.view === 'ground' || S.view === 'pov') clickAt(clickRay(x, y)); else { const L = clickRay(x, y); clickT = setTimeout(() => clickAt(L), 500); }; });
+let clickT = 0; cvs.addEventListener('dblclick', () => clearTimeout(clickT));
+// the clicked line of sight, kept in the planet's own space: moving the view during the wait never moves the test
+function clickRay(x, y) { const r = cvs.getBoundingClientRect(); mouse.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); cam.updateMatrixWorld(true); ray.setFromCamera(mouse, cam); world.root.updateMatrixWorld(true); return ray.ray.clone().applyMatrix4(world.root.matrixWorld.clone().invert()); }
+function clickAt(L) { if (!world) return;
+  world.root.updateMatrixWorld(true); ray.ray.copy(L).applyMatrix4(world.root.matrixWorld);
   const hit = ray.intersectObjects(world.cvTop ? [world.ground, world.cvTop] : [world.ground], false)[0], wh = ray.intersectObjects(world.waterMeshes(), false)[0];
   // water nearer than the ground there: drop something in (straight down) at the test speed
-  if (wh && (!hit || wh.distance <= hit.distance + .05)) { const b = wh.object.userData.water, u = world.root.worldToLocal(wh.point.clone()).normalize(), sp = +$('tSpeed').value;
+  if (wh && $('clickFx').value !== 'none' && (!hit || wh.distance <= hit.distance + .05)) { const b = wh.object.userData.water, u = world.root.worldToLocal(wh.point.clone()).normalize(), sp = +$('tSpeed').value;
     const hold = world.holdOf(b), res = world.waterHit(b, u, null, sp, {down: 1});
     status('Test splash ' + sp + ' px/s into the ' + b.kind + ' (it held ' + Math.round(hold) + ' px/s): ' + (res === 'empty' ? 'EMPTIED it' : res === 'splash' ? 'splash, ' + Math.round(b.amount * 100) + ' % left (some rains back)' : 'ripple only') + '.');
     drawHud(); return; }
@@ -355,10 +387,11 @@ cvs.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - d
   if (!hit) return;
   const u = world.root.worldToLocal(hit.point.clone()).normalize();
   if (window.WScene && WScene.click(u)) return;   // "Click to place"
+  if ($('clickFx').value === 'none') return;
   if (String($('clickFx').value).startsWith('cv:')) { testCleave(u, hit.point); return; }
   if ($('clickFx').value !== 'blast') { fireFx(u); return; }
   const k = fxK(), rad = 6 * k, dm = Math.round(80 * k), broke = world.blastU(u, rad, dm); world.crater(u, 2.4 * k); world.scorch(u, 3.2 * k);
-  status('Test blast x' + k.toFixed(2) + ': ' + broke + ' broken (radius ' + rad.toFixed(1) + ' m, damage ' + dm + ').'); drawHud(); });
+  status('Test blast x' + k.toFixed(2) + ': ' + broke + ' broken (radius ' + rad.toFixed(1) + ' m, damage ' + dm + ').'); drawHud(); }
 
 /* Impact FX test (js/impact3d.js, Daniel 2026-12-06): the picked FX plays on the planet where you click, with this page's
    settings (section "Impact FX: ..." x the master Size / Amount, the master wind), blown away from the camera. It plays in
@@ -372,7 +405,7 @@ function impSys() { if (IMP.sys) return IMP.sys; IMP.frame = new THREE.Group();
     onFlash: k => { const o = $('flashOv'); o.style.transition = 'none'; o.style.opacity = String(Math.min(.8, k)); requestAnimationFrame(() => { o.style.transition = 'opacity .25s'; o.style.opacity = '0'; }); },
     onShake: k => { IMP.shake = Math.max(IMP.shake || 0, k); }});
   return IMP.sys; }
-function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !world) return;
+function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !world) return; if (kind === 'none') { status('Pick a test in the Click menu first.', true); return; }
   if (kind.startsWith('cv:')) { if (CVT.u) testCleave(CVT.u, CVT.p); else status('Click the planet first.', true); return; } u = u || IMP.u; if (!u) { status('Click the planet first.', true); return; }
   const sys = impSys(), M = S.cfg.impactfx; IMP.u = u.clone(); sys.clear();
   if (IMP.frame.parent !== world.root) world.root.add(IMP.frame); world.orient(IMP.frame, IMP.u, 0); IMP.frame.updateMatrixWorld(true);
@@ -380,10 +413,10 @@ function fireFx(u) { const kind = $('clickFx').value; if (kind === 'blast' || !w
   const d = IMP.frame.worldToLocal(cam.position.clone()).setY(0).negate();   // away from the camera
   sys.spawn(kind, S.cfg['ifx_' + kind], {x: 0, y: 0, z: 0}, {x: d.x, z: d.z}, {scale: M.size_pct / 100 * fxK(), amount: M.amount_pct / 100, col: 0x8aa6ff});
   const K = Impact3D.KIND[kind]; status(K.title + ' x' + fxK().toFixed(2) + ' size' + (M.enabled ? '' : ' (Impact FX is off for the game: switch it on in "Impact FX")') + ' · settings in "Impact FX: ' + K.title + '"'); }
-{ const sel = $('clickFx'); sel.innerHTML = '<option value="blast">Click: test blast</option>' + Impact3D.KINDS.map(k => '<option value="' + k.id + '">Click: ' + esc(k.title) + '</option>').join('') +
+{ const sel = $('clickFx'); sel.innerHTML = '<option value="none">Click: nothing</option><option value="blast">Click: test blast</option>' + Impact3D.KINDS.map(k => '<option value="' + k.id + '">Click: ' + esc(k.title) + '</option>').join('') +
     (window.CLEAVE3D ? CLEAVE3D.PRESETS.map((p, i) => '<option value="cv:' + i + '">Click: cleave · ' + esc(p.name) + '</option>').join('') : '');
-  try { const v = localStorage.getItem('pbWorld3dClick'); if (v && sel.querySelector('option[value="' + v + '"]')) sel.value = v; } catch (e) {}
-  sel.onchange = () => { try { localStorage.setItem('pbWorld3dClick', sel.value); } catch (e) {} if (sel.value !== 'blast' && S.view === 'orbit') status('Tip: Ground view shows the FX up close.'); };
+  showClick();
+  sel.onchange = () => { stageClick(); try { localStorage.setItem(CLICK_KEY(), sel.value); } catch (e) {} if (sel.value !== 'blast' && sel.value !== 'none' && S.view === 'orbit') status('Tip: Detail view shows the FX up close.'); };
   $('fxAgain').onclick = () => fireFx(); }
 /* ---------------------------------------------------------------- test cleave (cleave3d.js, Cleaves section)
    The planet is turned so the clicked spot is on top (= the flat anchor, where the game's fight is), the spin stops,
@@ -392,7 +425,7 @@ const CV = window.CLEAVE3D, CVT = {u: null, p: null}; let cleaves = [];
 function testCleave(u, point) {
   if (!CV) return; if (window.WScene && WScene.on()) { status('Close the scene first: a test cleave turns the planet under it.', true); return; } const P = CV.PRESETS[+String($('clickFx').value).slice(3)]; CVT.u = u.clone(); CVT.p = point.clone(); if (!P) return; const fx = JSON.parse(JSON.stringify(P.effects[0]));
   // heading: away from the camera, along the ground at the clicked spot
-  const look = point.clone().sub(cam.position); look.y = 0; if (look.lengthSq() < 1e-6) look.set(0, 0, -1); look.normalize();
+  const look = point.clone().sub(cam.position); if (S.view === 'detail' || S.view === 'pov') look.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(u.clone().applyQuaternion(world.root.quaternion), new THREE.Vector3(0, 1, 0))); look.y = 0; if (look.lengthSq() < 1e-6) look.set(0, 0, -1); look.normalize();
   S.spin = false; $('vSpin').setAttribute('aria-pressed', false);
   const cur = world.root.quaternion.clone(), wu = u.clone().applyQuaternion(cur);
   world.Q.copy(new THREE.Quaternion().setFromUnitVectors(wu, new THREE.Vector3(0, 1, 0)).multiply(cur)).normalize(); world.A.set(0, 0, 0); world._place();
@@ -421,32 +454,33 @@ function stepCleaves(dt) { if (!cleaves.length) return; World3D.BEND.w = world.R
    The walker lives in the planet's own space (POV.u, a unit vector, + POV.f, the way it faces along the ground), so the
    spin, a test cleave turning the planet or a rebuild never move it off its spot. Clicks still fire the picked test. */
 const POV = {back: 0, fov: 50, body: null, u: null, f: null, pitch: -.08, feet: 0, vz: 0, keys: new Set(), drag: null, jumpHeld: false, moving: 0, air: false};
-const POV_EYE = 1.6, POV_WALK = 4, POV_RUN = 11, POV_TURN = 1.9, POV_BODY = .35, POV_STEP = .45;
+const POV_EYE = 1.6, POV_WALK = 8, POV_RUN = 26, POV_TURN = 2.6, POV_BODY = .35, POV_STEP = .45;
 const tan = (v, u) => v.addScaledVector(u, -v.dot(u)).normalize();
-function povStart() { if (!world) return;
+function povStart(at) { if (!world) return;
   // the start ground (the top of the planet as it stands now), facing the way the camera looked
   const iq = world.root.quaternion.clone().invert();
-  POV.u = new THREE.Vector3(0, 1, 0).applyQuaternion(iq).normalize();
+  POV.u = at ? at.clone() : new THREE.Vector3(0, 1, 0).applyQuaternion(iq).normalize();   // from Detail view: on the spot you were working on
   const look = new THREE.Vector3(); cam.getWorldDirection(look); look.applyQuaternion(iq);
   POV.f = tan(look, POV.u); if (!isFinite(POV.f.x) || POV.f.lengthSq() < .5) POV.f = tan(new THREE.Vector3(0, 0, -1).applyQuaternion(iq), POV.u);
   POV.feet = povFloor(POV.u, Infinity); POV.back = 0; POV.fov = 50; POV.vz = 0; POV.air = false; POV.pitch = -.08; povPush(); povCam();
   status('POV view: arrows / d-pad walk and turn · A / D side step · Shift run · Space jump · drag to look · click still fires the picked test.'); }
 // live solids taller than a step
-const povSolids = () => world.solids.filter(c => c.item && !c.item.dead && !c.off && c.h > POV_STEP && !(c.item.mesh && !c.item.mesh.visible));
+const povGhost = () => !!(window.DetailCam && DetailCam.see()), povSpeed = () => window.DetailCam ? DetailCam.speed() : 1;   // See-through on: scenery never holds the walker
+const povSolids = () => povGhost() ? [] : world.solids.filter(c => c.item && !c.item.dead && !c.off && c.h > POV_STEP && !(c.item.mesh && !c.item.mesh.visible));
 /* what the feet stand on at u (height over the planet radius): the ground, the water's surface over a lake / the sea
    (you wade, head above it), or the top of a solid under you whose top is no higher than the feet + a step */
 // under the roof of a painted tunnel (js/cave3d.js) the ground is its floor; its vault stops a jump
 function povGround(u, feet) { const I = world.caveU ? world.caveU(u) : null; POV.vault = null; if (I && I.roofed && feet < I.top - 1.2) { POV.vault = I.vault; return I.floor; } return world.hU(u); }
 function povFloor(u, feet) { const g = povGround(u, feet), w = world.waterOn && world.waterU ? world.waterU(u, g) : null; let fl = w ? Math.max(g, w.level - 1.1) : g;
-  if (POV.vault == null) for (const c of povSolids()) { const top = world.hU(c.u) + c.h; if (top <= fl || top > feet + POV_STEP) continue;
+  if (POV.vault == null) for (const c of povSolids()) { if (u.dot(c.u) < Math.cos(Math.min(3, (c.r + POV_BODY) / world.R))) continue; const top = world.hU(c.u) + c.h; if (top <= fl || top > feet + POV_STEP) continue;
     if (u.angleTo(c.u) * world.R < c.r + POV_BODY * .5) fl = top; }
   return fl; }
 // out of every solid the walker is in (standing on one / above it = fine): put back on its edge along the ground
 function povPush() { const R = world.R, u = POV.u;
   povGround(u, POV.feet); if (POV.vault != null) { tan(POV.f, POV.u); return; }   // in a tunnel: what stands on the rock over it is not in the way
   for (let pass = 0; pass < 2; pass++) for (const c of povSolids()) {
-    if (POV.feet > world.hU(c.u) + c.h - POV_STEP) continue;
     const ang = u.angleTo(c.u), need = (c.r + POV_BODY) / R; if (ang >= need) continue;
+    if (POV.feet > world.hU(c.u) + c.h - POV_STEP) continue;
     const away = ang > 1e-5 ? tan(u.clone(), c.u) : tan(POV.f.clone(), c.u).negate();   // along the ground at c.u, toward the walker
     u.copy(c.u).multiplyScalar(Math.cos(need)).addScaledVector(away, Math.sin(need)).normalize(); }
   tan(POV.f, POV.u); }
@@ -461,8 +495,8 @@ function povStep(dt) { if (!world) return; if (!POV.u) povStart(); const K = POV
   fw = Math.max(-1, Math.min(1, fw)); turn = Math.max(-1.6, Math.min(1.6, turn)); side = Math.max(-1, Math.min(1, side));
   POV.pitch = Math.max(-1.35, Math.min(1.35, POV.pitch));
   const u = POV.u, f = POV.f;
-  if (turn) f.applyAxisAngle(u, -turn * POV_TURN * dt);
-  const sp = (run ? POV_RUN : POV_WALK) * dt, right = new THREE.Vector3().crossVectors(f, u).normalize();
+  if (turn) f.applyAxisAngle(u, -turn * POV_TURN * Math.sqrt(povSpeed()) * dt);
+  const sp = (run ? POV_RUN : POV_WALK) * povSpeed() * dt, right = new THREE.Vector3().crossVectors(f, u).normalize();
   const mv = f.clone().multiplyScalar(fw).addScaledVector(right, side); POV.moving = mv.length() ? (run ? 2 : 1) : 0;
   if (POV.moving) { mv.normalize().multiplyScalar(sp / R); const u0 = u.clone(), v0 = POV.feet; u.add(mv).normalize(); povGround(u0, v0); const in0 = POV.vault != null, g1 = povGround(u, v0); if ((in0 || POV.vault != null) && g1 > v0 + 1.2) u.copy(u0); tan(f, u); }   // a step along the sphere, the facing carried along
   povPush();
@@ -517,7 +551,7 @@ cvs.addEventListener('pointermove', e => { const pt = POVPT.get(e.pointerId); if
 const povUp = e => { POVPT.delete(e.pointerId); POV.drag = null; POV.pinch = 0; }; cvs.addEventListener('pointerup', povUp); cvs.addEventListener('pointercancel', povUp);
 
 let last = performance.now(), t0 = last;
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!world) return;
+function frame(now) { requestAnimationFrame(frame); const real = Math.min(.25, (now - last) / 1000), dt = Math.min(.05, real); last = now; if (!world) return;
   if (S.spin && S.view === 'orbit' && !(window.WScene && WScene.on())) world.root.rotateY(dt * .06);
   const t = (now - t0) / 1000, R = world.R;
   // stand-in a runs a little circle on top; b jumps with this world's gravity
@@ -531,9 +565,12 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
   // fog moves out with the camera, so zooming far out never fogs the planet away (orbit / ground: camera to its target; POV: pulled back)
   if (scene.fog && !S.fog && S.view !== 'pov') { const d = cam.position.distanceTo(ctl.target); scene.fog.near = Math.max(1e5, d + R * 2); scene.fog.far = scene.fog.near * 2; }   // no fog: never let the 1e5 stand-in catch up
   if (S.fog && scene.fog) { const d = cam.position.distanceTo(ctl.target);
-    if (S.view === 'orbit') { scene.fog.near = Math.max(S.fog[0], R * 3, d - R * 1.5); scene.fog.far = Math.max(S.fog[1], R * 6, d + R * 2); }
+    if (povGhost() && (S.view === 'detail' || S.view === 'pov')) { scene.fog.near = 1e5; scene.fog.far = 2e5; }   // See-through: no haze over the work
+    else if (S.view === 'detail') { const x = DetailCam.state.C.dist; scene.fog.near = S.fog[0] + x; scene.fog.far = S.fog[1] + x * 3; }
+    else if (S.view === 'orbit') { scene.fog.near = Math.max(S.fog[0], R * 3, d - R * 1.5); scene.fog.far = Math.max(S.fog[1], R * 6, d + R * 2); }
     else { const ex = S.view === 'pov' ? POV.back : Math.max(0, d - 12); scene.fog.near = S.fog[0] + ex; scene.fog.far = S.fog[1] + ex; } }
-  stepCleaves(dt); world.update(dt, cam.position); if (S.view === 'pov') povStep(dt); else ctl.update();
+  stepCleaves(dt); world.update(dt, cam.position); if (S.view === 'pov') povStep(real); else if (S.view === 'detail') DetailCam.step(real); else ctl.update();   // the camera keeps real time on a slow PC (the simulation's step is capped)
+  if (window.DetailCam) { if (window.APaint) APaint.track(); DetailCam.fade(real); }
   if (IMP.sys) IMP.sys.step(dt);
   if (IMP.shake > .01) { const k = IMP.shake * .12; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; IMP.shake *= Math.pow(.02, dt); }
   if (window.WScene && WScene.on()) WScene.frame(dt, () => renderer.render(scene, cam)); else renderer.render(scene, cam); }
@@ -662,6 +699,7 @@ if (window.showDirectoryPicker && window.indexedDB && !inFrame()) db('readonly',
   return h.queryPermission({mode: 'read'}).then(p => { if (p === 'granted') { artSource(h); if (world && world.theme && !world.kitsOn && !EnvKits.wanted(world.theme)) { EnvKits.retry(); rebuild(true); } } }); }).catch(() => {});
 buildPanel(); rebuild(); requestAnimationFrame(frame);
 </script>
+<script src="../js/detailcam.js"></script>   <!-- Detail view (close-up work camera) + see-through scenery -->
 <script src="../js/worldscene.js"></script>   <!-- section "Scenes": play a scene here, pick its place -->
 <script src="../js/asseticons.js"></script>
 <script src="../js/assetpaint.js"></script>   <!-- section "Asset painter": paint any environment asset over the planet, Blank planet, Save planet -->

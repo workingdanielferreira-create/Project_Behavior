@@ -2,6 +2,9 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## World Studio camera (2026-12-26)
+- New Detail view + See-through (`js/detailcam.js`), faster POV with painting. README "Detail view". Checked headless only.
+
 ## Creature library moves (2026-12-26)
 - 55 of the 105 library creatures (43 in #694, then robin, werewolf, plaguedoctor, unfallenking, iceelemental, chestmimic after rounds 6-8, spirit, butterfly, butterflyblue, wolfpup, fox, fireelemental after round 9) (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
   `tools/creature_moves` (lib.js, roles.js, make_lib.sh; its README) and scored 8+/10 by a reviewer agent over 5 rounds. Entries patched: clips,

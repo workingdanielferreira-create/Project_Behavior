@@ -1740,6 +1740,20 @@ the game builds.
   80: breaks things, crater + scorch); two 1.8 m stand-ins on the start spot, one jumping with the Gravity numbers (the
   readout gives jump height in bodies and air time). Characters folder (remembered) -> Save writes `world3d.json` there;
   without folder access Save downloads it. The current edit is also kept in the browser (draft) until saved.
+- **Detail view** (Daniel 2026-12-26: "make it easier for me to view smaller refined areas"; `js/detailcam.js`, button
+  first in the view bar): a map-editor camera over ONE spot of ground, up = away from the ground, so it never rolls and
+  Spin is off. Left drag slides the ground (the grabbed spot stays under the pointer), wheel zooms toward the pointer
+  (0.6 m .. the whole planet, where it looks straight down), right drag turns / tilts, W A S D / arrows glide (speed follows
+  the zoom, Shift x3), Q / E turn, R / T tilt, + / - zoom. **F** = fly to the spot under the pointer, from any view
+  (double-click too in Orbit / Detail view); wheeling in close in Orbit view hands over to it. While Paint is on, left paints: slide with the middle button
+  or Space + drag. It tilts up by itself when a hill is in the way. Clicks have their own pick there (default "Click:
+  nothing"), and the readout / test buttons hide so they don't cover the work.
+- **See-through** (button in Detail + POV, on by default, remembered): scenery between the camera and the work fades to 12 %
+  (`World.setFade` + `_sightShapes`, as in the fight), the near plane cuts grass / leaves at the lens, clouds, dust and haze
+  are off, the POV walker passes through scenery. What the focus or the brush stands on stays solid. Off = all solid.
+  Drawing only, nothing saved. **Move speed** (x0.25 .. x4, remembered) = keys in Detail view and POV.
+- Orbit view's drag follows the pointer (slower the closer in), and grabbing the planet stops Spin. Click tests in Orbit / Detail
+  view wait 0.5 s (Windows' double-click time) so a double-click never fires one; Ground and POV fire at once.
 - **Free orbit** (Daniel 2026-12-26): the studio's own trackball `ctl` (OrbitControls removed: its up axis stopped at
   the poles). Drag turns the camera round the planet about its own axes, over the poles and under the planet with no
   stop; right drag pans (turns while the Asset painter paints); wheel / pinch zoom with no zoom-out limit (Orbit view
@@ -1749,8 +1763,9 @@ the game builds.
 - **POV view** (Daniel 2026-12-25, button beside Ground view): walk the planet as a fighter, eyes 1.6 m over the ground,
   following the terrain (wading in water, head above it), held back by every solid taller than a 0.45 m step (pillars,
   rocks, trees, buildings; jump onto / over them), jumping with the Gravity section's jump. Arrow keys / d-pad = walk
-  4 m/s and turn, W / S walk, A / D side step, Shift = run 11 m/s, Space = jump, drag = look round. A gamepad (standard
-  mapping) works too: d-pad, or left stick (walk + side step), right stick looks, A jumps, a trigger runs. Clicks still fire the picked test.
+  8 m/s (was 4) x Move speed and turn, W / S walk, A / D side step, Shift = run 26 m/s (was 11), Space = jump, drag = look round. A gamepad (standard
+  mapping) works too: d-pad, or left stick (walk + side step), right stick looks, A jumps, a trigger runs. Clicks still fire the picked test;
+  Paint works in it (left paints, right drag looks). From Detail view it starts on the spot you were on.
   Studio only (`worldstudio3d.html` `POV` / `povStep`); the walker is kept in planet space, so spin / test cleaves /
   rebuilds never move it.
 - **Test splash gauge = tested FX size + damage** (Daniel 2026-12-25): besides the water drop speed, the gauge scales the
