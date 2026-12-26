@@ -35,10 +35,49 @@ const kitOfEntry = (t, e) => Array.isArray(e) ? e[1] : (TH()[t] || {}).kit;
 const nice = n => String(n).replace(/^(Cover|Shrub|Prop)_/, '').replace(/_(\d+|Single|Group)$/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const dabsOf = (cfg, n) => (cfg && cfg.paint && cfg.paint['p' + (n || 1)]) || [];
 
+/* ---------------------------------------------------------------- ground textures (Paths & ground)
+   v3/assets/env/ground_<k>.jpg (512 px, Poly Haven CC0: v3/assets/env/CREDITS.md); [k, label, note, colour (no
+   picture yet), real size of one tile (m)] */
+const PATHS = [
+  ['gravel', 'Gravel path', 'Loose grey-brown gravel.', '#a48560', 2.25], ['tar', 'Tar road', 'Cracked asphalt.', '#5a5a54', 3],
+  ['sand', 'Sand path', 'Soft pale sand.', '#a6956a', 1.5], ['beaten', 'Beaten earth path', 'Trodden bare dirt.', '#64513b', 2],
+  ['cobble', 'Cobblestone path', 'Square-cut cobbles.', '#90816b', 1], ['rocky', 'Rocky path', 'A stony mountain trail.', '#947f67', 2],
+  ['pavement', 'Pavement', 'Concrete paver blocks.', '#735f4d', 2], ['grass', 'Grass path', 'Worn dirt with tufts of grass.', '#8e805f', 1],
+  ['brick', 'Brick path', 'Red-brown brick paving.', '#5f4e40', 2], ['herringbone', 'Herringbone brick', 'Bricks laid in a herringbone.', '#513b29', 1.8],
+  ['yellow_brick', 'Yellow brick road', 'Worn yellow bricks.', '#9b8c6a', 2], ['river_cobble', 'River cobbles', 'Round river stones set close.', '#896d4a', 1.8],
+  ['mossy_cobble', 'Mossy cobbles', 'Old cobbles with moss in the joints.', '#786b48', 2], ['stony_dirt', 'Stony dirt track', 'Dark earth full of small stones.', '#483420', 2.2],
+  ['slabs', 'Paving slabs', 'Big square concrete slabs.', '#807364', 1.8], ['flagstone', 'Flagstone path', 'Irregular stone slabs.', '#816a53', 2],
+  ['crazy_paving', 'Crazy paving', 'Grey stone pieces set in mortar.', '#5e554a', 1.8], ['hex', 'Hex paving', 'Hexagonal concrete pavers.', '#aa9981', 1.6],
+  ['boardwalk', 'Boardwalk', 'Weathered wooden planks.', '#514239', 2], ['woodchip', 'Wood chip path', 'A garden path of wood chips.', '#835a38', 2.1],
+  ['mud', 'Muddy track', 'Wet mud with wheel ruts.', '#532e18', 2.25], ['snow', 'Snow path', 'Trodden snow.', '#a5a5a7', 2],
+  ['leaves', 'Leafy path', 'A forest floor of fallen leaves.', '#917033', 3], ['cracked_mud', 'Cracked dry mud', 'Sun-baked cracked clay.', '#d2a87b', 1.5],
+  ['red_sand', 'Red desert sand', 'Rust-red sand.', '#845842', 3]];
+const PATH = Object.fromEntries(PATHS.map(p => [p[0], p]));
+const GTEX = {};   // k -> {tex, img (once in), wait: [callbacks]}
+const GBASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
+const xhrBuf = url => new Promise(res => { try { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer';
+  x.onload = () => res((x.status === 0 || x.status === 200) && x.response && x.response.byteLength > 100 ? x.response : null); x.onerror = () => res(null); x.send(); } catch (e) { res(null); } });
+// a stand-in picture (its colour with a little grain) until the real one is in, or for good when it can't be read
+function groundStandIn(k) { const P = PATH[k], cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = P[3]; x.fillRect(0, 0, 64, 64);
+  const c = new THREE.Color(P[3]), r = rng(k.length * 97 + 13); for (let i = 0; i < 500; i++) { const t = c.clone().offsetHSL(0, 0, (r() - .5) * .14); x.fillStyle = '#' + t.getHexString(); x.fillRect(r() * 64, r() * 64, 2, 2); }
+  return cv; }
+// the texture of path k (shared by every world on the page); cb() once the real picture is in
+function groundTex(k, cb) { if (typeof document === 'undefined' || !PATH[k]) return null; let G = GTEX[k];
+  if (!G) { G = GTEX[k] = {tex: new THREE.CanvasTexture(groundStandIn(k)), img: null, wait: [], failed: false}; const t = G.tex; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    (async () => { let buf = null; for (const b of GBASES) { buf = await xhrBuf(b + 'ground_' + k + '.jpg'); if (buf) break; }
+      if (!buf && typeof EnvKits !== 'undefined' && EnvKits.source) try { buf = await EnvKits.source('ground_' + k + '.jpg'); } catch (e) { buf = null; }
+      if (!buf) { G.failed = true; G.wait.splice(0).forEach(f => { try { f(false); } catch (e) {} }); return; }
+      const url = URL.createObjectURL(new Blob([buf], {type: 'image/jpeg'})), im = new Image();
+      im.onload = () => { G.img = im; t.image = im; t.needsUpdate = true; G.wait.splice(0).forEach(f => { try { f(true); } catch (e) {} }); };
+      im.onerror = () => { G.failed = true; G.wait.splice(0).forEach(f => { try { f(false); } catch (e) {} }); }; im.src = url; })(); }
+  if (cb) { if (G.img || G.failed) cb(!!G.img); else G.wait.push(cb); } return G.tex; }
+// World Studio linked the art folder after a picture failed: try the failed ones again
+function groundRetry() { for (const k in GTEX) if (GTEX[k].failed) delete GTEX[k]; }
+
 /* ---------------------------------------------------------------- the catalog: every asset, its own item
    {id, label, group, kind, note, r (brush radius m), n (per dab), h (height m), kits (art it needs), ...build keys} */
 let CAT = null, BY = null;
-const GROUPS = ['Tools', 'Land', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Kit models', 'Ground cover'];
+const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Kit models', 'Ground cover'];
 function catalog() {
   if (CAT) return CAT; const L = [], T = TH(), seen = new Set(), add = o => { if (seen.has(o.id)) return; seen.add(o.id); L.push(o); };
   const tl = t => (T[t] && T[t].label || t).replace(/ \(baked\)$/, '');
@@ -55,6 +94,13 @@ function catalog() {
   add({id: 'land:plateau', label: 'Flatten / plateau', group: 'Land', kind: 'land', r: 6, line: 2, level: true, note: 'Levels the ground to the height where the stroke starts (start on a mountain side for a terrace, on the plain to flatten hills away).'});
   add({id: 'land:sea', label: 'Sea / big lake', group: 'Land', kind: 'land', r: 24, h: -8, lake: true, note: 'A wide deep basin that fills with water: drag to make it as big as you like (a whole sea planet is the Water section\'s Sea planet).'});
   add({id: 'land:lake', label: 'Lake', group: 'Land', kind: 'land', r: 7, h: -4, lake: true, note: 'A basin that fills with water. One stroke = one lake.'});
+  // shaped land + water (Daniel 2026-12-26 "land depth (including different shaped brushes)", "water + depth"): the brush
+  // shape and side are picked on the page (world3d.js shapedE); a drag is ONE even dig / raise (painting over it again
+  // does not stack), so the depth is exactly the brush's
+  add({id: 'land:sculpt', label: 'Land depth (shaped)', group: 'Land', kind: 'land', r: 6, h: -3, sculpt: true, note: 'Raises (+) or digs (-) the ground by exactly the Height / depth, in the brush shape you pick (round, square, hexagon, star, ring, natural) with soft, flat (steep walls) or cone sides. Drag for one even trench / terrace; painting over it again keeps the same depth.'});
+  add({id: 'water:pool', label: 'Water (with depth)', group: 'Land', kind: 'land', r: 6, h: 2.5, sculpt: true, lake: true, water: true, note: 'Digs a basin of the brush shape exactly Water depth deep and fills it with water (Water level = how full). Drag for a pond, a canal or a moat: one stroke = one body of water.'});
+  // paths & ground textures (Daniel 2026-12-26): real CC0 textures from Poly Haven laid ON the ground along the drag
+  PATHS.forEach(([k, lb, note]) => add({id: 'path:' + k, label: lb, group: 'Paths & ground', kind: 'path', tex: k, r: k === 'tar' ? 2.5 : 1.6, note: note + ' Drag = a path as wide as the brush; a click = a round patch. Things the generator put there make way.'}));
   // landforms (the Landscape composer's links, each its own brush: js/landscape.js)
   const LSX = typeof Landscape !== 'undefined' ? Landscape : null;
   if (LSX) [['MOUNTAIN', 'mountain', 'Mountain', 12, 12], ['VALLEY', 'valley', 'Valley', 7, 5], ['HILL', 'hill', 'Hills', 8, 3]].forEach(([T0, g, lb, r, h]) => LSX[T0].forEach(([id, l, note]) =>
@@ -136,7 +182,7 @@ function withRnd(w, z, f) { const keep = w.rnd; w.rnd = rng(z); try { return f()
 // every land shape and region dab, in the order they were painted (a later one works on what is under it).
 // K = the Regions kit (add / strip = the painted terrain tables, lake = a painted basin for _planWater)
 function terrain(w, K) { const L = dabsOf(w.cfg, w.planetNo), last = {}, R = w.R, RG = typeof Regions !== 'undefined' ? Regions : null; let lake = null;
-  const endLake = () => { if (lake && K.lake) { const v = lake.v; K.lake(v[0].c, v[0].r, {always: true}); const t = w.tValleys[w.tValleys.length - 1]; for (let i = 1; i < v.length; i++) t.push(v[i]); } lake = null; };
+  const endLake = () => { if (lake && K.lake) { const v = lake.v; K.lake(v[0].c, v[0].r, lake.fill != null ? {always: true, fill: lake.fill} : {always: true}); const t = w.tValleys[w.tValleys.length - 1]; for (let i = 1; i < v.length; i++) t.push(v[i]); } lake = null; };
   for (let di = 0; di < L.length; di++) { const d = L[di], D = def(d.a); if (!D || (D.kind !== 'land' && D.kind !== 'region')) continue;
     const c = V(d.u), q = rng(d.z || 1);
     if (!(D.lake && lake && lake.k === d.k)) endLake();
@@ -153,6 +199,11 @@ function terrain(w, K) { const L = dabsOf(w.cfg, w.planetNo), last = {}, R = w.R
       if (D.link === 'mountain') K.add(c, r, x.H, 1.15);
       else if (D.link === 'valley') { const n = 3; for (let k = 0; k < n; k++) K.add(c.clone().lerp(x.e, k / (n - 1)).normalize(), r * (.85 - k * .1), -x.D * (1 - k * .15), 1); }
       try { Landscape.one(LK, D.link, D.lid, x, D.link === 'hill' ? {hR: r, hH: Math.max(.5, Math.abs(h))} : null); } catch (e) { console.warn('PB3 paint landform', D.lid, e); }
+      continue; }
+    if (D.sculpt) { const S = typeof World3D !== 'undefined' ? World3D : null, si = Math.max(0, S ? S.SHAPES.indexOf(d.f || 'round') : 0), pi = Math.max(0, S ? S.PROFILES.indexOf(d.p || (D.water ? 'flat' : 'soft')) : 0);
+      const turn = (((d.y || 0) / (Math.PI * 2)) % 1 + 1) % 1;
+      K.add(c, r, D.water ? -Math.max(.2, Math.abs(h)) : h, 10 + si * 3 + pi + Math.min(.998, turn));
+      if (D.water) { if (!lake) lake = {k: d.k, v: [], fill: d.w != null ? d.w : 100}; lake.v.push({c: c.clone(), r}); }
       continue; }
     if (D.peaks) { const pv = last[d.a + d.k]; K.add(c, r, h, 1.2); if (pv) K.strip(pv, c, r * .7, h * .45, h * .45, 0); last[d.a + d.k] = c; continue; }   // range: a peak per dab + the ridge to the last one
     if (D.line != null) { const pv = last[d.a + d.k]; K.strip(pv || c, c, r, h, h, D.line); last[d.a + d.k] = c; continue; }
@@ -297,6 +348,56 @@ function cover(w, L) { L = L || dabsOf(w.cfg, w.planetNo);
       o.updateMatrix(); im.setMatrixAt(j, o.matrix); col.set(cols[(q.j * cols.length) | 0] || cols[0]).offsetHSL(0, 0, (q.sc - 1) * .1); im.setColorAt(j, col); us[j * 3] = q.u.x; us[j * 3 + 1] = q.u.y; us[j * 3 + 2] = q.u.z; j++; }
     push(im, us, mk); } }
 
+/* ---------------------------------------------------------------- paths & ground textures
+   One mesh per stroke laid on the ground (a ribbon as wide as the brush with round ends, or a round patch for a click),
+   textured with its Poly Haven picture at its real size (Size % scales it), a ragged edge cut by the picture's own
+   grain. Later strokes draw over earlier ones. No collisions: decoration on the ground, like the Regions' roads. */
+const PATH_LIFT = .045, PATH_TONE = 0xb4a27e;   // the planet's lights (bluish sky light 0xb0c0ff + sun) are bright and cool: the photos are toned down and warmed back so they keep their own colours
+function pathMat(w, k, layer) { const key = 'wpp_' + k + '_' + layer; if (w.mats[key]) return w.mats[key];
+  const m = w.nbMat(new THREE.MeshToonMaterial({color: PATH_TONE, map: groundTex(k), gradientMap: w.grad, polygonOffset: true, polygonOffsetFactor: -2 - layer, polygonOffsetUnits: -4 - layer * 2}));
+  m.customProgramCacheKey = () => 'pbPath';
+  m.onBeforeCompile = sh => { sh.vertexShader = 'attribute float pe;\nvarying float vPe;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvPe = pe;');
+    sh.fragmentShader = 'varying float vPe;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n\t{ float pg = texture2D( map, vUv * 0.37 + 0.21 ).g * 0.6 + texture2D( map, vUv * 1.9 ).r * 0.4; if ( vPe > 0.8 + 0.2 * pg ) discard; }'); };
+  return (w.mats[key] = m); }
+// the strokes of the dab list: [{D, d0 (first dab), i (its index), pts: [u], r, s}] in painting order
+function pathStrokes(L) { const out = [], by = new Map();
+  L.forEach((d, i) => { const D = def(d.a); if (!D || D.kind !== 'path') return; const key = d.a + '|' + (d.k == null ? 'i' + i : d.k);
+    let S = by.get(key); if (!S) { S = {D, d0: d, i, pts: [], r: Math.max(.2, d.r || D.r)}; by.set(key, S); out.push(S); } S.pts.push(V(d.u)); });
+  return out; }
+function pathMesh(w, S, layer) { const R = w.R, r = S.r, P = PATH[S.D.tex], tile = Math.max(.1, P[4] * (S.d0.s || 100) / 100), pos = [], nrm = [], uv = [], pe = [], idx = [];
+  const put = (q, a, b, e) => { const h = (w.terrOn ? w.hU(q) : 0) + PATH_LIFT; pos.push(q.x * (R + h), q.y * (R + h), q.z * (R + h)); nrm.push(q.x, q.y, q.z); uv.push(a / tile, b / tile); pe.push(e); };
+  const pts = S.pts.filter((u, i) => !i || u.angleTo(S.pts[i - 1]) * R > .05);
+  if (pts.length < 2) { const c = pts[0], t1 = new THREE.Vector3(Math.abs(c.y) < .9 ? 0 : 1, Math.abs(c.y) < .9 ? 1 : 0, 0).cross(c).normalize(), t2 = new THREE.Vector3().crossVectors(c, t1);
+    const nr = Math.max(2, Math.ceil(r / .6)), na = Math.max(16, Math.min(64, Math.ceil(r * 6)));
+    put(c, 0, 0, 0); for (let i = 1; i <= nr; i++) for (let j = 0; j < na; j++) { const rr = r * i / nr, a = j / na * Math.PI * 2, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      put(c.clone().addScaledVector(t1, x / R).addScaledVector(t2, z / R).normalize(), x, z, rr / r); }
+    for (let j = 0; j < na; j++) idx.push(0, 1 + (j + 1) % na, 1 + j);
+    for (let i = 1; i < nr; i++) for (let j = 0; j < na; j++) { const a = 1 + (i - 1) * na + j, b = 1 + (i - 1) * na + (j + 1) % na, c2 = a + na, d2 = b + na; idx.push(a, b, c2, b, d2, c2); } }
+  else { // the stroke's line, resampled smoothly (Catmull-Rom) every ~0.4 m, ends pushed out by r for round caps
+    const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return new THREE.Vector3(
+      .5 * (2 * b.x + (-a.x + c.x) * t + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * t2 + (-a.x + 3 * b.x - 3 * c.x + d.x) * t3),
+      .5 * (2 * b.y + (-a.y + c.y) * t + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * t2 + (-a.y + 3 * b.y - 3 * c.y + d.y) * t3),
+      .5 * (2 * b.z + (-a.z + c.z) * t + (2 * a.z - 5 * b.z + 4 * c.z - d.z) * t2 + (-a.z + 3 * b.z - 3 * c.z + d.z) * t3)).normalize(); };
+    const line = [], n = pts.length; for (let i = 0; i < n - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n - 1, i + 2)], m = Math.max(1, Math.ceil(b.angleTo(c) * R / .4));
+      for (let k = 0; k < m; k++) line.push(cr(a, b, c, d, k / m)); } line.push(pts[n - 1].clone());
+    const ext = (p, q) => { const ax = new THREE.Vector3().crossVectors(q, p); if (ax.lengthSq() < 1e-14) return p.clone(); return p.clone().applyAxisAngle(ax.normalize(), r / R).normalize(); };
+    const capN = Math.max(2, Math.ceil(r / .4)), L2 = []; for (let k = capN; k >= 1; k--) L2.push({u: ext(line[0], line[1]).lerp(line[0], 1 - k / capN).normalize(), o: k / capN});
+    line.forEach(u => L2.push({u, o: 0})); const e = line.length - 1; for (let k = 1; k <= capN; k++) L2.push({u: line[e].clone().lerp(ext(line[e], line[e - 1]), k / capN).normalize(), o: k / capN});
+    const nc = Math.max(2, Math.ceil(2 * r / .6)); let sAcc = 0;
+    for (let i = 0; i < L2.length; i++) { const u = L2[i].u, a = L2[Math.max(0, i - 1)].u, b = L2[Math.min(L2.length - 1, i + 1)].u, dir = new THREE.Vector3().subVectors(b, a), side = new THREE.Vector3().crossVectors(u, dir).normalize();
+      if (i) sAcc += L2[i - 1].u.angleTo(u) * R;
+      for (let j = 0; j <= nc; j++) { const off = -r + 2 * r * j / nc, ac = Math.abs(off) / r, o = L2[i].o; put(u.clone().addScaledVector(side, off / R).normalize(), off, sAcc, Math.sqrt(ac * ac + o * o)); }
+      if (i) { const o0 = (i - 1) * (nc + 1), o1 = i * (nc + 1); for (let j = 0; j < nc; j++) idx.push(o0 + j, o1 + j, o0 + j + 1, o0 + j + 1, o1 + j, o1 + j + 1); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('pe', new THREE.Float32BufferAttribute(pe, 1)); g.setIndex(idx); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, pathMat(w, S.D.tex, layer)); m.userData.wpPath = true; m.renderOrder = -7; return m; }
+// (re)build every painted path of this world from the dab list L; clear = also take out what the generator placed under them
+function paths(w, L, clear) { L = L || dabsOf(w.cfg, w.planetNo);
+  (w._wpPaths || []).forEach(m => { w.root.remove(m); m.geometry.dispose(); const i = w.geos.indexOf(m.geometry); if (i >= 0) w.geos.splice(i, 1); }); w._wpPaths = [];
+  pathStrokes(L).forEach((S, n) => { if (clear) L.forEach((d, i) => { if (d.a === S.d0.a && d.k === S.d0.k && (d.k != null || i === S.i)) erase(w, V(d.u), S.r + .6, true, i); });
+    const m = pathMesh(w, S, n % 6); w.geos.push(m.geometry); w.root.add(m); w._wpPaths.push(m); }); }
+
 /* ---------------------------------------------------------------- world3d.js: after everything the generator made */
 function build(w, painted) { const L = dabsOf(w.cfg, w.planetNo); if (!L.length) return; let n = 0;
   if (painted) { const pr = (w.regions || []).some(g => g.painted); w.paintSeat = reseat(w, !!w.pOrd); if (pr) buildRegions(w); }
@@ -307,7 +408,7 @@ function build(w, painted) { const L = dabsOf(w.cfg, w.planetNo); if (!L.length)
     else if (D.kind === 'item') { const u = V(d.u);
       if (PR.some(g => g.di > i && Regions.inside(w, g, u, .5)) || w.waters.some(b => b.painted && u.dot(b.c) >= b.cosCap && w.hU(u) < b.full - .05)) continue;
       if (place(w, d, false)) n++; } }
-  cover(w, L); w.paintStats = {things: n, dabs: L.length}; }
+  cover(w, L); paths(w, L, true); w.paintStats = {things: n, dabs: L.length}; }
 /* ---------------------------------------------------------------- previews (World Studio's asset icons: js/asseticons.js) */
 // the mesh of one thing as painted (not placed): {g, h, r} or null (its art not in yet)
 // (never asks the world for art: a picture must not make the planet rebuild when it comes in)
@@ -331,6 +432,6 @@ function preview(id) { const D = def(id); if (!D || D.kind !== 'land') return nu
 const kitsFailed = D => !!(D && D.kits && D.kits.some(k => kitState(k) === -1));
 const has = (cfg, n, kinds) => dabsOf(cfg, n).some(d => { const D = def(d.a); return D && kinds.includes(D.kind); });
 
-return {GROUPS, catalog, def, kitsFor, kitsReady, kitsFailed, terrain, build, mesh, preview, place, erase, cover, fits, has, dabsOf, rng, nice};
+return {GROUPS, catalog, def, kitsFor, kitsReady, kitsFailed, terrain, build, mesh, preview, place, erase, cover, paths, groundTex, groundRetry, PATHS, fits, has, dabsOf, rng, nice};
 })();
 if (typeof window !== 'undefined') window.WorldPaint = WorldPaint;
