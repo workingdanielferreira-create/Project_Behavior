@@ -1829,6 +1829,22 @@ photos in git history before that date):
 - Brush sliders: Soft edge %, Worn spots %, Grass & stones along the edge % (dab keys `e` / `w` / `n`, stored only when not
   100). Old painted paths get all of it by themselves. The wood / stone tops of covers use the same material.
 
+**Fences & walls** (Daniel 2026-12-27 "paint continuous connected fences and walls"; `js/fence3d.js`, `Fence3D`): a drag
+lays ONE run (a dab every 0.5 m is the line it follows), cut into pieces that meet end to end, so there are never gaps.
+Run shape: Straight runs (default: the hand's wobble taken out by Ramer-Douglas-Peucker, corners where the drag turns,
+each straight filled with whole pieces stretched a little to fit) or Follow the drag. A stroke that starts or ends within
+the brush radius ("Joins other fences within") of a standing fence joins its nearest post / piece (`Fence3D.snap`), one
+that ends on its own start closes the loop. Every piece is sheared so its foot follows the slope (posts stay upright),
+sunk on the low side, left out where its middle is under water, and is its own solid breakable thing (`kind 'prop'`,
+`fence: <style>`, Scenery HP for wood / wire / hedge, Pillar HP for stone / metal, twice that for the castle wall); walls
+reach into their corners. Things the generator put on the line make way. 10 hand-made styles built to each piece's exact
+length (picket, post and rail, dry stone, brick garden wall, castle wall with towers, hedge, iron railing, wire,
+concrete, log palisade) + 15 art-kit fences / walls (village wooden / metal / ornate fence, plaster / timber / old brick
+wall, dungeon stone fence + wall, ruined wall (mixed broken panels), low ruined wall, ruins balustrade, slum tin fence +
+barricade, city road barrier, sci-fi railing), stretched to fit. Size % scales the pieces. Dabs `{a: 'fence:<style>', u,
+s, z, k, m: 1 = curve, y}`; `WorldPaint.build` calls `Fence3D.build` last; the page rebuilds only the fences while you
+paint or erase (the eraser cuts a run in two).
+
 **Land depth (shaped)** raises (+) / digs (-) by
 exactly Height in a brush shape (round, square, hexagon, star, ring, natural) with soft / flat / cone sides; a drag is one
 even trench, painting over it does not stack (world3d.js `shapedE`, painted blobs with sh >= 10). **Water (with depth)**

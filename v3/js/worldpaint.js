@@ -77,7 +77,7 @@ function groundRetry() { for (const k in GTEX) if (GTEX[k].failed) delete GTEX[k
 /* ---------------------------------------------------------------- the catalog: every asset, its own item
    {id, label, group, kind, note, r (brush radius m), n (per dab), h (height m), kits (art it needs), ...build keys} */
 let CAT = null, BY = null;
-const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Vehicles & ships', 'People', 'Kit models', 'Grass & small stones', 'Covers & bridges'];
+const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Fences & walls', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Vehicles & ships', 'People', 'Kit models', 'Grass & small stones', 'Covers & bridges'];
 function catalog() {
   if (CAT) return CAT; const L = [], T = TH(), seen = new Set(), add = o => { if (seen.has(o.id)) return; seen.add(o.id); L.push(o); };
   const tl = t => (T[t] && T[t].label || t).replace(/ \(baked\)$/, '');
@@ -364,7 +364,7 @@ function build(w, painted) { const L = dabsOf(w.cfg, w.planetNo); if (!L.length)
     else if (D.kind === 'item') { const u = V(d.u);
       if (PR.some(g => g.di > i && Regions.inside(w, g, u, .5)) || w.waters.some(b => b.painted && w._inB(b, u) && w.hU(u) < b.full - .05)) continue;
       w._dkTo = i; const it = place(w, d, false); if (it) { n++; const h = w.hU(u); w._dkTo = null; if (w.dkN && w.hU(u) > h + .3) { it.under = true; w.solids.forEach(s => { if (s.item === it) s.un = true; }); } } w._dkTo = null; } }   // a cover painted over it later: it stands under it
-  cover(w, L); paths(w, L, true); w.paintStats = {things: n, dabs: L.length}; }
+  cover(w, L); paths(w, L, true); if (typeof Fence3D !== 'undefined') Fence3D.build(w, L, true); w.paintStats = {things: n, dabs: L.length}; }
 /* ---------------------------------------------------------------- previews (World Studio's asset icons: js/asseticons.js) */
 // the mesh of one thing as painted (not placed): {g, h, r} or null (its art not in yet)
 // (never asks the world for art: a picture must not make the planet rebuild when it comes in)

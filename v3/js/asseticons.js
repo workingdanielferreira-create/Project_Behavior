@@ -17,7 +17,7 @@ window.AIcons = (() => {
       scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, .75)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(3, 5, 2); scene.add(sun);
       return true; } catch (e) { R = null; return false; } }
   // the key a picture is cached under: assets that take this planet's art change with the planet's theme
-  const keyOf = d => d.id + (d.theme || d.kind === 'land' || d.kind === 'tool' || d.kind === 'path' ? '' : '|' + (world && world.theme || '') + (world && world.kitsOn && world.kitTheme && world.kitTheme() ? '+art' : ''));
+  const keyOf = d => d.id + (d.theme || d.kind === 'land' || d.kind === 'tool' || d.kind === 'path' || d.kind === 'fence' && !d.kits ? '' : '|' + (world && world.theme || '') + (world && world.kitsOn && world.kitTheme && world.kitTheme() ? '+art' : ''));
   const toon = (col, o) => new THREE.MeshToonMaterial(Object.assign({color: col, gradientMap: world && world.grad}, o || {}));
   // frame the camera on obj (seen from the front-right, a little above) and take the picture
   function shoot(obj, tilt) { scene.add(obj); obj.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(obj); scene.remove(obj);
@@ -143,8 +143,9 @@ window.AIcons = (() => {
     else if (d.kind === 'region') obj = region(d);
     else if (d.kind === 'cover') obj = cover(d);
     else if (d.kind === 'item') { if (d.kits && !WP.kitsReady(d) && d.theme) return null; obj = thing(d); }
+    else if (d.kind === 'fence' && typeof Fence3D !== 'undefined') { const m = Fence3D.mesh(world, d.id); if (!m) return null; obj = new THREE.Group(); obj.add(m.g); obj.add(disk(Math.max(1, m.r * 1.15), pal().ground[0])); obj.userData.after = m.free; }
     if (!obj) return null;
-    try { return shoot(obj, d.kind === 'land' ? 1.05 : d.kind === 'region' ? 1.2 : null); } finally { free(obj); }
+    try { return shoot(obj, d.kind === 'land' ? 1.05 : d.kind === 'region' ? 1.2 : null); } finally { free(obj); if (obj.userData.after) obj.userData.after(); }
   }
   /* ---------------- the queue: every tile of the list, the ones on screen first, a few at a time while the page is idle
      (Daniel 2026-12-26 "quite a few of them dont have icons": only tiles scrolled to were drawn, in arrival order) */

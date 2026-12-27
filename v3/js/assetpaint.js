@@ -24,7 +24,7 @@ window.APaint = (() => {
   const B = () => { const d = D(), s = A.set[d.id] || {};
     return {r: s.r != null ? s.r : d.r || 4, n: s.n != null ? s.n : d.n || 1, s: s.s != null ? s.s : 100, j: s.j != null ? s.j : 20, h: s.h != null ? s.h : d.h || 0, turn: s.turn || (d.sculpt ? 'stroke' : 'random'),
       dp: s.dp != null ? s.dp : d.dp || 0, c: s.c != null ? s.c : d.ceil || 4.5, sl: s.sl != null ? s.sl : 28, len: s.len != null ? s.len : d.len || 16, end: s.end || 'closed', g: s.g || 'yes', q: s.q || 'dry',   // caves (js/cave3d.js), running water (js/flow3d.js)
-      f: s.f || 'round', p: s.p || (d.water ? 'flat' : 'soft'), w: s.w != null ? s.w : 100, po: s.po != null ? s.po : d.w0 || .25, eg: s.eg != null ? s.eg : 100, wr: s.wr != null ? s.wr : 100, ed: s.ed != null ? s.ed : 100}; };   // po: metres of water a pour lays over the brush (js/fill3d.js)
+      fm: s.fm || 'straight', f: s.f || 'round', p: s.p || (d.water ? 'flat' : 'soft'), w: s.w != null ? s.w : 100, po: s.po != null ? s.po : d.w0 || .25, eg: s.eg != null ? s.eg : 100, wr: s.wr != null ? s.wr : 100, ed: s.ed != null ? s.ed : 100}; };   // po: metres of water a pour lays over the brush (js/fill3d.js)
   function setB(k, v) { const d = D(), s = A.set[d.id] = A.set[d.id] || {}; s[k] = v; try { localStorage.setItem(LS_SET, JSON.stringify(A.set)); } catch (e) {} }
 
   /* ---------------------------------------------------------------- the panel section */
@@ -96,6 +96,7 @@ window.APaint = (() => {
     '<div class="f" id="apLnf"><div class="row"><label for="apLn">Length of a click (m)</label></div><div class="row"><input type="range" id="apLns" min="4" max="120" step="1" aria-label="Length of a click (m)"><input type="number" id="apLn" step="1"></div></div>' +
     '<div class="f" id="apEf"><div class="row"><label for="apE">Far end</label><select id="apE"><option value="closed">Ends in the rock</option><option value="out">Comes back up to the surface</option></select></div></div>' +
     '<div class="f" id="apGf"><div class="row"><label for="apG">Crystals and rocks inside</label><select id="apG"><option value="yes">Yes</option><option value="no">No, bare rock</option></select></div></div>' +
+    '<div class="f" id="apFmf"><div class="row"><label for="apFm">Run shape</label><select id="apFm"><option value="straight">Straight runs, corners where you turn</option><option value="curve">Follow the drag (curves)</option></select></div></div>' +
     '<div class="f" id="apTf"><div class="row"><label for="apT">Turn</label><select id="apT"><option value="random">Random</option><option value="stroke">Face along the drag</option></select></div></div>' +
     '<div class="apnote" id="apCount"></div></div>';
   const q = id => el.querySelector('#' + id);
@@ -122,17 +123,17 @@ window.APaint = (() => {
   q('apTabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; A.tab = b.dataset.tab; try { localStorage.setItem('pbWorld3dPaintTab', A.tab); } catch (x) {} drawList(); q('apList').scrollTop = 0; });
   function drawBrush() { const d = D(), b = B(), kind = d.kind;
     const put = (id, v) => { q(id).value = v; q(id + 's').value = v; };
-    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); put('apW', b.w); put('apDp', b.dp); put('apC', b.c); put('apSo', b.sl); put('apLn', b.len); put('apPo', b.po); put('apEg', b.eg); put('apWr', b.wr); put('apEd', b.ed); q('apE').value = b.end; q('apG').value = b.g; q('apQs').value = b.q; q('apT').value = b.turn; q('apSh').value = b.f; q('apPf').value = b.p;
-    const item = kind === 'item', cover = kind === 'cover', path = kind === 'path';
-    q('apNf').hidden = !(item || cover); q('apSf').hidden = !(item || cover || path); q('apJf').hidden = !(item || cover); q('apEgf').hidden = q('apWrf').hidden = q('apEdf').hidden = !path; q('apTf').hidden = !(item || d.sculpt);
+    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); put('apW', b.w); put('apDp', b.dp); put('apC', b.c); put('apSo', b.sl); put('apLn', b.len); put('apPo', b.po); put('apEg', b.eg); put('apWr', b.wr); put('apEd', b.ed); q('apE').value = b.end; q('apG').value = b.g; q('apQs').value = b.q; q('apT').value = b.turn; q('apFm').value = b.fm; q('apSh').value = b.f; q('apPf').value = b.p;
+    const item = kind === 'item', cover = kind === 'cover', path = kind === 'path', fence = kind === 'fence'; q('apFmf').hidden = !fence;
+    q('apNf').hidden = !(item || cover); q('apSf').hidden = !(item || cover || path || fence); q('apJf').hidden = !(item || cover); q('apEgf').hidden = q('apWrf').hidden = q('apEdf').hidden = !path; q('apTf').hidden = !(item || d.sculpt);
     const cave = kind === 'cave', tun = cave && !d.room && !d.shaft; q('apQf').hidden = !d.run; q('apPof').hidden = kind !== 'fill'; drawCov(); q('apDpf').hidden = !cave; q('apCf').hidden = !cave || !!d.shaft; q('apSof').hidden = q('apLnf').hidden = q('apEf').hidden = !tun; q('apGf').hidden = !cave || !!d.shaft;
     q('apShf').hidden = !d.sculpt; q('apWf').hidden = !d.water; q('apSl').textContent = path ? 'Texture scale (%)' : 'Size (%)';
-    q('apRl').textContent = cave && !d.room ? 'Brush radius (m) = half the width' : path ? 'Brush radius (m) = half the path width' : 'Brush radius (m)';
+    q('apRl').textContent = cave && !d.room ? 'Brush radius (m) = half the width' : path ? 'Brush radius (m) = half the path width' : fence ? 'Joins other fences within (m)' : 'Brush radius (m)';
     q('apHf').hidden = !(kind === 'land' && !d.level || d.type === 'cave');
     q('apHl').textContent = d.type === 'cave' ? 'Mountain height (m)' : d.water ? 'Water depth (m)' : d.sculpt ? 'Height (+ raise) / depth (- dig) (m)' : d.h < 0 ? 'Depth (m, below 0 = down)' : 'Height (m)';
     q('apNl').textContent = cover ? 'Pieces per dab' : 'Things per dab'; q('apNs').max = cover ? 200 : 40;
     q('apModel').hidden = !(d.pick || /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id));
-    const tip = {fill: 'Hold the button or paint over it again for more water. The surface rises as you pour; the planet is rebuilt when you let go.', cave: 'The ground over it stays standing. The roofs turn see-through while this brush is on. The planet is rebuilt when the stroke ends.', land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', path: 'Laid on the ground as you drag (no collisions). Loose ground (sand, gravel, leaves ...) grows together where strokes meet; bricks, slabs and planks follow a drag, and lie straight in a patch or a scribble.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
+    const tip = {fence: 'Drag = one joined run of pieces standing on the ground (each piece breaks on its own). Start or end on another fence to join it, end where you started to close it. A click = one piece.', fill: 'Hold the button or paint over it again for more water. The surface rises as you pour; the planet is rebuilt when you let go.', cave: 'The ground over it stays standing. The roofs turn see-through while this brush is on. The planet is rebuilt when the stroke ends.', land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', path: 'Laid on the ground as you drag (no collisions). Loose ground (sand, gravel, leaves ...) grows together where strokes meet; bricks, slabs and planks follow a drag, and lie straight in a patch or a scribble.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
       item: 'Each thing lands where it fits (no piling on other solids).', cover: 'Small decoration, no collisions.', tool: 'Drag over what should go.'}[kind] || '';
     q('apNow').innerHTML = '<b>' + esc(d.label) + '</b> · ' + esc(d.group) + (d.note ? '<br>' + esc(d.note) : '') + '<br>' + esc(tip); syncRing(); }
   function drawCount() { const L = list(), by = {}; L.forEach(x => { const d = WP.def(x.a); const g = d ? d.group : '?'; by[g] = (by[g] || 0) + 1; });
@@ -159,7 +160,7 @@ window.APaint = (() => {
   for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h'], ['apW', 'w'], ['apDp', 'dp'], ['apC', 'c'], ['apSo', 'sl'], ['apLn', 'len'], ['apPo', 'po'], ['apEg', 'eg'], ['apWr', 'wr'], ['apEd', 'ed']]) {
     const f = v => { v = parseFloat(v); if (!isFinite(v)) return; setB(k, v); q(id).value = v; q(id + 's').value = v; if (k === 'r') syncRing(); };
     q(id).addEventListener('input', () => f(q(id).value)); q(id + 's').addEventListener('input', () => f(q(id + 's').value)); }
-  q('apT').onchange = () => setB('turn', q('apT').value); q('apE').onchange = () => setB('end', q('apE').value); q('apG').onchange = () => setB('g', q('apG').value); q('apQs').onchange = () => setB('q', q('apQs').value);
+  q('apT').onchange = () => setB('turn', q('apT').value); q('apFm').onchange = () => setB('fm', q('apFm').value); q('apE').onchange = () => setB('end', q('apE').value); q('apG').onchange = () => setB('g', q('apG').value); q('apQs').onchange = () => setB('q', q('apQs').value);
   /* Ground cover (Mr D 2026-12-26): a switch, not an asset. With it on, a stroke that crosses a hole, a lake, a gorge or a drop
      gets a cover from bank to bank (js/cover3d.js) and the picked asset is painted on that. Brushes that dig or pour have nothing to
      lay on top, so the switch leaves them alone. */
@@ -189,7 +190,7 @@ window.APaint = (() => {
     const g = new THREE.BufferGeometry().setFromPoints(pts), r = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .9}));
     const inner = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .35})); inner.scale.setScalar(.12); r.add(inner);
     r.renderOrder = inner.renderOrder = 40; r.visible = false; scene.add(r); return r; })();
-  const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a, path: 0xe0b070, cave: 0xc48cff, fill: 0x4db8ff};
+  const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a, path: 0xe0b070, fence: 0xff9d5c, cave: 0xc48cff, fill: 0x4db8ff};
   let hov = null, at = null;   // at = the pointer (client px)
   function syncRing() { if (!A.on || !hov) { ring.visible = false; return; } const c = world.root.position, n = hov.p.clone().sub(c).normalize();
     ring.visible = true; ring.position.copy(hov.p).addScaledVector(n, .05); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); ring.scale.setScalar(Math.max(.3, B().r)); ring.material.color.setHex(KCOL[D().kind] || 0xffffff); }
@@ -229,7 +230,7 @@ window.APaint = (() => {
     dabAt(h.u, null); }
   function moveStroke(h) { const s = A.down; if (!s || !s.last || onRoof(h)) return; s.p = h.p; const R = world.R, d = s.d, r = s.b.r;
     if (d.kind === 'region') { if (s.region) { const dir = h.u.clone().sub(s.region.uv); if (dir.length() * R > 2) { s.region.y = headingOf(s.region.uv, dir, d); } } return; }
-    const gap = d.kind === 'cave' ? Math.max(1, r * .7) : d.kind === 'fill' ? Math.max(.5, r * .5) : d.kind === 'path' ? Math.max(.4, r * .6) : d.kind === 'land' ? (d.peaks ? r * 1.2 : d.line != null || d.sculpt ? r * .5 : r) : d.kind === 'item' ? Math.max(.6, r * .8) : d.kind === 'cover' ? Math.max(.4, r * .7) : Math.max(.3, r * .4);
+    const gap = d.kind === 'fence' ? Fence3D.GAP : d.kind === 'cave' ? Math.max(1, r * .7) : d.kind === 'fill' ? Math.max(.5, r * .5) : d.kind === 'path' ? Math.max(.4, r * .6) : d.kind === 'land' ? (d.peaks ? r * 1.2 : d.line != null || d.sculpt ? r * .5 : r) : d.kind === 'item' ? Math.max(.6, r * .8) : d.kind === 'cover' ? Math.max(.4, r * .7) : Math.max(.3, r * .4);
     let dist = s.last.angleTo(h.u) * R; if (dist < gap) return;
     while (dist >= gap) { const t = gap / dist, p = s.last.clone().lerp(h.u, t).normalize(); dabAt(p, p.clone().sub(s.last)); dist = s.last.angleTo(h.u) * R; } }
   // region / cave heading: the angle round its own frame (regions.js frameAt(c, 0)); things: a yaw for world.orient
@@ -240,12 +241,17 @@ window.APaint = (() => {
     if (d.kind === 'tool') { const R = world.R, rad = b.r; let land = false;
       const gone = new Set(), orig = L.slice(), wa = world.waterOn ? world.waterU(u, world.hU(u)) : null, mine = wa && wa.b.fill ? wa.b.fill.dabs : null;   // poured water goes as a whole, wherever it was poured in
       for (let i = L.length - 1; i >= 0; i--) { const x = L[i]; if (x.a === 'erase') continue; const xd = WP.def(x.a); if (!(mine && x.a === 'water:fill' && mine.has(x.z)) && new THREE.Vector3(...x.u).normalize().angleTo(u) * R > rad) continue;
-        if (xd && ['land', 'region', 'cave', 'deck', 'fill'].includes(xd.kind)) land = true; if (xd && xd.kind === 'path') s.paths = true; gone.add(x); L.splice(i, 1); }
+        if (xd && ['land', 'region', 'cave', 'deck', 'fill'].includes(xd.kind)) land = true; if (xd && xd.kind === 'path') s.paths = true; if (xd && xd.kind === 'fence') s.fences = true; gone.add(x); L.splice(i, 1); }
       // a ridge / gorge / range / lake stroke cut in two by the eraser: the part after the cut becomes a stroke of its own
       // (else the rebuild would join the two ends again across the gap)
-      if (land || s.paths) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || !['land', 'path', 'cave', 'deck'].includes(xd.kind) || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
+      if (land || s.paths || s.fences) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || !['land', 'path', 'cave', 'deck', 'fence'].includes(xd.kind) || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
           if (gone.has(x)) { t.cut = true; continue; } if (t.cut) { t.k = seed(); t.cut = false; } if (t.k != null) x.k = t.k; } }
-      L.push({a: 'erase', u: f5(u), r: rad}); WP.erase(world, u, rad); if (land) s.rebuild = true; if (s.paths && !land) livePaths(); s.n++; return; }
+      L.push({a: 'erase', u: f5(u), r: rad}); WP.erase(world, u, rad); if (land) s.rebuild = true; if (s.paths && !land) livePaths(); if (s.fences && !land) liveFences(); s.n++; return; }
+    // fences and walls (js/fence3d.js): the dabs are the line the run follows; the first one joins onto a fence standing there
+    if (d.kind === 'fence') { if (WP.kitsFailed(d)) { if (!s.failed) status('The art of ' + d.label + ' could not be loaded (missing file in v3/assets/env?): nothing painted. Run Update V3, then reload.', true); s.failed = true; return; }
+      const fd = s.fnDabs = s.fnDabs || []; let p = u; if (!fd.length) { const j = Fence3D.snap(world, u, b.r, s.k); if (j) { p = j.u; s.joined = true; } }
+      const x = {a: d.id, u: f5(p), s: b.s, z: fd.length ? fd[0].z : seed(), k: s.k}; if (b.fm === 'curve') x.m = 1; if (!fd.length) x.y = +rnd(0, Math.PI * 2).toFixed(3);
+      L.push(x); fd.push(x); WP.erase(world, p, .8, true); if (d.kits && !WP.kitsReady(d)) { s.rebuild = true; s.waitArt = true; } else liveFences(); s.n++; return; }
     if (d.kind === 'path') { { const x = {a: d.id, u: f5(u), r: b.r, s: b.s, z: seed(), k: s.k}; if (b.eg !== 100) x.e = b.eg; if (b.wr !== 100) x.w = b.wr; if (b.ed !== 100) x.n = b.ed; L.push(x); } WP.erase(world, u, b.r + .6, true); livePaths(); s.n++; return; }
     // caves and tunnels (js/cave3d.js): each dab keeps its floor height, ramping from where the stroke starts to its depth
     if (d.kind === 'cave') { const C3 = Cave3D; if (s.floor == null) { const f0 = C3.startAt(world, u), I = world.caveU ? world.caveU(u) : null, inside = !!(I && I.top - I.floor > 1); s.floor = f0; s.target = inside && (d.room || d.shaft) ? f0 : (d.room || d.shaft ? world.hTopU(u) : f0) - b.dp; }
@@ -278,6 +284,13 @@ window.APaint = (() => {
   setInterval(() => { const s = A.down; if (s && s.d.kind === 'fill' && A.press && s.last && !s.live) { dabAt(s.last, null); } }, 140);
   // the paths while painting (cheap: only the path meshes are made again, at most every 60 ms)
   let lpT = 0, lpQ = false; function livePaths() { const now = performance.now(); if (now - lpT < 60) { if (!lpQ) { lpQ = true; setTimeout(() => { lpQ = false; livePaths(); }, 70); } return; } lpT = now; WP.paths(world, list(), false); }
+  // the fences while painting (only the fence pieces are made again, at most every 80 ms)
+  let lfT = 0, lfQ = false; function liveFences() { const now = performance.now(); if (now - lfT < 80) { if (!lfQ) { lfQ = true; setTimeout(() => { lfQ = false; liveFences(); }, 90); } return; } lfT = now; Fence3D.build(world, list(), false); }
+  // the end of a fence stroke: it joins onto a fence it ends on, or closes on its own start
+  function endFence(s) { const fd = s.fnDabs, R = world.R; if (!fd || fd.length < 2) return; const a = new THREE.Vector3(...fd[0].u).normalize(), z = new THREE.Vector3(...fd[fd.length - 1].u).normalize();
+    let len = 0; for (let i = 1; i < fd.length; i++) len += new THREE.Vector3(...fd[i - 1].u).angleTo(new THREE.Vector3(...fd[i].u)) * R;
+    if (len > s.b.r * 3 + 1 && a.angleTo(z) * R < s.b.r) { fd[fd.length - 1].u = fd[0].u.slice(); s.closed = true; return; }
+    const j = Fence3D.snap(world, z, s.b.r, s.k); if (j) { fd[fd.length - 1].u = f5(j.u); s.joined = true; } }
   // a Land depth / Water dab's turn: the drag's heading in the blob's own frame (world3d.js shapedE)
   function sculptTurn(c, dir) { const a = Math.abs(c.y) < .9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), t1 = a.cross(c).normalize(), t2 = new THREE.Vector3().crossVectors(c, t1);
     const t = dir.clone().addScaledVector(c, -dir.dot(c)); return +Math.atan2(t.dot(t2), t.dot(t1)).toFixed(4); }
@@ -292,6 +305,7 @@ window.APaint = (() => {
     if (C && !d.room && !d.shaft) { if (C.length === 1) { let dir = Cave3D.uphill(world, s.u0, b.r); if (!dir) { dir = s.u0.clone().applyQuaternion(world.root.quaternion).multiplyScalar(world.R).add(world.root.position).sub(cam.position).applyQuaternion(world.root.quaternion.clone().invert()); }   // level ground: away from you
         dir.addScaledVector(s.u0, -dir.dot(s.u0)); if (dir.lengthSq() > 1e-10) { const ax = new THREE.Vector3().crossVectors(s.u0, dir).normalize(), g = Math.max(1, b.r * .7); let p = s.u0.clone(); for (let t = 0; t < b.len; t += g) { const q2 = p.clone().applyAxisAngle(ax, g / world.R).normalize(); dabAt(q2, q2.clone().sub(p)); p = q2; } } }
       if (b.end === 'out') Cave3D.surfaceEnd(world, s.cave, b.sl); }
+    if (s.fnDabs) endFence(s);
     if (s.run) { const L = s.run, top = Flow3D.rimLevel(world, L), dp = Math.max(.6, Math.abs(b.h)), lv = top - dp * (1 - Math.max(0, Math.min(100, b.w)) / 100) * .9; L.forEach(x => { x.l = +lv.toFixed(2); x.b = +(top - dp).toFixed(2); }); } }
   /* the end of a stroke with Ground cover on: find the gaps, lay the covers, then paint the asset as usual (it lands on them).
      Land brushes that raise the ground raise the cover itself; whole places and landforms get the gap filled in under them. */
@@ -312,7 +326,7 @@ window.APaint = (() => {
     histOk(); A.hist.length = A.at; A.hist.push({p: key(), before: A.before, after, label: s.d.label}); if (A.hist.length > 60) A.hist.shift(); A.at = A.hist.length;
     const msg = (s.d.kind === 'tool' ? 'Erased' : (s.pours ? 'Poured water' : 'Painted ' + s.d.label) + (s.n > 1 && !s.pours ? ' x' + s.n : '') + (s.wet || '')) + (s.covered ? ' over the gap' : s.cov ? ' (no gap on the way, so nothing to cover)' : '') + (A.note ? ' · ' + A.note : '');
     if (s.rebuild) { status(msg + ' · rebuilding the planet…'); setTimeout(() => { rebuild(true); clearGhosts(); status(msg + (s.waitArt ? ' (its art is loading: it shows as soon as it is in)' : '') + '.'); }, 30); }
-    else { if (s.cover || s.d.kind === 'tool') WP.cover(world, list()); if (s.d.kind === 'path' || s.paths) WP.paths(world, list(), false); status(msg + '.'); drawHud(); }
+    else { if (s.cover || s.d.kind === 'tool') WP.cover(world, list()); if (s.d.kind === 'path' || s.paths) WP.paths(world, list(), false); if (s.d.kind === 'fence' || s.fences) Fence3D.build(world, list(), true); status(msg + (s.closed ? ', closed on its start' : s.joined ? ', joined onto the fence there' : '') + (s.d.kind === 'fence' && world.fenceStats ? ' (' + world.fenceStats.pieces + ' fence pieces on this planet)' : '') + '.'); drawHud(); }
     saved(); drawCount(); }
   // a change to the painting: kept like any other setting (draft, auto-save to world3d.json -> the running game)
   function saved() { S.dirty = true; try { localStorage.setItem('pbWorld3dDraft', JSON.stringify(S.cfg)); } catch (e) {}
