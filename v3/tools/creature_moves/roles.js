@@ -258,3 +258,7 @@ ROLES.shadowhand.chains=[2,3,4,5].map((d,i)=>({b:['Base_HumanLDigit'+d+'1','Base
 {ROLES.shadowhand.o=Object.assign(ROLES.shadowhand.o||{},{legA:28,legYaw:6,wiggle:4,hop:.03});}
 ROLES.orcwarrior.restA=38;{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('orcwarrior',{walk:Object.assign((ROLES.orcwarrior.o||{}).walk||{},{arm:22})});T('wrecker',{hop:.05,rock:4,lean:6});}
 {ROLES.wrecker.o=Object.assign(ROLES.wrecker.o||{},{hop:.13,rock:8,lean:8,walkT:.95});}
+// round 13: quads whose foot IK sub-chain is too short to stride: hip-swing walk (FK) with big swings
+for(const [id,a,k] of [['griffin',26,36],['hydra',22,30],['spinebeast',24,34],['elementalcrab',22,30]])ROLES[id].clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:a,knee:k}))});
+{ROLES.shadowhand.o.whipLegs=1;ROLES.shadowhand.o.whipK=.6;}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('spermwhale',{swimA:28});T('bloop',{swimA:24,lunge:.6});T('seaserpent',{hitK:2.6});T('azureleviathan',{hitBend:7,lunge:.6});T('spermwhale',{lunge:.6});}
