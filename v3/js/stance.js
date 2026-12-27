@@ -51,6 +51,6 @@ function stanceParried(t,a){const A=t.act,s=A&&A.stance;if(!s||!s.on||s.rel)retu
   later(40,()=>{if(t.ko||!t.on||t.act!==A)return;endAct(t);
     const D=Object.assign({},d,{lunge:null,armor:Math.max(d.armor||0,3)});startAct(t,D,A.kind,S.counter);   // armoured: only a blowback-weight hit cuts the counter
     if(!a.ko&&a.on){a.vx=a.vy=0;const dx=a.x-t.x,dy=a.y-t.y,dd=Math.hypot(dx,dy)||1,want=Math.min(S.lunge_px,Math.max(0,dd-S.close_px));   // in to close_px of it (the cut's reach)
-      t.face=Math.atan2(dy,dx);if(want>6){t.snapCd=0;snapTo(t,t.x+dx/dd*want,t.y+dy/dd*want,false,true,a.z);}}
+      if(!youFree(t)){t.face=Math.atan2(dy,dx);if(want>6){t.snapCd=0;snapTo(t,t.x+dx/dd*want,t.y+dy/dd*want,false,true,a.z);}}}   // combo.js youFree: you, not locked on = the counter plays where you stand
     if(t.side===0||a.side===0)callout('COUNTER',t.k.name+' answers','#29f0ff',.6,true);});
   return true;}

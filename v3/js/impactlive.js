@@ -32,7 +32,7 @@ function impactEvent(ev,x,y,dx,dy,scale,col){const M=WORLD_CFG.impactfx;if(!M||!
 // FX Studio 3D per-action impacts (def.imp3d = Impact3D.actList(action_settings[a].impact3d))
 function imp3Start(f,def,a){const L=def&&def.imp3d;if(!L||!f||f.phantom)return;
   for(const en of L)later(en.at_ms,()=>{if(f.act!==a||!f.on||f.ko||(en.on_hit&&!f.landedThisAct))return;const sys=impSys();if(!sys)return;
-    const t=enemyOf(f);let ax=Math.cos(f.face),ay=Math.sin(f.face);
+    const t=aimOf(f);let ax=Math.cos(f.face),ay=Math.sin(f.face);
     if(t&&!t.ko){const d=Math.hypot(t.x-f.x,t.y-f.y);if(d>1){ax=(t.x-f.x)/d;ay=(t.y-f.y)/d;}}
     let x=f.x,y=f.y;if(en.at==='target'&&t){x=t.x;y=t.y;}else if(en.at==='mid'&&t){x=(f.x+t.x)/2;y=(f.y+t.y)/2;}
     else if(en.at==='front'){x=f.x+ax*44;y=f.y+ay*44;}   // half a body in front

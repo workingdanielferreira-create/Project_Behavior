@@ -2,6 +2,15 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Fixed third-person camera, T-only targeting, no homing without a lock (2026-12-27)
+- Daniel: remove auto targeting (T only), a fixed third-person camera that never lags, pulls out, goes top-down or turns by
+  itself, and homing only on the T target. README "Fixed third-person camera + T-only targeting". `combo.js youFree / aimOf`
+  = the one switch every aim / homing / facing path for your fighter reads; collisions still use `enemyOf`.
+- Removed settings: camBattlePct, camSmoothMs, camJumpDeadM, camAuto*, camTurnDps, sightMove / sightMaxDeg / sightRaise.
+  Action shots + shake default off. Camera ORIENTATION between planets is the "Smooth flight between planets" thread's
+  (space3d.js sysCamPost, after camStep). Claude's calls: the lock-on heading follow kept; authored free-movement steps
+  (dash / jump) still play with no lock; shake off. Checked headless only, not on Windows.
+
 ## Moss & vines painters (2026-12-27)
 - Asset painter group Moss & vines: three mosses, ivy, autumn creeper, wisteria, on the ground and on rocks / trunks / walls. `js/growth3d.js`, README
   "Moss & vines painters". Checked headless only, not on Windows.

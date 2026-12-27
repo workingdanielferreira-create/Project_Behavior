@@ -2092,6 +2092,31 @@ the game (`js/impactlive.js`), World Studio 3D and FX Studio 3D.
   InstancedMesh pools (smoke, fire smoke, rocks, slabs, shards, glow, cores, rings, cracks, domes), each with an ink
   shell, so a busy fight stays a handful of draw calls.
 
+## Fixed third-person camera + T-only targeting (Daniel 2026-12-27)
+
+"I want the camera to be permanently placed as a third person perspective of the character ... If the character jumps, the
+camera needs to be fixed on the character ... remove all of those camera features where it automatically pulls away".
+"If I want to target, I will click T. But if I have not wanted to auto target, do not focus me onto any target otherwise."
+"If there's no target that's been selected, there is no homing attack."
+
+- **Camera** (`js/camera.js camStep`): the look point is your fighter (1.25 m over its feet) every frame: jumps, falls, flight,
+  water and tunnels included; no follow smoothing, no jump dead zone. Distance / shoulder / fov / pitch curve as before. Only
+  you turn it (mouse, right stick, C = behind you); locked on (T) the heading follows the line to the target. Gone: the
+  exploring / battle assist, Battle distance, the long-range framing of an opponent on another planet, the K.O. lean, the
+  hit punch-in, sight lines moving the camera (they still fade / X-ray), the terrain lift. Ground or rock between your
+  fighter and the camera pulls it IN along the same line (`planet.js planetCam` boom, `caveCam` in tunnels); it never rises
+  or turns top-down. Action camera shots and Shake strength stay as settings, both off by default (one-time move of saved
+  settings, flag `fixedCam`). FX Studio 3D's Game camera preview runs the same fixed camera.
+- **Targeting** (`js/combo.js youFree / aimOf`): in Hands-on (and the Wild world) your fighter aims at nobody until you press
+  T: it faces the way you move, `aimOf(you)` = null. With no lock: no lunge, no FX Studio 3D movement measured from the
+  target (the clip plays where you stand), a free movement plays from you along your facing with its strike steps as
+  waits and no boundary / tracking, FX get no target (homing shots fly straight on, aimed along your facing), no tracked
+  ultimate, no air pivot / head look at anyone, a parry counter does not snap onto the attacker, a Q / E tag-in takes over
+  where you stood, Sueko's Zodiac needs a lock. Hits still land on whoever is really in reach (stand-in hits: in front of
+  you only). T in the Wild world locks the creature picked in front of you (nothing near = denied). The AI, Watch and
+  Commander aim as before.
+- The "Single-player camera" section below is kept as history; where it disagrees, this section wins.
+
 ## Single-player camera (Daniel 2026-12-06)
 
 "Instead of focusing on making it a good 2 player experience, I want to focus on making it an amazing 1 player
@@ -2283,7 +2308,7 @@ make it more cinematic, and avoid all instances of potentially blocking the view
   are tested in drawn (bent) space against the standing pillars, boulders, trees, crystals, columns and buildings near the
   fight, and against the globe. Each item has upright cylinders measured from its mesh (`world3d.js _sightShapes`); a tree
   is a trunk plus its crown, so a low camera can see under the leaves. The game side is `planet.js planetSight`.
-- **Move round obstacles** (`sightAdjust`): every 0.1 s the shot's camera spot is also tried swung round the look point
+- **Move round obstacles** (`sightAdjust`, REMOVED 2026-12-27: the fixed camera never moves for obstacles; kept for history): every 0.1 s the shot's camera spot is also tried swung round the look point
   (up to **Max swing**), raised (up to **Max rise**) and pulled in toward the fighters. The clearest spot wins. Leaving
   the shot as framed costs a little, and so does changing the pick, so it doesn't flicker. The offset eases in, so the
   camera glides round trees.

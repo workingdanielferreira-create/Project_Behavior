@@ -1,7 +1,8 @@
 'use strict';
 /* FX animation: runFx(fighter, type, arg) = every action effect a kit names. */
 /* ---- action effects ---- */
-function runFx(f,type,arg){FXF=f;const e=enemyOf(f);const fwd=[Math.cos(f.face),Math.sin(f.face)];
+function runFx(f,type,arg){FXF=f;if(youFree(f)&&/^(blinkbehind|hop|dashslash|cut|xcut|leap|leapto|bf|arcmove|chain|graveyard|hopchain|rain|moon|meteor)$/.test(type))return;   // combo.js: no lock = no move onto the opponent (stand-in kits)
+  const e=enemyOf(f);const fwd=[Math.cos(f.face),Math.sin(f.face)];
   switch(type){
   case'slash':fx_slash(f,arg);break;
   case'punch':fx_slash(f,arg,f.k.fx);fx_sparks(f.x+fwd[0]*40,f.y+fwd[1]*40,f.k.fx,8,4);break;

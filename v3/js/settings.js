@@ -7,29 +7,20 @@ const SETTINGS_KEY='pb3.settings.v1';
 const DEFAULT_SETTINGS={
   level:'handson',            // watch | commander | handson (Hands-on = the core game, Daniel 2026-12-03)
   pace:100,                   // game speed %, 25..100
-  // camera (camera.js, Daniel 2026-12-06: one single-player camera; the old modes are archived in archive/camera_modes_2026-12-06)
+  // camera (camera.js): one fixed third-person camera (Daniel 2026-12-27: no assist, battle pull-back, follow lag, jump dead zone
+  // or sight-line moves any more; those settings are gone). The old modes are archived in archive/camera_modes_2026-12-06
   camDist:4.8,                // m behind your fighter at the rest pitch (exploring)
   camShoulderM:.6,            // m to the right (over the shoulder)
   camFov:56,                  // field of view (deg)
-  camBattlePct:35,            // % farther in a fight (pulled back = you see incoming attacks)
-  camSmoothMs:160,            // follow smoothing (critically damped), ms
-  camJumpDeadM:1.2,           // m of height a jump may reach before the camera follows it up
-  camAuto:true,               // assist: drift behind your movement / keep the opponent ahead, once you leave the camera alone
-  camAutoDelayS:1.2,          // s after your last camera input before the assist turns it
-  camAutoDps:100,             // deg/s, the most the assist swings round behind your movement
-  camTurnDps:120,             // deg/s, the most the assist turns to keep the opponent ahead in a fight
   camOffscreen:true,          // arrows on the screen edge toward an opponent out of view
-  camMoments:true,            // action camera shots (FX Studio 3D "Camera shot") for your fighter's moves
+  camMoments:false,           // action camera shots (FX Studio 3D "Camera shot") for your fighter's moves (off since the fixed camera, 2026-12-27)
   camSlowmo:true,             // ... with their slow-mo
   camBars:true,               // ... with their letterbox bars
   mouseLook:true,             // the mouse turns the camera (the cursor is captured while you fight)
   mouseSens:100,              // mouse camera speed %
   mouseInvertY:false,         // mouse up / down inverted
-  shakePct:35,                // smooth view shake strength %
-  // sight lines (sightlines.js, planet): move round obstacles, then fade, X-ray what is still hidden
-  sightMove:true,             // swing / rise / pull in to a clear line
-  sightMaxDeg:50,             // largest swing off the shot (deg)
-  sightRaise:4,               // largest rise (m)
+  shakePct:0,                 // smooth view shake strength % (0 since the fixed camera, 2026-12-27: no automatic camera motion)
+  // sight lines (sightlines.js, planet): fade what blocks your fighter, X-ray what is still hidden (the camera itself never moves for them)
   sightFade:true,             // what still blocks dithers out
   sightFadePct:20,            // % of a blocking object left drawn
   xrayOn:true,                // hidden fighters as team-coloured silhouettes
@@ -133,9 +124,10 @@ function loadSettings(){
     // once (Daniel 2026-12-03, Hands-on is the core): saved settings move to Hands-on with the dev overlays off; later choices stay
     if(!s.handsOnCore&&Object.keys(s).length){if(out.level==='commander')out.level='handson';out.labels=false;out.feel=false;}
     // once (Daniel 2026-12-06, single-player camera): the fight turn limit moves to the calmer 120 deg/s; later choices stay
-    if(!s.soloCam&&Object.keys(s).length)out.camTurnDps=Math.min(out.camTurnDps,120);
+    // once (Daniel 2026-12-27, fixed third-person camera): action camera shots go off (they take the camera off your fighter); turning them back on stays
+    if(!s.fixedCam&&Object.keys(s).length){out.camMoments=false;out.shakePct=0;}
   }catch(e){}
-  out.handsOnCore=true;out.soloCam=true;
+  out.handsOnCore=true;out.soloCam=true;out.fixedCam=true;
   return out;}
 const settings=loadSettings();
 function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch(e){}}

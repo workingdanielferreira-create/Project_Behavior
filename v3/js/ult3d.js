@@ -22,7 +22,7 @@
 function ut3InRange(f,e,def){const T=def&&def.track3d;if(!T)return true;if(!e||!e.on||e.ko)return false;
   return Math.hypot(f.x-e.x,f.y-e.y,(f.z||0)-(e.z||0))*K<=(+T.range_m||14);}
 // the movement plan (fxlive.js mv3Start); false = not a tracked action / no target
-function ut3Start(f,def){const T=def&&def.track3d;if(!T||!T.x||!T.x.length)return false;const e=enemyOf(f);if(!e||!e.on||e.ko)return false;
+function ut3Start(f,def){const T=def&&def.track3d;if(!T||!T.x||!T.x.length)return false;const e=aimOf(f);if(!e||!e.on||e.ko)return false;
   const s=f.glb&&f.glb.model?f.glb.model.scale.x:1;
   const dx=e.x-f.x,dy=e.y-f.y,d=Math.hypot(dx,dy);const ux=d>1?dx/d:Math.cos(f.face),uy=d>1?dy/d:Math.sin(f.face);
   const P={ut3:T,e,S:{x:f.x,y:f.y},T:{x:e.x,y:e.y},ux,uy,s,fwdYaw:Math.atan2(uy,ux),face:'forward',
