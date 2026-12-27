@@ -3011,8 +3011,10 @@ the arm from a model that I think would be great on another".
   the model's skin across it; the part's skin materials (those touching the seam, or sharing their texture) are multiplied
   by the ratio. Darker = colour factor; lighter = baked into a copy of the texture (glTF colour stays <= 1). Tint adds on
   top. Stitched parts only (not On bone). `recipe.seam.tone` = part / skin colours, shown as two swatches.
-- **Trace** (Put tab, view only, never saved): another model (default = the asset's source) drawn see-through OVER the model
-  (no depth test), standing on its hips, Same size = scaled to its body size, See-through 0.05..0.95, Ghost colour = flat
+- **Trace** (Daniel 2026-12-27: it belongs where the line is drawn): in the Cut tab's Model section, works in both tabs, view
+  only, never saved. Another model (default = the model the part goes onto, Put's model) drawn see-through OVER the model shown
+  (Cut: the one being cut, so the loop can be drawn to fit it; Put: the one it goes onto), no depth test, never hit by the
+  draw / pick / eraser rays, standing on that model's hips, Same size = scaled to its body size, See-through 0.05..0.95, Ghost colour = flat
   blue (off = its own textures). Its rig file is applied (default state); shown in its rest pose (no clip), hidden in Play.
 - Known limits: across very different rest poses a small flap can show at the armpit (Seam blend / Thickness reduce it);
   a part's bones the target lacks hang on the nearest bone above (a mannequin hand on a body without finger bones moves

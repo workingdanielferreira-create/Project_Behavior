@@ -35,7 +35,7 @@ async function scanModels() { const L = C3D_BASES.map(b => ({file: b.file, name:
     for (const [f, k2] of await listDir('bases/' + n)) { const p = 'bases/' + n + '/' + f; if (k2 === 'file' && /\.glb$/i.test(f) && !L.some(b => b.file === p)) L.push({file: p, name: f.replace(/\.glb$/i, '').replace(/_/g, ' '), grp: n === 'cutout_bases' ? 'Made in Asset Studio' : 'Other bodies', sex: ''}); } }
   for (const [n, k] of await listDir('')) { if (k !== 'directory' || /^(bases|weapons3d|scenes|planets|_backups|charstudio3d|sync|ual_swordsman)$/.test(n)) continue;
     if ((await listDir(n)).some(([f, k2]) => k2 === 'file' && f === n + '.glb')) L.push({file: n + '/' + n + '.glb', name: n, grp: 'Fighters', sex: ''}); }
-  A.models = L; fillModelSel($('srcSel'), A.src && A.src.path); fillModelSel($('tgtSel'), A.put && A.put.tgt && A.put.tgt.path); fillModelSel($('traceSel'), (A.trace && A.trace.path) || (A.put && A.put.asset && A.put.asset.meta.src)); }
+  A.models = L; fillModelSel($('srcSel'), A.src && A.src.path); fillModelSel($('tgtSel'), A.put && A.put.tgt && A.put.tgt.path); fillModelSel($('traceSel'), (A.trace && A.trace.path) || localStorage.getItem('pbAssetTrace') || localStorage.getItem('pbAssetTgt')); }
 function fillModelSel(sel, keep) { const groups = {}; A.models.forEach(m => (groups[m.grp] = groups[m.grp] || []).push(m)); sel.innerHTML = '';
   ['Base bodies', 'Made in Asset Studio', 'Other bodies', 'Fighters'].forEach(g => { if (!groups[g]) return; const og = document.createElement('optgroup'); og.label = g;
     groups[g].forEach(m => { const o = document.createElement('option'); o.value = m.file; o.textContent = m.name; og.appendChild(o); }); sel.appendChild(og); });
@@ -81,7 +81,7 @@ async function openSrc(path) { if (!path) return; status('Loading ' + path + '�
   const B = A.models.find(m => m.file === path);
   A.src = {path, gl, root, rig: rr && rr.rig, S, disp, loops: [], open: null, strokes: [], picks: [], edit: new Int8Array(S.nt), hist: [], R: null, part: null, sex: B ? B.sex : '', info};
   localStorage.setItem('pbAssetSrc', path); $('srcSel').value = path; $('assetName').value = '';
-  redrawCut(); setTool('draw'); view('front'); $('loading').hidden = true;
+  redrawCut(); setTool('draw'); view('front'); $('loading').hidden = true; tracePlace();
   $('srcNote').innerHTML = 'Drawing on <b>' + esc(path) + '</b>' + (rr ? ' with its rig file (painted weights go with the part)' : '') + '. ' + S.meshes.length + ' mesh' + (S.meshes.length > 1 ? 'es' : '') + ', ' + S.K.toLocaleString() + ' points.';
   status('Loaded ' + path + '. Drag along the model to draw the cut line (drag off the model to turn the view).'); }
 /* the line: a thin tube a little off the skin */
@@ -203,7 +203,7 @@ async function pickAsset(path) { const buf = await load(path); if (!buf) { statu
   const asset = ctAsset(gl); if (!asset) { status(path + ' is not an Asset Studio asset.', true); return; }
   A.put.asset = asset; A.put.assetPath = path; localStorage.setItem('pbAssetPut', path); [...$('assetList').children].forEach(b => b.setAttribute && b.setAttribute('aria-pressed', b.title === path));
   const m = asset.meta; $('assetNote').innerHTML = '<b>' + esc(m.name || stem(path)) + '</b> from ' + esc(m.src || '?') + (m.root ? ', hangs from ' + esc(jointWord(m.root)) : '') + (m.made ? ' · ' + esc(m.made) : '') + '.';
-  if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); traceDefault(); await regraft(); }
+  if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); await regraft(); }
 function autoBodyName() { const t = A.put.tgt, a = A.put.asset; if (!t || !a) return; $('bodyName').value = cleanName(stem(t.path) + '_with_' + (a.meta.name || 'part')) + ($('mirror').checked ? '_mirrored' : ''); $('bodyName').dataset.auto = '1'; }
 $('bodyName').oninput = () => { $('bodyName').dataset.auto = '0'; };
 async function openTgt(path) { if (!path) return; stopPlay(); status('Loading ' + path + '…'); const buf = await load(path); if (!buf) { status('Could not read ' + path + '.', true); return; }
@@ -248,9 +248,9 @@ $('match').onchange = regraftSoon;
 /* Trace (Daniel 2026-12-27): another model drawn see-through over the one being fitted, standing on its hips (and scaled
    to its body size when Same size is on), to check the part lines up. View only: never cut, saved or played */
 const traceGroup = new THREE.Group(); scene.add(traceGroup); A.trace = {path: '', root: null, inner: null, mats: [], job: 0};
-function traceShow() { traceGroup.visible = $('traceOn').checked && A.tab === 'put' && !(A.put && A.put.play) && !!(A.trace && A.trace.root); $('traceRows').hidden = !$('traceOn').checked; }
+function traceShow() { traceGroup.visible = $('traceOn').checked && !(A.tab === 'put' && A.put && A.put.play) && !!(A.trace && A.trace.root); $('traceRows').hidden = !$('traceOn').checked; }
 function traceLook() { const op = +$('traceOp').value, ghost = $('traceTint').checked; A.trace.mats.forEach(([m, c, map]) => { m.opacity = op; m.color.copy(ghost ? new THREE.Color(0x4fc3ff) : c); m.map = ghost ? null : map; m.needsUpdate = true; }); }
-function tracePlace() { const T = A.trace, t = A.put && A.put.tgt; if (!T.root || !t) return; T.root.position.set(0, 0, 0); T.root.scale.setScalar(1); T.root.updateMatrixWorld(true);
+function tracePlace() { const T = A.trace; if (!T || !T.root) return; const t = A.tab === 'put' ? A.put && A.put.tgt && {J: A.put.tgt.J} : A.src && {J: A.src.J || (A.src.J = ctJoints(A.src.root))}; if (!t || !t.J) return;   /* stands on the model shown: the one being cut (Cut) or the one it goes onto (Put) */ T.root.position.set(0, 0, 0); T.root.scale.setScalar(1); T.root.updateMatrixWorld(true);
   const J = ctJoints(T.inner), k = $('traceFit').checked ? (ctSize(t.J) / (ctSize(J) || 1) || 1) : 1, h = J.Hips || new THREE.Vector3(), th = t.J.Hips || new THREE.Vector3();
   T.root.scale.setScalar(k); T.root.position.copy(th).addScaledVector(h, -k); T.root.updateMatrixWorld(true); }
 async function openTrace() { const path = $('traceSel').value, T = A.trace, job = ++T.job; if (T.root) T.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); T.mats.forEach(([m]) => m.dispose()); traceGroup.clear(); T.root = null; T.mats = []; T.path = ''; if (!path || !$('traceOn').checked) { traceShow(); return; }
@@ -261,12 +261,12 @@ async function openTrace() { const path = $('traceSel').value, T = A.trace, job 
     const one = m0 => { const m = new THREE.MeshBasicMaterial({map: (m0 && m0.map) || null, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide, skinning: !!o.isSkinnedMesh}); T.mats.push([m, m0 && m0.color ? m0.color.clone() : new THREE.Color(1, 1, 1), (m0 && m0.map) || null]); return m; };   /* drawn over the model (an overlay), its own front faces only */
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
   T.inner = gl.scene; T.root = new THREE.Group(); T.root.add(gl.scene); traceGroup.add(T.root); T.path = path; localStorage.setItem('pbAssetTrace', path);
-  tracePlace(); traceLook(); traceShow(); status('Tracing ' + stem(path) + ' over ' + (A.put.tgt ? stem(A.put.tgt.path) : 'the model') + '.'); }
-$('traceOn').onchange = () => { if ($('traceOn').checked && $('traceSel').value !== A.trace.path) openTrace(); traceShow(); };
+  tracePlace(); traceLook(); traceShow(); status('Tracing ' + stem(path) + ' over the model.'); }
+$('traceOn').onchange = () => { traceDefault(); if ($('traceOn').checked && $('traceSel').value !== A.trace.path) openTrace(); traceShow(); };
 $('traceSel').onchange = openTrace; $('traceFit').onchange = tracePlace; $('traceTint').onchange = traceLook;
 $('traceOp').oninput = () => { $('traceOpN').value = $('traceOp').value; traceLook(); }; $('traceOpN').onchange = () => { $('traceOp').value = $('traceOpN').value; traceLook(); };
-/* the traced model defaults to the model the asset was cut from */
-function traceDefault() { const m = A.put && A.put.asset && A.put.asset.meta, want = (m && m.src) || localStorage.getItem('pbAssetTrace') || ''; fillModelSel($('traceSel'), want); if ($('traceOn').checked && $('traceSel').value !== A.trace.path) openTrace(); }
+/* the traced model starts as the model the part is going onto (Put's model) */
+function traceDefault() { if ($('traceSel').value) return; fillModelSel($('traceSel'), localStorage.getItem('pbAssetTrace') || (A.put && A.put.tgt && A.put.tgt.path) || localStorage.getItem('pbAssetTgt') || ''); }
 $('delAsset').onclick = async () => { const p = A.put.assetPath; if (!p || !A.dir) return; if (await PBSync.ask('Delete ' + p + '? A copy goes to _backups.', ['Delete', 'Cancel']) !== 0) return;
   const h = await dirHandle(CT_DIR); for (const f of [stem(p) + '.glb', stem(p) + '.png']) { try { await PBSafe.backupFile(h, f); await h.removeEntry(f); } catch (e) {} }
   A.put.asset = null; A.put.assetPath = ''; if (A.put.undo) { A.put.undo(); A.put.undo = null; } await scanAssets(); drawPut(); status('Deleted ' + p + ' (copy in _backups).'); };
@@ -305,7 +305,7 @@ function setTab(t) { A.tab = t; $('tabCut').setAttribute('aria-selected', t === 
   stopPlay(); showGroup.clear(); lineGroup.clear(); setTool(A.tool);
   if (t === 'cut') { if (A.src) { A.src.disp.forEach(d => showGroup.add(d.mesh)); drawLines(); } }
   else { if (A.put.tgt) showGroup.add(A.put.tgt.view); drawPut(); if (!CLIPS.gl) fillClips(); }
-  view('front'); drawHud(); traceShow(); localStorage.setItem('pbAssetTab', t); }
+  view('front'); drawHud(); tracePlace(); traceShow(); localStorage.setItem('pbAssetTab', t); }
 $('tabCut').onclick = () => setTab('cut'); $('tabPut').onclick = () => setTab('put');
 function drawHud() { const h = $('hud'); if (A.tab === 'cut') { const s = A.src; h.innerHTML = s ? '<b>' + esc(stem(s.path)) + '</b> · ' + (A.tool === 'draw' ? 'Draw: drag along the skin' : 'Pick: click a side') + '<br>' + s.loops.length + ' loop' + (s.loops.length === 1 ? '' : 's') + (s.open ? ' + 1 open line' : '') : ''; }
   else { const P = A.put; h.innerHTML = P.tgt ? '<b>' + esc(stem(P.tgt.path)) + '</b>' + (P.asset ? ' + ' + esc(P.asset.meta.name || 'part') : '') + (P.play ? '<br>Playing (as the game builds it)' : '') : ''; } }
