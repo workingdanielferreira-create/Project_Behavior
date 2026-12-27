@@ -8,7 +8,8 @@
      world as it was). A creature on no planet has no spawns: it waits in the studio as "Not placed".
    - Worlds: '' = the Wild world (WILD_PLANETS); any other id = a planet you saved in World Studio 3D (its file name in
      characters/planets/ without .planet.json, all its planets). A spawn says `world: <id>` only when it is not the Wild
-     world. useWorld(id) = the one the studio shows / the game plays: planets(), forPlanet(), models() follow it.
+     world. The planets of WORLD_SET (worldset.js: the game's own hand-made planets) are three such files played as ONE
+     world, each with all its own settings; who lives there by default is written in worldset.js. useWorld(id) = the one the studio shows / the game plays: planets(), forPlanet(), models() follow it.
    Read by the game (creatures3d.js Pop, wild.js, wildfight.js: damage, behaviour in a fight, XP) and by tools/monsterstudio3d.html.
    Plain script, global Monsters3D. Needs CREATURES + WILD_PLANETS; Regions only for areaOk. */
 const Monsters3D=(function(){
@@ -28,7 +29,7 @@ const AREAS=[   // id, name, what it means
   ['plains','Open plains','Low flat land away from trees.'],['forest','Among trees','Close to at least three trees.'],
   ['high','High ground','Mountain terraces and hilltops.'],['low','Valleys','Ground sunk below the plains.'],
   ['shore','Lake shores','Dry ground within 12 m of water.'],['water','In the water','Lakes, rivers and the sea. Creatures that swim stay in it.'],
-  ['town','Town','Between the houses.'],['farm','Farmland','Fields and fences.'],['swamp','Swamp','Reeds and mud.'],['desert','Desert','Dunes.'],
+  ['seabed','On the sea floor','Under water, walking on the bottom (swimmers: use Water).'],['town','Town','Between the houses.'],['farm','Farmland','Fields and fences.'],['swamp','Swamp','Reeds and mud.'],['desert','Desert','Dunes.'],
   ['cave','Inside a cave','Also the caves and tunnels you painted. They never leave it, and big ones shrink to fit.'],['spot','A spot you pick','Click the planet to place it.']];
 const REGION={town:'urban',farm:'rural',swamp:'swamp',desert:'desert',cave:'cave'};
 const TEMPERS=[['shy','Runs from you'],['bold','Stops and watches you'],['calm','Ignores you']];
@@ -51,10 +52,16 @@ function world(){const w=Object.assign({},WORLD_DEF,CFG.world);w.seed=Math.round
 
 /* ---------------- your own worlds: [{id, name, n (planets), cfg}] */
 let WORLDS=[],WID='';const okWorld=id=>/^[^\\/<>"]{1,90}$/.test(id)&&!id.startsWith('.');
-const setWorlds=L=>{WORLDS=L.filter(w=>w&&okWorld(w.id));},useWorld=id=>{WID=id&&WORLDS.some(w=>w.id===id)?id:'';return WID;},worldOf=s=>s.world||'';
+const SET=typeof WORLD_SET!=='undefined'?WORLD_SET:null,HOME_WORLD=SET?SET.id:'',archived=id=>!!SET&&(!id||SET.archived.includes(id));
+// planet k of the set, from its own file: what was painted on "planet 1" of the file is on planet k + 1 of the world
+function setPlanet(cfg,k){const o=World3D.merge(cfg);if(k){const p='p'+(k+1);o.paint=o.paint.p1?{[p]:o.paint.p1}:{};o.ranges=o.ranges&&o.ranges.p1?{[p]:o.ranges.p1}:{};}Object.assign(o.system,{enabled:true,planets:SET.planets.length});return o;}
+// all three files there: they become one world, first in the list, and are not listed on their own
+function joinSet(L){if(!SET)return L;const P=SET.planets.map(p=>L.find(w=>w.id===p.id));if(P.some(p=>!p))return L;const cfgs=joinSet.k&&joinSet.k.every((c,k)=>c===P[k].cfg)?joinSet.v:P.map((w,k)=>setPlanet(w.cfg,k));joinSet.k=P.map(w=>w.cfg);joinSet.v=cfgs;
+  return [{id:SET.id,name:SET.name,n:cfgs.length,cfg:cfgs[0],cfgs,names:SET.planets.map(p=>p.name),set:true}].concat(L.filter(w=>!P.includes(w)));}
+const setWorlds=L=>{WORLDS=joinSet(L.filter(w=>w&&okWorld(w.id)));},useWorld=id=>{WID=id&&WORLDS.some(w=>w.id===id)?id:'';return WID;},worldOf=s=>s.world||'';
 const planetN=cfg=>cfg&&cfg.system&&cfg.system.enabled?Math.round(lim(num(cfg.system.planets,1),1,3)):1;
-const planetsOf=id=>{if(!id)return WILD_PLANETS;const w=WORLDS.find(w=>w.id===id);return Array.from({length:w?w.n||1:1},(_,i)=>({name:'Planet '+(i+1)}));},planets=()=>planetsOf(WID);
-const worldName=id=>{if(!id)return 'Wild world';const w=WORLDS.find(w=>w.id===id);return w?w.name:id.replace(/_/g,' ')+' (not found)';};
+const planetsOf=id=>{if(!id)return WILD_PLANETS;const w=WORLDS.find(w=>w.id===id);return Array.from({length:w?w.n||1:SET&&id===SET.id?SET.planets.length:1},(_,i)=>({name:SET&&id===SET.id?SET.planets[i].name:'Planet '+(i+1)}));},planets=()=>planetsOf(WID);
+const worldName=id=>{if(!id)return 'Wild world';if(SET&&id===SET.id)return SET.name;const w=WORLDS.find(w=>w.id===id);return w?w.name:id.replace(/_/g,' ')+' (not found)';};
 // a saved planet file's text -> {id, name, n, cfg}, null = not one
 function readWorld(file,txt){let j;try{j=JSON.parse(txt);}catch(e){return null;}if(!j||!j.cfg||typeof j.cfg!=='object')return null;const id=file.replace(/\.planet\.json$/i,'');if(!okWorld(id))return null;
   const cfg=World3D.merge(j.cfg);if(!cfg.planet.seed){let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))%2147483647;cfg.planet.seed=h||1;}   // no seed: always the same one, so what you place stays where it is
@@ -62,23 +69,28 @@ function readWorld(file,txt){let j;try{j=JSON.parse(txt);}catch(e){return null;}
 // the *.planet.json files of a folder page (the browser's own listing of characters/planets/)
 function listed(html){const S=new Set();for(const m of String(html).matchAll(/addRow\(("(?:[^"\\]|\\.)*")/g))try{S.add(JSON.parse(m[1]));}catch(e){}for(const m of String(html).matchAll(/href="([^"?#]+)"/g))try{S.add(decodeURIComponent(m[1]).split('/').pop());}catch(e){}return [...S].filter(f=>/\.planet\.json$/i.test(f)).sort();}
 /* planet k (0..) of a world of yours, as the battles build it (space3d.js sysBuild): what World3D.World needs */
-function ownPlanet(cfg,k){const s0=cfg.planet.seed||1,sd=k?(s0+7919*k)%2147483647||k:s0;if(!k)return {seed:sd,planet:1};
+function ownPlanet(cfg,k){const W0=WORLDS.find(w=>w.cfgs&&w.cfgs[k]===cfg);if(W0)return {seed:cfg.planet.seed||1,planet:k+1,sat:k>0,radius:cfg.planet.radius_m,look:(cfg.planet.looks||[])[0],theme:cfg.kits.planet1};   // a planet of the set: all its own
+  const s0=cfg.planet.seed||1,sd=k?(s0+7919*k)%2147483647||k:s0;if(!k)return {seed:sd,planet:1};
   const C=cfg.system||{},R0=World3D.rollCfg(cfg,1,s0).planet.radius_m,own=World3D.rangeOf(cfg,k+1,'planet','radius_m',true)?World3D.rollCfg(cfg,k+1,sd).planet.radius_m:0;
   const looks=cfg.planet.looks&&cfg.planet.looks.length?cfg.planet.looks:World3D.LOOKS,rng=World3D.rngOf(s0),used=[looks[(rng()*looks.length)|0]];let look=null;
   for(let i=1;i<=k;i++){const free=looks.filter(l=>!used.includes(l));look=(free.length?free:looks)[(s0*(i+3))%(free.length||looks.length)];used.push(look);}
   const KC=cfg.kits||{};return {seed:sd,planet:k+1,sat:true,radius:own>0?own:R0*(1+(k===1?.8:-.6)*(C.size_mix_pct||0)/100),look,theme:KC['planet'+(k+1)],usedThemes:['planet1','planet2'].slice(0,k).map(q=>KC[q])};}
 
+/* the settings of planet i of world id: its own in the set, the world's otherwise */
+const worldCfg=(id,i)=>{const w=WORLDS.find(w=>w.id===id);return w?w.cfgs?w.cfgs[i]||w.cfgs[0]:w.cfg:null;};
+/* who lives in the set without a file (worldset.js) */
+const setSpawns=id=>{const L=[];if(SET)SET.planets.forEach((P,i)=>((P.cast||{})[id]||[]).forEach(s=>L.push(spawn(Object.assign({world:SET.id,planet:i},s)))));return L;};
 /* the planets a creature lives on without a file (WILD_PLANETS) */
 function castSpawns(id){const L=[];WILD_PLANETS.forEach((P,i)=>{P.herds.forEach(([k,n])=>{if(k===id)L.push(spawn({planet:i,groups:n}));});if(P.semi===id)L.push(spawn({planet:i}));if(P.cave===id)L.push(spawn({planet:i,area:'cave'}));});return L;}
 function spawn(s){s=s||{};const h=Array.isArray(s.hours)?s.hours:[0,24],a=AREAS.some(q=>q[0]===s.area)?s.area:'any',u=Array.isArray(s.u)&&s.u.length===3?s.u.map(v=>num(v,0)):null,l=u?Math.hypot(...u):0;
   const w=typeof s.world==='string'&&okWorld(s.world)?{world:s.world}:{};
   return Object.assign(w,{planet:lim(Math.round(num(s.planet,0)),0,WILD_PLANETS.length-1),area:a,groups:Math.round(lim(num(s.groups,1),0,MAX_GROUPS)),hours:[lim(num(h[0],0),0,24),lim(num(h[1],24),0,24)],
-    after_min:lim(num(s.after_min,0),0,240),until_min:s.until_min==null?null:lim(num(s.until_min,0),0,480),levels_add:Math.round(lim(num(s.levels_add,0),-99,99)),u:l>1e-6?u.map(v=>+(v/l).toFixed(5)):null,r_m:lim(num(s.r_m,18),4,80)});}
+    after_min:lim(num(s.after_min,0),0,240),until_min:s.until_min==null?null:lim(num(s.until_min,0),0,480),levels_add:Math.round(lim(num(s.levels_add,0),-99,99)),u:l>1e-6?u.map(v=>+(v/l).toFixed(5)):null,r_m:lim(num(s.r_m,18),4,80)},s.near&&l>1e-6&&a!=='spot'?{near:true}:{});}   // near: only the part of that area within r_m of u (one lake, one town, one cave)
 function rankOf(k){const r=k.role;return RANK[r]?r:r==='plant'?'prop':k.boss?'semiboss':k.shy?'animal':'mob';}
 const ids=()=>[...new Set([...Object.keys(CREATURES),...Object.keys(CFG.monsters).filter(id=>CREATURES[CFG.monsters[id].base])])];
 const modelOf=id=>CREATURES[id]?id:(CFG.monsters[id]||{}).base;
 /* the monster with nothing changed (what "reset" goes back to) */
-function defaults(id){const model=modelOf(id),k=CREATURES[model];if(!k)return null;const spawns=CREATURES[id]?castSpawns(id):[],cave=spawns.some(s=>s.area==='cave');
+function defaults(id){const model=modelOf(id),k=CREATURES[model];if(!k)return null;const wildS=CREATURES[id]?castSpawns(id):[],spawns=wildS.concat(setSpawns(id)),cave=wildS.some(s=>s.area==='cave');
   let rank=rankOf(k);if(cave&&!k.role)rank='boss';return ranked({id,model,custom:!CREATURES[id],on:true,name:k.name,size_m:k.size,temper:k.shy?'shy':k.bold?'bold':'calm',notice_m:k.shy||k.bold||12,
     speed_pct:100,stay:rank==='prop',crit_pct:5,grow_pct:8,size_level_pct:0,leader_levels:3,leader_size_pct:145,notes:'',spawns},rank,k.tris);}
 // tris: a very detailed model comes in smaller groups (a whole group stays under about 40,000 triangles)
@@ -92,10 +104,10 @@ function get(id){const D=defaults(id);if(!D)return null;const f=CFG.monsters[id]
   if(typeof f.name==='string'&&f.name.trim())m.name=f.name.trim().slice(0,40);if(typeof f.notes==='string')m.notes=f.notes;if(TEMPERS.some(t=>t[0]===f.temper))m.temper=f.temper;if(FIGHTS.some(t=>t[0]===f.fight))m.fight=f.fight;m.poise=Math.round(m.poise);
   const pair=(v,d,a,b)=>{if(!Array.isArray(v))return d;const x=Math.round(lim(num(v[0],d[0]),a,b)),y=Math.round(lim(num(v[1],d[1]),a,b));return [Math.min(x,y),Math.max(x,y)];};
   m.level=pair(f.level,m.level,1,100);m.herd=pair(f.herd,m.herd,1,20);
-  if(Array.isArray(f.spawns))m.spawns=f.spawns.filter(s=>s&&typeof s==='object').map(spawn);return m;}
+  if(Array.isArray(f.spawns)){m.spawns=f.spawns.filter(s=>s&&typeof s==='object').map(spawn);if(SET&&f.set!==SET.id)m.spawns=m.spawns.filter(s=>worldOf(s)!==SET.id).concat(setSpawns(id));}return m;}   // places saved before the set existed: its planets are added to them
 /* only what differs from the defaults goes in the file */
 function put(id,m){const D=defaults(id)||{},base=CREATURES[id]?{}:{base:m.model||modelOf(id)},d0=ranked(Object.assign({},D),RANK[m.rank]?m.rank:D.rank),o=base;
-  if(m.rank!==D.rank)o.rank=m.rank;for(const k of [...Object.keys(LIMITS),'on','leader','stay','fury','name','notes','temper','fight','level','herd','spawns'])if(JSON.stringify(m[k])!==JSON.stringify(d0[k]))o[k]=copy(m[k]);
+  if(m.rank!==D.rank)o.rank=m.rank;for(const k of [...Object.keys(LIMITS),'on','leader','stay','fury','name','notes','temper','fight','level','herd','spawns'])if(JSON.stringify(m[k])!==JSON.stringify(d0[k]))o[k]=copy(m[k]);if(SET&&o.spawns)o.set=SET.id;
   if(Object.keys(o).length)CFG.monsters[id]=o;else delete CFG.monsters[id];KIND={};}
 /* the CREATURES entry a body uses: the model's facts with your size, pace, temper and name */
 let KIND={};
@@ -129,19 +141,19 @@ const treesOf=w=>w._mTrees&&w._mTreesN===w.items.length?w._mTrees:(w._mTreesN=w.
    that fits), wet, painted}. Cached until the tunnels change */
 function tunnels(w){const L=w.cvN?w.cvPts||[]:[];if(w._mTun&&w._mTunN===L)return w._mTun;w._mTunN=L;const o=[];for(const p of L){const I=w.caveU(p.u);if(!I||!I.roofed)continue;const room=I.vault-I.floor;if(room<1.2)continue;const k=w._cvMode;w._cvMode=1;const wet=w.wetU(p.u);w._cvMode=k;o.push({c:p.u.clone(),rad:24,cap:Math.max(.5,Math.min(p.r*.55,room*.7)),hov:Math.max(.2,room*.3),wet,painted:true});}return w._mTun=o;}
 const regionsOf=(w,area)=>(w.regions||[]).filter(g=>g.type===REGION[area]);
-function hasArea(w,area){if(area==='cave'&&tunnels(w).length)return true;if(REGION[area])return regionsOf(w,area).length>0;if(area==='water'||area==='shore')return !!(w.waterOn&&w.waters&&w.waters.length);if(area==='forest')return treesOf(w).length>=3;if(area==='high'||area==='low')return !!w.terrOn;return true;}
+function hasArea(w,area){if(area==='cave'&&tunnels(w).length)return true;if(REGION[area])return regionsOf(w,area).length>0;if(area==='water'||area==='shore'||area==='seabed')return !!(w.waterOn&&w.waters&&w.waters.length);if(area==='forest')return treesOf(w).length>=3;if(area==='high'||area==='low')return !!w.terrOn;return true;}
 const arcM=(a,b,R)=>Math.acos(Math.max(-1,Math.min(1,a.dot(b))))*R;
 const highFrom=w=>Math.max(2.5,Math.min(8,(w.tMax||8)*.3));
-function areaOk(w,u,s){const R=w.R,a=s.area;if(a==='cave'&&w.cvN){const I=w.caveU(u);if(I&&I.roofed)return true;}if(REGION[a])return regionsOf(w,a).some(g=>Regions.inside(w,g,u,-1));
+function areaOk(w,u,s){const R=w.R,a=s.area;if(s.near&&arcM(u,new THREE.Vector3(...s.u),R)>s.r_m)return false;if(a==='cave'&&w.cvN){const I=w.caveU(u);if(I&&I.roofed)return true;}if(REGION[a])return regionsOf(w,a).some(g=>Regions.inside(w,g,u,-1));
   if(a==='spot')return !!s.u&&arcM(u,new THREE.Vector3(...s.u),R)<=s.r_m;if(a==='start'){const d=Math.acos(Math.max(-1,Math.min(1,u.y)))*R;return d>25&&d<50;}
-  if(a==='water')return w.wetU(u);if(a==='high')return w.hU(u)>=highFrom(w);if(a==='low')return w.hU(u)<=-1.5&&!w.wetU(u);
+  if(a==='water'||a==='seabed')return w.wetU(u);if(a==='high')return w.hU(u)>=highFrom(w);if(a==='low')return w.hU(u)<=-1.5&&!w.wetU(u);
   if(a==='plains')return Math.abs(w.hU(u))<2.5&&!treesOf(w).some(t=>arcM(t.u,u,R)<9);
   if(a==='forest'){let n=0;for(const t of treesOf(w))if(arcM(t.u,u,R)<14&&++n>=3)return true;return false;}
   if(a==='shore'){if(w.wetU(u))return false;const x=new THREE.Vector3(Math.abs(u.y)<.9?0:1,Math.abs(u.y)<.9?1:0,0).cross(u).normalize(),y=new THREE.Vector3().crossVectors(u,x);
     for(const d of [6,12])for(let i=0;i<8;i++)if(w.wetU(u.clone().addScaledVector(x,Math.cos(i*Math.PI/4)*d/R).addScaledVector(y,Math.sin(i*Math.PI/4)*d/R).normalize()))return true;return false;}
   return true;}
 // where to look first for a small area: its middle + radius (null = the whole planet)
-function areaHint(w,s){if(s.area==='spot')return s.u?{c:new THREE.Vector3(...s.u),r:s.r_m}:null;if(s.area==='start')return {c:new THREE.Vector3(0,1,0),r:50};
+function areaHint(w,s){if(s.area==='spot'||s.near)return s.u?{c:new THREE.Vector3(...s.u),r:s.r_m}:null;if(s.area==='start')return {c:new THREE.Vector3(0,1,0),r:50};
   const L=REGION[s.area]?regionsOf(w,s.area):[];if(L.length){const g=L[(Math.random()*L.length)|0];return {c:g.c,r:(g.rad||12)*1.05};}return null;}
 
 /* everything that should live on planet i: [{id, m, s}] */
@@ -155,6 +167,6 @@ const HOME={ruins:[2,'any'],meadow:[0,'plains'],village:[0,'town'],tech:[0,'town
 function suggest(id,w,at){const m=get(id),k=CREATURES[m.model];let h=null;for(const t of k.themes||[])if(HOME[t]&&(!WID||HOME[t][1]==='any'||w&&hasArea(w,HOME[t][1]))){h=HOME[t];break;}
   if(k.swim)h=[1,'water'];if(!h)h=[m.rank==='animal'?0:isBoss(m.rank)?2:1,isBoss(m.rank)?'high':'any'];if(h[1]==='water'&&!k.swim&&!k.hover)h=[h[0],'shore'];if(WID)h=[at||0,h[1]!=='any'&&!k.swim&&!(w&&hasArea(w,h[1]))?'any':h[1]];
   return spawn({world:WID,planet:h[0],area:h[1],groups:m.rank==='mob'||m.rank==='animal'?2:1,hours:(k.themes||[]).some(t=>t==='undead'||t==='dark'||t==='night')&&!isBoss(m.rank)?[19,6]:[0,24]});}
-return {FORMAT,RANKS,RANK,AREAS,REGION,TEMPERS,FIGHTS,POISES,WORLD_DEF,LIMITS,MAX_ALIVE,MAX_GROUPS,get cfg(){return CFG;},parse,set,world,ids,modelOf,defaults,get,put,ranked,kind,stat,sizeAt,spawn,isBoss,planetCfgs,edited,hourAt,openNow,inHours,clock,daylight,hasArea,areaOk,areaHint,forPlanet,models,suggest,arcM,tunnels,setWorlds,useWorld,worldOf,worldName,planets,planetsOf,readWorld,listed,ownPlanet,get worlds(){return WORLDS;},get worldId(){return WID;}};
+return {FORMAT,RANKS,RANK,AREAS,REGION,TEMPERS,FIGHTS,POISES,WORLD_DEF,LIMITS,MAX_ALIVE,MAX_GROUPS,get cfg(){return CFG;},parse,set,world,ids,modelOf,defaults,get,put,ranked,kind,stat,sizeAt,spawn,isBoss,planetCfgs,edited,hourAt,openNow,inHours,clock,daylight,hasArea,areaOk,areaHint,forPlanet,models,suggest,arcM,tunnels,setWorlds,HOME_WORLD,archived,worldCfg,useWorld,worldOf,worldName,planets,planetsOf,readWorld,listed,ownPlanet,get worlds(){return WORLDS;},get worldId(){return WID;}};
 })();
 if(typeof window!=='undefined'){window.Monsters3D=Monsters3D;if(window.PB3_MONSTERS)try{Monsters3D.set(window.PB3_MONSTERS);}catch(e){console.warn('monsters3d.json: '+e.message);}}

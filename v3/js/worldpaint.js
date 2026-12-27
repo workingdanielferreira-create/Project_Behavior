@@ -99,6 +99,7 @@ function catalog() {
   // does not stack), so the depth is exactly the brush's
   add({id: 'land:sculpt', label: 'Land depth (shaped)', group: 'Land', kind: 'land', r: 6, h: -3, sculpt: true, note: 'Raises (+) or digs (-) the ground by exactly the Height / depth, in the brush shape you pick (round, square, hexagon, star, ring, natural) with soft, flat (steep walls) or cone sides. Drag for one even trench / terrace; painting over it again keeps the same depth.'});
   add({id: 'water:pool', label: 'Water (with depth)', group: 'Land', kind: 'land', r: 6, h: 2.5, sculpt: true, lake: true, water: true, note: 'Digs a basin of the brush shape exactly Water depth deep and fills it with water (Water level = how full). Drag for a pond, a canal or a moat: one stroke = one body of water.'});
+  add({id: 'water:lava', label: 'Lava (with depth)', group: 'Land', kind: 'land', r: 6, h: 2.5, sculpt: true, lake: true, water: true, lava: true, note: 'Like Water (with depth), but molten: it glows, never empties, and burns whoever stands in it. Creatures keep out of it.'});
   // paths & ground textures (Daniel 2026-12-26): real CC0 textures from Poly Haven laid ON the ground along the drag
   PATHS.forEach(([k, lb, note]) => add({id: 'path:' + k, label: lb, group: 'Paths & ground', kind: 'path', tex: k, r: k === 'tar' ? 2.5 : 1.6, note: note + ' Drag = a path as wide as the brush; a click = a round patch. Things the generator put there make way.'}));
   // landforms (the Landscape composer's links, each its own brush: js/landscape.js)
@@ -185,7 +186,7 @@ function withRnd(w, z, f) { const keep = w.rnd; w.rnd = rng(z); try { return f()
 // every land shape and region dab, in the order they were painted (a later one works on what is under it).
 // K = the Regions kit (add / strip = the painted terrain tables, lake = a painted basin for _planWater)
 function terrain(w, K) { const L = dabsOf(w.cfg, w.planetNo), last = {}, R = w.R, RG = typeof Regions !== 'undefined' ? Regions : null; let lake = null;
-  const endLake = () => { if (lake && K.lake) { const v = lake.v; K.lake(v[0].c, v[0].r, lake.fill != null ? {always: true, fill: lake.fill} : {always: true}); const t = w.tValleys[w.tValleys.length - 1]; for (let i = 1; i < v.length; i++) t.push(v[i]); } lake = null; };
+  const endLake = () => { if (lake && K.lake) { const v = lake.v; K.lake(v[0].c, v[0].r, Object.assign({always: true}, lake.fill != null ? {fill: lake.fill} : {}, lake.lava ? {lava: true} : {}, lake.color != null ? {color: lake.color} : {})); const t = w.tValleys[w.tValleys.length - 1]; for (let i = 1; i < v.length; i++) t.push(v[i]); } lake = null; };
   for (let di = 0; di < L.length; di++) { const d = L[di], D = def(d.a); if (!D || (D.kind !== 'land' && D.kind !== 'region')) continue;
     const c = V(d.u), q = rng(d.z || 1);
     if (!(D.lake && lake && lake.k === d.k)) endLake();
@@ -206,7 +207,7 @@ function terrain(w, K) { const L = dabsOf(w.cfg, w.planetNo), last = {}, R = w.R
     if (D.sculpt) { const S = typeof World3D !== 'undefined' ? World3D : null, si = Math.max(0, S ? S.SHAPES.indexOf(d.f || 'round') : 0), pi = Math.max(0, S ? S.PROFILES.indexOf(d.p || (D.water ? 'flat' : 'soft')) : 0);
       const turn = (((d.y || 0) / (Math.PI * 2)) % 1 + 1) % 1;
       K.add(c, r, d.b != null ? -.01 : D.water ? -Math.max(.2, Math.abs(h)) : h, 10 + si * 3 + pi + Math.min(.998, turn) + (d.o && S ? S.ONE_SIDE : 0));
-      if (D.water) { if (!lake) lake = {k: d.k, v: [], fill: d.w != null ? d.w : 100}; lake.v.push({c: c.clone(), r}); }
+      if (D.water) { if (!lake) lake = {k: d.k, v: [], fill: d.w != null ? d.w : 100, lava: D.lava, color: d.cl}; lake.v.push({c: c.clone(), r}); }
       continue; }
     if (D.peaks) { const pv = last[d.a + d.k]; K.add(c, r, h, 1.2); if (pv) K.strip(pv, c, r * .7, h * .45, h * .45, 0); last[d.a + d.k] = c; continue; }   // range: a peak per dab + the ridge to the last one
     if (D.line != null) { const pv = last[d.a + d.k]; K.strip(pv || c, c, r, h, h, D.line); last[d.a + d.k] = c; continue; }

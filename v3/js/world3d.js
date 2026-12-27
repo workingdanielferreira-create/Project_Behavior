@@ -38,6 +38,7 @@ const SECTIONS = [
     ['enabled', 'Planet system on', 'bool', true, 0, 0, 0, 'Off = the single little planet as before.'],
     ['planets', 'Planets', 'num', 3, 1, 3, 1, 'How many planets (the first is where the fight starts).'],
     ['gap_m', 'Gap between planets (m)', 'num', 110, 30, 600, 5, 'Open space between two planet surfaces. A fighter is 1.8 m tall.'],
+    ['siblings', 'Planets 2 and 3', 'pick', 'own', [['own', 'Made from these settings'], ['set', 'The other planets of the game']], 0, 0, 'The other planets of the game = The Drowned and The Burned (characters/planets/), each with its own settings, whatever is set for Planets 2 and 3 here. In battles only; this preview still shows planets made from these settings.'],
     ['size_mix_pct', 'Size difference (%)', 'num', 30, 0, 80, 1, 'The other planets are Planet radius x (100 +/- this) %.'],
     ['elev_deg', 'Height in the sky (deg)', 'num', 42, 10, 85, 1, 'How high over the horizon the other planets hang, seen from the start spot.'],
     ['planet_hp', 'Planet HP', 'num', 3000, 100, 50000, 50, 'Each planet\'s health. 0 = it shatters (gone for the rest of the match).'],
@@ -143,7 +144,8 @@ const SECTIONS = [
     ['wade_depth_m', 'Full slow-down depth (m)', 'num', 1.1, 0.1, 5, 0.05, 'A fighter is 1.8 m tall: 1.1 = waist deep.'],
     ['cushion', 'Water breaks falls', 'bool', true, 0, 0, 0, 'A thrown fighter landing in water over 0.4 m deep gets no GROUND SPLAT.'],
     ['shots', 'Shots & FX touch water', 'bool', true, 0, 0, 0, 'Shots, travelling FX and beam heads skimming or diving into water ripple / splash it too.'],
-    ['clarity_pct', 'See-through (%)', 'num', 30, 0, 90, 1, '']]},
+    ['clarity_pct', 'See-through (%)', 'num', 30, 0, 90, 1, ''],
+    ['sandy_bed', 'Sandy sea floor', 'bool', false, 0, 0, 0, 'Sea planet only: the ground under the sea is sand near the shore and turns blue and dark with depth, instead of grass. High ground is counted from the sea level, so low islands stay green.']]},
   {id: 'gravity', title: 'Gravity', help: 'Jumps, falls and throws. Used on the planet AND the flat arena; 100 % = as before.', fields: [
     ['gravity_pct', 'Gravity (%)', 'num', 100, 10, 400, 1, 'How hard everything falls back down.'],
     ['jump_pct', 'Jump height (%)', 'num', 100, 10, 400, 1, 'First jump and double jump height.'],
@@ -765,6 +767,7 @@ class World {
         let h = seen.get(key); if (h === undefined) { h = this.hU(v); seen.set(key, h); } hv[i] = h; pos.setXYZ(i, v.x * (R + h), v.y * (R + h), v.z * (R + h)); } }
     // layer colours (Daniel 2026-12-02): deep valley floors, rocky heights, pale peaks, a light / dark band per layer and
     // striped rock on the cliff faces between layers
+    const Wc = this.cfg.water, bed = Wc && Wc.enabled && Wc.sea && Wc.sandy_bed ? Wc.sea_level_m : -Infinity, sand = new THREE.Color(), SAND_BED = new THREE.Color(0xe2cf9c), SEA_BED = new THREE.Color(0x7fa39a), DEEP_BED = new THREE.Color(0x2b3a4e);
     const strata = tOn && T.enabled && T.strata, st = this.tStep || 1, cliffCos = Math.cos((T ? T.max_slope_deg : 50) * Math.PI / 180);
     const deep = new THREE.Color(pal.deep || pal.ground[2]), peak = new THREE.Color(pal.peak || pal.rock[0]), rk0 = new THREE.Color(pal.rock[0]), rk1 = new THREE.Color(pal.rock[1]);
     const rockBands = [cd.clone().multiplyScalar(.9), rk0.clone().multiplyScalar(.85), rk1.clone().multiplyScalar(.8), cd.clone().lerp(rk0, .5).multiplyScalar(.75)];
@@ -782,7 +785,8 @@ class World {
         if (Math.abs(nrm.dot(v)) < cliffCos && Math.max(hv[i], hv[i + 1], hv[i + 2]) - Math.min(hv[i], hv[i + 1], hv[i + 2]) > .15) {   // a cliff face: striped rock
           const b = Math.floor(hf / (st * .34)); tmp.copy(rockBands[((b % 4) + 4) % 4]);
           if (this.lookName === 'lava' && hf < 0) tmp.lerp(deep, .35); }
-        else { const t = hf >= 0 ? hf / this.tMax : hf / this.tMin, b = Math.round(hf / st);
+        else if (hf < bed) { const dp = bed - hf; tmp.lerp(dp < 7 ? sand.copy(SAND_BED).lerp(SEA_BED, dp / 7) : sand.copy(SEA_BED).lerp(DEEP_BED, Math.min(1, (dp - 7) / 20)), .86); }
+        else { const t = bed > 0 ? (hf - bed) / Math.max(12, this.tMax - bed) : hf >= 0 ? hf / this.tMax : hf / this.tMin, b = Math.round(hf / st);
           if (t > 0) { tmp.lerp(rk0, Math.min(.7, t * .85)); if (t > .7) tmp.lerp(peak, Math.min(1, (t - .7) / .3)); }
           else if (t < 0) tmp.lerp(deep, Math.min(.85, -t * 1.05));
           if (b) tmp.offsetHSL(0, 0, (b % 2 ? -.035 : .03)); } }
@@ -1435,7 +1439,7 @@ class World {
       const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, Number.isFinite(v.fill) ? v.fill : Wt.fill_pct)) / 100;   // v.fill: the Asset painter's Water brush (v is an array: v.fill alone is its method)
       if (full - floor < .35 || full <= seaFull + .05) continue;
       let vol = 0; const cell = Math.PI * capM * capM / S0.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
-      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region, painted: !!v.painted, run: v.run, dabs: v.dabs,
+      this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, lava: !!v.lava, region: v.region, painted: !!v.painted, run: v.run, dabs: v.dabs,
         sizeK: Math.max(.35, Math.min(4, Math.sqrt(vol / 900)))}); }
     if (Wt.sea) this.waters.push({kind: 'sea', c: new THREE.Vector3(0, 1, 0), capM: Math.PI * R, cosCap: -2, full: Wt.sea_level_m,
       floor: Math.min(Wt.sea_level_m - 1, -(this.cfg.terrain.valley_depth_m || 9) * 1.4 - 1), amount: 1, shown: 1, vol: Infinity, sizeK: 1});
@@ -1450,7 +1454,7 @@ class World {
     return out; }
   levelOf(b, full) { return b.floor + (b.full - b.floor) * (full ? 1 : Math.sqrt(Math.max(0, b.shown))); }
   // the hidden hold of body b right now (px/s): a splash at least this fast empties it
-  holdOf(b) { const Wt = this.cfg.water; return b.kind === 'sea' ? Wt.sea_hold_px_s * b.amount : Wt.hold_px_s * (Wt.size_holds ? b.sizeK : 1) * b.amount; }
+  holdOf(b) { const Wt = this.cfg.water; return b.lava ? Infinity : b.kind === 'sea' ? Wt.sea_hold_px_s * b.amount : Wt.hold_px_s * (Wt.size_holds ? b.sizeK : 1) * b.amount; }
   // planet-space unit u with ground height h (m) -> the deepest water over it {b, level, depth} or null
   waterU(u, h) { if (!this.waterOn) return null; if (h == null) h = this.hU(u); let best = null;
     for (const b of this.waters) { if (b.shown <= .002) continue; if (!this._inB(b, u)) continue;
@@ -1467,8 +1471,8 @@ class World {
   _buildWater() {
     if (!this.waterOn) return; this.waters.forEach((b, bi) => this._waterMesh(b, 'water' + bi)); this._buildDrops(); }
   // the surface of body b (its material = this.mats[key])
-  _waterMesh(b, key) { const R = this.R, pal = this.pal, Wt = this.cfg.water, foam = new THREE.Color(pal.foam || 0xffffff);
-    const op = 1 - Math.max(0, Math.min(.95, Wt.clarity_pct / 100));
+  _waterMesh(b, key) { const R = this.R, pal = this.pal, Wt = this.cfg.water, foam = new THREE.Color(b.lava ? 0xffe27a : pal.foam || 0xffffff);
+    const op = b.lava ? 1 : 1 - Math.max(0, Math.min(.95, Wt.clarity_pct / 100));
       let g;
       if (b.geo) g = b.geo();   // poured water (js/fill3d.js): over its own cells
       else if (b.kind === 'sea') { g = new THREE.IcosahedronGeometry(1, Math.max(8, Math.min(80, Math.round(1.1 * R / .75) - 1))); }
@@ -1489,7 +1493,7 @@ class World {
       b.ripA = []; b.ripB = []; for (let i = 0; i < WRIP; i++) { b.ripA.push(new THREE.Vector4(0, 1, 0, -1e6)); b.ripB.push(new THREE.Vector4(0, 0, 0, 1)); }
       b.uR = {value: R + this.levelOf(b)};
       const U = {wRip: {value: b.ripA}, wRipB: {value: b.ripB}, wT: this.wTime, wR: b.uR, wFoam: {value: foam}};
-      const m = nb(new THREE.MeshToonMaterial({color: b.color || pal.water || 0x2f8fd0, gradientMap: this.grad, transparent: op < .999, opacity: op}));
+      const m = nb(new THREE.MeshToonMaterial({color: b.color || (b.lava ? 0xff5a12 : pal.water || 0x2f8fd0), gradientMap: this.grad, transparent: op < .999, opacity: op, emissive: b.lava ? 0xc83200 : 0, side: b.kind === 'sea' ? THREE.DoubleSide : THREE.FrontSide}));
       m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
         sh.vertexShader = 'uniform vec4 wRip[' + WRIP + '];\nuniform vec4 wRipB[' + WRIP + '];\nuniform float wT;\nuniform float wR;\nvarying float vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', WATER_VS);
         sh.fragmentShader = 'uniform vec3 wFoam;\nvarying float vW;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_FS); };

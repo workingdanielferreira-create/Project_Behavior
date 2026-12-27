@@ -153,7 +153,8 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../js/cave3d.js"></script>  <!-- Asset painter: caves and tunnels (patches world3d.js) -->
 <script src="../js/cover3d.js"></script>  <!-- Asset painter: Ground cover switch, covers and bridges (after cave3d.js) -->
 <script src="../js/flow3d.js"></script>  <!-- Asset painter: running water (after cave3d.js) -->
-<script src="../js/fill3d.js"></script>  <!-- Asset painter: Water filler (after flow3d.js) -->
+<script src="../js/fill3d.js"></script>
+<script src="../js/undersea.js"></script>  <!-- Asset painter: Water filler (after flow3d.js) -->
 <script src="../js/growth3d.js"></script>  <!-- Asset painter: moss and vines (after fill3d.js) -->
 <script src="../js/destruct3d.js"></script>  <!-- structures break cell by cell and collapse, caves cave in (patches world3d.js) -->
 <script src="../lib/GLTFLoader.js"></script>
@@ -588,7 +589,7 @@ function frame(now) { requestAnimationFrame(frame); const real = Math.min(.25, (
   if (window.DetailCam) { if (window.APaint) APaint.track(); DetailCam.fade(real); }
   if (IMP.sys) IMP.sys.step(dt);
   if (IMP.shake > .01) { const k = IMP.shake * .12; cam.position.x += (Math.random() - .5) * k; cam.position.y += (Math.random() - .5) * k; IMP.shake *= Math.pow(.02, dt); }
-  if (window.WScene && WScene.on()) WScene.frame(dt, () => renderer.render(scene, cam)); else renderer.render(scene, cam); }
+  if (window.WScene && WScene.on()) WScene.frame(dt, () => renderer.render(scene, cam)); else if (S.view === 'orbit') renderer.render(scene, cam); else UnderSea.draw(world, scene, cam, () => renderer.render(scene, cam)); }
 
 /* ---------------------------------------------------------------- settings panel (built from World3D.SECTIONS) */
 const DEF = World3D.defaults();
@@ -698,7 +699,8 @@ $('openBtn').onclick = () => $('fileIn').click();
 $('fileIn').onchange = async function () { const f = this.files && this.files[0]; if (!f) return;
   try { S.cfg = World3D.merge(JSON.parse(await f.text())); S.dirty = true; buildPanel(); rebuild(true); status('Opened ' + f.name + ' (not saved to the folder yet).'); if (autoOn() && S.dir) autoSave(); }
   catch (e) { status('Not a world file: ' + e.message, true); } this.value = ''; };
-PLANET_PRESETS.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; o.title = p.note; $('presetSel').appendChild(o); });
+{ const g = document.createElement('optgroup'); g.label = 'Archive: old presets (starting points)'; $('presetSel').appendChild(g);
+  PLANET_PRESETS.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; o.title = p.note; g.appendChild(o); }); }
 $('presetSel').onchange = function () { const p = PLANET_PRESETS.find(q => q.id === this.value); this.value = ''; if (!p) return;
   const keep = JSON.parse(JSON.stringify(S.cfg.ranges || {}));
   const sets = sec => Object.keys(Object.assign({}, sec === 'terrain' && typeof PRESET_LANDFORM !== 'undefined' ? PRESET_LANDFORM : {}, p.cfg[sec]));   // applyPlanetPreset also resets the landform keys
@@ -717,6 +719,7 @@ buildPanel(); rebuild(); requestAnimationFrame(frame);
 <script src="../js/detailcam.js"></script>   <!-- Detail view (close-up work camera) + see-through scenery -->
 <script src="../js/worldscene.js"></script>   <!-- section "Scenes": play a scene here, pick its place -->
 <script src="../js/asseticons.js"></script>
+<script src="../js/worldset.js"></script>   <!-- which planets the game plays now, which are archived -->
 <script src="../js/assetpaint.js"></script>   <!-- section "Asset painter": paint any environment asset over the planet, Blank planet, Save planet -->
 </body>
 </html>

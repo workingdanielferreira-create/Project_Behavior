@@ -15,10 +15,10 @@
    Each hollow's water becomes an ordinary lake of world3d.js (waves, splashes, wading), with `fill` = its cells. */
 const Fill3D = (function () {
 const W3 = typeof World3D !== 'undefined' ? World3D : null, P = W3 && W3.World.prototype, WP = () => typeof WorldPaint !== 'undefined' ? WorldPaint : null;
-const V3 = () => new THREE.Vector3(), CELL = .75, MAX = 26000, THIN = .1, ID = 'water:fill';
+const V3 = () => new THREE.Vector3(), CELL = .75, MAX = 26000, THIN = .1, ID = 'water:fill', LAVA = 'water:lavafill';
 const ASSET = {id: ID, label: 'Water filler', group: 'Land', kind: 'fill', lake: true, r: 4, w0: .25, note: 'Pours water into whatever is there: a hole, a valley, a gorge, a shaft, a tunnel. It runs to the lowest spot and rises level from there. The more you paint, or the longer you hold the button, the higher it gets, up to the brim; what is over runs on into the next hollow. Flat open ground holds no water.'};
-if (typeof window !== 'undefined') (window.PAINT_EXTRA = window.PAINT_EXTRA || []).push(ASSET);
-const dabsOf = (w, L) => (L || (WP() ? WP().dabsOf(w.cfg, w.planetNo) : [])).filter(d => d.a === ID && d.v > 0);
+if (typeof window !== 'undefined') (window.PAINT_EXTRA = window.PAINT_EXTRA || []).push(ASSET, Object.assign({}, ASSET, {id: LAVA, label: 'Lava filler', lava: true, note: 'Like the Water filler, but molten: pours lava into a hole, a gorge, a tunnel or a cavern. It burns whoever stands in it.'}));
+const dabsOf = (w, L) => (L || (WP() ? WP().dabsOf(w.cfg, w.planetNo) : [])).filter(d => (d.a === ID || d.a === LAVA) && d.v > 0);
 const has = w => dabsOf(w).length > 0;
 
 /* ---------------------------------------------------------------- the cells: one grid for each stretch of the planet */
@@ -68,7 +68,8 @@ function pour(w, g, k, v, own, pools, tag) { let left = v, from = null, held = 0
   return held; }
 /* all the pours of world w (L = the dab list): {pools: [Pool ...], held: Map(z -> m³ that found a place)}. The grids are kept
    on the world (w._fg), so pouring on is quick */
-function solve(w, L) { const D = dabsOf(w, L), G = w._fg = w._fg || [], out = {pools: [], held: new Map()}; G.forEach(g => { g.own = new Map(); g.pools = new Set(); g.seen = new Set(); g.ids = 0; });
+const LAVAS = new Set();   // seeds of the lava pours (a pool with one in it is lava)
+function solve(w, L) { const D = dabsOf(w, L); D.forEach(d => { if (d.a === LAVA) LAVAS.add(d.z); }); const G = w._fg = w._fg || [], out = {pools: [], held: new Map()}; G.forEach(g => { g.own = new Map(); g.pools = new Set(); g.seen = new Set(); g.ids = 0; });
   for (const d of D) { const u = V3().fromArray(d.u).normalize(); let g = G.find(q => q.c.angleTo(u) * w.R < Math.min(60, w.R * .8)); if (!g) { g = new Grid(w, u); g.own = new Map(); g.pools = new Set(); g.seen = new Set(); g.ids = 0; G.push(g); }
     const k = g.start(u, d.h); if (k < 0) continue; const at0 = down(g, k, g.own), lake = g.own.get(at0) ? null : lakeAt(w, g, at0);
     if (lake) { if (lake.kind === 'sea' || lake.run) { out.held.set(d.z, -1); continue; } if (!lake.topped) { lake.topped = true; pour(w, g, at0, lakeVol(w, g, at0, lake), g.own, g.pools, 0); } }
@@ -87,7 +88,7 @@ function body(w, p) { const g = p.g, s = g.s; let low = Infinity, dry = Infinity
   // the cells round it too: its edge runs into the bank
   const ring = T => { const out = new Set(T); for (const K of T) { const i = Math.floor(K / 8192) - 4096, j = K % 8192 - 4096; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) out.add(Grid.key(i + x, j + y)); } return out; };
   let cap = 0; for (const u of U) cap = Math.max(cap, c.angleTo(u) * w.R); cap += s * 2;
-  return {kind: 'lake', c, capM: cap, cosCap: Math.cos(Math.min(Math.PI, cap / w.R)), floor: low, full: L, amount: 1, shown: 1, vol: p.vol, painted: true, sizeK: Math.max(.35, Math.min(4, Math.sqrt(p.vol / 900))),
+  return {kind: 'lake', c, capM: cap, cosCap: Math.cos(Math.min(Math.PI, cap / w.R)), floor: low, full: L, amount: 1, shown: 1, vol: p.vol, painted: true, lava: [...p.dabs].some(z => LAVAS.has(z)), sizeK: Math.max(.35, Math.min(4, Math.sqrt(p.vol / 900))),
     fill: {g, A: ring(A), B: ring(B), wet, dabs: p.dabs, brim: p.brim, area: U.length * s * s}, geo: () => sheet(g, wet, L, c, p)}; }
 // one level sheet over the wet cells, its rim one cell into the bank (unit vectors in the lake's own frame, world3d.js _buildWater)
 function sheet(g, wet, L, c, p) { const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), c).invert(), pos = [], idx = [], at = new Map(), vert = (i, j) => { const K = Grid.key(i, j); let k = at.get(K); if (k === undefined) { const u = g.unit(i, j).applyQuaternion(q); k = pos.length / 3; pos.push(u.x, u.y, u.z); at.set(K, k); } return k; };

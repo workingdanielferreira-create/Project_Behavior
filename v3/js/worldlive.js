@@ -28,7 +28,9 @@ function worldCfgSet(cfg){
   WORLD_CFG.ranges=cfg.ranges;   // World Studio ranges (picked again as the planet is rebuilt)
   WORLD_CFG.paint=cfg.paint;   // the Asset painter's painted land / regions / things (js/worldpaint.js)
   WORLD_CFG.planet.enabled=PLANET;   // planet on / off needs a restart
-  Object.assign(GRAV,World3D.gravityOf(WORLD_CFG));
+  worldGravity(0);}
+// the gravity you feel = the planet you stand on (each planet of the set has its own; else the world's)
+function worldGravity(i){Object.assign(GRAV,World3D.gravityOf(typeof wildCfg==='function'&&wildCfg(i)||WORLD_CFG));
   JUMP.h1=300*GRAV.jump;JUMP.h2=240*GRAV.jump;JUMP.gravity=GRAV.gravity;JUMP.maxJumps=GRAV.maxJumps;JUMP.fastFall=GRAV.fastFall;}
 function worldLiveApply(cfg,quiet){
   const oldSeed=WORLD_CFG.planet.seed,wantPlanet=!!cfg.planet.enabled;

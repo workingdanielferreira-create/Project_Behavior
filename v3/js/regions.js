@@ -193,6 +193,8 @@ function kitInst(W, kit, name, list, fitH) { if (typeof EnvKits === 'undefined' 
   const b = p.box, ph = Math.max(.02, b.max.y - b.min.y), base = fitH ? fitH / ph : 1, T = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   const o = new THREE.Object3D(), S = new THREE.Matrix4(), M = new THREE.Matrix4(), tint = W.cfg.kits ? W.cfg.kits.tint_pct / 100 : .35;
   const ims = p.meshes.map(mm => new THREE.InstancedMesh(mm.geo, EnvKits.matFor(W, mm.mat, tint), list.length));
+  // every piece its own (white) colour: ground cover made of the same art is coloured, and one material drawn both ways stops the renderer
+  const one = new THREE.Color(1, 1, 1); for (const im of ims) for (let i = 0; i < list.length; i++) im.setColorAt(i, one);
   list.forEach((q, i) => { W.orient(o, q.u, q.lift || 0, q.spin == null ? W.r(0, 6.28) : q.spin); o.updateMatrix(); const k = base * (q.s || 1); S.makeScale(k, k, k); M.copy(o.matrix).multiply(S).multiply(T); ims.forEach(im => im.setMatrixAt(i, M)); });
   ims.forEach(im => { im.instanceMatrix.needsUpdate = true; im.userData.rgDecor = true; W.root.add(im); }); return ims; }
 // one copy of a kit piece sized by o.h (height), o.len (longest side) and capped by o.fit (longest side)

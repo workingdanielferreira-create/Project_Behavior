@@ -72,6 +72,7 @@ function planetReset(seed,ax,az){if(!PLANET)return;if(typeof sightClear==='funct
   scene.fog=new THREE.Fog(world.pal.fog,fr?fr[0]:1e5,fr?fr[1]:2e5);
   planetFog=[scene.fog.near,scene.fog.far];cam.far=Math.max(400,world.R*3.2+320);cam.updateProjectionMatrix();planetSolids=null;
   if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f){f.tgP=null;f.cvU=f.cvR=false;f.wIn=false;f.wDepth=0;}}));   // new ground: walk from here
+  if(typeof worldGravity==='function')worldGravity(0);
   if(typeof sysBuild==='function')sysBuild();   // space3d.js: the planet system (the other planets, wells, planet HP)
   if(typeof wildPopulate==='function')wildPopulate();}   // wild.js: the creatures
 let planetFog=null;
@@ -236,7 +237,9 @@ function planetWater(){const Wt=WC().water;
       if(!f.wIn){const fall=Math.max(0,-Math.min(f.vz||0,f.wVz||0)),s=Math.hypot(hs,fall);
         waterResult(world.waterHit(w.b,w.u,dir,s,{down:s>1?fall/s:1}),f.x,f.y);f.wT=tick;}
       else if(hs>40&&tick-(f.wT||0)>=ms2t(hs>=Wt.splash_speed?120:Wt.wake_ms)){waterResult(world.waterHit(w.b,w.u,dir,hs,{wake:true,down:0}),f.x,f.y);f.wT=tick;}}
-    f.wIn=inW;f.wVz=f.vz;}}
+    if(inW&&w.b.lava)lavaBurn(f);f.wIn=inW;f.wVz=f.vz;}}
+// lava (Asset painter): 4 % of its health twice a second while it stands in it
+function lavaBurn(f){if(f.ko||f.wDown||f.phantom||f.creature||tick<(f.lavaT||0))return;f.lavaT=tick+ms2t(500);f.hp=Math.max(0,f.hp-f.max*.04);f.lastHurt=tick;fx_sparks(f.x,f.y,0xff8a2a,12,8,1.6);shake=Math.max(shake,.12);if(f.hp<=0)ko(f);}
 function waterShot(s){if(!WC().water.shots)return;const w=waterAt(s.x,s.y);if(!w){s.wIn=false;return;}
   const dep=w.level-(w.ground+(s.z||0)*K+1.1),sp=Math.hypot(s.vx||0,s.vy||0),dir=sp>1?world.tangentAt(w.u,s.vx,s.vy):null;
   if(dep>0){if(!s.wIn){waterResult(world.waterHit(w.b,w.u,dir,Math.hypot(sp,Math.max(0,-(s.vz||0))),{size:.5,down:.4}),s.x,s.y);s.wT=tick;}

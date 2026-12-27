@@ -107,7 +107,8 @@ function stand0(P,u,c,h0,up){const w=P.w;if(P.walker&&!c.cave&&underWalker(P,u,c
   if(c.swim){if(!w.wetU(u))return false;}else if(!c.k.hover&&wetFor(w,u,c.wade)&&(h0==null||!w.wetU(c.u)))return false;const h=w.hU(u);if(h0!=null&&Math.abs(h-h0)>up)return false;
   return !solidAt(P,u,Math.min(2.5,c.size*c.k.r*.55));}
 // wade: swamp dwellers stand in the swamp's shallow water (most of a swamp is water)
-const swampy=(w,u)=>(w.regions||[]).some(g=>g.type==='swamp'&&Regions.inside(w,g,u,0)),wetFor=(w,u,wade)=>w.wetU(u)&&!(wade&&swampy(w,u));
+const swampy=(w,u)=>(w.regions||[]).some(g=>g.type==='swamp'&&Regions.inside(w,g,u,0)),wetFor=(w,u,wade)=>w.wetU(u)&&!(wade&&(wade==='sea'||swampy(w,u))),
+  wadeOf=(s,cv)=>s.area==='seabed'||cv&&cv.wet?'sea':s.area==='swamp';   // 'sea' = walks on the bottom, under water
 function dryFlat(P,u,r,maxRise,wade){const w=P.w,h=w.hU(u);let lo=h,hi=h;if(wetFor(w,u,wade)||inCaveZone(P,u,r+4))return false;const f=someTan(u);
   for(let i=0;i<6;i++){const q=from(u,turn(u,f,TAU/6),r,w.R);if(wetFor(w,q,wade))return false;const a=w.hU(q);lo=Math.min(lo,a);hi=Math.max(hi,a);}return hi-lo<=maxRise;}
 
@@ -191,12 +192,16 @@ function thinkMob(c,t,you){const L=c.herd.lead,P=c.P,Rr=P.w.R,dL=arc(c.u,L.u,Rr)
   // at rest: a stroll now and then, never all at once
   if(!c.dest&&t>c.until){c.until=t+R(3,12);c.idle2=Math.random()<.55;if(Math.random()<.5||dL>13+c.size*2){const u=from(L.u,someTan(L.u),R(2.5,5)+c.size*c.k.r*2.4,Rr);if(standable(P,u,c,null)){c.dest=u;c.want=walkV(c)*R(.65,.95);c.idle2=false;}}}}
 
+/* how high over the bottom a swimmer swims (m): each at its own depth, drifting up and down, never out of the water. Hunters stay
+   low, where you walk, and come right down to you in a fight; harmless ones use the whole height of the water */
+function swimUp(c,depth,t,dt){const top=Math.max(0,depth-c.size*.55-(c.hov||0)),own=((c.id*.618)%1)*.7+.3*(.5+.5*Math.sin(t*.11+c.ph)),up=c.fight?0:Math.min(top,own*(c.k.shy||c.herd&&c.herd.rank==='animal'?top:6));
+  c.swUp=c.swUp==null?up:c.swUp+(up-c.swUp)*(1-Math.exp(-dt*(c.fight?1.6:.5)));return Math.min(top,c.swUp);}
 /* place + pose one creature in its planet's frame */
 const place=(c,dt,t,near)=>floorOf(c,()=>place0(c,dt,t,near));
 function place0(c,dt,t,near){const w=c.P.w;if(c.under&&c.hov>c.cave.hov)c.hov=c.cave.hov;   // flyers stay under the roof
-  let h=w.hU(c.u);if(c.wade&&w.waterU){const wl=w.waterU(c.u,h);if(wl&&wl.level-h>c.size*.4)h=wl.level-c.size*.4;}   // never deeper than its belly
-  if(c.hov&&!(!c.k.hover)){const wl=w.waterU?w.waterU(c.u,h):null;if(wl&&wl.level>h)h=wl.level;}
-  if(c.swim){const wl=w.waterU?w.waterU(c.u,h):null;if(wl)h=Math.max(h,wl.level-c.size*.55);}   // swims just under the surface
+  let h=w.hU(c.u);if(c.wade===true&&w.waterU){const wl=w.waterU(c.u,h);if(wl&&wl.level-h>c.size*.4)h=wl.level-c.size*.4;}   // never deeper than its belly
+  if(c.hov&&c.k.hover&&!c.swim&&!c.under){const wl=w.waterU?w.waterU(c.u,h):null;if(wl&&wl.level>h)h=wl.level;}
+  if(c.swim){const wl=w.waterU?w.waterU(c.u,h):null;if(wl)h+=swimUp(c,wl.level-h,t,dt);}
   if(c.y==null)c.y=h;const k=1-Math.exp(-dt*(c.boss?5:c.k.hover?3:11));c.y+=(h-c.y)*k;
   let p=0;if(near&&!c.k.hover){const L=Math.max(.5,c.size*.45);p=Math.max(-.42,Math.min(.42,Math.atan2(w.hU(from(c.u,c.f,L,w.R))-w.hU(from(c.u,c.f,-L,w.R)),L*2)))*(c.file==='elk'||c.file==='elephant'||c.file==='rabbit'||c.file==='spider'||c.file==='helldrake'||c.file==='titanoboa'||c.file==='blightqueen'?1:.25);}
   c.pitch+=(p-c.pitch)*Math.min(1,dt*5);
@@ -267,40 +272,44 @@ Walker.prototype={
 /* planets: as above. o: {herds, walker (size factors), walkerOn, clock: () => seconds in this world} */
 function Pop(planets,o){this.o=Object.assign({herds:1,walker:1,walkerOn:true,clock:()=>0},o||{});this.P=planets;this.list=[];this.herds=[];this.walker=null;this.t=0;this.puffs=[];this.lod={drawn:0,full:0};this.frame=0;this.onEvent=null;this.onChange=null;
   this.slots=[];this.used=planets.map(()=>[]);this.nextSpawn=0;this.short=[];
-  planets.forEach((P,i)=>{P.i=i;});this.W=Monsters3D.world();this.forced=new Set();this.cap=this.o.cap||Monsters3D.MAX_ALIVE;this.plan();this.slots.forEach(q=>{q.was=this.open(q);});this.fillAll(this.slots.filter(q=>q.was));
+  planets.forEach((P,i)=>{P.i=i;});this.W=Monsters3D.world();this.forced=new Set();this.cap=this.o.cap||Monsters3D.MAX_ALIVE;this.plan();this.todo=[];this.on=this.o.near?this.o.near():null;this.slots.forEach(q=>{q.was=this.open(q);});this.fillAll(this.slots.filter(q=>q.was));
   planets.forEach((P,i)=>{if(P.def.walker&&this.o.walkerOn)this.placeWalker(P,this.used[i]);});}
 Pop.prototype={
   // one slot per (monster, planet, place + time) of monsters3d.js; its herds come and go with the clock
   plan(only){this.P.forEach((P,i)=>Monsters3D.forPlanet(this.o.planet==null?i:this.o.planet).forEach(e=>{if(only&&!only.includes(e.id))return;this.slots.push({P,id:e.id,m:e.m,s:e.s,n:e.n,herds:[],skip:null});}));},
   // forced (the studio's Play): "first come after" is skipped, its hours still count
-  open(q){if(this.o.openAt)return this.o.openAt(q);const now=this.o.clock();return this.forced.has(q.id)?Monsters3D.inHours(Monsters3D.hourAt(now,this.W),q.s.hours):Monsters3D.openNow(q.s,now,this.W);},
+  /* o.near = () => planet indexes with life right now (hand-made sets, wild.js wildNear): each planet gets the full MAX_ALIVE instead
+     of a third of it. The others are empty until you leap at them; then life fills in over some frames, bosses and your landing side first */
+  open(q){if(this.on&&!this.on.includes(q.P.i))return false;if(this.o.openAt)return this.o.openAt(q);const now=this.o.clock();return this.forced.has(q.id)?Monsters3D.inHours(Monsters3D.hourAt(now,this.W),q.s.hours):Monsters3D.openNow(q.s,now,this.W);},
   // bosses of every planet first, then one group each in turns, so a full world is short everywhere and not on the last planet
   fillAll(L,you){const at=q=>you?you.P===q.P?you.u:V(0,-1,0):null;L.filter(q=>Monsters3D.isBoss(q.m.rank)).forEach(q=>this.fill(q,at(q)));const rest=L.filter(q=>!Monsters3D.isBoss(q.m.rank));for(let k=1;k<=Monsters3D.MAX_GROUPS*3&&rest.some(q=>q.want==null||q.herds.length<q.want&&!q.skip);k++)rest.forEach(q=>{if(!q.skip)this.fill(q,at(q),k);});},   // openAt, planet: Monster Studio's map (one planet, one hour)
   // a free, dry, flat spot of the area; you = keep out of your sight
   spot(P,r,rise,avoid,gap,q,you){const w=P.w,s=q.s,hint=Monsters3D.areaHint(w,s),N=s.area==='any'?220:900,wet=s.area==='water',far=s.area==='spot'?-99:hint?5:26,keepOff=hint?Math.min(48,hint.r*.55):48;   // a small place you stand in: they rise out of the ground a few steps away
     for(let n=0;n<N;n++){const k=n/N,u=hint?from(hint.c,someTan(hint.c),Math.sqrt(Math.random())*hint.r,w.R):V().set(R(-1,1),R(-1,1),R(-1,1)).normalize();
       if(arc(u,V(0,1,0),w.R)<far+Math.min(r,6))continue;if(you&&arc(u,you,w.R)<keepOff*(1-k*(hint?0:.6)))continue;if(avoid.some(a=>arc(a,u,w.R)<Math.min(gap,hint?hint.r*.5:1e9)*(1-k*.85)))continue;
-      if(s.area!=='any'&&!Monsters3D.areaOk(w,u,s))continue;if(wet){if(solidAt(P,u,1))continue;return u;}if(!dryFlat(P,u,hint?Math.min(r,3):r*(s.area==='any'?1:1-k*.6),rise*(1+k*(s.area==='any'?1:2.5)),s.area==='swamp'))continue;if(solidAt(P,u,r*.5*(s.area==='any'?1:1-k*.7)))continue;return u;}return null;},
+      if(s.area!=='any'&&!Monsters3D.areaOk(w,u,s))continue;if(wet){if(solidAt(P,u,1))continue;return u;}if(!dryFlat(P,u,hint?Math.min(r,3):r*(s.area==='any'?1:1-k*.6),rise*(1+k*(s.area==='any'?1:2.5)),wadeOf(s)))continue;if(solidAt(P,u,r*.5*(s.area==='any'?1:1-k*.7)))continue;return u;}return null;},
   // bring in what is missing of a slot
-  fill(q,you,upTo){const {P,m,s}=q,w=P.w,used=this.used[P.i],boss=Monsters3D.isBoss(m.rank),want=boss?s.groups:Math.max(1,Math.round(s.groups*this.o.herds)),to=Math.min(want,upTo||want);q.skip=null;q.want=want;q.retry=this.t+8;
+  fill(q,you,upTo){const {P,m,s}=q,w=P.w,used=this.used[P.i],boss=Monsters3D.isBoss(m.rank),want=boss?s.groups:Math.max(1,Math.round(s.groups*this.o.herds));if(this.t<(q.backAt||0)){q.skip='cap';q.want=want;q.retry=q.backAt;return;}const to=Math.min(want,upTo||want);q.skip=null;q.want=want;q.retry=this.t+8;
     if(!Monsters3D.hasArea(w,s.area)){q.skip='none';return;}   // no such place on this planet
     if(s.area==='spot'&&!s.u){q.skip='nospot';return;}
-    const swim=!!CREATURES[m.model].swim;if(s.area==='water'&&!swim&&!CREATURES[m.model].hover){q.skip='drown';return;}const tun=s.area==='cave'?Monsters3D.tunnels(w).filter(g=>swim?g.wet:CREATURES[m.model].hover||!g.wet):[];if(swim&&s.area!=='water'&&!tun.length){q.skip='dry';return;}
-    if(s.area==='cave'){const L=swim?[]:(w.regions||[]).filter(g=>g.type==='cave');for(let i=q.herds.length;i<to;i++){let g=L[i%L.length];
+    const swim=!!CREATURES[m.model].swim;if(s.area==='water'&&!swim&&!CREATURES[m.model].hover){q.skip='drown';return;}let tun=s.area==='cave'?Monsters3D.tunnels(w).filter(g=>(swim?g.wet:CREATURES[m.model].hover||!g.wet)&&(!s.near||arc(g.c,V(...s.u),w.R)<=s.r_m)):[];if(!swim&&s.area==='cave'&&!tun.length)tun=Monsters3D.tunnels(w).filter(g=>!s.near||arc(g.c,V(...s.u),w.R)<=s.r_m);   // only flooded ones: they walk on its floor
+    if(swim&&s.area!=='water'&&!tun.length){q.skip='dry';return;}
+    if(s.area==='cave'){const L=swim?[]:(w.regions||[]).filter(g=>g.type==='cave'&&(!s.near||arc(g.c,V(...s.u),w.R)<=s.r_m));for(let i=q.herds.length;i<to;i++){let g=L[i%L.length];
         // a painted tunnel: roomy enough for it if there is one, away from the other groups and from you
         if(tun.length&&(i>=L.length)){const fit=tun.filter(e=>e.cap>=m.size_m),T=fit.length?fit:tun.slice().sort((a,b)=>b.cap-a.cap).slice(0,12);let bs=-1;for(let j=0;j<14;j++){const e=pick(T),d=Math.min(60,...used.map(a=>arc(a,e.c,w.R)),...(you?[arc(you,e.c,w.R)]:[]))+Math.random()*8;if(d>bs){bs=d;g=e;}}}
         if(!g){q.skip='none';return;}if(!this.herd(q,g.c.clone(),{cave:g}))return;}return;}
     for(let i=q.herds.length;i<to;i++){let u=null;const r=boss?m.size_m*.8:6;
       if(s.area==='any'&&!boss&&!you&&!this.herds.some(h=>h.P===P&&!h.boss)){for(let j=0;j<60&&!u;j++){const c=from(V(0,1,0),someTan(V(0,1,0)),R(24,34),w.R);if(dryFlat(P,c,5,2)&&!solidAt(P,c,2.5))u=c;}}   // one herd in sight of where you start
       if(!u)u=this.spot(P,r,boss?3:2.2,used,boss?46:CREA.spacingM,q,you);if(!u){q.skip='full';return;}if(!this.herd(q,u,{}))return;}},
-  herd(q,u,o){const {P,m,s,id}=q,w=P.w,k=Monsters3D.kind(id),fly=k.hover,swim=!!k.swim;let n=m.herd[0]+((Math.random()*(m.herd[1]-m.herd[0]+1))|0);n=Math.min(n,this.cap-this.list.length-(m.leader?1:0));
+  alive(P){if(!this.on)return this.list.length;let n=0;for(const c of this.list)if(c.P===P)n++;return n;},
+  herd(q,u,o){const {P,m,s,id}=q,w=P.w,k=Monsters3D.kind(id),fly=k.hover,swim=!!k.swim;let n=m.herd[0]+((Math.random()*(m.herd[1]-m.herd[0]+1))|0);n=Math.min(n,this.cap-this.alive(P)-(m.leader?1:0));
     if(n<1){q.skip='cap';return false;}const total=n+(m.leader?1:0),h={P,kind:id,slot:q,name:m.name,rank:m.rank,boss:Monsters3D.isBoss(m.rank),cave:!!o.cave,all:[],hurry:false,u:u.clone()};
-    const cv=o.cave,keep=cv?0:s.area==='spot'?s.r_m:Monsters3D.REGION[s.area]?((cv||(w.regions||[]).filter(g=>g.type===Monsters3D.REGION[s.area]).sort((a,b)=>arc(a.c,u,w.R)-arc(b.c,u,w.R))[0]||{}).rad||0)*1.05:0;
-    const hub=s.area==='spot'?V(...s.u):keep?(w.regions.filter(g=>g.type===Monsters3D.REGION[s.area]).sort((a,b)=>arc(a.c,u,w.R)-arc(b.c,u,w.R))[0]).c.clone():null;
-    const add=(at,lead)=>{const crown=lead&&m.leader,c=mk(P,id,at,{lead,crown,role:h.boss?m.rank:crown?'leader':'mob',herd:h,swim,wade:s.area==='swamp'&&!swim&&!fly,cave:cv||null,under:!!(cv&&cv.painted),keep});
+    const cv=o.cave,keep=cv?0:s.area==='spot'||s.near?s.r_m:Monsters3D.REGION[s.area]?((cv||(w.regions||[]).filter(g=>g.type===Monsters3D.REGION[s.area]).sort((a,b)=>arc(a.c,u,w.R)-arc(b.c,u,w.R))[0]||{}).rad||0)*1.05:0;
+    const hub=s.area==='spot'||s.near&&!cv?V(...s.u):keep?(w.regions.filter(g=>g.type===Monsters3D.REGION[s.area]).sort((a,b)=>arc(a.c,u,w.R)-arc(b.c,u,w.R))[0]).c.clone():null;
+    const add=(at,lead)=>{const crown=lead&&m.leader,c=mk(P,id,at,{lead,crown,role:h.boss?m.rank:crown?'leader':'mob',herd:h,swim,wade:!swim&&!fly&&wadeOf(s,cv),cave:cv||null,under:!!(cv&&cv.painted),keep});
       c.roll=[Math.random(),h.boss?1:crown?R(.95,1.08):R(.88,1.12)];this.tune(c);if(hub){c.home=hub.clone();}else if(cv)c.home=cv.c.clone();h.all.push(c);return c;};
     const L=add(u,true);h.lead=L;L.until=R(2,14);
-    for(let i=1;i<total;i++){let at=null;for(let j=0;j<12&&!at;j++){const e=from(u,someTan(u),R(1.5,4)+L.size*k.r+Math.sqrt(i)*L.size*k.r*1.3,w.R);if(cv&&cv.painted?standable(P,e,L,null):(swim?w.wetU(e):fly||!wetFor(w,e,s.area==='swamp'))&&!solidAt(P,e,.6)&&(!cv||arc(e,cv.c,w.R)<cv.rad*.85))at=e;}add(at||u,false);}
+    for(let i=1;i<total;i++){let at=null;for(let j=0;j<12&&!at;j++){const e=from(u,someTan(u),R(1.5,4)+L.size*k.r+Math.sqrt(i)*L.size*k.r*1.3,w.R);if(cv&&cv.painted?standable(P,e,L,null):(swim?w.wetU(e):fly||!wetFor(w,e,wadeOf(s,cv)))&&!solidAt(P,e,.6)&&(!cv||arc(e,cv.c,w.R)<cv.rad*.85))at=e;}add(at||u,false);}
     h.all.forEach(c=>{newSlot(c);this.list.push(c);});if(this.live)h.all.forEach(c=>{c.born=this.t;});this.herds.push(h);q.herds.push(h);this.used[P.i].push(h.u);if(this.onChange)this.onChange();return true;},
   // everything about a creature that its monster's settings decide, except where it stands. Also live, on one that is already walking
   tune(c){const {m,s}=c.herd.slot,k=Monsters3D.kind(c.kind),lo=m.level[0],size0=c.size,file0=c.file;c.k=k;c.file=Monsters3D.modelOf(c.kind);
@@ -308,19 +317,26 @@ Pop.prototype={
     if(c.crown&&k.lead&&LIB[k.lead]!=='missing'&&CREATURES[k.lead]){const kl=CREATURES[k.lead];c.file=k.lead;c.k=Object.assign({},k,{base:kl.base,y0:kl.y0,cx:kl.cx,cz:kl.cz,yaw:kl.yaw,walk:kl.walk,run:kl.run,r:kl.r,lift:kl.lift});}
     if(c.cave)c.size=Math.min(c.size,c.cave.cap||c.cave.rad*.42);const hpK=c.max?c.hp/c.max:1;c.max=Monsters3D.stat(m,'hp',c.level);c.hp=c.max*hpK;c.roam=c.cave?Math.max(4,c.cave.rad*.85):c.keep?Math.min(m.roam_m,c.keep):m.roam_m;
     if(c.g&&(c.size!==size0||c.file!==file0))freeBody(c);},   // a new body, on the same spot, the next time it is drawn
-  drop(h){for(const c of h.all){freeBody(c);c.dropped=true;const i=this.list.indexOf(c);if(i>=0)this.list.splice(i,1);}for(const L of [this.herds,h.slot.herds]){const i=L.indexOf(h);if(i>=0)L.splice(i,1);}const u=this.used[h.P.i],i=u.indexOf(h.u);if(i>=0)u.splice(i,1);if(this.onChange)this.onChange();},
+  drop(h){if(this.on&&h.boss&&h.all.every(c=>c.dead||c.away))h.slot.backAt=Math.max(...h.all.map(c=>c.backAt||0));   // a boss you beat stays beaten for its time, also if you leap away and return
+    for(const c of h.all){freeBody(c);c.dropped=true;const i=this.list.indexOf(c);if(i>=0)this.list.splice(i,1);}for(const L of [this.herds,h.slot.herds]){const i=L.indexOf(h);if(i>=0)L.splice(i,1);}const u=this.used[h.P.i],i=u.indexOf(h.u);if(i>=0)u.splice(i,1);if(this.onChange)this.onChange();},
   // the clock: twice a second one look at who should be here. Nothing pops in or out in front of you
-  spawnTick(t,you){if(t<this.nextSpawn)return;this.nextSpawn=t+.5;this.live=t>1;
+  spawnTick(t,you){if(this.todo.length)this.fillSome(you);if(t<this.nextSpawn)return;this.nextSpawn=t+.5;this.live=t>1;if(this.o.near)this.arrive(this.o.near(),you);
     for(const q of this.slots){const on=this.open(q);
       if(on){q.herds.forEach(h=>{h.leaving=false;});if(!q.was||(q.skip==='full'||q.skip==='cap')&&t>q.retry)this.fill(q,you&&you.P===q.P?you.u:V(0,-1,0));}   // no room? again in a few seconds
       else for(const h of q.herds.slice()){if(!h.leaving){h.leaving=true;h.lead.dest=null;h.leftAt=t;}const d=you&&you.P===h.P?Math.min(...h.all.map(c=>arc(c.u,you.u,h.P.w.R))):1e9;if(d>45||(d>22&&t-h.leftAt>50))this.drop(h);}
       q.was=on;}},
+  // another planet is near: its life goes on the list, first the bosses, then what is close to where you come down
+  arrive(on,you){if(on.length===this.on.length&&on.every(i=>this.on.includes(i)))return;const was=this.on;this.on=on;this.todo=this.todo.filter(e=>on.includes(e.q.P.i));
+    for(const q of this.slots){const i=q.P.i;if(!on.includes(i)||was.includes(i)||!this.open(q))continue;q.was=true;q.skip=null;const boss=Monsters3D.isBoss(q.m.rank),d=q.s.u?arc(V(...q.s.u),V(0,1,0),q.P.w.R):120;
+      for(let k=1;k<=(boss?1:Math.max(1,Math.round(q.s.groups*this.o.herds)));k++)this.todo.push({q,k:boss?99:k,o:boss?-1:(k-1)*1000+d});}
+    this.todo.sort((a,b)=>a.o-b.o);},
+  fillSome(you){const t0=performance.now();while(this.todo.length&&performance.now()-t0<4){const {q,k}=this.todo.shift();if(q.skip!=='cap'&&q.was)this.fill(q,you&&you.P===q.P?you.u:null,k);}},
   /* the studio saved. Only the monsters in only (ids) change, and they stay where they are: size, levels, name, pace and temper
      go onto the creatures that already walk here; another group size, leader or rank = a new group on the same ground; another
      place = new ground, out of your sight */
   reload(only,you){this.W=Monsters3D.world();const old=this.slots.filter(q=>only.includes(q.id)),n=this.slots.length-old.length,go=[];this.slots=this.slots.filter(q=>!only.includes(q.id));this.plan(only);
     const same=(a,b,L)=>L.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
-    for(const q of this.slots.slice(n)){q.was=this.open(q);const i=old.findIndex(o=>o.id===q.id&&o.P===q.P&&same(o.s,q.s,['area','u','r_m']));if(i<0){if(q.was)go.push(q);continue;}
+    for(const q of this.slots.slice(n)){q.was=this.open(q);const i=old.findIndex(o=>o.id===q.id&&o.P===q.P&&same(o.s,q.s,['area','u','r_m','near']));if(i<0){if(q.was)go.push(q);continue;}
       const o=old.splice(i,1)[0],keep=same(o.m,q.m,['model','rank','herd','leader']);
       for(const h of o.herds.slice()){if(q.herds.length>=(Monsters3D.isBoss(q.m.rank)?q.s.groups:Math.max(1,Math.round(q.s.groups*this.o.herds)))){this.drop(h);continue;}
         if(keep){h.slot=q;h.name=q.m.name;q.herds.push(h);h.all.forEach(c=>{this.tune(c);newSlot(c);});}else{const u=h.lead.u.clone(),cv=h.lead.cave;this.drop(h);this.herd(q,u,cv?{cave:cv}:{});}}
