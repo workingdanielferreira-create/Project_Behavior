@@ -15,10 +15,15 @@
      from you = it runs home untouchable and heals.
    - Beaten: death clip, lies 8 s, sinks away, back after "back after defeat" near its group, out of your sight (Pop.slay).
      XP: its xp stat at its level x the level gap (+8 % a level above you, max +50 %; nothing at 6+ below), to the fighter
-     on the field, bench_xp_pct to the others. Levels are per fighter (localStorage pbWildLevels): +5 % HP, +4 % damage.
+     on the field, bench_xp_pct to the others. Levels are per fighter (localStorage pbWildLevels): +8 % HP, +8 % damage, the
+     same as a creature's default growth (grow_pct 8; its defence no longer grows), so a fight with a creature of your own
+     level stays as long at level 30 as at level 1 (Daniel 2026-12-27: "kill them after a combo or two").
+     Bonus XP (Daniel 2026-12-27), world settings, added together: the first time you beat a kind of creature (xp_first_pct),
+     a pack leader (xp_leader_pct), a secret / hidden creature (monster `secret`, xp_secret_pct), a semi-boss or boss
+     (xp_boss_pct). First kills are kept in localStorage pbWildSeen.
    - You: no healing while creatures fight you (else 5 %/s after 4 s). 0 HP = down, the next standing team-mate comes in;
      all down = DEFEATED, back at the start after 2.6 s, full HP, every creature lets go. No XP is lost. */
-const WF_MAXP=12,WF_BIND_M=45,WF_KEY='pbWildLevels';
+const WF_MAXP=12,WF_BIND_M=45,WF_KEY='pbWildLevels',WF_SEEN_KEY='pbWildSeen',WF_GROW=.08;
 const WF={px:[],free:[],foes:[],tgt:null,lv:null,down:false,eng:0,quiet:0,scan:0,lastEx:-99,sid:0};
 const wfOn=()=>wild&&WILD.pop&&Monsters3D.world().fight_on;
 const wfRnd=(a,b)=>a+Math.random()*(b-a);
@@ -177,14 +182,23 @@ function wfProg(key){const L=wfLvAll();let o=L[key];if(!o||typeof o!=='object'||
 const wfNeed=L=>Math.round(Monsters3D.world().xp_kills*Monsters3D.RANK.mob.xp*(1+.08*(L-1)));
 function wfSave(){try{localStorage.setItem(WF_KEY,JSON.stringify(WF.lv||{}));}catch(e){}}
 // a fighter's level onto it: HP and damage
-function wfApply(f){const P=wfProg(f.key);f.lvl=P.lv;f.lvMul=1+.04*(P.lv-1);const mx=Math.round(f.k.hp*(1+.05*(P.lv-1))),fr=f.max>0?f.hp/f.max:1;f.max=mx;f.hp=Math.round(mx*fr);}
+function wfApply(f){const P=wfProg(f.key);f.lvl=P.lv;f.lvMul=1+WF_GROW*(P.lv-1);const mx=Math.round(f.k.hp*(1+WF_GROW*(P.lv-1))),fr=f.max>0?f.hp/f.max:1;f.max=mx;f.hp=Math.round(mx*fr);}
 // the level gap: +8 % a level above you (max +50 %), full down to 2 below, nothing at 6 below
 function wfGap(mon,you){const g=mon-you;return g>=0?Math.min(1.5,1+.08*g):-g<=2?1:Math.max(0,1-(-g-2)*.25);}
-function wfGain(c){const m=wfM(c);if(!m)return;const base=Monsters3D.stat(m,'xp',c.level);if(!(base>0))return;const s=sides[0],W=Monsters3D.world();let shown=0;
+// bonus XP for what you beat: [extra share of the XP, its name]; a first kill is noted for good
+function wfSeen(){if(WF.seen)return WF.seen;try{WF.seen=JSON.parse(localStorage.getItem(WF_SEEN_KEY)||'{}')||{};}catch(e){WF.seen={};}return WF.seen;}
+function wfBonus(c,m,W){const B=[],seen=wfSeen();
+  if(m.id&&!seen[m.id]&&W.xp_first_pct>0)B.push([W.xp_first_pct,'first kill']);
+  if(c.crown&&W.xp_leader_pct>0)B.push([W.xp_leader_pct,'pack leader']);
+  if(m.secret&&W.xp_secret_pct>0)B.push([W.xp_secret_pct,'secret']);
+  if(Monsters3D.isBoss(m.rank)&&W.xp_boss_pct>0)B.push([W.xp_boss_pct,m.rank==='boss'?'boss':'semi-boss']);
+  return B;}
+function wfGain(c){const m=wfM(c);if(!m)return;const W=Monsters3D.world(),B=wfBonus(c,m,W),bk=1+B.reduce((n,b)=>n+b[0],0)/100,base=Monsters3D.stat(m,'xp',c.level)*bk;if(!(base>0))return;const s=sides[0];let shown=0;
   s.team.forEach((f,i)=>{if(f.wDown&&i!==s.on)return;const k=(i===s.on?1:W.bench_xp_pct/100)*wfGap(c.level,f.lvl||1),n=Math.round(base*k);if(n<=0)return;const P=wfProg(f.key);P.xp+=n;if(i===s.on)shown=n;
     let up=0;while(P.lv<100&&P.xp>=wfNeed(P.lv)){P.xp-=wfNeed(P.lv);P.lv++;up++;}
-    if(up){wfApply(f);f.hp=f.max;callout(f.k.name.toUpperCase()+' · LEVEL '+P.lv,'+5% HP and +4% damage a level','#ffc857',1.8);flash(.18);if(SND.snap)try{SND.snap(f);}catch(e){}}});
-  wfSave();if(shown)callout('+'+shown+' XP',c.k.name+' beaten','#8fe0b0',.7,true);else callout(c.k.name.toUpperCase(),'Too weak to teach you anything','#9aa1bd',.6,true);}
+    if(up){wfApply(f);f.hp=f.max;callout(f.k.name.toUpperCase()+' · LEVEL '+P.lv,'+'+Math.round(WF_GROW*100)+'% HP and +'+Math.round(WF_GROW*100)+'% damage a level','#ffc857',1.8);flash(.18);if(SND.snap)try{SND.snap(f);}catch(e){}}});
+  wfSave();if(shown&&m.id&&!wfSeen()[m.id]){WF.seen[m.id]=1;try{localStorage.setItem(WF_SEEN_KEY,JSON.stringify(WF.seen));}catch(e){}}   // a first kill counts only once it paid XP
+  if(shown)callout('+'+shown+' XP',c.k.name+' beaten'+(B.length?' · '+B.map(b=>b[1]).join(' · '):''),B.length?'#ffd27a':'#8fe0b0',B.length?1.1:.7,true);else callout(c.k.name.toUpperCase(),'Too weak to teach you anything','#9aa1bd',.6,true);}
 // the wild panel's line (wild.js wildHud)
 function wfHud(){const f=wfYouF();if(!f||!f.key)return '';const P=wfProg(f.key),n=wfNeed(P.lv),k=Math.min(1,P.xp/n);
   return '<div class="wxp"><span>'+wildEsc(f.k.name)+' <b>Lv '+P.lv+'</b></span><i><u style="width:'+(k*100).toFixed(1)+'%"></u></i><em>'+P.xp+' / '+n+' XP</em></div>'+(WF.eng?'<div class="wfight">'+WF.eng+(WF.eng===1?' creature fights you':' creatures fight you')+'</div>':'');}

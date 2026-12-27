@@ -62,6 +62,8 @@ function lockRelease(){lockOn=false;lockT=null;if(lockRing)lockRing.visible=fals
    ahead and the camera frames only you. Hits still land on whoever is really in front of you and in reach.
    youFree(f) = f is that fighter with no lock; aimOf(f) = who f aims / homes / turns at (null = nobody). The AI, Watch and
    Commander still aim as before. */
+// your own controlled fighter in Hands-on, locked or not
+function youCtl(f){return !!f&&f.side===0&&level==='handson'&&sides[0].team[sides[0].on]===f;}
 function youFree(f){return !!f&&f.side===0&&level==='handson'&&sides[0].team[sides[0].on]===f&&!lockTarget();}
 function aimOf(f){return youFree(f)?null:enemyOf(f);}
 // training.js trainPickTarget: the locked dummy stays your target

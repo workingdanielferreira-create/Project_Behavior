@@ -38,7 +38,7 @@ const FIGHTS=[['hunt','Attacks you on sight'],['back','Fights back when hit'],['
 const POISES=[[0,'Flinches at every hit'],[1,'Shrugs off light hits'],[2,'Only heavy hits stagger it'],[3,'Only the biggest blows stagger it'],[4,'Never staggers']];
 // fight_*: wildfight.js. tokens = how many attack you at once (the rest circle), leash_s = no hits either way this long = it goes home,
 // social_m = group mates this close join in, xp_kills = kills of a same-level mob for a level, bench_xp_pct = XP your benched fighters get
-const WORLD_DEF={seed:0,day_min:12,start_hour:9,night_dark_pct:55,tags:true,walker_on:true,walker_min:null,fight_on:true,tokens:3,leash_s:8,social_m:16,xp_kills:12,bench_xp_pct:50};
+const WORLD_DEF={seed:0,day_min:12,start_hour:9,night_dark_pct:55,tags:true,walker_on:true,walker_min:null,fight_on:true,tokens:2,leash_s:8,social_m:16,xp_kills:12,bench_xp_pct:50,xp_first_pct:100,xp_leader_pct:50,xp_secret_pct:100,xp_boss_pct:100};   // tokens 2 + bonus XP: Daniel 2026-12-27
 const MAX_ALIVE=340,MAX_GROUPS=12;
 
 let CFG={format:FORMAT,version:1,world:{},monsters:{},edited:[]};
@@ -48,7 +48,7 @@ function parse(o){if(!o||typeof o!=='object'||(o.format&&o.format!==FORMAT))thro
   for(const id in o.monsters||{}){const m=o.monsters[id];if(m&&typeof m==='object'&&!Array.isArray(m)&&/^[\w-]+$/.test(id)&&!(id in Object.prototype))r.monsters[id]=copy(m);}return r;}
 function set(o){CFG=o?parse(o):{format:FORMAT,version:1,world:{},monsters:{},edited:[]};KIND={};return CFG;}
 function world(){const w=Object.assign({},WORLD_DEF,CFG.world);w.seed=Math.round(lim(num(w.seed,0),0,2147483646));w.day_min=lim(num(w.day_min,12),1,240);w.start_hour=lim(num(w.start_hour,9),0,24)%24;
-  w.night_dark_pct=lim(num(w.night_dark_pct,55),0,90);w.fight_on=w.fight_on!==false;w.tokens=Math.round(lim(num(w.tokens,3),1,12));w.leash_s=lim(num(w.leash_s,8),2,120);w.social_m=lim(num(w.social_m,16),0,80);w.xp_kills=lim(num(w.xp_kills,12),1,200);w.bench_xp_pct=lim(num(w.bench_xp_pct,50),0,100);w.walker_min=w.walker_min==null?null:lim(num(w.walker_min,10),0,120);return w;}
+  w.night_dark_pct=lim(num(w.night_dark_pct,55),0,90);w.fight_on=w.fight_on!==false;w.tokens=Math.round(lim(num(w.tokens,2),1,12));for(const k of ['xp_first_pct','xp_leader_pct','xp_secret_pct','xp_boss_pct'])w[k]=lim(num(w[k],WORLD_DEF[k]),0,1000);w.leash_s=lim(num(w.leash_s,8),2,120);w.social_m=lim(num(w.social_m,16),0,80);w.xp_kills=lim(num(w.xp_kills,12),1,200);w.bench_xp_pct=lim(num(w.bench_xp_pct,50),0,100);w.walker_min=w.walker_min==null?null:lim(num(w.walker_min,10),0,120);return w;}
 
 /* ---------------- your own worlds: [{id, name, n (planets), cfg}] */
 let WORLDS=[],WID='';const okWorld=id=>/^[^\\/<>"]{1,90}$/.test(id)&&!id.startsWith('.');
@@ -92,7 +92,7 @@ const modelOf=id=>CREATURES[id]?id:(CFG.monsters[id]||{}).base;
 /* the monster with nothing changed (what "reset" goes back to) */
 function defaults(id){const model=modelOf(id),k=CREATURES[model];if(!k)return null;const wildS=CREATURES[id]?castSpawns(id):[],spawns=wildS.concat(setSpawns(id)),cave=wildS.some(s=>s.area==='cave');
   let rank=rankOf(k);if(cave&&!k.role)rank='boss';return ranked({id,model,custom:!CREATURES[id],on:true,name:k.name,size_m:k.size,temper:k.shy?'shy':k.bold?'bold':'calm',notice_m:k.shy||k.bold||12,
-    speed_pct:100,stay:rank==='prop',crit_pct:5,grow_pct:8,size_level_pct:0,leader_levels:3,leader_size_pct:145,notes:'',spawns},rank,k.tris);}
+    speed_pct:100,stay:rank==='prop',secret:cave&&!isBoss(rank),crit_pct:5,grow_pct:8,size_level_pct:0,leader_levels:3,leader_size_pct:145,notes:'',spawns},rank,k.tris);}
 // tris: a very detailed model comes in smaller groups (a whole group stays under about 40,000 triangles)
 function ranked(m,rank,tris){const R=RANK[rank];m.rank=rank;m.level=R.level.slice();const most=Math.max(1,Math.floor(40000/(tris||(CREATURES[m.model]||{}).tris||1)));m.herd=R.herd.map(n=>Math.min(n,most));m.leader=R.leader&&most>1;m.roam_m=isBoss(rank)?95:42;m.knockback_pct=isBoss(rank)?10:100;m.respawn_s=rank==='boss'?600:rank==='semiboss'?300:60;for(const s of ['hp','attack','defence','xp','fight','aggro_m','attack_s','poise','lunge_pct','fury'])m[s]=R[s];return m;}
 const LIMITS={lunge_pct:[0,100],aggro_m:[0,80],attack_s:[.4,20],poise:[0,4],size_m:[.1,40],notice_m:[0,80],speed_pct:[10,400],respawn_s:[0,7200],crit_pct:[0,100],knockback_pct:[0,300],grow_pct:[0,100],size_level_pct:[0,20],leader_levels:[0,50],leader_size_pct:[50,400],roam_m:[3,200],hp:[1,9999999],attack:[0,999999],defence:[0,999999],xp:[0,999999]};
@@ -100,20 +100,21 @@ const LIMITS={lunge_pct:[0,100],aggro_m:[0,80],attack_s:[.4,20],poise:[0,4],size
 function get(id){const D=defaults(id);if(!D)return null;const f=CFG.monsters[id]||{};const m=Object.assign({},D);
   if(RANK[f.rank]&&f.rank!==D.rank)ranked(m,f.rank);
   for(const k in LIMITS)if(f[k]!=null)m[k]=lim(num(f[k],m[k]),LIMITS[k][0],LIMITS[k][1]);
-  for(const k of ['on','leader','stay','fury'])if(typeof f[k]==='boolean')m[k]=f[k];
+  for(const k of ['on','leader','stay','fury','secret'])if(typeof f[k]==='boolean')m[k]=f[k];
   if(typeof f.name==='string'&&f.name.trim())m.name=f.name.trim().slice(0,40);if(typeof f.notes==='string')m.notes=f.notes;if(TEMPERS.some(t=>t[0]===f.temper))m.temper=f.temper;if(FIGHTS.some(t=>t[0]===f.fight))m.fight=f.fight;m.poise=Math.round(m.poise);
   const pair=(v,d,a,b)=>{if(!Array.isArray(v))return d;const x=Math.round(lim(num(v[0],d[0]),a,b)),y=Math.round(lim(num(v[1],d[1]),a,b));return [Math.min(x,y),Math.max(x,y)];};
   m.level=pair(f.level,m.level,1,100);m.herd=pair(f.herd,m.herd,1,20);
   if(Array.isArray(f.spawns)){m.spawns=f.spawns.filter(s=>s&&typeof s==='object').map(spawn);if(SET&&f.set!==SET.id)m.spawns=m.spawns.filter(s=>worldOf(s)!==SET.id).concat(setSpawns(id));}return m;}   // places saved before the set existed: its planets are added to them
 /* only what differs from the defaults goes in the file */
 function put(id,m){const D=defaults(id)||{},base=CREATURES[id]?{}:{base:m.model||modelOf(id)},d0=ranked(Object.assign({},D),RANK[m.rank]?m.rank:D.rank),o=base;
-  if(m.rank!==D.rank)o.rank=m.rank;for(const k of [...Object.keys(LIMITS),'on','leader','stay','fury','name','notes','temper','fight','level','herd','spawns'])if(JSON.stringify(m[k])!==JSON.stringify(d0[k]))o[k]=copy(m[k]);if(SET&&o.spawns)o.set=SET.id;
+  if(m.rank!==D.rank)o.rank=m.rank;for(const k of [...Object.keys(LIMITS),'on','leader','stay','fury','secret','name','notes','temper','fight','level','herd','spawns'])if(JSON.stringify(m[k])!==JSON.stringify(d0[k]))o[k]=copy(m[k]);if(SET&&o.spawns)o.set=SET.id;
   if(Object.keys(o).length)CFG.monsters[id]=o;else delete CFG.monsters[id];KIND={};}
 /* the CREATURES entry a body uses: the model's facts with your size, pace, temper and name */
 let KIND={};
 function kind(id){if(KIND[id])return KIND[id];const m=get(id);if(!m)return null;const k=Object.assign({},CREATURES[m.model]);
   Object.assign(k,{name:m.name,size:m.size_m,pace:(k.pace||1)*m.speed_pct/100,boss:isBoss(m.rank),shy:0,bold:0,stay:m.stay});if(m.temper!=='calm')k[m.temper]=m.notice_m;return KIND[id]=k;}
-const stat=(m,key,level)=>Math.round(m[key]*(1+(key==='xp'||key==='hp'||key==='attack'||key==='defence'?m.grow_pct/100*(level-1):0)));
+// defence stays as set at every level (Daniel 2026-12-27): if it grew too, a same-level fight would get longer as you level
+const stat=(m,key,level)=>Math.round(m[key]*(1+(key==='xp'||key==='hp'||key==='attack'?m.grow_pct/100*(level-1):0)));
 const sizeAt=(m,level)=>Math.max(.1,m.size_m*Math.max(.2,1+m.size_level_pct/100*(level-m.level[0])));
 
 /* the settings of the Wild world's planets (WILD_PLANETS over the fight's world settings `base`). Game + studio build the
