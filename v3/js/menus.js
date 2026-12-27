@@ -302,10 +302,13 @@ const Menu=(function(){
       '<nav class="row">'+btn('back','Back','primary')+'</nav></div>';}
 
   function pause(){
-    return '<div class="scr"><h1>Paused</h1><nav class="stack">'+btn('resume','Resume','primary')+(running&&training?btn('training','Training settings')+btn('restart','Restart training'):btn('restart',running&&wild?'New wild world':'Restart fight'))+btn('settings','Settings')+btn('controls','Controls')+btn('title','Quit to title')+'</nav></div>';}
+    return '<div class="scr"><h1>Paused</h1><nav class="stack">'+btn('resume','Resume','primary')+(running&&training?btn('training','Training settings')+btn('restart','Restart training'):btn('restart',running&&wild?(WILD.world?'Restart this world':'New wild world'):'Restart fight'))+btn('settings','Settings')+btn('controls','Controls')+btn('title','Quit to title')+'</nav></div>';}
 
   // the Wild world is being built (wild.js): the art loads, then three planets are made in one go
-  function wildLoad(){return '<div class="scr"><h1>Wild world</h1><p class="note">Growing three planets and waking the herds. This takes a few seconds.</p></div>';}
+  function wildLoad(){const own=WILD.want&&WILD.want!=='';return '<div class="scr"><h1>'+esc(own?(wildWorlds().find(w=>w.id===WILD.want)||{name:WILD.want}).name:'Wild world')+'</h1><p class="note">'+(own?'Building your world and waking its monsters. A big one takes up to half a minute.':'Growing three planets and waking the herds. This takes a few seconds.')+'</p></div>';}
+  // which world: the Wild world or one you saved in World Studio 3D (only asked when you have some)
+  function wildPick(){const L=wildWorlds(),kinds=id=>Monsters3D.ids().filter(k=>{const m=Monsters3D.get(k);return m.on&&m.spawns.some(s=>s.groups>0&&Monsters3D.worldOf(s)===id);}).length,sub=id=>{const n=kinds(id);return n?n+(n===1?' kind of monster':' kinds of monsters'):'no monsters yet';};
+    return '<div class="scr"><h1>Which world?</h1><nav class="stack">'+[{id:'',name:'Wild world'}].concat(L).map((w,i)=>btn('wildgo:'+esc(w.id),esc(w.name)+'<small style="display:block;font-weight:400;opacity:.8">'+sub(w.id)+'</small>',i?'':'primary')).join('')+btn('back','Back')+'</nav><p class="note">Put monsters in your own worlds with Monster Studio 3D.</p></div>';}
 
   function results(){
     const r=result||{win:false,rows:[]};
@@ -363,10 +366,10 @@ const Menu=(function(){
   window.addEventListener('mouseup',()=>{if(trDrag<0)return;trDrag=-1;saveSettings();});
   window.addEventListener('resize',()=>{if(cur==='training')trDraw();});
 
-  const SCREENS={title,teams,settings:settingsScr,controls,pause,results,training:trainingScr,wildload:wildLoad};
+  const SCREENS={title,teams,settings:settingsScr,controls,pause,results,training:trainingScr,wildload:wildLoad,wildpick:wildPick};
 
   /* ---------- actions ---------- */
-  function act(id){
+  function act(id){if(id.startsWith('wildgo:')){wildBegin(id.slice(7));return;}
     switch(id){
     case'fight':if(cur==='teams'){if(!selFull())return;SEL.dirty=false;selLeave();}begin();break;
     case'teams':show('teams');break;
@@ -375,7 +378,7 @@ const Menu=(function(){
     case'back':back();break;
     case'resume':setPaused(false);break;
     case'restart':if(training)trainBegin();else if(wild)wildBegin();else begin();break;
-    case'wild':wildBegin();break;
+    case'wild':wildRead();if(wildWorlds().length)show('wildpick');else wildBegin('');break;
     case'training':show('training');break;
     case'trstart':trainBegin();break;
     case'trdel':trRemove(trSel);break;

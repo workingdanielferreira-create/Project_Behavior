@@ -103,9 +103,11 @@ function planetCave(g,phase){if(phase==='warn'){shake=Math.max(shake,.35);if(typ
     if(typeof sides!=='undefined')sides.forEach(sd=>sd.team.forEach(f=>{if(f)f.tgP=null;}));}}
 // environment kit art that finished loading after a planet was built with the hand-made shapes (theme changed live in
 // World Studio 3D, or the art came in late): rebuild round the fight with the same seed (as worldlive.js does)
-if(typeof EnvKits!=='undefined')EnvKits.onLoad(()=>{if(!PLANET||!world)return;
+// Once, when all of it is in: a painted world asks for its art piece by piece, and every answer used to rebuild it (8 s each)
+let kitT=0;const kitsIn=()=>{clearTimeout(kitT);if(!PLANET||!world)return;if(EnvKits.busy()||typeof WILD!=='undefined'&&WILD.loading){kitT=setTimeout(kitsIn,250);return;}
   const waiting=world.kitWait||(typeof SYS!=='undefined'&&SYS.pl&&SYS.pl.some(p=>p.w&&p.w.kitWait));
-  if(waiting){if(typeof sides!=="undefined")sides.forEach(s=>s.team.forEach(f=>{if(f)f.trL=null;}));planetReset(world.seed,world.A.x,world.A.z);}});
+  if(waiting){if(typeof sides!=="undefined")sides.forEach(s=>s.team.forEach(f=>{if(f)f.trL=null;}));planetReset(world.seed,world.A.x,world.A.z);}};
+if(typeof EnvKits!=='undefined')EnvKits.onLoad(()=>{clearTimeout(kitT);kitT=setTimeout(kitsIn,60);});
 // the spot the globe keeps on top (Daniel 2026-11-24): the midpoint of the two on-field fighters measured the SHORT way
 // round the planet. Single-player camera (Daniel 2026-12-06): the farther apart they are, the more it stays on YOUR
 // fighter (midpoint up to 22 m apart, your fighter from 40 m), so exploring away from the fight keeps you on top.

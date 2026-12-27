@@ -38,6 +38,7 @@ function wfBind(c){const p=wfProxy(),m=wfM(c);c.px=p;p.creature=c;
 function wfUnbind(p){const c=p.creature;if(c){c.px=null;c.hold=false;c.lift=0;}p.creature=null;p.on=false;const i=WF.px.indexOf(p);if(i>=0)WF.px.splice(i,1);WF.free.push(p);if(WF.tgt===p)WF.tgt=null;}
 // the creature's spot on the sim plane, its body size for the hit tests
 function wfPlace(p){const c=p.creature,a=world.flatOf(c.u);p.x=a.x/K+W/2;p.y=a.z/K+H/2;p.zb=(c.k.hover?c.hov||0:0)/K;if(!(p.z>p.zb))p.z=p.zb;
+  if(world.cvN){const I=world.caveU(c.u);p.cvR=!!(I&&I.roofed);p.cvU=!!c.under&&p.cvR;}else p.cvU=p.cvR=false;   // painted tunnels: rock keeps the ones over it and the ones in it apart
   p.hitR=Math.max(.45,c.size*(c.k.r||.4));p.cH=c.size*(c.k.hover?.4:.5);}
 const wfKb=c=>{const m=wfM(c);return (m?m.knockback_pct:100)/100/Math.max(1,Math.sqrt(c.size/1.8));};
 const wfReach=c=>Math.max(1.5,c.size*(c.k.r||.4)*1.15+.9);
@@ -58,7 +59,7 @@ function wfTick(){if(!wfOn()){if(WF.px.length)wfReset();return;}
   if(n)WF.quiet=0;else WF.quiet+=DT;
   if(WF.quiet>10)sides[0].team.forEach(f=>{if(f.wDown){f.wDown=false;f.stun=0;f.hp=Math.max(f.hp,f.max*.25);callout(f.k.name.toUpperCase(),'Back on its feet','#8fe0b0',1,true);}});
   if(you&&me&&!WF.down&&tick>=WF.scan){WF.scan=tick+15;const R=you.P.w.R,lv=me.lvl||1;
-    for(const c of pop.list){if(c.P!==you.P||c.dead||c.away||c.fight||c.flee)continue;const m=wfM(c);if(!m||m.fight!=='hunt'||!(m.aggro_m>0))continue;
+    for(const c of pop.list){if(c.P!==you.P||c.dead||c.away||c.fight||c.flee)continue;const m=wfM(c);if(!m||m.fight!=='hunt'||!(m.aggro_m>0)||!c.under!==!me.cvU)continue;
       const ag=m.aggro_m*clamp(1+.05*(c.level-lv),.5,1.5);if(you.alt>c.size*1.1+1.5+(c.k.hover?c.hov||0:0))continue;if(Creatures3D.arc(c.u,you.u,R)<ag)wfEngage(c,t,false);}}
   wfPick(me);}
 function wfStep(p,t,you,me){const c=p.creature;if(!c||c.dead||c.away||c.dropped){wfUnbind(p);return;}

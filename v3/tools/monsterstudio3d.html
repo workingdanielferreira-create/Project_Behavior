@@ -48,6 +48,7 @@ input[type=number] { font-family: var(--mono); font-size: 12.5px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; min-height: 0; }
 /* library */
 .lib { display: flex; flex-direction: column; overflow: hidden; } .lib .top { padding: 10px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.wsel { font-weight: 600; margin-bottom: -4px; } #worldSel { font-weight: 600; border-color: var(--accent); } .also { align-items: center; }
 .lib .top input, .lib .top select { width: 100%; }
 #list { overflow: auto; flex: 1; padding: 6px; }
 #list h2 { font: 600 12px var(--body); color: var(--muted); margin: 10px 6px 4px; display: flex; justify-content: space-between; }
@@ -95,12 +96,13 @@ table { border-collapse: collapse; width: 100%; font: 12.5px var(--mono); } th {
     <button id="reconnect" type="button" hidden>Reconnect</button>
     <button id="saveBtn" type="button" class="primary" title="Ctrl+S: writes characters/monsters3d.json">Save</button>
     <label class="auto" title="Saves half a second after every change. A running Wild world shows it a second later."><input id="autoSave" type="checkbox"> Auto-save</label>
-    <button id="playBtn" type="button" class="play" title="Opens Wild world and takes you straight to this monster">▶ Play</button>
+    <button id="playBtn" type="button" class="play" title="Opens the world picked on the left and takes you straight to this monster">▶ Play</button>
     <span id="status" role="status">Pick a monster on the left.</span>
   </div>
   <div class="panel lib">
-    <div class="top"><input id="find" type="search" placeholder="Name or theme, like snow" aria-label="Find a monster">
-      <select id="show" aria-label="Which monsters to list"><option value="">All monsters</option><option value="in">In the world</option><option value="no">Not placed yet</option><option value="off">Switched off</option><option value="mod">Changed by you</option></select></div>
+    <div class="top"><label class="wsel" for="worldSel">World</label><select id="worldSel" title="The world you fill with monsters. Your own worlds are the planets you saved in World Studio 3D (Asset painter, Save planet)"></select>
+      <p class="note" id="worldNote" hidden>Your own worlds show up here once you press Save planet in World Studio 3D (Asset painter).</p><input id="find" type="search" placeholder="Name or theme, like snow" aria-label="Find a monster">
+      <select id="show" aria-label="Which monsters to list"><option value="">All monsters</option><option value="in">In this world</option><option value="no">Not in this world yet</option><option value="off">Switched off</option><option value="mod">Changed by you</option></select></div>
     <div id="list" role="listbox" aria-label="Monsters"></div>
   </div>
   <div class="panel stage">

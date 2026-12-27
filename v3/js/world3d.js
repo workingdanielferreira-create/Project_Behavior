@@ -1717,6 +1717,6 @@ function gravityOf(cfg) { const G = cfg.gravity;
   return {gravity: 2600 * G.gravity_pct / 100, jump: G.jump_pct / 100, maxJumps: Math.max(1, Math.round(G.max_jumps)), fastFall: 3.2 * G.fast_fall_pct / 100,
     bounce: G.bounce_pct / 100, splat: G.splat_speed, launchPower: G.launch_power_pct / 100, airFric: 1.1 * 100 / Math.max(1, G.launch_carry_pct), groundFric: 7 * 100 / Math.max(1, G.ground_slide_pct)}; }
 
-return {SECTIONS, LOOKS, PAL, defaults, merge, rangeField, rangeOf, rollCfg, installBend, bendV, BEND, World, gravityOf, SHAPES, PROFILES, ONE_SIDE, shapedE};
+return {SECTIONS, LOOKS, PAL, defaults, merge, rangeField, rangeOf, rollCfg, rngOf, installBend, bendV, BEND, World, gravityOf, SHAPES, PROFILES, ONE_SIDE, shapedE};
 })();
 if (typeof window !== 'undefined') window.World3D = World3D;
