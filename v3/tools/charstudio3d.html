@@ -184,13 +184,20 @@ async function load(path) {
   for (const u of ['../../characters/', '../characters/']) { try { const r = await fetch(u + path); if (r.ok) return await r.arrayBuffer(); } catch (e) {} }
   return null; }
 pbwMeshSource = id => load('weapons3d/' + id + '.glb');
+/* a body made in Asset Studio 3D (bases/cutout_bases/<Name>.glb, beside it <Name>.json: what it was made from) joins the
+   base bodies (id cut_<name>; its sex = the model it was made from). The game needs no list: a design keeps base_file */
+async function c3dCutoutBase(p) { if (C3D_BASES.some(b => b.file === p)) return; const stem = p.split('/').pop().replace(/\.glb$/i, ''); let j = {};
+  try { const b = await load(p.replace(/\.glb$/i, '.json')); if (b) j = JSON.parse(new TextDecoder().decode(b)); } catch (e) {}
+  const from = j.from && C3D_BASES.find(b => b.file === j.from);
+  C3D_BASES.splice(Math.max(0, C3D_BASES.length - 1), 0, {id: 'cut_' + stem.toLowerCase(), name: stem.replace(/_/g, ' ') + ' (Asset Studio)', file: p, src: 'cutout', sex: j.sex || (from && from.sex) || '', skins: [], noface: !!(from && from.noface)}); }
 /* list the folder: bases (any skinned humanoid .glb in bases/ that is not a part), parts, clip files, saved characters */
 async function scan() {
   const F = {bases: [], parts: [], clips: [], saved: [], kits: []};
   await wuLoad();
   if (!S.dir) { F.parts = C3D_PART_FILES.concat(WU.items.map(i => i.file)); F.clips = ['ual_swordsman/ual_swordsman.glb']; S.files = F; return F; }
   const walk = async (h, pre, depth) => { for await (const [n, e] of h.entries()) { const p = pre + n;
-    if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|_body|thumbs|skins|packs|paragon|scenes)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }
+    if (e.kind === 'directory') { if (depth < 3 && !/^(_backups|_body|thumbs|skins|packs|paragon|scenes|cutouts)$/.test(n)) await walk(e, p + '/', depth + 1); continue; }   // cutouts = Asset Studio 3D's parts (not worn: they go on a body there)
+    if (/\.glb$/i.test(n) && /^bases\/cutout_bases\/[^/]+$/.test(p)) { await c3dCutoutBase(p); continue; }   // bodies made in Asset Studio 3D: base bodies
     if (/\.glb$/i.test(n)) { if (/^bases\//.test(p)) { if (!C3D_BASES.some(b => b.file === p)) F.parts.push(p); }
       else if (depth === 1 && !/^weapons3d\//.test(p) && !/_drafts\.glb$/.test(p)) F.clips.push(p); }
     if (/\.char3d\.json$/i.test(n) && depth === 1) F.saved.push(p);

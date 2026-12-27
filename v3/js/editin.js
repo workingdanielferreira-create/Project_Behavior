@@ -27,7 +27,8 @@ var PBEditIn = (function () {
     {id: 'fxstudio', name: 'FX Studio 3D', file: 'fxstudio3d.html', note: 'FX, action settings, conditions'},
     {id: 'interactionstudio', name: 'Interaction Studio 3D', file: 'interactionstudio3d.html', note: 'scenes: characters meeting, colliding, reacting'},
     {id: 'worldstudio', name: 'World Studio 3D', file: 'worldstudio3d.html', note: 'the planet, environment, destructibles; where a scene stands'},
-    {id: 'monsterstudio', name: 'Monster Studio 3D', file: 'monsterstudio3d.html', note: 'monsters: stats, levels, groups, where and when they live'}
+    {id: 'monsterstudio', name: 'Monster Studio 3D', file: 'monsterstudio3d.html', note: 'monsters: stats, levels, groups, where and when they live'},
+    {id: 'assetstudio', name: 'Asset Studio 3D', file: 'assetstudio3d.html', note: 'cut a part out of any model, put it on another'}
   ];
   var KEYS = ['char', 'base', 'file', 'action'];
   var P = (function () { var q = new URLSearchParams(location.search), o = {}; KEYS.forEach(function (k) { o[k] = q.get(k) || ''; }); return o; })();
