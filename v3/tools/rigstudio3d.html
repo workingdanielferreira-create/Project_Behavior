@@ -253,7 +253,7 @@ const isTx = n => R.T[n] !== undefined;
    template joint (hair / skirt / bust spring bones, twist and helper bones, an MHX face rig ...): name -> parent name.
    Shown as teal anchors, moved / turned like any joint, saved in the same rig.joints / rig.rot (only the ones moved) */
 const isOwn = n => R.X[n] !== undefined, parOf = n => RF_PARENT[n] !== undefined ? RF_PARENT[n] : R.X[n] !== undefined ? R.X[n] : R.T[n];
-function ownMirror(n) { const swaps = [[/\.L$/, '.R', /\.R$/, '.L'], [/_L_/, '_R_', /_R_/, '_L_'], [/_L$/, '_R', /_R$/, '_L'], [/^Left/, 'Right', /^Right/, 'Left'], [/L$/, 'R', /R$/, 'L']];
+function ownMirror(n) { const swaps = [[/\.L$/, '.R', /\.R$/, '.L'], [/_L_/, '_R_', /_R_/, '_L_'], [/_L$/, '_R', /_R$/, '_L'], [/^Left/, 'Right', /^Right/, 'Left'], [/L(?=([._]?\d+)?$)/, 'R', /R(?=([._]?\d+)?$)/, 'L']];   // + DEF-shinL001 <-> DEF-shinR001
   for (const [a, ar, b, br] of swaps) { const t = a.test(n) ? n.replace(a, ar) : b.test(n) ? n.replace(b, br) : null; if (t && t !== n && R.J[t]) return t; } return null; }
 /* a base bone this body already has under another name (R.same: base bone -> own bone): no anchor of its own */
 const isSame = n => R.same[n] !== undefined;

@@ -507,9 +507,11 @@ function edgeGeo(dg) { const idx = dg.index ? dg.index.array : null, n = dg.attr
   const g = new THREE.BufferGeometry(); g.setAttribute('position', dg.attributes.position); g.setIndex(out); return g; }
 /* twin of a bone on the other side (LeftArm <-> RightArm, .L <-> .R, _l <-> _r, pectoralL <-> pectoralR, small_toe_401L <->
    small_toe_401R: a digit before the side letter too, else Lucia's toes had no twin and Mirror gave her left toes the
-   right foot's toe bones = the left foot stretched toward the right one, Daniel 2026-12-19) */
+   right foot's toe bones = the left foot stretched toward the right one, Daniel 2026-12-19; DEF-shinL001 <-> DEF-shinR001,
+   DEF-lidBL <-> DEF-lidBR: a number after the side letter or a capital before it, else Mirror left -> right tied Freya's
+   right limbs and face to her LEFT bones, Daniel 2026-12-27). A name with no such bone on the body stays its own twin */
 function twinName(n) { if (/^Left|^Right/.test(n)) return rfMirrorName(n);
-  const swaps = [[/\.L$/, '.R', /\.R$/, '.L'], [/\.l$/, '.r', /\.r$/, '.l'], [/_L_/, '_R_', /_R_/, '_L_'], [/_L$/, '_R', /_R$/, '_L'], [/_l$/, '_r', /_r$/, '_l'], [/^L_/, 'R_', /^R_/, 'L_'], [/(?<=[a-z0-9])L$/, 'R', /(?<=[a-z0-9])R$/, 'L'], [/^l(?=[A-Z])/, 'r', /^r(?=[A-Z])/, 'l']];
+  const swaps = [[/\.L$/, '.R', /\.R$/, '.L'], [/\.l$/, '.r', /\.r$/, '.l'], [/_L_/, '_R_', /_R_/, '_L_'], [/_L$/, '_R', /_R$/, '_L'], [/_l$/, '_r', /_r$/, '_l'], [/^L_/, 'R_', /^R_/, 'L_'], [/(?<=[A-Za-z0-9])L(?=([._]?\d+)?$)/, 'R', /(?<=[A-Za-z0-9])R(?=([._]?\d+)?$)/, 'L'], [/^l(?=[A-Z])/, 'r', /^r(?=[A-Z])/, 'l']];
   for (const [a, ar, b, br] of swaps) { if (a.test(n)) return n.replace(a, ar); if (b.test(n)) return n.replace(b, br); } return null; }
 
 /* ---------------------------------------------------------------- CPU skinning (exactly three.js's: bindMatrixInverse *
