@@ -88,6 +88,7 @@ const PAINT = `
   vec3 g = gGround( row ); g = mix( g, uOwn, smoothstep( 4., 22., gPx ) * G_FAR ); float l = gLum( g );
   float big = gN( vGp * .11 ), mid = gN( vGp * .37 + 9. ), sml = gN( vGp * 1.4 + 31. ), fine = gN( vGp * 5.3 );
   g *= 1. + ( big - .5 ) * .30 + ( mid - .5 ) * .22 + ( sml - .5 ) * .12 + ( row - .5 ) * uTone; g = mix( g, g * vec3( 1.10, 1., .84 ), smoothstep( .35, .8, gN( vGp * .21 + 57. ) ) * .7 );
+  // anime3d.js pulls the ground toward uOwn after this line while the anime filter paints flat: PB_FLAT
   #ifdef G_MASK
   float wob = ( gN( vGp * .8 + 3. ) - .5 ) * 1.5 + ( sml - .5 ) * .9 + ( fine - .5 ) * .5, grain = ( l / max( G_MEAN, .05 ) - 1. ) * G_GRAIN;
   float t = min( s / uEdge, 1.6 ) + wob * .55, lim = s / uEdge; float thin = smoothstep( .62 - uWear * .28, .9 - uWear * .2, mid * .55 + sml * .3 + fine * .15 + ( gN( vGp * .06 + 80. ) - .5 ) * .35 ) * uWear;

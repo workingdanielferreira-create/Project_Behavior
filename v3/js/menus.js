@@ -296,6 +296,8 @@ const Menu=(function(){
       num('animeInkPct','Anime ink',0,300,10,'%','Outline thickness. 0 = no outlines.')+
       num('animeShadePct','Anime shadow',20,90,5,'%','Brightness of the shadow tone. Lower = darker, stronger shadows.')+
       row('Anime paint',tog('animePaint'),'Photo textures on the world (ground, rock, walls) repainted soft and flat, so everything looks like one painting. Bodies keep their own textures.')+
+      num('animeLiftPct','Anime body lift',0,100,10,'%','Dark body colours (suits, hair) lifted to a readable base so their 3 tones show. 0 = the body\'s own colour.')+
+      num('animeRimPct','Anime rim',0,200,10,'%','Thin light edge on the sun side of bodies. 0 = no rim.')+
       row('Quality',seg('quality',[['low','Low'],['medium','Medium'],['high','High']]),'Render resolution. Lower it if the game stutters.')+
       row('Fullscreen','<button type="button" class="tog" data-nav data-act="fullscreen" aria-pressed="'+!!document.fullscreenElement+'">'+(document.fullscreenElement?'On':'Off')+'</button>','Or press F11.')+
       '</div><nav class="row">'+btn('back','Back','primary')+'</nav></div>';}

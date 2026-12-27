@@ -3,6 +3,7 @@
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
 ## Anime filter (2026-12-27)
+Round 2 (reviewer 8.0/10): body lift + rim (dark fighters show 3 tones), mountains as flat facets in their design colours (paintRegions), ground-paint strokes flattened (PB_FLAT marker in groundpaint.js). Left: back weapon still a little jagged, Wild grass slightly speckled.
 Daniel picked "option 3" (three.js toon material + OutlineEffect) from 5 drafts / 3 ready-made filters. `v3/js/anime3d.js` + vendored
 `v3/lib/OutlineEffect.js`, README "Anime filter". Game only (studios not yet). Checked headless only; outline cost on a real GPU not measured.
 
