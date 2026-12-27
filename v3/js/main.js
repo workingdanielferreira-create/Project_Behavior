@@ -30,7 +30,7 @@ function simTick(){
   // AI tagging for player side in watch mode
   const s0=sides[0];if(!training&&!wild&&!CHAIN&&level==='watch'&&s0.tagCd<=tick&&!a.ko&&a.hp/a.max<.35&&!a.act&&Math.random()<.01){const opts=[0,1,2].filter(i=>i!==s0.on&&!s0.team[i].ko&&s0.team[i].hp/s0.team[i].max>.5);if(opts.length)tagIn(0,opts[0],'tag');}
   // bench regen
-  sides.forEach(s=>s.team.forEach((g,i)=>{if(i!==s.on&&!g.ko)g.hp=Math.min(g.max,g.hp+g.max*.01*DT);}));
+  sides.forEach(s=>s.team.forEach((g,i)=>{if(i!==s.on&&!g.ko&&!(wild&&(g.wDown||wfBusy())))g.hp=Math.min(g.max,g.hp+g.max*.01*DT);}));   // wildfight.js: no bench healing while creatures fight you
   // metrics
   if(!a.ko&&!b.ko){metr.dist.push([tick,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/BODY]);metr.both.push([tick,!!(a.act&&b.act)]);}
   metr.burst.push([tick,burst()]);

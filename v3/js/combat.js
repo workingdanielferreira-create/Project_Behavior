@@ -2,7 +2,7 @@
 /* Combat: actions, triggered actions, attacks, skills, hit resolve, damage + hit feel, stun, K.O., projectiles, auto reactions, tagging. */
 /* ================= combat ================= */
 function onField(){return [sides[0].team[sides[0].on],sides[1].team[sides[1].on]];}
-function enemyOf(f){return sides[1-f.side].team[sides[1-f.side].on];}
+function enemyOf(f){if(wild&&f.side===0&&typeof wfTarget==='function'){const t=wfTarget();if(t)return t;}return sides[1-f.side].team[sides[1-f.side].on];}   // wildfight.js: your target creature
 function startAct(f,def,kind,name){def=enStart(f,wvPick(f,def),kind);   // stance.js: the version of the weapon in handif(kind==='ult')camEvent('ult',f);   // energy.js: EX swap / boost, the ultimate empties the meter
   const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
   if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;htWindup(f,a);stgFinisher(f,a);mv3Start(f,def);actCamStart(f,def,a);imp3Start(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
@@ -126,9 +126,9 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
 function hitResolve(a,t,h){ // h=[at,dmg,w,reach]
   if(t.ko||!t.on||t.gone>0)return false;
-  const d=Math.hypot(a.x-t.x,a.y-t.y),cr=comboReach(t);if(h[3]>0&&d>h[3]*cr)return false;if(h[3]>0&&Math.abs(a.z-t.z)>h[3]*.9*cr+50)return false;   // combo.js: more reach on a juggled target
+  const d=Math.hypot(a.x-t.x,a.y-t.y)-(t.hitR?t.hitR/K:0),cr=comboReach(t);if(h[3]>0&&d>h[3]*cr)return false;if(h[3]>0&&Math.abs(a.z-t.z)>h[3]*.9*cr+50)return false;   // combo.js: more reach on a juggled target
   // Most 2D attacks whiff (about 1 in 5 actions lands): a free target slips normals with a sidestep.
-  if(a.act&&a.act.kind!=='ult'&&t.stun<=0&&t.parry<=0&&t.block<=0&&!(t.dummy&&t.dummy.beh!=='fight')){const nm=a.act.kind==='normal';const pLand=t.snap?0:t.act?(nm?.36:.6):(nm?.2:.45);if(Math.random()>pLand){
+  if(a.act&&a.act.kind!=='ult'&&!t.creature&&t.stun<=0&&t.parry<=0&&t.block<=0&&!(t.dummy&&t.dummy.beh!=='fight')){const nm=a.act.kind==='normal';const pLand=t.snap?0:t.act?(nm?.36:.6):(nm?.2:.45);if(Math.random()>pLand){
     const ang=Math.atan2(t.y-a.y,t.x-a.x)+(Math.random()<.5?1.6:-1.6);const sx=t.x,sy=t.y;t.x=clamp(t.x+Math.cos(ang)*34,20,W-20);t.y=clamp(t.y+Math.sin(ang)*34,20,H-20);fx_ghost(t,sx,sy);return false;}}
   return damage(a,t,h[1],h[2],false,null,h[4]);}
 // fx3 = an FX Studio effect (fxlive.js fxHit): its own 3D contact already decided the hit, so the height-gap check
@@ -150,7 +150,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot,dmg,pinst);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
   let k=pk;if(t.block>0&&!unblock){k=Math.min(k,.3);fx_ring(t.x,t.y,t.k.fx,1.8,.25,1);director.cnt++;}
   const jug=comboBefore(t);   // combo.js: juggled = still stunned by an earlier hit; its old flight is dropped (redirect)
-  dmg*=(a.dmgMul||1)*enDmgMul(a)*chainDmgMul(a)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
+  dmg*=(a.dmgMul||1)*enDmgMul(a)*chainDmgMul(a)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a)*(a.lvMul||1);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
   trainNoteHit(a,t,dm);a.landedThisAct=true;a.lastLanded=tick;a.tp.mom=Math.min(1,a.tp.mom+.15);
   director.hits++;director.dmg+=dm;director.taken+=dm;director.lastHitTick=tick;metr.hits.push(tick);stats.dealt[a.side]+=dm;
   const wv={L:1,M:2,H:3,B:4}[w]||1;
@@ -179,7 +179,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   comboAfter(a,t,jug,wv,st0,vz0);
   stgHit(a,t,wv,k,rep,jug);   // stagger.js: the hit fills the target's stagger bar (a full bar = dazed)   // combo.js: re-stun / juggle lift / decay / cap on a combo hit, auto chase
   if(!rep)camKnock(t,t.vx-kvx,t.vy-kvy);   // camera.js: knockback tracking shot (view only)
-  planetHit(t,wv,dm);   // planet.js: the impact reaches scenery / pillars round the target
+  if(!t.creature||wv>=3)planetHit(t,wv,dm);   // planet.js: the impact reaches scenery / pillars round the target (a creature: heavy hits only, else a herd under one sweep raises a dust wall)
   if(typeof sysHitDamage==='function')sysHitDamage(a,t,dm,wv);   // space3d.js: ultimates / counters / slams at the ground wear the planet down
   if(t.hp<=0)ko(t);return true;}
 // Knockback angle: turn the push this hit added (t.v - kv0) onto kd (sim unit [x, y, z up]); its up / down part lifts / spikes.
@@ -193,7 +193,8 @@ function kbLift(t,vz,big){if(vz>300){t.vz=Math.max(t.vz,vz);t.stunKind='air';t.s
 function stun(f,ms,kind){if(f.act&&f.act.def&&f.act.def.track3d)return;   // ult3d.js: a tracked ultimate is invulnerable, never stunned out of it
   f.stun=Math.max(f.stun,ms2t(ms));f.stunKind=kind;f.stunId=(f.stunId||0)+1;f.snap=null;if(f.act)endAct(f);}
 function perfect(t,a){SND.snap(t);stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
-function ko(f){if(training||wild){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
+function ko(f){if(wild&&typeof wfKo==='function'){wfKo(f);return;}   // wildfight.js: a creature falls / your fighter is down
+  if(training||wild){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
   f.ko=true;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
   callout('K.O.',f.k.name,'#ff3b55',.9);impactEvent('ko',f.x,f.y,f.vx,f.vy,1,f.k.fx);fx_dome(f.x,f.y,0xffffff,5);planetCrater(f.x,f.y,2.6);planetBlast(f.x,f.y,f.z,220,80);if(typeof sysKo==='function')sysKo(f);flash(.3);shake=1;slowmo=ms2t(400);
   later(450,()=>{const alive=s.team.map((g,i)=>i).filter(i=>!s.team[i].ko);if(!alive.length){endGame(f.side===1);return;}tagIn(f.side,alive[0],'rescue');});}
@@ -206,7 +207,7 @@ function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const p
   let dead=s.life<=0||s.x<0||s.x>W||s.y<0||s.y>H;
   if(!dead&&planetShot(s))dead=true;   // planet.js: pillars / buildings block shots
   if(!dead)for(const t of foesOf(s.side)){   // training: every dummy
-    if(t&&!t.ko&&t.on&&!t.phantom&&distSeg(t.x,t.y,px,py,s.x,s.y)<42&&Math.abs((s.z||0)-t.z)<90){const owner=s.owner;if(t.parry>0){damage(owner,t,s.dmg,'L',true,s);}else{damage(owner,t,s.dmg,s.dmg>50?'M':'L',true,s);if(s.redirected)s.redirected=false;else dead=true;}break;}}
+    if(t&&!t.ko&&t.on&&!t.phantom&&distSeg(t.x,t.y,px,py,s.x,s.y)<42+(t.hitR?t.hitR/K:0)&&Math.abs((s.z||0)-t.z)<90+(t.cH?t.cH/K:0)){const owner=s.owner;if(t.parry>0){damage(owner,t,s.dmg,'L',true,s);}else{damage(owner,t,s.dmg,s.dmg>50?'M':'L',true,s);if(s.redirected)s.redirected=false;else dead=true;}break;}}
   if(dead){scene.remove(s.m);shots.splice(i,1);}}}
 
 /* ---- auto reactions (2D: rare) ---- */

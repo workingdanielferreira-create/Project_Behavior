@@ -2,6 +2,13 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Wild world fighting (2026-12-27)
+- Mr D: "Implement the interaction between player and monsters, damage, behaviours, xp and everything associated with those". Built: `js/wildfight.js`, README "Wild world fighting".
+- Claude's calls, not his: the default behaviour per rank (animals run, mobs / monsters / bosses hunt), aggro distances, 3 attackers at once, 8 s give-up, XP curve (12 kills a level) and
+  +5 % HP / +4 % damage a level, no XP loss on defeat, back at the start, pounces and boss fury. All are Monster Studio settings.
+- Reviewer agent scored the build (round 1 6.5, fixes for melee whiffs on creatures, ultimates, downed swap, give-up timing, then round 2). Checked headless only (swiftshader), not on Windows.
+- Next offered: creature ranged / special moves, loot, the Worldwalker as a fight.
+
 ## Painted ground redone (2026-12-27)
 - "Paths & ground" brushes no longer tile, stretch or end in a cut edge: `js/groundpaint.js` + `tools/ground_textures.py`, README "How they are drawn".
   Checked headless only (software GPU: the real frame cost on Daniel's PC is not measured).

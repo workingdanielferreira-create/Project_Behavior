@@ -3197,7 +3197,7 @@ the other sections.
 ## Wild world: creatures in the world (Daniel 2026-12-26)
 
 His pick from the team-mode rounds: Apex + Worldwalker together. "For now dont add any game mechanics yet, I first want to see
-how the creatures play out in the world". So nothing fights, takes damage or gives anything: title screen > **Wild world**, walk and watch.
+how the creatures play out in the world". Title screen > **Wild world**. Fighting came on 2026-12-27: section "Wild world fighting".
 
 - **Who lives where** (`js/creaturecast.js` `WILD_PLANETS`): Heartland (r 120 m: elk, goblin shamans, slimes, wasps, rabbits; semi-boss
   Mountain troll; cave: Mushroom king), Overgrowth (r 96: elephants, hybrid spiders, small fry, wasps; Rootwalker; Titanoboa), Cinder (r 86:
@@ -3219,7 +3219,7 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   every frame, the end of a death settled ragdoll-style (torso to the ground, loose limbs swung down by gravity, nothing through the floor).
   `dead` = the last frame of its death. A reviewer agent scored every creature 8+/10 on contact sheets (6 rounds, the last one picking own vs made).
   Runtime (`creatures3d.js`): `Pop.hurt(c, to)` / `Pop.attack(c, to)` play once, it stops and turns to `to`; `Pop.kill(c)` = death then dead (a flyer
-  drops to the ground first), no thinking or moving, up again after 20-25 s (`revive`); `Pop.nearest(P, u, m)`. Still no damage: test keys on the
+  drops to the ground first), no thinking or moving, up again after 20-25 s (`revive`); `Pop.nearest(P, u, m)`. Clip test keys on the
   nearest creature within 40 m: **Z** attack, **O** hurt, **X** die. After a `creatures_bake.mjs` rebake of these 18, run `tools/creature_moves/make.sh`.
 - **Library creatures** (Daniel 2026-12-26): 76 of the 105 in `creaturelib.gen.js` have walk / hurt / death / dead / attack (+ idle where it
   lacked one; plants and objects stay in place) made by `tools/creature_moves` `make_lib.sh` (generic makers per body type in `lib.js`, bones per
@@ -3237,6 +3237,36 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   `node tools/creatures_bake.mjs <downloads folder> <out folder> [ids]` (needs `@gltf-transform/core|functions|extensions`, `meshoptimizer`, `sharp`), copy the .glb files
   to `assets/creatures/`, then `node tools/creatures_gen.js <credits.json> [picture folder]` (playwright): it measures size, lowest point, middle and foot speed, and with
   a picture folder draws every move beside an arrow for "forward". Do not edit `creaturelib.gen.js` by hand.
+
+## Wild world fighting (Mr D 2026-12-27)
+
+"Implement the interaction between player and monsters, damage, behaviours, xp and everything associated with those". `js/wildfight.js`, hooks in
+`combat.js` / `fighter.js` / `fxlive.js` / `training.js` / `ult3d.js` / `wild.js` / `creatures3d.js`; settings in Monster Studio 3D (`monsters3d.js`).
+
+- **Your hits**: the creatures near you (12 nearest within 45 m, plus every one fighting you) each get a body-less stand-in fighter on their spot of the sim
+  plane (`world.flatOf`). `foesOf(0)` = these, `enemyOf(you)` = your target (lock-on keeps it, else the nearest in front, changed only when clearly better).
+  So FX, shots, stand-in melee and tracked ultimates hit creatures through the fight's own `damage()` (hit-stop, numbers, combos, stagger). Hit size =
+  the creature's body (`hitR`, `cH`). Defence: damage x 100 / (100 + defence). Knockback x "Knocked back" % / sqrt(size / 1.8); the creature slides and
+  is thrown up with the stand-in (`c.hold`, `c.lift`). A hit staggers it (flinch clip) only past its **poise**; light hits on a big monster just hurt.
+- **Behaviour** (per monster, "In a fight"): Attacks you on sight (inside "Comes for you at", further for a higher level than you), Fights back when hit,
+  Runs away when hit, Never fights. Group mates within the world's "Group joins in within" join. Only "Attack you at once" of them come in to strike; the
+  rest circle round you on uneven rings and swap in. A strike: a warning ring on the ground, its attack move, the hit lands part way through (jittered)
+  if you are still in reach, in front and not above it; **Pounces** % of strikes leap in from a few metres; crits = 1.5 x and one weight heavier; big
+  bodies (> 4 m) hit one weight heavier. The hit goes through `damage(stand-in, you)`: dodge, block and parry work, a parry staggers it.
+  **Fury** (bosses): at 60 % and 30 % HP a roar, a ground slam round it, 30 % faster attacks after. **Give up after** s with no hit either way, too far
+  from home or from you: it runs home, untouchable, and heals.
+- **Beaten**: death, lies 8 s, sinks away, back after "Back after defeat" near its group, 60 m or more from you (`Pop.slay` / `Pop.back`).
+- **XP and levels** (per fighter, browser localStorage `pbWildLevels`): its XP stat at its level x the level gap (+8 % a level above you, at most +50 %,
+  full down to 2 below, nothing at 6 below); the fighter on the field gets it all, the bench "XP for the team on the bench" %. A level needs "Kills for a
+  level" x a same-level Mob's XP. Each level: +5 % HP, +4 % damage (`lvMul`). Panel: level + XP bar, how many creatures fight you; tags: health bar once
+  hurt or fighting, your target underlined.
+- **You**: healing only once nothing fights you (5 %/s after 4 s; the bench the same rule). 0 HP = down (stunned), the next standing team-mate comes in as soon
+  as it can; down ones get up at 25 % HP after 10 s of quiet. All down = DEFEATED, back at the start after 2.6 s with full HP, every creature lets go. No XP lost.
+- **Settings** (Monster Studio 3D): per monster In a fight, Comes for you at, Attacks every, Staggers (poise), Pounces, Fury, plus the stats (HP, attack,
+  defence, crits, knocked back, XP, growth, back after defeat). World: Monsters fight, Attack you at once (3), Give up after (8 s), Group joins in within
+  (16 m), Kills for a level (12), XP for the bench (50 %). Defaults by rank (Claude's picks): animals run, mobs hunt at 10 m, monsters / leaders 16 m,
+  semi-boss 22 m, boss 28 m with fury, scenery never.
+- Not yet: ranged / special creature moves (one attack move each), loot, the Worldwalker as a fight, creatures fighting each other.
 
 ## Mr D's own downloads + the Local pack (Mr D 2026-12-26)
 
@@ -3269,9 +3299,7 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   re-forms the group on the same ground, a new place finds new ground. A new planet seed rebuilds the world. A file that cannot be read is only replaced by the Save button (old one kept as `monsters3d.unreadable.json`). No file = the old Wild world.
 - **Never edit model facts here**: `creaturecast.js` (first 18) and `creaturelib.gen.js` (the rest) own them. Defaults come from `role`, `themes`, `size`; new entries
   show up by themselves as "Not placed yet" and only enter the world once given a place.
-- **Works in the game now**: name, size, bigger per level, level (rolled per creature, tags over heads), rank (boss looks, colours, panel), group size, leader, temper,
-  notice distance, speed, roaming, places, hours, first come after / gone after, extra levels. **Saved, no effect until fighting exists**: HP, attack,
-  defence, critical hits, knockback, XP, growth, back after defeat.
+- **Works in the game now**: everything, the combat stats and fight behaviour too (README "Wild world fighting").
 - **Places**: planet + area (plains, among trees, high ground, valleys, lake shores, water, town, farmland, swamp, desert, cave, near the start, a spot you pick) +
   groups. Region and spot areas are kept to. Swamp dwellers wade (`c.wade`: a swamp is mostly shallow water), never deeper than their belly. A planet without the area = nobody comes, and the studio says so. Hard cap `MAX_ALIVE` 340 in the world: bosses first, then a group each in turns. A place with no free ground is tried again every 8 s.
 - **Time**: `world.day_min` real minutes a day, `start_hour`, dark nights (lights, haze, sky dome). Groups come in out of your sight (in a small place you stand in, they grow in a few steps away) and walk off before they go.
@@ -3281,4 +3309,4 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
 - **Place all for me** (list on "Not placed yet", follows the search): one group each where `Monsters3D.suggest` puts it (planet + area from `themes`).
 - **Play** = `index.html?wild=1&see=<id>&place=<n>` (tries that place, then the others; makes room when the world is full; `&draft=1` = unsaved settings through localStorage). The .bat opens the studio in the game's window profile with file access.
 - **Moves**: "Edit moves in Rig Forge 3D" copies the model to `characters/monsters/<model>.glb` under a node `pb_monster_fit` (metres, feet on the floor, facing forward);
-  `creatures3d.js` takes the node out again. FX Studio 3D cannot open creatures (no `.fxkit.json`, they do not attack yet).
+  `creatures3d.js` takes the node out again. FX Studio 3D cannot open creatures (no `.fxkit.json`): they attack with their attack move only.

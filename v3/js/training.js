@@ -60,7 +60,7 @@ function trainPickTarget(){const p=trainPlayer();if(!p)return;if(lockPinTraining
   let bi=0,bd=1e18;
   sides[1].team.forEach((d,i)=>{if(d.phantom)return;const dd=Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z);if(dd<bd){bd=dd;bi=i;}});sides[1].on=bi;}
 // Who a side's shots / melee hits can reach this tick.
-function foesOf(side){if(training&&side===0)return trainDummies();const s=sides[1-side];const t=s.team[s.on];return t?[t]:[];}
+function foesOf(side){if(training&&side===0)return trainDummies();if(wild&&side===0&&typeof wfFoes==='function')return wfFoes();const s=sides[1-side];const t=s.team[s.on];return t?[t]:[];}   // wild: the creatures round you (wildfight.js)
 
 // Stand / guard dummy tick (fight-back dummies run the normal updFighter). The phantom only sits in front of you.
 function updDummy(f){const D=f.dummy,p=trainPlayer();
