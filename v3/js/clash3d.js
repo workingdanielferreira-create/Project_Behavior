@@ -4,7 +4,7 @@
    - MELEE: two fighters' body-bound hit moments (hittime.js htNext: FX data / measured / a stand-in's hits table) land within
      settings.clashWindowMs of each other while both are in reach -> the blades LOCK. Both actions hold (clock, FX lane, .glb
      clip, 3D movement), both bodies are pinned and cannot be hurt, sparks grind at the contact point. After an uneven delay
-     (clashFlashMinMs .. clashFlashMaxMs) a white-hot cross FLASHES: press J (or parry) on it. Your reaction is raced against
+     (clashFlashMinMs .. clashFlashMaxMs) a white-hot cross FLASHES: left click (or parry) on it. Your reaction is raced against
      the AI's (clashAiReactMs +- clashAiJitterMs); pressing before the flash = TOO EARLY (you lose). AI vs AI: weight of the
      action + momentum + a roll. Winner: its action resumes and its strike lands, a counter window (parry.js counterOn) opens.
      Loser: its live FX are cut, staggered clashStaggerMs, pushed back, + stagger bar (stgPerfect). A tie both ways = STALEMATE
@@ -68,7 +68,7 @@ function clashStartMelee(a,b,P){CLASH={kind:'melee',a,b,t0:tick,P:P||clashMid(a,
   C.ai=!clashHuman(a)&&!clashHuman(b);
   hitstopMs=Math.max(hitstopMs,90);shake=Math.max(shake,.55);flash(.12);clashBurst(C.P,a.k.fx,true);clashBurst(C.P,b.k.fx,false);SND.clash(clashSim(C.P),1);
   camEvent('heavy',a,b);director.cnt+=2;
-  if(!C.ai)callout('CLASH','Press J on the flash','#ffffff',.9,true);else if(level==='watch')callout('CLASH','','#ffffff',.6,true);}
+  if(!C.ai)callout('CLASH','Left click on the flash','#ffffff',.9,true);else if(level==='watch')callout('CLASH','','#ffffff',.6,true);}
 function clashPress(code){const C=CLASH;if(!C)return false;const me=sides[0].team[sides[0].on];
   if(!clashLocked(me))return false;
   const k=C.a===me?'a':'b',opp=k==='a'?'b':'a';
@@ -131,7 +131,7 @@ function clashStartBeam(a,b,ea,eb,hit){const A=clashBeamInfo(a,ea),B=clashBeamIn
   const g=new THREE.Group(),core=new THREE.Mesh(new THREE.SphereGeometry(.5,16,12),add(0xffffff,1)),ra=new THREE.Mesh(new THREE.SphereGeometry(.85,16,12),add(a.k.fx,.45)),rb=new THREE.Mesh(new THREE.SphereGeometry(1.05,16,12),add(b.k.fx,.3));
   g.add(core);g.add(ra);g.add(rb);g.position.copy(P);scene.add(g);CLASH.ball=g;CLASH.ballParts=[core,ra,rb];
   clashBeamApply();hitstopMs=Math.max(hitstopMs,110);shake=Math.max(shake,.7);flash(.2);clashBurst(P,a.k.fx,true);SND.clash(clashSim(P),1);camEvent('heavy',a,b);director.cnt+=3;
-  callout('BEAM STRUGGLE',clashHuman(a)||clashHuman(b)?'Mash J / K':'',cssc(a.k.fx),1,clashHuman(a)||clashHuman(b)?false:true);
+  callout('BEAM STRUGGLE',clashHuman(a)||clashHuman(b)?'Mash left click':'',cssc(a.k.fx),1,clashHuman(a)||clashHuman(b)?false:true);
   clashBar(CLASH);return true;}
 // push the contact point toward the other side: k 'a' pushes p up (toward b), 'b' down
 function clashBeamPush(k,amt,you){const C=CLASH;if(!C||C.kind!=='beam')return;C.p=clamp(C.p+(k==='a'?amt:-amt),0,1);

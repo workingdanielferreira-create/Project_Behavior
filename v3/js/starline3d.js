@@ -90,7 +90,7 @@ function starStart(f,def,a){const C=def&&def.star,S=f.k.star;if(!C||!S)return;
     for(const l of starsOf(f)){l.primed=a;l.live=false;}
     if(f.side===0||enemyOf(f).side===0)SND.glint(f);}}
 // Zodiac: three lines fall round the target in a triangle (side side_m), extended past the corners so they cross there
-function starZodiac(f,a,Z){const e=enemyOf(f);if(!e||e.ko||!e.on)return;const C=bodyC(e),side=+Z.side_m||7.5,R=side/Math.sqrt(3),ext=+Z.ext_m||1.6;
+function starZodiac(f,a,Z){const e=aimOf(f);if(!e||e.ko||!e.on)return;const C=bodyC(e),side=+Z.side_m||7.5,R=side/Math.sqrt(3),ext=+Z.ext_m||1.6;
   const th=Math.random()*TAU,P=[0,1,2].map(i=>new THREE.Vector3(C.x+Math.cos(th+i*TAU/3)*R,C.y+(i-1)*.35,C.z+Math.sin(th+i*TAU/3)*R));
   [0,1,2].forEach(i=>later(i*110,()=>{if(f.ko||!f.on||f.act!==a)return;const A=P[i],B=P[(i+1)%3],d=B.clone().sub(A).normalize();
     const A2=A.clone().addScaledVector(d,-ext),B2=B.clone().addScaledVector(d,ext);const l=starNew(f,A2,B2,{zod:true});l.primed=a;

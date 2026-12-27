@@ -64,7 +64,7 @@ no more than 1.1 s apart), its damage, the best combo, the last hit and damage p
 dummy; FX hit every dummy they touch (FX Studio 3D, 2026-11-24), and so do shots and the stand-in kits' melee. Pause → Training settings edits the dummies live (Back rebuilds them, your fighter keeps its state);
 Restart training starts over. With no dummies your fighter only acts on your inputs and faces the way you move.
 
-Hands-on is the core game and the default control level (Daniel 2026-12-03; Tab cycles Watch / Commander / Hands-on). Parry = right mouse (or Ctrl+Space). A J pressed during a chain hit waits for that hit's **Chain cancel at (%)** (FX Studio 3D, default 60 %). Held WASD keeps its world direction through a camera cut until you change keys.
+Hands-on is the core game and the default control level (Daniel 2026-12-03; Tab cycles Watch / Commander / Hands-on). **Attacks are on the mouse (Mr D 2026-12-27):** left click = normal chain, Ctrl + left click = special, wheel click = ultimate, L = special 2, Shift + Ctrl + left click / Shift+L = EX; hold the button for the hold action. The letter keys J / K / I no longer attack, and lock-on is T only. The first click after the cursor is free only captures it. In the notes below, "J", "K" and "I" name those three attack slots (their codes in `input.js` are still `KeyJ` / `KeyK` / `KeyI`, which the gamepad sends). Parry = right mouse (or Ctrl+Space). A left click during a chain hit waits for that hit's **Chain cancel at (%)** (FX Studio 3D, default 60 %). Held WASD keeps its world direction through a camera cut until you change keys.
 
 Menus work with the mouse or the keyboard:
 
@@ -111,13 +111,13 @@ Settings and teams are saved between sessions.
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
 | `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
 | `parry.js` | the old parry window (used when Parry & block is off, and by stance.js), shot reflect / deflect, counter damage |
-| `parryphase.js` | **parry & block**: tap = timed parry (perfect / good / whiff), hold = block (rooted), J counter window, the ring cue, AI rolls |
-| `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T / middle mouse) |
+| `parryphase.js` | **parry & block**: tap = timed parry (perfect / good / whiff), hold = block (rooted), left-click counter window, the ring cue, AI rolls |
+| `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
-| `energy.js` | **energy meter** (3 bars): earned by hits, perfect parries / snaps / clash wins, damage taken and a trickle; spent on EX specials (Shift+K / L), the ultimate (full meter, replaces its cooldown), flash cancel and break free (Shift+Space); you and the AI; Settings "Energy" |
-| `chain3d.js` | **team chain attack**: a break you cause slows time and shows your bench partners (Q / E); the one you pick cuts in with its `chain_attack` (else `switch_in`) on the dazed target and leaves again, up to 2, then I = the ultimate finisher (full meter); the AI chains too |
-| `clash3d.js` | **clashes**: melee hits landing together lock (press J / parry on the flash, raced against the AI), slash FX touching lock the same way, shots meeting burst (the stronger flies on), held / travelling beams meeting head on = **beam struggle** (mash J / K, the winner overwhelms); Settings "Clashes" |
+| `energy.js` | **energy meter** (3 bars): earned by hits, perfect parries / snaps / clash wins, damage taken and a trickle; spent on EX specials (Shift + Ctrl + left click / Shift+L), the ultimate (full meter, replaces its cooldown), flash cancel and break free (Shift+Space); you and the AI; Settings "Energy" |
+| `chain3d.js` | **team chain attack**: a break you cause slows time and shows your bench partners (Q / E); the one you pick cuts in with its `chain_attack` (else `switch_in`) on the dazed target and leaves again, up to 2, then wheel click = the ultimate finisher (full meter); the AI chains too |
+| `clash3d.js` | **clashes**: melee hits landing together lock (left click / parry on the flash, raced against the AI), slash FX touching lock the same way, shots meeting burst (the stronger flies on), held / travelling beams meeting head on = **beam struggle** (mash left click, the winner overwhelms); Settings "Clashes" |
 | `sfx.js` | **sound**: synthesized Web Audio effects (hits, blocks, parries, breaks, KO, dashes, jumps, landings, strike whooshes, shots, transform, tell glint), quieter + duller with distance from the camera; Settings "Sound" |
 | `pad.js` | **gamepad**: buttons sent as keys (A jump, B dash, X J, Y K, RB L, RT I, LB parry, LT hold lock-on, D-pad G / F / Q / E, View C, Start pause), left stick move (depth = speed, L3 sprint), right stick camera orbit, menus, rumble; Settings "Gamepad" |
 | `fxlib.js` | **FX animation**: every action effect (`runFx`) |
@@ -827,7 +827,7 @@ Gameplay rules are Playtest 2's, plus:
   - Perfect by what hit you: projectile = reflected at its owner; beam = deflected (split for a weapon holder), cut at
     you; ranged melee (from `ppMeleeM` 10 m) = attacker knocked back + staggered `ppCounterStagMs`; melee = its attack hit
     away, attacker staggered `ppMeleeStagMs`. Each fills the attacker's stagger bar `ppTimedTgtPct` (20 %).
-  - **Counter** (melee / ranged melee perfect): press **J** within `ppCounterWinMs` (600 ms) -> `parry_counter` (else
+  - **Counter** (melee / ranged melee perfect): **left click** within `ppCounterWinMs` (600 ms) -> `parry_counter` (else
     the next normal attack), 150 % counter damage (parry.js). The AI counters on its own.
   - **By the attack's key** (Doodo 2026-12-12): a perfect parry of a **J** attack (attack_normal chain, air / dash
     normals) is only a **deflect**: shot glances off (`parryShot` deflect), beam turned aside, weapon hit knocked away;
@@ -1436,8 +1436,8 @@ combo plays the `attack_normal*` actions in list order (else by their `_N` numbe
 ready on the same tick the one higher in the list fires first. No `action_order` = the old order. Shared helper
 `mergeOrder(base, sub)` in both tools: names not in the other tool's list keep their place.
 
-**Hold attacks (Daniel 2026-11-28).** `js/hold.js`. Holding an attack key plays that key's hold action: **J** =
-`attack_hold`, **K** = `attack_special_hold`, **L** = `attack_special_2_hold`, **I** = `ultimate_hold` (actions in the
+**Hold attacks (Daniel 2026-11-28).** `js/hold.js`. Holding an attack key plays that key's hold action: **left click** =
+`attack_hold`, **Ctrl + left click** = `attack_special_hold`, **L** = `attack_special_2_hold`, **wheel click** = `ultimate_hold` (actions in the
 character's fxkit, made like any other in Rig Forge 3D: the four plain ones are in its Spec list).
 - The press still fires the tap action straight away. If the key is still down after **Hold time** (game Settings,
   group "Hold attacks", `settings.holdMs`, default 250 ms) the hold action cuts in and replaces it (FX the tap already
@@ -2093,6 +2093,31 @@ the game (`js/impactlive.js`), World Studio 3D and FX Studio 3D.
   InstancedMesh pools (smoke, fire smoke, rocks, slabs, shards, glow, cores, rings, cracks, domes), each with an ink
   shell, so a busy fight stays a handful of draw calls.
 
+## Fixed third-person camera + T-only targeting (Daniel 2026-12-27)
+
+"I want the camera to be permanently placed as a third person perspective of the character ... If the character jumps, the
+camera needs to be fixed on the character ... remove all of those camera features where it automatically pulls away".
+"If I want to target, I will click T. But if I have not wanted to auto target, do not focus me onto any target otherwise."
+"If there's no target that's been selected, there is no homing attack."
+
+- **Camera** (`js/camera.js camStep`): the look point is your fighter (1.25 m over its feet) every frame: jumps, falls, flight,
+  water and tunnels included; no follow smoothing, no jump dead zone. Distance / shoulder / fov / pitch curve as before. Only
+  you turn it (mouse, right stick, C = behind you); locked on (T) the heading follows the line to the target. Gone: the
+  exploring / battle assist, Battle distance, the long-range framing of an opponent on another planet, the K.O. lean, the
+  hit punch-in, sight lines moving the camera (they still fade / X-ray), the terrain lift. Ground or rock between your
+  fighter and the camera pulls it IN along the same line (`planet.js planetCam` boom, `caveCam` in tunnels); it never rises
+  or turns top-down. Action camera shots and Shake strength stay as settings, both off by default (one-time move of saved
+  settings, flag `fixedCam`). FX Studio 3D's Game camera preview runs the same fixed camera.
+- **Targeting** (`js/combo.js youFree / aimOf`): in Hands-on (and the Wild world) your fighter aims at nobody until you press
+  T: it faces the way you move, `aimOf(you)` = null. With no lock: no lunge, no FX Studio 3D movement measured from the
+  target (the clip plays where you stand), a free movement plays from you along your facing with its strike steps as
+  waits and no boundary / tracking, FX get no target (homing shots fly straight on, aimed along your facing), no tracked
+  ultimate, no air pivot / head look at anyone, a parry counter does not snap onto the attacker, a Q / E tag-in takes over
+  where you stood, Sueko's Zodiac needs a lock. Hits still land on whoever is really in reach (stand-in hits: in front of
+  you only). T in the Wild world locks the creature picked in front of you (nothing near = denied). The AI, Watch and
+  Commander aim as before.
+- The "Single-player camera" section below is kept as history; where it disagrees, this section wins.
+
 ## Single-player camera (Daniel 2026-12-06)
 
 "Instead of focusing on making it a good 2 player experience, I want to focus on making it an amazing 1 player
@@ -2115,7 +2140,7 @@ Claude's call from the research = **pulled back and readable**, with a slider. `
     when you stand on top of each other), further round (you are running away) it does not swing while you move (the
     off-screen arrow shows the opponent) and turns slowly once you stand still. An opponent high above / below tilts the
     pitch toward it.
-  - Locked on (T / middle mouse / LT): the heading follows the line to the target at once; mouse left / right is ignored.
+  - Locked on (T / LT): the heading follows the line to the target at once; mouse left / right is ignored.
   - **C** (pad View) = the camera behind your fighter now (locked on: toward the target).
 - **Jumps:** heights under **Jump dead zone** (1.2 m) do not move the camera; higher up it follows softly (0.38 s). Your
   fighter can never lag more than 2.5 m off the look point or 3 m in height. A blink, tag-in or globe wrap (more than 600
@@ -2238,7 +2263,7 @@ so the glide back lands on them.
   to the spot in front of where it will be, then goes to punish. Off: you chase it yourself (Space is a plain
   fixed dash since 2026-11-29, no longer a catch) or with the lock-on, and the AI chases only through its usual punish snaps.
 
-**Lock-on** (T or middle mouse, your fighter; not in Watch): Battle = the on-field enemy (follows tag-ins), Training =
+**Lock-on** (T, your fighter; not in Watch): Battle = the on-field enemy (follows tag-ins), Training =
 the dummy nearest when pressed (kept as your target, `trainPickTarget` -> `lockPinTraining`) until released / gone.
 While locked: WASD is relative to the line to the target (W in, S out, A / D circle it, `input.js readDir`), the
 camera holds the over-the-shoulder shot on it (no Dynamic cuts / Wide; the knockback tracking shot only with
@@ -2284,7 +2309,7 @@ make it more cinematic, and avoid all instances of potentially blocking the view
   are tested in drawn (bent) space against the standing pillars, boulders, trees, crystals, columns and buildings near the
   fight, and against the globe. Each item has upright cylinders measured from its mesh (`world3d.js _sightShapes`); a tree
   is a trunk plus its crown, so a low camera can see under the leaves. The game side is `planet.js planetSight`.
-- **Move round obstacles** (`sightAdjust`): every 0.1 s the shot's camera spot is also tried swung round the look point
+- **Move round obstacles** (`sightAdjust`, REMOVED 2026-12-27: the fixed camera never moves for obstacles; kept for history): every 0.1 s the shot's camera spot is also tried swung round the look point
   (up to **Max swing**), raised (up to **Max rise**) and pulled in toward the fighters. The clearest spot wins. Leaving
   the shot as framed costs a little, and so does changing the pick, so it doesn't flicker. The offset eases in, so the
   camera glides round trees.
@@ -2328,7 +2353,7 @@ over with its own shot)
 - **Melee lock**: two fighters' body-bound hit moments (`hittime.js htNext`) due within *Melee timing window* (110 ms) of each other, both in reach -> the blades lock: both actions hold (clock, FX lane, .glb clip, 3D movement), both bodies are pinned and untouchable (`combat.js damage` / `actLocked`), sparks grind at the contact point. A white flash comes 350-800 ms later (random). Press **J or parry** on it: your reaction races the AI's (*AI reaction* 240 +- 90 ms). Too early = you lose. Commander: your AI answers if you don't. AI vs AI: action weight (normal 1, specials 2, ultimate 3) + momentum + a roll. Winner: its action resumes and its strike lands, a parry counter window opens. Loser: its live FX are cut, staggered 700 ms, pushed back, + the perfect-parry share of its stagger bar. Too close to call = STALEMATE (both thrown back).
 - **Slash FX**: two damaging non-travelling FX of the two fighters touching in 3D -> the same lock at the touching point.
 - **Shots**: two damaging travelling FX (or stand-in shots) meeting: within 25 % damage both burst, else the weaker bursts and the stronger flies on.
-- **Beam struggle**: two beams (held or travelling) of the two fighters meeting head on. Both fighters hold; each beam is cut at a contact point (`inst.cap`, a travelling beam stops with its tail in place). Mash **J / K** (4 % per press); the AI pushes at 6 presses/s (more with HP / momentum); the beam with more damage drifts it slowly. A meter shows the contact point (your colour on the left). Reaching the other fighter = OVERWHELMED: their beam is swallowed, yours runs on into them (a travelling one flies on from the contact point) + 12 % of their max HP, a launch, stagger. Time limit 6 s (the side ahead wins).
+- **Beam struggle**: two beams (held or travelling) of the two fighters meeting head on. Both fighters hold; each beam is cut at a contact point (`inst.cap`, a travelling beam stops with its tail in place). Mash **left click** (4 % per press); the AI pushes at 6 presses/s (more with HP / momentum); the beam with more damage drifts it slowly. A meter shows the contact point (your colour on the left). Reaching the other fighter = OVERWHELMED: their beam is swallowed, yours runs on into them (a travelling one flies on from the contact point) + 12 % of their max HP, a launch, stagger. Time limit 6 s (the side ahead wins).
 - One clash at a time, *Time between clashes* 3.5 s (shots excepted). Results: Clashes won.
 - Note: beams lie on FX cards placed by the camera / `fx3d` plane, so whether two beams meet in 3D depends on how they are laid out (Puck's special vs Puck's special met head on in a test; Puck's ultimate and Thear's sky beam point up and never struggle).
 
@@ -2340,11 +2365,11 @@ over with its own shot)
 - **Earn:** landed hits by weight (light 3 / medium 5 / heavy 8 / blowback 12, x1.5 in a juggle combo or a parry counter, a
   held beam's repeat hits x0.2), damage taken (0.6 per 1 % of max HP lost), skill moments (perfect parry, perfect snap, clash
   win: +35, through `stagger.js stgPerfect`), a trickle (1.5 / s).
-- **EX special** (1 bar): **Shift+K / Shift+L** (pad: hold R3 + Y / RB). Plays the character's own `attack_special_ex` /
+- **EX special** (1 bar): **Shift + Ctrl + left click / Shift+L** (pad: hold R3 + Y / RB). Plays the character's own `attack_special_ex` /
   `attack_special_2_ex` (new optional RIG_SPEC actions, made in Rig Forge 3D / FX Studio 3D like any action; key-only, never
   auto-triggered), else the plain special **boosted**: 140 % damage, armour (medium hits do not interrupt it), a burst in its
   colour, "EX". Ignores the key's cooldown (the meter pays), then restarts it.
-- **Ultimate** = a **full meter**, which it empties; its own cooldown is ignored. The AI still needs its conditions too. The I key
+- **Ultimate** = a **full meter**, which it empties; its own cooldown is ignored. The AI still needs its conditions too. The wheel click
   on the HUD fills with the meter.
 - **Flash cancel** (1 bar): **Shift+Space** (pad: R3 + B). Cuts your current move or dash at once (uninterruptible time too; not
   an ultimate or a transformation), 220 ms time-slow, a flash; chain straight into anything.
@@ -2365,7 +2390,7 @@ over with its own shot)
   `switch_in`), else its `switch_in`, else the stand-in cut-in slash. Its hits deal `chainDmgPct` % (on top of the dazed
   bonus). When the action ends (or `chainStrikeMaxMs`), the partner LEAVES (back to the bench) and the fighter that broke the
   target blinks back in. Keys are ignored while your partner strikes; no tagging while any chain runs.
-- **Length:** up to `chainMax` (2) cut-ins, each partner once. Then the **finisher** prompt: I = the ultimate (needs a full
+- **Length:** up to `chainMax` (2) cut-ins, each partner once. Then the **finisher** prompt: wheel click = the ultimate (needs a full
   energy meter as always; `stgFinisher` makes it a FINISHER on the dazed target). No full meter = the chain ends after the
   last cut-in.
 - **No pick in time:** the chain ends, the daze runs on. The target's daze is held while the chain runs (it resumes with the

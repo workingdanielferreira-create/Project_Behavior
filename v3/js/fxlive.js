@@ -44,7 +44,7 @@ function fxShove(f,e,kb,kd){if(!(kb>0)||e.gone>0)return;const dx=e.x-f.x,dy=e.y-
 function fxTick(f){const S=fxRunner(f);if(!S)return;
   if(!f.on||f.ko){S.run.reset();fxHeldBlades(f,null);return;}
   const foes=foesOf(f.side).filter(t=>t&&t.on&&!t.ko&&t.gone<=0&&!t.phantom);
-  let tg=enemyOf(f);if(!tg||!foes.includes(tg))tg=foes[0]||null;
+  let tg=enemyOf(f);if(!tg||!foes.includes(tg))tg=foes[0]||null;if(youFree(f))tg=null;   // combo.js: no lock = no target, homing FX fly straight on
   const a=f.act&&f.act.def&&f.act.def.fx2d?f.act:null;
   S.run.tick({centre:VA(f.x,f.y,f.z,.9+(f.h||0)),feet:VA(f.x,f.y,f.z,f.h||0),facing:(fc=>new THREE.Vector3(Math.cos(fc),0,Math.sin(fc)))(f.face-(f.mv3&&f.mv3.R?f.mv3.R.yaw:0)),   // a rotate step's yaw turns the FX with the body
     bone:S.bone,target:tg?{centre:VA(tg.x,tg.y,tg.z,.9+(tg.h||0))}:null,
@@ -106,11 +106,15 @@ function mv3Start(f,def){f.mv3=null;if(def&&def.track3d&&typeof ut3Start==='func
   const M=def&&def.move3d;if(!M||!window.FX3D)return;
   // free movement (move3d.frame 'self', Daniel 2026-12-01): measured from the fighter, forward locked toward the target
   // now (no target = its facing), so it runs without a target too
-  const self=M.frame==='self';let e=enemyOf(f);if(!e||!e.on||e.ko){if(!self)return;e={x:f.x,y:f.y,z:f.z};}
+  // No lock (combo.js youFree, Daniel 2026-12-27): a move measured from the target is not played (the clip plays where you
+  // stand); a free movement plays from you along your facing, its strike steps (homing) become waits, no boundary / tracking
+  let M2=M;const free=youFree(f);if(free&&M.frame!=='self')return;
+  if(free)M2=Object.assign({},M,{bound:false,track_pct:0,steps:(Array.isArray(M.steps)?M.steps:[]).map(s=>s&&s.kind==='strike'?Object.assign({},s,{kind:'wait'}):s)});
+  const self=M.frame==='self';let e=free?null:enemyOf(f);if(!e||!e.on||e.ko){if(!self)return;e={x:f.x,y:f.y,z:f.z};}
   // start_mode blade (bladehop3d.js): onto one of its own hop blades (picked by blade_pick), at the blade's real 3D spot;
   // the movement frame is the sim's (x*K, z*K, y*K) = the FX frame (renderer.js VA) + (W/2, 0, H/2) * K
   let bb=null,bl;if(M.start_mode==='blade'&&typeof hopPick==='function'){bb=hopPick(f,M.blade_pick||'newest');if(bb)bl=new THREE.Vector3(bb.feet.x+W/2*K,bb.feet.y,bb.feet.z+H/2*K);}
-  const plan=FX3D.movePlan(M,new THREE.Vector3(f.x*K,f.z*K,f.y*K),new THREE.Vector3(e.x*K,e.z*K,e.y*K),def.frames||1,def.frameMs||16,undefined,bl,f.face);
+  const plan=FX3D.movePlan(M2,new THREE.Vector3(f.x*K,f.z*K,f.y*K),new THREE.Vector3(e.x*K,e.z*K,e.y*K),def.frames||1,def.frameMs||16,undefined,bl,f.face);
   f.mv3={plan,act:f.act,last:null,dir:plan.self&&plan.face==='forward'?plan.fwdYaw:null,bi:0};
   if(plan.blink){fx_ghost(f,f.x,f.y);mv3Place(f,plan.P0);fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);if(bb)hopArrive(f,bb,bb.arriveMode);}}
 function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
@@ -119,7 +123,7 @@ function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
 // Boundary (move3d.bound, Daniel 2026-12-05) and tracking (move3d.track_pct / strike steps, 2026-12-11): measured from
 // where the target stands now (metres, same frame as the plan); no live target (gone / KO / free movement without one)
 // = where it stood at the start
-function mv3Tgt(f,m){if(!m.plan.bound&&!m.plan.track)return undefined;const e=enemyOf(f);return e&&e.on&&!e.ko?new THREE.Vector3(e.x*K,e.z*K,e.y*K):undefined;}
+function mv3Tgt(f,m){if(!m.plan.bound&&!m.plan.track)return undefined;const e=aimOf(f);return e&&e.on&&!e.ko?new THREE.Vector3(e.x*K,e.z*K,e.y*K):undefined;}
 // updFighter, each tick of the action it belongs to.
 function mv3Step(f,a){const m=f.mv3;if(!m)return;if(m.act!==a){f.mv3=null;return;}mv3Rot(f,a);
   const ms=(a.mt!=null?a.mt:a.t)*TICK,bl=m.plan.blinks;if(m.plan.ut3)ut3Step(f,a,ms);   // ult3d.js: the held target, the slash burst

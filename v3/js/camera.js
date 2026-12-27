@@ -7,25 +7,11 @@
    Claude's call from the research -> pulled back and readable (God of War / Ghost of Yotei: "The closer the camera is, the
    harder it is to see incoming attacks"), with a setting to bring it closer.
 
-   ONE CAMERA, THREE LAYERS
-   1. Orbit (yours): yaw / pitch round your fighter, turned by the mouse (pointer lock; click the game to capture it) and
-      the pad's right stick (S-curve response: slow near the middle for fine aim). Distance, height and FOV are one curve of
-      the pitch (look up = the camera drops and comes in, a little wider; look down = it rises and backs off), and turns ease
-      off before the pitch limits. Over the right shoulder (Shoulder offset).
-   2. Assist (only once you have left the camera alone for Auto-camera delay; never fights your input):
-      - Exploring (no opponent near): drifts round behind the way you actually move (measured, so running into a wall does
-        not swing it), eased within 45 deg, never swings round when you run toward the camera; pitch drifts back to level.
-      - Battle (opponent within ~22 m, fades out by ~40 m): eases farther and higher (Battle distance), the look point leans
-        toward the opponent, the heading turns to keep the opponent ahead of you (Battle turn speed, slower up close, holds
-        when you stand on top of each other), the pitch tilts toward an opponent high above / below.
-      - Locked on (T / middle mouse / LT): the heading follows the line to the target at once (mouse left / right is ignored).
-      - C (pad View) = snap the heading behind your fighter now.
-   3. Moments (rare, authored): an action's own camera shot (FX Studio 3D "Camera shot", cam3d) plays ONLY for your
-      fighter's moves. Hits: a small punch-in + the smooth shake. K.O.: the look leans toward the fallen for a moment.
-   Your fighter's height: small hops do not move the camera (the first Jump dead zone of height is ignored); higher up it
-   follows softly. Fast moves: a blink / tag-in / globe wrap re-frames at once (a cut) instead of a whip.
+   Since 2026-12-27 (Daniel: "I want fixed third person view") it is a FIXED third-person camera: your orbit only (mouse /
+   right stick, C = behind you; locked on with T the heading follows the target), the look point locked to your fighter every
+   frame, no assist / battle framing / long-range framing / K.O. lean / punch-in / sight-line moves. See "the step" below.
    Off-screen markers: an opponent outside the view shows as an arrow on the screen edge that way (bigger and brighter while
-   it attacks you). Sight lines (sightlines.js) still swing / rise / pull in past trees and fade or X-ray what still blocks.
+   it attacks you).
    View only: nothing here touches the sim, except an action shot's slow-mo (Moments). */
 const camPos=new THREE.Vector3(0,20,26),camLook=new THREE.Vector3(),camLookT=new THREE.Vector3();
 const BASE_FOV=56;
@@ -49,16 +35,17 @@ const camTurn=(a,b,mx)=>{const d=camAng(b-a);return a+Math.max(-mx,Math.min(mx,d
 
 /* ---------------- your input ---------------- */
 // mouse: pointer lock on the game canvas while you fight (click to capture; Esc / pause frees the cursor)
-const camMouse={want:false,lostAt:-1e9,failedAt:-1e9};
+const camMouse={click:false,lostAt:-1e9,failedAt:-1e9};
 function camMouseOk(){return running&&!ended&&!paused&&!Menu.isOpen();}
-function camLockMouse(){if(!settings.mouseLook||!camMouseOk()||document.pointerLockElement)return;const el=renderer.domElement;
-  try{const r=el.requestPointerLock();if(r&&r.catch)r.catch(()=>{camMouse.failedAt=performance.now();});}catch(e){camMouse.failedAt=performance.now();}}
+// click = asked by a click in the fight: only then does a refusal count (input.js mouseAttacks: the next clicks attack anyway)
+function camLockMouse(click){if(!settings.mouseLook||!camMouseOk()||document.pointerLockElement)return;const el=renderer.domElement,no=()=>{if(camMouse.click)camMouse.failedAt=performance.now();};camMouse.click=!!click;
+  try{const r=el.requestPointerLock();if(r&&r.catch)r.catch(no);else document.addEventListener('pointerlockerror',no,{once:true});}catch(e){no();}}
 function camMouseJustLost(){return performance.now()-camMouse.lostAt<250;}
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)return;camMouse.lostAt=performance.now();
   // the browser frees the cursor on Esc: pause, as losing focus does (unless the Esc key already did)
   setTimeout(()=>{if(camMouseOk()&&!document.pointerLockElement)setPaused(true);},120);});
 window.addEventListener('mousemove',ev=>{if(document.pointerLockElement!==renderer.domElement||!camMouseOk())return;orb.mx+=ev.movementX||0;orb.my+=ev.movementY||0;});
-window.addEventListener('mousedown',ev=>{if(ev.button===0&&camMouseOk()&&!document.pointerLockElement)camLockMouse();});
+window.addEventListener('mousedown',ev=>{if(ev.button===0&&camMouseOk()&&!document.pointerLockElement)camLockMouse(true);});
 // pad.js padFrame: the right stick this frame (x, y in -1..1, already past the dead zone) or null
 let camStick=null;
 // input.js: C / pad View = put the camera behind your fighter now
@@ -66,16 +53,15 @@ let camRecenterReq=false;
 function camRecenter(){camRecenterReq=true;}
 
 /* ---------------- events (combat, clashes, stagger ...) ---------------- */
-// kind: heavy | launch | ult | ko. The single-player camera only reacts to the K.O. (the look leans toward the fallen).
-function camEvent(kind,f){if(kind==='ko'&&f){orb.ko=f;orb.koUntil=performance.now()/1000+1.6;}}
+// kind: heavy | launch | ult | ko. The fixed camera (2026-12-27) reacts to none of them (the old K.O. lean is gone).
+function camEvent(kind,f){}
 function camKnock(){}   // the knockback tracking shot is archived (archive/camera_modes_2026-12-06)
 function trackReset(){orb.init=false;orb.h=null;orb.p=CAM_P0;orb.w=0;orb.lr=0;orb.side=1;orb.ko=null;orb.punch=0;orb.shA=0;orb.mx=orb.my=0;camStick=null;camRecenterReq=false;acamReset();
   cam.fov=BASE_FOV;cam.updateProjectionMatrix();}
 
 /* ---------------- helpers ---------------- */
-// your fighter and the opponent the camera frames (null when there is none near enough to matter)
+// your fighter (the only thing the camera frames)
 function camYou(){const a=onField()[0];return a&&a.on&&!a.phantom?a:null;}
-function camFoe(you){if(!you)return null;const t=lockTarget();if(t)return t;const e=enemyOf(you);return e&&e.on&&!e.ko&&!e.phantom?e:null;}
 // is fighter f inside the safe zone of a camera at p looking at l with fov? (flat points; tested where they are drawn)
 const _kc=new THREE.PerspectiveCamera();
 function camSees(p,l,fov,f,m){if(!f)return true;const P=bendP(p.clone()),L=bendP(l.clone());
@@ -85,7 +71,21 @@ function camSees(p,l,fov,f,m){if(!f)return true;const P=bendP(p.clone()),L=bendP
   return true;}
 // pitch -> distance factor and extra fov: actcam.js ACTCAM.pitchK (shared with FX Studio 3D)
 
-/* ---------------- the step ---------------- */
+/* ---------------- the step ----------------
+   Fixed third-person camera (Daniel 2026-12-27): "I want the camera to be permanently placed as a third person perspective of
+   the character ... always held in that central space of the screen. If the character jumps, the camera needs to be fixed on
+   the character. There cannot be a time when the camera is trying to catch up ... it needs to primarily and only focus on the
+   character ... remove all of those camera features where it automatically pulls away". So, every frame:
+   - the look point IS your fighter (1.25 m over its feet, jumps / falls / swims included): no smoothing, no lag, no dead zone;
+   - the camera sits Distance behind it along the heading, at the pitch, over the shoulder (ACTCAM.soloFrame, W = 0);
+   - only YOU turn it (mouse / right stick, C = behind you). The one exception: locked on (T) the heading follows the line to
+     your target. No battle pull-back, no turning toward an opponent, no long-range framing, no K.O. lean, no punch-in;
+   - nothing in the world moves it off its line: sight lines only fade / X-ray what blocks (sightFade), ground / rock between
+     pulls it IN along its line toward your fighter (planet.js planetCam), it never rises or turns top-down.
+   Action camera shots (Settings, off by default since this change) and the view shake still play if switched on.
+   space3d.js sysCamPost (after this) turns the finished pose so "up" follows the planets; it relies on camStep writing the
+   whole pose every frame and on orb.h being the chart heading (it may nudge it at a gravity handover). */
+let camBoomDt=0;   // planet.js planetCam: this frame's dt, for the boom easing back out
 function camStep(rdt,idle){sightFrame++;
   if(idle){sightClear();acamReset();orb.init=false;if(cam.fov!==BASE_FOV){cam.fov=BASE_FOV;cam.updateProjectionMatrix();}cam.up.set(0,1,0);
     if(document.pointerLockElement)document.exitPointerLock();
@@ -93,25 +93,9 @@ function camStep(rdt,idle){sightFrame++;
     if(PLANET&&world){planetIdleCam();return;}const t=performance.now()/1000*.1;cam.position.set(Math.sin(t)*40,24,Math.cos(t)*40);cam.lookAt(0,6,0);return;}
   if(document.pointerLockElement&&!camMouseOk())document.exitPointerLock();
   const you=camYou();if(!you){camOffscreen(null);return;}
-  const now=performance.now()/1000,foe=camFoe(you),lock=lockTarget();
-  // ---- your fighter's measured movement (px/s; a blink / tag-in / wrap is a jump, not speed)
-  let jumped=!orb.init||(PLANET&&planetWrapped);
-  {const dx=you.x-orb.lx,dy=you.y-orb.ly;if(Math.hypot(dx,dy)>600)jumped=true;
-    else if(rdt>0){const k=1-Math.exp(-8*rdt);orb.vx+=(dx/rdt-orb.vx)*k;orb.vy+=(dy/rdt-orb.vy)*k;}
-    orb.lx=you.x;orb.ly=you.y;}
-  if(jumped){orb.vx=orb.vy=0;if(PLANET)planetWrapped=false;}
-  if(orb.h==null)orb.h=foe?Math.atan2(foe.y-you.y,foe.x-you.x):you.face||0;
-  // ---- long range (planet system, space3d.js; Doodo 2026-12-12): the opponent on another planet / out in space. The camera stays
-  // anchored over YOUR shoulder (you never leave the frame), turns + tilts so the opponent sits in the frame, pans sideways to the
-  // shoulder that keeps the two of you apart on screen, and widens a little: big you in front, small far opponent = the distance.
-  // dv = where the opponent is drawn, from you (scene = flat space round you: the anchor sits under you at range)
-  let LRw=0,dv=null;
-  if(foe&&typeof sysActive==='function'&&sysActive()){const ds=sysPos(foe).distanceTo(sysPos(you));LRw=camSmooth(clamp((ds-30)/40,0,1));
-    if(LRw>0)dv=bendP(VA(foe.x,foe.y,foe.z,1.1)).sub(bendP(VA(you.x,you.y,you.z,1.1)));}
-  orb.lr+=(LRw-(orb.lr||0))*(1-Math.exp(-rdt/.6));const LR=orb.lr||0;
-  // ---- battle weight: an opponent near enough to fight (fades in / out slowly, no lurch)
-  const sep=foe?VA(you.x,you.y,you.z,1.2).distanceTo(VA(foe.x,foe.y,foe.z,1.2)):1e9;
-  const wT=lock?1:sep<=22?1:sep>=40?0:1-(sep-22)/18;orb.w+=(wT-orb.w)*(1-Math.exp(-rdt/.9));const W=camSmooth(Math.max(0,Math.min(1,orb.w)));
+  const now=performance.now()/1000,lock=lockTarget();camBoomDt=rdt;
+  if(PLANET)planetWrapped=false;   // a wrap moves the chart, not the drawn fighter: nothing to re-frame (the look point is your fighter every frame)
+  if(orb.h==null)orb.h=you.face||0;
   // ---- your input: mouse + right stick (S-curve)
   const sens=Math.max(.1,(settings.mouseSens||100)/100),inv=settings.mouseInvertY?-1:1;
   let dh=orb.mx*.0024*sens,dp=orb.my*.0024*sens*inv;orb.mx=orb.my=0;
@@ -121,64 +105,26 @@ function camStep(rdt,idle){sightFrame++;
   if(dh||dp){orb.inAt=now;orb.h+=dh;
     // ease off before the pitch limits instead of stopping dead
     if(dp){const room=dp>0?CAM_PMAX-orb.p:orb.p-CAM_PMIN;dp*=Math.max(0,Math.min(1,room/(10*CAM_DEG)));orb.p=Math.max(CAM_PMIN,Math.min(CAM_PMAX,orb.p+dp));}}
-  if(camRecenterReq){camRecenterReq=false;orb.h=lock?Math.atan2(lock.y-you.y,lock.x-you.x):you.face!=null?you.face:orb.h;orb.p=CAM_P0;orb.inAt=-1e9;jumped=true;}
-  // ---- assist: only once the camera has been left alone (locked on: always)
-  const idleS=now-orb.inAt,auto=lock||(settings.camAuto&&idleS>=Math.max(0,settings.camAutoDelayS));
-  if(auto&&rdt>0){
-    if(foe&&(W>.5||lock)){const dx=foe.x-you.x,dy=foe.y-you.y,hz=Math.hypot(dx,dy)*K;
-      if(hz>1.2){const near=Math.min(1,(hz-1.2)/2.5),mx=(lock?240:Math.max(10,settings.camTurnDps))*CAM_DEG*rdt*(.25+.75*near);
-        // keep the opponent in a comfortable zone, not dead ahead (a dead zone, like a film operator; Nesky / Cinemachine):
-        // within 30 deg of the heading = leave it; 30..110 deg = turn just enough to bring it back to 30 deg; further round
-        // (you are running away from it) = no swing while you move (the off-screen arrow shows it), a slow turn once you stand.
-        // Locked on: straight at it.
-        const want=Math.atan2(dy,dx),d=camAng(want-orb.h),ad=Math.abs(d),moving=Math.hypot(orb.vx,orb.vy)>100;
-        let need=lock?d:ad<=30*CAM_DEG?0:ad<=110*CAM_DEG?d-Math.sign(d)*30*CAM_DEG:moving?0:d*.5;
-        if(need)orb.h+=Math.max(-mx,Math.min(mx,need*(1-Math.exp(-5*rdt))));}
-      // tilt toward an opponent high above / far below
-      const up=(foe.z-you.z)*K,pT=CAM_P0-Math.max(-.35,Math.min(.45,Math.atan2(up,Math.max(2,hz))*.6));
-      orb.p=camTurn(orb.p,pT,40*CAM_DEG*rdt);}
-    else if(dv&&LR>.05){const hz=Math.hypot(dv.x,dv.z),want=Math.atan2(dv.z,dv.x),d=camAng(want-orb.h),ad=Math.abs(d),mx=Math.max(10,settings.camTurnDps)*CAM_DEG*rdt;
-      const need=ad<=18*CAM_DEG?0:d-Math.sign(d)*18*CAM_DEG;if(need)orb.h+=Math.max(-mx,Math.min(mx,need*(1-Math.exp(-4*rdt))));
-      const el=Math.atan2(dv.y,Math.max(1,hz)),pT=clamp(CAM_P0-el*.7,CAM_PMIN,CAM_PMAX);orb.p=camTurn(orb.p,pT,35*CAM_DEG*rdt);}
-    else{const sp=Math.hypot(orb.vx,orb.vy);
-      if(sp>150){const vh=Math.atan2(orb.vy,orb.vx),d=camAng(vh-orb.h);
-        if(Math.abs(d)<120*CAM_DEG){const mx=Math.max(5,settings.camAutoDps)*CAM_DEG*rdt*Math.min(1,sp/600),k=Math.min(1,Math.abs(d)/(45*CAM_DEG));orb.h+=Math.sign(d)*Math.min(Math.abs(d),mx*k);}}
-      orb.p=camTurn(orb.p,CAM_P0,30*CAM_DEG*rdt);}}
+  if(camRecenterReq){camRecenterReq=false;orb.h=lock?Math.atan2(lock.y-you.y,lock.x-you.x):you.face!=null?you.face:orb.h;orb.p=CAM_P0;orb.inAt=-1e9;}
+  // ---- locked on (T): the heading turns to the line to your target (slower when you stand on top of each other)
+  if(lock&&rdt>0){const dx=lock.x-you.x,dy=lock.y-you.y,hz=Math.hypot(dx,dy)*K;
+    if(hz>1.2){const near=Math.min(1,(hz-1.2)/2.5),mx=240*CAM_DEG*rdt*(.25+.75*near),d=camAng(Math.atan2(dy,dx)-orb.h);orb.h+=Math.max(-mx,Math.min(mx,d*(1-Math.exp(-5*rdt))));}}
   orb.h=camAng(orb.h);
-  // ---- your fighter's spot: small hops are ignored, higher up it follows softly; the camera never lags more than 2.5 m
-  const foot=VA(you.x,you.y,0,0),air=Math.max(0,you.z*K),dead=Math.max(0,settings.camJumpDeadM),yT=foot.y+1.25+Math.max(0,air-dead);
-  const P=new THREE.Vector3(foot.x,0,foot.z);
-  if(jumped||!orb.init){orb.fp.copy(P);orb.fv.set(0,0,0);orb.fy=yT;orb.fyv=0;orb.init=true;}
-  else{const T=Math.max(0,settings.camSmoothMs)/1000;camDamp(orb.fp,orb.fv,P,T,rdt);
-    [orb.fy,orb.fyv]=camDamp1(orb.fy,orb.fyv,yT,air>0?.38:.14,rdt);
-    const off=Math.hypot(orb.fp.x-P.x,orb.fp.z-P.z);if(off>2.5){const k=2.5/off;orb.fp.x=P.x+(orb.fp.x-P.x)*k;orb.fp.z=P.z+(orb.fp.z-P.z)*k;}
-    if(Math.abs(orb.fy-yT)>3){orb.fy=yT+Math.sign(orb.fy-yT)*3;}}
-  // ---- the shot: look point, distance, pitch, shoulder
-  // (actcam.js ACTCAM.soloFrame: the same code FX Studio 3D's Game camera preview runs)
-  const ko=orb.ko&&now<orb.koUntil&&orb.ko.on?{at:VA(orb.ko.x,orb.ko.y,orb.ko.z,.6),u:Math.min(1,(orb.koUntil-now)/.5)*.35}:null;
-  const fr=ACTCAM.soloFrame({look:new THREE.Vector3(orb.fp.x,orb.fy,orb.fp.z),h:orb.h,p:orb.p,W,sep,foe:foe?VA(foe.x,foe.y,foe.z,1.1):null,ko,floorY:foot.y,set:settings});
-  const tgt=fr.p,look=fr.l;
-  if(LR>.01){const dist=fr.p.distanceTo(fr.l),rx=-Math.sin(orb.h),rz=Math.cos(orb.h);
-    // the side the opponent is on (relative to your heading) picks the shoulder; eased so it never snaps across
-    const sideT=dv?(Math.sign(camAng(Math.atan2(dv.z,dv.x)-orb.h))||1):(orb.side||1);orb.side=(orb.side||1)+(sideT-(orb.side||1))*(1-Math.exp(-rdt/.8));
-    const shK=Math.max(0,settings.camShoulderM)*(1-.35*W),ex=(orb.side*(1+1.2*LR)-1)*shK*LR;
-    tgt.x+=rx*ex;tgt.z+=rz*ex;look.x+=rx*ex*.6;look.z+=rz*ex*.6;
-    // the look leans toward the opponent (it enters the frame; the lean stays shorter than the camera's distance, so you stay in)
-    if(dv){const n=dv.clone().normalize(),k=dist*.38*LR;look.addScaledVector(n,k);}
-    fr.fov+=6*LR;}
-  // sight lines (sightlines.js): swing / rise / pull in to a clear line past trees, pillars, buildings
-  const placed=sightAdjust(tgt,look,rdt,jumped);
-  camPos.copy(placed);camLook.copy(look);cam.position.copy(placed);camLookT.copy(look);
-  // ---- moments: an action's own camera shot (your fighter only)
+  // ---- your fighter's spot, exactly, every frame (jumps, falls, flight and water included)
+  const at=VA(you.x,you.y,you.z,0),floorY=VA(you.x,you.y,0,0).y;
+  orb.fp.set(at.x,0,at.z);orb.fv.set(0,0,0);orb.fy=at.y+1.25;orb.fyv=0;orb.init=true;orb.lx=you.x;orb.ly=you.y;
+  // ---- the shot: look point, distance, pitch, shoulder (actcam.js ACTCAM.soloFrame: the same code FX Studio 3D's Game camera preview runs)
+  const fr=ACTCAM.soloFrame({look:new THREE.Vector3(orb.fp.x,orb.fy,orb.fp.z),h:orb.h,p:orb.p,W:0,sep:1e9,foe:null,ko:null,floorY:Math.min(floorY,at.y),set:settings});
+  camPos.copy(fr.p);camLook.copy(fr.l);cam.position.copy(fr.p);camLookT.copy(fr.l);
+  // ---- moments: an action's own camera shot (your fighter only; Settings "Action camera shots", off by default)
   const aw=acamStep(rdt);
-  // punch-in on hits: eased in (no pop), then eases back
-  orb.punch+=(camPunch-orb.punch)*(1-Math.exp(-16*rdt));if(orb.punch>1e-4)cam.position.lerp(camLookT,orb.punch);camPunch=Math.max(0,camPunch-rdt*.6);
+  orb.punch=0;camPunch=0;   // no punch-in on hits (the camera never zooms by itself)
   cam.up.set(0,1,0);cam.lookAt(camLookT);if(PLANET)planetCam(camLookT);
   const fov=fr.fov;
   if(Math.abs(cam.fov-fov)>1e-3){cam.fov=fov;cam.updateProjectionMatrix();}
   if(aw>0)acamFinish(aw);
-  camShakeApply(rdt);   // smooth view shake (no position jolts)
-  sightFade(rdt);   // sightlines.js: anything still between the camera and the fighters dithers out; X-ray gate
+  camShakeApply(rdt);   // smooth view shake (no position jolts; Settings "Shake strength", 0 = none)
+  sightFade(rdt);   // sightlines.js: anything still between the camera and your fighter dithers out; X-ray gate
   shake=Math.max(0,shake-rdt*3.2);
   camOffscreen(you);}
 // smooth shake: a small turn of the view (radians) on two slow sine mixes; amplitude eased in so a hit never jolts
@@ -219,7 +165,7 @@ function acamMs(){return (tick-acam.tick0+Math.max(0,Math.min(1,acc2/TICK)))*TIC
 function acamFeet(f){return VA(f.x,f.y,f.z,0);}
 // combat.js startAct: an action with a shot started
 function actCamStart(f,def,a){const c=def&&def.cam3d;if(!c||!settings.camMoments||!running||ended||!f||f.phantom||!f.on)return;
-  if(f!==camYou())return;const e=enemyOf(f);if(!e)return;
+  if(f!==camYou())return;const e=aimOf(f)||{x:f.x+Math.cos(f.face)*300,y:f.y+Math.sin(f.face)*300,z:f.z,on:true,ko:false};   // combo.js: no lock = the shot frames a spot ahead of you
   const pr=ACTCAM.PRIO[c.priority]||2;if(acam.c&&!acam.out&&pr<acam.prio)return;   // a stronger shot is playing
   acam.c=c;acam.f=f;acam.e=e;acam.act=a;acam.dur=def.dur;acam.tick0=tick;acam.len=ACTCAM.lenOf(c,def.dur);acam.prio=pr;acam.out=false;acam.last=-1;
   acam.flip=c.flip==='always'?-1:c.flip==='random'?(Math.random()<.5?-1:1):1;

@@ -128,9 +128,9 @@ function planetFrame(rdt,idle){if(!PLANET||!world)return;
 function planetIdleCam(){const t=performance.now()/1000*.08,R=world.R,D=R*1.25+28,A=world.A;
   cam.position.set(A.x+Math.sin(t)*D,D*.5,A.z+Math.cos(t)*D);cam.lookAt(A.x,-R*.28,A.z);}
 // camera: the shot is framed on the flat plane, then bent like everything else
-// Mountains & valleys: the camera never sits inside the ground, and rises until its line of sight to the fight clears the
-// terrain between (eased, so it glides up over a ridge instead of popping).
-let camTerrLift=0;
+// Mountains & valleys (fixed third-person camera, Daniel 2026-12-27: no rising, no top-down): ground between your fighter and
+// the camera pulls the camera IN along its own line, straight away; it slides back out (camBoom) once the ground is clear.
+let camBoom=1;
 /* In a tunnel the camera stays in it: from the fight back toward where the shot wants it, stopping before the first rock
    (floor, wall or vault). false = the look point itself is in rock (the two fighters are in different stretches): the
    normal camera then looks down through the roof, which dithers see-through. */
@@ -143,11 +143,12 @@ function caveCam(look){const lx=look.x/K+W/2,ly=look.z/K+H/2;if(!caveUnderAt(lx,
   if(t<1.2){caveArm=null;return false;}
   caveArm=caveArm==null||t<caveArm?t:caveArm+(t-caveArm)*.08;c.copy(look).addScaledVector(d,Math.min(t,caveArm));return true;}
 function planetCam(look){
-  if(caveAny&&caveCam(look)){camTerrLift=0;const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);return;}
-  if(world&&world.terrOn){const c=cam.position;let need=Math.max(0,terrM(c.x,c.z)+1.6-c.y);
-    for(let i=1;i<10;i++){const t=i/10,x=c.x+(look.x-c.x)*t,z=c.z+(look.z-c.z)*t,y=c.y+(look.y-c.y)*t,d=terrM(x,z)+.9-y;if(d>0)need=Math.max(need,d/(1-t));}
-    camTerrLift+=(need-camTerrLift)*(need>camTerrLift?.25:.06);c.y+=Math.max(camTerrLift,terrM(c.x,c.z)+1.6-c.y);}
-  else camTerrLift=0;
+  if(caveAny&&caveCam(look)){camBoom=1;const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);return;}
+  if(world&&world.terrOn){const c=cam.position,dx=c.x-look.x,dy=c.y-look.y,dz=c.z-look.z;let u=1;
+    for(let i=1;i<=20;i++){const t=i/20;if(look.y+dy*t<terrM(look.x+dx*t,look.z+dz*t)+.4){u=Math.max(.25,(i-1)/20);break;}}   // the first ground along the line from your fighter out
+    const dt=typeof camBoomDt==='number'?camBoomDt:1/60;camBoom=u<camBoom?u:camBoom+(u-camBoom)*Math.min(1,dt*3);
+    c.set(look.x+dx*camBoom,look.y+dy*camBoom,look.z+dz*camBoom);}
+  else camBoom=1;
   const p=bendP(cam.position),l=bendP(look);cam.position.copy(p);cam.lookAt(l);}
 /* Sight lines (sightlines.js, Daniel 2026-11-26): the standing items near the fight as the camera sees them, in DRAWN
    (bent) space: base B, up n, side axes e1 / e2, sight shapes (upright cylinders, item.sight, x the regrow scale).

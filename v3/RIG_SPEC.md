@@ -111,18 +111,18 @@ bone; the importer lets you point each one at any bone.
 | `attack_normal_N` (N = 2..9, chain steps) | | | `attack_normal` |
 | `attack_special` | | yes | |
 | `attack_special_N` | | | `attack_special` |
-| `attack_special_ex` (Shift+K, EX: one energy bar) | | | `attack_special` (played boosted) |
+| `attack_special_ex` (Shift + Ctrl + left click, EX: one energy bar) | | | `attack_special` (played boosted) |
 | `attack_special_2_ex` (Shift+L, EX) | | | `attack_special_2` (played boosted) |
 | `ultimate` | | yes | |
 | `ultimate_N` | | | `ultimate` |
-| `attack_hold` (J held) | | | `attack_normal` |
-| `attack_special_hold` (K held) | | | `attack_special` |
+| `attack_hold` (left click held) | | | `attack_normal` |
+| `attack_special_hold` (Ctrl + left click held) | | | `attack_special` |
 | `attack_special_2_hold` (L held) | | | `attack_special_2` |
-| `ultimate_hold` (I held) | | | `ultimate` |
-| `attack_air_normal` (J airborne; chain `_2`, `_3` ...) | | | `attack_normal` |
-| `attack_air_special` / `attack_air_special_2` / `attack_air_ultimate` (K / L / I airborne) | | | the plain key's clip |
-| `attack_dash_normal` (J dashing; chain `_2`, `_3` ...) | | | `attack_normal` |
-| `attack_dash_special` / `attack_dash_special_2` / `attack_dash_ultimate` (K / L / I dashing) | | | the plain key's clip |
+| `ultimate_hold` (wheel click held) | | | `ultimate` |
+| `attack_air_normal` (left click airborne; chain `_2`, `_3` ...) | | | `attack_normal` |
+| `attack_air_special` / `attack_air_special_2` / `attack_air_ultimate` (Ctrl + left click / L / wheel click airborne) | | | the plain key's clip |
+| `attack_dash_normal` (left click dashing; chain `_2`, `_3` ...) | | | `attack_normal` |
+| `attack_dash_special` / `attack_dash_special_2` / `attack_dash_ultimate` (Ctrl + left click / L / wheel click dashing) | | | the plain key's clip |
 | `attack_air_dash` (any key, airborne + dashing) | | | `attack_normal` |
 | `idle_ultimate` | yes | | `idle` |
 | `defend` | | yes | |

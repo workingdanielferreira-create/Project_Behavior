@@ -4,7 +4,7 @@
    pad D-pad left / right). Pick one inside chainWindowMs and it cuts in beside the dazed target and plays its chain strike:
    the character's own chain_attack action (Rig Forge 3D / FX Studio 3D), else its switch_in, else the stand-in cut-in
    slash. Then it LEAVES again (back to the bench) and your fighter blinks back in. Up to chainMax (2) cut-ins, each partner
-   once; then the FINISHER prompt: press I for the ultimate (it needs a full energy meter, as always; stagger.js makes it a
+   once; then the FINISHER prompt: wheel click for the ultimate (it needs a full energy meter, as always; stagger.js makes it a
    finisher on the dazed target). No pick in time / no meter = the chain ends and the daze runs on.
    - The target's daze is held while the chain runs (it resumes with the time it had left at the break).
    - Chain strikes deal chainDmgPct % (on top of the dazed bonus).
@@ -37,7 +37,7 @@ function chainPrompt(C){C.phase='prompt';C.left=chainWin();C.aiAt=tick+chainReac
 function chainFinPrompt(C){const h=sides[C.side].team[C.home];
   if(!h||h.ko||!chainUltReady(h)){chainEnd();return;}
   C.phase='fin';C.left=chainWin();C.aiAt=tick+chainReact();slowmo=Math.max(slowmo,2);
-  if(!chainAi(C.side))callout('FINISHER READY','Press I · '+h.k.ult.name,'#ffc857',.7,true);chainDraw();}
+  if(!chainAi(C.side))callout('FINISHER READY','Wheel click · '+h.k.ult.name,'#ffc857',.7,true);chainDraw();}
 // Q / E (input.js) on your prompt: true = taken
 function chainKey(code){const C=CHAIN;if(!C)return false;
   if(C.side!==0||chainAi(0)||C.phase!=='prompt'){deny(code);return true;}   // no tagging while a chain runs (theirs or yours)
@@ -102,6 +102,6 @@ function chainDraw(){let el=document.getElementById('chainbox');const C=CHAIN;
   let html='<div class="chh">'+(C.phase==='fin'?'FINISHER':'CHAIN ATTACK · '+(C.step+1))+'</div><div class="chc">';
   if(C.phase==='prompt')chainBench(C).forEach((i,j)=>{const g=s.team[i];if(!g)return;const ok=chainFree(C,i);
     html+='<div class="chp'+(ok?'':' off')+'" style="border-color:'+cssc(g.k.fx)+'"><b>'+(j?'E':'Q')+'</b><span>'+g.k.name+'</span><small>'+(g.k.chainAtk?g.k.chainAtk.name||'Chain attack':g.k.switchIn?'Switch-in strike':'Cut-in slash')+'</small><i><u style="width:'+(g.hp/g.max*100)+'%;background:'+cssc(g.k.fx)+'"></u></i></div>';});
-  else{const h=s.team[C.home];html+='<div class="chp" style="border-color:'+cssc(h.k.fx)+'"><b>I</b><span>'+h.k.ult.name+'</span><small>'+h.k.name+' · ultimate finisher</small></div>';}
+  else{const h=s.team[C.home];html+='<div class="chp" style="border-color:'+cssc(h.k.fx)+'"><b>Wheel click</b><span>'+h.k.ult.name+'</span><small>'+h.k.name+' · ultimate finisher</small></div>';}
   html+='</div><div class="cht"><u style="width:'+(frac*100)+'%"></u></div>';
   if(el.innerHTML!==html)el.innerHTML=html;}

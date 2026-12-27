@@ -100,7 +100,7 @@
      ones ride on their key / the plain action's conditions, so they are never triggers of their own. */
   const VAR_RE = /^attack_(air_dash|air|dash)(?:_(normal|special_2|special|ultimate)(?:_?(\d+))?)?$/;   // chain steps: attack_air_normal_2 or attack_air_normal2 (2026-12-08)
   const VAR_TAP = {normal: 'attack_normal', special: 'attack_special', special_2: 'attack_special_2', ultimate: 'ultimate'};
-  const VAR_KEY = {normal: 'J', special: 'K', special_2: 'L', ultimate: 'I', '': 'any key'};
+  const VAR_KEY = {normal: 'Left click', special: 'Ctrl + left click', special_2: 'L', ultimate: 'Wheel click', '': 'any key'};
   function varInfo(a) { const m = VAR_RE.exec(a || ''); if (!m || (m[3] && m[2] !== 'normal')) return null;
     return {mode: m[1], slot: m[2] || '', n: m[3] ? Math.max(1, +m[3]) : 1, key: VAR_KEY[m[2] || ''], tap: m[2] ? VAR_TAP[m[2]] : ''}; }
   // [mode, slot] pairs to try in a state, most specific first ('' slot = the any-key action of that mode)
@@ -127,7 +127,7 @@
      action_settings[a].hold3d = how it plays while the key stays down (FX Studio 3D "Hold behaviour"). */
   const HOLD_RE = /^(attack|attack_special|attack_special_2|ultimate)_hold(?:_(up|down|air))?(?:_(fwd|bwd|left|right))?$/;
   const HOLD_TAP = {attack: 'attack_normal', attack_special: 'attack_special', attack_special_2: 'attack_special_2', ultimate: 'ultimate'};
-  const HOLD_KEY = {attack: 'J', attack_special: 'K', attack_special_2: 'L', ultimate: 'I'};
+  const HOLD_KEY = {attack: 'Left click', attack_special: 'Ctrl + left click', attack_special_2: 'L', ultimate: 'Wheel click'};
   const HOLD_MODES = ['once', 'charge', 'continuous', 'repeat'];
   function holdInfo(a) { const m = HOLD_RE.exec(a || ''); return m ? {base: m[1], pos: m[2] || '', dir: m[3] || '', key: HOLD_KEY[m[1]], tap: HOLD_TAP[m[1]]} : null; }
   // the names to try, most specific first (the game's pick for a pos / dir; also a missing clip's fallbacks)

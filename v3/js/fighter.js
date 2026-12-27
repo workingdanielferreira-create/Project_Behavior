@@ -39,7 +39,7 @@ function updFighter(f){
   // action timeline
   if(f.act){const a=f.act;const tms=a.t*TICK;
     if(f.mv3)mv3Step(f,a);   // FX Studio 3D movement (fxlive.js)
-    if(a.def.lunge&&!a.def.move3d)while(a.li<a.def.lunge.length&&a.def.lunge[a.li][0]<=tms){const L=a.def.lunge[a.li++];const d=Math.hypot(e.x-f.x,e.y-f.y);const want=Math.min(L[1],Math.max(0,d-f.k.reach*.55));if(want>15){const ang=Math.atan2(e.y-f.y,e.x-f.x);f.snapCd=0;snapTo(f,f.x+Math.cos(ang)*want,f.y+Math.sin(ang)*want,false,true,a.def.vmode&&a.def.vmode!=='dash'&&e.z<=8?f.z:e.z);}}   // airdash.js: air attacks have no lunge (independent); a dash attack's lunge stays up unless the target is airborne too
+    if(a.def.lunge&&!a.def.move3d&&!youFree(f))while(a.li<a.def.lunge.length&&a.def.lunge[a.li][0]<=tms){const L=a.def.lunge[a.li++];const d=Math.hypot(e.x-f.x,e.y-f.y);const want=Math.min(L[1],Math.max(0,d-f.k.reach*.55));if(want>15){const ang=Math.atan2(e.y-f.y,e.x-f.x);f.snapCd=0;snapTo(f,f.x+Math.cos(ang)*want,f.y+Math.sin(ang)*want,false,true,a.def.vmode&&a.def.vmode!=='dash'&&e.z<=8?f.z:e.z);}}   // airdash.js: air attacks have no lunge (independent); a dash attack's lunge stays up unless the target is airborne too
     while(a.fi<a.def.fx.length&&a.def.fx[a.fi][0]<=tms){const F=a.def.fx[a.fi++];runFx(f,F[1],F[2]);if(!f.act)break;}
     if(f.act===a&&a.def.hits)while(a.hi<a.def.hits.length&&a.def.hits[a.hi][0]<=tms){const h=a.def.hits[a.hi++];if(training&&f.side===0&&h[3]>0)trainDummies().forEach(t=>hitResolve(f,t,h));else if(wild&&f.side===0&&h[3]>0)foesOf(0).forEach(t=>hitResolve(f,t,h));else hitResolve(f,e,h);if(!f.act)break;}
     if(f.act===a){if(clashHoldStep(f,a)){}else if(a.hold)holdStep(f,a);else if(a.stance&&stanceStep(f,a)){}else if(htWindStep(f,a)){}else{a.t++;const hs=a.def.hop?hopStep(f,a):0;   // bladehop3d.js: 1 = the Blade hop chain runs (the action loops), 2 = it just ended
@@ -66,7 +66,7 @@ function updFighter(f){
   if(f.y<20||f.y>H-20){const sp=Math.abs(f.vy);f.y=clamp(f.y,20,H-20);if(sp>700&&f.stun>0){wallSplat(f);}f.vy*=-.3;}}
   if(f.held)ut3Held(f);   // ult3d.js: held by a tracked ultimate (pinned in the air, stunned)
   // facing
-  if(!f.snap||f.act){const want=f.mv3&&(f.mv3.plan.face==='travel'||f.mv3.plan.face==='forward')&&f.mv3.dir!=null?f.mv3.dir:e.phantom?(mx||my?Math.atan2(my,mx):f.face):Math.atan2(e.y-f.y,e.x-f.x);let d=((want-f.face+Math.PI)%TAU+TAU)%TAU-Math.PI;f.face+=d*.35;}
+  if(!f.snap||f.act){const want=f.mv3&&(f.mv3.plan.face==='travel'||f.mv3.plan.face==='forward')&&f.mv3.dir!=null?f.mv3.dir:e.phantom||youFree(f)?(mx||my?Math.atan2(my,mx):f.face):Math.atan2(e.y-f.y,e.x-f.x);let d=((want-f.face+Math.PI)%TAU+TAU)%TAU-Math.PI;f.face+=d*.35;}
   // attacks
   if(!handson&&!(f.side===0&&f.manualNoAttack)&&!ppBlocking(f)&&!(typeof sysNoAttack==='function'&&sysNoAttack(f)))tryAttack(f,e,false);   // space3d.js: no attacks from another planet
   autoReact(f,e);
@@ -88,7 +88,7 @@ function updAltitude(f,e){
   else if(['engage','pressure','punish'].includes(it))want=e.z;
   else if(it==='neutral')want=e.z*.5+f.zPref*.5+70*Math.sin(tick*DT*1.7+f.tp.swayPh);
   else want=f.zPref;
-  if(!f.k.melee&&it!=='punish')want=Math.max(want,e.z+180);
+  if(!f.k.melee&&it!=='punish'&&!(f.side===0&&level==='handson'))want=Math.max(want,e.z+180);
   if(f.k.hoverM>0)want=Math.max(want,f.k.hoverM/K);   // a sky fighter (fxkit flight.hover_m, Sueko): never settles on the ground
   want=clamp(want,0,ZMAX);const rawWant=want;want=Math.min(want,ceil);f.zWant=want;f.zWantRaw=rawWant;
   if(f.snap||f.leap>0||f.mv3)return;

@@ -124,10 +124,11 @@ function rigFeet(f,G,dt){const R=G.rig;
       _rq.setFromUnitVectors(_rUp,n);_rq2.identity().slerp(_rq,Math.min(1,w*plant));
       const fq=l.c.getWorldQuaternion(new THREE.Quaternion());rigSetWorldQ(l.c,_rq2.clone().multiply(fq));}});}
 /* ---------- look at the target ---------- */
-function rigLook(f,G,dt){const R=G.rig,head=R.B.Head,hr=head&&R.bind.Head,e=typeof enemyOf==='function'?enemyOf(f):null;
+function rigLook(f,G,dt){const R=G.rig,head=R.B.Head,hr=head&&R.bind.Head;let e=typeof aimOf==='function'?aimOf(f):null;
   let want=settings.rigLook&&hr&&e&&e.on&&!e.ko&&!e.phantom&&!f.ko&&!(f.gone>0)&&!f.g.rotation.x&&!f.g.rotation.z&&!/^(ko|knockdown|getup)/.test(G.cur||'')?1:0;
   if(want&&f.act&&f.act.kind!=='react')want=.55;want*=(settings.rigLookPct==null?100:settings.rigLookPct)/100;
   R.lookW+=(want-R.lookW)*Math.min(1,dt*RIG_LOOK_RATE);if(R.lookW<1e-3&&!want){R.lookW=0;R.dy=R.dp=0;return;}
+  if(want)R.lookE=e;else e=R.lookE;if(!e){R.lookW=0;R.dy=R.dp=0;return;}   // no aim any more (combo.js aimOf: you, unlocked): the head eases back from the last one
   G.model.updateMatrixWorld(true);const mq=G.model.getWorldQuaternion(new THREE.Quaternion()),imq=mq.clone().invert();
   const hp=head.getWorldPosition(new THREE.Vector3());let tp;
   const eh=e.glb&&e.glb.rig&&e.glb.rig.B.Head;if(eh){e.glb.model.updateMatrixWorld(true);tp=eh.getWorldPosition(new THREE.Vector3());}

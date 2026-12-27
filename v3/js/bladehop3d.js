@@ -34,7 +34,7 @@ function hopBeacons(f){const S=f&&f.fx3;if(!S||!f.on||f.ko||!S.run.hopBeacons)re
   if(S.bt!==tick){S.bt=tick;try{S.bl=S.run.hopBeacons();}catch(err){console.error('hop beacons',err);S.bl=[];}}return S.bl;}
 function hopFresh(f){if(f&&f.fx3)f.fx3.bt=-1;}
 function hopAlive(b){return b.inst?!!(window.FXK&&FXK.hopIsBeacon(b.inst)):b.obj?b.obj.isBeacon():!b.gone;}
-function hopTarget(f){const S=f.fx3,c=S&&S.run.ctx;if(c&&c.target)return c.target.centre.clone();const e=enemyOf(f);return e?VA(e.x,e.y,e.z,.9+(e.h||0)):VA(f.x+Math.cos(f.face)*200,f.y+Math.sin(f.face)*200,f.z,.9);}
+function hopTarget(f){const S=f.fx3,c=S&&S.run.ctx;if(c&&c.target)return c.target.centre.clone();const e=aimOf(f);return e?VA(e.x,e.y,e.z,.9+(e.h||0)):VA(f.x+Math.cos(f.face)*200,f.y+Math.sin(f.face)*200,f.z,.9);}
 function hopPick(f,mode,pool){const bs=pool||hopBeacons(f);if(!bs.length)return null;
   const best=(L,fn)=>L.reduce((m,b)=>m==null||fn(b)<fn(m)?b:m,null);
   if(mode==='newest'){const fl=bs.filter(b=>b.launched);return best(fl.length?fl:bs,b=>-b.seq);}
@@ -50,7 +50,7 @@ function hopVanish(f){if(f.hopGone)return;f.hopGone=true;fx_ghost(f,f.x,f.y);fx_
 function hopAppear(f,feet){const a=VA(f.x,f.y,f.z,1);
   if(feet){const s=simOf(feet);f.x=clamp(s.x,30,W-30);f.y=clamp(s.y,30,H-30);f.z=clamp(s.z,0,ZMAX);}
   f.vx=f.vy=0;f.vz=0;f.snap=null;f.gone=0;f.hopGone=false;
-  const e=enemyOf(f);if(e)f.face=Math.atan2(e.y-f.y,e.x-f.x);
+  const e=aimOf(f);if(e)f.face=Math.atan2(e.y-f.y,e.x-f.x);
   fx_streak(a,VA(f.x,f.y,f.z,1),f.k.fx,.04);fx_ring(f.x,f.y,0xffffff,2.6,.25,1);fx_sparks(f.x,f.y,f.k.core,12,6);}
 // its fighter landed on blade b: catch (vanishes into the hand, a glint) / stay / shatter
 function hopArrive(f,b,mode){if(!b)return;mode=mode||b.arriveMode||'catch';if(mode==='stay')return;

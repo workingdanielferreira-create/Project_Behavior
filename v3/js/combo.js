@@ -10,7 +10,7 @@
      - reach: melee hits / the attack reach check reach settings.comboReachPct % further on a juggled target.
    Auto chase (settings.comboChase, default OFF): after a hit that knocks the target back, a melee attacker snaps after it
    (to the spot in front of where it will be). With it off, your Space snap (no WASD) catches a flying target in front.
-   Lock-on (T or middle mouse, your fighter only): locks onto the on-field enemy (Training: the dummy nearest when you
+   Lock-on (T, your fighter only): locks onto the on-field enemy (Training: the dummy nearest when you
    press it, kept until you release / it goes); WASD is relative to the line to it (W in, S out, A / D circle it), the
    camera turns to keep it ahead of you (camera.js, single-player camera; mouse left / right ignored), and
    attacks home in: J (and K / L / I for melee kits) snap to it first when it is out of reach (up to settings.lockHomePx). */
@@ -49,13 +49,21 @@ function lockPlayer(){return sides[0].team[sides[0].on];}
 // the locked fighter, or null (released when it is gone)
 function lockTarget(){if(!lockOn)return null;const p=lockPlayer();if(!p||p.ko){lockRelease();return null;}
   if(training){if(!lockT||lockT.phantom||!sides[1].team.includes(lockT)){lockRelease();return null;}return lockT;}
-  const e=enemyOf(p);return e&&!e.ko&&e.on?e:null;}   // Battle: whoever is on the field (follows tag-ins)
+  const e=enemyOf(p);return e&&!e.ko&&e.on&&!e.phantom?e:null;}   // Battle: whoever is on the field (follows tag-ins)
 function lockToggle(){if(lockOn){lockRelease();callout('LOCK OFF','','#9aa1bd',.35,true);return;}
   const p=lockPlayer();if(!p||p.ko)return;
   if(training){let bd=1e18;lockT=null;for(const d of sides[1].team){if(d.phantom)continue;const dd=Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z);if(dd<bd){bd=dd;lockT=d;}}if(!lockT){deny('KeyT');return;}}
-  else lockT=enemyOf(p);
+  else{lockT=enemyOf(p);if(!lockT||lockT.phantom||lockT.ko||!lockT.on){lockT=null;deny('KeyT');return;}}   // the Wild world: nothing near enough to lock
   lockOn=true;callout('LOCK ON',lockT.k.name,'#ffc857',.4,true);}
 function lockRelease(){lockOn=false;lockT=null;if(lockRing)lockRing.visible=false;}
+/* No auto targeting (Daniel 2026-12-27): "If I want to target, I will click T. But if I have not wanted to auto target, do not
+   focus me onto any target otherwise." Your fighter in Hands-on (the Wild world too) aims at nothing until you lock on: it
+   faces the way you move, its moves play where it stands (no lunge / strike / homing onto anyone), its shots fly straight
+   ahead and the camera frames only you. Hits still land on whoever is really in front of you and in reach.
+   youFree(f) = f is that fighter with no lock; aimOf(f) = who f aims / homes / turns at (null = nobody). The AI, Watch and
+   Commander still aim as before. */
+function youFree(f){return !!f&&f.side===0&&level==='handson'&&sides[0].team[sides[0].on]===f&&!lockTarget();}
+function aimOf(f){return youFree(f)?null:enemyOf(f);}
 // training.js trainPickTarget: the locked dummy stays your target
 function lockPinTraining(){if(!lockOn||!lockT)return false;const i=sides[1].team.indexOf(lockT);if(i<0||lockT.phantom){lockRelease();return false;}sides[1].on=i;return true;}
 // input.js readDir: WASD relative to the line to the locked target (forward, right)

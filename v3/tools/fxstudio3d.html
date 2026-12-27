@@ -222,10 +222,10 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div class="row"><label for="aDesc" title="What the game's character select shows for this move (hover its icon). Empty = written automatically from the move's FX, movement and conditions (shown greyed here)">Description</label><textarea id="aDesc" rows="3" style="min-height:52px"></textarea></div>
       <div class="row"><label for="aIcon" title="The move's icon on the game's character select. Auto = picked from its FX technique / movement">Icon</label><div class="pair"><select id="aIcon"></select><span id="aIconPv" style="display:inline-block;width:30px;height:30px;vertical-align:middle;margin-left:6px"></span></div></div>
       <div class="row"><label for="aLock" title="For this long from its start the action cannot be cut by the fighter's own other actions (specials, ultimate, defend, transform, hold actions, jump, dash, the next chain hit, auto dodge). A key pressed meanwhile waits and plays when the time is up. Getting hit can still cut it. 0 = off; longer than the action = the whole action (game only)">Uninterruptible (ms)</label><input id="aLock" type="number" min="0" step="50"></div>
-      <div class="row"><label for="aChain" title="Chain hits (J): a J pressed during this action starts the next chain hit only once this % of the action has played; earlier presses wait for it. 0 = cancel at once, 100 = only after it ends. Default 60 (game only)">Chain cancel at (%)</label><input id="aChain" type="number" min="0" max="100" step="5"></div>
+      <div class="row"><label for="aChain" title="Chain hits (left click): a click during this action starts the next chain hit only once this % of the action has played; earlier presses wait for it. 0 = cancel at once, 100 = only after it ends. Default 60 (game only)">Chain cancel at (%)</label><input id="aChain" type="number" min="0" max="100" step="5"></div>
       <div class="row"><label for="aCx_dash" title="Cancel window (chain hits): the Space dash may cut this action short once this % of it has played; with On hit ticked, also as soon as it has landed a hit. A press before that waits (buffered). Default 0 %, on hit. Applies to you and the AI (game only)">Cancel: Dash from (%)</label><div class="pair"><input id="aCx_dash" type="number" min="0" max="100" step="5"> <label><input id="aCh_dash" type="checkbox"> on hit</label></div></div>
       <div class="row"><label for="aCx_jump" title="Cancel window (chain hits): the jump (R) may cut this action short once this % of it has played; with On hit ticked, also as soon as it has landed a hit. A press before that waits (buffered). Default 50 %, on hit. Applies to you and the AI (game only)">Cancel: Jump from (%)</label><div class="pair"><input id="aCx_jump" type="number" min="0" max="100" step="5"> <label><input id="aCh_jump" type="checkbox"> on hit</label></div></div>
-      <div class="row"><label for="aCx_skill" title="Cancel window (chain hits): the specials + ultimate (K / L / I) may cut this action short once this % of it has played; with On hit ticked, also as soon as it has landed a hit. A press before that waits (buffered). Default 70 %, on hit. Applies to you and the AI (game only)">Cancel: Specials from (%)</label><div class="pair"><input id="aCx_skill" type="number" min="0" max="100" step="5"> <label><input id="aCh_skill" type="checkbox"> on hit</label></div></div>
+      <div class="row"><label for="aCx_skill" title="Cancel window (chain hits): the specials + ultimate (Ctrl + left click / L / wheel click) may cut this action short once this % of it has played; with On hit ticked, also as soon as it has landed a hit. A press before that waits (buffered). Default 70 %, on hit. Applies to you and the AI (game only)">Cancel: Specials from (%)</label><div class="pair"><input id="aCx_skill" type="number" min="0" max="100" step="5"> <label><input id="aCh_skill" type="checkbox"> on hit</label></div></div>
       <div class="row"><label for="aTd" title="The AI and FX Studio condition triggers start this action only while the target is between these distances (body centre to body centre, height included). Your own key presses ignore it">Trigger distance</label>
         <div class="pair"><input id="aTd" type="checkbox" aria-label="Use a trigger distance"> <input id="aTdMin" type="number" min="0" step="0.1" title="closest (m)" aria-label="Closest (m)"> – <input id="aTdMax" type="number" min="0" step="0.1" title="farthest (m), 0 = no limit" aria-label="Farthest (m), 0 = no limit"> m</div></div>
       <p class="note" id="aTdOut"></p>
@@ -931,7 +931,7 @@ function buildConds() {
     : 'Add forms under Transformations (top of the panel) first: without forms this action never plays in V3.') :
     (list.length ? 'The AI starts this action on its own when the conditions hold (cooldown, trigger distance and its rhythm still apply). Your key presses ignore them.'
     : 'No conditions: the AI never starts this action on its own; only your key press does.') +
-    (chainN ? ' Note: a chain hit (attack_normal_2+) with conditions leaves the J chain and becomes a triggered action.' : '') +
+    (chainN ? ' Note: a chain hit (attack_normal_2+) with conditions leaves the left click chain and becomes a triggered action.' : '') +
     (COND3D.varInfo(S.act) ? ' Air attack: the AI only starts it while airborne; it has its own cooldown (not the key\'s) and no automatic lunge (use Movement to move it).' + (list.length ? ' With conditions the AI no longer plays it in place of its ' + COND3D.varInfo(S.act).key + ' action; your key still does.' : '') : '');
   list.forEach((c, i) => {
     const m = COND3D.TYPES[c.type], card = document.createElement('div'); card.className = 'cond';
@@ -2228,14 +2228,10 @@ function buildCam() {
   $('camNote').textContent = c ? 'Plays ' + ACTCAM.lenOf(c, actDur(S.act)) + ' ms (action ' + actDur(S.act) + ' + hold ' + c.hold_ms + '), ' + (c.in_ms ? 'blends in over ' + c.in_ms + ' ms' : 'cuts in') + ', out over ' + c.out_ms + ' ms. Moments are in ms from the action start (frame ' + timing(S.act).fms + ' ms each).' : '';
 }
 // the game's single-player camera (js/camera.js, Daniel 2026-12-06); its Settings defaults (js/settings.js), as a new game has them
-const SOLO_SET = {camDist: 4.8, camShoulderM: .6, camFov: 56, camBattlePct: 35, camSmoothMs: 160, camJumpDeadM: 1.2, camAuto: true, camAutoDelayS: 1.2, camAutoDps: 100, camTurnDps: 120, shakePct: 35, mouseSens: 100};
+const SOLO_SET = {camDist: 4.8, camShoulderM: .6, camFov: 56, shakePct: 0, mouseSens: 100};   // fixed third-person camera since 2026-12-27 (no assist / battle pull-back / follow lag / jump dead zone)
 const BASE_FOV = 56, rnd = (a, b) => a + Math.random() * (b - a), TAU2 = Math.PI * 2;
 const gcAng = a => ((a + Math.PI) % TAU2 + TAU2) % TAU2 - Math.PI, gcSmooth = u => u * u * (3 - 2 * u), gcTurn = (a, b, mx) => a + Math.max(-mx, Math.min(mx, gcAng(b - a)));
 const gcReduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-// camera.js camDamp / camDamp1: critically damped follow
-function gcDamp(cur, vel, tgt, T, dt) { if (dt <= 0) return; if (T <= 1e-3) { cur.copy(tgt); vel.set(0, 0, 0); return; } const w = 2 / T, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x);
-  for (const a of ['x', 'y', 'z']) { const ch = cur[a] - tgt[a], tmp = (vel[a] + w * ch) * dt; vel[a] = (vel[a] - w * tmp) * e; cur[a] = tgt[a] + (ch + tmp) * e; } }
-function gcDamp1(cur, vel, tgt, T, dt) { if (dt <= 0 || T <= 1e-3) return [tgt, 0]; const w = 2 / T, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), ch = cur - tgt, tmp = (vel + w * ch) * dt; return [tgt + (ch + tmp) * e, (vel - w * tmp) * e]; }
 // orbit state as camera.js orb: h = heading (forward = (cos h, sin h) on scene x / z), p = pitch (+ = looking down)
 const GC = {on: false, shot: true, feel: true, save: null, init: false, jump: false, h: null, p: ACTCAM.SOLO.p0, w: 0, inAt: -1e9, mx: 0, my: 0, drag: null, recenter: false,
   fp: new THREE.Vector3(), fv: new THREE.Vector3(), fy: 0, fyv: 0, lx: 0, lz: 0, vx: 0, vz: 0,
@@ -2267,46 +2263,23 @@ function gcActionStart(F, T, face) {
 }
 function gcHit(kb, rep) { if (!GC.on || !GC.feel) return; const wv = kb >= 20 ? 4 : kb >= 13 ? 3 : kb >= 7 ? 2 : 1;   // fxlive.js fxHit weights
   if (rep) { GC.shake = Math.max(GC.shake, .05 + .025 * wv); return; }   // combat.js damage(): later hits of a held beam rumble only
-  GC.shake = Math.max(GC.shake, .16 * wv + .08); GC.punchT = Math.max(GC.punchT, .035 * wv); }
+  GC.shake = Math.max(GC.shake, .16 * wv + .08); }   // no punch-in: the game's fixed camera never zooms by itself (2026-12-27)
 // the shot's slow-mo (playback speed): slow_ms of screen time at slow_pct = slow_ms x pct of the action's time
 function gcSlow() { const c = GC.on && GC.shot && S.F && ACTCAM.cfg(aset(S.act) && aset(S.act).cam3d); if (!c || c.slow_pct >= 100) return 1;
   const ms = S.k * TICK; return ms >= c.slow_at_ms && ms < c.slow_at_ms + c.slow_ms * c.slow_pct / 100 ? c.slow_pct / 100 : 1; }
-// camera.js camStep, with the dummy as the opponent (no lock-on, no sight lines, no planet: flat floor)
+// camera.js camStep (the fixed third-person camera, Daniel 2026-12-27): your drag turns it, the look point is your fighter every
+// frame (no lag, no jump dead zone), no turning toward the dummy, no battle pull-back (no lock-on, no sight lines, no planet here)
 function gcOrbit(F, T, dt) { const set = SOLO_SET, D = Math.PI / 180, SO = ACTCAM.SOLO, now = performance.now() / 1000;
-  let jumped = !GC.init || GC.jump; GC.jump = false;
-  { const dx = F.x - GC.lx, dz = F.z - GC.lz; if (Math.hypot(dx, dz) > 12) jumped = true;   // a blink (600 px in the game)
-    else if (dt > 0) { const k = 1 - Math.exp(-8 * dt); GC.vx += (dx / dt - GC.vx) * k; GC.vz += (dz / dt - GC.vz) * k; }
-    GC.lx = F.x; GC.lz = F.z; }
-  if (jumped) GC.vx = GC.vz = 0;
-  if (GC.h == null) GC.h = Math.atan2(T.z - F.z, T.x - F.x);
-  // battle weight: the opponent within ~22 m, fades out by ~40 m (eased over 0.9 s)
-  const sep = F.clone().setY(F.y + 1.2).distanceTo(T.clone().setY(T.y + 1.2)), wT = sep <= 22 ? 1 : sep >= 40 ? 0 : 1 - (sep - 22) / 18;
-  GC.w += (wT - GC.w) * (1 - Math.exp(-dt / .9)); const W = gcSmooth(Math.max(0, Math.min(1, GC.w)));
+  GC.init = true; GC.jump = false;
+  if (GC.h == null) { const fd = fdOf(lastFace); GC.h = Math.atan2(fd.z, fd.x); }
   // your input: the drag stands in for the game's mouse
   const sens = set.mouseSens / 100; let dh = GC.mx * .0024 * sens, dp = GC.my * .0024 * sens; GC.mx = GC.my = 0;
   if (dh || dp) { GC.inAt = now; GC.h += dh;
     if (dp) { const room = dp > 0 ? SO.pmax - GC.p : GC.p - SO.pmin; dp *= Math.max(0, Math.min(1, room / (10 * D))); GC.p = Math.max(SO.pmin, Math.min(SO.pmax, GC.p + dp)); } }
-  if (GC.recenter) { GC.recenter = false; const fd = fdOf(lastFace); GC.h = Math.atan2(fd.z, fd.x); GC.p = SO.p0; GC.inAt = -1e9; jumped = true; }
-  // assist once the camera is left alone: the comfort zone round the opponent, else drift behind your movement
-  if (set.camAuto && now - GC.inAt >= set.camAutoDelayS && dt > 0) {
-    if (W > .5) { const dx = T.x - F.x, dz = T.z - F.z, hz = Math.hypot(dx, dz);
-      if (hz > 1.2) { const near = Math.min(1, (hz - 1.2) / 2.5), mx = set.camTurnDps * D * dt * (.25 + .75 * near);
-        const d = gcAng(Math.atan2(dz, dx) - GC.h), ad = Math.abs(d), moving = Math.hypot(GC.vx, GC.vz) > 2.05;
-        const need = ad <= 30 * D ? 0 : ad <= 110 * D ? d - Math.sign(d) * 30 * D : moving ? 0 : d * .5;
-        if (need) GC.h += Math.max(-mx, Math.min(mx, need * (1 - Math.exp(-5 * dt)))); }
-      const up = T.y - F.y, pT = SO.p0 - Math.max(-.35, Math.min(.45, Math.atan2(up, Math.max(2, hz)) * .6)); GC.p = gcTurn(GC.p, pT, 40 * D * dt); }
-    else { const sp = Math.hypot(GC.vx, GC.vz);
-      if (sp > 3.07) { const d = gcAng(Math.atan2(GC.vz, GC.vx) - GC.h);
-        if (Math.abs(d) < 120 * D) { const mx = set.camAutoDps * D * dt * Math.min(1, sp / 12.27), k = Math.min(1, Math.abs(d) / (45 * D)); GC.h += Math.sign(d) * Math.min(Math.abs(d), mx * k); } }
-      GC.p = gcTurn(GC.p, SO.p0, 30 * D * dt); } }
+  if (GC.recenter) { GC.recenter = false; const fd = fdOf(lastFace); GC.h = Math.atan2(fd.z, fd.x); GC.p = SO.p0; GC.inAt = -1e9; }
   GC.h = gcAng(GC.h);
-  // your fighter's spot: small hops ignored, higher up it follows softly; never lags more than 2.5 m
-  const air = Math.max(0, F.y), yT = 1.25 + Math.max(0, air - set.camJumpDeadM), P = new THREE.Vector3(F.x, 0, F.z);
-  if (jumped) { GC.fp.copy(P); GC.fv.set(0, 0, 0); GC.fy = yT; GC.fyv = 0; GC.init = true; }
-  else { gcDamp(GC.fp, GC.fv, P, set.camSmoothMs / 1000, dt); [GC.fy, GC.fyv] = gcDamp1(GC.fy, GC.fyv, yT, air > 0 ? .38 : .14, dt);
-    const off = Math.hypot(GC.fp.x - P.x, GC.fp.z - P.z); if (off > 2.5) { const k = 2.5 / off; GC.fp.x = P.x + (GC.fp.x - P.x) * k; GC.fp.z = P.z + (GC.fp.z - P.z) * k; }
-    if (Math.abs(GC.fy - yT) > 3) GC.fy = yT + Math.sign(GC.fy - yT) * 3; }
-  return ACTCAM.soloFrame({look: new THREE.Vector3(GC.fp.x, GC.fy, GC.fp.z), h: GC.h, p: GC.p, W, sep, foe: T.clone().setY(T.y + 1.1), ko: null, floorY: 0, set}); }
+  GC.fp.set(F.x, 0, F.z); GC.fy = F.y + 1.25;
+  return ACTCAM.soloFrame({look: new THREE.Vector3(GC.fp.x, GC.fy, GC.fp.z), h: GC.h, p: GC.p, W: 0, sep: 1e9, foe: null, ko: null, floorY: Math.min(0, F.y), set}); }
 function gcStep(dt) {
   const F = S.fighter.root.position.clone(), T = S.dummy.root.position.clone(), face = lastFace, fd = fdOf(face), ms = S.k * TICK;
   const c = ACTCAM.cfg(aset(S.act) && aset(S.act).cam3d), len = c ? ACTCAM.lenOf(c, actDur(S.act)) : 0;
@@ -2329,7 +2302,6 @@ function gcStep(dt) {
     fov += (GC.pose.fov * (1 - GC.crash) - fov) * k; roll = (GC.pose.roll || 0) * k; }
   $('lbox').classList.toggle('on', !!(c && GC.shot && c.letterbox && k > .5));
   // punch-in on hits: eased in, then eases back (camera.js)
-  GC.punch += (GC.punchT - GC.punch) * (1 - Math.exp(-16 * dt)); if (GC.punch > 1e-4) P.lerp(L, GC.punch); GC.punchT = Math.max(0, GC.punchT - dt * .6);
   cam.position.copy(P); cam.up.set(0, 1, 0); cam.lookAt(L); cam.fov = fov; cam.updateProjectionMatrix();
   if (roll) cam.rotateZ(roll);
   // smooth view shake (camera.js camShakeApply: a small turn, no position jolts)

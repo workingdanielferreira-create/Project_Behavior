@@ -59,6 +59,7 @@ const sight={y:0,r:0,p:0,cy:0,cr:0,cp:0,next:0,faded:new Set(),xr:[false,false]}
 function sightOff(tgt,look,yaw,raise,pull){const dx=tgt.x-look.x,dz=tgt.z-look.z,c=Math.cos(yaw),s=Math.sin(yaw),k=1-pull;
   const o=new V3c(look.x+(dx*c-dz*s)*k,look.y+(tgt.y+raise-look.y)*k,look.z+(dx*s+dz*c)*k);if(o.y<.4)o.y=.4;return o;}
 const SIGHT_YAWS=[0,.2,-.2,.4,-.4,.6,-.6,.85,-.85,1.1,-1.1,1.4,-1.4],SIGHT_PULLS=[0,.3,.55];
+// NOT called since the fixed third-person camera (Daniel 2026-12-27: nothing in the world moves the camera); kept for reference
 function sightAdjust(tgt,look,rdt,snap){
   if(!PLANET||!world||!settings.sightMove){sight.y=sight.r=sight.p=0;const k=1-Math.exp(-4*rdt);sight.cy+=(0-sight.cy)*k;sight.cr+=(0-sight.cr)*k;sight.cp+=(0-sight.cp)*k;
     return (Math.abs(sight.cy)+Math.abs(sight.cr)+Math.abs(sight.cp))>1e-3?sightOff(tgt,look,sight.cy,sight.cr,sight.cp):tgt;}
