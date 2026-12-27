@@ -1811,9 +1811,25 @@ icon renderer.
 Paths & ground (Daniel 2026-12-26): 25 real ground textures (Poly Haven, CC0; `v3/assets/env/ground_<k>.jpg`, 512 px,
 `v3/assets/env/CREDITS.md`) laid ON the ground: gravel, tar road, sand, beaten earth, cobblestone, rocky, pavement,
 grass path, brick, herringbone, yellow brick, river cobbles, mossy cobbles, stony dirt, slabs, flagstones, crazy paving,
-hex paving, boardwalk, wood chips, mud, snow, leaves, cracked mud, red sand. A drag = a path as wide as the brush (round
-ends, ragged edge), a click = a round patch; Size % = texture scale; later strokes cover earlier ones; things the
-generator placed there make way (`WorldPaint.paths`, no collisions). **Land depth (shaped)** raises (+) / digs (-) by
+hex paving, boardwalk, wood chips, mud, snow, leaves, cracked mud, red sand. A drag = a path as wide as the brush, a
+click = a round patch; Size % = texture scale; later strokes cover earlier ones; things the generator placed there make
+way (`WorldPaint.paths`, no collisions). **How they are drawn** (Daniel 2026-12-27: it must be impossible to tell it is a
+painted texture) = `js/groundpaint.js` (`GroundPaint`), over pictures evened out by `tools/ground_textures.py <original
+photos> <out>` (large light / dark patches removed, natural mean colour; NOT idempotent, always run it from the original
+photos in git history before that date):
+- One `KIND` row per ground. `loose` (gravel, sand, soil, leaves ...) lies on the PLANET, not on the stroke (so it never
+  stretches or folds on a bend), as three randomly turned and shifted samples blended by a hex grid weighted by height
+  (after Heitz & Neyret 2018 / Mikkelsen 2022), so no patch repeats. `rows` (brick, paving, planks) keeps its courses
+  but shifts each row along its joints by its own random amount. `snap` (hex, herringbone) jumps by whole pattern cells.
+- On top: broad light / dark and dry / damp drift in world space, worn spots where the ground shows, edges that break up
+  grain by grain (loose) or stone by stone with crumbs of soil (laid), never a straight cut or a see-through fade. The air
+  of the look tints it a little (`toneOf`: dusk, lava, crystal).
+- Real tufts of the planet's own grass and small stones stand along the edges (`edging`, instanced). They wait until the
+  brush has stopped.
+- Brush sliders: Soft edge %, Worn spots %, Grass & stones along the edge % (dab keys `e` / `w` / `n`, stored only when not
+  100). Old painted paths get all of it by themselves. The wood / stone tops of covers use the same material.
+
+**Land depth (shaped)** raises (+) / digs (-) by
 exactly Height in a brush shape (round, square, hexagon, star, ring, natural) with soft / flat / cone sides; a drag is one
 even trench, painting over it does not stack (world3d.js `shapedE`, painted blobs with sh >= 10). **Water (with depth)**
 digs that shape Water depth deep and fills it (Water level %).

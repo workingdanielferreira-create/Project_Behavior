@@ -18,31 +18,31 @@ Credits removed (Daniel 2026-12-16): the source, author and licence of every ass
 | stylized_nature.glb | unknown | unknown | unknown |
 | vehicles.glb | unknown | unknown | unknown |
 | world3d.json | unknown | unknown | unknown |
-| ground_gravel.jpg | [Poly Haven: gravel_floor](https://polyhaven.com/a/gravel_floor) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_tar.jpg | [Poly Haven: asphalt_02](https://polyhaven.com/a/asphalt_02) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_sand.jpg | [Poly Haven: sand_01](https://polyhaven.com/a/sand_01) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_beaten.jpg | [Poly Haven: dirt](https://polyhaven.com/a/dirt) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_cobble.jpg | [Poly Haven: cobblestone_floor_01](https://polyhaven.com/a/cobblestone_floor_01) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_rocky.jpg | [Poly Haven: rocky_trail](https://polyhaven.com/a/rocky_trail) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_pavement.jpg | [Poly Haven: concrete_pavers_02](https://polyhaven.com/a/concrete_pavers_02) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_grass.jpg | [Poly Haven: grass_path_2](https://polyhaven.com/a/grass_path_2) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_brick.jpg | [Poly Haven: brick_floor_003](https://polyhaven.com/a/brick_floor_003) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_river_cobble.jpg | [Poly Haven: cobblestone_02](https://polyhaven.com/a/cobblestone_02) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_mossy_cobble.jpg | [Poly Haven: mossy_cobblestone](https://polyhaven.com/a/mossy_cobblestone) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_stony_dirt.jpg | [Poly Haven: stony_dirt_path](https://polyhaven.com/a/stony_dirt_path) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_slabs.jpg | [Poly Haven: concrete_pavement](https://polyhaven.com/a/concrete_pavement) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_herringbone.jpg | [Poly Haven: herringbone_brick](https://polyhaven.com/a/herringbone_brick) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_yellow_brick.jpg | [Poly Haven: yellow_bricks](https://polyhaven.com/a/yellow_bricks) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_flagstone.jpg | [Poly Haven: stone_pathway](https://polyhaven.com/a/stone_pathway) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_crazy_paving.jpg | [Poly Haven: grey_stone_path](https://polyhaven.com/a/grey_stone_path) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_hex.jpg | [Poly Haven: hexagonal_concrete_paving](https://polyhaven.com/a/hexagonal_concrete_paving) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_boardwalk.jpg | [Poly Haven: weathered_planks](https://polyhaven.com/a/weathered_planks) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_woodchip.jpg | [Poly Haven: wood_chip_path](https://polyhaven.com/a/wood_chip_path) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_mud.jpg | [Poly Haven: muddy_tracks](https://polyhaven.com/a/muddy_tracks) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_snow.jpg | [Poly Haven: snow_02](https://polyhaven.com/a/snow_02) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_leaves.jpg | [Poly Haven: forest_leaves_02](https://polyhaven.com/a/forest_leaves_02) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_cracked_mud.jpg | [Poly Haven: mud_cracked_dry_03](https://polyhaven.com/a/mud_cracked_dry_03) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
-| ground_red_sand.jpg | [Poly Haven: red_sand](https://polyhaven.com/a/red_sand) (diffuse map, 512 px, contrast / colour lifted) | Poly Haven | CC0 1.0 |
+| ground_gravel.jpg | [Poly Haven: gravel_floor](https://polyhaven.com/a/gravel_floor) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_tar.jpg | [Poly Haven: asphalt_02](https://polyhaven.com/a/asphalt_02) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_sand.jpg | [Poly Haven: sand_01](https://polyhaven.com/a/sand_01) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_beaten.jpg | [Poly Haven: dirt](https://polyhaven.com/a/dirt) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_cobble.jpg | [Poly Haven: cobblestone_floor_01](https://polyhaven.com/a/cobblestone_floor_01) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_rocky.jpg | [Poly Haven: rocky_trail](https://polyhaven.com/a/rocky_trail) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_pavement.jpg | [Poly Haven: concrete_pavers_02](https://polyhaven.com/a/concrete_pavers_02) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_grass.jpg | [Poly Haven: grass_path_2](https://polyhaven.com/a/grass_path_2) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_brick.jpg | [Poly Haven: brick_floor_003](https://polyhaven.com/a/brick_floor_003) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_river_cobble.jpg | [Poly Haven: cobblestone_02](https://polyhaven.com/a/cobblestone_02) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_mossy_cobble.jpg | [Poly Haven: mossy_cobblestone](https://polyhaven.com/a/mossy_cobblestone) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_stony_dirt.jpg | [Poly Haven: stony_dirt_path](https://polyhaven.com/a/stony_dirt_path) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_slabs.jpg | [Poly Haven: concrete_pavement](https://polyhaven.com/a/concrete_pavement) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_herringbone.jpg | [Poly Haven: herringbone_brick](https://polyhaven.com/a/herringbone_brick) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_yellow_brick.jpg | [Poly Haven: yellow_bricks](https://polyhaven.com/a/yellow_bricks) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_flagstone.jpg | [Poly Haven: stone_pathway](https://polyhaven.com/a/stone_pathway) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_crazy_paving.jpg | [Poly Haven: grey_stone_path](https://polyhaven.com/a/grey_stone_path) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_hex.jpg | [Poly Haven: hexagonal_concrete_paving](https://polyhaven.com/a/hexagonal_concrete_paving) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_boardwalk.jpg | [Poly Haven: weathered_planks](https://polyhaven.com/a/weathered_planks) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_woodchip.jpg | [Poly Haven: wood_chip_path](https://polyhaven.com/a/wood_chip_path) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_mud.jpg | [Poly Haven: muddy_tracks](https://polyhaven.com/a/muddy_tracks) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_snow.jpg | [Poly Haven: snow_02](https://polyhaven.com/a/snow_02) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_leaves.jpg | [Poly Haven: forest_leaves_02](https://polyhaven.com/a/forest_leaves_02) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_cracked_mud.jpg | [Poly Haven: mud_cracked_dry_03](https://polyhaven.com/a/mud_cracked_dry_03) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
+| ground_red_sand.jpg | [Poly Haven: red_sand](https://polyhaven.com/a/red_sand) (diffuse map, 512 px, evened out and recoloured by v3/tools/ground_textures.py) | Poly Haven | CC0 1.0 |
 | ground_overgrown_cobble.jpg | [Overgrown Puddled Cobblestone 2 - PBR Seamless](https://sketchfab.com/3d-models/overgrown-puddled-cobblestone-2-pbr-seamless-4fc8afa860ac4d129c2d7a310f6b9997) (Sketchfab; colour picture, 512 px, lifted) | -Arthur- | CC Attribution |
 | giant_trees.glb: Banyan_tree | [Big banyan tree 3d model free](https://sketchfab.com/3d-models/big-banyan-tree-3d-model-free-730023dc312a45668e0734bf6c66c265) (Sketchfab; made lighter) | iGauravRajput | CC Attribution |
 | giant_trees.glb: Old_tree | [Low poly big old tree 3d model free](https://sketchfab.com/3d-models/low-poly-big-old-tree-3d-model-free-0fa336169ce544cd9125cb8103cc228c) (Sketchfab; made lighter) | iGauravRajput | CC Attribution |

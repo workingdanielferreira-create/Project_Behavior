@@ -24,7 +24,7 @@ window.APaint = (() => {
   const B = () => { const d = D(), s = A.set[d.id] || {};
     return {r: s.r != null ? s.r : d.r || 4, n: s.n != null ? s.n : d.n || 1, s: s.s != null ? s.s : 100, j: s.j != null ? s.j : 20, h: s.h != null ? s.h : d.h || 0, turn: s.turn || (d.sculpt ? 'stroke' : 'random'),
       dp: s.dp != null ? s.dp : d.dp || 0, c: s.c != null ? s.c : d.ceil || 4.5, sl: s.sl != null ? s.sl : 28, len: s.len != null ? s.len : d.len || 16, end: s.end || 'closed', g: s.g || 'yes', q: s.q || 'dry',   // caves (js/cave3d.js), running water (js/flow3d.js)
-      f: s.f || 'round', p: s.p || (d.water ? 'flat' : 'soft'), w: s.w != null ? s.w : 100, po: s.po != null ? s.po : d.w0 || .25}; };   // po: metres of water a pour lays over the brush (js/fill3d.js)
+      f: s.f || 'round', p: s.p || (d.water ? 'flat' : 'soft'), w: s.w != null ? s.w : 100, po: s.po != null ? s.po : d.w0 || .25, eg: s.eg != null ? s.eg : 100, wr: s.wr != null ? s.wr : 100, ed: s.ed != null ? s.ed : 100}; };   // po: metres of water a pour lays over the brush (js/fill3d.js)
   function setB(k, v) { const d = D(), s = A.set[d.id] = A.set[d.id] || {}; s[k] = v; try { localStorage.setItem(LS_SET, JSON.stringify(A.set)); } catch (e) {} }
 
   /* ---------------------------------------------------------------- the panel section */
@@ -80,6 +80,9 @@ window.APaint = (() => {
     '<div class="apnote" id="apNow"></div>' +
     '<div class="f"><div class="row"><label for="apR" id="apRl">Brush radius (m)</label></div><div class="row"><input type="range" id="apRs" min="0.5" max="80" step="0.5" aria-label="Brush radius (m)"><input type="number" id="apR" step="0.5"></div></div>' +
     '<div class="f" id="apNf"><div class="row"><label for="apN" id="apNl">Per dab</label></div><div class="row"><input type="range" id="apNs" min="1" max="40" step="1" aria-label="How many per dab"><input type="number" id="apN" step="1"></div></div>' +
+    '<div class="f" id="apEgf"><div class="row"><label for="apEg">Soft edge (%)</label></div><div class="row"><input type="range" id="apEgs" min="0" max="300" step="5" aria-label="Soft edge (%)"><input type="number" id="apEg" step="5"></div></div>' +
+    '<div class="f" id="apWrf"><div class="row"><label for="apWr">Worn spots (%)</label></div><div class="row"><input type="range" id="apWrs" min="0" max="300" step="5" aria-label="Worn spots (%)"><input type="number" id="apWr" step="5"></div></div>' +
+    '<div class="f" id="apEdf"><div class="row"><label for="apEd">Grass & stones along the edge (%)</label></div><div class="row"><input type="range" id="apEds" min="0" max="400" step="5" aria-label="Grass & stones along the edge (%)"><input type="number" id="apEd" step="5"></div></div>' +
     '<div class="f" id="apSf"><div class="row"><label for="apS" id="apSl">Size (%)</label></div><div class="row"><input type="range" id="apSs" min="20" max="400" step="5" aria-label="Size (%)"><input type="number" id="apS" step="5"></div></div>' +
     '<div class="f" id="apJf"><div class="row"><label for="apJ">Size spread (%)</label></div><div class="row"><input type="range" id="apJs" min="0" max="80" step="5" aria-label="Size spread (%)"><input type="number" id="apJ" step="5"></div></div>' +
     '<div class="f" id="apHf"><div class="row"><label for="apH" id="apHl">Height (m)</label></div><div class="row"><input type="range" id="apHs" min="-40" max="80" step="0.5" aria-label="Height (m)"><input type="number" id="apH" step="0.5"></div></div>' +
@@ -119,9 +122,9 @@ window.APaint = (() => {
   q('apTabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; A.tab = b.dataset.tab; try { localStorage.setItem('pbWorld3dPaintTab', A.tab); } catch (x) {} drawList(); q('apList').scrollTop = 0; });
   function drawBrush() { const d = D(), b = B(), kind = d.kind;
     const put = (id, v) => { q(id).value = v; q(id + 's').value = v; };
-    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); put('apW', b.w); put('apDp', b.dp); put('apC', b.c); put('apSo', b.sl); put('apLn', b.len); put('apPo', b.po); q('apE').value = b.end; q('apG').value = b.g; q('apQs').value = b.q; q('apT').value = b.turn; q('apSh').value = b.f; q('apPf').value = b.p;
+    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); put('apW', b.w); put('apDp', b.dp); put('apC', b.c); put('apSo', b.sl); put('apLn', b.len); put('apPo', b.po); put('apEg', b.eg); put('apWr', b.wr); put('apEd', b.ed); q('apE').value = b.end; q('apG').value = b.g; q('apQs').value = b.q; q('apT').value = b.turn; q('apSh').value = b.f; q('apPf').value = b.p;
     const item = kind === 'item', cover = kind === 'cover', path = kind === 'path';
-    q('apNf').hidden = !(item || cover); q('apSf').hidden = !(item || cover || path); q('apJf').hidden = !(item || cover); q('apTf').hidden = !(item || d.sculpt);
+    q('apNf').hidden = !(item || cover); q('apSf').hidden = !(item || cover || path); q('apJf').hidden = !(item || cover); q('apEgf').hidden = q('apWrf').hidden = q('apEdf').hidden = !path; q('apTf').hidden = !(item || d.sculpt);
     const cave = kind === 'cave', tun = cave && !d.room && !d.shaft; q('apQf').hidden = !d.run; q('apPof').hidden = kind !== 'fill'; drawCov(); q('apDpf').hidden = !cave; q('apCf').hidden = !cave || !!d.shaft; q('apSof').hidden = q('apLnf').hidden = q('apEf').hidden = !tun; q('apGf').hidden = !cave || !!d.shaft;
     q('apShf').hidden = !d.sculpt; q('apWf').hidden = !d.water; q('apSl').textContent = path ? 'Texture scale (%)' : 'Size (%)';
     q('apRl').textContent = cave && !d.room ? 'Brush radius (m) = half the width' : path ? 'Brush radius (m) = half the path width' : 'Brush radius (m)';
@@ -129,7 +132,7 @@ window.APaint = (() => {
     q('apHl').textContent = d.type === 'cave' ? 'Mountain height (m)' : d.water ? 'Water depth (m)' : d.sculpt ? 'Height (+ raise) / depth (- dig) (m)' : d.h < 0 ? 'Depth (m, below 0 = down)' : 'Height (m)';
     q('apNl').textContent = cover ? 'Pieces per dab' : 'Things per dab'; q('apNs').max = cover ? 200 : 40;
     q('apModel').hidden = !(d.pick || /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id));
-    const tip = {fill: 'Hold the button or paint over it again for more water. The surface rises as you pour; the planet is rebuilt when you let go.', cave: 'The ground over it stays standing. The roofs turn see-through while this brush is on. The planet is rebuilt when the stroke ends.', land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', path: 'Laid on the ground as you drag (no collisions); later paths cover earlier ones.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
+    const tip = {fill: 'Hold the button or paint over it again for more water. The surface rises as you pour; the planet is rebuilt when you let go.', cave: 'The ground over it stays standing. The roofs turn see-through while this brush is on. The planet is rebuilt when the stroke ends.', land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', path: 'Laid on the ground as you drag (no collisions). Loose ground (sand, gravel, leaves ...) grows together where strokes meet; bricks, slabs and planks follow a drag, and lie straight in a patch or a scribble.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
       item: 'Each thing lands where it fits (no piling on other solids).', cover: 'Small decoration, no collisions.', tool: 'Drag over what should go.'}[kind] || '';
     q('apNow').innerHTML = '<b>' + esc(d.label) + '</b> · ' + esc(d.group) + (d.note ? '<br>' + esc(d.note) : '') + '<br>' + esc(tip); syncRing(); }
   function drawCount() { const L = list(), by = {}; L.forEach(x => { const d = WP.def(x.a); const g = d ? d.group : '?'; by[g] = (by[g] || 0) + 1; });
@@ -153,7 +156,7 @@ window.APaint = (() => {
   q('apName').onchange = () => { if (q('apName').value) pick('model:' + A.kit + ':' + q('apName').value); };
   q('apSh').innerHTML = World3D.SHAPES.map(n => '<option value="' + n + '">' + n.charAt(0).toUpperCase() + n.slice(1) + '</option>').join('');
   q('apSh').onchange = () => setB('f', q('apSh').value); q('apPf').onchange = () => setB('p', q('apPf').value);
-  for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h'], ['apW', 'w'], ['apDp', 'dp'], ['apC', 'c'], ['apSo', 'sl'], ['apLn', 'len'], ['apPo', 'po']]) {
+  for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h'], ['apW', 'w'], ['apDp', 'dp'], ['apC', 'c'], ['apSo', 'sl'], ['apLn', 'len'], ['apPo', 'po'], ['apEg', 'eg'], ['apWr', 'wr'], ['apEd', 'ed']]) {
     const f = v => { v = parseFloat(v); if (!isFinite(v)) return; setB(k, v); q(id).value = v; q(id + 's').value = v; if (k === 'r') syncRing(); };
     q(id).addEventListener('input', () => f(q(id).value)); q(id + 's').addEventListener('input', () => f(q(id + 's').value)); }
   q('apT').onchange = () => setB('turn', q('apT').value); q('apE').onchange = () => setB('end', q('apE').value); q('apG').onchange = () => setB('g', q('apG').value); q('apQs').onchange = () => setB('q', q('apQs').value);
@@ -243,7 +246,7 @@ window.APaint = (() => {
       if (land || s.paths) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || !['land', 'path', 'cave', 'deck'].includes(xd.kind) || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
           if (gone.has(x)) { t.cut = true; continue; } if (t.cut) { t.k = seed(); t.cut = false; } if (t.k != null) x.k = t.k; } }
       L.push({a: 'erase', u: f5(u), r: rad}); WP.erase(world, u, rad); if (land) s.rebuild = true; if (s.paths && !land) livePaths(); s.n++; return; }
-    if (d.kind === 'path') { L.push({a: d.id, u: f5(u), r: b.r, s: b.s, z: seed(), k: s.k}); WP.erase(world, u, b.r + .6, true); livePaths(); s.n++; return; }
+    if (d.kind === 'path') { { const x = {a: d.id, u: f5(u), r: b.r, s: b.s, z: seed(), k: s.k}; if (b.eg !== 100) x.e = b.eg; if (b.wr !== 100) x.w = b.wr; if (b.ed !== 100) x.n = b.ed; L.push(x); } WP.erase(world, u, b.r + .6, true); livePaths(); s.n++; return; }
     // caves and tunnels (js/cave3d.js): each dab keeps its floor height, ramping from where the stroke starts to its depth
     if (d.kind === 'cave') { const C3 = Cave3D; if (s.floor == null) { const f0 = C3.startAt(world, u), I = world.caveU ? world.caveU(u) : null, inside = !!(I && I.top - I.floor > 1); s.floor = f0; s.target = inside && (d.room || d.shaft) ? f0 : (d.room || d.shaft ? world.hTopU(u) : f0) - b.dp; }
       if (d.room || d.shaft) s.floor = s.target; else if (dir) s.floor = C3.next(s.floor, s.target, dir.length() * world.R, b.sl);
