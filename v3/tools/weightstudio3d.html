@@ -450,7 +450,7 @@ async function openBase(path, keep) {
   // bones: every bone of the skeleton (not jiggle / swing helpers), with a save name that rfApply finds again
   W.bones = []; W.bname = []; W.bgid = new Map(); W.parent = []; const B = rfBoneMap(root), seen = {};
   root.traverse(o => { if (o.isBone) seen[o.name] = (seen[o.name] || 0) + 1; });
-  root.traverse(o => { if (!o.isBone || /^Swing_/.test(o.name)) return; const c = rtCanon(o.name), nm = B[c] === o ? c : o.name;
+  root.traverse(o => { if (!o.isBone || /^Swing_/.test(o.name) || o.userData.rfAnchor) return; const c = rtCanon(o.name), nm = B[c] === o ? c : o.name;
     W.bgid.set(o, W.bones.length); W.bones.push(o); W.bname.push(nm); o.userData.wsOk = B[c] === o || seen[o.name] === 1; });
   W.bones.forEach((b, i) => { let p = b.parent; while (p && p.isBone && !W.bgid.has(p)) p = p.parent; W.parent[i] = p && W.bgid.has(p) ? W.bgid.get(p) : -1; });
   W.rest = W.bones.map(b => ({p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone()}));

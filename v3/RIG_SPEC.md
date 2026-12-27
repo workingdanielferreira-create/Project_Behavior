@@ -394,6 +394,14 @@ male version"). Rig Studio's Joints section has a **Rig base** dropdown, saved a
 - A body opens on its saved base; with no rig file, Lucia herself opens as Female (she has all its bones), every other
   body as Male. Nothing changes for a body until Female is picked and saved (Daniel chose "pick it per body").
 
+**New bones** (Rig Studio "Add new bone", Daniel 2026-12-27). `rig.new_bones = [{name, parent, deform}]`, parents
+first; rest spot in `joints[name]` (model space), rest turn in `rot[name]`. `rfApply` step 1b adds each one as a real
+`THREE.Bone` under its parent (game name, a rig base bone, the model's own bone by its own name, or an earlier new
+bone), named exactly `name` (the studio only takes names `rtCanon` leaves unchanged and no bone already has), with
+`userData.rfNew` + `rtOwn` (clips leave it following its parent); `deform: false` = anchor (`userData.rfAnchor`: Weight
+Studio does not list it for painting). `rig.skin` may name new bones. A skinned mesh tagged `userData.pb_ride = <bone>`
+(Asset Studio 3D: a part on a new bone, bound in the .glb to an ancestor) is re-bound to that bone at the end of `rfApply`.
+
 ## 14. Face rig (Rig Studio 3D Face section, Daniel 2026-12-15)
 
 What game face rigs do (research, 2026-12-15):

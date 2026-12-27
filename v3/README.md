@@ -2735,6 +2735,15 @@ Rotate (R) or Squash (S) a joint poses it for that expression only; Amount previ
 blends the game uses; Show pull (W) shows the skin a face joint pulls. "Use this face rig in the game" saves it as
 `rig.face`; the game and Character Studio bake those poses into the same expression shape keys (RIG_SPEC section 14).
 
+**Add new bone** (Daniel 2026-12-27: "add a 'add new bone' which will allow for additional bones, joints, anchors to
+be added to the character's rig"). Joints section, under the joint list: pick the joint it hangs from, type a name,
+choose **Bone** (skin can follow it: paint it in Weight Studio 3D, jiggle works on it) or **Anchor** (an attach point
+only, never weighted: Asset Studio's bone selector, holsters, cape pins), Add new bone. It starts half way to the next
+joint; move / turn / mirror it like any joint (green = new bone, orange = anchor, list group "New bones"). "+ its L / R
+twin" adds the mirrored twin for a name ending in L / R. Remove bone takes it (and new bones under it) off, unless
+Weight Studio has painted skin on it. Saved as `rig.new_bones` (RIG_SPEC section 13); `rfApply` makes them real bones
+everywhere the rig file is read (game, Character / Weight / Asset Studio, Rig Forge). Clips leave them following their parent.
+
 ## Weight Studio 3D (Daniel 2026-12-17)
 
 `Weight Studio 3D.bat` -> `v3/tools/weightstudio3d.html`: paint a base body's skin weights straight onto the model,

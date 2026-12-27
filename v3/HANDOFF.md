@@ -2,6 +2,14 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Rig Studio "Add new bone" (2026-12-27)
+- Daniel: "add a 'add new bone' which will allow for additional bones, joints anchors to be added to the character's rig". Built in Rig Studio's Joints
+  section; saved as `rig.new_bones` (RIG_SPEC section 13 "New bones"), made by `rigfit.js rfApply`. Agreed with the Asset Studio thread: its bone selector
+  lists them, a part on one is tagged `pb_ride`.
+- Claude's calls, not his: two kinds (Bone = can be weighted, Anchor = attach point only); a new bone starts half way to the parent's next joint; L / R twin
+  on by default; Remove refuses a bone Weight Studio painted skin on. Not done: renaming / re-parenting (remove + add again), clips keying them in Rig Forge.
+- Checked headless only, not on Windows.
+
 ## Asset Studio 3D (2026-12-27)
 - Daniel: a model-cutout tool, draw a loop on a model's surface, the part becomes a reusable asset for other models. Built: `tools/assetstudio3d.html`,
   `js/assetstudio.js`, `js/cutout3d.js`, `Asset Studio 3D.bat`; README "Asset Studio 3D".
