@@ -274,3 +274,11 @@ ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('cyborgoni',{sideLimbK:.1});T('cragle',{sideLimbK:.05,sideSettle:.6});T('ghoul',{sideLimbK:.1,walk:Object.assign((ROLES.ghoul.o||{}).walk||{},{stride:.9,lift:.12})});T('hare',{atkK:-.5,lunge:6});}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('seagull',{wingK:.15});T('swiftdragon',{dieT:1.1});}
 {ROLES.jellyfish.o=Object.assign(ROLES.jellyfish.o||{},{pulse:['Bone002']});}
+{for(const id of ['bat','moth','seagull','swiftdragon'])ROLES[id].o=Object.assign(ROLES[id].o||{},{dieLevel:-1});}
+{ROLES.swiftdragon.o.dieLevel=-.5;}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('bat',{dieLevelEnd:0});T('seagull',{dieFlare:-30});T('swiftdragon',{dieLevel:-1,dieDrop:2.2,diePitchK:.3});}
+{ROLES.swiftdragon.o.dieTouch=.3;}
+{Object.assign(ROLES.swiftdragon.o,{dieWingK:.3,dieLevel:0,dieTouch:.5});}
+{ROLES.moth.o.whipTail=1.6;}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('seagull',{flapA:20,atkPitch:2.4,lunge:.45});T('swiftdragon',{flapA:42,atkPitch:2.4,lunge:.45,dieWingK:.15});T('moth',{whipTail:-2.4});}
+{ROLES.swiftdragon.o.atkPitch=1.6;}
