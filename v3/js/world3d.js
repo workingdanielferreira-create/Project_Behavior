@@ -291,7 +291,7 @@ function merge(src) {
 /* Asset painter (js/worldpaint.js, Daniel 2026-12-25): paint = {p1: [dab, ...], p2, p3}, one list per planet of the
    planet system, in painting order. A dab = {a: asset id, u: [x, y, z] spot (planet space), r: brush radius m, h: height m,
    s: size %, y: turn (rad), z: seed, k: stroke, n: count} + the keys below; only those, numbers finite. */
-const PAINT_KEYS = ['r', 'h', 's', 'y', 'z', 'k', 'n', 'c', 'g', 'w', 'l', 'b', 't', 'e', 'v'];   // + caves (c, g), pools (w, l, b), covers (t, e), poured water (v)
+const PAINT_KEYS = ['r', 'h', 's', 'y', 'z', 'k', 'n', 'c', 'g', 'w', 'l', 'b', 't', 'e', 'v', 'o'];   // + caves (c, g), pools (w, l, b), covers (t, e), poured water (v), shaped land on one side only (o)
 const PAINT_WORDS = ['f', 'p', 'q', 'm'];   // brush shape, sides, source of running water, what a cover is made of
 function mergePaint(src) { const o = {}; if (!src || typeof src !== 'object') return o;
   for (const p of ['p1', 'p2', 'p3']) { const L = src[p]; if (!Array.isArray(L)) continue; const out = [];
@@ -403,8 +403,14 @@ const PASSES = [0, 2, 1, 3];
    ring, natural (a wobbly edge); profiles (PROFILES): soft (rounded), flat (steep walls, flat top / floor), cone. Every
    shape fits inside the blob's radius. Generated blobs keep 1..1.5, so old worlds are untouched. Returns the height
    share 0..1 at unit vector n (0 outside). */
-const SHAPES = ['round', 'square', 'hexagon', 'star', 'ring', 'natural'], PROFILES = ['soft', 'flat', 'cone'];
+const SHAPES = ['round', 'square', 'hexagon', 'star', 'ring', 'natural'], PROFILES = ['soft', 'flat', 'cone'], ONE_SIDE = 100;
 function shapedE(nx, ny, nz, cx, cy, cz, rad, sh, R) {
+  // out of reach = 0 at once: this runs for every painted mark on every ground height asked. Every shape fits inside rad,
+  // measured on the blob's tangent plane (rad / R = the sine of the angle). The far half of the planet lies over the same
+  // plane, so a mark also shaped the exact opposite side of the planet; marks painted since 2026-12-27 (dab key o,
+  // sh + ONE_SIDE) don't. Older ones keep their copy: Mr D built on one (the seabed of Ocean Caverns)
+  const dot = nx * cx + ny * cy + nz * cz; if ((1 - dot * dot) * R * R >= rad * rad * 1.0001 + R * R * 1e-6) return 0;   // + the rounding of the stored spots
+  if (sh >= ONE_SIDE) { if (dot <= 0) return 0; sh -= ONE_SIDE; }
   const f = Math.floor(sh), code = f - 10, shape = Math.floor(code / 3), prof = code - shape * 3, ang = (sh - f) * Math.PI * 2;
   // the blob's own tangent frame: t1 = a x c (a = +Y, or +X near the poles), t2 = c x t1
   const ax = Math.abs(cy) < .9 ? 0 : 1, ay = 1 - ax; let t1x = ay * cz, t1y = -ax * cz, t1z = ax * cy - ay * cx; const l1 = Math.hypot(t1x, t1y, t1z) || 1; t1x /= l1; t1y /= l1; t1z /= l1;
@@ -702,7 +708,7 @@ class World {
     const P = this.pOrd; if (P && !this._noPaint) { let gH = NaN, gC = -1, gE = 0;
       for (let i = 0; i < P.length; i += 2) { const j = P[i + 1];
         if (P[i] === 0) { const o = j * 6, sh = t[o + 5];
-          if (sh >= 10) { const e = shapedE(nx, ny, nz, t[o], t[o + 1], t[o + 2], t[o + 3], sh, R), H = t[o + 4], c = Math.floor(sh);
+          if (sh >= 10) { const e = shapedE(nx, ny, nz, t[o], t[o + 1], t[o + 2], t[o + 3], sh, R), H = t[o + 4], c = Math.floor(sh) % ONE_SIDE;
             if (H === gH && c === gC) { if (e > gE) { h += H * (e - gE); gE = e; } } else { gH = H; gC = c; gE = e; h += H * e; } continue; }
           gH = NaN; blobs(j, j + 1); }
         else { gH = NaN; const m = G[j * 10 + 9]; if (!(m === 3 && this._noCave)) seg(j * 10, m); } } }
@@ -1711,6 +1717,6 @@ function gravityOf(cfg) { const G = cfg.gravity;
   return {gravity: 2600 * G.gravity_pct / 100, jump: G.jump_pct / 100, maxJumps: Math.max(1, Math.round(G.max_jumps)), fastFall: 3.2 * G.fast_fall_pct / 100,
     bounce: G.bounce_pct / 100, splat: G.splat_speed, launchPower: G.launch_power_pct / 100, airFric: 1.1 * 100 / Math.max(1, G.launch_carry_pct), groundFric: 7 * 100 / Math.max(1, G.ground_slide_pct)}; }
 
-return {SECTIONS, LOOKS, PAL, defaults, merge, rangeField, rangeOf, rollCfg, installBend, bendV, BEND, World, gravityOf, SHAPES, PROFILES, shapedE};
+return {SECTIONS, LOOKS, PAL, defaults, merge, rangeField, rangeOf, rollCfg, installBend, bendV, BEND, World, gravityOf, SHAPES, PROFILES, ONE_SIDE, shapedE};
 })();
 if (typeof window !== 'undefined') window.World3D = World3D;
