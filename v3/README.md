@@ -2756,6 +2756,8 @@ measures the body as shown, posed or not (checked: same points as three.js's own
   spot (UV / material seams) are one point.
 - **Mirror X** (M): the same dab on the twin bone at the mirrored spot (nearest rest point to the reflection within
   2.5 cm, like Maya's closest point: real meshes are not point-symmetric). Mirror left -> right / right -> left tools.
+   Side letters with a number after them (`DEF-shinL001`) or a capital before them (`DEF-lidBL`) pair up too (2026-12-27: they
+   did not, so Mirror tied Freya's right side to her left bones; `Freya_Female.rig.json` is back to the 24 Dec weights).
 - **Show**: Picked bone on a ramp (Heat, Thermal, Skin tones pale -> deep, Grey), threshold lines every 0.1 (per pixel,
   the 0.5 line stronger), zero = grey; All bones (each bone its own colour, mixed by weight); Model (own textures);
   wireframe; bones (picked one yellow). HUD lists the weights under the brush.
