@@ -157,28 +157,18 @@ const Menu=(function(){
       row('Control level',seg('level',[['watch','Watch'],['commander','Commander'],['handson','Hands-on']]),'Watch: AI vs AI. Commander: the AI fights, your inputs take over. Hands-on: your fighter only acts when you press. (Tab in game)')+
       row('Game speed','<div class="rng" data-nav data-cyc="pace" tabindex="0"><input type="range" min="25" max="100" step="5" value="'+settings.pace+'" tabindex="-1"><output>'+settings.pace+'%</output></div>')+
       '<h3 class="sgroup">Camera</h3>'+
-      row('Mouse turns the camera',tog('mouseLook'),'Click the game to capture the cursor; Esc frees it (and pauses). Locked on, left / right follows your target.')+
+      row('Mouse turns the camera',tog('mouseLook'),'A fixed third-person camera on your fighter: only you turn it (and T lock-on). Click the game to capture the cursor; Esc frees it (and pauses). Locked on, left / right follows your target.')+
       num('mouseSens','Mouse camera speed',20,300,5,'%','')+
       row('Invert mouse up / down',tog('mouseInvertY'),'')+
-      num('camDist','Distance',2.5,10,.1,' m','How far behind your fighter the camera sits while exploring. Looking up brings it in; looking down backs it off.')+
-      num('camBattlePct','Battle distance',0,100,5,'%','How much farther it pulls back in a fight, so you can see attacks coming. 0 = as close as exploring.')+
+      num('camDist','Distance',2.5,10,.1,' m','How far behind your fighter the camera sits. Looking up brings it in; looking down backs it off. Ground in the way pulls it in along the same line.')+
       num('camShoulderM','Shoulder offset',0,2,.05,' m','How far to the right of your fighter (over the shoulder).')+
       num('camFov','Field of view',40,90,1,'°','Wider sees more and moves less on screen (easier on motion sickness).')+
-      num('camSmoothMs','Follow smoothing',0,600,10,' ms','How softly the camera follows your fighter. Higher = calmer but lags more behind dashes.')+
-      num('camJumpDeadM','Jump dead zone',0,4,.1,' m','Jumps lower than this do not move the camera; higher up it follows softly.')+
-      row('Auto camera',tog('camAuto'),'Once you leave the camera alone: exploring, it drifts round behind the way you move; in a fight, it turns to keep your opponent ahead of you. It never fights your mouse / stick. (C or pad View = behind you now)')+
-      num('camAutoDelayS','Auto camera delay',0,5,.1,' s','How long after you last turned the camera before it helps.')+
-      num('camAutoDps','Recenter speed',10,300,5,'°/s','The most the camera swings round behind you per second while exploring.')+
-      num('camTurnDps','Battle turn speed',30,360,10,'°/s','The most the camera turns per second to keep your opponent ahead (slower up close).')+
       row('Off-screen arrows',tog('camOffscreen'),'An opponent out of view shows as an arrow on the screen edge that way, bigger while it attacks you.')+
-      num('shakePct','Shake strength',0,100,5,'%','Hits gently rock the view. 0 = no shake.')+
-      row('Action camera shots',tog('camMoments'),'Your fighter\'s moves with a camera shot (FX Studio 3D "Camera shot") take the camera while they play. The opponent\'s moves never do.')+
+      num('shakePct','Shake strength',0,100,5,'%','Off (0) by default: hits gently rock the view. The only automatic camera motion there is.')+
+      row('Action camera shots',tog('camMoments'),'Off by default: your fighter\'s moves with a camera shot (FX Studio 3D "Camera shot") take the camera off your fighter while they play. The opponent\'s moves never do.')+
       row('Action shot slow-mo',tog('camSlowmo'),'')+
       row('Letterbox bars',tog('camBars'),'')+
       '<h3 class="sgroup">Sight lines</h3>'+
-      row('Move round obstacles',tog('sightMove'),'Planet: when a tree, pillar or building would block the fighters, the camera swings, rises or pulls in to a clear line first.')+
-      num('sightMaxDeg','Max swing',0,80,5,'°','How far round the fighters the camera may swing off the shot to see past something.')+
-      num('sightRaise','Max rise',0,10,.5,' m','How far it may rise to look over something.')+
       row('See-through',tog('sightFade'),'Anything still between the camera and the fighters dithers out (and comes back once clear).')+
       num('sightFadePct','See-through amount',0,80,5,'%','How much of a blocking object is left drawn. 0 = gone.')+
       row('X-ray silhouettes',tog('xrayOn'),'A fighter still hidden (by something not faded, or the planet horizon) shows as a flat team-coloured silhouette.')+

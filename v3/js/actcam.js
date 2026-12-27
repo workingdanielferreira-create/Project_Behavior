@@ -88,7 +88,7 @@ function pitchK(p) { if (p < SOLO.p0) { const u = (SOLO.p0 - p) / (SOLO.p0 - SOL
 //   floorY (your feet), set ({camDist, camBattlePct, camShoulderM, camFov})}. Returns {p, l, fov} (camera spot, look point, fov)
 function soloFrame(o) { const {look, h, p, W, sep, foe, ko, set} = o, fwd = {x: Math.cos(h), z: Math.sin(h)}, right = {x: -fwd.z, z: fwd.x};
   const [dk, fovUp] = pitchK(p), base = Math.max(1.5, set.camDist) * dk;
-  const dist = base * (1 + Math.max(0, set.camBattlePct) / 100 * W) + W * Math.min(sep, 25) * .18;
+  const dist = base * (1 + Math.max(0, +set.camBattlePct || 0) / 100 * W) + W * Math.min(sep, 25) * .18;   // W = 0 in the game since 2026-12-27 (fixed camera)
   if (foe && W > 0) { const lim = .45 * dist; let ox = foe.x - look.x, oy = (foe.y - look.y) * .6, oz = foe.z - look.z; const l = Math.hypot(ox, oy, oz), b = .3 * W;
     if (l * b > lim) { const k = lim / (l * b); ox *= k; oy *= k; oz *= k; } look.x += ox * b; look.y += oy * b; look.z += oz * b; }
   if (ko) look.lerp(ko.at, ko.u);

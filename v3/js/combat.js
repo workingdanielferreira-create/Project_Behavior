@@ -5,7 +5,7 @@ function onField(){return [sides[0].team[sides[0].on],sides[1].team[sides[1].on]
 function enemyOf(f){if(wild&&f.side===0&&typeof wfTarget==='function'){const t=wfTarget();if(t)return t;}return sides[1-f.side].team[sides[1-f.side].on];}   // wildfight.js: your target creature
 function startAct(f,def,kind,name){def=enStart(f,wvPick(f,def),kind);   // stance.js: the version of the weapon in handif(kind==='ult')camEvent('ult',f);   // energy.js: EX swap / boost, the ultimate empties the meter
   const a={def,kind,name,t:0,hi:0,fi:0,li:0};if(def.n2d){f.lastAct2d=def.n2d;f.lastActTick=tick;}
-  if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;htWindup(f,a);stgFinisher(f,a);mv3Start(f,def);actCamStart(f,def,a);imp3Start(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
+  if(f.stateUntil>tick&&['normal','special','special2'].includes(kind)&&!youFree(f)){const e=enemyOf(f);[0,180,360].forEach(ms=>later(ms,()=>{if(f.on&&!f.ko&&!e.ko)heavenBlade(f,e);}));}f.act=a;htWindup(f,a);stgFinisher(f,a);mv3Start(f,def);actCamStart(f,def,a);imp3Start(f,def,a);f.armor=def.armor||0;f.landedThisAct=false;stats.starts[f.side]++;if(kind!=='react')f.nStarts=(f.nStarts||0)+1;metr.starts.push(tick);
   if(def.stance)stanceInit(f,a);   // stance.js: a held perfect-parry guard
   if(def.star&&typeof starStart==='function')starStart(f,def,a);   // starline3d.js: Starfall primes the lines, Zodiac
   enMark(f,a);if(f.on&&f.side===0)stats.actions++;return a;}
@@ -116,7 +116,7 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   const sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
   if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'skill')))return false;const cdk=which;
-  if(sk.track3d&&!ut3InRange(f,e,sk))return false;   // ult3d.js: a tracked ultimate needs its target within range (14 m), key press too
+  if(sk.track3d&&!youFree(f)&&!ut3InRange(f,e,sk))return false;   // ult3d.js: a tracked ultimate needs its target within range (14 m), key press too
   if(which==='ult'&&enOn()&&!enUltReady(f))return false;   // energy.js: the ultimate needs a full meter (its cooldown is ignored)
   if(vp&&vAir(sk)){vCutDash(f);if(f.act)endAct(f);vStartCd(f,sk);startAct(f,sk,which,which);stats.used[f.side][which==='ult'?'ult':which]++;if(which==='ult')callout(sk.name,f.k.name,cssc(f.k.fx),.9);return true;}   // an air attack: its own cooldown, not the key's
   if(f.cds[cdk]>tick&&!(which==='ult'&&enOn())){return false;}
@@ -126,7 +126,7 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   if(which==='ult')callout(def.name,f.k.name,cssc(f.k.fx),.9);return true;}
 function hitResolve(a,t,h){ // h=[at,dmg,w,reach]
   if(t.ko||!t.on||t.gone>0)return false;
-  const d=Math.hypot(a.x-t.x,a.y-t.y)-(t.hitR?t.hitR/K:0),cr=comboReach(t);if(h[3]>0&&d>h[3]*cr)return false;if(h[3]>0&&Math.abs(a.z-t.z)>h[3]*.9*cr+50)return false;   // combo.js: more reach on a juggled target
+  const d=Math.hypot(a.x-t.x,a.y-t.y)-(t.hitR?t.hitR/K:0),cr=comboReach(t);if(h[3]>0&&d>h[3]*cr)return false;if(h[3]>0&&Math.abs(a.z-t.z)>h[3]*.9*cr+50)return false;if(h[3]>0&&youFree(a)){const dx=t.x-a.x,dy=t.y-a.y,dl=Math.hypot(dx,dy);if(dl>40&&(dx*Math.cos(a.face)+dy*Math.sin(a.face))/dl<-.2)return false;}   // combo.js: more reach on a juggled target
   // Most 2D attacks whiff (about 1 in 5 actions lands): a free target slips normals with a sidestep.
   if(a.act&&a.act.kind!=='ult'&&!t.creature&&t.stun<=0&&t.parry<=0&&t.block<=0&&!(t.dummy&&t.dummy.beh!=='fight')){const nm=a.act.kind==='normal';const pLand=t.snap?0:t.act?(nm?.36:.6):(nm?.2:.45);if(Math.random()>pLand){
     const ang=Math.atan2(t.y-a.y,t.x-a.x)+(Math.random()<.5?1.6:-1.6);const sx=t.x,sy=t.y;t.x=clamp(t.x+Math.cos(ang)*34,20,W-20);t.y=clamp(t.y+Math.sin(ang)*34,20,H-20);fx_ghost(t,sx,sy);return false;}}
@@ -201,7 +201,7 @@ function ko(f){if(wild&&typeof wfKo==='function'){wfKo(f);return;}   // wildfigh
 
 function distSeg(px,py,ax,ay,bx,by){const abx=bx-ax,aby=by-ay,L=abx*abx+aby*aby;const t=L?clamp(((px-ax)*abx+(py-ay)*aby)/L,0,1):0;return Math.hypot(px-ax-abx*t,py-ay-aby*t);}
 function shoot(f,vx,vy,dmg,r){SND.fire(f,f.side===0?1:.7);const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:f.k.core}));const gl=new THREE.Mesh(new THREE.SphereGeometry(r*2.4,10,8),add(f.k.fx,.35));m.add(gl);
-  const x=f.x+Math.cos(f.face)*40,y=f.y+Math.sin(f.face)*40;const e=enemyOf(f);const tt=Math.max(.05,Math.hypot(e.x-x,e.y-y)/(Math.hypot(vx,vy)||1));const vz=clamp((e.z+terrPx(e.x,e.y)-f.z-terrPx(x,y))/tt,-2500,2500);   // aimed by true height (mountains & valleys)
+  const x=f.x+Math.cos(f.face)*40,y=f.y+Math.sin(f.face)*40;const e=aimOf(f);const tt=e?Math.max(.05,Math.hypot(e.x-x,e.y-y)/(Math.hypot(vx,vy)||1)):1;const vz=e?clamp((e.z+terrPx(e.x,e.y)-f.z-terrPx(x,y))/tt,-2500,2500):0;   // aimed by true height (mountains & valleys)
   m.position.copy(VA(x,y,f.z,1.1));scene.add(m);shots.push({m,x,y,z:f.z,vx,vy,vz,dmg,side:f.side,life:ms2t(1400),owner:f,akind:f.act?f.act.kind:null});/* akind: parryphase.js (ultimate shots keep the old parry) */}
 function stepShots(){for(let i=shots.length-1;i>=0;i--){const s=shots[i];const px=s.x,py=s.y;s.x+=s.vx*DT;s.y+=s.vy*DT;s.z=clamp((s.z||0)+(s.vz||0)*DT,0,ZMAX+200);s.life--;s.m.position.copy(VA(s.x,s.y,s.z,1.1));
   let dead=s.life<=0||s.x<0||s.x>W||s.y<0||s.y>H;
@@ -226,9 +226,10 @@ function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.re
 /* ---- tagging ---- */
 function tagIn(side,idx,kind){if(training)return;if(wild){if(side===0)wildTag(idx);return;}const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}setOn(out,false);
   s.on=idx;const f=s.team[idx];setOn(f,true);f.pose.rotation.set(0,0,0);f.stun=0;f.dazeUntil=0;f.vx=f.vy=0;f.act=null;f.snap=null;f.gone=0;
-  const a=rnd(0,TAU);f.x=clamp(e.x+Math.cos(a)*420,60,W-60);f.y=clamp(e.y+Math.sin(a)*420,60,H-60);f.z=clamp(e.z+300,0,ZMAX);f.vz=0;f.face=Math.atan2(e.y-f.y,e.x-f.x);
+  const free=side===0&&level==='handson'&&!lockTarget();   // combo.js: your tag-in with no lock takes over where you stood (no jump onto the opponent)
+  if(free){f.x=out.x;f.y=out.y;f.z=out.z;f.face=out.face;}else{const a=rnd(0,TAU);f.x=clamp(e.x+Math.cos(a)*420,60,W-60);f.y=clamp(e.y+Math.sin(a)*420,60,H-60);f.z=clamp(e.z+300,0,ZMAX);f.face=Math.atan2(e.y-f.y,e.x-f.x);}f.vz=0;
   enter(f,'engage');f.snapCd=0;const tx=e.x-Math.cos(f.face)*70,ty=e.y-Math.sin(f.face)*70;
-  if(f.k.entrance==='axe'){f.leap=ms2t(300);f.leapFrom=[f.x,f.y];f.leapTo=[tx,ty];later(300,()=>{if(f.ko||!f.on)return;fx_dome(f.x,f.y,f.k.fx,4.5);fx_crack(f.x,f.y,4);fx_dust(f.x,f.y,14);shake=Math.max(shake,.9);flash(.25);if(!e.ko&&Math.hypot(e.x-f.x,e.y-f.y)<170)damage(f,e,f.k.entranceDmg||(kind==='rescue'?70:110),f.k.key==='sueko'?'B':'H');});}
+  if(free){}else if(f.k.entrance==='axe'){f.leap=ms2t(300);f.leapFrom=[f.x,f.y];f.leapTo=[tx,ty];later(300,()=>{if(f.ko||!f.on)return;fx_dome(f.x,f.y,f.k.fx,4.5);fx_crack(f.x,f.y,4);fx_dust(f.x,f.y,14);shake=Math.max(shake,.9);flash(.25);if(!e.ko&&Math.hypot(e.x-f.x,e.y-f.y)<170)damage(f,e,f.k.entranceDmg||(kind==='rescue'?70:110),f.k.key==='sueko'?'B':'H');});}
   else snapTo(f,tx,ty,f.k.blink>.3,true,e.z);
   if(f.k.entrance==='oath')later(150,()=>{if(f.ko||!f.on)return;runFx(f,'oath',4.2);if(!e.ko&&Math.hypot(e.x-f.x,e.y-f.y)<190){damage(f,e,f.k.entranceDmg,'M');later(60,()=>damage(f,e,f.k.entranceDmg,'M'));}});
   // real kits: the character's own switch_in action (its FX play through fxlive.js)
