@@ -32,7 +32,9 @@ the skeletons' clips are KayKit's own, CC0).
   creaturelib.gen.js entries (clips, lacks, walk speed: `node ../creatures_gen.js <[] file> <sheet dir> ids...` prints the measures and writes nothing).
   NOTE: once shipped, an entry's `lacks` is empty, so a re-run must start from the creature's ORIGINAL file and entry (git history).
 - `dump_run.js ids` = skeleton tree + a still of each into `work/dump` (for writing roles.js entries).
-- Status 2026-12-26: 56 of 105 passed review (8+/10) and are shipped; the other 49 are still on their original files (see v3/HANDOFF.md).
+- Status 2026-12-26: 61 of 105 passed review (8+/10) and are shipped; the other 44 are still on their original files (see v3/HANDOFF.md).
 - Death options added in rounds 6-8: `fallSide` (biped falls onto a flank, ragdoll blends in from `sideSettle` x dur), `hitRoot` (whole-body
   flinch for spine-less bodies), `settle` / `settleO` = {floppy:'.*'} makes every part below the torso a ragdoll part (props, wings, robes).
   Rigid hoppers measure ~0 walk speed (no feet): set their `walk` by hand (0.6), or they creep.
+- `base:'skin'` (roles.js) = start from the skin's own bind pose, for a file whose node pose is a mid-move frame (orcwarrior's punch lunge).
+  Swimmer options `hitPitch` / `hitBend` / `atkPitch`: bend through the body chain instead of tipping the whole body.
