@@ -35,16 +35,17 @@ const camTurn=(a,b,mx)=>{const d=camAng(b-a);return a+Math.max(-mx,Math.min(mx,d
 
 /* ---------------- your input ---------------- */
 // mouse: pointer lock on the game canvas while you fight (click to capture; Esc / pause frees the cursor)
-const camMouse={want:false,lostAt:-1e9,failedAt:-1e9};
+const camMouse={click:false,lostAt:-1e9,failedAt:-1e9};
 function camMouseOk(){return running&&!ended&&!paused&&!Menu.isOpen();}
-function camLockMouse(){if(!settings.mouseLook||!camMouseOk()||document.pointerLockElement)return;const el=renderer.domElement;
-  try{const r=el.requestPointerLock();if(r&&r.catch)r.catch(()=>{camMouse.failedAt=performance.now();});}catch(e){camMouse.failedAt=performance.now();}}
+// click = asked by a click in the fight: only then does a refusal count (input.js mouseAttacks: the next clicks attack anyway)
+function camLockMouse(click){if(!settings.mouseLook||!camMouseOk()||document.pointerLockElement)return;const el=renderer.domElement,no=()=>{if(camMouse.click)camMouse.failedAt=performance.now();};camMouse.click=!!click;
+  try{const r=el.requestPointerLock();if(r&&r.catch)r.catch(no);else document.addEventListener('pointerlockerror',no,{once:true});}catch(e){no();}}
 function camMouseJustLost(){return performance.now()-camMouse.lostAt<250;}
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)return;camMouse.lostAt=performance.now();
   // the browser frees the cursor on Esc: pause, as losing focus does (unless the Esc key already did)
   setTimeout(()=>{if(camMouseOk()&&!document.pointerLockElement)setPaused(true);},120);});
 window.addEventListener('mousemove',ev=>{if(document.pointerLockElement!==renderer.domElement||!camMouseOk())return;orb.mx+=ev.movementX||0;orb.my+=ev.movementY||0;});
-window.addEventListener('mousedown',ev=>{if(ev.button===0&&camMouseOk()&&!document.pointerLockElement)camLockMouse();});
+window.addEventListener('mousedown',ev=>{if(ev.button===0&&camMouseOk()&&!document.pointerLockElement)camLockMouse(true);});
 // pad.js padFrame: the right stick this frame (x, y in -1..1, already past the dead zone) or null
 let camStick=null;
 // input.js: C / pad View = put the camera behind your fighter now

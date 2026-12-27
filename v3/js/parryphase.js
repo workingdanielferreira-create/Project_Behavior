@@ -168,11 +168,11 @@ function ppHit(a,t,isShot,shot,dmg,inst){if(!ppOn()||!a||a===t)return;const p=pp
     ppTgtFill(a,t,settings.ppTimedTgtPct);ppSay(t,a,split?'SPLIT':'PERFECT',split?'Beam cut in two':'Beam turned aside','#ffc857');return null;}
   const pl=playerFig(t);
   if(kind==='ranged'){ppCounter(t,a,settings.ppCounterStagMs,320);ppTgtFill(a,t,settings.ppTimedTgtPct);
-    ppSay(t,a,'PERFECT PARRY',pl?'J = counter':'Knocked back','#ffc857');return null;}
+    ppSay(t,a,'PERFECT PARRY',pl?'Left click = counter':'Knocked back','#ffc857');return null;}
   // melee: the attack is hit away, then the counter
   {const g=rnd(0,TAU);fx_streak(VA(t.x,t.y,t.z,1.1),VA(t.x+Math.cos(g)*150,t.y+Math.sin(g)*150,t.z,1.1+rnd(-.3,.5)),0xffe7a0,.05);}
   ppCounter(t,a,settings.ppMeleeStagMs,240);ppTgtFill(a,t,settings.ppTimedTgtPct);
-  ppSay(t,a,'PERFECT PARRY',pl?'J = counter':t.k.name+' counters','#ffc857');return null;}
+  ppSay(t,a,'PERFECT PARRY',pl?'Left click = counter':t.k.name+' counters','#ffc857');return null;}
 
 // A perfect parry of a J (normal) attack: deflected, nothing more. The attacker's string goes on (Sekiro-style) unless
 // settings.ppDeflectStagMs > 0; no counter window, no AI counter. Returns null (the hit is taken outright).
