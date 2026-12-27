@@ -3001,6 +3001,19 @@ the arm from a model that I think would be great on another".
   strongest bone alone; each is landed on the target by nearest point and by the first skin met going out from the
   loop's middle. The loop (target edges) closest to the seam in length and place wins. Needed: a T-pose mannequin arm
   onto A-pose Lucia folds its armpit in ~10 cm under the blended skin.
+- **Stitching v2** (Daniel 2026-12-27 "ripped openings"): the part is carried to the seam by a best fit of its ring
+  (Horn: move + turn + size 0.6..1.6, eased out along the part over half its length), the rest of the ring's misfit is
+  spread by a harmonic fill within the blend distance, and near the seam the part lies down on the tangent plane of the
+  model's own cut-away skin. All distances are walked over the part's surface (Dijkstra), never through the air, so skin
+  across a fold (armpit, chest) is not pulled in. Loose pieces of the part follow the nearest joined point. A seam that
+  can't be placed is reported as a warning (it stays open). `recipe.seam.blend` / `.fit` give the numbers.
+- **Match skin** (default on): texture (read at 256 px) x material colour in linear light, averaged at the part's seam and at
+  the model's skin across it; the part's skin materials (those touching the seam, or sharing their texture) are multiplied
+  by the ratio. Darker = colour factor; lighter = baked into a copy of the texture (glTF colour stays <= 1). Tint adds on
+  top. Stitched parts only (not On bone). `recipe.seam.tone` = part / skin colours, shown as two swatches.
+- **Trace** (Put tab, view only, never saved): another model (default = the asset's source) drawn see-through OVER the model
+  (no depth test), standing on its hips, Same size = scaled to its body size, See-through 0.05..0.95, Ghost colour = flat
+  blue (off = its own textures). Its rig file is applied (default state); shown in its rest pose (no clip), hidden in Play.
 - Known limits: across very different rest poses a small flap can show at the armpit (Seam blend / Thickness reduce it);
   a part's bones the target lacks hang on the nearest bone above (a mannequin hand on a body without finger bones moves
   as one piece); no texture blending across the seam (Tint only).

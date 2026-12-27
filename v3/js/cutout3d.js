@@ -184,6 +184,7 @@ function ctTop(o) { let x = o; while (x.parent) x = x.parent; return x; }
 function ctHostBone(o) { let x = o.parent; while (x && !x.isBone) x = x.parent; if (x) return x; let b = null; ctTop(o).traverse(q => { if (!b && q.isBone) b = q; }); return b; }
 function ctNearBone(b, map) { let x = b; while (x && !map.has(x)) x = x.parent; return x || map.keys().next().value; }
 /* a plain copy of a mesh's material that the exporter writes as it is (texture, colour, cut-out alpha, both sides) */
+const ctMat0 = m0 => Array.isArray(m0) ? m0[0] : m0;
 function ctMat(m0) { const m = Array.isArray(m0) ? m0[0] : m0; if (!m) return new THREE.MeshStandardMaterial({color: 0xcccccc});
   const c = m.isMeshStandardMaterial ? m.clone() : new THREE.MeshStandardMaterial({map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, side: m.side});
   c.skinning = true; c.morphTargets = false; c.morphNormals = false; c.needsUpdate = true; return c; }
@@ -236,6 +237,32 @@ function ctTargetMeshes(scene, rig) { return rfMeshes(scene).filter(m => m.userD
    rig applied: where the skin really bends), rig}. o = {fit, size, thick, blend (m), mirror, tint, keep: Set of mesh keys
    kept whole}. Returns a recipe {cut: {key: Uint32Array index}, parts: [{name, pos, nor, uv, idx, bones (names), si, sw, mat}],
    removed: [{key, name, tris}], seam: {src, tgt}, warn} or {error} */
+/* skin tone at some spots of a mesh: texture (read once, shrunk to 256 px) x material colour, in linear light.
+   spots = [[mesh, vertex index], ...]; null when nothing could be read */
+const CT_TEX = new WeakMap();
+function ctTexPix(tex) { const im = tex && tex.image; if (!im || !im.width) return null; if (CT_TEX.has(im)) return CT_TEX.get(im);
+  let out = null; try { const W = 256, H = 256, cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), {width: W, height: H}), cx = cv.getContext('2d');
+    cx.drawImage(im, 0, 0, W, H); out = {W, H, d: cx.getImageData(0, 0, W, H).data, flip: tex.flipY !== false}; } catch (e) { out = null; }
+  CT_TEX.set(im, out); return out; }
+const ctLin = c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); };
+function ctTone(spots) { let r = 0, g = 0, b = 0, n = 0;
+  spots.forEach(([m, i]) => { const mat = ctMat(m.material), uv = m.geometry.attributes.uv, col = mat.color || new THREE.Color(1, 1, 1), px = mat.map && uv ? ctTexPix(mat.map) : null;
+    let tr = 1, tg = 1, tb = 1; if (px) { let u = ctComp(uv, i, 0) % 1, v = ctComp(uv, i, 1) % 1; if (u < 0) u += 1; if (v < 0) v += 1; if (px.flip) v = 1 - v;
+      const x = Math.min(px.W - 1, u * px.W | 0), y = Math.min(px.H - 1, v * px.H | 0), k = (y * px.W + x) * 4; if (px.d[k + 3] < 128) return; tr = ctLin(px.d[k]); tg = ctLin(px.d[k + 1]); tb = ctLin(px.d[k + 2]); }
+    r += tr * col.r; g += tg * col.g; b += tb * col.b; n++; });
+  return n ? new THREE.Color(r / n, g / n, b / n) : null; }
+/* the skin match onto a part's material. A glTF colour can't go past 1, so a part made LIGHTER (any channel x > 1) gets
+   the change baked into a copy of its texture (each texel x the match, in linear light); darker = its colour x the match */
+const CT_TONED = new Map();
+function ctToneMat(mat, tone) { const up = tone.r > 1.001 || tone.g > 1.001 || tone.b > 1.001, im = mat.map && mat.map.image;
+  if (!up || !im || !im.width) { mat.color.multiply(tone); mat.color.r = Math.min(1, mat.color.r); mat.color.g = Math.min(1, mat.color.g); mat.color.b = Math.min(1, mat.color.b); return; }
+  const key = mat.map.uuid + ':' + [tone.r, tone.g, tone.b].map(x => x.toFixed(3)).join(',');
+  let tex = CT_TONED.get(key); if (!tex) { try { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
+      const d = cx.getImageData(0, 0, cv.width, cv.height), L = [tone.r, tone.g, tone.b].map(k => Uint8Array.from({length: 256}, (_, v) => { const x = Math.min(1, ctLin(v) * k); return Math.round(255 * (x <= .0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - .055)); }));
+      for (let i = 0; i < d.data.length; i += 4) { d.data[i] = L[0][d.data[i]]; d.data[i + 1] = L[1][d.data[i + 1]]; d.data[i + 2] = L[2][d.data[i + 2]]; } cx.putImageData(d, 0, 0);
+      tex = new THREE.CanvasTexture(cv); ['encoding', 'flipY', 'wrapS', 'wrapT', 'magFilter', 'minFilter', 'anisotropy', 'format'].forEach(k => { tex[k] = mat.map[k]; }); tex.offset.copy(mat.map.offset); tex.repeat.copy(mat.map.repeat); tex.name = (mat.map.name || 'skin') + '_matched';
+      CT_TONED.forEach((t, k) => { if (k.split(':')[0] === mat.map.uuid) { t.dispose(); CT_TONED.delete(k); } }); if (CT_TONED.size > 6) { CT_TONED.forEach(t => t.dispose()); CT_TONED.clear(); } CT_TONED.set(key, tex); } catch (e) { console.warn('skin match: texture not readable', e); mat.color.multiply(tone); ['r', 'g', 'b'].forEach(c => { mat.color[c] = Math.min(1, mat.color[c]); }); return; } }
+  mat.map = tex; mat.needsUpdate = true; }
 function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirror(asset0) : asset0, meta = asset.meta, sJ = ctJoints(asset.scene), tJ = tgt.J, of = ctBoneMaps(asset.scene, sJ, tJ, o);
   if (!sJ.Hips || !tJ.Hips) return {error: 'one of the two skeletons has no hips bone'};
   if (o.bone) return ctOnBone(asset, tgt, o, sJ, tJ);
@@ -328,17 +355,58 @@ function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirro
     const al = ctAlign(seamsR[si], TP); ring.forEach((r, i) => { const s = al.at(i); r.to = s.p; r.tn = s.n(TN); r.tw = s.w(TWs); });
     zips.push({ring, TP, TN, TWs, al}); });
   const ringPts = []; zips.forEach(z => z.ring.forEach(r => ringPts.push(r)));
-  // the part eases into the seam over the blend distance, or over 1.5 x the farthest a seam point had to move (bodies in
-  // other rest poses), so a big move is spread out, never a fold
-  let snap = 0; ringPts.forEach(r => { snap = Math.max(snap, Math.hypot(r.to.x - r.x, r.to.y - r.y, r.to.z - r.z)); }); const RB = Math.max(R2, snap * 1.5); recipe.seam.blend = RB;
-  parts.forEach(pt => { const {n, pos, nor, wts} = pt;
-    for (let i = 0; i < n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; let d1 = Infinity, sx = 0, sy = 0, sz = 0, sw = 0, best = null;
-      for (const r of ringPts) { const d = Math.hypot(r.x - x, r.y - y, r.z - z); if (d < d1) { d1 = d; best = r; } }
-      if (!best || d1 > RB) continue;
-      for (const r of ringPts) { const d = Math.hypot(r.x - x, r.y - y, r.z - z); if (d > d1 + RB * .5) continue; const k = 1 / (d * d + 1e-8); sx += (r.to.x - r.x) * k; sy += (r.to.y - r.y) * k; sz += (r.to.z - r.z) * k; sw += k; }
-      const f = d1 < 1e-5 ? 1 : ctSmooth(1 - d1 / RB); pos[i * 3] = x + sx / sw * f; pos[i * 3 + 1] = y + sy / sw * f; pos[i * 3 + 2] = z + sz / sw * f;
-      const nn = new THREE.Vector3(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]).lerp(best.tn, f).normalize(); nor[i * 3] = nn.x; nor[i * 3 + 1] = nn.y; nor[i * 3 + 2] = nn.z;
-      const mw = new Map(); wts[i].forEach((w, b) => mw.set(b, w * (1 - f))); best.tw.forEach((w, b) => mw.set(b, (mw.get(b) || 0) + w * f)); wts[i] = mw; } });
+  /* the part eases into the seam ALONG ITS OWN SKIN (Daniel 2026-12-27: "ripped openings"). Two steps:
+     1. a best fit (move + turn + size) of the part's ring onto the seam, eased out along the part over half its length,
+        so a ring that sits 10 cm off (bodies in other rest poses / sizes) is carried there by the whole shoulder, not by
+        a few triangles at its edge;
+     2. what is left (the ring's own shape against the seam's) spread over the blend distance by a harmonic fill (seam
+        moves held, nothing moved past the blend distance, every point in between the average of its neighbours).
+     Distances are walked over the part's surface (Dijkstra over its welded edges), never through the air, so skin across
+     a fold (the armpit, the chest beside the arm) is never pulled to the seam. Normals and weights ease into the seam's by
+     the same walked distance */
+  { const base = [], N = parts.reduce((t, pt) => { base.push(t); return t + pt.n; }, 0), key = new Map(), wid = new Int32Array(N); let K = 0;
+    parts.forEach((pt, pi) => { for (let i = 0; i < pt.n; i++) { const k = Math.round(pt.pos[i * 3] * 1e4) + ',' + Math.round(pt.pos[i * 3 + 1] * 1e4) + ',' + Math.round(pt.pos[i * 3 + 2] * 1e4); let w = key.get(k); if (w === undefined) { w = K++; key.set(k, w); } wid[base[pi] + i] = w; } });
+    const px = new Float64Array(K * 3), nb = Array.from({length: K}, () => new Set());
+    parts.forEach((pt, pi) => { for (let i = 0; i < pt.n; i++) { const w = wid[base[pi] + i]; px[w * 3] = pt.pos[i * 3]; px[w * 3 + 1] = pt.pos[i * 3 + 1]; px[w * 3 + 2] = pt.pos[i * 3 + 2]; }
+      const I = pt.m.geometry.index.array; for (let t = 0; t < I.length; t += 3) for (let c = 0; c < 3; c++) { const u = wid[base[pi] + I[t + c]], v = wid[base[pi] + I[t + (c + 1) % 3]]; if (u !== v) { nb[u].add(v); nb[v].add(u); } } });
+    const g = new Float64Array(K).fill(Infinity), src = new Int32Array(K).fill(-1), fixed = new Uint8Array(K), heap = [];
+    const push = (d, v) => { heap.push([d, v]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    ringPts.forEach((r, ri) => r.at.forEach(([pi, i]) => { const w = wid[base[pi] + i]; if (g[w] === 0) return; g[w] = 0; src[w] = ri; fixed[w] = 1; push(0, w); }));
+    while (heap.length) { const [d, u] = pop(); if (d > g[u]) continue; for (const v of nb[u]) { const nd = d + Math.hypot(px[u * 3] - px[v * 3], px[u * 3 + 1] - px[v * 3 + 1], px[u * 3 + 2] - px[v * 3 + 2]); if (nd < g[v]) { g[v] = nd; src[v] = src[u]; push(nd, v); } } }
+    /* loose pieces of the part (a nail, a strap: not joined to the seam) take the walk of the nearest joined point, so they
+       follow the skin under them through the fit instead of staying behind */
+    { const reached = []; for (let w = 0; w < K; w++) if (isFinite(g[w])) reached.push(w);
+      if (reached.length) for (let w = 0; w < K; w++) { if (isFinite(g[w])) continue; let bd = Infinity, bw = -1; for (const r of reached) { const d = (px[w * 3] - px[r * 3]) ** 2 + (px[w * 3 + 1] - px[r * 3 + 1]) ** 2 + (px[w * 3 + 2] - px[r * 3 + 2]) ** 2; if (d < bd) { bd = d; bw = r; } }
+        g[w] = g[bw] + Math.sqrt(bd); src[w] = src[bw]; } }
+    let gmax = 0; for (let w = 0; w < K; w++) if (isFinite(g[w])) gmax = Math.max(gmax, g[w]);
+    // 1. best fit ring -> seam (Horn: rotation from the largest eigenvector of his 4x4 matrix), size from the spread
+    const A = ringPts.map(r => new THREE.Vector3(r.x, r.y, r.z)), B = ringPts.map(r => r.to.clone()), ca = new THREE.Vector3(), cb = new THREE.Vector3();
+    A.forEach(v => ca.add(v)); B.forEach(v => cb.add(v)); ca.multiplyScalar(1 / Math.max(1, A.length)); cb.multiplyScalar(1 / Math.max(1, B.length));
+    let sa = 0, sb = 0; const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; A.forEach((a0, i) => { const a = a0.clone().sub(ca), b0 = B[i].clone().sub(cb); sa += a.lengthSq(); sb += b0.lengthSq(); const x = [a.x, a.y, a.z], y = [b0.x, b0.y, b0.z]; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) M[r][c] += x[r] * y[c]; });
+    const sc = sa > 1e-12 ? Math.max(.6, Math.min(1.6, Math.sqrt(sb / sa))) : 1, q = ctHorn(M), T = p => p.clone().sub(ca).applyQuaternion(q).multiplyScalar(sc).add(cb);
+    const L1 = Math.max(R2 * 2, gmax * .5);
+    // 2. what is left after the fit, spread by the harmonic fill
+    const res = ringPts.map((r, i) => B[i].clone().sub(T(A[i]))); let rmax = 0; res.forEach(v => { rmax = Math.max(rmax, v.length()); });
+    const RB = Math.max(R2, rmax * 1.5); recipe.seam.blend = RB; recipe.seam.fit = {scale: +sc.toFixed(3), turn: +(2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI).toFixed(1), move: +ca.distanceTo(cb).toFixed(3)};
+    const D = new Float64Array(K * 3), band = [];
+    for (let w = 0; w < K; w++) { if (fixed[w]) { const v = res[src[w]]; D[w * 3] = v.x; D[w * 3 + 1] = v.y; D[w * 3 + 2] = v.z; } else if (g[w] < RB) { band.push(w); const v = res[src[w]], f = ctSmooth(1 - g[w] / RB); D[w * 3] = v.x * f; D[w * 3 + 1] = v.y * f; D[w * 3 + 2] = v.z * f; } }
+    for (let it = 0; it < 80; it++) band.forEach(w => { let sx = 0, sy = 0, sz = 0, c = 0; for (const v of nb[w]) { sx += D[v * 3]; sy += D[v * 3 + 1]; sz += D[v * 3 + 2]; c++; } if (c) { D[w * 3] = sx / c; D[w * 3 + 1] = sy / c; D[w * 3 + 2] = sz / c; } });
+    /* 3. near the seam the part lies down on the skin it replaces (the model's own cut-away part): each point within
+       the blend distance is moved toward the tangent plane of the nearest cut-away point, fully at the seam, fading
+       out, so the join leaves the seam along the model's own surface (no lip poking out of the skin or sinking in) */
+    const goneN = new Uint8Array(TS.K); let anyGone = false; for (let t = 0; t < TS.nt; t++) { if (!goes(R.reg[t]) || keep.has(TS.meshes[TS.tm[t]].o.userData.ctK)) continue; anyGone = true; for (let c = 0; c < 3; c++) goneN[TS.tn[t * 3 + c]] = 1; }
+    const onSkin = (x, y, z) => { const q = ctNearest(TS, x, y, z, v => goneN[v] === 1); if (q < 0) return null; const qx = TS.np[q * 3], qy = TS.np[q * 3 + 1], qz = TS.np[q * 3 + 2], nx = TS.nn[q * 3], ny = TS.nn[q * 3 + 1], nz = TS.nn[q * 3 + 2], d = (x - qx) * nx + (y - qy) * ny + (z - qz) * nz;
+      return Math.hypot(x - qx, y - qy, z - qz) > RB * 1.5 ? null : [x - nx * d, y - ny * d, z - nz * d]; };
+    const v3 = new THREE.Vector3(), n3 = new THREE.Vector3();
+    parts.forEach((pt, pi) => { const {pos, nor, wts} = pt; for (let i = 0; i < pt.n; i++) { const w = wid[base[pi] + i]; if (src[w] < 0 || !isFinite(g[w])) continue;
+        const f1 = fixed[w] ? 1 : ctSmooth(1 - g[w] / L1); v3.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); const t = T(v3); v3.lerp(t, f1);
+        pos[i * 3] = v3.x + D[w * 3]; pos[i * 3 + 1] = v3.y + D[w * 3 + 1]; pos[i * 3 + 2] = v3.z + D[w * 3 + 2];
+        if (anyGone && o.lieDown !== false && !fixed[w] && g[w] < RB) { const k = ctSmooth(1 - g[w] / RB), on = onSkin(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); if (on) for (let c = 0; c < 3; c++) pos[i * 3 + c] += (on[c] - pos[i * 3 + c]) * k; }
+        n3.set(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); n3.lerp(n3.clone().applyQuaternion(q), f1);
+        const f = fixed[w] ? 1 : g[w] < RB ? ctSmooth(1 - g[w] / RB) : 0, r = ringPts[src[w]];
+        if (f > 0) n3.lerp(r.tn, f); n3.normalize(); nor[i * 3] = n3.x; nor[i * 3 + 1] = n3.y; nor[i * 3 + 2] = n3.z;
+        if (f > 0) { const mw = new Map(); wts[i].forEach((x, b) => mw.set(b, x * (1 - f))); r.tw.forEach((x, b) => mw.set(b, (mw.get(b) || 0) + x * f)); wts[i] = mw; } } }); }
   // 7. the zip (into the part mesh holding most of the ring)
   zips.forEach(z => { const cnt = new Map(); z.ring.forEach(r => r.at.forEach(([pi]) => cnt.set(pi, (cnt.get(pi) || 0) + 1))); let host = 0, hv = -1; cnt.forEach((c, pi) => { if (c > hv) { hv = c; host = pi; } }); z.host = host; });
   parts.forEach((pt, pi) => { const g = pt.m.geometry, uvA = g.attributes.uv, extra = {pos: [], nor: [], uv: [], wts: [], idx: []}; let base = pt.n;
@@ -351,6 +419,13 @@ function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirro
         if (k >= NB || (i < NA && na <= nb)) { tri(ia, ib, A0 + ((i + 1) % NA)); i++; } else { tri(ia, ib, B0 + ord[(k + 1) % NB]); k++; } }
       base += NA + NB; });
     pt.extra = extra; });
+  /* skin match (Daniel 2026-12-27 "off skin tone"): the part's colour at its seam against the model's skin on the other
+     side of it; the part's colour is multiplied by the difference, so both sides meet in one tone (texture detail kept) */
+  const skinOf = new Set(); ringPts.forEach(r => r.at.forEach(([pi]) => { const m = ctMat0(parts[pi].m.material); skinOf.add((m && m.map) || m); }));
+  let tone = null; if (o.match !== false) { const ps = [], ts = []; ringPts.forEach(r => r.at.forEach(([pi, i]) => ps.push([parts[pi].m, i])));
+    seamsT.forEach(L => L.forEach(w => { const g0 = TS.rep[w], mi = ctMeshOf(TS, g0); ts.push([TS.meshes[mi].o, g0 - TS.meshes[mi].off]); }));
+    const a = ctTone(ps), b = ctTone(ts); if (a && b) { const k = (x, y) => Math.max(.05, Math.min(8, y / Math.max(1e-4, x))); tone = new THREE.Color(k(a.r, b.r), k(a.g, b.g), k(a.b, b.b));
+      recipe.seam.tone = {part: '#' + a.clone().convertLinearToSRGB().getHexString(), skin: '#' + b.clone().convertLinearToSRGB().getHexString(), mult: [tone.r, tone.g, tone.b].map(x => +x.toFixed(3))}; } }
   // 8. the recipe: plain arrays + bone names (goes onto any parse of the target)
   parts.forEach(pt => { const g = pt.m.geometry, ex = pt.extra, N = pt.n + ex.pos.length / 3, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uvA = g.attributes.uv, uv = uvA ? new Float32Array(N * 2) : null;
     pos.set(pt.pos); pos.set(ex.pos, pt.n * 3); nor.set(pt.nor); nor.set(ex.nor, pt.n * 3); if (uv) { for (let i = 0; i < pt.n; i++) { uv[i * 2] = uvA.getX(i); uv[i * 2 + 1] = uvA.getY(i); } uv.set(ex.uv, pt.n * 2); }
@@ -363,13 +438,14 @@ function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirro
     all.forEach((mw, i) => { const top = [...mw].filter(e => e[1] > 1e-5).sort((x, y) => y[1] - x[1]).slice(0, 4), t = top.reduce((s, e) => s + e[1], 0) || 1;
       top.forEach(([b, w], k) => { if (!at.has(b)) { at.set(b, names.length); names.push(b); } si[i * 4 + k] = at.get(b); sw[i * 4 + k] = w / t; });
       if (!top.length) { const b = tB.Hips ? tB.Hips.name : names[0]; if (!at.has(b)) { at.set(b, names.length); names.push(b); } si[i * 4] = at.get(b); sw[i * 4] = 1; } });
-    const mat = ctMat(pt.m.material); if (o.tint && o.tint !== '#ffffff') mat.color.multiply(new THREE.Color(o.tint));
-    recipe.parts.push({name: pt.m.name.replace(/^Cutout_/, 'Cutout_' + (meta.name || 'part') + '_'), pos, nor, uv, idx, bones: names, si, sw, mat}); });
+    const mat = ctMat(pt.m.material); if (tone) { const m0 = ctMat0(pt.m.material); if (skinOf.has((m0 && m0.map) || m0)) ctToneMat(mat, tone); } if (o.tint && o.tint !== '#ffffff') mat.color.multiply(new THREE.Color(o.tint));
+    recipe.parts.push({name: pt.m.name.replace(/^Cutout_/, 'Cutout_' + (meta.name || 'part') + '_'), pos, nor, uv, idx, zip0: I0.length, bones: names, si, sw, mat}); });
   // the target's edge points that slid onto the seam: per mesh, [vertex, dx, dy, dz] in the mesh's own space
   recipe.move = {}; if (moved.size) TS.meshes.forEach(M => { const key = M.o.userData.ctK, inv = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().copy(M.o.matrixWorld).invert()), out = [];
     for (let i = 0; i < M.n; i++) { const q = moved.get(TS.wOf[M.off + i]); if (!q) continue; const d = new THREE.Vector3(q.x - M.P[i * 3], q.y - M.P[i * 3 + 1], q.z - M.P[i * 3 + 2]).applyMatrix3(inv); out.push(i, d.x, d.y, d.z); }
     if (out.length) recipe.move[key] = Float32Array.from(out); });
   if (!removed.length) recipe.warn.push('nothing of the model was cut away');
+  { const ns = (meta.seams || []).length - seamsT.length; if (ns > 0) recipe.warn.push(ns + ' of the seams could not be placed on this model and stay open (try Fit off, Size, or erase the part\'s edge there)'); }
   return recipe; }
 /* where the seam's points land on the target's skin: from the middle of the loop out through each point, the first
    skin the line meets (a limb or neck of another size: its own surface, never the chest beside it); no skin met = the
@@ -409,6 +485,16 @@ function ctOnBone(asset, tgt, o, sJ, tJ) { const meta = asset.meta, find = (sc, 
     const mat = ctMat(m.material); if (o.tint && o.tint !== '#ffffff') mat.color.multiply(new THREE.Color(o.tint));
     recipe.parts.push({name: m.name.replace(/^Cutout_/, 'Cutout_' + (meta.name || 'part') + '_'), pos, nor, uv, idx: Uint32Array.from(ctIndex(g)), bones: [rb.name], ride: rb !== tb ? tb.name : '', si, sw, mat}); });
   return recipe; }
+/* Horn's closed form: the turn that best lays points a onto points b, from M = sum a b^T (both about their centres).
+   The quaternion is the eigenvector of his 4x4 matrix with the largest eigenvalue (Jacobi sweeps) */
+function ctHorn(M) { const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = M;
+  const N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, -xx + yy - zz, yz + zy], [xy - yx, zx + xz, yz + zy, -xx - yy + zz]];
+  const V = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+  for (let sw = 0; sw < 30; sw++) { let off = 0; for (let p = 0; p < 4; p++) for (let r = p + 1; r < 4; r++) off += N[p][r] * N[p][r]; if (off < 1e-18) break;
+    for (let p = 0; p < 4; p++) for (let r = p + 1; r < 4; r++) { if (Math.abs(N[p][r]) < 1e-15) continue; const th = (N[r][r] - N[p][p]) / (2 * N[p][r]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < 4; k++) { const a = N[k][p], b = N[k][r]; N[k][p] = c * a - s * b; N[k][r] = s * a + c * b; } for (let k = 0; k < 4; k++) { const a = N[p][k], b = N[r][k]; N[p][k] = c * a - s * b; N[r][k] = s * a + c * b; }
+      for (let k = 0; k < 4; k++) { const a = V[k][p], b = V[k][r]; V[k][p] = c * a - s * b; V[k][r] = s * a + c * b; } } }
+  let bi = 0; for (let i = 1; i < 4; i++) if (N[i][i] > N[bi][bi]) bi = i; const q = new THREE.Quaternion(V[1][bi], V[2][bi], V[3][bi], V[0][bi]); return q.lengthSq() > 1e-12 ? q.normalize() : new THREE.Quaternion(); }
 /* the seam as a smooth closed line (4 passes of neighbour averaging) */
 function ctSmoothRing(ring) { let C = ring.map(r => new THREE.Vector3(r.x, r.y, r.z)); for (let it = 0; it < 4; it++) C = C.map((p, i) => p.clone().multiplyScalar(.5).addScaledVector(C[(i + C.length - 1) % C.length], .25).addScaledVector(C[(i + 1) % C.length], .25)); return C; }
 function ctToLine(C, x, y, z) { let bd = Infinity; for (let i = 0; i < C.length; i++) { const a = C[i], b = C[(i + 1) % C.length], abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, l2 = abx * abx + aby * aby + abz * abz || 1e-12;
@@ -440,9 +526,12 @@ function ctAlign(ring, TP) { const NA = ring.length, NB = TP.length, A = ring.ma
     let cost = 0; for (let i = 0; i < NA; i += Math.max(1, NA >> 4)) { const s = at(uA0[i]); cost += P[s.k].clone().lerp(P[s.k2], s.t).distanceTo(A[i]); }
     if (!best || cost < best.cost) best = {cost, ord, uB, P}; }
   const {ord, uB, P} = best, ab = new THREE.Vector3(), q = new THREE.Vector3();
-  const proj = x => { let bu = 0, bd = Infinity; for (let j = 0; j < NB; j++) { const a = P[j], b = P[(j + 1) % NB]; ab.subVectors(b, a); const t = Math.max(0, Math.min(1, q.subVectors(x, a).dot(ab) / Math.max(1e-12, ab.lengthSq()))); q.copy(a).addScaledVector(ab, t); const d = q.distanceToSquared(x); if (d < bd) { bd = d; bu = uB[j] + t * (uB[j + 1] - uB[j]); } } return bu; };
+  // nearest place, looked for only within a tenth of the loop round where the ring's own length puts it (a ring that sits
+  // off the seam could otherwise land on the far side of the loop and drag the points after it there)
+  const cd = (u, e) => { const d = Math.abs(u - e) % 1; return Math.min(d, 1 - d); };
+  const proj = (x, e) => { let bu = e, bd = Infinity; for (let j = 0; j < NB; j++) { if (cd(uB[j], e) > .12 && cd(uB[j + 1] % 1, e) > .12) continue; const a = P[j], b = P[(j + 1) % NB]; ab.subVectors(b, a); const t = Math.max(0, Math.min(1, q.subVectors(x, a).dot(ab) / Math.max(1e-12, ab.lengthSq()))); q.copy(a).addScaledVector(ab, t); const d = q.distanceToSquared(x); if (d < bd) { bd = d; bu = uB[j] + t * (uB[j + 1] - uB[j]); } } return bu; };
   // places of the ring points, unwrapped and never going backwards (a loop of one turn)
-  const uR = A.map(proj); for (let i = 1; i < NA; i++) { while (uR[i] < uR[i - 1] - .5) uR[i] += 1; while (uR[i] > uR[i - 1] + .5) uR[i] -= 1; uR[i] = Math.min(uR[0] + 1, Math.max(uR[i], uR[i - 1])); }
+  const uR = A.map((x, i) => proj(x, uA0[i])); for (let i = 1; i < NA; i++) { while (uR[i] < uR[i - 1] - .5) uR[i] += 1; while (uR[i] > uR[i - 1] + .5) uR[i] -= 1; uR[i] = Math.min(uR[0] + 1, Math.max(uR[i], uR[i - 1])); }
   const sh = uR[0], seg = u => { u = ((u % 1) + 1) % 1; let k = 0; while (k < NB - 1 && uB[k + 1] < u) k++; const t = (u - uB[k]) / Math.max(1e-9, uB[k + 1] - uB[k]); return {a: ord[k], b: ord[(k + 1) % NB], t: Math.max(0, Math.min(1, t))}; };
   // the target loop walked from the ring's start place
   const fr = uB.slice(0, NB).map(u => (((u - sh) % 1) + 1) % 1); let k0 = 0; for (let k = 1; k < NB; k++) if (fr[k] < fr[k0]) k0 = k;

@@ -35,7 +35,7 @@ async function scanModels() { const L = C3D_BASES.map(b => ({file: b.file, name:
     for (const [f, k2] of await listDir('bases/' + n)) { const p = 'bases/' + n + '/' + f; if (k2 === 'file' && /\.glb$/i.test(f) && !L.some(b => b.file === p)) L.push({file: p, name: f.replace(/\.glb$/i, '').replace(/_/g, ' '), grp: n === 'cutout_bases' ? 'Made in Asset Studio' : 'Other bodies', sex: ''}); } }
   for (const [n, k] of await listDir('')) { if (k !== 'directory' || /^(bases|weapons3d|scenes|planets|_backups|charstudio3d|sync|ual_swordsman)$/.test(n)) continue;
     if ((await listDir(n)).some(([f, k2]) => k2 === 'file' && f === n + '.glb')) L.push({file: n + '/' + n + '.glb', name: n, grp: 'Fighters', sex: ''}); }
-  A.models = L; fillModelSel($('srcSel'), A.src && A.src.path); fillModelSel($('tgtSel'), A.put && A.put.tgt && A.put.tgt.path); }
+  A.models = L; fillModelSel($('srcSel'), A.src && A.src.path); fillModelSel($('tgtSel'), A.put && A.put.tgt && A.put.tgt.path); fillModelSel($('traceSel'), (A.trace && A.trace.path) || (A.put && A.put.asset && A.put.asset.meta.src)); }
 function fillModelSel(sel, keep) { const groups = {}; A.models.forEach(m => (groups[m.grp] = groups[m.grp] || []).push(m)); sel.innerHTML = '';
   ['Base bodies', 'Made in Asset Studio', 'Other bodies', 'Fighters'].forEach(g => { if (!groups[g]) return; const og = document.createElement('optgroup'); og.label = g;
     groups[g].forEach(m => { const o = document.createElement('option'); o.value = m.file; o.textContent = m.name; og.appendChild(o); }); sel.appendChild(og); });
@@ -203,7 +203,7 @@ async function pickAsset(path) { const buf = await load(path); if (!buf) { statu
   const asset = ctAsset(gl); if (!asset) { status(path + ' is not an Asset Studio asset.', true); return; }
   A.put.asset = asset; A.put.assetPath = path; localStorage.setItem('pbAssetPut', path); [...$('assetList').children].forEach(b => b.setAttribute && b.setAttribute('aria-pressed', b.title === path));
   const m = asset.meta; $('assetNote').innerHTML = '<b>' + esc(m.name || stem(path)) + '</b> from ' + esc(m.src || '?') + (m.root ? ', hangs from ' + esc(jointWord(m.root)) : '') + (m.made ? ' · ' + esc(m.made) : '') + '.';
-  if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); await regraft(); }
+  if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); traceDefault(); await regraft(); }
 function autoBodyName() { const t = A.put.tgt, a = A.put.asset; if (!t || !a) return; $('bodyName').value = cleanName(stem(t.path) + '_with_' + (a.meta.name || 'part')) + ($('mirror').checked ? '_mirrored' : ''); $('bodyName').dataset.auto = '1'; }
 $('bodyName').oninput = () => { $('bodyName').dataset.auto = '0'; };
 async function openTgt(path) { if (!path) return; stopPlay(); status('Loading ' + path + '…'); const buf = await load(path); if (!buf) { status('Could not read ' + path + '.', true); return; }
@@ -212,7 +212,7 @@ async function openTgt(path) { if (!path) return; stopPlay(); status('Loading ' 
   if (A.put.undo) A.put.undo(); A.put.undo = null; A.put.added = [];
   A.put.tgt = {path, buf, gl, scene: gl.scene, view: wScene || gl.scene, J, wScene, rig: rr && rr.rig, rigTxt: rr ? rr.txt : '', TS: null}; A.put.keep = new Set(); localStorage.setItem('pbAssetTgt', path);
   if (A.tab === 'put') { showGroup.clear(); lineGroup.clear(); showGroup.add(A.put.tgt.view); view('front'); }
-  fillBones(); if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); drawHud(); await regraft(); }
+  fillBones(); if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); drawHud(); tracePlace(); await regraft(); }
 /* the bone selector: "its own place" (cut + stitch) or any bone of the model as its rig file builds it (bones added in
    Rig Studio included), RIG_SPEC bones first by their plain names, the model's other bones after */
 function fillBones() { const t = A.put.tgt, sel = $('boneSel'), keep = sel.value; if (!t) return; const sc = t.wScene || t.scene, spec = [], other = [], seen = new Set();
@@ -223,7 +223,7 @@ function fillBones() { const t = A.put.tgt, sel = $('boneSel'), keep = sel.value
 function boneMode() { const on = !!$('boneSel').value; $('boneRows').hidden = !on; ['fit', 'thick', 'blend'].forEach(k => { $(k).closest('.row').hidden = on; }); }   // fit / thickness / seam blend only shape a stitched part
 $('boneSel').onchange = () => { boneMode(); regraftSoon(); };
 ['offX', 'offY', 'offZ', 'rotX', 'rotY', 'rotZ'].forEach(k => { $(k).oninput = regraftSoon; });
-const opts = () => ({bone: $('boneSel').value || '', off: ['offX', 'offY', 'offZ'].map(k => +$(k).value || 0), turn: ['rotX', 'rotY', 'rotZ'].map(k => +$(k).value || 0), fit: $('fit').checked, size: +$('size').value, thick: +$('thick').value, blend: +$('blend').value / 100, mirror: $('mirror').checked, tint: $('tint').value, keep: A.put.keep});
+const opts = () => ({bone: $('boneSel').value || '', off: ['offX', 'offY', 'offZ'].map(k => +$(k).value || 0), turn: ['rotX', 'rotY', 'rotZ'].map(k => +$(k).value || 0), fit: $('fit').checked, size: +$('size').value, thick: +$('thick').value, blend: +$('blend').value / 100, mirror: $('mirror').checked, match: $('match').checked, tint: $('tint').value, keep: A.put.keep});
 let regraftT = 0; function regraftSoon() { clearTimeout(regraftT); regraftT = setTimeout(regraft, 160); }
 async function regraft() { const P = A.put, t = P.tgt, a = P.asset; if (A.saving) { regraftSoon(); return; } stopPlay(); if (!t || !a) { drawPut(); return; } const job = ++P.job; status('Fitting ' + (a.meta.name || 'the part') + ' onto ' + stem(t.path) + '…'); await new Promise(r => setTimeout(r, 20)); if (job !== P.job) return;
   if (P.undo) { P.undo(); P.undo = null; } P.added = [];
@@ -234,7 +234,7 @@ async function regraft() { const P = A.put, t = P.tgt, a = P.asset; if (A.saving
   lightPart(); drawPut(); status('Fitted: ' + rec.parts.length + ' piece' + (rec.parts.length > 1 ? 's' : '') + ' on ' + stem(t.path) + (rec.warn.length ? ' (' + rec.warn.join('; ') + ')' : '') + '. Play tests it in motion; Save new body keeps it.', !!rec.warn.length); }
 /* the new part glows a little while fitting (view only: Save writes it as it is) */
 function lightPart(on) { const v = on === undefined ? $('hiPart').checked : on; A.put.added.forEach(m => { if (m.material.emissive) m.material.emissive.set(v ? 0x24345e : 0x000000); }); }
-function drawPut(err) { const P = A.put, el = $('putNote'), rl = $('removedList'); if (!P.asset) { el.innerHTML = 'Pick an asset above (cut one in tab 1 first).'; rl.hidden = true; return; } if (!P.tgt) { el.innerHTML = 'Pick the model to put it on.'; rl.hidden = true; return; }
+function drawPut(err) { const P = A.put, el = $('putNote'), rl = $('removedList'); { const tn = !err && P.recipe && P.recipe.seam && P.recipe.seam.tone, sw = c => '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;background:' + c + '"></span>'; $('toneNote').innerHTML = !$('match').checked ? '' : tn ? sw(tn.part) + ' → ' + sw(tn.skin) : (P.recipe && P.recipe.bone ? 'stitched parts only' : ''); $('toneNote').title = tn ? 'Part at its seam ' + tn.part + ', the model\'s skin there ' + tn.skin : ''; } if (!P.asset) { el.innerHTML = 'Pick an asset above (cut one in tab 1 first).'; rl.hidden = true; return; } if (!P.tgt) { el.innerHTML = 'Pick the model to put it on.'; rl.hidden = true; return; }
   if (err) { el.innerHTML = '<b>' + esc(err) + '.</b>'; rl.hidden = true; return; } const r = P.recipe; if (!r) return;
   if (r.bone) { el.innerHTML = 'It rides <b>' + esc(jointWord(r.bone.name)) + '</b> whole; the model is kept whole (nothing cut). Offset and Turn move it about that joint.'; rl.hidden = true; return; }
   el.innerHTML = 'The model\'s own ' + esc(P.asset.meta.root ? jointWord(P.asset.meta.root).toLowerCase() : 'part') + ' is cut away along the same line and the asset is joined there; points within the seam blend follow the model\'s skin weights, so the join bends with it. The model\'s rig is not changed. Cut away from the model (untick to keep a piece):';
@@ -244,6 +244,29 @@ function drawPut(err) { const P = A.put, el = $('putNote'), rl = $('removedList'
 ['size', 'thick', 'blend'].forEach(k => { $(k).oninput = () => { $(k + 'N').value = $(k).value; regraftSoon(); }; $(k + 'N').onchange = () => { $(k).value = $(k + 'N').value; $(k + 'N').value = $(k).value; regraftSoon(); }; });
 $('fit').onchange = regraftSoon; $('hiPart').onchange = () => lightPart(); $('mirror').onchange = () => { if ($('bodyName').dataset.auto === '1') autoBodyName(); regraftSoon(); }; $('tint').oninput = regraftSoon; $('tintReset').onclick = () => { $('tint').value = '#ffffff'; regraftSoon(); };
 $('tgtSel').onchange = () => openTgt($('tgtSel').value);
+$('match').onchange = regraftSoon;
+/* Trace (Daniel 2026-12-27): another model drawn see-through over the one being fitted, standing on its hips (and scaled
+   to its body size when Same size is on), to check the part lines up. View only: never cut, saved or played */
+const traceGroup = new THREE.Group(); scene.add(traceGroup); A.trace = {path: '', root: null, inner: null, mats: [], job: 0};
+function traceShow() { traceGroup.visible = $('traceOn').checked && A.tab === 'put' && !(A.put && A.put.play) && !!(A.trace && A.trace.root); $('traceRows').hidden = !$('traceOn').checked; }
+function traceLook() { const op = +$('traceOp').value, ghost = $('traceTint').checked; A.trace.mats.forEach(([m, c, map]) => { m.opacity = op; m.color.copy(ghost ? new THREE.Color(0x4fc3ff) : c); m.map = ghost ? null : map; m.needsUpdate = true; }); }
+function tracePlace() { const T = A.trace, t = A.put && A.put.tgt; if (!T.root || !t) return; T.root.position.set(0, 0, 0); T.root.scale.setScalar(1); T.root.updateMatrixWorld(true);
+  const J = ctJoints(T.inner), k = $('traceFit').checked ? (ctSize(t.J) / (ctSize(J) || 1) || 1) : 1, h = J.Hips || new THREE.Vector3(), th = t.J.Hips || new THREE.Vector3();
+  T.root.scale.setScalar(k); T.root.position.copy(th).addScaledVector(h, -k); T.root.updateMatrixWorld(true); }
+async function openTrace() { const path = $('traceSel').value, T = A.trace, job = ++T.job; if (T.root) T.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); T.mats.forEach(([m]) => m.dispose()); traceGroup.clear(); T.root = null; T.mats = []; T.path = ''; if (!path || !$('traceOn').checked) { traceShow(); return; }
+  status('Loading ' + path + ' to trace…'); const buf = await load(path); if (job !== T.job) return; if (!buf) { status('Could not read ' + path + '.', true); return; }
+  let gl; try { gl = await c3dParse(buf); } catch (e) { status(path + ' could not be read: ' + e.message, true); return; }
+  const rr = await readRig(path); if (job !== T.job) return; if (rr && rr.rig) { try { rfApply(gl.scene, rr.rig); } catch (e) { console.warn(e); } }   // as Character Studio shows it by default
+  gl.scene.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; o.renderOrder = 10;
+    const one = m0 => { const m = new THREE.MeshBasicMaterial({map: (m0 && m0.map) || null, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide, skinning: !!o.isSkinnedMesh}); T.mats.push([m, m0 && m0.color ? m0.color.clone() : new THREE.Color(1, 1, 1), (m0 && m0.map) || null]); return m; };   /* drawn over the model (an overlay), its own front faces only */
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+  T.inner = gl.scene; T.root = new THREE.Group(); T.root.add(gl.scene); traceGroup.add(T.root); T.path = path; localStorage.setItem('pbAssetTrace', path);
+  tracePlace(); traceLook(); traceShow(); status('Tracing ' + stem(path) + ' over ' + (A.put.tgt ? stem(A.put.tgt.path) : 'the model') + '.'); }
+$('traceOn').onchange = () => { if ($('traceOn').checked && $('traceSel').value !== A.trace.path) openTrace(); traceShow(); };
+$('traceSel').onchange = openTrace; $('traceFit').onchange = tracePlace; $('traceTint').onchange = traceLook;
+$('traceOp').oninput = () => { $('traceOpN').value = $('traceOp').value; traceLook(); }; $('traceOpN').onchange = () => { $('traceOp').value = $('traceOpN').value; traceLook(); };
+/* the traced model defaults to the model the asset was cut from */
+function traceDefault() { const m = A.put && A.put.asset && A.put.asset.meta, want = (m && m.src) || localStorage.getItem('pbAssetTrace') || ''; fillModelSel($('traceSel'), want); if ($('traceOn').checked && $('traceSel').value !== A.trace.path) openTrace(); }
 $('delAsset').onclick = async () => { const p = A.put.assetPath; if (!p || !A.dir) return; if (await PBSync.ask('Delete ' + p + '? A copy goes to _backups.', ['Delete', 'Cancel']) !== 0) return;
   const h = await dirHandle(CT_DIR); for (const f of [stem(p) + '.glb', stem(p) + '.png']) { try { await PBSafe.backupFile(h, f); await h.removeEntry(f); } catch (e) {} }
   A.put.asset = null; A.put.assetPath = ''; if (A.put.undo) { A.put.undo(); A.put.undo = null; } await scanAssets(); drawPut(); status('Deleted ' + p + ' (copy in _backups).'); };
@@ -254,11 +277,12 @@ async function fillClips() { const sel = $('clipSel'); sel.innerHTML = ''; const
   const list = CLIPS.gl.animations.map(c => c.name).sort((x, y) => (want.indexOf(x) < 0 ? 99 : want.indexOf(x)) - (want.indexOf(y) < 0 ? 99 : want.indexOf(y)) || x.localeCompare(y));
   list.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); sel.value = localStorage.getItem('pbAssetClip') || list.find(n => /^run/.test(n)) || list[0] || ''; }
 const clock = new THREE.Clock();
-function stopPlay() { const P = A.put; if (!P.play) return; P.play.mixer.stopAllAction(); showGroup.remove(P.play.scene); if (P.tgt && A.tab === 'put') showGroup.add(P.tgt.view); P.play = null; $('playBtn').setAttribute('aria-pressed', false); $('playBtn').textContent = 'Play'; }
+function stopPlay() { const P = A.put; if (!P.play) return; P.play.mixer.stopAllAction(); showGroup.remove(P.play.scene); if (P.tgt && A.tab === 'put') showGroup.add(P.tgt.view); P.play = null; $('playBtn').setAttribute('aria-pressed', false); $('playBtn').textContent = 'Play'; traceShow(); }
 async function play() { const P = A.put; if (P.play) { stopPlay(); return; } if (!P.tgt || !P.recipe) { status('Put an asset on a model first.', true); return; } if (!CLIPS.gl) await fillClips(); const name = $('clipSel').value, clip = CLIPS.gl && CLIPS.gl.animations.find(c => c.name === name); if (!clip) { status('No game move to play.', true); return; }
   status('Building the new body as the game does…'); const gl = await c3dParse(P.tgt.buf.slice(0)); ctTag(gl.scene); ctGraftApply(gl.scene, P.recipe); if (P.tgt.rig) { try { rfApply(gl.scene, P.tgt.rig); } catch (e) { console.warn(e); } }
   let c = null; try { c = rtClips([clip], CLIPS.gl.scene, gl.scene)[name]; } catch (e) { status('Could not fit ' + name + ' to this body: ' + e.message, true); return; }
-  const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(c).play(); showGroup.remove(P.tgt.view); showGroup.add(gl.scene); P.play = {scene: gl.scene, mixer};
+  gl.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });   // a clip that carries the body off its rest box must not cull it
+  const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(c).play(); showGroup.remove(P.tgt.view); showGroup.add(gl.scene); P.play = {scene: gl.scene, mixer}; traceShow();
   localStorage.setItem('pbAssetClip', name); $('playBtn').setAttribute('aria-pressed', true); $('playBtn').textContent = 'Stop'; status('Playing ' + name + ' on the new body (as the game builds it). Stop goes back to the fitting view.'); }
 $('playBtn').onclick = play; $('clipSel').onchange = () => { if (A.put.play) { stopPlay(); play(); } };
 async function saveBody() { const P = A.put, t = P.tgt; if (!t || !P.recipe) { status('Put an asset on a model first.', true); return; } if (!A.dir) { status('Pick the characters folder first (top left).', true); return; }
@@ -268,7 +292,7 @@ async function saveBody() { const P = A.put, t = P.tgt; if (!t || !P.recipe) { s
   stopPlay(); status('Saving ' + path + '…'); A.saving = true;   // (a refit while the model is out in the export would see it empty)
   try { const un = t.view !== t.scene ? ctGraftApply(t.scene, P.recipe) : null, X = ctExportScene(t.gl); let buf; lightPart(false); try { buf = await ctExport(X.ex, X.clips(t.gl.animations)); } finally { X.done(); lightPart(); if (un) un(); }   // the file = the plain model + the part (the view shows it as the rig file builds it)
     const B = A.models.find(m => m.file === t.path), from = {format: CT_BODY_FORMAT, version: CT_VERSION, name, from: t.path, sex: (B && B.sex) || P.asset.meta.sex || '', made: new Date().toISOString().slice(0, 10),
-      parts: [Object.assign({asset: P.assetPath}, (({bone, off, turn, fit, size, thick, blend, mirror, tint}) => ({bone, off, turn, fit, size, thick, blend, mirror, tint}))(opts()), {kept: [...P.keep]})]};
+      parts: [Object.assign({asset: P.assetPath}, (({bone, off, turn, fit, size, thick, blend, mirror, match, tint}) => ({bone, off, turn, fit, size, thick, blend, mirror, match, tint}))(opts()), {kept: [...P.keep]})]};
     { const prev = t.path.startsWith(CT_BODY_DIR + '/') ? await load(t.path.replace(/\.glb$/i, '.json')) : null; if (prev) { try { const j = JSON.parse(new TextDecoder().decode(prev)); from.from = j.from || from.from; from.sex = j.sex || from.sex; from.parts = (j.parts || []).concat(from.parts); } catch (e) {} } }
     // (a body saved over one that had a rig file, from a model without one: the old rig file goes to _backups)
     PBSync.hold(); try { await writeFile(path, buf); if (t.rigTxt) await writeFile(rigPath(path), t.rigTxt); else { const h = await dirHandle(CT_BODY_DIR), f = name + '.rig.json'; try { await h.getFileHandle(f); await PBSafe.backupFile(h, f); await h.removeEntry(f); } catch (e) {} } await writeFile(CT_BODY_DIR + '/' + name + '.json', JSON.stringify(from, null, 1)); } finally { PBSync.release(); }
@@ -281,7 +305,7 @@ function setTab(t) { A.tab = t; $('tabCut').setAttribute('aria-selected', t === 
   stopPlay(); showGroup.clear(); lineGroup.clear(); setTool(A.tool);
   if (t === 'cut') { if (A.src) { A.src.disp.forEach(d => showGroup.add(d.mesh)); drawLines(); } }
   else { if (A.put.tgt) showGroup.add(A.put.tgt.view); drawPut(); if (!CLIPS.gl) fillClips(); }
-  view('front'); drawHud(); localStorage.setItem('pbAssetTab', t); }
+  view('front'); drawHud(); traceShow(); localStorage.setItem('pbAssetTab', t); }
 $('tabCut').onclick = () => setTab('cut'); $('tabPut').onclick = () => setTab('put');
 function drawHud() { const h = $('hud'); if (A.tab === 'cut') { const s = A.src; h.innerHTML = s ? '<b>' + esc(stem(s.path)) + '</b> · ' + (A.tool === 'draw' ? 'Draw: drag along the skin' : 'Pick: click a side') + '<br>' + s.loops.length + ' loop' + (s.loops.length === 1 ? '' : 's') + (s.open ? ' + 1 open line' : '') : ''; }
   else { const P = A.put; h.innerHTML = P.tgt ? '<b>' + esc(stem(P.tgt.path)) + '</b>' + (P.asset ? ' + ' + esc(P.asset.meta.name || 'part') : '') + (P.play ? '<br>Playing (as the game builds it)' : '') : ''; } }
