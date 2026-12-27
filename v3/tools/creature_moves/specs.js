@@ -64,7 +64,7 @@ function quad(r,o){o=o||{};const big=o.big||1,s=r.spine,n=r.neck,legs=r.legs,ear
       // the upper legs droop toward the ground once lying, the lower ones stay out
       if(sideK){o[b[0]]=o[b[0]].map((v,q)=>q===2?v+side*(up?14:-4)*sideK:v);}});return o;};
   const dd=1.6*big,ti=.9*big*(o.tiK||1),piv=[-side*(o.pivot||.13),0,0];
-  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop==null?1:o.torsoDrop,torso:s,loose:esc([...n,r.head]),looseMax:o.neckMax||30,floppy:esc([r.jaw,...ear,...tail,...(r.trunk||[]),...(o.legFlop?legs.map(L=>L.b.slice(1)).flat():[])]),floppyMax:o.flopMax||45,...(o.settle||{})},settleFrom:ti+.1*big,settleDur:o.settleDur,lag:Object.assign({[r.head]:.05},lagE),show:[0,.07,.3,.55,.75,.9,1,1.2,1.6].map(x=>x*big),
+  const die={dur:dd,ground:'touch',touchFrom:0,settle:{torsoDrop:o.torsoDrop==null?1:o.torsoDrop,torso:s,loose:esc([...n,r.head]),looseMax:o.neckMax||30,floppy:esc([r.jaw,...ear,...tail,...(r.trunk||[]),...(o.legFlop?legs.map(L=>L.b.slice(1)).flat():[])]),floppyMax:o.flopMax||45,...(o.settle||{})},settleFrom:o.settleAt!=null?o.settleAt*dd:ti+.1*big,settleDur:o.settleDur,lag:Object.assign({[r.head]:.05},lagE),show:[0,.07,.3,.55,.75,.9,1,1.2,1.6].map(x=>x*big),
     keys:[K(0,'lin',{}),K(.07*big,'snap',hitP(1.25)),
       K(.36*big,'out',{plant:false,root:{t:[0,-(o.sink||.15),0],r:[8,0,side*6]},bones:B(sp(s,sw,[3,0,0]),head(o.trunkUp?-12:10,0,0),legPose(1.25*(o.fold||1)),o.trunkUp?sp(r.trunk,r.trunk.map((_,i)=>1+i*.3),[-14,0,0]):{})}),
       K(.62*big,'in',{plant:false,root:{t:[0,-(o.sink||.15)-.02,0],r:[5,side*4,side*38],pivot:piv},bones:B(head(o.trunkUp?-8:8,0,side*10),legPose(.9*(o.fold||1)),o.trunkUp?sp(r.trunk,r.trunk.map((_,i)=>1+i*.3),[-10,0,0]):{})}),
