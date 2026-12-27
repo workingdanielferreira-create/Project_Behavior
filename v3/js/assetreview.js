@@ -93,7 +93,10 @@ const lookable = i => !(i.cat === 'fighters' && !i.tris);   // a clips-only figh
 const inDeck = (cat, a, group) => ITEMS.filter(i => i.cat === cat && (!group || i.group === group || i.group.startsWith(group + '/')) && (a === 'look' ? lookable(i) : a.slice(5) in i.clips));
 function counts(cat, a, group) { const L = inDeck(cat, a, group); let n = 0, w = 0; for (const i of L) { const s = stateOf(i, a); if (s === 'new' || s === 'changed') n++; else if (s === 'work') w++; } return {all: L.length, todo: n, work: w}; }
 function catTodo(cat) { let n = 0; for (const i of ITEMS) if (i.cat === cat) { if (lookable(i) && needs(i, 'look')) n++; for (const c in i.clips) if (needs(i, 'clip:' + c)) n++; } return n; }
-function drawPick() { const P = $('pick'); if (!MAN) { P.innerHTML = '<h2>No model list yet</h2><p>Open this page with <b>Asset Review 3D.bat</b> in the game folder: it lists the models first (v3/tools/review_manifest.py writes v3/data/review.gen.js).</p>'; return; }
+const HOW = '<p>Close this window and double-click <b>Asset Review 3D.bat</b> in your game folder (beside Update V3.bat). It lists the models first, then opens this page with the right to read them from disk.</p><p>No <b>Asset Review 3D.bat</b> there? Run <b>Update V3.bat</b> once more: the first update after this tool came out could not fetch it yet.</p>';
+let canRead = true;   // false = opened without the .bat: the browser may not read the models from disk
+function drawPick() { const P = $('pick'); if (!MAN) { P.innerHTML = '<h2>Open it with Asset Review 3D.bat</h2>' + HOW; return; }
+  if (!canRead) { P.innerHTML = '<h2>Open it with Asset Review 3D.bat</h2><p>This window was opened another way, so it cannot read the 3D models (the browser blocks it).</p>' + HOW; return; }
   if (!CAT[SETS.cat]) SETS.cat = CATS[0].id; const A = aspectsOf(SETS.cat); if (!A.some(a => a[0] === SETS.asp)) SETS.asp = A.length ? A[0][0] : 'look';
   const groups = [...new Set(ITEMS.filter(i => i.cat === SETS.cat).map(i => i.group.split('/')[0]).filter(Boolean))].sort(); if (SETS.group && !groups.includes(SETS.group)) SETS.group = '';
   const c = counts(SETS.cat, SETS.asp, SETS.group), deckN = SETS.filter === 'todo' ? c.todo : SETS.filter === 'work' ? c.work : c.all;
@@ -318,7 +321,9 @@ PBEditIn.mount({self: 'assetreview', at: document.querySelector('.bar h1'), stat
   context: () => { const c = S.cur; if (!c) return {}; const p = c.it.path, a = c.a === 'look' ? '' : c.a.slice(5);
     if (c.it.cat === 'fighters') return {char: p.split('/')[1], file: p.slice(11), action: a}; if (p.startsWith('characters/bases/')) return {base: p.slice(11), file: p.slice(11)}; return p.startsWith('characters/') ? {file: p.slice(11), action: a} : {}; }});
 drawMute(); drawRank(); resize(); loop();
+// opened from disk without the .bat (another studio's Edit in, a double-click on the page): the models cannot be read
+if (location.protocol === 'file:') xhr('../js/editin.js').catch(() => { canRead = false; status('Open it with Asset Review 3D.bat (see the middle).', true); openPick(); });
 (() => { const want = PBEditIn.take('file') || PBEditIn.take('base'), act = PBEditIn.take('action'), it = want && ITEMS.find(i => i.path === 'characters/' + want);
   if (it) { SETS.cat = it.cat; SETS.asp = act && act in it.clips ? 'clip:' + act : 'look'; SETS.group = ''; deal(idOf(it)); } else openPick();
-  if (!MAN) status('No model list: open it with Asset Review 3D.bat.', true); else if (!S.cur) status(ITEMS.length + ' models listed. Pick a deck.');
+  if (!MAN) status('Open it with Asset Review 3D.bat (see the middle).', true); else if (!S.cur) status(ITEMS.length + ' models listed. Pick a deck.');
   if (window.showDirectoryPicker && window.indexedDB && !inFrame()) db('readonly', st => st.get('dir')).then(async h => { if (!h || !h.queryPermission) return; if (await h.queryPermission({mode: 'readwrite'}) === 'granted') return useFolder(h); const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; b.onclick = async () => { if (await h.requestPermission({mode: 'readwrite'}) === 'granted') useFolder(h); }; }).catch(() => {}); })();

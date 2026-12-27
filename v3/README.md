@@ -3063,6 +3063,9 @@ assets needed to be updated or reviewed for a specific category of something ass
   `characters/review/review_todo.md`: every standing Needs work, grouped, with the reasons and notes, for Claude ("Copy the to-do list" puts it on the clipboard).
   The browser keeps a copy, so verdicts made before the folder is linked are saved once it is. Live sync + Edit in like the other studios (Edit in from
   another studio with `?file=` deals that model first).
+- **Open it with the .bat**: opened any other way (another studio's Edit in, a double-click on the page) the browser cannot read the models from disk, so the
+  page says so in the middle instead of dealing (it tests one read at start). The first Update V3 after this tool came out could not fetch the .bat yet
+  (the updater lists what it fetches and ran its old copy): a second Update V3 brings it.
 - Not done: scenes (they need their cast), FX and planets (not .glb files), judging more than one thing per card.
 
 ## Character Studio 3D (Daniel 2026-12-13)
