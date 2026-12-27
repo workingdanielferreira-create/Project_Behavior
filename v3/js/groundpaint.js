@@ -23,11 +23,11 @@ const V3 = () => new THREE.Vector3(), WP = () => WorldPaint, FACE = [[0, 1, 2, 1
    edge = width of the fading edge (share of the radius), wear = how much of the planet shows through, tone = brightness spread */
 const KIND = {
   gravel: {mode: 'loose', n: 1.1, edge: .5, wear: .3}, tar: {mode: 'loose', n: .8, turn: 0, edge: .16, wear: .12}, sand: {mode: 'loose', n: 1.2, edge: .75, wear: .35}, beaten: {mode: 'loose', n: 1, edge: .7, wear: .4},
-  rocky: {mode: 'loose', n: 1, edge: .6, wear: .35}, grass: {mode: 'loose', n: 1.2, edge: .8, wear: .5}, river_cobble: {mode: 'loose', n: .8, sharp: 1, edge: .3, wear: .25, soil: 1}, stony_dirt: {mode: 'loose', n: 1, edge: .6, wear: .35},
-  flagstone: {mode: 'loose', n: .7, sharp: 1, edge: .3, wear: .25, soil: 1}, crazy_paving: {mode: 'loose', n: .7, sharp: 1, edge: .3, wear: .25, soil: 1}, woodchip: {mode: 'loose', n: 1.1, edge: .55, wear: .3}, mud: {mode: 'loose', n: 1, edge: .7, wear: .25},
+  rocky: {mode: 'loose', n: 1, edge: .6, wear: .35}, grass: {mode: 'loose', n: 1.2, green: .45, edge: .8, wear: .5}, river_cobble: {mode: 'loose', n: .8, sharp: 1, edge: .3, wear: .25, soil: 1}, stony_dirt: {mode: 'loose', n: 1, edge: .6, wear: .35},
+  flagstone: {mode: 'loose', n: .7, sharp: 1, edge: .3, wear: .25, soil: 1}, crazy_paving: {mode: 'loose', n: .7, sharp: 1, edge: .3, wear: .25, soil: 1}, woodchip: {mode: 'loose', n: 1.1, edge: .55, wear: .3}, mud: {mode: 'loose', n: 1, grit: 1.5, under: .6, edge: .7, wear: .25},
   snow: {mode: 'loose', n: .9, grit: 1.2, under: .15, edge: .7, wear: .15}, leaves: {mode: 'loose', n: 1.2, grit: 1.5, under: .5, edge: .8, wear: .3}, cracked_mud: {mode: 'loose', n: .8, sharp: 1, edge: .5, wear: .2}, red_sand: {mode: 'loose', n: 1.2, edge: .75, wear: .3},
   cobble: {mode: 'rows', J: [3, 81, 151, 225, 301, 367, 445], edge: .3, wear: .25, soil: 1}, pavement: {mode: 'rows', J: [0, 51, 102, 153, 205, 257, 308, 359, 411, 461], edge: .2, wear: .18, soil: 1},
-  brick: {mode: 'rows', J: [26, 53, 81, 109, 138, 166, 194, 223, 252, 281, 311, 340, 368, 397, 425, 453, 482, 510], edge: .22, wear: .2, soil: 1}, yellow_brick: {mode: 'rows', J: [27, 73, 123, 166, 210, 257, 303, 347, 396, 444, 489], edge: .22, wear: .18, soil: 1},
+  brick: {mode: 'rows', J: [26, 53, 81, 109, 138, 166, 194, 223, 252, 281, 311, 340, 368, 397, 425, 453, 482, 510], edge: .22, wear: .2, soil: 1}, yellow_brick: {mode: 'rows', far: .72, J: [27, 73, 123, 166, 210, 257, 303, 347, 396, 444, 489], edge: .22, wear: .18, soil: 1},
   mossy_cobble: {mode: 'rows', J: [21, 54, 91, 120, 156, 185, 218, 256, 294, 330, 358, 394, 429, 466, 496], edge: .32, wear: .35, soil: 1}, slabs: {mode: 'rows', J: [0, 85, 170, 256, 341, 426], edge: .16, wear: .15, soil: 1},
   overgrown_cobble: {mode: 'rows', J: [1, 24, 49, 68, 88, 111, 136, 163, 187, 211, 234, 257, 280, 305, 324, 344, 367, 392, 419, 443, 466, 490], edge: .36, wear: .5, soil: 1},
   boardwalk: {mode: 'rows', cols: 1, J: [30, 86, 143, 201, 257, 316, 372, 431, 488], edge: .06, wear: 0, tone: .16}, hex: {mode: 'snap', cell: [9, 5], edge: .2, wear: .16, soil: 1}, herringbone: {mode: 'herring', grain: 'beaten', edge: .22, wear: .2, soil: 1}};
@@ -85,7 +85,7 @@ const PAINT = `
   #ifdef G_MASK
   if ( s < - 2.3 * uEdge ) discard;
   #endif
-  vec3 g = gGround( row ); g = mix( g, uOwn, smoothstep( 4., 22., gPx ) * .5 ); float l = gLum( g );
+  vec3 g = gGround( row ); g = mix( g, uOwn, smoothstep( 4., 22., gPx ) * G_FAR ); float l = gLum( g );
   float big = gN( vGp * .11 ), mid = gN( vGp * .37 + 9. ), sml = gN( vGp * 1.4 + 31. ), fine = gN( vGp * 5.3 );
   g *= 1. + ( big - .5 ) * .30 + ( mid - .5 ) * .22 + ( sml - .5 ) * .12 + ( row - .5 ) * uTone; g = mix( g, g * vec3( 1.10, 1., .84 ), smoothstep( .35, .8, gN( vGp * .21 + 57. ) ) * .7 );
   #ifdef G_MASK
@@ -93,7 +93,7 @@ const PAINT = `
   float t = min( s / uEdge, 1.6 ) + wob * .55, lim = s / uEdge; float thin = smoothstep( .62 - uWear * .28, .9 - uWear * .2, mid * .55 + sml * .3 + fine * .15 + ( gN( vGp * .06 + 80. ) - .5 ) * .35 ) * uWear;
   t -= thin * 2.4; float a = smoothstep( - .12, G_SOFT, t + grain ) * smoothstep( -1.6, -1.1, lim );
   #ifdef G_SOIL
-  float e = smoothstep( -.1, .9, min( s / uEdge, 1.6 ) + .55 + wob * .7 - thin * .9 + ( gN( vGp * 9. ) - .5 ) * 1.3 + ( gN( vGp * 24. ) - .5 ) * 1.2 ) * .85 * smoothstep( -2.3, -1.6, lim ); vec3 so = uDirt * ( .74 + sml * .22 + fine * .16 + gN( vGp * 17. ) * .24 ); float o = a + ( 1. - a ) * e; g = mix( so, g, a / max( o, 1e-3 ) ); a = o;
+  float e = smoothstep( -.1, .9, min( s / uEdge, 1.6 ) + .55 + wob * .7 - thin * .9 + ( ( gN( vGp * 9. ) - .5 ) * 1.3 + ( gN( vGp * 24. ) - .5 ) * 1.2 ) * ( 1. - .75 * smoothstep( 4., 16., gPx ) ) ) * .85 * smoothstep( -2.3, -1.6, lim ); vec3 so = uDirt * ( .74 + sml * .22 + fine * .16 + gN( vGp * 17. ) * .24 ); float o = a + ( 1. - a ) * e; g = mix( so, g, a / max( o, 1e-3 ) ); a = o;
   #else
   g = mix( mix( g, uDirt, .35 ), g, smoothstep( .2, 1., a ) );   // the last grains lie in trodden, shaded ground: a soft fringe under them
   float e = smoothstep( -.35, .75, min( s / uEdge, 1.6 ) + wob * .55 - thin * 1.8 + ( gN( vGp * 11. ) - .5 ) * .9 + ( gN( vGp * 27. ) - .5 ) * .9 ) * G_UNDER * smoothstep( -1.7, -.9, lim ), o = a + ( 1. - a ) * e; g = mix( mix( uDirt, uOwn, .45 ) * ( .72 + fine * .2 ), g, a / max( o, 1e-3 ) ); a = o;
@@ -112,11 +112,12 @@ function meanOf(k) { const c = new THREE.Color((WP().PATHS.find(p => p[0] === k)
 function material(w, k, o) { const K = kindOf(k), P = WP().PATHS.find(p => p[0] === k), tile = Math.max(.1, P[4] * (o.s || 100) / 100), mask = o.mask !== false, mean = meanOf(k), J = K.J && K.J.map(j => K.cols ? j / 512 : 1 - j / 512).map(v => v >= 1 ? 0 : v).sort((a, b) => a - b);
   const edge = edgeOf(K, o.r || 1.6, o.e) + .03;
   const m = w.nbMat(new THREE.MeshToonMaterial(Object.assign({color: toneOf(w), map: WP().groundTex(K.grain || k), gradientMap: w.grad, extensions: {derivatives: true, shaderTextureLOD: true}}, mask ? {depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6} : {}, o.opts || {})));
-  const num = v => { const s = String(+v); return /[.e]/.test(s) ? s : s + '.'; }, defs = [`#define G_MEAN ${num(mean.toFixed(3))}`, `#define G_GRAIN ${num(K.grit || (K.soil ? 1.9 : 2.4))}`, `#define G_UNDER ${num(K.under == null ? .42 : K.under)}`, `#define G_SOFT ${K.soil ? '.16' : '.42'}`];
+  const num = v => { const s = String(+v); return /[.e]/.test(s) ? s : s + '.'; }, defs = [`#define G_MEAN ${num(mean.toFixed(3))}`, `#define G_GRAIN ${num(K.grit || (K.soil ? 1.9 : 2.4))}`, `#define G_FAR ${num(K.far || .5)}`, `#define G_UNDER ${num(K.under == null ? .42 : K.under)}`, `#define G_SOFT ${K.soil ? '.16' : '.42'}`];
   if (mask) defs.push('#define G_MASK'); if (K.soil) defs.push('#define G_SOIL'); let fn = '';
   if (K.mode === 'loose') { defs.push(`#define G_N ${num(K.n || 1)}`, `#define G_TURN ${K.turn === 0 ? '0.' : '1.'}`, `#define G_SHARP ${K.sharp ? '18.' : '6.'}`); fn = LOOSE; }
   else if (K.mode === 'rows') { defs.push(`#define G_J ${J.length}`, `#define G_COLS ${K.cols ? 'true' : 'false'}`); fn = ROWS; } else if (K.mode === 'snap') { defs.push(`#define G_CELL ${num(K.cell[0])}, ${num(K.cell[1])}`); fn = SNAP; } else { const [q, W] = [new THREE.Color((WP().PATHS.find(p => p[0] === K.grain) || [])[3]), v => num(v.toFixed(3))]; defs.push(`#define G_CLAY vec3( ${W(q.r)}, ${W(q.g)}, ${W(q.b)} )`); fn = HERRING; }
   const U = {uTile: {value: tile}, uEdge: {value: edge}, uWear: {value: K.wear * Math.max(0, o.w == null ? 100 : o.w) / 100}, uTone: {value: K.tone || .08}, uDirt: {value: new THREE.Color(w.pal.dirt)}, uOwn: {value: new THREE.Color(P[3])}}; if (J) U.uJ = {value: J};
+  if (K.green) { const g = new THREE.Color(w.pal.grass[0]), q = U.uOwn.value; m.color.multiply(new THREE.Color(...['r', 'g', 'b'].map(c => 1 + K.green * (g[c] / Math.max(.05, q[c]) - 1)))); }   // the path's grass takes after the planet's own
   m.userData.gp = U; m.customProgramCacheKey = () => 'pbGround' + defs.join('') + (o.key || '');
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
     sh.vertexShader = (mask ? 'attribute vec3 gq;\n' : '') + 'varying vec3 vGp; varying vec3 vGq;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvGp = position; vGq = ' + (mask ? 'gq' : 'vec3( uv * 2., 1. )') + ';');
