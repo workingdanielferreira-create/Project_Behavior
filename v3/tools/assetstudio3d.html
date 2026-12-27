@@ -39,6 +39,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 #viewWrap { position: absolute; inset: 0; }
 #viewWrap.draw { cursor: crosshair; }
 #viewWrap.pick { cursor: pointer; }
+#viewWrap.erase { cursor: cell; }
 .vbar { position: absolute; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 70%; }
 .hud { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: #c4cbe0; line-height: 1.55; pointer-events: none; text-shadow: 0 1px 2px #000; max-width: 46%; }
 .hud b { color: #fff; font-weight: 500; }
@@ -107,7 +108,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <div class="row">
           <button type="button" id="toolDraw" aria-pressed="true" title="Draw (D): drag along the model, or click point after point; the line follows the skin between them. Drag off the model to turn the view">Draw loop</button>
           <button type="button" id="toolPick" aria-pressed="false" title="Pick (P): click a side of the loops to add it to the part or take it out">Pick part</button>
+          <button type="button" id="toolErase" aria-pressed="false" title="Eraser (E): rub over the part to take skin out of it; Shift + rub puts skin back (Show the rest on to reach it). The part's edge follows: the new edge is the seam">Eraser</button>
         </div>
+        <div class="row" id="eraseRow" hidden><span class="lab">Eraser</span><input id="eraseR" type="range" min="0.3" max="15" step="0.1" value="2"><input id="eraseRN" class="num" type="number" min="0.3" max="15" step="0.1" value="2"> cm <button type="button" id="eraseClear" title="Take every eraser stroke back">Reset</button></div>
         <div class="row">
           <button type="button" id="closeBtn" title="Close the loop (Enter): joins the end of the line to its start along the skin">Close loop</button>
           <button type="button" id="undoBtn" title="Undo (Ctrl+Z): the last stroke, loop or pick">Undo</button>
@@ -123,7 +126,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <div class="row"><span class="lab">Name</span><input id="assetName" type="text" style="flex:1" aria-label="Asset name" placeholder="Lucia_LeftArm"></div>
         <div class="row"><button type="button" id="saveAsset" class="primary" title="Save (Ctrl+S): characters/bases/cutouts/&lt;Name&gt;.glb (its skin weights, the model's skeleton and the cut line, so it fits any other model) + a picture">Save asset</button></div>
       </div>
-      <div class="keys"><kbd>D</kbd> draw · <kbd>P</kbd> pick · <kbd>Enter</kbd> close loop · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Esc</kbd> clear · <kbd>R</kbd> show the rest · <kbd>1</kbd>-<kbd>3</kbd> views · <kbd>F</kbd> frame · drag off the model (or <kbd>Alt</kbd> + drag) = turn · right drag = pan · wheel = zoom</div>
+      <div class="keys"><kbd>D</kbd> draw · <kbd>P</kbd> pick · <kbd>E</kbd> eraser (<kbd>Shift</kbd> = put back, <kbd>[</kbd> <kbd>]</kbd> size) · <kbd>Enter</kbd> close loop · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Esc</kbd> clear · <kbd>R</kbd> show the rest · <kbd>1</kbd>-<kbd>3</kbd> views · <kbd>F</kbd> frame · drag off the model (or <kbd>Alt</kbd> + drag) = turn · right drag = pan · wheel = zoom</div>
     </div>
 
     <div id="putPane" class="sec" style="gap:14px" hidden>

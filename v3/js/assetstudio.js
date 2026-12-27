@@ -79,7 +79,7 @@ async function openSrc(path) { if (!path) return; status('Loading ' + path + '�
     const mesh = new THREE.Mesh(g, [pm, restMat]); mesh.userData.mi = mi; mesh.frustumCulled = false; showGroup.add(mesh); return {mesh, g, pm, order: null}; });
   const box = new THREE.Box3(); disp.forEach(d => { d.g.computeBoundingBox(); box.union(d.g.boundingBox); }); A.H = Math.max(.2, box.max.y - box.min.y);
   const B = A.models.find(m => m.file === path);
-  A.src = {path, gl, root, rig: rr && rr.rig, S, disp, loops: [], open: null, strokes: [], picks: [], hist: [], R: null, part: null, sex: B ? B.sex : '', info};
+  A.src = {path, gl, root, rig: rr && rr.rig, S, disp, loops: [], open: null, strokes: [], picks: [], edit: new Int8Array(S.nt), hist: [], R: null, part: null, sex: B ? B.sex : '', info};
   localStorage.setItem('pbAssetSrc', path); $('srcSel').value = path; $('assetName').value = '';
   redrawCut(); setTool('draw'); view('front'); $('loading').hidden = true;
   $('srcNote').innerHTML = 'Drawing on <b>' + esc(path) + '</b>' + (rr ? ' with its rig file (painted weights go with the part)' : '') + '. ' + S.meshes.length + ' mesh' + (S.meshes.length > 1 ? 'es' : '') + ', ' + S.K.toLocaleString() + ' points.';
@@ -91,12 +91,14 @@ function drawLines() { lineGroup.children.forEach(o => o.geometry && o.geometry.
   A.src.loops.forEach(L => { const t = tubeOf(L, true); if (t) lineGroup.add(t); });
   const O = A.src.open; if (O && O.nodes.length) { const t = tubeOf(O.nodes, false); if (t) lineGroup.add(t);
     const S = A.src.S, d = new THREE.Mesh(new THREE.SphereGeometry(A.H * .006, 12, 8), dotMat); d.position.fromArray(S.np, O.nodes[0] * 3); lineGroup.add(d); } }
-function snapshot() { const s = A.src; return JSON.stringify({loops: s.loops, open: s.open, picks: s.picks}); }
+function snapshot() { const s = A.src, er = [], ad = []; if (s.edit) s.edit.forEach((v, t) => { if (v < 0) er.push(t); else if (v > 0) ad.push(t); }); return JSON.stringify({loops: s.loops, open: s.open, picks: s.picks, er, ad}); }
 function pushHist() { const s = A.src; s.hist.push(snapshot()); if (s.hist.length > 100) s.hist.shift(); }
-function undo() { const s = A.src; if (!s || !s.hist.length) return; const j = JSON.parse(s.hist.pop()); s.loops = j.loops; s.open = j.open; s.picks = j.picks; redrawCut(); status('Undone.'); }
-function clearCut() { const s = A.src; if (!s || (!s.loops.length && !(s.open && s.open.nodes.length))) return; pushHist(); s.loops = []; s.open = null; s.picks = []; redrawCut(); setTool('draw'); status('Cleared. Draw a new loop.'); }
+function undo() { const s = A.src; if (!s || !s.hist.length) return; const j = JSON.parse(s.hist.pop()); s.loops = j.loops; s.open = j.open; s.picks = j.picks; s.edit = new Int8Array(s.S.nt); (j.er || []).forEach(t => { s.edit[t] = -1; }); (j.ad || []).forEach(t => { s.edit[t] = 1; }); redrawCut(); status('Undone.'); }
+function clearCut() { const s = A.src; if (!s || (!s.loops.length && !(s.open && s.open.nodes.length))) return; pushHist(); s.loops = []; s.open = null; s.picks = []; s.edit = new Int8Array(s.S.nt); redrawCut(); setTool('draw'); status('Cleared. Draw a new loop.'); }
 /* the regions and which of them make the part (default: the smaller side of the first loop; picks toggle) */
-function partOf() { const s = A.src, S = s.S; s.R = null; s.part = null; if (!s.loops.length) return;
+function partOf() { const s = A.src, S = s.S, key = JSON.stringify([s.loops, s.picks]); if (s.baseKey !== key) { s.baseKey = key; partBase(); }
+  if (!s.base) { s.part = null; return; } const part = s.base.slice(); for (let t = 0; t < S.nt; t++) if (s.edit[t]) part[t] = s.edit[t] > 0 ? 1 : 0; s.part = part; }   // eraser strokes on top
+function partBase() { const s = A.src, S = s.S; s.R = null; s.base = null; if (!s.loops.length) return;
   const R = ctRegions(S, s.loops), follow = ctIslandVote(S, R), on = new Int8Array(R.n).fill(-1), side = [];
   for (let r = 0; r < R.n; r++) if (R.touch[r]) side.push(r);
   if (side.length < 2) { s.R = R; s.bad = true; return; } s.bad = false;
@@ -105,7 +107,7 @@ function partOf() { const s = A.src, S = s.S; s.R = null; s.part = null; if (!s.
   s.picks.forEach(t => { if (t >= S.nt) return; const r = R.reg[t]; if (R.touch[r]) on[r] = on[r] ? 0 : 1; else over[r] = (over[r] >= 0 ? over[r] : (follow[r] >= 0 ? on[follow[r]] : 0)) ? 0 : 1; });
   const mem = r => R.touch[r] ? on[r] === 1 : over[r] >= 0 ? over[r] === 1 : follow[r] >= 0 && on[follow[r]] === 1;
   const regIn = new Uint8Array(R.n); for (let r = 0; r < R.n; r++) regIn[r] = mem(r) ? 1 : 0;
-  const part = new Uint8Array(S.nt); for (let t = 0; t < S.nt; t++) part[t] = regIn[R.reg[t]]; s.R = R; s.part = part; }
+  const part = new Uint8Array(S.nt); for (let t = 0; t < S.nt; t++) part[t] = regIn[R.reg[t]]; s.R = R; s.base = part; }
 function redrawCut() { const s = A.src; if (!s) return; partOf(); const S = s.S, part = s.part, showRest = $('showRest').checked;
   s.disp.forEach((d, mi) => { const M = S.meshes[mi], T = M.I.length / 3 | 0, a = [], b = [], ord = [], ordB = [];
     for (let t = 0; t < T; t++) { const inP = !part || part[M.t0 + t]; (inP ? a : b).push(M.I[t * 3], M.I[t * 3 + 1], M.I[t * 3 + 2]); (inP ? ord : ordB).push(t); }
@@ -120,7 +122,7 @@ function drawCutNote() { const s = A.src, el = $('cutNote'); if (!s) { el.textCo
   if (s.bad) { el.innerHTML = '<b>This loop does not cut the model in two.</b> It must go all the way round (draw over the back too: turn the view by dragging off the model). Undo, or draw another loop.'; return; }
   let tri = 0; for (let t = 0; t < s.S.nt; t++) tri += s.part[t]; const pi = partInfo(), names = pi.bones.map(b => jointWord(b.name)).filter((x, i, a) => x && a.indexOf(x) === i);
   el.innerHTML = '<b>Part:</b> ' + tri.toLocaleString() + ' triangles' + (pi.root ? ', hangs from <b>' + esc(jointWord(pi.root.name)) + '</b>' : '') + '.<br>' + (names.length ? 'Covers ' + esc(names.slice(0, 8).join(', ')) + (names.length > 8 ? ' + ' + (names.length - 8) + ' more' : '') + '.<br>' : '') +
-    'Wrong side? <b>Pick part</b> (P) and click the side you want. Loose pieces (sleeves, nails) go with the side they lie on: click one to add / take it out. More loops cut it smaller.';
+    'Wrong side? <b>Pick part</b> (P) and click the side you want. Loose pieces (sleeves, nails) go with the side they lie on: click one to add / take it out. More loops cut it smaller. <b>Eraser</b> (E) rubs skin out of it (Shift puts it back): the new edge becomes the seam.';
   if (!$('assetName').value && pi.root) $('assetName').placeholder = cleanName(stem(s.path)) + '_' + rtCanon(pi.root.name).replace(/[^\w]/g, ''); }
 /* pointer: drag on the model = draw (or pick), off the model = orbit */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
@@ -140,6 +142,7 @@ const drag = {on: false, moved: false, ev: null, start: null};
 $('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.altKey || A.tab !== 'cut' || !A.src) return;   // Alt + drag turns the view, even over the model
   const h = hitAt(ev); if (!h) return;
   ctl.enabled = false; drag.on = true; drag.moved = false; drag.start = h; drag.id = ev.pointerId;
+  if (A.tool === 'erase') { if (!A.src.part) { drag.on = false; ctl.enabled = true; status('Close a loop first: the eraser trims the part it makes.', true); return; } pushHist(); drag.add = ev.shiftKey; rub(h, drag.add); return; }
   if (A.tool === 'draw') { const s = A.src; pushHist(); if (!s.open) s.open = {nodes: [h.node], isl: s.S.isl[h.node]};
     else { const O = s.open, st = O.nodes[0], r = cvs.getBoundingClientRect(), sp = new THREE.Vector3().fromArray(s.S.np, st * 3).project(cam), px = (sp.x + 1) / 2 * r.width + r.left, py = (1 - sp.y) / 2 * r.height + r.top;
       if (O.nodes.length > 4 && Math.hypot(px - ev.clientX, py - ev.clientY) < 14) { drag.on = false; ctl.enabled = true; s.hist.pop(); closeLoop(); return; }
@@ -149,12 +152,28 @@ window.addEventListener('pointermove', ev => { if (drag.on && ev.pointerId === d
 window.addEventListener('pointerup', ev => { if (!drag.on || ev.pointerId !== drag.id) return; dragTick(); drag.on = false; ctl.enabled = true;
   if (A.tool === 'pick' && !drag.moved && A.src && A.src.loops.length) { const s = A.src; pushHist(); s.picks.push(drag.start.tri); redrawCut(); status('Picked. Click again to undo that pick, or Save asset.'); }
   else if (A.tool === 'draw') drawCutNote(); });
-function dragTick() { const ev = drag.ev; drag.ev = null; if (!ev || !drag.on || A.tool !== 'draw') return; const h = hitAt(ev); if (!h) return; if (addTo(h.node)) drawLines(); }
-function setTool(t) { A.tool = t; $('toolDraw').setAttribute('aria-pressed', t === 'draw'); $('toolPick').setAttribute('aria-pressed', t === 'pick'); $('viewWrap').className = A.tab === 'cut' ? t : ''; }
-$('toolDraw').onclick = () => setTool('draw'); $('toolPick').onclick = () => setTool('pick');
+function dragTick() { const ev = drag.ev; drag.ev = null; if (!ev || !drag.on) return; if (A.tool === 'erase') { const h = hitAt(ev); if (h) rub(h, drag.add); return; } if (A.tool !== 'draw') return; const h = hitAt(ev); if (!h) return; if (addTo(h.node)) drawLines(); }
+function setTool(t) { A.tool = t; $('toolDraw').setAttribute('aria-pressed', t === 'draw'); $('toolPick').setAttribute('aria-pressed', t === 'pick'); $('toolErase').setAttribute('aria-pressed', t === 'erase'); $('eraseRow').hidden = t !== 'erase'; brush.visible = false; $('viewWrap').className = A.tab === 'cut' ? t : ''; }
+$('toolDraw').onclick = () => setTool('draw'); $('toolPick').onclick = () => setTool('pick'); $('toolErase').onclick = () => eraserOn();
 $('closeBtn').onclick = closeLoop; $('undoBtn').onclick = undo; $('clearBtn').onclick = clearCut; $('showRest').onchange = () => { restMat.visible = $('showRest').checked; };
 $('srcSel').onchange = async () => { const s = A.src; if (s && (s.loops.length || (s.open && s.open.nodes.length)) && await PBSync.ask('Open another model? The lines drawn here are lost.', ['Open it', 'Cancel']) !== 0) { $('srcSel').value = s.path; return; } openSrc($('srcSel').value); };
 
+/* the eraser (Daniel 2026-12-27): rub skin out of the part (Shift: put it back). Reach = the skin within the radius of the
+   spot, walked along the surface (never through a thin limb to its far side), so a stroke trims only what it is over */
+const brush = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({color: 0xffd23b, transparent: true, opacity: .22, depthWrite: false})); brush.visible = false; scene.add(brush);
+function eraserOn() { if (A.tab !== 'cut') return; setTool('erase'); status(A.src && A.src.part ? 'Eraser: rub over the part to take skin out; Shift + rub puts it back. [ ] = size.' : 'Close a loop first: the eraser trims the part it makes.'); }
+function nodeTris(S) { if (S.ntS) return; const c = new Int32Array(S.K + 1); for (let i = 0; i < S.nt * 3; i++) c[S.tn[i] + 1]++; for (let i = 0; i < S.K; i++) c[i + 1] += c[i];
+  const f = c.slice(0, S.K), L = new Int32Array(S.nt * 3); for (let t = 0; t < S.nt; t++) for (let k = 0; k < 3; k++) L[f[S.tn[t * 3 + k]]++] = t; S.ntS = c; S.ntL = L; }
+function rub(h, add) { const s = A.src, S = s.S, r = +$('eraseR').value / 100, P = S.np, x = h.p.x, y = h.p.y, z = h.p.z; nodeTris(S);
+  const seen = new Set([h.node]), st = [h.node], tris = new Set(); let changed = 0;
+  while (st.length) { const a = st.pop(); for (let q = S.ntS[a]; q < S.ntS[a + 1]; q++) tris.add(S.ntL[q]);
+    for (let q = S.nbS[a]; q < S.nbS[a + 1]; q++) { const b = S.nbL[q]; if (seen.has(b)) continue; seen.add(b); if (Math.hypot(P[b * 3] - x, P[b * 3 + 1] - y, P[b * 3 + 2] - z) <= r) st.push(b); } }
+  tris.forEach(t => { let n = 0; for (let k = 0; k < 3; k++) if (seen.has(S.tn[t * 3 + k]) && Math.hypot(P[S.tn[t * 3 + k] * 3] - x, P[S.tn[t * 3 + k] * 3 + 1] - y, P[S.tn[t * 3 + k] * 3 + 2] - z) <= r) n++;
+    if (n < 2 && !(n && tris.size < 8)) return; const v = add ? (s.base[t] ? 0 : 1) : (s.base[t] ? -1 : 0); if (s.edit[t] !== v) { s.edit[t] = v; changed++; } });
+  brush.position.copy(h.p); brush.scale.setScalar(r); brush.visible = true; if (changed) redrawCut(); }
+$('eraseR').oninput = () => { $('eraseRN').value = $('eraseR').value; }; $('eraseRN').onchange = () => { $('eraseR').value = $('eraseRN').value; };
+$('eraseClear').onclick = () => { const s = A.src; if (!s || !s.edit.some(v => v)) return; pushHist(); s.edit = new Int8Array(s.S.nt); redrawCut(); status('Eraser strokes taken back.'); };
+$('viewWrap').addEventListener('pointermove', ev => { if (A.tool !== 'erase' || A.tab !== 'cut' || drag.on) return; const h = hitAt(ev); brush.visible = !!h; if (h) { brush.position.copy(h.p); brush.scale.setScalar(+$('eraseR').value / 100); } });
 /* save the part as an asset (+ a picture of it) */
 const thumbR = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const r = new THREE.WebGLRenderer({canvas: c, antialias: true, preserveDrawingBuffer: true, alpha: true}); r.outputEncoding = THREE.sRGBEncoding; return r; })();
 async function thumbOf(sc) { const ts = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, .001, 100); ts.add(new THREE.HemisphereLight(0xdde4ff, 0x30242a, .9)); const k = new THREE.DirectionalLight(0xffffff, .9); k.position.set(-.5, .8, 1); ts.add(k);
@@ -190,9 +209,9 @@ async function openTgt(path) { if (!path) return; stopPlay(); status('Loading ' 
   const rr = await readRig(path), gl = await c3dParse(buf.slice(0)); ctTag(gl.scene); gl.scene.updateMatrixWorld(true); let J = ctJoints(gl.scene);
   let wScene = null; if (rr && rr.rig) { try { const g2 = await c3dParse(buf.slice(0)); ctTag(g2.scene); rfApply(g2.scene, rr.rig); J = ctJoints(g2.scene); wScene = g2.scene; } catch (e) { console.warn(e); } }   // where its skin really bends + the weights it really uses (painted skin)
   if (A.put.undo) A.put.undo(); A.put.undo = null; A.put.added = [];
-  A.put.tgt = {path, buf, gl, scene: gl.scene, J, wScene, rig: rr && rr.rig, rigTxt: rr ? rr.txt : '', TS: null}; A.put.keep = new Set(); localStorage.setItem('pbAssetTgt', path);
-  if (A.tab === 'put') { showGroup.clear(); lineGroup.clear(); showGroup.add(gl.scene); view('front'); }
-  if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); await regraft(); }
+  A.put.tgt = {path, buf, gl, scene: gl.scene, view: wScene || gl.scene, J, wScene, rig: rr && rr.rig, rigTxt: rr ? rr.txt : '', TS: null}; A.put.keep = new Set(); localStorage.setItem('pbAssetTgt', path);
+  if (A.tab === 'put') { showGroup.clear(); lineGroup.clear(); showGroup.add(A.put.tgt.view); view('front'); }
+  if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); drawHud(); await regraft(); }
 const opts = () => ({fit: $('fit').checked, size: +$('size').value, thick: +$('thick').value, blend: +$('blend').value / 100, mirror: $('mirror').checked, tint: $('tint').value, keep: A.put.keep});
 let regraftT = 0; function regraftSoon() { clearTimeout(regraftT); regraftT = setTimeout(regraft, 160); }
 async function regraft() { const P = A.put, t = P.tgt, a = P.asset; stopPlay(); if (!t || !a) { drawPut(); return; } const job = ++P.job; status('Fitting ' + (a.meta.name || 'the part') + ' onto ' + stem(t.path) + '…'); await new Promise(r => setTimeout(r, 20)); if (job !== P.job) return;
@@ -200,7 +219,7 @@ async function regraft() { const P = A.put, t = P.tgt, a = P.asset; stopPlay(); 
   if (!t.TS) t.TS = ctSurface(ctTargetMeshes(t.scene, t.rig));   // its own surface, before any cut
   let rec; try { rec = ctGraft(a, t, opts()); } catch (e) { console.error(e); rec = {error: e.message}; }
   P.recipe = rec.error ? null : rec; if (rec.error) { status('Could not put it on: ' + rec.error + '.', true); drawPut(rec.error); return; }
-  P.undo = ctGraftApply(t.scene, rec); P.added = []; t.scene.traverse(o => { if (o.isSkinnedMesh && /^Cutout_/.test(o.name)) P.added.push(o); });
+  P.undo = ctGraftApply(t.view, rec); P.added = []; t.view.traverse(o => { if (o.isSkinnedMesh && /^Cutout_/.test(o.name)) P.added.push(o); });
   lightPart(); drawPut(); status('Fitted: ' + rec.parts.length + ' piece' + (rec.parts.length > 1 ? 's' : '') + ' on ' + stem(t.path) + (rec.warn.length ? ' (' + rec.warn.join('; ') + ')' : '') + '. Play tests it in motion; Save new body keeps it.', !!rec.warn.length); }
 /* the new part glows a little while fitting (view only: Save writes it as it is) */
 function lightPart(on) { const v = on === undefined ? $('hiPart').checked : on; A.put.added.forEach(m => { if (m.material.emissive) m.material.emissive.set(v ? 0x24345e : 0x000000); }); }
@@ -223,11 +242,11 @@ async function fillClips() { const sel = $('clipSel'); sel.innerHTML = ''; const
   const list = CLIPS.gl.animations.map(c => c.name).sort((x, y) => (want.indexOf(x) < 0 ? 99 : want.indexOf(x)) - (want.indexOf(y) < 0 ? 99 : want.indexOf(y)) || x.localeCompare(y));
   list.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); sel.value = localStorage.getItem('pbAssetClip') || list.find(n => /^run/.test(n)) || list[0] || ''; }
 const clock = new THREE.Clock();
-function stopPlay() { const P = A.put; if (!P.play) return; P.play.mixer.stopAllAction(); showGroup.remove(P.play.scene); if (P.tgt && A.tab === 'put') showGroup.add(P.tgt.scene); P.play = null; $('playBtn').setAttribute('aria-pressed', false); $('playBtn').textContent = 'Play'; }
+function stopPlay() { const P = A.put; if (!P.play) return; P.play.mixer.stopAllAction(); showGroup.remove(P.play.scene); if (P.tgt && A.tab === 'put') showGroup.add(P.tgt.view); P.play = null; $('playBtn').setAttribute('aria-pressed', false); $('playBtn').textContent = 'Play'; }
 async function play() { const P = A.put; if (P.play) { stopPlay(); return; } if (!P.tgt || !P.recipe) { status('Put an asset on a model first.', true); return; } if (!CLIPS.gl) await fillClips(); const name = $('clipSel').value, clip = CLIPS.gl && CLIPS.gl.animations.find(c => c.name === name); if (!clip) { status('No game move to play.', true); return; }
   status('Building the new body as the game does…'); const gl = await c3dParse(P.tgt.buf.slice(0)); ctTag(gl.scene); ctGraftApply(gl.scene, P.recipe); if (P.tgt.rig) { try { rfApply(gl.scene, P.tgt.rig); } catch (e) { console.warn(e); } }
   let c = null; try { c = rtClips([clip], CLIPS.gl.scene, gl.scene)[name]; } catch (e) { status('Could not fit ' + name + ' to this body: ' + e.message, true); return; }
-  const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(c).play(); showGroup.remove(P.tgt.scene); showGroup.add(gl.scene); P.play = {scene: gl.scene, mixer};
+  const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(c).play(); showGroup.remove(P.tgt.view); showGroup.add(gl.scene); P.play = {scene: gl.scene, mixer};
   localStorage.setItem('pbAssetClip', name); $('playBtn').setAttribute('aria-pressed', true); $('playBtn').textContent = 'Stop'; status('Playing ' + name + ' on the new body (as the game builds it). Stop goes back to the fitting view.'); }
 $('playBtn').onclick = play; $('clipSel').onchange = () => { if (A.put.play) { stopPlay(); play(); } };
 async function saveBody() { const P = A.put, t = P.tgt; if (!t || !P.recipe) { status('Put an asset on a model first.', true); return; } if (!A.dir) { status('Pick the characters folder first (top left).', true); return; }
@@ -235,7 +254,7 @@ async function saveBody() { const P = A.put, t = P.tgt; if (!t || !P.recipe) { s
   if (path === t.path) { status('That is the model it is made from: give the new body another name.', true); return; }
   if (await exists(path) && await PBSync.ask(path + ' exists. Replace it? (The old one goes to _backups.)', ['Replace', 'Cancel']) !== 0) return;
   stopPlay(); status('Saving ' + path + '…');
-  try { const X = ctExportScene(t.gl); let buf; lightPart(false); try { buf = await ctExport(X.ex, X.clips(t.gl.animations)); } finally { X.done(); lightPart(); }
+  try { const un = t.view !== t.scene ? ctGraftApply(t.scene, P.recipe) : null, X = ctExportScene(t.gl); let buf; lightPart(false); try { buf = await ctExport(X.ex, X.clips(t.gl.animations)); } finally { X.done(); lightPart(); if (un) un(); }   // the file = the plain model + the part (the view shows it as the rig file builds it)
     const B = A.models.find(m => m.file === t.path), from = {format: CT_BODY_FORMAT, version: CT_VERSION, name, from: t.path, sex: (B && B.sex) || P.asset.meta.sex || '', made: new Date().toISOString().slice(0, 10),
       parts: [Object.assign({asset: P.assetPath}, (({fit, size, thick, blend, mirror, tint}) => ({fit, size, thick, blend, mirror, tint}))(opts()), {kept: [...P.keep]})]};
     { const prev = t.path.startsWith(CT_BODY_DIR + '/') ? await load(t.path.replace(/\.glb$/i, '.json')) : null; if (prev) { try { const j = JSON.parse(new TextDecoder().decode(prev)); from.from = j.from || from.from; from.sex = j.sex || from.sex; from.parts = (j.parts || []).concat(from.parts); } catch (e) {} } }
@@ -249,7 +268,7 @@ $('saveBody').onclick = saveBody;
 function setTab(t) { A.tab = t; $('tabCut').setAttribute('aria-selected', t === 'cut'); $('tabPut').setAttribute('aria-selected', t === 'put'); $('cutPane').hidden = t !== 'cut'; $('putPane').hidden = t !== 'put';
   stopPlay(); showGroup.clear(); lineGroup.clear(); setTool(A.tool);
   if (t === 'cut') { if (A.src) { A.src.disp.forEach(d => showGroup.add(d.mesh)); drawLines(); } }
-  else { if (A.put.tgt) showGroup.add(A.put.tgt.scene); drawPut(); if (!CLIPS.gl) fillClips(); }
+  else { if (A.put.tgt) showGroup.add(A.put.tgt.view); drawPut(); if (!CLIPS.gl) fillClips(); }
   view('front'); drawHud(); localStorage.setItem('pbAssetTab', t); }
 $('tabCut').onclick = () => setTab('cut'); $('tabPut').onclick = () => setTab('put');
 function drawHud() { const h = $('hud'); if (A.tab === 'cut') { const s = A.src; h.innerHTML = s ? '<b>' + esc(stem(s.path)) + '</b> · ' + (A.tool === 'draw' ? 'Draw: drag along the skin' : 'Pick: click a side') + '<br>' + s.loops.length + ' loop' + (s.loops.length === 1 ? '' : 's') + (s.open ? ' + 1 open line' : '') : ''; }
@@ -261,7 +280,7 @@ window.addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(docum
   if (e.ctrlKey && k === 'z') { e.preventDefault(); if (A.tab === 'cut') undo(); return; }
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (k === '1') view('front'); else if (k === '2') view('side'); else if (k === '3') view('back'); else if (k === 'f') framePart();
-  else if (A.tab === 'cut') { if (k === 'd') setTool('draw'); else if (k === 'p') setTool('pick'); else if (k === 'enter') closeLoop(); else if (k === 'escape') clearCut(); else if (k === 'r') { $('showRest').checked = !$('showRest').checked; restMat.visible = $('showRest').checked; } else if (k === 'backspace') { e.preventDefault(); undo(); } else return; drawHud(); }
+  else if (A.tab === 'cut') { if (k === 'd') setTool('draw'); else if (k === 'p') setTool('pick'); else if (k === 'e') eraserOn(); else if ((k === '[' || k === ']') && A.tool === 'erase') { const v = Math.max(.3, Math.min(15, +$('eraseR').value * (k === ']' ? 1.25 : .8))); $('eraseR').value = $('eraseRN').value = v.toFixed(1); } else if (k === 'enter') closeLoop(); else if (k === 'escape') clearCut(); else if (k === 'r') { $('showRest').checked = !$('showRest').checked; restMat.visible = $('showRest').checked; } else if (k === 'backspace') { e.preventDefault(); undo(); } else return; drawHud(); }
   else if (k === ' ') { e.preventDefault(); play(); } });
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (drag.on) dragTick(); if (A.put.play) A.put.play.mixer.update(dt); ctl.update(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };
