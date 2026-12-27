@@ -252,8 +252,22 @@ function traceShow() { traceGroup.visible = $('traceOn').checked && !(A.tab === 
 function traceLook() { const op = +$('traceOp').value, ghost = $('traceTint').checked; A.trace.mats.forEach(([m, c, map]) => { m.opacity = op; m.color.copy(ghost ? new THREE.Color(0x4fc3ff) : c); m.map = ghost ? null : map; m.needsUpdate = true; }); }
 function tracePlace() { const T = A.trace; if (!T || !T.root) return; const t = A.tab === 'put' ? A.put && A.put.tgt && {J: A.put.tgt.J} : A.src && {J: A.src.J || (A.src.J = ctJoints(A.src.root))}; if (!t || !t.J) return;   /* stands on the model shown: the one being cut (Cut) or the one it goes onto (Put) */ T.root.position.set(0, 0, 0); T.root.scale.setScalar(1); T.root.updateMatrixWorld(true);
   const J = ctJoints(T.inner), k = $('traceFit').checked ? (ctSize(t.J) / (ctSize(J) || 1) || 1) : 1, h = J.Hips || new THREE.Vector3(), th = t.J.Hips || new THREE.Vector3();
-  T.root.scale.setScalar(k); T.root.position.copy(th).addScaledVector(h, -k); T.root.updateMatrixWorld(true); }
-async function openTrace() { const path = $('traceSel').value, T = A.trace, job = ++T.job; if (T.root) T.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); T.mats.forEach(([m]) => m.dispose()); traceGroup.clear(); T.root = null; T.mats = []; T.path = ''; if (!path || !$('traceOn').checked) { traceShow(); return; }
+  T.root.scale.setScalar(k); T.root.position.copy(th).addScaledVector(h, -k); T.root.updateMatrixWorld(true); if ($('tracePose').checked) { tracePose(T, t.J); T.root.position.set(0, 0, 0); T.root.updateMatrixWorld(true); const h2 = ctJoints(T.inner).Hips || h; T.root.position.copy(th).addScaledVector(h2, -k); T.root.updateMatrixWorld(true); } }
+/* Match pose: every limb of the traced model is turned to point the way the same limb of the model shown points (parent
+   first, one joint to its one child joint: arms, legs, spine, neck, fingers), so the limbs overlap whatever rest pose
+   each body was made in. Its bones go back to their own rest first, so switching it off / another model starts clean */
+function tracePose(T, J) { const B = rfBoneMap(T.inner); if (!T.rest) { T.rest = new Map(); T.inner.traverse(o => { if (o.isBone) T.rest.set(o, o.quaternion.clone()); }); }
+  T.rest.forEach((q, b) => b.quaternion.copy(q)); T.inner.updateMatrixWorld(true); if (!$('tracePose').checked) return;
+  const canon = new Map(); for (const c in B) canon.set(B[c], c);
+  const kidsOf = b => { const out = []; const walk = x => x.children.forEach(y => { if (!y.isBone) return; const c = canon.get(y); if (c && J[c]) out.push(c); else walk(y); }); walk(b); return out; };
+  const order = []; T.inner.traverse(o => { if (o.isBone && canon.has(o)) order.push(o); });
+  const wq = new THREE.Quaternion(), pq = new THREE.Quaternion(), v = new THREE.Vector3(), u = new THREE.Vector3(), a = new THREE.Vector3(), c2 = new THREE.Vector3();
+  const goesOn = c => B[c].children.some(y => y.isBone);   /* a twist / helper bone is a leaf: the chain goes on through the joint that has children */
+  order.forEach(b => { const c = canon.get(b); let kids = kidsOf(b); if (kids.length > 1) kids = kids.filter(goesOn); if (kids.length !== 1 || !J[c]) return; const kid = B[kids[0]];
+    b.getWorldPosition(a); kid.getWorldPosition(c2); v.subVectors(c2, a); u.subVectors(J[kids[0]], J[c]); if (v.lengthSq() < 1e-10 || u.lengthSq() < 1e-10) return;
+    const d = new THREE.Quaternion().setFromUnitVectors(v.normalize(), u.normalize()); b.getWorldQuaternion(wq); if (b.parent) b.parent.getWorldQuaternion(pq); else pq.identity();
+    b.quaternion.copy(pq.invert().multiply(d.multiply(wq))); b.updateMatrixWorld(true); }); }
+async function openTrace() { const path = $('traceSel').value, T = A.trace, job = ++T.job; T.rest = null; if (T.root) T.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); T.mats.forEach(([m]) => m.dispose()); traceGroup.clear(); T.root = null; T.mats = []; T.path = ''; if (!path || !$('traceOn').checked) { traceShow(); return; }
   status('Loading ' + path + ' to trace…'); const buf = await load(path); if (job !== T.job) return; if (!buf) { status('Could not read ' + path + '.', true); return; }
   let gl; try { gl = await c3dParse(buf); } catch (e) { status(path + ' could not be read: ' + e.message, true); return; }
   const rr = await readRig(path); if (job !== T.job) return; if (rr && rr.rig) { try { rfApply(gl.scene, rr.rig); } catch (e) { console.warn(e); } }   // as Character Studio shows it by default
@@ -263,7 +277,7 @@ async function openTrace() { const path = $('traceSel').value, T = A.trace, job 
   T.inner = gl.scene; T.root = new THREE.Group(); T.root.add(gl.scene); traceGroup.add(T.root); T.path = path; localStorage.setItem('pbAssetTrace', path);
   tracePlace(); traceLook(); traceShow(); status('Tracing ' + stem(path) + ' over the model.'); }
 $('traceOn').onchange = () => { traceDefault(); if ($('traceOn').checked && $('traceSel').value !== A.trace.path) openTrace(); traceShow(); };
-$('traceSel').onchange = openTrace; $('traceFit').onchange = tracePlace; $('traceTint').onchange = traceLook;
+$('traceSel').onchange = openTrace; $('traceFit').onchange = tracePlace; $('tracePose').onchange = tracePlace; $('traceTint').onchange = traceLook;
 $('traceOp').oninput = () => { $('traceOpN').value = $('traceOp').value; traceLook(); }; $('traceOpN').onchange = () => { $('traceOp').value = $('traceOpN').value; traceLook(); };
 /* the traced model starts as the model the part is going onto (Put's model) */
 function traceDefault() { if ($('traceSel').value) return; fillModelSel($('traceSel'), localStorage.getItem('pbAssetTrace') || (A.put && A.put.tgt && A.put.tgt.path) || localStorage.getItem('pbAssetTgt') || ''); }
