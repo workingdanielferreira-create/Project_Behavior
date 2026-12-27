@@ -2,6 +2,14 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Asset Review 3D (2026-12-27)
+- Daniel: "create a fun game that takes all the assets needed to be updated or reviewed for a specific category of something associated to them quickly", while still
+  "actually giving consideration to everything going in". Built: `Asset Review 3D.bat`, `tools/assetreview3d.html`, `js/assetreview.js`, `tools/review_manifest.py`
+  (-> `data/review.gen.js`). README "Asset Review 3D". Verdicts `characters/review/review3d.json`, Needs work list for Claude `characters/review/review_todo.md`:
+  read it when Daniel asks to fix what he marked.
+- Claude's calls, not his: the 7 categories, Look + one clip per deck, "new + changed" by fingerprint per look / per clip, the look gate before a verdict, the reason
+  chips, points / ranks. Checked headless only (swiftshader), not on Windows.
+
 ## The Three Worlds (2026-12-27)
 The Wild, The Drowned, The Burned: hand-planned planets, the only active ones; old planets archived (kept). README "The Three Worlds". Plans in
 `v3/tools/worlds/`, active / archived list + casts in the generated `v3/js/worldset.js`. Next, agreed with Mr D: creatures hunt and flee each
