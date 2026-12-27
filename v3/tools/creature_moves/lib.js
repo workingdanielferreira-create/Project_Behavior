@@ -165,6 +165,7 @@ LIBGEN.TYPES.gen=(r,o,k)=>{const big=o.big||1,mode=r.mode||'rigid',body=r.body||
       K(dd,'io',{root:{t:[0,-.02,0],r:[sg*fd,side*7,side*11],pivot:pv},bones:LIBGEN.add(r.head?{[r.head]:[sg*10,8,0]}:{},onCh(of('tail').concat(of('tent')),(i,n)=>[0,side*25*grow(i,n),0]),onCh(of('arm'),()=>[-50,0,side*34]),J(12))})];touchFrom=.8*dd;settleFrom=.9*dd;}}
     keys.forEach(q=>{if(q.t>.03)q.pose.plant=false;});
     const fl=chains.filter(c=>c.k!=='leg').map(c=>c.b).flat();
+    if(o.flipAt&&keys.length>4){const rd=o.rollDeg||170,fa=o.flipAt*dd;keys=keys.filter(k=>!(k.t>.5*dd&&k.t<.7*dd));const r0=K(fa-.07*dd,'io',{root:{t:[0,0,0],r:[-3,side*3,side*rd*.22]},bones:LIBGEN.add(bodyWave(.5,6,1))}),r1=K(fa+.07*dd,'out',{root:{t:[0,0,0],r:[-2,side*5,side*rd*.88]},bones:onCh(of('leg'),()=>[20,0,0])});keys.push(r0,r1);keys.sort((a,b)=>a.t-b.t);}   // a fast belly-up flip: past the edge in ~0.15 s
     return {dur:dd,ground:'touch',touchFrom,lag:lagAll,settle:o.settle===false?undefined:Object.assign({torsoDrop:1,torso:body.slice(0,2),loose:LIBGEN.esc([r.head,...(r.neck||[])]),looseMax:20,floppy:LIBGEN.esc(fl),floppyMax:35},o.settleO||{}),settleFrom,settleDur:o.settleDur,
       show:[0,.07,.3,.5,.62,.75,.85,1].map(x=>x*dd),keys};};
   // ---- attack: coil back, lunge / whip forward, recover
