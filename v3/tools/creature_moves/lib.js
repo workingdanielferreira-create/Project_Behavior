@@ -168,7 +168,7 @@ LIBGEN.TYPES.gen=(r,o,k)=>{const big=o.big||1,mode=r.mode||'rigid',body=r.body||
       show:[0,.07,.3,.5,.62,.75,.85,1].map(x=>x*dd),keys};};
   // ---- attack: coil back, lunge / whip forward, recover
   const ad=(o.atkT||.8)*Math.min(1.6,sq);
-  C.attack=R=>{sideOf(R);const ak=o.atkK||(mode==='fly'?1.6:1),lunge=(o.lunge==null?(mode==='fly'?.2:.12):o.lunge)*ak;const whip=a=>onCh(of('tent').concat(mode==='plant'?of('tail'):[]),(i,n)=>[(o.whipK??1)*a*grow(i,n,.5)/Math.max(1,n)*2.2,0,0]);
+  C.attack=R=>{sideOf(R);const ak=o.atkK||(mode==='fly'?1.6:1),lunge=(o.lunge==null?(mode==='fly'?.2:.12):o.lunge)*ak;const whip=a=>onCh(of('tent').concat(mode==='plant'?of('tail'):[],o.whipLegs?of('leg'):[]),(i,n)=>[(o.whipK??1)*a*grow(i,n,.5)/Math.max(1,n)*2.2,0,0]);
     const SK=k=>{if(ak!==1){const p=k.pose;if(p.root&&p.root.r)p.root.r=p.root.r.map(v=>v*ak);if(p.bones)for(const b in p.bones)p.bones[b]=p.bones[b].map(v=>v*Math.min(ak,1.6));}return k;};
     return {dur:ad,ground:hover?'free':'touch',lag:lagAll,show:[0,.2,.32,.38,.44,.55,.75,1].map(x=>x*ad),keys:[K(0,'lin',{}),
       K(.34*ad,'io',{root:{t:[0,mode==='fly'?.06:0,-lunge*.4],r:[-12*(o.atkPitch??1),0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[-16,0,0]}:{},J(22),whip(-60),onCh(of('wing'),(i,n,s)=>[0,0,s*45*(o.wingK||.45)]),bodyWave(.75,6,1),onCh(of('arm'),()=>[-60,0,0]))}),
