@@ -3557,9 +3557,18 @@ its OutlineEffect add-on. `v3/js/anime3d.js` (`Anime.render(scene, cam)` replace
   `userData.noInk` opt-out. No line on shader / additive / see-through / unlit FX and shells (the camera stands inside the
   atmosphere shells: their hull would black out the sky), alpha-cut leaf cards, decals, flat two-sided sheets, or the
   hand-made BackSide ink hulls.
-- **Anime paint:** loaded picture textures (ImageBitmap / image, 128 px and up) on non-skinned toon materials are averaged at
-  1/8 size and colour-stepped at 1/2 size, so photo ground / rock / walls read as flat paint. Bodies keep their textures.
-- Settings: Anime filter (on / off), Anime ink (outline %, 0 = none), Anime shadow (shadow tone %), Anime paint (on / off).
+- **Anime paint:** picture and game-drawn canvas textures (128 px and up) on non-world-body toon materials are averaged small,
+  blurred and stepped in brightness (hue kept), so photo ground / rock / walls read as flat paint (a canvas the game keeps
+  redrawing is left alone after 3 repaints). Plain vertex-painted meshes (planet land, mountains) get `paintRegions`: their
+  colours gathered into a 12-colour palette of the world's own design colours, each facet snapped to it, lone specks taking
+  their neighbours' colour. Ground-paint strokes (`groundpaint.js`: snow caps, cobbles, gravel) are pulled 85 % toward their
+  ground's own flat colour at the `PB_FLAT` marker in its shader. Body textures are left alone.
+- **Bodies:** every skinned mesh (and what a bone carries) gets a body lift: dark paint's value raised to a readable base with
+  its hue kept (so a navy suit shows all 3 tones instead of three near-blacks), plus a thin light rim on the sun side. Thin
+  carried weapons get no ink (their hull was only scribble).
+- Settings: Anime filter (on / off), Anime ink (outline %, 0 = none), Anime shadow (shadow tone %), Anime paint (on / off),
+  Anime body lift (%), Anime rim (%).
   Off puts every material, ramp, light and texture back.
 - Not yet: the V3 studios still draw without it (game only). Checked headless only (software GL), not on Windows; the frame
-  cost of the outline pass (every solid mesh drawn twice) is not measured on a real GPU.
+  cost of the outline pass (every solid mesh drawn twice) is not measured on a real GPU, and the first paint of a big planet
+  mesh (`paintRegions`, up to 1M vertices) runs once inside a frame.
