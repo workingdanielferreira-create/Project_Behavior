@@ -101,6 +101,12 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <div class="sec">
         <h2>Model</h2>
         <div class="row"><select id="srcSel" aria-label="Model to cut from" title="Any body: the base bodies, the fighters' own models and the bodies made here"></select></div>
+        <div class="row"><label title="Show another model see-through over this one (view only, never saved): in Cut, draw the loop along the model the part is going onto; in Put, check the part lines up. It never blocks drawing, picking or the eraser"><input id="traceOn" type="checkbox"> Trace</label><select id="traceSel" aria-label="Model to trace over" style="flex:1"></select></div>
+        <div id="traceRows" hidden>
+          <div class="row"><span class="lab">See-through</span><input id="traceOp" type="range" min="0.05" max="0.95" step="0.01" value="0.35"><input id="traceOpN" class="num" type="number" min="0.05" max="0.95" step="0.01" value="0.35"></div>
+          <div class="row"><label title="On: the traced model is scaled to this model's body size. Off: its own size. Both stand on this model's hips"><input id="traceFit" type="checkbox" checked> Same size</label>
+            <label title="Draw the traced model in one colour so it stands out from the skin"><input id="traceTint" type="checkbox" checked> Ghost colour</label></div>
+        </div>
         <div class="note" id="srcNote"></div>
       </div>
       <div class="sec">
@@ -152,12 +158,6 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <div class="row"><span class="lab">Seam blend</span><input id="blend" type="range" min="0.5" max="15" step="0.1" value="5"><input id="blendN" class="num" type="number" min="0.5" max="15" step="0.1" value="5"><span class="note" style="padding:2px 6px">cm</span></div>
         <div class="row"><span class="lab">Tint</span><input id="tint" type="color" value="#ffffff" aria-label="Tint" title="Multiplies the part's colour (match a skin tone)"><button type="button" id="tintReset" title="No tint">↺</button></div>
         <div class="row"><label title="The part takes the model's skin tone: its colour at the seam is measured against the model's skin on the other side and multiplied to match (texture detail kept). Tint adds on top"><input id="match" type="checkbox" checked> Match skin</label><span class="note" id="toneNote" style="padding:2px 6px"></span></div>
-        <div class="row"><label title="Show another model see-through over this one (view only, never saved), to check the part lines up with it"><input id="traceOn" type="checkbox"> Trace</label><select id="traceSel" aria-label="Model to trace over" style="flex:1"></select></div>
-        <div id="traceRows" hidden>
-          <div class="row"><span class="lab">See-through</span><input id="traceOp" type="range" min="0.05" max="0.95" step="0.01" value="0.35"><input id="traceOpN" class="num" type="number" min="0.05" max="0.95" step="0.01" value="0.35"></div>
-          <div class="row"><label title="On: the traced model is scaled to this model's body size. Off: its own size. Both stand on this model's hips"><input id="traceFit" type="checkbox" checked> Same size</label>
-            <label title="Draw the traced model in one colour so it stands out from the skin"><input id="traceTint" type="checkbox" checked> Ghost colour</label></div>
-        </div>
         <div class="note" id="putNote"></div>
         <div class="list" id="removedList" hidden></div>
       </div>
