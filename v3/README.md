@@ -3238,6 +3238,10 @@ how the creatures play out in the world". Title screen > **Wild world**. Fightin
 - **Who lives where** (`js/creaturecast.js` `WILD_PLANETS`): Heartland (r 120 m: elk, goblin shamans, slimes, wasps, rabbits; semi-boss
   Mountain troll; cave: Mushroom king), Overgrowth (r 96: elephants, hybrid spiders, small fry, wasps; Rootwalker; Titanoboa), Cinder (r 86:
   skeletons, demons, zombies; Hell drake; Blight queen). A herd = 4-8 of one kind + 1 leader (bigger, gold outline). About 180 creatures.
+- **Your own worlds** (Mr D 2026-12-27): with saved planets in `characters/planets/`, title > Wild world asks which one. `wildWorld(id)` lays its settings over
+  `WORLD_CFG` (`worldCfgSet`, worldlive.js), the normal battle code builds it, `wildEnd` puts the battle world back; worldlive.js waits meanwhile. No Worldwalker there
+  (it flattens what stands in its way). Creatures in painted tunnels (`c.under`) walk on the tunnel floor (`_cvMode` 1), stay under the roof, and rock keeps them and
+  the ones over them apart in a fight (`p.cvU`). Art that comes in late now rebuilds the planet once, when all of it is in (planet.js `kitsIn`), not once per file.
 - **Behaviour** (`js/creatures3d.js`): herds wander with their leader, graze, keep apart; shy kinds run from you, bold ones turn and watch, bosses
   roar; all keep out of water, houses and steep ground. When the Worldwalker comes near, everything runs sideways off its path and
   the herd settles where it ends up; a mob cut off from its herd is put back once you are out of sight. A cave boss never leaves its cave.
@@ -3339,10 +3343,16 @@ how the creatures play out in the world". Title screen > **Wild world**. Fightin
 - **Places**: planet + area (plains, among trees, high ground, valleys, lake shores, water, town, farmland, swamp, desert, cave, near the start, a spot you pick) +
   groups. Region and spot areas are kept to. Swamp dwellers wade (`c.wade`: a swamp is mostly shallow water), never deeper than their belly. A planet without the area = nobody comes, and the studio says so. Hard cap `MAX_ALIVE` 340 in the world: bosses first, then a group each in turns. A place with no free ground is tried again every 8 s.
 - **Time**: `world.day_min` real minutes a day, `start_hour`, dark nights (lights, haze, sky dome). Groups come in out of your sight (in a small place you stand in, they grow in a few steps away) and walk off before they go.
+- **Your own worlds** (Mr D 2026-12-27: "select any of the created worlds that I've made"): the **World** menu (top left) = the Wild world or any planet saved in
+  World Studio 3D (Asset painter > Save planet = `characters/planets/<name>.planet.json`, all its planets). List, map, "Place it for me", "Place all" and Play follow
+  it; a place's Planet menu lists every world, so a place can be moved. A spawn carries `world: <file name>` (nothing = the Wild world). Read from the linked
+  folder, else from the folder's own page (`file://`); new, changed and deleted files are picked up when the window gets focus. Same ground as the game:
+  `Monsters3D.ownPlanet` mirrors `sysBuild`. "Inside a cave" also means painted caves and tunnels (`Monsters3D.tunnels`): walkers in the dry ones, swimmers in
+  the flooded ones, sized to fit. Planets kept only in a browser (World Studio without a linked folder) cannot be seen: save them with the folder linked.
 - **Same planets every time** (`world.seed`): the map is the game's own land (same settings `planetCfgs`, same seeds; checked equal at Planet size 100 %). Off = new land every visit; picking
   a spot switches it on.
 - **Link the `characters` folder**, never the game folder or `v3`: this window's browser profile is `v3/.window-profile`, and Chrome / Edge refuse any folder that contains the running profile.
 - **Place all for me** (list on "Not placed yet", follows the search): one group each where `Monsters3D.suggest` puts it (planet + area from `themes`).
-- **Play** = `index.html?wild=1&see=<id>&place=<n>` (tries that place, then the others; makes room when the world is full; `&draft=1` = unsaved settings through localStorage). The .bat opens the studio in the game's window profile with file access.
+- **Play** = `index.html?wild=1&see=<id>&place=<n>[&world=<file name>]` (tries that place, then the others; makes room when the world is full; `&draft=1` = unsaved settings through localStorage). The .bat opens the studio in the game's window profile with file access.
 - **Moves**: "Edit moves in Rig Forge 3D" copies the model to `characters/monsters/<model>.glb` under a node `pb_monster_fit` (metres, feet on the floor, facing forward);
   `creatures3d.js` takes the node out again. FX Studio 3D cannot open creatures (no `.fxkit.json`): they attack with their attack move only.

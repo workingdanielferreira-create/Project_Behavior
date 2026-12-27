@@ -10,7 +10,8 @@
    - Planet on / off can't switch while running (the sim plane size depends on it): a callout says to restart.
    No flag / no file = it quietly does nothing (the game keeps the settings packed at start by run_v3.bat). */
 const WORLD_LIVE={url:'../characters/world3d.json',last:null,fails:0,warned:false,next:0};
-function worldLiveRead(){const now=performance.now();if(now<WORLD_LIVE.next)return;let txt=null;
+function worldLiveRead(){if(typeof WILD!=='undefined'&&WILD.saved)return;   // one of your saved worlds is on (wild.js): the battle world is read again after it
+  const now=performance.now();if(now<WORLD_LIVE.next)return;let txt=null;
   try{const x=new XMLHttpRequest();x.open('GET',WORLD_LIVE.url,false);x.overrideMimeType('application/json');x.send();
     if((x.status===0||x.status===200)&&x.responseText)txt=x.responseText;}catch(e){}
   // not readable (no flag / no file yet): after 3 misses, look only every 15 s (the browser logs each blocked read)
@@ -21,14 +22,17 @@ function worldLiveRead(){const now=performance.now();if(now<WORLD_LIVE.next)retu
   const strip=c=>{const o=JSON.parse(JSON.stringify(c));o.planet.enabled=PLANET;return JSON.stringify(o);};
   if(strip(cfg)===strip(WORLD_CFG))return;   // same as what is running (e.g. the first read = the packed file)
   worldLiveApply(cfg,first);}
-function worldLiveApply(cfg,quiet){
-  const oldSeed=WORLD_CFG.planet.seed,wantPlanet=!!cfg.planet.enabled;
+// these settings are the world now (the planet itself changes at the next planetReset)
+function worldCfgSet(cfg){
   for(const s of World3D.SECTIONS){const d=WORLD_CFG[s.id],v=cfg[s.id];for(const k in v)d[k]=Array.isArray(v[k])?v[k].slice():v[k];}
   WORLD_CFG.ranges=cfg.ranges;   // World Studio ranges (picked again as the planet is rebuilt)
   WORLD_CFG.paint=cfg.paint;   // the Asset painter's painted land / regions / things (js/worldpaint.js)
   WORLD_CFG.planet.enabled=PLANET;   // planet on / off needs a restart
   Object.assign(GRAV,World3D.gravityOf(WORLD_CFG));
-  JUMP.h1=300*GRAV.jump;JUMP.h2=240*GRAV.jump;JUMP.gravity=GRAV.gravity;JUMP.maxJumps=GRAV.maxJumps;JUMP.fastFall=GRAV.fastFall;
+  JUMP.h1=300*GRAV.jump;JUMP.h2=240*GRAV.jump;JUMP.gravity=GRAV.gravity;JUMP.maxJumps=GRAV.maxJumps;JUMP.fastFall=GRAV.fastFall;}
+function worldLiveApply(cfg,quiet){
+  const oldSeed=WORLD_CFG.planet.seed,wantPlanet=!!cfg.planet.enabled;
+  worldCfgSet(cfg);
   if(PLANET&&world&&!(typeof wild!=='undefined'&&wild)){const seed=WORLD_CFG.planet.seed!==oldSeed?WORLD_CFG.planet.seed:world.seed,A=world.A.clone();
     sides.forEach(s=>s.team.forEach(f=>{if(f)f.trL=null;}));   // knockback trenches belonged to the old world
     planetReset(seed,A.x,A.z);}
