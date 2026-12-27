@@ -3497,10 +3497,17 @@ how the creatures play out in the world". Title screen > **Wild world**. Fightin
 
 46 Sketchfab files he downloaded, sorted into the libraries. The ones with an open licence are in this public repo, the rest are in a pack that only lives on his PC.
 
-- **In the repo**: 9 creatures (last section of `tools/creatures_lib.mjs`), 7 bodies `characters/bases/downloads/*.glb` (`dl_*` in `char3d.js` `C3D_BASES`; game joint names,
+- **In the repo**: 9 creatures (last section of `tools/creatures_lib.mjs`), 9 bodies `characters/bases/downloads/*.glb` (`dl_*` in `char3d.js` `C3D_BASES`; game joint names,
   their own moves left out, `noface` = a mask, helmet or a head without separate eyes, so Face Studio lists it under "No face to move"), the weapon `dragonslayer`
   (`weapons3d.js`), 5 kits in `assets/env` (`slum_village`, `giant_trees`, `navy_ship`, `black_hole`, `townspeople`) and the painter ground `overgrown_cobble`.
   Credits: the CREDITS.md of each folder.
+- **Two more Narutos (Mr D 2026-12-27, "unpack and implement these naruto rigs")**: `Naruto_LowPoly.glb` (Sage mode, low poly) and `Naruto_Part2.glb`, made by
+  `node v3/tools/base_download.mjs <in.glb> <out.glb> [--map bones.json] [--drop-material Line] [--pose "Bone:x,y,z"] [--height 1.7] [--keep-moves]`
+  (needs `npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions gl-matrix`): the export's wrapper nodes / cm scales baked into one
+  metre, +Y-up skeleton, every vertex re-bound at its own rest spot (skin weights untouched), RIG_SPEC names + `pb_bone_map`. The low poly's black "Line"
+  outline shells are dropped (the game draws its own ink) and its run clip left out. Part 2's bones were all `ID23`..`ID112`: named by hierarchy and position,
+  face bones kept as own bones `Face_1..17`, headband ties `HeadBack_L1-4` / `R1-4` turned 65 degrees down (`--pose`) so they hang behind instead of sticking
+  straight out as modelled.
 - **Model sets**: `EnvKits.SETS` (`envkits.js`) = [kit, painter group, what it is, {piece: label}]. Every piece gets its own tile in the Asset painter
   (`worldpaint.js` catalog), at the size it was made. Groups "Vehicles & ships" and "People" are new. They are scenery: the people stand still, the ship does not sail and is stiff (its ends hang a little over a small planet). What a piece breaks like = `SET_MATS`.
   `EnvKits.CURVE` = wide flat sheets of ground (a beach, a desert floor): `build(.., {curve: R})` lays them round the planet, or their edges would hang in the air.
