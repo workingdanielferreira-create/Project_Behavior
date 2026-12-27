@@ -7,6 +7,7 @@ Read this first in a new session to pick up the V3 (3D) work where it stopped.
 - Claude's calls, not his: the default behaviour per rank (animals run, mobs / monsters / bosses hunt), aggro distances, 3 attackers at once, 8 s give-up, XP curve (12 kills a level) and
   +5 % HP / +4 % damage a level, no XP loss on defeat, back at the start, pounces and boss fury. All are Monster Studio settings.
 - Reviewer agent scored the build (round 1 6.5, fixes for melee whiffs on creatures, ultimates, downed swap, give-up timing, then round 2). Checked headless only (swiftshader), not on Windows.
+- Reviewer round 3 on main: 8/10. A fighter flying above a creature's reach (Sueko floats at 5.3 m) cannot be hit by ground creatures, and they no longer notice it there; ranged creature moves would answer that.
 - Next offered: creature ranged / special moves, loot, the Worldwalker as a fight.
 
 ## Painted ground redone (2026-12-27)
