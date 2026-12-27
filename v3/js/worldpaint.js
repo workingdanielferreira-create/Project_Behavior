@@ -42,7 +42,7 @@ const PATHS = [
   ['gravel', 'Gravel path', 'Loose grey-brown gravel.', '#b3a387', 2.25], ['tar', 'Tar road', 'Cracked asphalt.', '#6d6d70', 3],
   ['sand', 'Sand path', 'Soft pale sand.', '#d9c490', 1.5], ['beaten', 'Beaten earth path', 'Trodden bare dirt.', '#94714e', 2],
   ['cobble', 'Cobblestone path', 'Square-cut cobbles.', '#9c9788', 1], ['rocky', 'Rocky path', 'A stony mountain trail.', '#a08d72', 2],
-  ['pavement', 'Pavement', 'Concrete paver blocks.', '#b3aa9a', 2], ['grass', 'Grass path', 'Worn dirt with tufts of grass.', '#8f8a52', 1],
+  ['pavement', 'Pavement', 'Concrete paver blocks.', '#b3aa9a', 2], ['grass', 'Grass path', 'Worn dirt with tufts of grass.', '#869052', 1],
   ['brick', 'Brick path', 'Red-brown brick paving.', '#a8624a', 2], ['herringbone', 'Herringbone brick', 'Bricks laid in a herringbone.', '#9a5c43', 1.8],
   ['yellow_brick', 'Yellow brick road', 'Worn yellow bricks.', '#d0a94c', 2], ['river_cobble', 'River cobbles', 'Round river stones set close.', '#a49a88', 1.8],
   ['mossy_cobble', 'Mossy cobbles', 'Old cobbles with moss in the joints.', '#8b8f72', 2], ['stony_dirt', 'Stony dirt track', 'Dark earth full of small stones.', '#7d6349', 2.2],
@@ -50,7 +50,7 @@ const PATHS = [
   ['crazy_paving', 'Crazy paving', 'Grey stone pieces set in mortar.', '#97958f', 1.8], ['hex', 'Hex paving', 'Hexagonal concrete pavers.', '#b8b2a4', 1.6],
   ['boardwalk', 'Boardwalk', 'Weathered wooden planks.', '#a87f55', 2], ['woodchip', 'Wood chip path', 'A garden path of wood chips.', '#a9764a', 2.1],
   ['mud', 'Muddy track', 'Wet mud with wheel ruts.', '#6a4a34', 2.25], ['snow', 'Snow path', 'Trodden snow.', '#dfe6ee', 2],
-  ['leaves', 'Leafy path', 'A forest floor of fallen leaves.', '#a0702f', 3], ['cracked_mud', 'Cracked dry mud', 'Sun-baked cracked clay.', '#c19a72', 1.5],
+  ['leaves', 'Leafy path', 'A forest floor of fallen leaves.', '#a56c2e', 3], ['cracked_mud', 'Cracked dry mud', 'Sun-baked cracked clay.', '#c19a72', 1.5],
   ['red_sand', 'Red desert sand', 'Rust-red sand.', '#c0704a', 3], ['overgrown_cobble', 'Overgrown cobbles', 'Wet cobbles with grass between them.', '#8a8a66', 3]];
 const PATH = Object.fromEntries(PATHS.map(p => [p[0], p]));
 const GTEX = {};   // k -> {tex, img (once in), wait: [callbacks]}

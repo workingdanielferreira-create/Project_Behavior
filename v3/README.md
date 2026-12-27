@@ -1820,12 +1820,12 @@ photos in git history before that date):
 - One `KIND` row per ground. `loose` (gravel, sand, soil, leaves ...) lies on the PLANET, not on the stroke (so it never
   stretches or folds on a bend), as three randomly turned and shifted samples blended by a hex grid weighted by height
   (after Heitz & Neyret 2018 / Mikkelsen 2022), so no patch repeats. `rows` (brick, paving, planks) keeps its courses
-  but shifts each row along its joints by its own random amount. `snap` (hex, herringbone) jumps by whole pattern cells.
+  but shifts each row along its joints by its own random amount. `snap` (hex) jumps by whole pattern cells. `herring` lays every herringbone brick in the shader.
 - On top: broad light / dark and dry / damp drift in world space, worn spots where the ground shows, edges that break up
   grain by grain (loose) or stone by stone with crumbs of soil (laid), never a straight cut or a see-through fade. The air
   of the look tints it a little (`toneOf`: dusk, lava, crystal).
-- Real tufts of the planet's own grass and small stones stand along the edges (`edging`, instanced). They wait until the
-  brush has stopped.
+- Real tufts of the planet's own grass and small stones stand along the edges (`edging`, instanced). Leaves get real
+  fallen leaves. They wait until the brush has stopped; what the eraser takes stays gone.
 - Brush sliders: Soft edge %, Worn spots %, Grass & stones along the edge % (dab keys `e` / `w` / `n`, stored only when not
   100). Old painted paths get all of it by themselves. The wood / stone tops of covers use the same material.
 

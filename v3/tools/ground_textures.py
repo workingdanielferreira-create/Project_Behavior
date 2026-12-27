@@ -16,11 +16,11 @@ from PIL import Image
 # k: (mean colour, contrast, share of the photo's own colour differences, evened out from (share of the tile))
 LOOK = {
     'gravel': ('#b3a387', .17, .25, .10), 'tar': ('#6d6d70', .10, .2, .14), 'sand': ('#d9c490', .07, .2, .10), 'beaten': ('#94714e', .11, .3, .10),
-    'cobble': ('#9c9788', .19, .45, .22), 'rocky': ('#a08d72', .17, .3, .12), 'pavement': ('#b3aa9a', .13, .3, .2), 'grass': ('#8f8a52', .14, .9, .10),
+    'cobble': ('#9c9788', .19, .45, .22), 'rocky': ('#a08d72', .17, .3, .12), 'pavement': ('#b3aa9a', .13, .3, .2), 'grass': ('#869052', .13, .45, .06),
     'brick': ('#a8624a', .15, .25, .15), 'herringbone': ('#9a5c43', .16, .22, .15), 'yellow_brick': ('#d0a94c', .15, .3, .15), 'river_cobble': ('#a49a88', .21, .5, .12),
     'mossy_cobble': ('#8b8f72', .19, .5, .2), 'stony_dirt': ('#7d6349', .15, .4, .10), 'slabs': ('#b0aca2', .10, .25, .2), 'flagstone': ('#ab9d84', .19, .35, .25),
     'crazy_paving': ('#97958f', .18, .5, .25), 'hex': ('#b8b2a4', .13, .3, .2), 'boardwalk': ('#a87f55', .15, .25, .2), 'woodchip': ('#a9764a', .17, .4, .10),
-    'mud': ('#6a4a34', .13, .25, .10), 'snow': ('#dfe6ee', .05, .2, .06), 'leaves': ('#a0702f', .19, .55, .10), 'cracked_mud': ('#c19a72', .16, .3, .2),
+    'mud': ('#6a4a34', .13, .25, .10), 'snow': ('#dfe6ee', .022, .1, .05), 'leaves': ('#a56c2e', .19, .3, .08), 'cracked_mud': ('#c19a72', .16, .3, .2),
     'red_sand': ('#c0704a', .07, .12, .08), 'overgrown_cobble': ('#8a8a66', .17, .6, .15)}
 
 
@@ -33,7 +33,13 @@ def blur(a, sigma):
     return f(a) if a.ndim == 2 else np.stack([f(a[..., i]) for i in range(a.shape[2])], -1)
 
 
-def remake(img, look):
+# laid grounds: the rows of one picture must not differ from each other, or a wide floor shows stripes from afar
+ROWS = ('cobble', 'pavement', 'brick', 'yellow_brick', 'mossy_cobble', 'slabs', 'overgrown_cobble', 'boardwalk')
+# soft limit on what stands out, in spreads (below, above): prints in snow, peeled patches and leaves on planks, dark tufts
+CAP = {'snow': (1.4, 1.6), 'boardwalk': (2.6, 1.2), 'grass': (1.3, 1.6), 'yellow_brick': (2.0, 1.7)}
+
+
+def remake(img, look, k=''):
     mean, contrast, chroma, even = look
     a = np.asarray(img.convert('RGB'), float) / 255
     n = a.shape[0]
@@ -44,7 +50,20 @@ def remake(img, look):
     d = lum - blur(lum, s)                       # 1. nothing large left in it
     sd = np.sqrt(blur(d * d, s * 1.5))           #    ... nor a rough and a smooth half
     d = d / (.35 * d.std() + .65 * np.maximum(sd, .3 * d.std()))
-    d = np.where(d > 0, 2.2 * np.tanh(d / 2.2), 2.6 * np.tanh(d / 2.6))   # 2.
+    if k == 'snow':                              # boot prints and all: keep how grainy it is, not what is drawn in it
+        phase = np.fft.rfft2(np.random.default_rng(7).normal(size=d.shape))
+        d = np.fft.irfft2(np.abs(np.fft.rfft2(d)) * phase / np.abs(phase), d.shape)
+        d /= d.std()
+    lo, hi = CAP.get(k, (2.6, 2.2))
+    d = np.where(d > 0, hi * np.tanh(d / hi), lo * np.tanh(d / lo))   # 2.
+    if k in ROWS:                                # rows (columns for planks) as wide as a stone: one brightness, joints kept
+        ax = 0 if k == 'boardwalk' else 1
+        line = d.mean(ax)
+        w = max(3, int(n * (.11 if k in ('cobble', 'pavement', 'slabs', 'boardwalk', 'yellow_brick') else .055)))
+        F = np.fft.rfft(line)
+        F[np.arange(len(F)) >= n / w * .9] = 0       # what changes slower than from row to row
+        low = np.fft.irfft(F, n)
+        d = d - (low[None] if ax == 0 else low[:, None])
     d = d / d.std() * contrast
     ch = blur(ch - blur(ch, s), 1.2 * n / 512)
     m = np.array([int(mean[i:i + 2], 16) for i in (1, 3, 5)]) / 255
@@ -57,5 +76,5 @@ if __name__ == '__main__':
     src, dst = sys.argv[1:3]
     os.makedirs(dst, exist_ok=True)
     for k, look in LOOK.items():
-        remake(Image.open(os.path.join(src, f'ground_{k}.jpg')), look).save(os.path.join(dst, f'ground_{k}.jpg'), quality=90)
+        remake(Image.open(os.path.join(src, f'ground_{k}.jpg')), look, k).save(os.path.join(dst, f'ground_{k}.jpg'), quality=90)
         print(k)
