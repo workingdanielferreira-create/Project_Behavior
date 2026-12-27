@@ -295,7 +295,7 @@ function merge(src) {
 /* Asset painter (js/worldpaint.js, Daniel 2026-12-25): paint = {p1: [dab, ...], p2, p3}, one list per planet of the
    planet system, in painting order. A dab = {a: asset id, u: [x, y, z] spot (planet space), r: brush radius m, h: height m,
    s: size %, y: turn (rad), z: seed, k: stroke, n: count} + the keys below; only those, numbers finite. */
-const PAINT_KEYS = ['r', 'h', 's', 'y', 'z', 'k', 'n', 'c', 'g', 'w', 'l', 'b', 't', 'e', 'v', 'o'];   // + caves (c, g), pools (w, l, b), covers (t, e), poured water (v), shaped land on one side only (o)
+const PAINT_KEYS = ['r', 'h', 's', 'y', 'z', 'k', 'n', 'c', 'g', 'w', 'l', 'b', 't', 'e', 'v', 'o', 'cl'];   // + caves (c, g), pools (w, l, b), covers (t, e), poured water (v), shaped land on one side only (o), a pool's own colour (cl)
 const PAINT_WORDS = ['f', 'p', 'q', 'm'];   // brush shape, sides, source of running water, what a cover is made of
 function mergePaint(src) { const o = {}; if (!src || typeof src !== 'object') return o;
   for (const p of ['p1', 'p2', 'p3']) { const L = src[p]; if (!Array.isArray(L)) continue; const out = [];

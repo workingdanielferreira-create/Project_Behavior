@@ -33,7 +33,7 @@ function planDrowned(base) {
   p.raise(at(337, 58), 6.5, 46, {f: 'hexagon', p: 'flat'}); p.raise(at(10, 58), 5.5, 38, {f: 'round', p: 'flat'}); p.raise(at(16, 66), 4.5, 27, {f: 'hexagon', p: 'flat'});   // the Gate: sea stacks you see from the first step, the way down lies between them
   p.region('city', city, 37);
   /* ---------------- under the land */
-  const mouth = p.off(fern, 200, 20), den = p.off(fern, 30, 10); p.tunnel([mouth, p.off(fern, 200, 4), den], 3.6, SEA + 1, {hole: true, slope: 14, c: 6}); p.cavern(den, 9.5, SEA + 1, 7.5); p.place('serpent_den', den, 11);                  // dry: the serpent's den
+  const mouth = p.off(fern, 200, 20), den = p.off(fern, 30, 10); p.tunnel([mouth, p.off(fern, 200, 4), den], 3.6, SEA + 1, {hole: true, slope: 14, c: 6}); p.cavern(den, 14, SEA + 1, 10.5); p.place('serpent_den', den, 11);                  // dry: the serpent's den
   const thr = p.off(maw, 0, 42), th0 = p.off(maw, 0, 8); p.tunnel([th0, p.off(maw, 0, 24), thr], 4.6, -40, {c: 9, slope: 42}); p.cavern(thr, 17, -40, 15); p.place('drowned_throne', thr, 15);
   const g1 = p.off(kelp, 100, 16); p.tunnel([p.off(kelp, 270, 10), kelp, g1], 3.4, -8, {c: 6, slope: 26}); p.cavern(g1, 10, -8, 8); p.place('sea_cave', g1, 10);
   /* ---------------- ways and ground */
