@@ -288,3 +288,12 @@ ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{
 {ROLES.swiftdragon.o.flapA=27;}
 {ROLES.chestmonster.o.lagK=.25;}
 {ROLES.swiftdragon.o.flapC=-12;}
+{Object.assign(ROLES.tentacle.o,{curlBase:1.5,curlEarly:70});}
+{ROLES.tentacle.o.plantFall=-40;}
+{Object.assign(ROLES.tentacle.o,{curlEarly:-10,fallEarly:.45,curlBase:.5});}
+{Object.assign(ROLES.tentacle.o,{curlK:-.5,curlEarly:20});}
+{Object.assign(ROLES.tentacle.o,{dieT:1.25,fallEarly:.7,curlEarly:40});}
+{Object.assign(ROLES.tentacle.o,{lagK:.3});}
+{Object.assign(ROLES.tentacle.o,{midCurl:.35});}
+{Object.assign(ROLES.tentacle.o,{plantFall:-75,fallEarly:.45});}
+{ROLES.tentacle.o.endCurl=.2;}
