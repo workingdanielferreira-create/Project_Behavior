@@ -3015,7 +3015,9 @@ the arm from a model that I think would be great on another".
   only, never saved. Another model (default = the model the part goes onto, Put's model) drawn see-through OVER the model shown
   (Cut: the one being cut, so the loop can be drawn to fit it; Put: the one it goes onto), no depth test, never hit by the
   draw / pick / eraser rays, standing on that model's hips, Same size = scaled to its body size, See-through 0.05..0.95, Ghost colour = flat
-  blue (off = its own textures). Its rig file is applied (default state); shown in its rest pose (no clip), hidden in Play.
+  blue (off = its own textures). Its rig file is applied (default state). Match pose (default on, `tracePose`): each of its limbs is
+  turned (parent first, joint to its one chain child; twist / helper leaf bones skipped) to point like the same limb of the
+  model shown, so arms / legs overlap whatever rest pose each body was made in. Hidden in Play.
 - Known limits: across very different rest poses a small flap can show at the armpit (Seam blend / Thickness reduce it);
   a part's bones the target lacks hang on the nearest bone above (a mannequin hand on a body without finger bones moves
   as one piece); no texture blending across the seam (Tint only).
