@@ -159,6 +159,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <div class="row"><span class="lab">Seam blend</span><input id="blend" type="range" min="0.5" max="15" step="0.1" value="5"><input id="blendN" class="num" type="number" min="0.5" max="15" step="0.1" value="5"><span class="note" style="padding:2px 6px">cm</span></div>
         <div class="row"><span class="lab">Tint</span><input id="tint" type="color" value="#ffffff" aria-label="Tint" title="Multiplies the part's colour (match a skin tone)"><button type="button" id="tintReset" title="No tint">↺</button></div>
         <div class="row"><label title="The part takes the model's skin tone: its colour at the seam is measured against the model's skin on the other side and multiplied to match (texture detail kept). Tint adds on top"><input id="match" type="checkbox" checked> Match skin</label><span class="note" id="toneNote" style="padding:2px 6px"></span></div>
+        <div class="row"><button type="button" id="toolBlend" aria-pressed="false" title="Blend brush (B): paint over a bad join (a gap, a loose flap, a colour step): there the part melts into the model, laid onto its skin, smoothed, and its colour eased into the skin's. Alt + drag turns the view. [ ] size">Blend brush</button>
+          <label title="Paint changes the shape: the part lies down on the model's skin and is smoothed"><input id="blendShape" type="checkbox" checked> Shape</label><label title="Paint changes the colour: the part takes the skin colour of the model there"><input id="blendTone" type="checkbox" checked> Colour</label>
+          <button type="button" id="blendUndo" title="Take the last stroke back (Ctrl+Z)">Undo</button><button type="button" id="blendClear" title="Take all blend paint off">Clear</button></div>
+        <div id="blendRows" hidden>
+          <div class="row"><span class="lab">Brush</span><input id="bR" type="range" min="0.5" max="15" step="0.1" value="3"><input id="bRN" class="num" type="number" min="0.5" max="15" step="0.1" value="3"> cm</div>
+          <div class="row"><span class="lab">Strength</span><input id="bK" type="range" min="0.05" max="1" step="0.05" value="0.8"><input id="bKN" class="num" type="number" min="0.05" max="1" step="0.05" value="0.8"></div>
+        </div>
         <div class="note" id="putNote"></div>
         <div class="list" id="removedList" hidden></div>
       </div>
