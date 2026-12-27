@@ -297,3 +297,6 @@ ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{
 {Object.assign(ROLES.tentacle.o,{midCurl:.35});}
 {Object.assign(ROLES.tentacle.o,{plantFall:-75,fallEarly:.45});}
 {ROLES.tentacle.o.endCurl=.2;}
+{Object.assign(ROLES.sandworm.o,{walkT:1.7,wiggle:4,wormA:18,walkX:ph=>({Bone01:[9+3*Math.sin(2*Math.PI*ph),0,5*Math.sin(2*Math.PI*(ph+.25))]})});}
+{ROLES.sandworm.body=['Bone01_00','Bone02_01','Bone03_02','Bone04_03'];ROLES.sandworm.o.walkX=ph=>({Bone01_00:[6+3*Math.sin(2*Math.PI*ph),0,5*Math.sin(2*Math.PI*(ph+.25))]});ROLES.sandworm.o.wormA=10;}
+{const S=Math.sin,T=2*Math.PI;ROLES.sandworm.o.wormA=22;ROLES.sandworm.o.walkX=ph=>{const m=8*Math.max(0,S(T*2*ph));return {Bone01_00:[11+4*S(T*ph),0,6*S(T*(ph+.25))],Bone05_06:[m,0,0],Bone07_04:[-m,0,0],Bone06_07:[0,m,0],Bone08_05:[0,-m,0]};};}
