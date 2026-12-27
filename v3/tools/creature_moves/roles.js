@@ -11,7 +11,7 @@ ROLES.hornedhost=MX('mixamorig',{rest:'aDown',restA:40});
 ROLES.scarecrowmonster=MX('mixamorig',{o:{fall:'fwd'}});
 ROLES.minotaur=MX('mixamorig',{o:{fall:'fwd',walk:{arm:10}}});
 ROLES.ogre=MX('mixamorig',{legs:{L:['mixamorigLeftUpLeg','mixamorigLeftLeg','mixamorigLeftLeg'],R:['mixamorigRightUpLeg','mixamorigRightLeg','mixamorigRightLeg']},o:{fall:'fwd',walk:{arm:10,lift:.1}}});
-ROLES.orcwarrior=MX('mixamorig',{base:'bind',rest:'aDown'});   // its only clip is a punch lunge: made from the T-pose, arms down
+ROLES.orcwarrior=MX('mixamorig',{base:'skin',rest:'aDown'});   // its only clip is a punch lunge: made from the T-pose, arms down
 ROLES.oldking=MX('mixamorig',{head:'mixamorigHead',arms:{R:['mixamorigRightArm','mixamorigRightForeArm','mixamorigRightHand'],L:['RightArm2','RightForeArm2','RightHand2']},o:{weapon:'R'}});
 ROLES.lizardblue=(()=>{const p='Sword_And_Shield_Idle1mixamorig';return MX(p,{tail:['Tail1','joint1','joint2'],
   attach:[['Sword_And_Shield_Idle1Lizardman_lowjoint1',p+'RightHand'],['Sword_And_Shield_Idle1Lizardman_lowjoint3',p+'LeftForeArm']],o:{weapon:'R'}});})();
@@ -246,3 +246,15 @@ Object.assign(ROLES.spermwhale.o,{settle:false});Object.assign(ROLES.tentaclepla
 // flat / wide swimmers stood on edge passing through a belly-up roll: sink flat (or onto a flank) instead
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('moonleviathan',{roll:12});T('chinesedragon',{roll:12});T('zorag',{roll:92});T('bloop',{roll:92});}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('chinesedragon',{settle:false});}
+// round 11: the wrecker's teeth are a separate node: they ride the body (no jaw); the walkerbot's gun hangs off the head bone, so the head stays still
+ROLES.wrecker.jaw=undefined;ROLES.wrecker.attach=[['Dientes','Modelo_LP']];ROLES.walkerbot.neck=undefined;ROLES.walkerbot.head=undefined;
+{ROLES.walkerbot.o=Object.assign(ROLES.walkerbot.o||{},{hitK:.6});}
+// swimmers whose hurt / attack tipped the whole body like a plank: bend through the body chain, keep the body level, lunge forward
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};
+  for(const id of ['spermwhale','azureleviathan','seaserpent','orca','bloop'])T(id,{hitPitch:.2,hitBend:4,atkPitch:.2,lunge:.35});
+  T('spermwhale',{swimA:14,tailA:34});T('bloop',{swimA:12,tailA:34});}
+// the shadow hand walks on its fingers: each finger is a leg (alternating), the hand sways over them
+ROLES.shadowhand.chains=[2,3,4,5].map((d,i)=>({b:['Base_HumanLDigit'+d+'1','Base_HumanLDigit'+d+'2','Base_HumanLDigit'+d+'3'],k:'leg',ph:[0,.5,.25,.75][i]}));
+{ROLES.shadowhand.o=Object.assign(ROLES.shadowhand.o||{},{legA:28,legYaw:6,wiggle:4,hop:.03});}
+ROLES.orcwarrior.restA=38;{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('orcwarrior',{walk:Object.assign((ROLES.orcwarrior.o||{}).walk||{},{arm:22})});T('wrecker',{hop:.05,rock:4,lean:6});}
+{ROLES.wrecker.o=Object.assign(ROLES.wrecker.o||{},{hop:.13,rock:8,lean:8,walkT:.95});}

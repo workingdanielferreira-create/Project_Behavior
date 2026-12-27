@@ -11,9 +11,9 @@ Read this first in a new session to pick up the V3 (3D) work where it stopped.
 - Underground (button / C): Detail + POV move through painted tunnels and region caves. Not done: painting props / paths on a painted tunnel's floor (dabs have no "inside" flag; `WorldPaint.place` and the game's solids use the surface height).
 
 ## Creature library moves (2026-12-26)
-- 56 of the 105 library creatures (43 in #694, then robin, werewolf, plaguedoctor, unfallenking, iceelemental, chestmimic after rounds 6-8, spirit, butterfly, butterflyblue, wolfpup, fox, fireelemental after round 9, zorag after round 10) (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
+- 58 of the 105 library creatures (43 in #694, then robin, werewolf, plaguedoctor, unfallenking, iceelemental, chestmimic after rounds 6-8, spirit, butterfly, butterflyblue, wolfpup, fox, fireelemental after round 9, zorag after round 10, orca and orcwarrior after round 11-12) (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
   `tools/creature_moves` (lib.js, roles.js, make_lib.sh; its README) and scored 8+/10 by a reviewer agent over 5 rounds. Entries patched: clips,
-  lacks, measured walk speed. The other 49 keep their original files: still under 8 (worst: blackdragon, robin, scourger at 4; mimic, odingolem,
+  lacks, measured walk speed. The other 47 keep their original files: still under 8 (worst: blackdragon, robin, scourger at 4; mimic, odingolem,
   orcwarrior, oldking, catfishmech, spermwhale, cragle, shadowhand at 5). Common faults: props / limbs that stick up when dead, deaths that rear up
   (long serpents, dragons), walks too faint on rigs with short leg chains. Odd rigs: orcwarrior (bind pose = a lunge), wrecker (teeth node splits off),
   walkerbot (gun node floats in hurt), mimic (flat rig, idle is mid-stride), redwyvern (wing planes), nightbeast (foot IK stretches the skin, FK walk).
