@@ -2,6 +2,11 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## The Three Worlds (2026-12-27)
+The Wild, The Drowned, The Burned: hand-planned planets, the only active ones; old planets archived (kept). README "The Three Worlds". Plans in
+`v3/tools/worlds/`, active / archived list + casts in the generated `v3/js/worldset.js`. Next, agreed with Mr D: creatures hunt and flee each
+other, real swimming, then the stage journey and boss moves. Checked headless only: no frame rate from a real graphics card yet.
+
 ## Rig Studio "Add new bone" (2026-12-27)
 - Daniel: "add a 'add new bone' which will allow for additional bones, joints anchors to be added to the character's rig". Built in Rig Studio's Joints
   section; saved as `rig.new_bones` (RIG_SPEC section 13 "New bones"), made by `rigfit.js rfApply`. Agreed with the Asset Studio thread: its bone selector

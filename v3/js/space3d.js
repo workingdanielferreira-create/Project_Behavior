@@ -67,7 +67,8 @@ function sysBuild(){sysTeardown();const C=SC();if(!PLANET||!world||!C||!C.enable
   SYS.pl=[{i:0,w:world,c:new THREE.Vector3(),R:R0,hp:C.planet_hp,max:C.planet_hp,dead:false,cracks:0,flash:0,imp:null,acc:0}];
   const used=[world.lookName],looks=(WORLD_CFG.planet.looks&&WORLD_CFG.planet.looks.length?WORLD_CFG.planet.looks:World3D.LOOKS);
   const S0=new THREE.Vector3(0,R0,0),az=[.55,.55+2.35];
-  for(let k=1;k<n;k++){const sd=(world.seed+7919*k)%2147483647||k;const wc=typeof wildCfg==='function'?wildCfg(k):null,CF=wc||WORLD_CFG;   // the Wild world gives each planet its own settings
+  for(let k=1;k<n;k++){const wc=typeof wildCfg==='function'?wildCfg(k):null,CF=wc||WORLD_CFG,sd=wc&&typeof _set!=='undefined'&&_set&&_set[k]===wc&&wc.planet.seed||(world.seed+7919*k)%2147483647||k;   // a planet of the set keeps its own seed
+      // the Wild world gives each planet its own settings
     // World Studio ranges: a Planet 2 / 3 radius range of its own sets its size, else Planet 1's size x the size difference
     const ownR=wc?wc.planet.radius_m:World3D.rangeOf(WORLD_CFG,k+1,'planet','radius_m',true)?World3D.rollCfg(WORLD_CFG,k+1,sd).planet.radius_m:0;
     const R=ownR>0?ownR:R0*(1+(k===1?.8:-.6)*C.size_mix_pct/100),T=R0+R+C.gap_m;
@@ -283,7 +284,7 @@ function sysHandover(j,cut){const h=SYS.home,Ph=SYS.pl[h],Pj=SYS.pl[j];if(!Pj||j
   // the new home's roll: your "up" on it points straight up, headings kept as well as can be
   const Pp=youP||keep[0].P,nS=Pp.clone().sub(Pj.c).normalize().applyQuaternion(wh.Q),Rm=new THREE.Quaternion().setFromUnitVectors(nS,S_UP);
   const Ax=you?(you.x-W/2)*K:wh.A.x,Az=you?(you.y-H/2)*K:wh.A.z;
-  SYS.hoT=tick+ms2t(1500);wh.sat=true;wj.sat=false;wj.Q.copy(Rm.multiply(wh.Q));wj.A.set(Ax,0,Az);world=wj;SYS.home=j;wj._place();
+  SYS.hoT=tick+ms2t(1500);wh.sat=true;wj.sat=false;wj.Q.copy(Rm.multiply(wh.Q));wj.A.set(Ax,0,Az);world=wj;SYS.home=j;wj._place();if(typeof worldGravity==='function')worldGravity(j);
   planetSolids=null;planetSightC=null;scene.background=new THREE.Color(SYS.pl[0].w.pal.sky[1]);
   for(const k of keep){const f=k.f,c=sigToChart(k.P);f.x=c[0];f.y=c[1];f.z=c[2];f.lx=f.x;f.ly=f.y;f.tgP=null;f.trL=null;f.lpos=null;f.snap=null;
     const s=sysState(f);s.P.copy(k.P);s.cx=f.x;s.cy=f.y;s.cz=f.z;s.well=sysWell(k.P,s.well);

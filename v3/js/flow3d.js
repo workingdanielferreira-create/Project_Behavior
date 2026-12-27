@@ -187,6 +187,7 @@ const FS = `{ float sp = length(vF); vec2 dir = sp > 0.02 ? vF / sp : vec2(0.0);
 
 /* ---------------------------------------------------------------- the world */
 const memKey = w => w.seed + '|' + w.planetNo + '|' + w.R.toFixed(1);
+const underRoof = (w, u, h) => { const I = w.cvN ? w.caveU(u) : null; return !!(I && I.roofed && !I.deck && h < I.top - 1); }, seaIn = w => !!(w.cfg.water.sea && w.cfg.water.flood_caves);
 function build(w) { w.flows = []; const C = w.cfg.flow, K = memKey(w), had = MEM.get(K), L = w.waterOn && C && C.enabled ? w.waters.filter(b => b.run) : [];
   const groups = []; for (const b of L) { const g = groups.find(q => q[0].c.angleTo(b.c) < .7); if (g) g.push(b); else groups.push([b]); }
   for (const g of groups) { try { const s = new Stream(w, g); s.old = had && g.every(b => b.run.spring) && had.find(o => o.c.angleTo(s.c) < .7) || null;   // a pool that runs dry starts full again in every new world
@@ -195,9 +196,11 @@ function build(w) { w.flows = []; const C = w.cfg.flow, K = memKey(w), had = MEM
 if (P) {
 const _di = P.dispose; P.dispose = function () { _di.call(this); (this.flows || []).forEach(s => { s.w = s.mesh = s.geo = s.mat = s.body = null; s.src = []; }); };   // what MEM keeps of it: the cells' water only
 const _ws = P._waterStep; P._waterStep = function (dt, g) { _ws.call(this, dt, g); if (this.flows) for (const s of this.flows) s.update(dt); };
-const _wu = P.waterU; P.waterU = function (u, h) { if (h == null) h = this.hU(u); let best = null; const I = this.cvN ? this.caveU(u) : null; if (!(I && I.roofed && !I.deck && h < I.top - 1)) best = _wu.call(this, u, h);   // a lake over a tunnel is not in it
+const _wu = P.waterU; P.waterU = function (u, h) { if (h == null) h = this.hU(u); let best = null; const under = underRoof(this, u, h); if (!under || seaIn(this)) { best = _wu.call(this, u, h); if (under && best && best.b.kind !== 'sea') best = null; }   // a lake over a tunnel is not in it (the sea is, with Sea fills caves)
   if (this.flows) for (const s of this.flows) { const k = s.find(u, h); if (k < 0 || s.lake[k] >= 0 && best || s.d[k] < .05 || Math.abs(s.g0[k] - h) > 1.5) continue; const L = s.level(k); if (best && best.level >= L) continue; const b = Object.create(s.body); b.lv = L; b.cell = k; best = {b, level: L, depth: Math.max(0, L - h)}; }
   return best; };
+// what lives there asks wetU: the same rule, so a cave under a lake is dry for creatures too
+const _we = P.wetU; P.wetU = function (u) { if (!this.waterOn || !this.cvN) return _we.call(this, u); const h = this.hU(u); return underRoof(this, u, h) ? !!this.waterU(u, h) : _we.call(this, u); };
 const _lo = P.levelOf; P.levelOf = function (b, full) { return b.kind === 'stream' ? (b.lv || 0) : _lo.call(this, b, full); };
 // a splash into a stream throws out the water of the cells round it; the current brings it back
 const _wh = P.waterHit; P.waterHit = function (b, u, dir, speed, o) { if (!b || b.kind !== 'stream') return _wh.call(this, b, u, dir, speed, o); const s = b.stream; if (b.lv == null) { const h = this.hFloorU ? this.hFloorU(u) : this.hU(u), k = s.find(u, h); b = Object.create(s.body); b.lv = k >= 0 ? s.level(k) : h; }

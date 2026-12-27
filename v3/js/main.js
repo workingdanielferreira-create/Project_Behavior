@@ -47,7 +47,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
       stepFx(rdt*Math.max(.4,sp));impStep(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));groundSenseAll();planetFrame(rdt*Math.max(.4,sp));camStep(rdt);sysCamPost(rdt);sysFrame(rdt);wildFrame(rdt*Math.max(.4,sp));fxDraw();lockDraw();stgDraw();hud(rdt);
     }else if(!running){planetFrame(rdt,true);camStep(rdt,true);}
   }catch(err){console.error(err);}
-  renderer.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // sightlines.js: hidden fighters as silhouettes
+  if(PLANET&&world)UnderSea.draw(world,scene,cam,()=>renderer.render(scene,cam),wild?wildK:1);else renderer.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // sightlines.js: hidden fighters as silhouettes
 
 /* ================= flow ================= */
 // Game flow: new fight, end of fight, pause, back to the title. The screens
@@ -81,7 +81,8 @@ level=settings.level;pace=settings.pace/100;applyQuality();
 // environment kit art (envkits.js) for the planets' themes loads first, so the first planet is already dressed (missing
 // files / no file access = the hand-made shapes; capped at 20 s so a stuck read never holds the game)
 function envKitsFirst(go){const KC=WORLD_CFG.kits;if(typeof EnvKits==='undefined'||!WORLD_CFG.planet.enabled){go();return;}
-  const pk=typeof WorldPaint!=='undefined'?WorldPaint.kitsFor(WORLD_CFG):[];let done=false;const fin=()=>{if(!done){done=true;go();}};   // + the art of what was painted (Asset painter, any theme)
+  const pk=typeof WorldPaint!=='undefined'?WorldPaint.kitsFor(WORLD_CFG):[];if(typeof wildCfg==='function')[1,2].forEach(i=>{const c=wildCfg(i);if(c)pk.push(...((EnvKits.THEMES[c.kits.planet1]||{}).kits||[]),...Regions.kitsFor(c,c.kits.planet1),...WorldPaint.kitsFor(c));});   // planets 2 and 3 of the set
+  let done=false;const fin=()=>{if(!done){done=true;go();}};   // + the art of what was painted (Asset painter, any theme)
   if(!KC||!KC.enabled){if(!pk.length){go();return;}setTimeout(fin,20000);EnvKits.loadKits(pk,fin);return;}
   const ids=['planet1','planet2','planet3'].map(k=>KC[k]),want=ids.includes('random')?null:ids;
   setTimeout(fin,20000);EnvKits.load(want,()=>{const rk=(typeof Regions!=='undefined'&&EnvKits.loadKits?Regions.kitsFor(WORLD_CFG,KC.planet1):[]).concat(pk);if(rk.length)EnvKits.loadKits([...new Set(rk)],fin);else fin();});}   // + the kits the regions need (cars, farm props...)

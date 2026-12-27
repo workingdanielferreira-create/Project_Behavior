@@ -16,20 +16,30 @@
    - ?wild=1&world=<planet file name> (the studio's Play button) starts here: &see=<monster id> takes you to it (&place=<n> = its nth place), &draft=1 plays the unsaved settings. */
 let wild=false;
 const WILD={pop:null,cfg:null,t:0,woke:false,next:0,hudT:0,hide:false,found:{},stops:null,last:0,loading:false,coverTris:200,skip:0,live:{url:'../characters/monsters3d.json',last:null,next:0,fails:0},play:null,world:'',saved:null};
-const wildCfg=i=>wild&&!WILD.world&&WILD.cfg?WILD.cfg[i]||WILD.cfg[0]:null;
+// planet i's own settings, null = the shared ones (WORLD_CFG). In a battle only planets 2 and 3 can have their own: World Studio
+// "Planets 2 and 3" = the other active planets (worldset.js)
+const wildCfg=i=>wild?WILD.cfg?WILD.cfg[i]||WILD.cfg[0]:null:i>0&&WORLD_CFG.system.siblings==='set'?wildSet(i):null;
+let _set=null;function wildSet(i){if(!_set)_set=wildSetRead()||[];return _set[i]||null;}
+// the set's planets from their files (null = not all readable)
+function wildSetRead(){if(typeof WORLD_SET==='undefined')return null;const L=WORLD_SET.planets.map(p=>Monsters3D.readWorld(p.id+'.planet.json',wildText(WILD_DIR+encodeURIComponent(p.id)+'.planet.json')));
+  if(L.some(w=>!w))return null;Monsters3D.setWorlds(L);const w=Monsters3D.worlds[0];return w&&w.cfgs||null;}
+const wildHome=()=>typeof WORLD_SET!=='undefined'?WORLD_SET.id:'';   // the world you get when nothing else is asked for
 const wildScale=()=>clamp(settings.wildSizePct||100,60,170)/100;
 
 // your saved worlds: the folder's own page lists them (file://, http), else the names packed at start. Read when one is opened
 const WILD_DIR='../characters/planets/';
 function wildText(url){try{const x=new XMLHttpRequest();x.open('GET',url,false);x.overrideMimeType('text/plain');x.send();return x.status===0||x.status===200?x.responseText||'':'';}catch(e){return '';}}
-function wildWorlds(){const packed=window.PB3_PLANETS||[],L=Monsters3D.listed(wildText(WILD_DIR)),files=L.length?L:packed.map(p=>p.file);
-  return files.map(f=>({id:f.replace(/\.planet\.json$/i,''),file:f,name:(packed.find(p=>p.file===f)||{}).name||f.replace(/\.planet\.json$/i,'').replace(/_/g,' ')}));}
+// the worlds you can pick: the set first, then planets of your own. all = also the archived ones and the set's single files
+function wildWorlds(all){const packed=window.PB3_PLANETS||[],L=Monsters3D.listed(wildText(WILD_DIR)),files=L.length?L:packed.map(p=>p.file);
+  const O=files.map(f=>({id:f.replace(/\.planet\.json$/i,''),file:f,name:(packed.find(p=>p.file===f)||{}).name||f.replace(/\.planet\.json$/i,'').replace(/_/g,' ')}));if(all||!wildHome())return O;
+  const S=WORLD_SET.planets.map(p=>p.id),has=S.every(id=>O.some(w=>w.id===id));return (has?[{id:WORLD_SET.id,file:'',name:WORLD_SET.name}]:[]).concat(O.filter(w=>!(has&&S.includes(w.id))&&!Monsters3D.archived(w.id)));}
 function wildWorld(id){if(WILD.saved){worldCfgSet(WILD.saved);WILD.saved=null;}WILD.world='';Monsters3D.useWorld('');if(!id)return true;
-  const e=wildWorlds().find(w=>w.id===id),w=e&&Monsters3D.readWorld(e.file,wildText(WILD_DIR+encodeURIComponent(e.file)));if(!w)return false;
+  if(id===wildHome()){const L=wildSetRead();if(!L)return false;_set=L;Monsters3D.useWorld(id);WILD.world=id;WILD.saved=World3D.merge(JSON.parse(JSON.stringify(WORLD_CFG)));worldCfgSet(World3D.merge(L[0]));return true;}
+  const e=wildWorlds(true).find(w=>w.id===id),w=e&&Monsters3D.readWorld(e.file,wildText(WILD_DIR+encodeURIComponent(e.file)));if(!w)return false;
   Monsters3D.setWorlds([w]);Monsters3D.useWorld(id);WILD.world=id;WILD.saved=World3D.merge(JSON.parse(JSON.stringify(WORLD_CFG)));
   const cfg=World3D.merge(w.cfg);Object.assign(cfg.system,{enabled:true,planets:w.n});worldCfgSet(cfg);return true;}
 const wildTitle=()=>WILD.world?Monsters3D.worldName(WILD.world):'Wild world';
-function wildMakeCfg(){WILD.cfg=WILD.world?null:Monsters3D.planetCfgs(WORLD_CFG,wildScale());}
+function wildMakeCfg(){WILD.cfg=WILD.world?WILD.world===wildHome()?_set:null:Monsters3D.planetCfgs(WORLD_CFG,wildScale());}
 // the art of the three planets + the creature models, then go
 const wildWake0=()=>{const m=Monsters3D.world().walker_min;return (m==null?settings.wildWakeMin||10:m)*60;};
 const wildSec=()=>WILD.t+WILD.skip;   // seconds this world has lived (U skips ahead; the Worldwalker's alarm only counts real ones)
@@ -44,12 +54,12 @@ function wildLive(){const L=WILD.live,now=performance.now();if(now<L.next||WILD.
   const s=Monsters3D.world().seed;if(!WILD.world&&s&&SYS.pl[0]&&s!==SYS.pl[0].w.seed){callout('NEW PLANETS','The studio changed which planets these are','#8fe0b0',2,true);setTimeout(()=>{if(!wild)return;const k={t:WILD.t,skip:WILD.skip};wildMakeCfg();newWild();Object.assign(WILD,k);WILD.pop.nextSpawn=0;wildSee();},60);return;}
   const W=Monsters3D.world();if(w0!==w1&&W.start_hour===JSON.parse(w0).start_hour)WILD.skip+=((h0-Monsters3D.hourAt(wildSec(),W)+24)%24)/24*W.day_min*60;   // another day length: the hour stays
   if(!W.walker_on)WILD.woke=false;WILD.pop.setWalker(W.walker_on);WILD.pop.reload(ch,wildYou());callout('MONSTERS UPDATED',ch.length?ch.length+(ch.length===1?' monster':' monsters')+' changed':'World settings changed','#8fe0b0',1.2,true);}
-function wildLoad(done){const need=[];if(WILD.cfg)WILD.cfg.forEach(c=>{const T=EnvKits.THEMES[c.kits.planet1];if(c.kits.enabled&&T)need.push(...T.kits);need.push(...Regions.kitsFor(c,c.kits.planet1));});
+function wildLoad(done){const need=[];if(WILD.cfg)WILD.cfg.forEach(c=>{const T=EnvKits.THEMES[c.kits.planet1];if(c.kits.enabled&&T)need.push(...T.kits);need.push(...Regions.kitsFor(c,c.kits.planet1),...WorldPaint.kitsFor(c));});
   const ids=['worldwalker',...Monsters3D.models()];
   let n=2,fin=false;const one=()=>{if(--n<=0&&!fin){fin=true;done();}};setTimeout(()=>{if(!fin){fin=true;done();}},30000);
-  Creatures3D.load(ids).then(one,one);if(WILD.world){envKitsFirst(one);return;}const K=[...new Set(need)];if(K.length)EnvKits.loadKits(K,one);else one();}
+  Creatures3D.load(ids).then(one,one);if(WILD.world&&!WILD.cfg){envKitsFirst(one);return;}const K=[...new Set(need)];if(K.length)EnvKits.loadKits(K,one);else one();}
 // id: '' = the Wild world, else one of yours; nothing = the same one again
-function wildBegin(id){if(WILD.loading)return;if(id==null)id=WILD.world;if(!PLANET){callout('WILD WORLD','Turn the planet on in World Studio 3D first','#ff9a5a',2,true);return;}
+function wildBegin(id){if(WILD.loading)return;if(id==null)id=wild?WILD.world:wildHome();if(!PLANET){callout('WILD WORLD','Turn the planet on in World Studio 3D first','#ff9a5a',2,true);return;}
   WILD.loading=true;WILD.want=id;Menu.show('wildload',true);
   setTimeout(()=>{try{if(!(WILD.play&&WILD.play.draft))wildRead();if(!wildWorld(id)){WILD.loading=false;WILD.play=null;Menu.show('title',true);callout('WORLD NOT FOUND','characters/planets/'+id+'.planet.json could not be read','#ff9a5a',4,true);return;}wildMakeCfg();}catch(e){console.error(e);try{wildWorld('');}catch(q){}WILD.loading=false;Menu.show('title',true);return;}
     wildLoad(()=>setTimeout(()=>{WILD.loading=false;try{newWild();}catch(e){console.error(e);toTitle();return;}
@@ -67,8 +77,8 @@ function newWild(){clearAll();wild=true;training=false;document.body.classList.r
   sides.forEach(s=>s.team.forEach(f=>{f._ls=0;}));hudFor=-1;Object.assign(WILD,{t:0,woke:false,next:0,found:{},hudT:0,last:0});wfBegin();   // wildfight.js: levels onto your fighters
   sides.forEach(s=>s.team.forEach(f=>sync(f,0)));}
 // planet.js planetReset, once the three planets stand (also when World Studio 3D rebuilds the world live)
-function wildPopulate(){const PL=Monsters3D.planets();WILD.stops=null;WILD.next=0;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}if(!wild||!SYS.on)return;SYS.pl.forEach((p,i)=>{p.name=PL[i].name;});
-  const pop=new Creatures3D.Pop(SYS.pl.map((p,i)=>({w:p.w,name:PL[i].name,def:WILD.world?{}:PL[i]})),{herds:clamp(settings.wildHerdsPct||100,25,250)/100,walker:clamp(settings.wildWalkerPct||100,50,160)/100,walkerOn:Monsters3D.world().walker_on,clock:wildSec});
+function wildPopulate(){const PL=Monsters3D.planets();WILD.at=0;WILD.stops=null;WILD.next=0;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}if(!wild||!SYS.on)return;SYS.pl.forEach((p,i)=>{p.name=PL[i].name;});
+  const pop=new Creatures3D.Pop(SYS.pl.map((p,i)=>({w:p.w,name:PL[i].name,def:WILD.world?{}:PL[i]})),{herds:clamp(settings.wildHerdsPct||100,25,250)/100,walker:clamp(settings.wildWalkerPct||100,50,160)/100,walkerOn:Monsters3D.world().walker_on,clock:wildSec,near:typeof WORLD_SET!=='undefined'&&WILD.world===WORLD_SET.id?wildNear:null});
   pop.build();pop.onEvent=wildEvent;pop.fighter=wfThink;pop.onChange=()=>{WILD.stops=null;};WILD.pop=pop;
   // the first things you see: you face the sleeping hill
   if(WILD.woke&&pop.walker){pop.walker.wake();pop.walker.t=99;}}
@@ -87,7 +97,8 @@ function wildTag(idx){const s=sides[0],o=s.team[s.on],f=s.team[idx];if(!f||f===o
 /* day and night: the lights, the haze and the sky's ground colour go down by "How dark nights get" */
 const hemi=scene.children.find(o=>o.isHemisphereLight),LIGHT0=[hemi?hemi.intensity:0,sun.intensity];
 function wildLight(k){if(hemi)hemi.intensity=LIGHT0[0]*k;sun.intensity=LIGHT0[1]*k;}
-function wildSky(){const W=Monsters3D.world(),d=Monsters3D.daylight(Monsters3D.hourAt(wildSec(),W)),k=1-(1-d)*W.night_dark_pct/100;wildLight(k);const p0=SYS.pl[0];
+let wildK=1;   // how light it is now (1 = day)
+function wildSky(){const W=Monsters3D.world(),d=Monsters3D.daylight(Monsters3D.hourAt(wildSec(),W)),k=wildK=1-(1-d)*W.night_dark_pct/100;wildLight(k);const p0=SYS.pl[0];
   if(p0&&scene.background&&scene.background.isColor)scene.background.setHex(p0.w.pal.sky[1]).multiplyScalar(k);if(scene.fog&&world)scene.fog.color.setHex(world.pal.fog).multiplyScalar(k);
   if(p0)for(const o of p0.w.sky.children)if(o.isMesh&&o.renderOrder===-10)o.material.color.setScalar(Math.max(.12,1-(1-k)*1.25));}   // the dome goes darker than the ground, so the stars come out
 /* names + levels over the creatures near you (at most 10, nearest first) */
@@ -106,6 +117,8 @@ function wildTags(you){const el=$('wildtags');if(!el)return;let n=0;
 function wildYou(){const f=sysPlayer();if(!f||!WILD.pop)return null;const Pp=sysPos(f);let bi=-1,bd=1e9;SYS.pl.forEach((p,i)=>{if(p.dead)return;const a=Pp.distanceTo(p.c)-p.R;if(a<bd){bd=a;bi=i;}});if(bi<0||bd>40+(SYS.pl[bi].w.tMax||0))return null;
   const u=Pp.sub(SYS.pl[bi].c).normalize(),w=SYS.pl[bi].w;
   return {P:WILD.pop.P[bi],u,alt:bd-(f.cvU&&w.hFloorU?w.hFloorU(u):w.hU(u))};}   // alt = over the ground there
+// The Three Worlds: which planets have life now = the one you are at (the last one, out in space) + the one you leap at
+function wildNear(){const y=wildYou(),f=typeof sysPlayer==='function'&&sysPlayer(),a=y?y.P.i:WILD.at||0;WILD.at=a;const p=f&&f.sx&&f.sx.path?f.sx.path.pl:-1,b=typeof p==='number'?p:SYS.pl.indexOf(p);return b>=0&&b!==a?[a,b]:[a];}
 // main.js frame, after sysFrame
 function wildFrame(dt){if(!wild||!WILD.pop)return;const you=wildYou(),now=performance.now();WILD.t+=WILD.last?Math.min(1,(now-WILD.last)/1000):dt;WILD.last=now;   // the clock is real time, whatever the game speed
   if(!WILD.woke&&WILD.t>=wildWake0())wildWake();

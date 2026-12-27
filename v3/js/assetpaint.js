@@ -287,7 +287,7 @@ window.APaint = (() => {
   /* Water filler (js/fill3d.js): a pour = Water per pour over the brush's area. It goes on while the button is held; pours of
      one stroke close together are kept as one dab with the sum. The water in the preview rises as it comes in. */
   function pourAt(u) { const s = A.down, b = s.b, L = list(), v = Math.max(.01, b.po) * Math.PI * b.r * b.r, l = s.pour, R = world.R; s.n++;
-    if (l && new THREE.Vector3(...l.u).angleTo(u) * R < Math.max(1.5, b.r)) l.v = +(l.v + v).toFixed(2); else { const h = s.p.distanceTo(world.root.position) - R; L.push(s.pour = {a: 'water:fill', u: f5(u), h: +h.toFixed(2), v: +v.toFixed(2), r: b.r, k: s.k, z: seed()}); (s.pours = s.pours || []).push(s.pour); }
+    if (l && new THREE.Vector3(...l.u).angleTo(u) * R < Math.max(1.5, b.r)) l.v = +(l.v + v).toFixed(2); else { const h = s.p.distanceTo(world.root.position) - R; L.push(s.pour = {a: s.d.id, u: f5(u), h: +h.toFixed(2), v: +v.toFixed(2), r: b.r, k: s.k, z: seed()}); (s.pours = s.pours || []).push(s.pour); }
     if (!s.live) s.live = setTimeout(() => { s.live = 0; showWater(s); }, 60); }
   function showWater(s) { if (!world) return; const t0 = performance.now(); let B = []; try { B = Fill3D.refresh(world, list()); } catch (e) { console.error('PB3 water filler', e); } s.cost = performance.now() - t0;
     const w = s.pour && B.find(b => b.fill.dabs.has(s.pour.z)); status(w ? 'Water filler: ' + (w.full - w.floor).toFixed(1) + ' m deep, ' + Math.round(w.fill.area) + ' m², ' + Math.round(w.vol) + ' m³' + (w.fill.brim ? ' · full to the brim' : ' · keep pouring for more') : world.fillHeld && world.fillHeld.get(s.pour && s.pour.z) === -1 ? 'The sea and running water keep their own level.' : 'Pouring: no water stands here yet (keep pouring; flat open ground holds none).'); return w; }
@@ -394,14 +394,15 @@ window.APaint = (() => {
     try { const M = JSON.parse(localStorage.getItem(LS_MINE) || '{}'); for (const n in M) if (!out.some(o => o.name === n)) out.push({file: '', name: n, j: M[n], local: true}); } catch (e) {}
     A.planets = out.sort((a, b) => a.name.localeCompare(b.name)); fillMenu(); }
   function fillMenu() { const sel = $('presetSel'); sel.querySelectorAll('optgroup[data-mine]').forEach(g => g.remove()); if (!A.planets.length) return;
-    const g = document.createElement('optgroup'); g.label = 'My planets (Asset painter)'; g.dataset.mine = '1';
-    A.planets.forEach((p, i) => { const o = document.createElement('option'); o.value = 'mine:' + i; o.textContent = p.name + (p.local ? ' (this browser)' : ''); o.title = 'Saved ' + (p.j.saved || '') + (p.file ? ' · characters/planets/' + p.file : ''); g.appendChild(o); });
-    sel.appendChild(g); }
+    const W = typeof WORLD_SET !== 'undefined' ? WORLD_SET : null, id = p => p.file.replace(/\.planet\.json$/i, ''), kind = p => !W || !p.file ? 1 : W.planets.some(q => q.id === id(p)) ? 0 : W.archived.includes(id(p)) ? 2 : 1;   // the game's planets (js/worldset.js), yours, the archive
+    ['Planets in the game now', 'My planets (Asset painter)', 'Archive (kept, not in the game)'].forEach((label, n) => { const g = document.createElement('optgroup'); g.label = label; g.dataset.mine = '1';
+      A.planets.forEach((p, i) => { if (kind(p) !== n) return; const o = document.createElement('option'); o.value = 'mine:' + i; o.textContent = p.name + (p.local ? ' (this browser)' : ''); o.title = 'Saved ' + (p.j.saved || '') + (p.file ? ' · characters/planets/' + p.file : ''); g.appendChild(o); });
+      if (g.children.length) n ? sel.appendChild(g) : sel.insertBefore(g, sel.children[1] || null); }); }
   const pre = $('presetSel').onchange;
   $('presetSel').onchange = function () { const v = this.value; if (!/^mine:/.test(v)) return pre.call(this); this.value = ''; const p = A.planets[+v.slice(5)]; if (!p) return;
     if (!confirm('Open your planet “' + p.name + '”? It replaces the whole world here' + (autoOn() && S.dir ? ' and in world3d.json (auto-save is on)' : '') + '. The world you have now is kept as a backup in this browser (Asset painter: Restore backup).')) return;
     try { localStorage.setItem('pbWorld3dBackup', JSON.stringify(S.cfg)); } catch (e) {}
-    S.cfg = World3D.merge(p.j.cfg); S.dirty = true; A.hist = []; A.at = 0; buildPanel(); rebuild(true); saved(); drawAll();
+    S.cfg = World3D.merge(p.j.cfg); A.lastName = p.name; S.dirty = true; A.hist = []; A.at = 0; buildPanel(); rebuild(true); saved(); drawAll();
     status('Opened your planet ' + p.name + (autoOn() && S.dir ? ': auto-saved as world3d.json, so the battles fight on it (a running game updates within a second).' : ': press Save to make it the battle planet (world3d.json).')); };
   q('apSave').onclick = async () => { const last = A.lastName || ''; const name = prompt('Save this world as a planet. Name:', last); if (!name || !slug(name)) return; const nm = name.trim(); A.lastName = nm;
     const cfg = World3D.merge(S.cfg); if (!cfg.planet.seed) cfg.planet.seed = S.seed;   // the same world every time it is opened
