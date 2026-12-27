@@ -2,6 +2,14 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Asset Studio 3D (2026-12-27)
+- Daniel: a model-cutout tool, draw a loop on a model's surface, the part becomes a reusable asset for other models. Built: `tools/assetstudio3d.html`,
+  `js/assetstudio.js`, `js/cutout3d.js`, `Asset Studio 3D.bat`; README "Asset Studio 3D".
+- Claude's calls, not his: "reuse on another model" = REPLACE that model's own part (cut on the same line, seam stitched), saved as a new body in
+  `characters/bases/cutout_bases/` that Character Studio lists as a base; the smaller side of a loop is the part by default; assets live in
+  `characters/bases/cutouts/`. Not done: adding a part without removing anything (an extra arm / horn), texture blending across the seam.
+- Checked headless only, not on Windows.
+
 ## Attacks on the mouse (Mr D 2026-12-27)
 
 - Asked: "Change J attack to left click, K attack to Ctrl + left click, I attack to scroll wheel click." Done in `input.js` (`gamePress`, `MOUSE_SLOT`,

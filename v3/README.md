@@ -2951,6 +2951,42 @@ timeline, meeting each other through their meshes.
   its impacts and dents.
 - Not checked on Windows yet.
 
+## Asset Studio 3D (Daniel 2026-12-27)
+
+`Asset Studio 3D.bat` -> `v3/tools/assetstudio3d.html` (page `v3/js/assetstudio.js`, engine `v3/js/cutout3d.js`, prefix
+`ct`). Daniel: "draw along a model's surface and isolate a specific part of any model and make it a reusable asset ...
+the arm from a model that I think would be great on another".
+- **1 · Cut a part.** Pick any model (base bodies, bodies made here, fighters). Draw loop (D): drag along the skin; the
+  line follows the mesh's own edges (A* over the welded surface, 0.1 mm weld, so UV / material seams are one surface).
+  Enter (or Close loop) joins it. The part is the smaller side of the loop by default; Pick part (P) toggles sides /
+  pieces. Several loops = a part with several cuts (e.g. a hand between two loops). Show the rest (R) greys the remainder.
+  Ctrl+Z / Backspace undo, Esc clears. Drag off the model or Alt + drag turns the view. Save as asset -> `characters/bases/cutouts/<Name>.glb` (+ `.png` thumbnail):
+  the part's meshes in rest pose, the model's whole skeleton (so it re-parses as a skinned body) and
+  `scene.userData.pb_cutout` = {format `pb_cutout`, seams (loop points), bones the part uses, root bone, source, sex}.
+- **2 · Put it on a model.** Pick an asset and a target. The part is carried bone by bone onto the target's skeleton (each
+  RIG_SPEC bone head onto head, turned onto the target bone's direction, length fitted; Size / Thickness sliders), the
+  same cut is found on the target, the target's own part is REMOVED (only its triangle list changes: every vertex stays,
+  so its `.rig.json`, painted weights and shape keys still fit) and the seam is stitched: the part's edge laid onto the
+  target's cut edge, eased in over Seam blend (or 1.5 x the farthest a seam point moved, for bodies in other rest poses),
+  weights eased into the ones the target really uses (its rig file applied, painted skin included), and a zip of triangles closes any gap. The target's cut edge points slide along the
+  skin onto the smoothed seam line (a triangle never folds), so the join is a clean curve. Mirror puts a left part on the
+  right side (bones by twin name). Pieces of the target the cut touches (clothes, hair) are listed with Keep ticks.
+  Tint multiplies the part's colour. Test in motion plays a clip on the result built the way the game builds it.
+  Save new body -> `characters/bases/cutout_bases/<Name>.glb` + a copy of the target's `.rig.json` + `<Name>.json`
+  (`pb_cutout_body`: from, sex, parts with their settings). Clips of the target are kept (track names follow the bones
+  back to the file's own names). Character Studio lists these bodies as bases ("<Name> (Asset Studio)", src `cutout`),
+  and every studio that lists `bases/*_bases` sees them; open one here as a model to add more parts.
+- **Finding the cut on the target**: each seam point is carried by the part's blended skin and, separately, by its
+  strongest bone alone; each is landed on the target by nearest point and by the first skin met going out from the
+  loop's middle. The loop (target edges) closest to the seam in length and place wins. Needed: a T-pose mannequin arm
+  onto A-pose Lucia folds its armpit in ~10 cm under the blended skin.
+- Known limits: across very different rest poses a small flap can show at the armpit (Seam blend / Thickness reduce it);
+  a part's bones the target lacks hang on the nearest bone above (a mannequin hand on a body without finger bones moves
+  as one piece); no texture blending across the seam (Tint only).
+- Wired: live sync (`PBSync.watch` + hold / release on saves), Edit in (`PBEditIn` id `assetstudio`), Update V3 copies the
+  .bat. Checked headless (Mannequin_Female arm -> Mannequin_Male, mirrored; Lucia arm -> Mannequin_Male; Mannequin_Female
+  arm -> Lucia: saved, re-parsed with its rig, 36 / 36 clips, played), not on Windows.
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit

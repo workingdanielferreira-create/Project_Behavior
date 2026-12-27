@@ -37,6 +37,7 @@ const C3D_SRC = {
   weapons: {name: 'unknown', lic: 'unknown', url: ''},
   downloads: {name: 'Sketchfab, one author per body (characters/bases/CREDITS.md)', lic: 'CC BY', url: 'https://sketchfab.com'},
   local: {name: 'PC-only pack (v3/local)', lic: 'not in the repo', url: ''},
+  cutout: {name: 'Asset Studio 3D (made from the models listed in its .json)', lic: 'as the models it was made from', url: ''},
   wardrobe: {name: 'MakeHuman community', lic: 'CC0', url: 'https://static.makehumancommunity.org/assets/assetpacks.html'}};
 const C3D_BASES = [
   {id: 'ubc_male', name: 'Base male', file: 'bases/quaternius_ubc/Superhero_Male.glb', src: 'ubc', sex: 'male',
