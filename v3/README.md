@@ -3221,7 +3221,7 @@ how the creatures play out in the world". So nothing fights, takes damage or giv
   Runtime (`creatures3d.js`): `Pop.hurt(c, to)` / `Pop.attack(c, to)` play once, it stops and turns to `to`; `Pop.kill(c)` = death then dead (a flyer
   drops to the ground first), no thinking or moving, up again after 20-25 s (`revive`); `Pop.nearest(P, u, m)`. Still no damage: test keys on the
   nearest creature within 40 m: **Z** attack, **O** hurt, **X** die. After a `creatures_bake.mjs` rebake of these 18, run `tools/creature_moves/make.sh`.
-- **Library creatures** (Daniel 2026-12-26): 70 of the 105 in `creaturelib.gen.js` have walk / hurt / death / dead / attack (+ idle where it
+- **Library creatures** (Daniel 2026-12-26): 72 of the 105 in `creaturelib.gen.js` have walk / hurt / death / dead / attack (+ idle where it
   lacked one; plants and objects stay in place) made by `tools/creature_moves` `make_lib.sh` (generic makers per body type in `lib.js`, bones per
   creature in `roles.js`), reviewed 8+/10. The other 36 keep their own clips for now (`lacks` still lists what is missing; HANDOFF).
 - **Settings**: wake time, planet size %, herds %, Worldwalker size %.
