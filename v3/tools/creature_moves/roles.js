@@ -268,3 +268,7 @@ ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('scarecrowmonster',{sideLimbK:.1});T('catfishmech',{sideLimbK:.1});T('cragle',{sideLimbK:.15,walk:Object.assign((ROLES.cragle.o||{}).walk||{},{stride:1.5,lift:.22})});
   T('hare',{atkK:-.8});}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('mimic',{sideLimbK:1});T('scourger',{sideLimbK:1});}   // keeping the limbs close broke these two
+// round 16
+ROLES.hydra.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:22,knee:30,yaw:12,tail:30}))});
+ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:16,knee:18,trot:1}))});
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('cyborgoni',{sideLimbK:.1});T('cragle',{sideLimbK:.05,sideSettle:.6});T('ghoul',{sideLimbK:.1,walk:Object.assign((ROLES.ghoul.o||{}).walk||{},{stride:.9,lift:.12})});T('hare',{atkK:-.5,lunge:6});}

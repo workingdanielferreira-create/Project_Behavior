@@ -196,6 +196,7 @@ LIBGEN.walkFK=(r,o)=>{const T=o.T||1.05*Math.sqrt(o.big||1),A=o.thigh||18,arm=r.
     return {plant:false,root:{t:[0,-.012*(.5+.5*Math.cos(2*TAU*(ph-.1))),0],r:[0,-4*c,0]},bones:LIBGEN.add({[L[0]]:[-A*c,0,0],[Rl[0]]:[A*c,0,0]},L[1]!==L[0]?{[L[1]]:[30*sw(ph),0,0],[Rl[1]]:[30*sw(ph+.5),0,0]}:{},
       arm.L[0]?{[arm.L[0]]:[armA*c,0,0]}:{},arm.R[0]?{[arm.R[0]]:[-armA*c,0,0]}:{},LIBGEN.each(r.spine,[0,4*c/Math.max(1,(r.spine||[]).length),0]))};},{ground:'lift'});};
 // four legs without usable feet for IK: each leg swings from the hip (lateral sequence), the knee folds in the swing, the body bobs and nods
-LIBGEN.walkQuadFK=(r,o)=>{o=o||{};const T=o.T||1.1*Math.sqrt(o.big||1),A=o.thigh||16,K=o.knee||28;const ph0=l=>(l.f?0:.5)+(l.s>0?.25:0);   // LF .25, RF 0, LH .75, RH .5
+LIBGEN.walkQuadFK=(r,o)=>{o=o||{};const T=o.T||1.1*Math.sqrt(o.big||1),A=o.thigh||16,K=o.knee||28;const ph0=l=>o.trot?((l.f?0:.5)+(l.s>0?0:.5))%1:(l.f?0:.5)+(l.s>0?.25:0);   // trot: diagonal pairs together
+  const yA=o.yaw||0,tA=o.tail||0,sp=r.spine||[],tl=r.tail||[];   // LF .25, RF 0, LH .75, RH .5
   return LIBGEN.cycle(T,16,ph=>{const B={};for(const l of r.legs){const u=((ph+ph0(l))%1+1)%1,sw=u>.65?Math.sin(Math.PI*(u-.65)/.35):0,c=Math.cos(TAU*u);B[l.b[0]]=[A*c,0,0];if(l.b[1])B[l.b[1]]=[-K*sw*(l.f?1:-1),0,0];}
-    return {plant:false,root:{t:[0,-.01*(.5+.5*Math.cos(2*TAU*ph)),0],r:[1.5*Math.sin(2*TAU*ph),2*Math.sin(TAU*ph),0]},bones:LIBGEN.add(B,r.head?{[r.head]:[3*Math.sin(2*TAU*ph+1),0,0]}:{})};},{ground:'lift'});};
+    return {plant:false,root:{t:[0,-.01*(.5+.5*Math.cos(2*TAU*ph)),0],r:[1.5*Math.sin(2*TAU*ph),2*Math.sin(TAU*ph),0]},bones:LIBGEN.add(B,r.head?{[r.head]:[3*Math.sin(2*TAU*ph+1),0,0]}:{},sp.length&&yA?LIBGEN.each(sp,[0,yA*Math.sin(TAU*ph)/sp.length,0]):{},tl.length&&tA?Object.fromEntries(tl.map((t,i)=>[t,[0,-tA*Math.sin(TAU*(ph-.08*i))*(1+i*.5)/tl.length,0]])):{})};},{ground:'lift'});};
