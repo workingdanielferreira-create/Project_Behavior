@@ -212,10 +212,20 @@ async function openTgt(path) { if (!path) return; stopPlay(); status('Loading ' 
   if (A.put.undo) A.put.undo(); A.put.undo = null; A.put.added = [];
   A.put.tgt = {path, buf, gl, scene: gl.scene, view: wScene || gl.scene, J, wScene, rig: rr && rr.rig, rigTxt: rr ? rr.txt : '', TS: null}; A.put.keep = new Set(); localStorage.setItem('pbAssetTgt', path);
   if (A.tab === 'put') { showGroup.clear(); lineGroup.clear(); showGroup.add(A.put.tgt.view); view('front'); }
-  if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); drawHud(); await regraft(); }
-const opts = () => ({fit: $('fit').checked, size: +$('size').value, thick: +$('thick').value, blend: +$('blend').value / 100, mirror: $('mirror').checked, tint: $('tint').value, keep: A.put.keep});
+  fillBones(); if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); drawHud(); await regraft(); }
+/* the bone selector: "its own place" (cut + stitch) or any bone of the model as its rig file builds it (bones added in
+   Rig Studio included), RIG_SPEC bones first by their plain names, the model's other bones after */
+function fillBones() { const t = A.put.tgt, sel = $('boneSel'), keep = sel.value; if (!t) return; const sc = t.wScene || t.scene, spec = [], other = [], seen = new Set();
+  sc.traverse(b => { if (!b.isBone || seen.has(b.name)) return; seen.add(b.name); const c = rtCanon(b.name), w = c3dJointName && c3dJointName(c); (w ? spec : other).push([b.name, w ? w + (w !== b.name ? '  (' + b.name + ')' : '') : b.name]); });
+  const opt = ([v, l]) => '<option value="' + esc(v) + '">' + esc(l) + '</option>';
+  sel.innerHTML = '<option value="">Its own place (replaces the model\'s part)</option><optgroup label="Body bones">' + spec.map(opt).join('') + '</optgroup>' + (other.length ? '<optgroup label="Other bones">' + other.map(opt).join('') + '</optgroup>' : '');
+  sel.value = seen.has(keep) ? keep : ''; boneMode(); }
+function boneMode() { const on = !!$('boneSel').value; $('boneRows').hidden = !on; ['fit', 'thick', 'blend'].forEach(k => { $(k).closest('.row').hidden = on; }); }   // fit / thickness / seam blend only shape a stitched part
+$('boneSel').onchange = () => { boneMode(); regraftSoon(); };
+['offX', 'offY', 'offZ', 'rotX', 'rotY', 'rotZ'].forEach(k => { $(k).oninput = regraftSoon; });
+const opts = () => ({bone: $('boneSel').value || '', off: ['offX', 'offY', 'offZ'].map(k => +$(k).value || 0), turn: ['rotX', 'rotY', 'rotZ'].map(k => +$(k).value || 0), fit: $('fit').checked, size: +$('size').value, thick: +$('thick').value, blend: +$('blend').value / 100, mirror: $('mirror').checked, tint: $('tint').value, keep: A.put.keep});
 let regraftT = 0; function regraftSoon() { clearTimeout(regraftT); regraftT = setTimeout(regraft, 160); }
-async function regraft() { const P = A.put, t = P.tgt, a = P.asset; stopPlay(); if (!t || !a) { drawPut(); return; } const job = ++P.job; status('Fitting ' + (a.meta.name || 'the part') + ' onto ' + stem(t.path) + '…'); await new Promise(r => setTimeout(r, 20)); if (job !== P.job) return;
+async function regraft() { const P = A.put, t = P.tgt, a = P.asset; if (A.saving) { regraftSoon(); return; } stopPlay(); if (!t || !a) { drawPut(); return; } const job = ++P.job; status('Fitting ' + (a.meta.name || 'the part') + ' onto ' + stem(t.path) + '…'); await new Promise(r => setTimeout(r, 20)); if (job !== P.job) return;
   if (P.undo) { P.undo(); P.undo = null; } P.added = [];
   if (!t.TS) t.TS = ctSurface(ctTargetMeshes(t.scene, t.rig));   // its own surface, before any cut
   let rec; try { rec = ctGraft(a, t, opts()); } catch (e) { console.error(e); rec = {error: e.message}; }
@@ -226,6 +236,7 @@ async function regraft() { const P = A.put, t = P.tgt, a = P.asset; stopPlay(); 
 function lightPart(on) { const v = on === undefined ? $('hiPart').checked : on; A.put.added.forEach(m => { if (m.material.emissive) m.material.emissive.set(v ? 0x24345e : 0x000000); }); }
 function drawPut(err) { const P = A.put, el = $('putNote'), rl = $('removedList'); if (!P.asset) { el.innerHTML = 'Pick an asset above (cut one in tab 1 first).'; rl.hidden = true; return; } if (!P.tgt) { el.innerHTML = 'Pick the model to put it on.'; rl.hidden = true; return; }
   if (err) { el.innerHTML = '<b>' + esc(err) + '.</b>'; rl.hidden = true; return; } const r = P.recipe; if (!r) return;
+  if (r.bone) { el.innerHTML = 'It rides <b>' + esc(jointWord(r.bone.name)) + '</b> whole; the model is kept whole (nothing cut). Offset and Turn move it about that joint.'; rl.hidden = true; return; }
   el.innerHTML = 'The model\'s own ' + esc(P.asset.meta.root ? jointWord(P.asset.meta.root).toLowerCase() : 'part') + ' is cut away along the same line and the asset is joined there; points within the seam blend follow the model\'s skin weights, so the join bends with it. The model\'s rig is not changed. Cut away from the model (untick to keep a piece):';
   rl.innerHTML = ''; r.removed.forEach(x => { const l = document.createElement('label'); l.className = x.kept ? 'dim' : ''; l.title = x.tris + ' of its ' + x.all + ' triangles are on the cut side';
     l.innerHTML = '<input type="checkbox"' + (x.kept ? '' : ' checked') + '> ' + esc(x.name) + ' <span class="dim">(' + (x.tris === x.all ? 'all' : Math.round(x.tris / x.all * 100) + ' %') + ')</span>';
@@ -254,15 +265,15 @@ async function saveBody() { const P = A.put, t = P.tgt; if (!t || !P.recipe) { s
   const name = cleanName($('bodyName').value); if (!name) { status('Give the new body a name.', true); return; } const path = CT_BODY_DIR + '/' + name + '.glb';
   if (path === t.path) { status('That is the model it is made from: give the new body another name.', true); return; }
   if (await exists(path) && await PBSync.ask(path + ' exists. Replace it? (The old one goes to _backups.)', ['Replace', 'Cancel']) !== 0) return;
-  stopPlay(); status('Saving ' + path + '…');
+  stopPlay(); status('Saving ' + path + '…'); A.saving = true;   // (a refit while the model is out in the export would see it empty)
   try { const un = t.view !== t.scene ? ctGraftApply(t.scene, P.recipe) : null, X = ctExportScene(t.gl); let buf; lightPart(false); try { buf = await ctExport(X.ex, X.clips(t.gl.animations)); } finally { X.done(); lightPart(); if (un) un(); }   // the file = the plain model + the part (the view shows it as the rig file builds it)
     const B = A.models.find(m => m.file === t.path), from = {format: CT_BODY_FORMAT, version: CT_VERSION, name, from: t.path, sex: (B && B.sex) || P.asset.meta.sex || '', made: new Date().toISOString().slice(0, 10),
-      parts: [Object.assign({asset: P.assetPath}, (({fit, size, thick, blend, mirror, tint}) => ({fit, size, thick, blend, mirror, tint}))(opts()), {kept: [...P.keep]})]};
+      parts: [Object.assign({asset: P.assetPath}, (({bone, off, turn, fit, size, thick, blend, mirror, tint}) => ({bone, off, turn, fit, size, thick, blend, mirror, tint}))(opts()), {kept: [...P.keep]})]};
     { const prev = t.path.startsWith(CT_BODY_DIR + '/') ? await load(t.path.replace(/\.glb$/i, '.json')) : null; if (prev) { try { const j = JSON.parse(new TextDecoder().decode(prev)); from.from = j.from || from.from; from.sex = j.sex || from.sex; from.parts = (j.parts || []).concat(from.parts); } catch (e) {} } }
     // (a body saved over one that had a rig file, from a model without one: the old rig file goes to _backups)
     PBSync.hold(); try { await writeFile(path, buf); if (t.rigTxt) await writeFile(rigPath(path), t.rigTxt); else { const h = await dirHandle(CT_BODY_DIR), f = name + '.rig.json'; try { await h.getFileHandle(f); await PBSafe.backupFile(h, f); await h.removeEntry(f); } catch (e) {} } await writeFile(CT_BODY_DIR + '/' + name + '.json', JSON.stringify(from, null, 1)); } finally { PBSync.release(); }
     await scanModels(); status('Saved ' + path + ' (' + (buf.byteLength / 1048576).toFixed(1) + ' MB)' + (t.rigTxt ? ' + its rig file' : '') + '. Character Studio (Base tab), Rig Studio, Weight Studio, Face Studio and Rig Forge list it; pick it here as a model to add more parts.'); }
-  catch (e) { console.error(e); status('Save failed: ' + e.message, true); } }
+  catch (e) { console.error(e); status('Save failed: ' + e.message, true); } finally { A.saving = false; } }
 $('saveBody').onclick = saveBody;
 
 /* ---------------------------------------------------------------- tabs, HUD, keys, start */

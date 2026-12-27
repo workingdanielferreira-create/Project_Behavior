@@ -140,6 +140,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <div class="sec">
         <h2>Put on</h2>
         <div class="row"><select id="tgtSel" aria-label="Model to put it on"></select></div>
+        <div class="row"><span class="lab">On bone</span><select id="boneSel" aria-label="Bone to put it on" title="Its own place: the model's own part is cut away and the asset is stitched in. A bone: the asset rides that bone whole and the model is kept whole (a horn on the head, a third arm on the chest)"></select></div>
+        <div id="boneRows" hidden>
+          <div class="row"><span class="lab">Offset</span><input id="offX" class="num" style="width:52px" type="number" step="0.5" value="0" title="Left / right, cm"><input id="offY" class="num" style="width:52px" type="number" step="0.5" value="0" title="Up / down, cm"><input id="offZ" class="num" style="width:52px" type="number" step="0.5" value="0" title="Front / back, cm"><span class="note" style="padding:2px 6px">cm x y z</span></div>
+          <div class="row"><span class="lab">Turn</span><input id="rotX" class="num" style="width:52px" type="number" step="5" value="0" title="Tip forward / back, degrees"><input id="rotY" class="num" style="width:52px" type="number" step="5" value="0" title="Turn left / right, degrees"><input id="rotZ" class="num" style="width:52px" type="number" step="5" value="0" title="Roll, degrees"><span class="note" style="padding:2px 6px">deg x y z</span></div>
+        </div>
         <div class="row"><label title="On: each bone of the part takes the length of the model's own bone (an arm fits its shoulder to hand). Off: the part keeps its own proportions, scaled to the body"><input id="fit" type="checkbox" checked> Fit to the model's bones</label>
           <label title="The new part glows a little here so you can see where it is (view only, not saved)"><input id="hiPart" type="checkbox" checked> Highlight it</label></div>
         <div class="row"><span class="lab">Size</span><input id="size" type="range" min="0.5" max="2" step="0.01" value="1"><input id="sizeN" class="num" type="number" min="0.5" max="2" step="0.01" value="1"></div>

@@ -238,6 +238,7 @@ function ctTargetMeshes(scene, rig) { return rfMeshes(scene).filter(m => m.userD
    removed: [{key, name, tris}], seam: {src, tgt}, warn} or {error} */
 function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirror(asset0) : asset0, meta = asset.meta, sJ = ctJoints(asset.scene), tJ = tgt.J, of = ctBoneMaps(asset.scene, sJ, tJ, o);
   if (!sJ.Hips || !tJ.Hips) return {error: 'one of the two skeletons has no hips bone'};
+  if (o.bone) return ctOnBone(asset, tgt, o, sJ, tJ);
   // 1. the part's points on the target (bone by bone), normals with them
   const parts = asset.meshes.map(m => { const g = m.geometry, n = g.attributes.position.count, P = g.attributes.position, N = g.attributes.normal, I = g.attributes.skinIndex, W = g.attributes.skinWeight, B = m.skeleton.bones;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), v = new THREE.Vector3(), q = new THREE.Vector3(), acc = new THREE.Vector3(), an = new THREE.Vector3(), nm = new THREE.Matrix3();
@@ -386,6 +387,28 @@ function ctOnto(S, pts) { const n = pts.length, c = [0, 0, 0]; pts.forEach(p => 
       const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = f * (d[0] * qx + d[1] * qy + d[2] * qz); if (v < 0 || u + v > 1) continue;
       const tt = f * (e2x * qx + e2y * qy + e2z * qz); if (tt > 1e-5 && tt < bt && tt < L * 2.5) { bt = tt; const w = [1 - u - v, u, v]; bn = S.tn[t * 3 + (w[0] >= w[1] && w[0] >= w[2] ? 0 : w[1] >= w[2] ? 1 : 2)]; } }
     return bn >= 0 ? bn : ctNearest(S, p[0], p[1], p[2]); }); }
+/* the part on a bone the user picked (Daniel 2026-12-27): it rides that bone whole (every point weight 1 on it) and the
+   model is kept whole (nothing cut, no seam). Placed with its root joint on the bone's joint, scaled like the bodies
+   (x Size), then moved / turned by the Offset (cm) and Turn (degrees) settings about that joint. A bone only the rig file
+   makes (Rig Studio's new_bones, in tgt.wScene) is placed where the rig puts it; the saved file binds it to the nearest
+   bone of the plain file above it and marks it (userData.pb_ride), and rfApply re-binds it to the new bone */
+function ctOnBone(asset, tgt, o, sJ, tJ) { const meta = asset.meta, find = (sc, n) => { let b = null; if (sc) sc.traverse(x => { if (!b && x.isBone && x.name === n) b = x; }); return b; };
+  const tb = find(tgt.wScene, o.bone) || find(tgt.scene, o.bone); if (!tb) return {error: 'the model has no bone ' + o.bone};
+  let rb = tb; while (rb && !(rb.isBone && find(tgt.scene, rb.name))) rb = rb.parent; if (!rb) return {error: 'the bone ' + o.bone + ' has no bone of the model file above it'};
+  (tgt.wScene || tgt.scene).updateMatrixWorld(true); const bh = tb.getWorldPosition(new THREE.Vector3());
+  asset.scene.updateMatrixWorld(true); const sr = meta.root && find(asset.scene, meta.root), rh = sr ? sr.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+  if (!sr) { let n = 0; asset.meshes.forEach(m => { const P = ctRestPos(m); for (let i = 0; i < P.length; i += 3) { rh.x += P[i]; rh.y += P[i + 1]; rh.z += P[i + 2]; n++; } }); rh.multiplyScalar(1 / Math.max(1, n)); }
+  const sz = ctSize(sJ), tz = ctSize(tJ), k = (sz && tz ? tz / sz : 1) * (o.size || 1), off = o.off || [0, 0, 0], tu = o.turn || [0, 0, 0];
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tu[0] * Math.PI / 180, tu[1] * Math.PI / 180, tu[2] * Math.PI / 180, 'YXZ')), at = bh.clone().add(new THREE.Vector3(off[0], off[1], off[2]).multiplyScalar(.01)), v = new THREE.Vector3();
+  const recipe = {cut: {}, parts: [], removed: [], warn: [], seam: {bone: o.bone}, move: {}, bone: {name: o.bone, rides: rb.name}};
+  
+  asset.meshes.forEach(m => { const g = m.geometry, P = ctRestPos(m), Nr = ctRestNor(m), n = P.length / 3, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uvA = g.attributes.uv, uv = uvA ? new Float32Array(n * 2) : null;
+    for (let i = 0; i < n; i++) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(rh).multiplyScalar(k).applyQuaternion(q).add(at); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+      v.set(Nr[i * 3], Nr[i * 3 + 1], Nr[i * 3 + 2]).applyQuaternion(q).normalize(); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; if (uv) { uv[i * 2] = uvA.getX(i); uv[i * 2 + 1] = uvA.getY(i); } }
+    const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) sw[i * 4] = 1;
+    const mat = ctMat(m.material); if (o.tint && o.tint !== '#ffffff') mat.color.multiply(new THREE.Color(o.tint));
+    recipe.parts.push({name: m.name.replace(/^Cutout_/, 'Cutout_' + (meta.name || 'part') + '_'), pos, nor, uv, idx: Uint32Array.from(ctIndex(g)), bones: [rb.name], ride: rb !== tb ? tb.name : '', si, sw, mat}); });
+  return recipe; }
 /* the seam as a smooth closed line (4 passes of neighbour averaging) */
 function ctSmoothRing(ring) { let C = ring.map(r => new THREE.Vector3(r.x, r.y, r.z)); for (let it = 0; it < 4; it++) C = C.map((p, i) => p.clone().multiplyScalar(.5).addScaledVector(C[(i + C.length - 1) % C.length], .25).addScaledVector(C[(i + 1) % C.length], .25)); return C; }
 function ctToLine(C, x, y, z) { let bd = Infinity; for (let i = 0; i < C.length; i++) { const a = C[i], b = C[(i + 1) % C.length], abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, l2 = abx * abx + aby * aby + abz * abz || 1e-12;
@@ -438,7 +461,7 @@ function ctGraftApply(scene, recipe) { scene.updateMatrixWorld(true); const old 
   recipe.parts.forEach(p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3));
     if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(p.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(p.sw, 4));
-    const bones = p.bones.map(n => byName[n]); if (bones.some(b => !b)) return; const m = new THREE.SkinnedMesh(g, p.mat.clone()); m.name = p.name; m.frustumCulled = false;
+    const bones = p.ride && byName[p.ride] ? [byName[p.ride]] : p.bones.map(n => byName[n]); if (bones.some(b => !b)) return; const m = new THREE.SkinnedMesh(g, p.mat.clone()); m.name = p.name; if (p.ride) m.userData.pb_ride = p.ride; m.frustumCulled = false;   // pb_ride: rides a bone the rig file makes, rfApply re-binds it there
     scene.add(m); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones), new THREE.Matrix4()); added.push(m); });
   return () => { shifted.forEach(([P, keep]) => { keep.forEach(([i, x, y, z]) => P.setXYZ(i, x, y, z)); P.needsUpdate = true; }); added.forEach(m => { scene.remove(m); m.geometry.dispose(); }); old.forEach(([g, ix, gr]) => { g.setIndex(ix); g.clearGroups(); gr.forEach(q => g.addGroup(q.start, q.count, q.materialIndex)); }); }; }
 /* the scene ready for GLTFExporter: the bones a pb_bone_map renamed get their file names back (so the clips bind) */
