@@ -282,3 +282,30 @@ ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{
 {ROLES.moth.o.whipTail=1.6;}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('seagull',{flapA:20,atkPitch:2.4,lunge:.45});T('swiftdragon',{flapA:42,atkPitch:2.4,lunge:.45,dieWingK:.15});T('moth',{whipTail:-2.4});}
 {ROLES.swiftdragon.o.atkPitch=1.6;}
+{ROLES.chestmonster.o=Object.assign(ROLES.chestmonster.o||{},{lagK:.25});}
+{ROLES.seal.o.finMid=45;}
+{ROLES.swiftdragon.o.flapA=34;}
+{ROLES.swiftdragon.o.flapA=27;}
+{ROLES.chestmonster.o.lagK=.25;}
+{ROLES.swiftdragon.o.flapC=-12;}
+{Object.assign(ROLES.tentacle.o,{curlBase:1.5,curlEarly:70});}
+{ROLES.tentacle.o.plantFall=-40;}
+{Object.assign(ROLES.tentacle.o,{curlEarly:-10,fallEarly:.45,curlBase:.5});}
+{Object.assign(ROLES.tentacle.o,{curlK:-.5,curlEarly:20});}
+{Object.assign(ROLES.tentacle.o,{dieT:1.25,fallEarly:.7,curlEarly:40});}
+{Object.assign(ROLES.tentacle.o,{lagK:.3});}
+{Object.assign(ROLES.tentacle.o,{midCurl:.35});}
+{Object.assign(ROLES.tentacle.o,{plantFall:-75,fallEarly:.45});}
+{ROLES.tentacle.o.endCurl=.2;}
+{Object.assign(ROLES.sandworm.o,{walkT:1.7,wiggle:4,wormA:18,walkX:ph=>({Bone01:[9+3*Math.sin(2*Math.PI*ph),0,5*Math.sin(2*Math.PI*(ph+.25))]})});}
+{ROLES.sandworm.body=['Bone01_00','Bone02_01','Bone03_02','Bone04_03'];ROLES.sandworm.o.walkX=ph=>({Bone01_00:[6+3*Math.sin(2*Math.PI*ph),0,5*Math.sin(2*Math.PI*(ph+.25))]});ROLES.sandworm.o.wormA=10;}
+{const S=Math.sin,T=2*Math.PI;ROLES.sandworm.o.wormA=22;ROLES.sandworm.o.walkX=ph=>{const m=8*Math.max(0,S(T*2*ph));return {Bone01_00:[11+4*S(T*ph),0,6*S(T*(ph+.25))],Bone05_06:[m,0,0],Bone07_04:[-m,0,0],Bone06_07:[0,m,0],Bone08_05:[0,-m,0]};};}
+{const C=Math.cos,T=2*Math.PI;Object.assign(ROLES.odingolem.o,{walkT:1.8,hop:.05,lean:10,rock:3,walkX:ph=>{const a=-34*C(2*T*ph),e=-12*Math.max(0,-C(2*T*ph));return {Bone_LArm1_05:[a,0,0],Bone_RArm1_024:[a,0,0],Bone_LArm21_06:[e,0,0],Bone_RArm21_025:[e,0,0]};}});}
+{const G2=ROLES.servantgolem;G2.arms={L:['RIG_golem_V1B_shoulder_L','RIG_golem_V1B_hand_L'],R:['RIG_golem_V1B_shoulder_R','RIG_golem_V1B_hand_R']};G2.o.walk=Object.assign(G2.o.walk||{},{arm:12,stride:1.25,lift:.2});}
+{const C=Math.cos,T=2*Math.PI;Object.assign(ROLES.odingolem.o,{lean:15,walkX:ph=>{const a=6-24*C(2*T*ph);return {Bone_LArm1_05:[a,0,0],Bone_RArm1_024:[a,0,0]};}});}
+{const C=Math.cos,S=Math.sin,T=2*Math.PI;ROLES.odingolem.o.walkX=ph=>{const a=8-26*C(2*T*ph),up=Math.max(0,-S(2*T*ph)),e=-30*up;return {Bone_LArm1_05:[a-8*up,0,0],Bone_RArm1_024:[a-8*up,0,0],Bone_LArm21_06:[e,0,0],Bone_RArm21_025:[e,0,0]};};}
+{Object.assign(ROLES.hatchling.o,{rollDeg:100,wiggle:6});}
+{ROLES.hatchling.o.rollDeg=22;}
+{ROLES.hatchling.o.wiggle=10;}
+{Object.assign(ROLES.hatchling.o,{rollDeg:172,flipAt:.5});}
+{ROLES.odingolem.o.hop=.09;}
