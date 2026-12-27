@@ -2,7 +2,7 @@
   "format": "pb_char3d",
   "version": 1,
   "name": "Kai",
-  "base": "vroid_male_fumiriya",
+  "base": "lucia_female",
   "skin": "",
   "skin_tint": "#ffffff",
   "height": 1.8,
@@ -70,7 +70,20 @@
   "hide_skin": true,
   "auto_own": true,
   "fit_on": true,
-  "base_meshes": {},
+  "base_meshes": {
+    "Lucia_Female_Top": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Bar_1": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Bar": {
+      "on": false,
+      "tint": "#ffffff"
+    }
+  },
   "parts": {},
   "weapons": {
     "R": false,
@@ -140,9 +153,7 @@
     "hair": "#1a1412"
   },
   "notes": "",
-  "base_file": "bases/vroid_bases/VRoid_Male_Fumiriya.glb",
+  "base_file": "bases/supplied_bases/Lucia_Female.glb",
   "skin_file": "",
-  "part_bodies": [
-    "bases/quaternius_ubc/Superhero_Male.glb"
-  ]
+  "part_bodies": []
 }
