@@ -296,7 +296,7 @@ Pop.prototype={
     if(swim&&s.area!=='water'&&!tun.length){q.skip='dry';return;}
     if(s.area==='cave'){const L=swim?[]:(w.regions||[]).filter(g=>g.type==='cave'&&(!s.near||arc(g.c,V(...s.u),w.R)<=s.r_m));for(let i=q.herds.length;i<to;i++){let g=L[i%L.length];
         // a painted tunnel: roomy enough for it if there is one, away from the other groups and from you
-        if(tun.length&&(i>=L.length)){const fit=tun.filter(e=>e.cap>=m.size_m),T=fit.length?fit:tun.slice().sort((a,b)=>b.cap-a.cap).slice(0,12);let bs=-1;for(let j=0;j<14;j++){const e=pick(T),d=Math.min(60,...used.map(a=>arc(a,e.c,w.R)),...(you?[arc(you,e.c,w.R)]:[]))+Math.random()*8;if(d>bs){bs=d;g=e;}}}
+        if(tun.length&&(i>=L.length)){const fit=tun.filter(e=>e.cap>=m.size_m),top=Math.max(...tun.map(e=>e.cap)),T=fit.length&&!boss?fit:tun.filter(e=>e.cap>=(boss||!fit.length?top*.98:0));let bs=-1;for(let j=0;j<14;j++){const e=pick(T),d=Math.min(60,...used.map(a=>arc(a,e.c,w.R)),...(you?[arc(you,e.c,w.R)]:[]))+Math.random()*8;if(d>bs){bs=d;g=e;}}}
         if(!g){q.skip='none';return;}if(!this.herd(q,g.c.clone(),{cave:g}))return;}return;}
     for(let i=q.herds.length;i<to;i++){let u=null;const r=boss?m.size_m*.8:6;
       if(s.area==='any'&&!boss&&!you&&!this.herds.some(h=>h.P===P&&!h.boss)){for(let j=0;j<60&&!u;j++){const c=from(V(0,1,0),someTan(V(0,1,0)),R(24,34),w.R);if(dryFlat(P,c,5,2)&&!solidAt(P,c,2.5))u=c;}}   // one herd in sight of where you start
@@ -315,7 +315,7 @@ Pop.prototype={
   tune(c){const {m,s}=c.herd.slot,k=Monsters3D.kind(c.kind),lo=m.level[0],size0=c.size,file0=c.file;c.k=k;c.file=Monsters3D.modelOf(c.kind);
     c.level=Math.max(1,Math.min(100,lo+Math.floor(c.roll[0]*(m.level[1]-lo+1))+s.levels_add+(c.crown?m.leader_levels:0)));c.size=Monsters3D.sizeAt(m,c.level)*c.roll[1]*(c.crown?m.leader_size_pct/100:1);
     if(c.crown&&k.lead&&LIB[k.lead]!=='missing'&&CREATURES[k.lead]){const kl=CREATURES[k.lead];c.file=k.lead;c.k=Object.assign({},k,{base:kl.base,y0:kl.y0,cx:kl.cx,cz:kl.cz,yaw:kl.yaw,walk:kl.walk,run:kl.run,r:kl.r,lift:kl.lift});}
-    if(c.cave)c.size=Math.min(c.size,c.cave.cap||c.cave.rad*.42);const hpK=c.max?c.hp/c.max:1;c.max=Monsters3D.stat(m,'hp',c.level);c.hp=c.max*hpK;c.roam=c.cave?Math.max(4,c.cave.rad*.85):c.keep?Math.min(m.roam_m,c.keep):m.roam_m;
+    if(this.o.near)c.size=Math.min(c.size,c.P.w.R*.2);if(c.cave)c.size=Math.min(c.size,c.cave.cap||c.cave.rad*.42);const hpK=c.max?c.hp/c.max:1;c.max=Monsters3D.stat(m,'hp',c.level);c.hp=c.max*hpK;c.roam=c.cave?Math.max(4,c.cave.rad*.85):c.keep?Math.min(m.roam_m,c.keep):m.roam_m;
     if(c.g&&(c.size!==size0||c.file!==file0))freeBody(c);},   // a new body, on the same spot, the next time it is drawn
   drop(h){if(this.on&&h.boss&&h.all.every(c=>c.dead||c.away))h.slot.backAt=Math.max(...h.all.map(c=>c.backAt||0));   // a boss you beat stays beaten for its time, also if you leap away and return
     for(const c of h.all){freeBody(c);c.dropped=true;const i=this.list.indexOf(c);if(i>=0)this.list.splice(i,1);}for(const L of [this.herds,h.slot.herds]){const i=L.indexOf(h);if(i>=0)L.splice(i,1);}const u=this.used[h.P.i],i=u.indexOf(h.u);if(i>=0)u.splice(i,1);if(this.onChange)this.onChange();},

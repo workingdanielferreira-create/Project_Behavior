@@ -100,6 +100,7 @@ const SECTIONS = [
     ['layer_m', 'Layer height (m)', 'num', 2.5, 0, 10, 0.1, 'Height of each ground layer (terrace). 0 = smooth slopes, no layers.'],
     ['cliff_pct', 'Cliff steepness (%)', 'num', 80, 0, 98, 1, 'How much of each layer is flat ledge; the rest is the cliff face up to the next layer. Higher = narrower, steeper cliffs.'],
     ['strata', 'Layer colours', 'bool', true, 0, 0, 0, 'Each layer gets its own colour band (deep valley floors, rocky heights, pale peaks); cliff faces show striped rock.'],
+    ['pale_peaks', 'Pale peaks', 'bool', true, 0, 0, 0, 'With Layer colours: high ground turns to rock and then to snow / pale stone. Off = it keeps its own green (warm islands).'],
     ['flat_start_m', 'Flat ground at the start (m)', 'num', 16, 0, 80, 1, 'The fight starts on level ground; mountains and valleys rise and fall beyond this.'],
     ['max_slope_deg', 'Steepest walkable slope (deg)', 'num', 50, 5, 89, 1, 'Steeper than this is a cliff.'],
     ['cliffs_block', 'Cliffs block', 'bool', true, 0, 0, 0, 'Fighters cannot walk up a cliff: they slide along it and the AI jumps up. Off = walk up anything.'],
@@ -145,7 +146,8 @@ const SECTIONS = [
     ['cushion', 'Water breaks falls', 'bool', true, 0, 0, 0, 'A thrown fighter landing in water over 0.4 m deep gets no GROUND SPLAT.'],
     ['shots', 'Shots & FX touch water', 'bool', true, 0, 0, 0, 'Shots, travelling FX and beam heads skimming or diving into water ripple / splash it too.'],
     ['clarity_pct', 'See-through (%)', 'num', 30, 0, 90, 1, ''],
-    ['sandy_bed', 'Sandy sea floor', 'bool', false, 0, 0, 0, 'Sea planet only: the ground under the sea is sand near the shore and turns blue and dark with depth, instead of grass. High ground is counted from the sea level, so low islands stay green.']]},
+    ['sandy_bed', 'Sandy sea floor', 'bool', false, 0, 0, 0, 'Sea planet only: the ground under the sea is sand near the shore and turns blue and dark with depth, instead of grass. High ground is counted from the sea level, so low islands stay green.'],
+    ['flood_caves', 'Sea fills caves', 'bool', false, 0, 0, 0, 'Sea planet only: tunnels and caverns lower than the sea are full of water. Off = the air stays in them.']]},
   {id: 'gravity', title: 'Gravity', help: 'Jumps, falls and throws. Used on the planet AND the flat arena; 100 % = as before.', fields: [
     ['gravity_pct', 'Gravity (%)', 'num', 100, 10, 400, 1, 'How hard everything falls back down.'],
     ['jump_pct', 'Jump height (%)', 'num', 100, 10, 400, 1, 'First jump and double jump height.'],
@@ -787,7 +789,7 @@ class World {
           if (this.lookName === 'lava' && hf < 0) tmp.lerp(deep, .35); }
         else if (hf < bed) { const dp = bed - hf; tmp.lerp(dp < 7 ? sand.copy(SAND_BED).lerp(SEA_BED, dp / 7) : sand.copy(SEA_BED).lerp(DEEP_BED, Math.min(1, (dp - 7) / 20)), .86); }
         else { const t = bed > 0 ? (hf - bed) / Math.max(12, this.tMax - bed) : hf >= 0 ? hf / this.tMax : hf / this.tMin, b = Math.round(hf / st);
-          if (t > 0) { tmp.lerp(rk0, Math.min(.7, t * .85)); if (t > .7) tmp.lerp(peak, Math.min(1, (t - .7) / .3)); }
+          if (t > 0 && T.pale_peaks === false) tmp.lerp(rk0, t * .3); else if (t > 0) { tmp.lerp(rk0, Math.min(.7, t * .85)); if (t > .7) tmp.lerp(peak, Math.min(1, (t - .7) / .3)); }
           else if (t < 0) tmp.lerp(deep, Math.min(.85, -t * 1.05));
           if (b) tmp.offsetHSL(0, 0, (b % 2 ? -.035 : .03)); } }
       if (this.regions) RG.tint(this, v, tmp, (hv[i] + hv[i + 1] + hv[i + 2]) / 3);   // sand, mud, paving, cave rock

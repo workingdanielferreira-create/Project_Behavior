@@ -5,7 +5,7 @@
    otherwise (monsters3d.js spawn(): area, groups, near u within r_m, hours, levels_add).
    archived = planet files that stay on disk and in the studios' "Archive" lists, but are not offered in the game. */
 const WORLD_SET={id:'Three_Worlds',name:'The Three Worlds',archived:['Ocean_Caverns'],planets:[
-  {id:'The_Wild',name:'The Wild',places:{'crown':{'u':[0,0.67241,-0.74018],'r':15},'brookvale':{'u':[0.58174,0.79608,-0.16681],'r':32},'goldacre':{'u':[0.54633,0.76484,0.34138],'r':25},'mirror_lake':{'u':[0.89645,0.43868,0.06269],'r':17},'deepwood':{'u':[-0.67111,0.70857,-0.21806],'r':36},'elder_glade':{'u':[-0.76307,0.56805,-0.3083],'r':12},'kingsfall':{'u':[-0.58852,0.76484,0.26203],'r':22},'goblin_dell':{'u':[-0.02018,0.81581,0.57797],'r':16},'mushroom_deep':{'u':[-0.45062,0.5262,0.72115],'r':14},'elk_plains':{'u':[0.59514,0.37784,0.70926],'r':34},'hollowmoor':{'u':[0.8195,0.15121,0.55276],'r':27},'honeyglade':{'u':[0.0345,0.15121,0.9879],'r':24},'winterwood':{'u':[0.06871,-0.17234,-0.98264],'r':34},'frost_lake':{'u':[-0.40636,-0.04319,-0.91269],'r':16},'barrows':{'u':[-0.37348,-0.39604,0.83885],'r':24},'wolf_hills':{'u':[-0.98844,0.06076,0.13892],'r':30},'griffin_downs':{'u':[0.94916,-0.29858,-0.09976],'r':28},'worlds_end':{'u':[0.13172,-0.96467,0.22815],'r':22},'meadow':{'u':[0.07353,0.97662,-0.20201],'r':24},'pass':{'u':[0.02392,0.93937,-0.34206],'r':12},'high_camp':{'u':[-0.31185,0.61832,-0.72141],'r':10},'tarn':{'u':[0.06295,0.50872,-0.85863],'r':13},'kings_gate':{'u':[0.11037,0.74623,-0.65648],'r':9},'crypt':{'u':[-0.63187,0.75964,0.15391],'r':11},'ice_hall':{'u':[0.08019,0.66393,-0.74348],'r':11}},
+  {id:'The_Wild',name:'The Wild',places:{'crown':{'u':[0,0.67241,-0.74018],'r':15},'brookvale':{'u':[0.58174,0.79608,-0.16681],'r':32},'goldacre':{'u':[0.54633,0.76484,0.34138],'r':25},'mirror_lake':{'u':[0.89645,0.43868,0.06269],'r':17},'deepwood':{'u':[-0.67111,0.70857,-0.21806],'r':36},'elder_glade':{'u':[-0.76307,0.56805,-0.3083],'r':12},'kingsfall':{'u':[-0.58852,0.76484,0.26203],'r':22},'goblin_dell':{'u':[-0.02018,0.81581,0.57797],'r':16},'mushroom_deep':{'u':[-0.45062,0.5262,0.72115],'r':14},'elk_plains':{'u':[0.59514,0.37784,0.70926],'r':34},'hollowmoor':{'u':[0.8195,0.15121,0.55276],'r':27},'honeyglade':{'u':[0.0345,0.15121,0.9879],'r':24},'winterwood':{'u':[0.06871,-0.17234,-0.98264],'r':34},'frost_lake':{'u':[-0.40636,-0.04319,-0.91269],'r':16},'barrows':{'u':[-0.37348,-0.39604,0.83885],'r':24},'wolf_hills':{'u':[-0.98844,0.06076,0.13892],'r':30},'griffin_downs':{'u':[0.94916,-0.29858,-0.09976],'r':28},'worlds_end':{'u':[0.13172,-0.96467,0.22815],'r':22},'meadow':{'u':[0.07353,0.97662,-0.20201],'r':24},'pass':{'u':[0.02392,0.93937,-0.34206],'r':12},'high_camp':{'u':[-0.31185,0.61832,-0.72141],'r':10},'tarn':{'u':[0.06295,0.50872,-0.85863],'r':13},'kings_gate':{'u':[0.11037,0.74623,-0.65648],'r':9},'crypt':{'u':[-0.63187,0.75964,0.15391],'r':11},'ice_hall':{'u':[0.06012,0.66647,-0.74311],'r':8}},
     cast:{rabbit:[{area:'spot',u:[0.07353,0.97662,-0.20201],r_m:24,groups:2},{area:'spot',u:[0.59514,0.37784,0.70926],r_m:34,groups:1}],
       butterfly:[{area:'spot',u:[0.07353,0.97662,-0.20201],r_m:24,groups:1,hours:[5,20]},{area:'spot',u:[0.13172,-0.96467,0.22815],r_m:30,groups:1}],
       robin:[{area:'spot',u:[0.07353,0.97662,-0.20201],r_m:24,groups:1,hours:[5,20]},{area:'town',u:[0.58174,0.79608,-0.16681],r_m:32,groups:1,near:true,hours:[5,20]}],
@@ -40,7 +40,7 @@ const WORLD_SET={id:'Three_Worlds',name:'The Three Worlds',archived:['Ocean_Cave
       iceelemental:[{area:'spot',u:[-0.40636,-0.04319,-0.91269],r_m:26,groups:1,levels_add:4},{area:'spot',u:[0.11037,0.74623,-0.65648],r_m:12,groups:1,levels_add:5}],
       troll:[{area:'spot',u:[0.02392,0.93937,-0.34206],r_m:18,groups:1,levels_add:-9}],
       cragle:[{area:'spot',u:[0.06295,0.50872,-0.85863],r_m:16,groups:1,levels_add:4}],
-      ogre:[{area:'cave',u:[0.08019,0.66393,-0.74348],r_m:12,groups:1,near:true,levels_add:-1}],
+      ogre:[{area:'cave',u:[0.06012,0.66647,-0.74311],r_m:12,groups:1,near:true,levels_add:-1}],
       wyvern:[{area:'spot',u:[0.2474,0.65151,-0.71717],r_m:22,groups:1,levels_add:6}],
       unfallenking:[{area:'spot',u:[0,0.67241,-0.74018],r_m:12,groups:1,levels_add:-4}],
       treeman:[{area:'spot',u:[-0.11563,-0.92621,0.35883],r_m:16,groups:1,levels_add:1}]}},
@@ -71,7 +71,7 @@ const WORLD_SET={id:'Three_Worlds',name:'The Three Worlds',archived:['Ocean_Cave
       plaguedoctor:[{area:'seabed',u:[0.10607,0.64737,-0.75476],r_m:20,groups:1,near:true,levels_add:10}],
       bandtroll:[{area:'cave',u:[-0.47593,0.49897,-0.72423],r_m:10,groups:1,near:true,levels_add:6}],
       megalodon:[{area:'water',u:[0.0349,-0.01254,-0.99931],r_m:26,groups:1,near:true,levels_add:6}],
-      hydra:[{area:'cave',u:[0.03263,-0.35465,-0.93443],r_m:8,groups:1,near:true,levels_add:18}],
+      hydra:[{area:'cave',u:[0.03263,-0.35465,-0.93443],r_m:8,groups:1,near:true,levels_add:23}],
       penguin:[{area:'spot',u:[0.06938,0.10394,0.99216],r_m:34,groups:2,levels_add:12}],
       orca:[{area:'water',u:[0.31402,0.10071,0.94406],r_m:26,groups:1,near:true,levels_add:16},{area:'water',u:[-0.9849,0.10394,0.13842],r_m:36,groups:1,near:true,levels_add:18}],
       iceelemental:[{area:'spot',u:[0.06938,0.10394,0.99216],r_m:34,groups:1,levels_add:12}],
@@ -111,6 +111,6 @@ const WORLD_SET={id:'Three_Worlds',name:'The Three Worlds',archived:['Ocean_Cave
       spider:[{area:'cave',u:[-0.96504,0.10394,-0.24061],r_m:34,groups:2,near:true,levels_add:28}],
       blightqueen:[{area:'cave',u:[-0.96504,0.10394,-0.24061],r_m:8,groups:1,near:true,levels_add:8}],
       arachnobeast:[{area:'spot',u:[-0.27334,-0.12884,0.95325],r_m:30,groups:2,hours:[19,6],levels_add:28}],
-      megawyvern:[{area:'spot',u:[0.57564,-0.35465,0.73679],r_m:14,groups:1,levels_add:10}],
+      megawyvern:[{area:'spot',u:[0.57564,-0.35465,0.73679],r_m:14,groups:1,hours:[20,4],levels_add:-14}],
       swiftdragon:[{area:'spot',u:[0.10919,-0.94767,-0.29999],r_m:20,groups:1,levels_add:22}]}}]};
 if(typeof window!=='undefined')window.WORLD_SET=WORLD_SET;

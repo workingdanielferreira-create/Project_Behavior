@@ -29,14 +29,17 @@ function planWild(base) {
   p.stroke('land:plateau', climb.map(q => q[0]), i => ({r: 4.4, h: +climb[i][1].toFixed(2)}));
   const ledge = (q, r, id, out) => { const [u, h] = climb[Math.round(q * N)], v = u.clone().lerp(crown, -(out || .06)).normalize(); p.flat(v, r, +h.toFixed(2)); p.place(id, v, r); return v; };
   const camp = ledge(.2, 10, 'high_camp'), tarn = ledge(.44, 13, 'tarn', .1), gate = ledge(.72, 9, 'kings_gate');
-  p.flat(crown, 17, 45.5);                                                              // the crown itself: a flat arena
+  p.flat(crown, 20, 45.5);                                                              // the crown itself: a flat arena
   const horns = [];
   // the horns that give the Crown its name. Those on the near side stand below the arena's rim: over this small a globe only they rise above it from where you wake
   // each one takes the spot on its bearing that is furthest from the road, and never reaches the road
   for (const [b, top, most] of [[104, 60, 11], [140, 72, 12], [172, 57, 11], [206, 80, 13], [240, 62, 11], [325, 62, 10], [15, 68, 10], [60, 60, 10]]) { let v = null, best = 0; for (let d = 27; d <= 50; d++) { const q = p.off(crown, b, d), near = Math.min(...climb.map(c => p.m(c[0], q))); if (near > best + .3) { best = near; v = q; } }
     const r = Math.min(most, best - 1.5); if (r < 6) { p.log.push('no room for horn ' + b); continue; } p.raise(v, r, +(top - p.h(v)).toFixed(1), {f: 'round', p: 'cone'}); horns.push([v, r]); }
+  // the road once more over the finished mountain: what the ledges, horns and the Crown left too steep becomes a ramp you can walk
+  { const S = climb.map(q => p.h(q[0])), d = climb.map((q, i) => i ? p.m(q[0], climb[i - 1][0]) : 0), G = .5; for (let n = 0; n < 400; n++) for (let i = 1; i < S.length; i++) { const over = Math.abs(S[i] - S[i - 1]) - G * d[i]; if (over > 0) { const s = Math.sign(S[i] - S[i - 1]) * over / 2; S[i] -= s; S[i - 1] += s; } }
+    climb.forEach((q, i) => { q[1] = S[i]; }); p.stroke('land:plateau', climb.map(q => q[0]), i => ({r: 3.6, h: +S[i].toFixed(2)})); }
   // water: the lake, the frozen lake, the tarn, ponds
-  p.pool([lake, p.off(lake, 40, 9), p.off(lake, 200, 8)], 15, 4); p.pool([frost, p.off(frost, 80, 9)], 13, 2.6); p.pool(p.off(tarn, 200, 1), 7, 1.8, {w: 90}); p.pool(p.off(end, 0, 0), 15, 3.5); p.pool(at(24, 30), 4.5, 1.2); p.pool(p.off(bees, 90, 14), 6, 1.6);
+  p.pool([lake, p.off(lake, 40, 9), p.off(lake, 200, 8)], 15, 4); p.pool([frost, p.off(frost, 80, 9)], 14, .4, {cl: 0xeaf6ff, w: 100}); p.pool(p.off(tarn, 200, 1), 7, 1.8, {w: 90}); p.pool(p.off(end, 0, 0), 15, 3.5); p.pool(at(24, 30), 4.5, 1.2); p.pool(p.off(bees, 90, 14), 6, 1.6);
   p.region('village', vill, 32); p.region('farm', farm, 25); p.region('farm', moor, 26);
   // the far side: a grey ridge, a long lake and a rift between them
   p.range([at(112, 262), at(122, 280), at(132, 300), at(138, 324), at(136, 346)], 17, 15); p.gorge([at(240, 238), at(248, 262), at(262, 286), at(270, 316), at(264, 340)], 7, -11); p.pool([at(52, 292), at(48, 312), at(38, 330), at(30, 350)], 17, 4.5); p.massif(at(318, 300), 40, 20);
@@ -44,16 +47,17 @@ function planWild(base) {
   /* ---------------- under the land */
   const crypt = p.off(ruins, 90, 14); p.tunnel([p.off(ruins, 250, 14), p.off(ruins, 260, 2), crypt], 3.4, -11, {slope: 26}); p.cavern(crypt, 11, -11, 9); p.place('crypt', crypt, 11);
   const mh = p.off(shroom, 180, 31); p.tunnel([mh, p.off(shroom, 180, 14), shroom], 3.6, -6, {slope: 20, c: 6}); p.cavern(shroom, 14, -6, 13); p.tunnel([shroom, p.off(shroom, 70, 16), p.off(shroom, 80, 34)], 3.4, -6, {h0: -6, up: true}); p.place('mushroom_deep', shroom, 14);
-  const ice = p.off(crown, 300, 30), hI = climb[Math.round(.6 * N)]; { const b = hI[0], h = hI[1], a = b.clone().lerp(crown, .52).normalize(); p.tunnel([b, a], 3.4, h, {h0: h, hole: true, c: 6}); p.cavern(a, 11, h, 10); p.place('ice_hall', a, 11); }
+  const ice = p.off(crown, 300, 30), hI = climb[Math.round(.6 * N)]; { const b = hI[0], h = hI[1], a = b.clone().lerp(crown, .64).normalize(); p.tunnel([p.off(b, 0, 0).lerp(crown, .2).normalize(), a], 3.2, h, {h0: h, hole: true, c: 6}); p.cavern(a, 8, h, 7); p.place('ice_hall', a, 8); }
   /* ---------------- ways */
-  const road = p.way([O, at(40, 22), at(64, 42), vill], 1, 2.5); p.path('stony_dirt', road, 1.7);
+  const road = p.way([O, at(40, 22), at(62, 42), p.off(vill, 180, 32)], 1, 2); p.path('stony_dirt', road, 1.7);
   p.path('stony_dirt', p.way([p.off(vill, 110, 30), p.off(farm, 285, 24)], 1, 1.5), 1.6); p.path('beaten', p.way([p.off(farm, 20, 24), at(124, 132), p.off(moor, 190, 26)], 1, 3), 1.5);
   p.path('overgrown_cobble', p.way([O, at(318, 28), at(298, 58), wood, glade], 1, 3), 1.5); p.path('mossy_cobble', p.way([O, at(262, 30), at(250, 58), p.off(ruins, 180, 12)], 1, 2.5), 1.8);
   p.path('beaten', p.way([O, at(172, 30), at(180, 55), p.off(dell, 180, 10)], 1, 2.5), 1.5); p.path('beaten', p.way([p.off(dell, 20, 12), at(204, 94), mh], 1, 2.5), 1.4);
   p.path('rocky', p.way([at(14, 18), at(6, 30), climb[0][0]], 1, 2), 1.9); p.path('rocky', climb.slice(0, 40).map(q => q[0]), 2); p.path('snow', climb.slice(40).map(q => q[0]), 2.8);
-  p.path('grass', p.way([p.off(dell, 330, 12), at(170, 120), at(176, 160), bees], 1, 4), 1.4);
+  p.path('grass', p.way([p.off(dell, 330, 12), at(170, 120), at(176, 160), p.off(bees, 180, 11)], 1, 4), 1.4);
   for (let i = 0; i < 12; i++) p.patch('snow', p.off(winter, i * 137.5, 32 * Math.sqrt((i + .3) / 12)), 10);
   p.dab('erase', crown, {r: 46}); p.dab('erase', winter, {r: 30});
+  p.patch('slabs', crown, 8);
   horns.forEach(([v, r]) => p.patch('snow', v, r * .5));                              // white tips
   p.patch('leaves', wood, 9); p.patch('leaves', p.off(wood, 60, 18), 8); p.patch('leaves', p.off(wood, 200, 18), 8); p.patch('mossy_cobble', glade, 7); p.patch('mud', dell, 9); p.patch('slabs', ruins, 8);
   /* ---------------- what stands there */
@@ -71,25 +75,29 @@ function planWild(base) {
   p.strew(T.leaf.concat(T.odd), wood, 40, 85, {gap: 2.3, s: [95, 165]}); p.strew(T.pine, p.off(wood, 60, 24), 26, 26, {gap: 2.4, s: [110, 170]}); p.strew(['model:nature:Rock_Medium_1', 'model:nature:Rock_Medium_2', 'model:nature:Rock_Medium_3'], wood, 40, 14, {gap: 1.6, s: [35, 70]}); p.cover(['cover:nature:Fern', 'cover:garden:Cover_sasa', 'cover:nature:Mushroom_Common'], wood, 38, 460); p.shard(p.off(glade, 200, 9), 4, 4, 70);
   // Kingsfall: a broken avenue to a temple over the king's crypt
   B('build:temple', p.off(ruins, 0, 17), ruins, 100, 8); B('build:colonnade', p.off(ruins, 330, 9), null, 90, 5); B('build:ruin', p.off(ruins, 40, 21), ruins, 100, 6); B('build:ruin', p.off(ruins, 300, 20), ruins, 95, 6); B('build:arcade', p.off(ruins, 145, 19), ruins, 90, 6);
-  p.fence('kit_ruin', p.ring(ruins, 24, 190, 235, 2.2)); p.strew(['column@village', 'column', 'pillar@village'], ruins, 25, 12, {gap: 1.8, in: 6}); p.strew(T.dead, ruins, 32, 8, {in: 20, gap: 2.5}); p.shard(p.off(ruins, 200, 8), 4, 4, 70);
+  p.fence('kit_ruin', p.ring(ruins, 24, 190, 235, 2.2)); p.strew(['column', 'boulder'], ruins, 25, 8, {gap: 1.8, in: 6}); p.strew(T.dead, ruins, 32, 8, {in: 20, gap: 2.5}); p.shard(p.off(ruins, 200, 8), 4, 4, 70);
   // Goblin Dell: a stolen village in a hole
-  [[20, 9], [80, 10], [140, 9.5], [300, 10]].forEach(([b, d], i) => B(['model:slum:Hut_wooden', 'model:slum:Hut_corner', 'model:slum:Hut_front', 'model:slum:Hut_wooden_front'][i], p.off(dell, b, d), dell, 100, 3.2)); p.put('model:props:Cauldron', dell, 170, null, 1.2); p.put('model:props:Cage_Small', p.off(dell, 220, 5), 180, null, 1); p.put('model:props:WeaponStand', p.off(dell, 250, 6), 100, null, 1);
+  [[62, 9], [108, 10], [150, 9.5], [285, 10]].forEach(([b, d], i) => B(['model:slum:Hut_wooden', 'model:slum:Hut_corner', 'model:slum:Hut_front', 'model:slum:Hut_wooden_front'][i], p.off(dell, b, d), dell, 100, 3.2)); p.put('model:props:Cauldron', dell, 170, null, 1.2); p.put('model:props:Cage_Small', p.off(dell, 220, 5), 180, null, 1); p.put('model:props:WeaponStand', p.off(dell, 250, 6), 100, null, 1);
   p.fence('palisade', p.ring(dell, 21, 20, 160, 2.4)); p.fence('palisade', p.ring(dell, 21, 200, 340, 2.4)); p.strew(['model:props:Barrel', 'model:props:Crate_Wooden', 'model:props:Bag'], dell, 13, 10, {gap: 1}); p.strew(T.pine, dell, 36, 20, {in: 24, gap: 2.4});
   // Elk Plains, Honeyglade: open ground and flowers
   p.strew(T.leaf, plains, 42, 9, {gap: 4, s: [130, 180]}); p.cover(['cover:garden:Cover_meadowgrass', 'cover:garden:Cover_seedgrass', 'cover:garden:Cover_plume'], plains, 38, 420);
   p.put('model:giants:Banyan_tree', bees, 120, null, 7); p.cover(['cover:garden:Cover_lavender', 'cover:garden:Cover_fireweed', 'cover:garden:Cover_poppy'], bees, 26, 420); p.strew(['model:nature:Bush_Common_Flowers', 'model:garden:Shrub_azalea'], bees, 27, 16, {gap: 1.6});
   // Hollowmoor: the village nobody came back to
-  B('build:house', p.off(moor, 30, 33), moor, 100, 6); B('build:house', p.off(moor, 75, 34), moor, 95, 6); B('build:ruin', p.off(moor, 330, 33), moor, 90, 6); B('build:tower_house', p.off(moor, 120, 34), moor, 100, 6); p.strew(T.dead, moor, 46, 18, {in: 30, gap: 2.4}); p.shard(p.off(moor, 215, 32), 5, 5, 80);
+  for (let i = 0; i < 7; i++) p.patch('mud', p.off(moor, i * 51, i ? 17 : 0), 9); B('build:ruin', p.off(moor, 30, 33), moor, 100, 6); B('build:house', p.off(moor, 75, 34), moor, 95, 6); B('build:ruin', p.off(moor, 330, 33), moor, 90, 6); B('build:tower_house', p.off(moor, 120, 34), moor, 100, 6); p.strew(T.dead, moor, 46, 18, {in: 30, gap: 2.4}); p.shard(p.off(moor, 215, 32), 5, 5, 80);
   // the road up: pines thin out, then only ice and stone
   p.strew(T.pine, crown, 88, 80, {in: 44, gap: 2.4, hi: 17, s: [100, 160], steep: 2.2}); p.strew(['boulder', 'stack@village', 'model:nature:Rock_Medium_3'], crown, 80, 30, {in: 18, gap: 2, steep: 2.2}); p.strew(['pillar@garden', 'pillar'], crown, 44, 8, {in: 21, gap: 2.4, lo: 14, steep: 2.4});
   p.put('model:slum:Tarpaulin', p.off(camp, 40, 5), 100, null, 2); p.put('model:props:Cauldron', camp, 120, null, 1); p.put('model:props:Crate_Wooden', p.off(camp, 120, 4), 100, null, 1); p.fence('palisade', p.ring(camp, 8, 300, 400, 2)); p.put('model:people:Man_07', p.off(camp, 200, 2), 100, null, .5);
-  p.strew(['crystal'], tarn, 13, 7, {in: 8, gap: 1.2, s: [80, 150], on: true}); p.fence('kit_ruin', p.ring(gate, 7, 60, 130, 2)); p.put('column@village', p.off(gate, 20, 5), 110, null, 1.2); p.put('column@village', p.off(gate, 200, 5), 110, null, 1.2);
-  for (let i = 0; i < 9; i++) if (i !== 4) p.put('column@village', p.off(crown, i * 40 + 20, 14), 130, null, 1.2); p.shard(p.off(crown, 0, 9), 9, 7, 190);
+  p.strew(['crystal'], tarn, 13, 7, {in: 8, gap: 1.2, s: [80, 150], on: true}); p.fence('kit_ruin', p.ring(gate, 7, 60, 130, 2)); B('build:colonnade', p.off(gate, 20, 6), gate, 85, 4);
+  p.fence('castle', p.ring(crown, 13, 300, 385, 3)); p.fence('castle', p.ring(crown, 13, 65, 115, 3)); B('build:ruin', p.off(crown, 45, 12), crown, 100, 4);   // what is left of the king's keep: two arms of its wall round his arena, a gap where it fell
+   p.shard(p.off(crown, 0, 9), 9, 7, 190);
   // behind the mountain: Winterwood and the frozen lake, the wolf hills, the downs, the barrows, the end of the world
-  p.strew(T.pine, winter, 36, 48, {gap: 2.5, s: [110, 180]}); p.strew(T.dead, winter, 36, 9, {gap: 2.4}); p.strew('crystal', frost, 26, 8, {in: 16, gap: 1.4, s: [70, 140]}); p.patch('snow', p.off(frost, 0, 17), 8); p.patch('snow', p.off(frost, 180, 17), 8);
+  p.strew(T.pine, winter, 36, 48, {gap: 2.5, s: [110, 180]}); p.strew(T.dead, winter, 36, 9, {gap: 2.4}); p.strew('crystal', frost, 26, 8, {in: 16, gap: 1.4, s: [70, 140]}); p.patch('snow', p.off(frost, 0, 17), 8); for (let i = 0; i < 8; i++) p.patch('snow', p.off(frost, i * 45, 20), 9);
   p.strew(T.pine.concat(T.odd), wolfs, 32, 34, {gap: 2.6, s: [100, 160]}); p.strew(['boulder', 'stack@village'], roost, 30, 12, {gap: 2.4}); p.strew(T.leaf, roost, 34, 8, {gap: 4});
   p.strew(['column', 'model:nature:Rock_Medium_2'], barrow, 26, 14, {gap: 1.6}); p.strew(T.dead, barrow, 32, 12, {gap: 2.4}); p.shard(p.off(barrow, 90, 4), 5, 4, 80); B('build:ruin', p.off(barrow, 180, 22), barrow, 100, 6);
-  for (let i = 0; i < 8; i++) p.put('pillar@village', p.off(end, i * 45, 19), 100, null, 1.8); p.put('build:part:Sakura_Grand_5@garden', p.off(end, 90, 24), 130, null, 5); p.strew(T.leaf, end, 40, 16, {in: 28, gap: 3}); p.shard(p.off(end, 270, 24), 6, 5, 110);
+  for (let i = 0; i < 5; i++) B('build:colonnade', p.off(end, i * 72 + 20, 20), end, 90, 5); p.put('build:part:Sakura_Grand_5@garden', p.off(end, 90, 24), 130, null, 5); p.strew(T.leaf, end, 40, 16, {in: 28, gap: 3}); p.shard(p.off(end, 270, 24), 6, 5, 110);
+  // the ring road of the far side: every place there has a trail to the next one
+  p.path('beaten', p.way([p.off(moor, 60, 28), at(104, 214), p.off(roost, 180, 20)], 1, 4), 1.3); p.path('beaten', p.way([roost, at(50, 250), p.off(winter, 90, 28)], 1, 4), 1.3); p.path('gravel', p.way([winter, p.off(frost, 90, 24)], 1, 3), 1.3);
+  p.path('gravel', p.way([p.off(frost, 270, 24), at(300, 206), wolfs], 1, 4), 1.3); p.path('gravel', p.way([wolfs, at(232, 226), p.off(barrow, 270, 24)], 1, 4), 1.3);
   p.path('gravel', p.way([p.off(bees, 0, 24), at(190, 222), p.off(barrow, 180, 24)], 1, 4), 1.3); p.path('gravel', p.way([p.off(barrow, 0, 24), at(180, 340), p.off(end, 180, 28)], 1.2, 5), 1.3);
   for (let i = 0; i < 22; i++) p.cover([['cover:garden:Cover_poppy', 'cover:garden:Cover_meadowgrass'], ['cover:garden:Cover_lavender', 'cover:garden:Cover_seedgrass'], ['cover:garden:Cover_fireweed', 'cover:garden:Cover_daisy'], ['cover:nature:Fern', 'cover:garden:Cover_bluebell']][i % 4], at(i * 137.5, 150 + 210 * Math.sqrt((i + .5) / 22)), 15, 90);   // flower fields all over the far side
   p.copses([T.leaf, T.pine, T.odd, ['tree:garden:round'], ['tree:nature:round'], ['tree:garden:twisted']], 78, 130, 365, {s: [130, 210], with: ['model:nature:Bush_Common', 'model:nature:Rock_Medium_2']});

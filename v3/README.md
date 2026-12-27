@@ -3364,6 +3364,11 @@ planets are kept as baselines and listed under "Archive" in Monster Studio 3D an
 - Lava: assets "Lava with depth" and "Lava filler". It glows, never drains and burns 4 % health twice a second.
 - Creature place "On the sea floor" (`seabed`): walkers on the bottom. Swimmers keep their own depth, hunters come down to you.
 - Under water the camera sees blue haze that darkens with depth (`v3/js/undersea.js`). Water setting "Sandy sea floor" (`sandy_bed`).
+- Water setting "Sea fills caves" (`flood_caves`, default off): tunnels lower than the sea are full of water. Terrain setting "Pale peaks"
+  (`pale_peaks`, default on): off = high ground stays green. A cave under a lake is dry for creatures too, as it already was for you.
+- A boss in a cave takes the roomiest spot of its place and shrinks to that. In these worlds nothing grows past a fifth of the planet's radius
+  (24 m; the mega wyvern's own settings reach hundreds of metres).
+- 97 of the 132 creatures live here. The other 35 lack at least one basic move (idle, walk, hurt, death or attack) and wait for it.
 - Not in yet: creatures hunting each other, real swimming (you walk on the sea floor), the stage-by-stage journey.
 
 ## Wild world: creatures in the world (Daniel 2026-12-26)

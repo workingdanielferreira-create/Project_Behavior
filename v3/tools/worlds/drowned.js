@@ -5,7 +5,7 @@
    (24-31), its great shark (34-38) and what sleeps in the cave under it. Behind: the Cold Teeth, the Whale Road, Smoke Isle, the Lost Ring. */
 function planDrowned(base) {
   const SEA = 14, c = base({planet: {radius_m: 120, looks: ['meadow'], patches: 40}, kits: {planet1: 'jungle', buildings: 0, props: 0}, gravity: {gravity_pct: 45, jump_pct: 150},
-    water: {sea: true, sea_level_m: SEA, start_island: false, clarity_pct: 62, wade_slow_pct: 28, sandy_bed: true}, cover: {grass: 5, stones: 4}, scenery: {trees: 0, tree_kinds: ['round', 'twisted'], groves: 0, forest: false},
+    water: {sea: true, sea_level_m: SEA, start_island: false, clarity_pct: 62, wade_slow_pct: 28, sandy_bed: true, flood_caves: true}, terrain: {pale_peaks: false}, regions: {cars_pct: 12}, cover: {grass: 5, stones: 4}, scenery: {trees: 0, tree_kinds: ['round', 'twisted'], groves: 0, forest: false},
     atmosphere: {clouds: 34, fog_pct: 125, motes: 420}, sky: {moons: 2, moon_size_pct: 180, stars: 350}});
   const p = new WK.Plan('The_Drowned', 'The Drowned', 5203, c), at = (b, d) => p.at(b, d), O = at(0, 0);
   const port = p.place('saltmarket', at(140, 20), 13), fern = p.place('fernback', at(62, 88), 30), mang = p.place('mangroves', at(282, 82), 26), reef = p.place('reef', at(330, 66), 22), city = p.place('sunken_city', at(8, 104), 37),
@@ -20,16 +20,17 @@ function planDrowned(base) {
   p.flat(at(140, 26), 34, SEA - 4); isle(O, 34, 2.4); isle(at(140, 24), 17, .8, 1); p.hill(at(300, 14), 13, 4);
   isle(fern, 32, 5); p.massif(p.off(fern, 30, 10), 34, 12); p.hill(p.off(fern, 250, 14), 12, 4);
   for (const [b, d, r] of [[24, 34, 6], [36, 46, 6.5], [48, 56, 6]]) p.flat(at(b, d), r * 1.9, SEA + .8);                            // sandbars: stepping stones to Fernback
-  for (const [b, d, r] of [[0, 0, 11], [50, 13, 8], [120, 15, 9], [200, 13, 8], [270, 16, 9], [330, 14, 8], [20, 24, 7], [160, 25, 7]]) p.flat(p.off(mang, b, d), r * 1.25, SEA + .7);   // the mangroves: mud banks with channels between
+  p.flat(mang, 40, SEA - 3); for (const [b, d, r] of [[0, 0, 11], [50, 13, 8], [120, 15, 9], [200, 13, 8], [270, 16, 9], [330, 14, 8], [20, 24, 7], [160, 25, 7]]) p.flat(p.off(mang, b, d), r * 1.25, SEA + .7);   // the mangroves: mud banks with channels between
   isle(cold, 14, 2); for (let i = 0; i < 11; i++) p.raise(p.off(cold, i * 137.5, 9 + 26 * Math.sqrt(i / 11)), p.r(7, 11), p.r(18, 30), {f: i % 3 ? 'hexagon' : 'square', p: 'cone'});                                       // ice teeth
   isle(smoke, 26, 2); p.dab('link:mountain:caldera', smoke, {r: 24, h: 17, k: ++p.k});
-  p.stroke('land:plateau', p.ring(ring, 25, 0, 330, 5), {r: 13, h: SEA + 1.5}); p.flat(ring, 13, 5);
+  p.flat(ring, 46, SEA - 4); p.stroke('land:plateau', p.ring(ring, 25, 0, 330, 5), {r: 13, h: SEA + 1.5}); p.flat(ring, 13, 5);
   for (let i = 0; i < 9; i++) p.raise(p.off(pillars, i * 137.5, 25 * Math.sqrt((i + .4) / 9)), p.r(4, 6.5), p.r(20, 34), {f: 'round', p: 'flat'});                                                                        // the storm pillars
   p.raise(reef, 24, -1.5); for (let i = 0; i < 8; i++) p.hill(p.off(reef, i * 45, 15), 7, p.r(2, 5));
   p.range([p.off(kelp, 60, 24), p.off(kelp, 90, 14), p.off(kelp, 130, 20)], 8, 6);
   p.raise(whale, 46, -11); p.raise(p.off(whale, 90, 30), 26, -8);
   // the shelf breaks off behind the city: three great steps into the dark
   p.raise(maw, 50, -10, {f: 'natural'}); p.raise(p.off(maw, 0, 5), 37, -10, {f: 'natural'}); p.raise(p.off(maw, 0, 8), 25, -11, {f: 'natural', p: 'flat'}); p.gorge([p.off(city, 0, 30), at(4, 146), p.off(maw, 180, 24)], 7, q => -2 - 17 * q);
+  p.raise(at(337, 58), 6.5, 46, {f: 'hexagon', p: 'flat'}); p.raise(at(10, 58), 5.5, 38, {f: 'round', p: 'flat'}); p.raise(at(16, 66), 4.5, 27, {f: 'hexagon', p: 'flat'});   // the Gate: sea stacks you see from the first step, the way down lies between them
   p.region('city', city, 37);
   /* ---------------- under the land */
   const mouth = p.off(fern, 200, 20), den = p.off(fern, 30, 10); p.tunnel([mouth, p.off(fern, 200, 4), den], 3.6, SEA + 1, {hole: true, slope: 14, c: 6}); p.cavern(den, 9.5, SEA + 1, 7.5); p.place('serpent_den', den, 11);                  // dry: the serpent's den
@@ -58,13 +59,18 @@ function planDrowned(base) {
   p.put('model:navy:Patrol_ship', wreck, 100, 1.1, 8); p.strew(['model:slum:Crate_stack', 'model:props:Barrel', 'model:slum:Wooden_crate'], wreck, 16, 10, {wet: true, gap: 1.2, in: 8}); p.put('model:navy:Patrol_ship', p.off(grave, 200, 9), 80, 2.6, 7); p.put('model:navy:Patrol_ship', p.off(grave, 20, 12), 70, 4.4, 7); p.strew(['model:slum:Crate_stack', 'boulder', 'model:slum:Barrel'], grave, 22, 12, {wet: true, gap: 1.6});
   // the sunken city: its towers still break the surface; kelp in the streets
   p.strew(['model:jungle:Shrub_elephantear', 'tree:garden:pine'], city, 48, 26, {in: 38, wet: true, gap: 2.2, s: [110, 180]}); p.shard(p.off(city, 0, 43), 6, 5, 110); p.shard(p.off(city, 180, 42), 3, 3, 80); B('build:temple', p.off(city, 90, 48), city, 110, 8); B('build:colonnade', p.off(city, 60, 48), city, 100, 6); B('build:ruin', p.off(city, 120, 48), city, 110, 6);
+  // silt and weed over its streets
+  for (let i = 0; i < 16; i++) p.patch(['sand', 'mud', 'mossy_cobble', 'sand'][i % 4], p.off(city, i * 137.5, 35 * Math.sqrt((i + .4) / 16)), p.r(5, 9)); p.strew(['model:jungle:Shrub_elephantear', 'model:jungle:Shrub_bromeliad', 'tree:garden:pine', 'crystal'], city, 34, 30, {wet: true, on: true, gap: 2.4, s: [90, 170]});
+  // trails on the sea floor behind the city
+  p.path('river_cobble', p.way([p.off(maw, 270, 40), p.off(whale, 90, 34), whale], 1, 4), 1.6); p.path('river_cobble', p.way([whale, p.off(grave, 0, 16)], 1, 4), 1.6); p.path('river_cobble', p.way([p.off(cold, 0, 40), p.off(ring, 180, 36)], 1.2, 5), 1.6);
+  p.path('river_cobble', p.way([p.off(city, 90, 42), p.off(pillars, 270, 20)], 1, 4), 1.6); p.path('river_cobble', p.way([p.off(pillars, 0, 22), p.off(smoke, 180, 34)], 1, 4), 1.6); p.path('river_cobble', p.way([p.off(smoke, 90, 34), p.off(cold, 270, 34)], 1.2, 4), 1.6);
   // the kelp forest: whole trees of it, up to the light
   p.strew(['tree:garden:pine', 'tree:garden:pine', 'tree:jungle:pine'], kelp, 28, 60, {wet: true, gap: 2.2, s: [130, 230]}); p.strew(['boulder', 'model:nature:Rock_Medium_2'], kelp, 28, 10, {wet: true, gap: 2, s: [70, 120]}); p.strew('crystal', kelp, 26, 8, {wet: true, gap: 1.4, s: [60, 110]});
   // the Maw: bare rock, then nothing, then the shard
   p.strew(['pillar@village', 'pillar', 'stack@village'], maw, 46, 20, {wet: true, gap: 2.6, s: [90, 190], steep: 2.6}); p.shard(p.off(maw, 0, 8), 14, 13, 170); p.shard(p.off(maw, 180, 24), 6, 6, 120);
   // Cold Teeth, Smoke Isle, the Lost Ring, the pillars
   p.strew('crystal', cold, 30, 9, {any: true, gap: 1.4, s: [70, 140]}); p.patch('snow', cold, 9); p.strew(['tree:nature:dead'], smoke, 27, 16, {gap: 2.2, lo: SEA + .6}); p.strew(['pillar', 'boulder'], smoke, 30, 10, {gap: 2, lo: SEA + .4, s: [60, 110]}); p.patch('gravel', p.off(smoke, 180, 24), 8);
-  p.strew(palm, ring, 38, 24, {in: 20, gap: 2.4, lo: SEA + .8, s: [100, 170]}); p.strew(bush, ring, 38, 12, {in: 20, gap: 1.6, lo: SEA + .8}); for (let i = 0; i < 6; i++) p.put('column', p.off(ring, i * 60, 9), 130, null, 1.2); p.shard(ring, 5, 4, 130);
+  p.strew(palm, ring, 38, 24, {in: 20, gap: 2.4, lo: SEA + .8, s: [100, 170]}); p.strew(bush, ring, 38, 12, {in: 20, gap: 1.6, lo: SEA + .8}); for (let i = 0; i < 4; i++) B('build:colonnade', p.off(ring, i * 90 + 30, 9), ring, 90, 4); p.shard(ring, 5, 4, 130);
   for (let i = 0; i < 26; i++) { const v = at(p.r(0, 360), p.r(120, 370)); if (p.free(v, 4, {wet: true})) p.strew(p.pick([['crystal'], ['model:jungle:Shrub_elephantear', 'model:jungle:Shrub_bromeliad'], ['boulder', 'model:nature:Rock_Medium_3'], ['tree:garden:pine']]), v, 9, 6, {wet: true, gap: 2, s: [70, 170]}); }
   /* ---------------- who lives there */
   const night = [19, 6], sea = o => Object.assign({area: 'water'}, o), floor = o => Object.assign({area: 'seabed'}, o);
@@ -73,7 +79,7 @@ function planDrowned(base) {
   p.live('lizardman', 'mangroves', 1, {add: 13}).live('lizardblue', 'mangroves', 1, {add: 12}).live('smallfry', 'mangroves', 1, {add: 11}).live('lizardlord', 'mangroves', 1, {r: 14, add: 6});
   p.live('jellyfish', 'reef', 1, sea({add: 14})).live('turtle', 'reef', 1, sea({add: 14})).live('elementalcrab', 'reef', 1, floor({add: 8})).live('smallfry', 'reef', 1, floor({add: 15})).live('zorag', 'wreck', 1, sea({r: 20, add: 9})).live('snapjaw', 'wreck', 1, floor({r: 16, add: 8}));
   p.live('reptilesoldier', 'sunken_city', 2, floor({add: 18})).live('slime', 'sunken_city', 1, floor({add: 17})).live('seaserpent', 'sunken_city', 1, sea({add: 9})).live('plaguedoctor', 'sunken_city', 1, floor({r: 20, add: 10})).live('jellyfish', 'kelp_forest', 1, sea({add: 18})).live('seaserpent', 'kelp_forest', 1, sea({add: 11})).live('bandtroll', 'sea_cave', 1, {area: 'cave', r: 10, add: 6});
-  p.live('zorag', 'maw', 2, sea({add: 15})).live('elementalcrab', 'maw', 1, floor({add: 16})).live('megalodon', 'maw', 1, sea({r: 26, add: 6})).live('arachnobeast', 'drowned_throne', 1, {area: 'cave', r: 20, add: 24}).live('hydra', 'drowned_throne', 1, {area: 'cave', r: 8, add: 18});
+  p.live('zorag', 'maw', 2, sea({add: 15})).live('elementalcrab', 'maw', 1, floor({add: 16})).live('megalodon', 'maw', 1, sea({r: 26, add: 6})).live('arachnobeast', 'drowned_throne', 1, {area: 'cave', r: 20, add: 24}).live('hydra', 'drowned_throne', 1, {area: 'cave', r: 8, add: 23});
   p.live('penguin', 'cold_teeth', 2, {add: 12}).live('seal', 'cold_teeth', 1, {add: 12}).live('orca', [p.off(cold, 270, 30), 26], 1, sea({add: 16})).live('iceelemental', 'cold_teeth', 1, {add: 12}).live('mythicwhale', 'whale_road', 1, sea({add: 20})).live('orca', 'whale_road', 1, sea({add: 18})).live('seaserpent', 'storm_pillars', 1, sea({add: 12})).live('reptilesoldier', 'ship_graves', 1, floor({add: 16}));
   p.live('leathdrake', 'smoke_isle', 1, {add: 12}).live('seagull', 'lost_ring', 1).live('lizardman', 'lost_ring', 1, {r: 36, add: 20}).live('seagull', 'cold_teeth', 1);
   return p.done();
