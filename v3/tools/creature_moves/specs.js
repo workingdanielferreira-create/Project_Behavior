@@ -32,6 +32,7 @@ function biped(r,o){o=o||{};const s=r.spine,arm=r.arms,leg=r.legs,sw=o.sw||s.map
   die.keys.forEach(k=>{if(k.t>(o.fallSide?.4*big:.05))k.pose.plant=false;});   // a side fall keeps the feet down while the knees give
   // fall 'side' (round bodies, birds): the same fall turned into a roll onto one flank
   if(o.fallSide){die.settleFrom=(o.sideSettle||.72)*big;die.settleDur=.3*big;}   // the ragdoll rest takes over during the fall: no limb props the body up mid-air
+  if(o.fallSide){const lim=new Set([...arm.L,...arm.R,...(leg?[...leg.L,...leg.R]:[])]),lk=o.sideLimbK??.35;die.keys.forEach(k=>{if(k.t>.3*big&&k.pose.bones)for(const b in k.pose.bones)if(lim.has(b))k.pose.bones[b]=k.pose.bones[b].map(v=>v*lk);});}   // no limb flung up mid-fall
   if(o.fallSide)die.keys.forEach(k=>{const R=k.pose.root;if(R&&R.r&&k.t>.3*big){const a=Math.abs(R.r[0]),sd=o.fallSide;R.r=[R.r[0]*.12,R.r[1]*.5,sd*a];if(R.pivot)R.pivot=[sd*.08,0,0];if(R.t)R.t=[sd*Math.abs(R.t[2]),R.t[1],0];}});
   const last=die.keys[die.keys.length-1].pose;
   const dead={dur:1,ground:'touch',show:[0,1],keys:[K(0,'lin',last),K(1,'lin',last)]};

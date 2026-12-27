@@ -1,0 +1,2047 @@
+{
+ "format": "pb_monsters3d",
+ "version": 1,
+ "world": {},
+ "monsters": {
+  "seagull": {
+   "size_m": 0.45,
+   "temper": "calm",
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "seal": {
+   "size_m": 0.4,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "high",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "spermwhale": {
+   "size_m": 5,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 2,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "penguin": {
+   "size_m": 0.35,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "high",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "rabbit": {
+   "size_m": 0.3
+  },
+  "robin": {
+   "size_m": 0.1,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "turtle": {
+   "size_m": 0.55,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "wolfpup": {
+   "size_m": 0.55,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "apegoblin": {
+   "size_m": 0.9,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "arachnobeast": {
+   "size_m": 0.35,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "cave",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "beebird": {
+   "size_m": 0.45,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "lizardblue": {
+   "size_m": 1.5,
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "swamp",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "drone": {
+   "size_m": 0.65,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "town",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "bat": {
+   "size_m": 0.2,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "cave",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "ghoul": {
+   "size_m": 1.15,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "cave",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "hornedhost": {
+   "size_m": 2.05,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "town",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "chestmimic": {
+   "size_m": 1.05,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "lizardman": {
+   "size_m": 2.35,
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "swamp",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "skeleton": {
+   "size_m": 1.1
+  },
+  "skeleton_mage": {
+   "size_m": 1.05,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "skeleton_rogue": {
+   "size_m": 0.95,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "slime": {
+   "size_m": 0.9
+  },
+  "smallfry": {
+   "size_m": 1.2
+  },
+  "spirit": {
+   "size_m": 1.05,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "walkerbot": {
+   "size_m": 2.7,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "town",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "wasp": {
+   "size_m": 0.5
+  },
+  "zombie": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "elephant": {
+   "size_m": 4.15
+  },
+  "fireelemental": {
+   "size_m": 6.05,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "predator": {
+   "size_m": 2.65,
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "griffin": {
+   "size_m": 3.5,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "iceelemental": {
+   "size_m": 6.05,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "pachy": {
+   "size_m": 3.6,
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "seaserpent": {
+   "size_m": 0.65,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "stego": {
+   "size_m": 6.05,
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "wrecker": {
+   "size_m": 8.35,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "lizardlord": {
+   "size_m": 3.7,
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "oni": {
+   "size_m": 2.45,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "orcaxe": {
+   "size_m": 3.75,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "orcwarrior": {
+   "size_m": 3.85,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "orc": {
+   "size_m": 5,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "skeleton_boss": {
+   "size_m": 1.15,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "catfishmech": {
+   "size_m": 4.65,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "bandtroll": {
+   "size_m": 5.25,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "cyclops": {
+   "size_m": 7.95,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "sandworm": {
+   "size_m": 12,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "helldrake": {
+   "size_m": 7
+  },
+  "hydra": {
+   "size_m": 11.4,
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "minotaur": {
+   "size_m": 4.15,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "troll": {
+   "size_m": 7.65
+  },
+  "servantgolem": {
+   "size_m": 5.85,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "seamonster": {
+   "size_m": 2.35,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "shadowhand": {
+   "size_m": 2.1,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "spinebeast": {
+   "size_m": 6.85,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "swiftdragon": {
+   "size_m": 12,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "treeman": {
+   "size_m": 8.4,
+   "notice_m": 0,
+   "speed_pct": 250,
+   "roam_m": 150,
+   "temper": "shy",
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "azureleviathan": {
+   "size_m": 1.85,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "blackdragon": {
+   "size_m": 12,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "bloop": {
+   "size_m": 22,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "leviathan": {
+   "size_m": 5.45,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "shore",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "kraken": {
+   "size_m": 20,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "shore",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "megawyvern": {
+   "size_m": 12,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "mushroom": {
+   "size_m": 2.95
+  },
+  "oldking": {
+   "size_m": 2.05,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "titanoboa": {
+   "size_m": 17
+  },
+  "zagmatorah": {
+   "size_m": 8.35,
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "arcticfox": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "high",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "butterflyblue": {
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "camel": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "cow": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "deer": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "fennec": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "crab": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "shore",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "fox": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "hare": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "jellyfish": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "mythicwhale": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "butterfly": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "orca": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "hatchling": {
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "swamp",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "chestmonster": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "scarecrow": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "cultist": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "flyingbeast": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "bladesword": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "reptilesoldier": {
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "scarecrowmonster": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "redwyvern": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "cragle": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "elementalcrab": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "moth": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "leathdrake": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "mimic": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "werewolf": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "wursr": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "wyvern": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "zorag": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "alphawolf": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "antqueen": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "plains",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "snapjaw": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "shore",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "cyborgoni": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "jester": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "plaguedoctor": {
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "nightbeast": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "ogre": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "odingolem": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "eurodragon": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "squidlich": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "shore",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "bogking": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "infandum": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "moonleviathan": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "water",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "chinesedragon": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "scourger": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "unfallenking": {
+   "spawns": [
+    {
+     "planet": 2,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "tentacle": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "shore",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "tentacleplant": {
+   "spawns": [
+    {
+     "planet": 1,
+     "area": "forest",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "dummy": {
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "any",
+     "groups": 1,
+     "hours": [
+      0,
+      24
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  },
+  "scp096": {
+   "size_m": 2.15,
+   "respawn_s": 0,
+   "size_level_pct": 10,
+   "hp": 19501,
+   "defence": 150,
+   "spawns": [
+    {
+     "planet": 0,
+     "area": "town",
+     "groups": 1,
+     "hours": [
+      19,
+      6
+     ],
+     "after_min": 0,
+     "until_min": null,
+     "levels_add": 0,
+     "u": null,
+     "r_m": 18
+    }
+   ]
+  }
+ },
+ "edited": []
+}

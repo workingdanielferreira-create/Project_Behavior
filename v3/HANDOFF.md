@@ -6,6 +6,10 @@ Read this first in a new session to pick up the V3 (3D) work where it stopped.
 - Asset painter group Moss & vines: three mosses, ivy, autumn creeper, wisteria, on the ground and on rocks / trunks / walls. `js/growth3d.js`, README
   "Moss & vines painters". Checked headless only, not on Windows.
 
+## Painted ground redone (2026-12-27)
+- "Paths & ground" brushes no longer tile, stretch or end in a cut edge: `js/groundpaint.js` + `tools/ground_textures.py`, README "How they are drawn".
+  Checked headless only (software GPU: the real frame cost on Daniel's PC is not measured).
+
 ## Ground cover switch + Water filler (2026-12-27)
 - Asset painter: any brush covers gaps / bridges two points while Ground cover (G) is on; Water filler pours rising water. `js/cover3d.js`, `js/fill3d.js`, README
   "Ground cover switch and Water filler". Checked headless only. Not done: bridges do not break in a fight, craters do not drain poured water.
@@ -15,9 +19,9 @@ Read this first in a new session to pick up the V3 (3D) work where it stopped.
 - Underground (button / C): Detail + POV move through painted tunnels and region caves. Not done: painting props / paths on a painted tunnel's floor (dabs have no "inside" flag; `WorldPaint.place` and the game's solids use the surface height).
 
 ## Creature library moves (2026-12-26)
-- 56 of the 105 library creatures (43 in #694, then robin, werewolf, plaguedoctor, unfallenking, iceelemental, chestmimic after rounds 6-8, spirit, butterfly, butterflyblue, wolfpup, fox, fireelemental after round 9, zorag after round 10) (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
+- 70 of the 105 library creatures (43 in #694, then robin, werewolf, plaguedoctor, unfallenking, iceelemental, chestmimic after rounds 6-8, spirit, butterfly, butterflyblue, wolfpup, fox, fireelemental after round 9, zorag after round 10, orca and orcwarrior after round 11-12, griffin, wrecker, seaserpent after round 13, lizardman, oldking, spinebeast after round 14, scarecrowmonster, catfishmech after round 15, hydra, elementalcrab, cragle after round 16, jellyfish (bell pulse swim, gen option `pulse`) after round 18) (creaturelib.gen.js) now have walk / hurt / death / dead / attack (+ idle where missing), made by
   `tools/creature_moves` (lib.js, roles.js, make_lib.sh; its README) and scored 8+/10 by a reviewer agent over 5 rounds. Entries patched: clips,
-  lacks, measured walk speed. The other 49 keep their original files: still under 8 (worst: blackdragon, robin, scourger at 4; mimic, odingolem,
+  lacks, measured walk speed. The other 36 keep their original files: still under 8 (worst: blackdragon, robin, scourger at 4; mimic, odingolem,
   orcwarrior, oldking, catfishmech, spermwhale, cragle, shadowhand at 5). Common faults: props / limbs that stick up when dead, deaths that rear up
   (long serpents, dragons), walks too faint on rigs with short leg chains. Odd rigs: orcwarrior (bind pose = a lunge), wrecker (teeth node splits off),
   walkerbot (gun node floats in hurt), mimic (flat rig, idle is mid-stride), redwyvern (wing planes), nightbeast (foot IK stretches the skin, FK walk).

@@ -14,9 +14,9 @@
     "torso_len": 1,
     "chest": 1,
     "waist": 1,
-    "hips": 0.96,
-    "bust": 0.76,
-    "glutes": 1.19,
+    "hips": 1,
+    "bust": 1,
+    "glutes": 1,
     "shoulders_L": 1,
     "shoulders_R": 1,
     "upper_arm_len_L": 1,
@@ -31,12 +31,12 @@
     "hand_R": 1,
     "thigh_len_L": 1,
     "thigh_len_R": 1,
-    "thigh_thick_L": 1.02,
-    "thigh_thick_R": 1.02,
+    "thigh_thick_L": 1,
+    "thigh_thick_R": 1,
     "shin_len_L": 1,
     "shin_len_R": 1,
-    "shin_thick_L": 0.85,
-    "shin_thick_R": 0.85,
+    "shin_thick_L": 1,
+    "shin_thick_R": 1,
     "foot_L": 1,
     "foot_R": 1
   },
@@ -68,14 +68,103 @@
     "ear_out": 0
   },
   "hide_skin": true,
+  "auto_own": true,
   "fit_on": true,
   "base_meshes": {
+    "CP_Lousia_Cloth_01_1": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Cloth_01": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_4": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_10": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_5": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_1": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_7": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_3": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_2": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_9": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_8": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_6": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Top": {
+      "on": true,
+      "tint": "#ffffff"
+    },
     "Lucia_Female_Bandana": {
       "on": false,
       "tint": "#ffffff"
+    },
+    "CP_Lousia_Bar": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Bar_1": {
+      "on": true,
+      "tint": "#ffffff"
     }
   },
-  "parts": {},
+  "parts": {
+    "head": {
+      "file": "bases/proxy_parts/head/Female_Cat_Ears.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        -0.023,
+        -0.024
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 0,
+      "stiff": 0.5,
+      "stretch": [
+        0.67,
+        1,
+        1
+      ]
+    }
+  },
   "weapons": {
     "R": false,
     "L": false
@@ -108,18 +197,34 @@
   },
   "acc": [],
   "swing_on": true,
-  "jiggle": {},
+  "jiggle": {
+    "gluteL": {
+      "swing": 0.38,
+      "weight": 0.2,
+      "col": 0.89,
+      "thr": 0.3,
+      "damp": 0,
+      "rot": 0.01
+    },
+    "gluteR": {
+      "swing": 0.38,
+      "weight": 0.2,
+      "col": 0.89,
+      "thr": 0.3,
+      "rot": 0.01
+    }
+  },
   "shade": {
     "style": "anime",
-    "shadow": "#a89cc4",
-    "split": 0.48,
-    "soft": 0.05,
-    "rim": 0.3,
-    "rim_col": "#ffffff",
-    "spec": 0.45,
-    "face": 0.65,
-    "ink_w": 1,
-    "ink_col": "#1d1626"
+    "shadow": "#c79a90",
+    "split": 0.54,
+    "soft": 0.19,
+    "rim": 0.13,
+    "rim_col": "#ffe1c2",
+    "spec": 0,
+    "face": 1,
+    "ink_w": 0,
+    "ink_col": "#2a1612"
   },
   "palette": {
     "main": "#2a2f5a",
@@ -130,5 +235,7 @@
   "notes": "",
   "base_file": "bases/supplied_bases/Lucia_Female.glb",
   "skin_file": "",
-  "part_bodies": []
+  "part_bodies": [
+    "bases/quaternius_ubc/Superhero_Female.glb"
+  ]
 }

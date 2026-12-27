@@ -112,7 +112,8 @@ LIBGEN.TYPES.gen=(r,o,k)=>{const big=o.big||1,mode=r.mode||'rigid',body=r.body||
   const tailWave=(ph,A)=>onCh(of('tail').concat(of('tent')),(i,n)=>{const a=A*grow(i,n,.8)*Math.sin(TAU*(ph-i/n*.8));return ax==='pitch'?[a,0,0]:[0,a,0];});
   const finWave=(ph,A)=>onCh(of('fin'),(i,n,s)=>[0,0,s*A*Math.sin(TAU*(ph-i*.08))]);
   const tentSway=(ph,A)=>onCh(of('tent'),(i,n,s,c)=>{const q=(c.ph||0);return [A*grow(i,n,.7)*Math.sin(TAU*(ph+q-i/n*.6)),A*.6*grow(i,n,.7)*Math.cos(TAU*(ph+q*1.3-i/n*.5)),0];});
-  const hover=k.hover>0||mode==='fly';const bfly=ph=>{if(!o.bfly)return undefined;const w=.575+.425*flap(ph);const sc={};o.bfly.forEach(n=>sc[n]=o.bflyAx==='y'?[1,w,1]:o.bflyAx==='z'?[1,1,w]:[w,1,1]);return sc;};
+  const hover=k.hover>0||mode==='fly';const bfly=ph=>{if(o.pulse){const u=((ph%1)+1)%1,p=u<.3?Math.sin(Math.PI/2*u/.3):Math.cos(Math.PI/2*(u-.3)/.7);const sc={};o.pulse.forEach(n=>sc[n]=[1-.14*p,1+.1*p,1-.14*p]);return sc;}   // jellyfish bell: fast squeeze, slow relax
+    if(!o.bfly)return undefined;const w=.575+.425*flap(ph);const sc={};o.bfly.forEach(n=>sc[n]=o.bflyAx==='y'?[1,w,1]:o.bflyAx==='z'?[1,1,w]:[w,1,1]);return sc;};
   // ---- idle + walk
   const idleT=o.idleT||Math.max(1.4,Math.min(5,(mode==='fly'?.5:2.8)*sq));
   C.idle=R=>{sideOf(R);return LIBGEN.cycle(idleT,16,ph=>{const b=.5-.5*Math.cos(TAU*ph);return {scale:bfly(ph),root:{t:[0,(mode==='rigid'||mode==='plant'?-.006:.012)*(mode==='fly'?-flap(ph):Math.sin(TAU*ph)),0],r:[mode==='rigid'?1.2*Math.sin(TAU*ph):0,0,0]},
@@ -126,8 +127,8 @@ LIBGEN.TYPES.gen=(r,o,k)=>{const big=o.big||1,mode=r.mode||'rigid',body=r.body||
       return {lock:true,scale:bfly(ph),root,bones:LIBGEN.add(bodyWave(ph,mode==='swim'?(o.swimA||12):mode==='worm'?10:3,1),tailWave(ph,mode==='swim'?(o.tailA||22):12),finWave(ph,mode==='swim'?22:8),tentSway(ph,(o.sway||7)*1.6),
         mode==='fly'?wingsAt(1,o.flapA||48,ph):{},onCh(of('leg'),(i,n,s,c)=>mode==='fly'?[i?25:30,0,0]:[(c.ph?-1:1)*(o.legA||18)*Math.sin(TAU*(ph+(c.ph||0)))*(i?.6:1),(o.legYaw||0)*Math.cos(TAU*(ph+(c.ph||0))),0]),o.walkX?o.walkX(ph):{})};},{ground:hover?'free':'lift',lag:lagAll});};}
   // ---- hit: flinch back
-  const hitP=k0=>{const q=k0*(o.hitK||1);return {root:{t:[0,mode==='fly'?.04*q:0,-.035*q],r:[-(mode==='rigid'?7:9)*q,0,3*q],pivot:o.pivot||[0,0,0]},
-    bones:LIBGEN.add(body.length?LIBGEN.each(body,[ax==='pitch'?-8*q/body.length:0,ax==='pitch'?0:6*q/body.length,0]):{},r.head?{[r.head]:[-14*q,5*q,0]}:{},J(16*q),
+  const hitP=k0=>{const q=k0*(o.hitK||1);return {root:{t:[0,mode==='fly'?.04*q:0,-.035*q],r:[-(mode==='rigid'?7:9)*q*(o.hitPitch??1),0,3*q*(o.hitPitch??1)],pivot:o.pivot||[0,0,0]},
+    bones:LIBGEN.add(body.length?LIBGEN.each(body,[ax==='pitch'?-8*q*(o.hitBend||1)/body.length:0,ax==='pitch'?0:6*q*(o.hitBend||1)/body.length,0]):{},r.head?{[r.head]:[-14*q,5*q,0]}:{},J(16*q),
       onCh(of('tail').concat(of('tent')),(i,n)=>[(mode==='plant'?-14:10)*q*grow(i,n,.6),0,0]),onCh(of('wing'),(i,n,s)=>[0,0,s*25*q*(o.wingK||.45)]),onCh(of('fin'),(i,n,s)=>[0,0,s*18*q]),onCh(of('leg').concat(of('arm')),()=>[-10*q,0,0]))};};
   const hd=(o.hitT||.45)*Math.min(1.5,sq);
   C.hit=R=>{sideOf(R);return {dur:hd,ground:hover?'free':'touch',lag:lagAll,show:[0,.06,.13,.22,hd],keys:[K(0,'lin',{}),K(.06,'snap',hitP(1)),K(.14,'out',hitP(1.2)),K(.28,'io',hitP(.25)),K(hd,'io',{})]};};
@@ -140,11 +141,11 @@ LIBGEN.TYPES.gen=(r,o,k)=>{const big=o.big||1,mode=r.mode||'rigid',body=r.body||
       K(.78*dd,'in',{root:{t:[0,-.08,-.02],r:[6,8,side*roll]},bones:LIBGEN.add(bodyWave(.5,o.dieFlat?0:6,1),onCh(of('fin'),(i,n,s)=>[0,0,-s*20]),J(18))}),
       K(dd,'out',{root:{t:[0,-.08,-.02],r:[6,8,side*roll]},bones:LIBGEN.add(bodyWave(.5,o.dieFlat?0:5,1),onCh(of('fin'),(i,n,s)=>[0,0,-s*25]),J(20),tailWave(.45,o.dieFlat?0:-8))})];}
     else if(mode==='fly'){keys=[K(0,'lin',{}),K(.07,'snap',H0),
-      K(.25*dd,'out',{root:{t:[0,.05,-.04],r:[-18,0,side*12]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(0),(o.dieWingK??1)*(10),(o.dieWingK??1)*(s*55)]),r.head?{[r.head]:[-20,0,0]}:{})}),
-      K(.55*dd,'in',{root:{t:[0,-.15,-.06],r:[30,10,side*30]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-10),(o.dieWingK??1)*(s*20*grow(i),(o.dieWingK??1)*(n),-s*35*grow(i,n))]),r.head?{[r.head]:[10,0,0]}:{},onCh(of('leg'),()=>[20,0,0]))}),
-      K(.72*dd,'in3',{root:{t:[0,-.3,-.08],r:[o.landPitch??12,14,side*(o.landRoll||24)]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-10),(o.dieWingK??1)*(s*25*grow(i),(o.dieWingK??1)*(n),-s*50*grow(i,n))]),r.head?{[r.head]:[16,10,0]}:{})}),
-      K(.82*dd,'out',{root:{t:[0,-.28,-.08],r:[o.landPitch??10,14,side*((o.landRoll||24)-6)]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-8),(o.dieWingK??1)*(s*20*grow(i),(o.dieWingK??1)*(n),-s*44*grow(i,n))]))}),
-      K(dd,'io',{root:{t:[0,-.3,-.08],r:[o.landPitch??12,16,side*(o.landRoll||24)]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-12),(o.dieWingK??1)*(s*28*grow(i),(o.dieWingK??1)*(n),-s*56*grow(i,n))]),r.head?{[r.head]:[22,14,0]}:{},onCh(of('tail'),(i,n)=>[0,side*20*grow(i,n),0]),onCh(of('leg'),(i)=>[30,0,i?20:0]))})];touchFrom=.7*dd;settleFrom=.84*dd;}
+      K(.25*dd,'out',{root:{t:[0,.05,-.04],r:[-18,0,side*12]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(0),(o.dieWingK??1)*(10),(o.dieWingK??1)*(s*(o.dieFlare??18))]),r.head?{[r.head]:[-20,0,0]}:{})}),
+      K(.55*dd,'in',{root:{t:[0,-.15,-.06],r:[30,10,side*30]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-10),(o.dieWingK??1)*(s*20*grow(i,n)),(o.dieWingK??1)*(-s*35*grow(i,n))]),r.head?{[r.head]:[10,0,0]}:{},onCh(of('leg'),()=>[20,0,0]))}),
+      K(.72*dd,'in3',{root:{t:[0,-.3,-.08],r:[o.landPitch??12,14,side*(o.landRoll||24)]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-10),(o.dieWingK??1)*(s*25*grow(i,n)),(o.dieWingK??1)*(-s*50*grow(i,n))]),r.head?{[r.head]:[16,10,0]}:{})}),
+      K(.82*dd,'out',{root:{t:[0,-.28,-.08],r:[o.landPitch??10,14,side*((o.landRoll||24)-6)]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-8),(o.dieWingK??1)*(s*20*grow(i,n)),(o.dieWingK??1)*(-s*44*grow(i,n))]))}),
+      K(dd,'io',{root:{t:[0,-.3,-.08],r:[o.landPitch??12,16,side*(o.landRoll||24)]},bones:LIBGEN.add(onCh(of('wing'),(i,n,s)=>[(o.dieWingK??1)*(-12),(o.dieWingK??1)*(s*28*grow(i,n)),(o.dieWingK??1)*(-s*56*grow(i,n))]),r.head?{[r.head]:[22,14,0]}:{},onCh(of('tail'),(i,n)=>[0,side*20*grow(i,n),0]),onCh(of('leg'),(i)=>[30,0,i?20:0]))})];touchFrom=.7*dd;settleFrom=.84*dd;}
     else if(mode==='plant'){const curl=(a)=>onCh(of('tent').concat(of('tail')),(i,n,s,c)=>[(o.curlK??1)*a*(1+.25*Math.sin(i*1.7+(c.ph||0)*9))/Math.max(1,n)*1.6,((c.ph||0)-.5)*a*.3/Math.max(1,n),0]);
       keys=[K(0,'lin',{}),K(.08,'snap',H0),K(.35*dd,'io',{root:{t:[0,-.02,0]},bones:LIBGEN.add(curl(25),r.head?{[r.head]:[20,0,0]}:{})}),K(.7*dd,'in',{root:{t:[0,-.05,0]},bones:LIBGEN.add(curl(110),r.head?{[r.head]:[40,0,0]}:{})}),
         K(.8*dd,'out',{root:{t:[0,-.05,0]},bones:curl(100)}),K(dd,'io',{root:{t:[0,-.06,0]},bones:LIBGEN.add(curl(120),r.head?{[r.head]:[45,0,0]}:{})})];touchFrom=dd*2;}
@@ -168,13 +169,13 @@ LIBGEN.TYPES.gen=(r,o,k)=>{const big=o.big||1,mode=r.mode||'rigid',body=r.body||
       show:[0,.07,.3,.5,.62,.75,.85,1].map(x=>x*dd),keys};};
   // ---- attack: coil back, lunge / whip forward, recover
   const ad=(o.atkT||.8)*Math.min(1.6,sq);
-  C.attack=R=>{sideOf(R);const ak=o.atkK||(mode==='fly'?1.6:1),lunge=(o.lunge==null?(mode==='fly'?.2:.12):o.lunge)*ak;const whip=a=>onCh(of('tent').concat(mode==='plant'?of('tail'):[]),(i,n)=>[(o.whipK??1)*a*grow(i,n,.5)/Math.max(1,n)*2.2,0,0]);
+  C.attack=R=>{sideOf(R);const ak=o.atkK||(mode==='fly'?1.6:1),lunge=(o.lunge==null?(mode==='fly'?.2:.12):o.lunge)*ak;const whip=a=>onCh(of('tent').concat(mode==='plant'?of('tail'):[],o.whipLegs?of('leg'):[]),(i,n)=>[(o.whipK??1)*a*grow(i,n,.5)/Math.max(1,n)*2.2,0,0]);
     const SK=k=>{if(ak!==1){const p=k.pose;if(p.root&&p.root.r)p.root.r=p.root.r.map(v=>v*ak);if(p.bones)for(const b in p.bones)p.bones[b]=p.bones[b].map(v=>v*Math.min(ak,1.6));}return k;};
     return {dur:ad,ground:hover?'free':'touch',lag:lagAll,show:[0,.2,.32,.38,.44,.55,.75,1].map(x=>x*ad),keys:[K(0,'lin',{}),
-      K(.34*ad,'io',{root:{t:[0,mode==='fly'?.06:0,-lunge*.4],r:[-12,0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[-16,0,0]}:{},J(22),whip(-60),onCh(of('wing'),(i,n,s)=>[0,0,s*45*(o.wingK||.45)]),bodyWave(.75,6,1),onCh(of('arm'),()=>[-60,0,0]))}),
-      K(.42*ad,'in',{root:{t:[0,mode==='fly'?-.04:0,lunge],r:[12,0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[18,0,0]}:{},J(30),whip(80),onCh(of('wing'),(i,n,s)=>[0,0,-s*30*(o.wingK||.45)]),bodyWave(.25,4,1),onCh(of('arm'),()=>[20,0,0]))}),
-      K(.48*ad,'snap',{root:{t:[0,mode==='fly'?-.04:0,lunge*1.08],r:[13,0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[20,0,0]}:{},J(-4),whip(90),onCh(of('arm'),()=>[26,0,0]))}),
-      K(.68*ad,'io',{root:{t:[0,0,lunge*.4],r:[4,0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[6,0,0]}:{},whip(25))}),K(ad,'io',{})].map(SK)};};
+      K(.34*ad,'io',{root:{t:[0,mode==='fly'?.06:0,-lunge*.4],r:[-12*(o.atkPitch??1),0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[-16,0,0]}:{},J(22),whip(-60),onCh(of('wing'),(i,n,s)=>[0,0,s*45*(o.wingK||.45)]),bodyWave(.75,6,1),onCh(of('arm'),()=>[-60,0,0]))}),
+      K(.42*ad,'in',{root:{t:[0,mode==='fly'?-.04:0,lunge],r:[12*(o.atkPitch??1),0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[18,0,0]}:{},J(30),whip(80),onCh(of('wing'),(i,n,s)=>[0,0,-s*30*(o.wingK||.45)]),bodyWave(.25,4,1),onCh(of('arm'),()=>[20,0,0]))}),
+      K(.48*ad,'snap',{root:{t:[0,mode==='fly'?-.04:0,lunge*1.08],r:[13*(o.atkPitch??1),0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[20,0,0]}:{},J(-4),whip(90),onCh(of('arm'),()=>[26,0,0]))}),
+      K(.68*ad,'io',{root:{t:[0,0,lunge*.4],r:[4*(o.atkPitch??1),0,0],pivot:o.pivot||[0,0,0]},bones:LIBGEN.add(r.head?{[r.head]:[6,0,0]}:{},whip(25))}),K(ad,'io',{})].map(SK)};};
   C.dead=R=>null;// made from die's end in gen.html
   return s;};
 LIBGEN.esc=a=>a.filter(Boolean).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
@@ -196,6 +197,7 @@ LIBGEN.walkFK=(r,o)=>{const T=o.T||1.05*Math.sqrt(o.big||1),A=o.thigh||18,arm=r.
     return {plant:false,root:{t:[0,-.012*(.5+.5*Math.cos(2*TAU*(ph-.1))),0],r:[0,-4*c,0]},bones:LIBGEN.add({[L[0]]:[-A*c,0,0],[Rl[0]]:[A*c,0,0]},L[1]!==L[0]?{[L[1]]:[30*sw(ph),0,0],[Rl[1]]:[30*sw(ph+.5),0,0]}:{},
       arm.L[0]?{[arm.L[0]]:[armA*c,0,0]}:{},arm.R[0]?{[arm.R[0]]:[-armA*c,0,0]}:{},LIBGEN.each(r.spine,[0,4*c/Math.max(1,(r.spine||[]).length),0]))};},{ground:'lift'});};
 // four legs without usable feet for IK: each leg swings from the hip (lateral sequence), the knee folds in the swing, the body bobs and nods
-LIBGEN.walkQuadFK=(r,o)=>{o=o||{};const T=o.T||1.1*Math.sqrt(o.big||1),A=o.thigh||16,K=o.knee||28;const ph0=l=>(l.f?0:.5)+(l.s>0?.25:0);   // LF .25, RF 0, LH .75, RH .5
+LIBGEN.walkQuadFK=(r,o)=>{o=o||{};const T=o.T||1.1*Math.sqrt(o.big||1),A=o.thigh||16,K=o.knee||28;const ph0=l=>o.trot?((l.f?0:.5)+(l.s>0?0:.5))%1:(l.f?0:.5)+(l.s>0?.25:0);   // trot: diagonal pairs together
+  const yA=o.yaw||0,tA=o.tail||0,sp=r.spine||[],tl=r.tail||[];   // LF .25, RF 0, LH .75, RH .5
   return LIBGEN.cycle(T,16,ph=>{const B={};for(const l of r.legs){const u=((ph+ph0(l))%1+1)%1,sw=u>.65?Math.sin(Math.PI*(u-.65)/.35):0,c=Math.cos(TAU*u);B[l.b[0]]=[A*c,0,0];if(l.b[1])B[l.b[1]]=[-K*sw*(l.f?1:-1),0,0];}
-    return {plant:false,root:{t:[0,-.01*(.5+.5*Math.cos(2*TAU*ph)),0],r:[1.5*Math.sin(2*TAU*ph),2*Math.sin(TAU*ph),0]},bones:LIBGEN.add(B,r.head?{[r.head]:[3*Math.sin(2*TAU*ph+1),0,0]}:{})};},{ground:'lift'});};
+    return {plant:false,root:{t:[0,-.01*(.5+.5*Math.cos(2*TAU*ph)),0],r:[1.5*Math.sin(2*TAU*ph),2*Math.sin(TAU*ph),0]},bones:LIBGEN.add(B,r.head?{[r.head]:[3*Math.sin(2*TAU*ph+1),0,0]}:{},sp.length&&yA?LIBGEN.each(sp,[0,yA*Math.sin(TAU*ph)/sp.length,0]):{},tl.length&&tA?Object.fromEntries(tl.map((t,i)=>[t,[0,-tA*Math.sin(TAU*(ph-.08*i))*(1+i*.5)/tl.length,0]])):{})};},{ground:'lift'});};

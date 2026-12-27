@@ -15,7 +15,7 @@
     "chest": 1,
     "waist": 1,
     "hips": 1,
-    "bust": 1.27,
+    "bust": 1,
     "glutes": 1,
     "shoulders_L": 1,
     "shoulders_R": 1,
@@ -68,9 +68,103 @@
     "ear_out": 0
   },
   "hide_skin": true,
+  "auto_own": true,
   "fit_on": true,
-  "base_meshes": {},
-  "parts": {},
+  "base_meshes": {
+    "CP_Lousia_Cloth_01_1": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Cloth_01": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_4": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_10": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_5": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_1": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_7": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_3": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_2": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_9": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_8": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "geometry-2_6": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Top": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "Lucia_Female_Bandana": {
+      "on": false,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Bar": {
+      "on": true,
+      "tint": "#ffffff"
+    },
+    "CP_Lousia_Bar_1": {
+      "on": true,
+      "tint": "#ffffff"
+    }
+  },
+  "parts": {
+    "head": {
+      "file": "bases/proxy_parts/head/Female_Cat_Ears.glb",
+      "tint": "#ffffff",
+      "fit": 0,
+      "pos": [
+        0,
+        -0.023,
+        -0.024
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "swing": 0,
+      "stiff": 0.5,
+      "stretch": [
+        0.67,
+        1,
+        1
+      ]
+    }
+  },
   "weapons": {
     "R": false,
     "L": false
@@ -101,29 +195,23 @@
       ]
     }
   },
-  "acc": [
-    {
-      "kind": "w:kk_greatsword",
-      "bone": "LeftHand",
-      "pos": [
-        0.054,
-        -0.062,
-        0
-      ],
-      "rot": [
-        -180,
-        -121,
-        -105
-      ],
-      "scale": 0.54,
-      "tint": "#ffffff"
-    }
-  ],
+  "acc": [],
   "swing_on": true,
   "jiggle": {
-    "pectoralR": {
-      "rot": 0,
-      "lim": 30
+    "gluteL": {
+      "swing": 0.38,
+      "weight": 0.2,
+      "col": 0.89,
+      "thr": 0.3,
+      "damp": 0,
+      "rot": 0.01
+    },
+    "gluteR": {
+      "swing": 0.38,
+      "weight": 0.2,
+      "col": 0.89,
+      "thr": 0.3,
+      "rot": 0.01
     }
   },
   "shade": {
@@ -147,5 +235,7 @@
   "notes": "",
   "base_file": "bases/supplied_bases/Lucia_Female.glb",
   "skin_file": "",
-  "part_bodies": []
+  "part_bodies": [
+    "bases/quaternius_ubc/Superhero_Female.glb"
+  ]
 }
