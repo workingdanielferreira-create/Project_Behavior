@@ -19,7 +19,7 @@ Double-click v3\\update_v3.bat (or "Update V3.bat" in the game folder).  It:
        - FX Studio 3D.bat    the FX Studio 3D launcher
        - World Studio 3D.bat the World Studio 3D launcher (the little planet's settings)
        - Rig Studio 3D.bat, Character Studio 3D.bat, Weight Studio 3D.bat, Face Studio 3D.bat, Interaction Studio 3D.bat,
-         Monster Studio 3D.bat, Asset Studio 3D.bat  their launchers
+         Monster Studio 3D.bat, Asset Studio 3D.bat, Asset Review 3D.bat  their launchers
        - Update V3.bat       this updater's launcher in the game folder
        - tools/fx/studio/    FX Studio's runtime (V3 plays every FX with it)
        - characters/         the characters V3 packs into its kits
@@ -72,6 +72,7 @@ V3_PATHS = (
     "Interaction Studio 3D.bat",
     "Monster Studio 3D.bat",
     "Asset Studio 3D.bat",
+    "Asset Review 3D.bat",
     "Update V3.bat",
     "Import UE Pack.bat",
     "Import Unity Pack.bat",
@@ -85,7 +86,8 @@ FXSTUDIO3D = ("v3/tools/fxstudio3d.html", "v3/js/fx3d.js", "v3/js/eblade3d.js", 
 WORLDSTUDIO3D = ("v3/tools/worldstudio3d.html", "v3/js/world3d.js", "v3/js/cave3d.js", "v3/js/cover3d.js", "v3/js/worldpaint.js", "v3/js/groundpaint.js", "v3/js/fence3d.js", "v3/js/flow3d.js", "v3/js/fill3d.js", "v3/js/growth3d.js", "v3/js/landscape.js", "v3/js/placement.js", "v3/js/regions.js", "v3/js/planetpresets.js", "v3/js/envkits.js", "v3/assets/env/", "v3/js/cleave3d.js", "World Studio 3D.bat")
 # Never written: local-only files (also gitignored, listed here to be safe).
 GENERATED = re.compile(r"characters/ual_swordsman/(ual_moves(_drafts)?|paragon/[^/]+|packs/[^/]+)\.glb$")
-SKIP = ("v3/.window-profile/", "v3/tools/umodel/", "v3/data/kits.gen.js", "v3/data/world.gen.js", "characters/live_view.json",
+SKIP = ("v3/.window-profile/", "v3/tools/umodel/", "v3/data/kits.gen.js", "v3/data/world.gen.js", "v3/data/review.gen.js",
+        "v3/data/review_hash.cache.json", "characters/live_view.json",
         "characters/_baked/")
 
 

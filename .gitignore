@@ -32,6 +32,8 @@ v3/data/kits.gen.js
 v3/data/body.gen.js
 v3/data/world.gen.js
 v3/data/monsters.gen.js
+v3/data/review.gen.js
+v3/data/review_hash.cache.json
 
 # UModel / UE Viewer (v3/tools/ue_pack.py) and its .psa / .psk export: third-party tool + exported pack data, local only.
 v3/tools/umodel/
