@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Anime filter (2026-12-27)
+Daniel picked "option 3" (three.js toon material + OutlineEffect) from 5 drafts / 3 ready-made filters. `v3/js/anime3d.js` + vendored
+`v3/lib/OutlineEffect.js`, README "Anime filter". Game only (studios not yet). Checked headless only; outline cost on a real GPU not measured.
+
 ## The Three Worlds (2026-12-27)
 The Wild, The Drowned, The Burned: hand-planned planets, the only active ones; old planets archived (kept). README "The Three Worlds". Plans in
 `v3/tools/worlds/`, active / archived list + casts in the generated `v3/js/worldset.js`. Next, agreed with Mr D: creatures hunt and flee each

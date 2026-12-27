@@ -32,6 +32,7 @@
 
 <!-- Load order matters: each file may use what the files above it declare. -->
 <script src="lib/three.min.js"></script>
+<script src="lib/OutlineEffect.js"></script>   <!-- three.js r128 ink outline add-on (anime filter) -->
 <script src="local/pack.js"></script><!-- optional PC-only assets (v3/local, not in the repo): README "Local pack" -->
 <script src="data/world.gen.js"></script> <!-- world settings (characters/world3d.json, World Studio 3D), packed by tools/build_kits.py -->
 <script src="js/landscape.js"></script>
@@ -76,6 +77,7 @@
 <script src="js/realkits.js"></script>
 <script src="js/forms3d.js"></script>    <!-- transformations: forms step up on the transform action / G key, stats, in_forms, form clips -->   <!-- real kits -> V3 kits (actions, triggers, dodge, movement) -->
 <script src="js/renderer.js"></script>   <!-- WebGL renderer, scene, materials, 2D->3D mapping -->
+<script src="js/anime3d.js"></script>    <!-- anime filter: one 3-tone toon ramp for every material + ink outlines (OutlineEffect) -->
 <script src="js/arena.js"></script>      <!-- arena / environment -->
 <script src="js/planet.js"></script>     <!-- planet in the fight: globe roll, destructibles, gravity numbers -->
 <script src="js/lod3d.js"></script>      <!-- efficiency layers: distance (bubble / near / far / horizon) + view (in / edge / out) + size conditions -->

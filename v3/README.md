@@ -3504,3 +3504,25 @@ how the creatures play out in the world". Title screen > **Wild world**. Fightin
 - **Play** = `index.html?wild=1&see=<id>&place=<n>[&world=<file name>]` (tries that place, then the others; makes room when the world is full; `&draft=1` = unsaved settings through localStorage). The .bat opens the studio in the game's window profile with file access.
 - **Moves**: "Edit moves in Rig Forge 3D" copies the model to `characters/monsters/<model>.glb` under a node `pb_monster_fit` (metres, feet on the floor, facing forward);
   `creatures3d.js` takes the node out again. FX Studio 3D cannot open creatures (no `.fxkit.json`): they attack with their attack move only.
+
+## Anime filter (Daniel 2026-12-27)
+
+The whole game drawn as cel-shaded anime: Daniel's pick of five options was "option 3", three.js's own toon material plus
+its OutlineEffect add-on. `v3/js/anime3d.js` (`Anime.render(scene, cam)` replaces `renderer.render` in `main.js`):
+
+- **3 tones:** every lit material is a `MeshToonMaterial` on one shared 3-texel ramp (shadow / mid / light). The game's own
+  3-step ramps are switched to it; standard / phong / lambert materials get a toon twin (colour and emissive shared by reference,
+  so hit flashes and tints still show). Custom ramps (moss / vines in `growth3d.js`) are left alone.
+- **Light lean:** for the draw only, the sky light is x0.45 and the sun x1.4 (Wild world sets its lights every frame, so the
+  lean is applied around each draw and taken off after it), so the three bands read instead of one flat tone.
+- **Ink:** `v3/lib/OutlineEffect.js` (three.js r128, MIT) draws an even screen-size line round every solid mesh. Vendored with
+  small edits marked "Project Behavior V3": the planet bend uniform, `PB_NOBEND`, live thickness and a per-mesh
+  `userData.noInk` opt-out. No line on shader / additive / see-through / unlit FX and shells (the camera stands inside the
+  atmosphere shells: their hull would black out the sky), alpha-cut leaf cards, decals, flat two-sided sheets, or the
+  hand-made BackSide ink hulls.
+- **Anime paint:** loaded picture textures (ImageBitmap / image, 128 px and up) on non-skinned toon materials are averaged at
+  1/8 size and colour-stepped at 1/2 size, so photo ground / rock / walls read as flat paint. Bodies keep their textures.
+- Settings: Anime filter (on / off), Anime ink (outline %, 0 = none), Anime shadow (shadow tone %), Anime paint (on / off).
+  Off puts every material, ramp, light and texture back.
+- Not yet: the V3 studios still draw without it (game only). Checked headless only (software GL), not on Windows; the frame
+  cost of the outline pass (every solid mesh drawn twice) is not measured on a real GPU.
