@@ -149,7 +149,9 @@ details[open] summary .chev { transform: rotate(90deg); }
 <script src="../js/worldpaint.js"></script>   <!-- Asset painter runtime: painted land, regions, things (used by world3d.js; the game shares it) -->
 <script src="../js/world3d.js"></script>
 <script src="../js/cave3d.js"></script>  <!-- Asset painter: caves and tunnels (patches world3d.js) -->
+<script src="../js/cover3d.js"></script>  <!-- Asset painter: Ground cover switch, covers and bridges (after cave3d.js) -->
 <script src="../js/flow3d.js"></script>  <!-- Asset painter: running water (after cave3d.js) -->
+<script src="../js/fill3d.js"></script>  <!-- Asset painter: Water filler (after flow3d.js) -->
 <script src="../js/destruct3d.js"></script>  <!-- structures break cell by cell and collapse, caves cave in (patches world3d.js) -->
 <script src="../lib/GLTFLoader.js"></script>
 <script src="../js/skindent.js"></script>   <!-- scenes of Interaction Studio 3D on the planet: skin dents, bodies, clips -->
@@ -372,7 +374,7 @@ let clickT = 0; cvs.addEventListener('dblclick', () => clearTimeout(clickT));
 function clickRay(x, y) { const r = cvs.getBoundingClientRect(); mouse.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); cam.updateMatrixWorld(true); ray.setFromCamera(mouse, cam); world.root.updateMatrixWorld(true); return ray.ray.clone().applyMatrix4(world.root.matrixWorld.clone().invert()); }
 function clickAt(L) { if (!world) return;
   world.root.updateMatrixWorld(true); ray.ray.copy(L).applyMatrix4(world.root.matrixWorld);
-  const hit = ray.intersectObjects(world.cvTop ? [world.ground, world.cvTop] : [world.ground], false)[0], wh = ray.intersectObjects(world.waterMeshes(), false)[0];
+  const hit = ray.intersectObjects(world.tops(), false)[0], wh = ray.intersectObjects(world.waterMeshes(), false)[0];
   // water nearer than the ground there: drop something in (straight down) at the test speed
   if (wh && $('clickFx').value !== 'none' && (!hit || wh.distance <= hit.distance + .05)) { const b = wh.object.userData.water, u = world.root.worldToLocal(wh.point.clone()).normalize(), sp = +$('tSpeed').value;
     const hold = world.holdOf(b), res = world.waterHit(b, u, null, sp, {down: 1});
@@ -467,7 +469,7 @@ function povStart(at, lv) { if (!world) return;
   status('POV view: arrows / d-pad walk and turn · A / D side step · Shift run · Space jump · drag to look · click still fires the picked test.'); }
 // live solids taller than a step
 const povGhost = () => !!(window.DetailCam && DetailCam.see()), povSpeed = () => window.DetailCam ? DetailCam.speed() : 1;   // See-through on: scenery never holds the walker
-const povSolids = () => povGhost() ? [] : world.solids.filter(c => c.item && !c.item.dead && !c.off && c.h > POV_STEP && !(c.item.mesh && !c.item.mesh.visible));
+const povSolids = () => povGhost() ? [] : world.solids.filter(c => c.item && !c.item.dead && !c.off && !c.un && c.h > POV_STEP && !(c.item.mesh && !c.item.mesh.visible));
 /* what the feet stand on at u (height over the planet radius): the ground, the water's surface over a lake / the sea
    (you wade, head above it), or the top of a solid under you whose top is no higher than the feet + a step */
 // under the roof of a painted tunnel (js/cave3d.js) the ground is its floor; its vault stops a jump

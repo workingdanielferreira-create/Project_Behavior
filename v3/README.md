@@ -1856,6 +1856,33 @@ digs that shape Water depth deep and fills it (Water level %).
   under **My planets** in the **Planet preset** menu; picking one makes it the world (auto-save writes `world3d.json`,
   the battles fight on it).
 
+### Ground cover switch and Water filler (Mr D 2026-12-26)
+**Ground cover** is a switch of the Asset painter, not an asset: button in the panel and over the preview, key **G**. While it is on, whatever is
+painted is also laid across the gaps on its way: holes, gorges, lakes, streams, a drop of 3.5 m or more, the air between two peaks. Runtime
+`js/cover3d.js`, loaded right after `cave3d.js`; page half in `js/assetpaint.js`.
+- **How a stroke works**: the stroke is recorded while you drag (over a gap the pointer stays level with the last bank, also over the sky between two
+  peaks) and painted when you let go. `Cover3D.plan` walks it every half metre, finds the gaps (.8 m deep or wet), lays a cover from lip to lip and then
+  the asset is painted as usual on top. A click inside a hole = the narrowest crossing through that spot. An end left hanging goes on to the bank, or
+  ends as a pier if there is none in reach. No gap on the way = painted exactly as without the switch.
+- **Settings** (in the box under the switch, kept in the browser): Made of (automatic = boardwalk gives planks, paving gives stone, the rest the planet's
+  own ground), Arch (m), Thickness (m). Wood gets posts, stone gets piers (drawing only, nothing collides with them).
+- **Land brushes** that raise the ground raise the cover. Mountains, ranges and ridges, whole places and landforms (village, city, mountain links) need solid ground: the gap under
+  the brush is filled in (a `land:plateau` dab). Digging brushes, caves, the Water filler and the eraser ignore the switch.
+- **Data**: `{a:'deck', u, r, h, k, t, m, e?, p?}` dabs in front of the asset's own; heights are stored, so digging or filling under a cover never moves it.
+- **Two grounds at one spot**, as for painted tunnels: fighters walk over AND under (`f.cvU` under, `f.cvR` over or under); the AI goes round to reach
+  someone on the other level (`Cover3D.way`). Eraser: takes the cover under the brush; undo takes cover and asset together.
+
+**Water filler** (group Land, `js/fill3d.js`): pours an AMOUNT of water. Drag, or hold the button: the longer, the higher. It runs down to the lowest spot
+and rises level to the brim; what is over runs into the next hollow, two brimming hollows become one lake. Works in holes, valleys, gorges, shafts, painted
+tunnels and under covers, and tops up lakes. The sea and running water keep their level; flat ground holds none (you are told). "Water per pour" = how
+high one pour stands over the brush's area. The status line shows depth and area.
+- Data: `{a:'water:fill', u, h, v (m³), r, k, z}`. The level is worked out each time the world is built, so digging the hole deeper lowers the water. The
+  result is an ordinary lake (waves, wading, splashes that drain it). A fight's craters do not let poured water out.
+- The eraser takes the poured water of the lake it touches as a whole.
+- Also fixed: generated lakes never appeared since #690 (`v.fill` read an array's own method, so the level was not a number). They are back in worlds whose Lake chance is above 0.
+- The painter group once called "Ground cover" (grass, pebbles, crystals) is now "Grass & small stones".
+- Fixed with it: saving or reloading a painting dropped the cave ceilings, brush shapes, water level and "Runs dry" pick (`PAINT_KEYS` / `PAINT_WORDS` in `world3d.js`).
+
 ### Caves, tunnels and running water (Mr D 2026-12-26)
 
 Asset painter brushes that dig and let water run. Runtime `js/cave3d.js` and `js/flow3d.js` (loaded right after `world3d.js`, shared by the studios
