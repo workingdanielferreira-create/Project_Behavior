@@ -19,8 +19,9 @@ function setup(g,spec){
   R.bones.forEach(b=>{R.byName[b.name]=b;});
   const m0=R.mesh[0];R.bind=new THREE.Matrix3().setFromMatrix4(m0.bindMatrix);R.bindI=new THREE.Matrix4().copy(m0.bindMatrixInverse);
   // base pose
-  const clip=spec.base==='bind'?null:g.animations.find(a=>a.name===(spec.base||'idle'))||g.animations.find(a=>a.name==='walk')||g.animations[0];
+  const clip=spec.base==='bind'||spec.base==='skin'?null:g.animations.find(a=>a.name===(spec.base||'idle'))||g.animations.find(a=>a.name==='walk')||g.animations[0];
   const mx=new THREE.AnimationMixer(g.scene);if(clip){const a=mx.clipAction(clip);a.play();mx.setTime(spec.baseT||0);}R.mx=mx;   // never stop it: stopping puts the bind pose back
+  if(spec.base==='skin'){g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.pose();});}   // the skin's own bind pose (when the file's node pose is a mid-move frame)
   g.scene.updateMatrixWorld(true);
   // model axes -> bone world
   const yaw=(spec.yaw||0)*D2R,Fv=V(Math.sin(-yaw),0,Math.cos(-yaw));
