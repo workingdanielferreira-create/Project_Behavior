@@ -357,11 +357,11 @@ Pop.prototype={
   /* being hit, attacking, dying (no damage or fighting yet: these only play the clips). to = a planet spot to face, or null */
   hurt(c,to){if(!c||c.dead)return false;c.faceTo=to||null;return play(c,'hurt',this.t);},
   attack(c,to){if(!c||c.dead)return false;c.faceTo=to||null;return play(c,'attack',this.t);},
-  kill(c,reviveS){if(!c||c.dead)return false;c.dead=true;c.deadAt=this.t;c.reviveAt=this.t+(reviveS||R(20,25));c.play=null;c.playUntil=0;c.dest=null;c.want=0;c.spd=0;c.hv=0;if(c.cur==='death')c.cur=null;this.event('die',c);return true;},
+  kill(c,reviveS){if(!c||c.dead)return false;c.dead=true;c.fight=null;c.flee=null;c.deadAt=this.t;c.reviveAt=this.t+(reviveS||R(20,25));c.play=null;c.playUntil=0;c.dest=null;c.want=0;c.spd=0;c.hv=0;if(c.cur==='death')c.cur=null;this.event('die',c);return true;},
   // beaten (wildfight.js): death, it lies there lieS, sinks away, and is back after backS near its group, out of your sight
   slay(c,backS,lieS){if(!this.kill(c,1e9))return false;c.fadeAt=this.t+(lieS==null?8:lieS)+(c.act&&c.act.death?c.act.death.getClip().duration:0);c.backAt=this.t+Math.max(backS,(lieS||8)+3);return true;},
   back(c,you){const h=c.herd,P=c.P,w=P.w,mate=h&&h.all.find(o=>o!==c&&!o.dead&&!o.away),at=mate?mate.u:h?h.u:c.home;c.backAt=this.t+3;
-    for(let i=0;i<20;i++){const u=from(at,someTan(at),R(2,9)+c.size*c.k.r*2,w.R);if(you&&you.P===P&&arc(u,you.u,w.R)<25)continue;if(!standable(P,u,c,null))continue;
+    for(let i=0;i<20;i++){const u=from(at,someTan(at),R(2,9)+c.size*c.k.r*2,w.R);if(you&&you.P===P&&arc(u,you.u,w.R)<60)continue;if(!standable(P,u,c,null))continue;
       Object.assign(c,{u,f:someTan(u),y:null,away:false,dead:false,fadeAt:null,hov:c.k.hover||0,hv:0,lift:0,hold:false,state:'rest',until:this.t+R(2,6),dest:null,spd:0,hp:c.max,born:this.t,cur:null,play:null,playUntil:0});c.reviveAt=0;return true;}
     return false;},
   revive(c){c.dead=false;c.hov=c.k.hover||0;c.hv=0;c.state='rest';c.until=this.t+R(2,6);c.dest=null;},   // gets up after a while (no respawn rules yet)

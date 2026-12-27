@@ -19,7 +19,7 @@
    - You: no healing while creatures fight you (else 5 %/s after 4 s). 0 HP = down, the next standing team-mate comes in;
      all down = DEFEATED, back at the start after 2.6 s, full HP, every creature lets go. No XP is lost. */
 const WF_MAXP=12,WF_BIND_M=45,WF_KEY='pbWildLevels';
-const WF={px:[],free:[],foes:[],tgt:null,lv:null,down:false,eng:0,quiet:0,scan:0};
+const WF={px:[],free:[],foes:[],tgt:null,lv:null,down:false,eng:0,quiet:0,scan:0,lastEx:-99,sid:0};
 const wfOn=()=>wild&&WILD.pop&&Monsters3D.world().fight_on;
 const wfRnd=(a,b)=>a+Math.random()*(b-a);
 const wfM=c=>c&&c.herd&&c.herd.slot&&c.herd.slot.m;
@@ -53,9 +53,10 @@ function wfTick(){if(!wfOn()){if(WF.px.length)wfReset();return;}
   for(const p of WF.px.slice())wfStep(p,t,you,me);
   WF.foes=WF.px.filter(p=>p.on&&p.gone<=0&&!p.creature.dead);
   // who fights you; the hunters notice you
-  let n=0;for(const c of pop.list)if(c.fight&&!c.fight.evade)n++;WF.eng=n;
+  if(me&&me.wDown&&!WF.down){const s=sides[0],nx=s.team.findIndex((g,i)=>i!==s.on&&!g.wDown&&g.hp>0);if(nx>=0)wildTag(nx);}   // down: the next one comes in as soon as it can (not in mid-air)
+  let n=0;for(const c of pop.list)if(c.fight&&!c.fight.evade&&!c.dead)n++;WF.eng=n;
   if(n)WF.quiet=0;else WF.quiet+=DT;
-  if(WF.quiet>10)sides[0].team.forEach(f=>{if(f.wDown){f.wDown=false;f.hp=Math.max(f.hp,f.max*.25);callout(f.k.name.toUpperCase(),'Back on its feet','#8fe0b0',1,true);}});
+  if(WF.quiet>10)sides[0].team.forEach(f=>{if(f.wDown){f.wDown=false;f.stun=0;f.hp=Math.max(f.hp,f.max*.25);callout(f.k.name.toUpperCase(),'Back on its feet','#8fe0b0',1,true);}});
   if(you&&me&&!WF.down&&tick>=WF.scan){WF.scan=tick+15;const R=you.P.w.R,lv=me.lvl||1;
     for(const c of pop.list){if(c.P!==you.P||c.dead||c.away||c.fight||c.flee)continue;const m=wfM(c);if(!m||m.fight!=='hunt'||!(m.aggro_m>0))continue;
       const ag=m.aggro_m*clamp(1+.05*(c.level-lv),.5,1.5);if(you.alt>6+(c.k.hover?(c.hov||0)+c.size:0))continue;if(Creatures3D.arc(c.u,you.u,R)<ag)wfEngage(c,t,false);}}
@@ -66,6 +67,11 @@ function wfStep(p,t,you,me){const c=p.creature;if(!c||c.dead||c.away||c.dropped)
   if(p.hp<c.hp-1e-6){const lost=c.hp-p.hp;c.hp=p.hp;const k=wfKb(c);p.vx=p.v0[0]+(p.vx-p.v0[0])*k;p.vy=p.v0[1]+(p.vy-p.v0[1])*k;p.vz=p.v0[2]+(p.vz-p.v0[2])*k;wfHurt(c,p,lost,t,you);if(c.dead){wfUnbind(p);return;}}
   else p.hp=c.hp;p.max=c.max;
   if(p.stunId!==p.sid0){p.sid0=p.stunId;if(!c.dead){WILD.pop.hurt(c,you?you.u:null);if(F)F.hitAt=null;}}
+  if(p.held&&p.held.until>=tick){const h=p.held;p.x=h.x;p.y=h.y;p.z=h.z;const u=world.surfaceU(pX(p.x),pZ(p.y));c.u.copy(u);c.lift=Math.max(0,(p.z-p.zb)*K);c.hold=true;p.vx=p.vy=p.vz=0;p.v0=[0,0,0];return;}   // held by a tracked ultimate (ult3d.js)
+  if(p.held)p.held=null;
+  if(F&&F.lunge){const L=F.lunge,q=Math.min(1,(t-L.t0)/L.dur),e=q*q*(3-2*q);c.u.copy(L.a).lerp(L.b,e).normalize();c.lift=Math.sin(Math.PI*q)*L.h;c.hold=true;wfPlace(p);
+    if(q>=1||c.dead||p.stun>0){F.lunge=null;c.lift=0;c.hold=false;if(!c.dead&&typeof fx_dust==='function')fx_dust(p.x,p.y,2+c.size);}return;}   // a pounce: an arc onto you, its attack lands as it arrives
+  if(F&&F.slamAt!=null&&t>=F.slamAt){F.slamAt=null;wfSlam(c,p,t,you,me);}
   // knocked back: the stand-in slides (sim px), the creature follows; up in the air: c.lift
   const moving=Math.hypot(p.vx,p.vy)>40||p.z>p.zb+2||p.vz>1;
   if(moving){p.x+=p.vx*DT;p.y+=p.vy*DT;const air=p.z>p.zb+25,fr=Math.exp(-(air?GRAV.airFric:GRAV.groundFric)*DT);p.vx*=fr;p.vy*=fr;
@@ -77,9 +83,15 @@ function wfStep(p,t,you,me){const c=p.creature;if(!c||c.dead||c.away||c.dropped)
   if(F&&F.hitAt!=null&&t>=F.hitAt){F.hitAt=null;wfLand(c,p,F,t,you,me);}}
 
 /* ---------------- a hit on a creature */
-function wfHurt(c,p,lost,t,you){c.hitT=t;c.evaded=false;
+function wfHurt(c,p,lost,t,you){c.hitT=t;c.evaded=false;WF.lastEx=t;
   if(c.hp<=0){wfSlay(c,t);return;}
-  const m=wfM(c);if(c.fight&&c.fight.evade)return;wfEngage(c,t,true);if(c.fight)c.fight.last=t;}
+  const m=wfM(c);if(c.fight&&c.fight.evade)return;wfEngage(c,t,true);const F=c.fight;if(!F)return;F.last=t;
+  // fury (bosses): at 60 % and 30 % HP a roar, a ground slam round it, faster attacks after
+  if(m&&m.fury&&m.fight!=='flee'){const k=c.hp/c.max,n=k<=.3?2:k<=.6?1:0;if(n>(F.fury||0)&&F.slamAt==null){F.fury=n;F.rage=1+.3*n;F.hitAt=null;F.lunge=null;if(!Creatures3D.play(c,'special',t))WILD.pop.attack(c,you?you.u:null);F.slamAt=t+.6;
+    if(typeof wildEvent==='function')wildEvent('roar',c);fx_ring(p.x,p.y,0xff3a2a,wfReach(c)*2.6/1.0,.6,.08);callout(c.k.name.toUpperCase()+' IS ENRAGED','Get clear of the slam','#ff5a3a',1,true);}}}
+function wfSlam(c,p,t,you,me){if(c.dead)return;const R2=wfReach(c)*2.6;fx_ring(p.x,p.y,0xffd0a0,R2,.4,.1);fx_ring(p.x,p.y,0xff5a3a,R2*.7,.5,.1);if(typeof fx_dust==='function')fx_dust(p.x,p.y,6+c.size);shake=Math.max(shake,.9);hitstopMs=Math.max(hitstopMs,90);
+  if(!me||!you||you.P!==c.P||WF.down||me.hp<=0)return;const d=Creatures3D.arc(c.u,you.u,c.P.w.R);if(d>R2||you.alt>c.size+2)return;
+  const m=wfM(c);p.face=Math.atan2(me.y-p.y,me.x-p.x);const vx=p.vx,vy=p.vy;damage(p,me,Monsters3D.stat(m,'attack',c.level)*1.3,'B',false,null,0,true);p.vx=vx;p.vy=vy;WF.lastEx=t;}
 function wfSlay(c,t){const m=wfM(c);c.hp=0;c.fight=null;c.flee=null;WILD.pop.slay(c,m?m.respawn_s:60,8);if(WF.tgt&&WF.tgt.creature===c)WF.tgt=null;wfGain(c);}
 // it (and its group) turns on you / runs
 function wfEngage(c,t,hit){const m=wfM(c);if(!m||c.dead||c.away)return;const W=Monsters3D.world();
@@ -104,21 +116,27 @@ function wfThink(c,dt,t,you){const m=wfM(c);if(!m)return false;
     c.dest=c.home.clone();c.want=C3.runV(c)*1.1;return true;}
   if(!you||you.P!==c.P||WF.down){wfEvade(c,t);return true;}
   const d=C3.arc(c.u,you.u,R),reach=wfReach(c);
-  if(t-F.last>W.leash_s||C3.arc(c.u,c.home,R)>c.roam*1.6+m.aggro_m+12||d>Math.max(40,m.aggro_m*3)){wfEvade(c,t);return true;}
+  if(t-Math.max(F.last,WF.lastEx)>W.leash_s||C3.arc(c.u,c.home,R)>c.roam*1.6+m.aggro_m+12||d>Math.max(40,m.aggro_m*3)){wfEvade(c,t);return true;}
   if(m.stay){c.dest=null;c.want=0;C3.face(c,you.u,dt);wfSwing(c,F,t,d,reach,you);return true;}
   // turns: only W.tokens at once come in to strike, the rest circle; a striker hands its turn on now and then
   if(!F.tok&&t>=F.tokWait){let n=0;for(const o of WILD.pop.list)if(o.fight&&o.fight.tok&&!o.fight.evade&&o.P===c.P)n++;if(n<W.tokens)F.tok=true;else F.tokWait=t+wfRnd(.4,1.2);}
+  if(d<reach+5)F.last=Math.max(F.last,t-W.leash_s*.5);   // close by and waiting its turn: still in the fight
   if(F.tok){if(d>reach*.85){const a=Math.abs(C3.angleTo(c.u,c.f,C3.tan(c.u,you.u)));if(d<12)C3.face(c,you.u,dt,c.k.turn*2.5);   // close in: turn harder, or it circles round you
-      c.dest=you.u.clone();c.want=C3.runV(c)*(a<.5?1:a<1.2?.55:.25);c.state='travel';}else{c.dest=null;c.want=0;C3.face(c,you.u,dt,c.k.turn*1.6);wfSwing(c,F,t,d,reach,you);}}
+      c.dest=you.u.clone();c.want=C3.runV(c)*(a<.5?1:a<1.2?.55:.25);c.state='travel';
+      // a pounce from a few metres out
+      if(!m.stay&&m.lunge_pct>0&&d<reach+3+c.size*1.5&&a<.7&&t>=F.next&&t>=(F.pounceT||0)){F.pounceT=t+wfRnd(1,2.2);if(Math.random()*100<m.lunge_pct)wfSwing(c,F,t,d,reach,you,true);}}else{c.dest=null;c.want=0;C3.face(c,you.u,dt,c.k.turn*1.6);wfSwing(c,F,t,d,reach,you);}}
   else{if(t>F.swap){F.swap=t+wfRnd(1.5,4);if(Math.random()<.4)F.side*=-1;F.ring=wfRnd(0,2.6);}
     const dir=C3.turn(you.u,C3.tan(you.u,c.u),F.side*wfRnd(.25,.5)),spot=C3.from(you.u,dir,reach+2.2+F.ring,R);
     if(C3.arc(c.u,spot,R)>1.2){c.dest=spot;c.want=C3.walkV(c)*1.25;c.state='travel';}else{c.dest=null;c.want=0;C3.face(c,you.u,dt);}}
   return true;}
 // start a swing: facing you, in reach, its time has come
-function wfSwing(c,F,t,d,reach,you){if(F.hitAt!=null||t<F.next||c.dead||!c.px||c.px.stun>0)return;
-  if(d>reach*1.05||Math.abs(Creatures3D.angleTo(c.u,c.f,Creatures3D.tan(c.u,you.u)))>.5)return;
-  const m=wfM(c),A=c.act&&c.act.attack,dur=A?A.getClip().duration:.7;WILD.pop.attack(c,you.u);
-  F.hitAt=t+dur*wfRnd(.34,.5);F.last=t;F.next=t+dur+m.attack_s*wfRnd(.65,1.4);
+function wfSwing(c,F,t,d,reach,you,lunge){if(F.hitAt!=null||F.lunge||t<F.next||c.dead||!c.px||c.px.stun>0)return;
+  if(you.alt>c.size*1.1+1.5+(c.k.hover?c.hov||0:0))return;   // you are above it: no swing (so it gives up in time)
+  const C3=Creatures3D,m=wfM(c);
+  if(lunge){C3.face(c,you.u,1,9999);const b=C3.from(you.u,C3.tan(you.u,c.u),reach*.55,c.P.w.R);F.lunge={a:c.u.clone(),b,t0:t,dur:clamp(d/(9+c.size*2),.22,.55),h:Math.min(2.5,.25+c.size*.35)*wfRnd(.7,1.3)};}
+  else if(d>reach*1.05||Math.abs(C3.angleTo(c.u,c.f,C3.tan(c.u,you.u)))>.5)return;
+  const A=c.act&&c.act.attack,dur=A?A.getClip().duration:.7;WILD.pop.attack(c,you.u);
+  F.hitAt=lunge?t+F.lunge.dur*wfRnd(.9,1.05):t+dur*wfRnd(.34,.5);F.last=t;WF.lastEx=t;F.next=(lunge?F.hitAt:t)+dur+m.attack_s/(F.rage||1)*wfRnd(.65,1.4);
   const p=c.px;fx_ring(p.x,p.y,c.boss?0xff3a2a:0xff8a4a,1.2+c.size*.6,Math.max(.2,F.hitAt-t),.08);   // the tell: a ring on the ground as it winds up
   if(Math.random()<.35){F.tok=false;F.tokWait=t+dur+wfRnd(.6,1.8);}}
 const WF_W=['L','M','H','B'],WF_RANKW={animal:0,mob:0,monster:1,leader:1,semiboss:2,boss:2,prop:0};
@@ -126,12 +144,12 @@ function wfLand(c,p,F,t,you,me){if(!me||!me.on||me.hp<=0||WF.down||!you||you.P!=
   const m=wfM(c),R=c.P.w.R,d=Creatures3D.arc(c.u,you.u,R),reach=wfReach(c);
   if(d>reach*1.3||Math.abs(Creatures3D.angleTo(c.u,c.f,Creatures3D.tan(c.u,you.u)))>1.1)return;   // you got out of it
   if(you.alt>c.size*1.1+1.5+(c.k.hover?c.hov||0:0))return;   // out of its reach above
-  let dmg=Monsters3D.stat(m,'attack',c.level),w=WF_RANKW[m.rank]||0;if(!(dmg>0))return;
+  let dmg=Monsters3D.stat(m,'attack',c.level),w=Math.min(3,(WF_RANKW[m.rank]||0)+(c.size>4?1:0));if(!(dmg>0))return;
   const crit=Math.random()*100<m.crit_pct;if(crit){dmg*=1.5;w=Math.min(3,w+1);}
   p.face=Math.atan2(me.y-p.y,me.x-p.x);const sid=p.stunId,vx=p.vx,vy=p.vy;p.z=Math.min(p.z,me.z+300);
   const hit=damage(p,me,dmg,WF_W[w],false,null,0);p.vx=vx;p.vy=vy;
   if(p.stunId!==sid){p.sid0=p.stunId;WILD.pop.hurt(c,you.u);F.next+=1;}   // parried: it staggers
-  if(hit&&crit)callout('CRITICAL',c.k.name,'#ff6a4a',.5,true);F.last=t;}
+  if(hit&&crit)callout('CRITICAL',c.k.name,'#ff6a4a',.5,true);F.last=t;WF.lastEx=t;}
 
 /* ---------------- your target: lock-on keeps it, else the nearest in front (a new one only when clearly better) */
 function wfPick(me){if(!me){WF.tgt=null;return;}
@@ -142,12 +160,12 @@ function wfPick(me){if(!me){WF.tgt=null;return;}
   if(best!==WF.tgt){WF.tgt=best;hudFor=-1;}}
 
 /* ---------------- your fighters down / defeated (combat.js ko) */
-function wfKo(f){f.hp=0;if(f.creature||f.side!==0||f.wDown||WF.down)return;f.wDown=true;if(f.act)endAct(f);
+function wfKo(f){f.hp=0;if(f.creature||f.side!==0||f.wDown||WF.down)return;f.wDown=true;if(f.act)endAct(f);f.stun=ms2t(5000);f.snap=null;
   const s=sides[0],next=s.team.findIndex((g,i)=>i!==s.on&&!g.wDown&&g.hp>0);
-  if(next>=0){callout(f.k.name.toUpperCase()+' IS DOWN',s.team[next].k.name+' takes over','#ff6a5a',1.4);later(350,()=>{if(wild&&!WF.down)wildTag(next);});return;}
+  if(next>=0){callout(f.k.name.toUpperCase()+' IS DOWN',s.team[next].k.name+' takes over','#ff6a5a',1.4);return;}   // wfTick swaps it in
   WF.down=true;callout('DEFEATED','Back at the start in a moment','#ff4a4a',2.4);flash(.35);shake=Math.max(shake,.8);
   if(WILD.pop)for(const c of WILD.pop.list)if(c.fight)wfEvade(c,WILD.pop.t);
-  f.stun=ms2t(2700);later(2600,wfRise);}
+  f.stun=ms2t(2700);const sid=WF.sid;later(2600,()=>{if(sid===WF.sid)wfRise();});}
 function wfRise(){if(!wild)return;WF.down=false;const s=sides[0];s.team.forEach(g=>{g.wDown=false;g.hp=g.max;g.stun=0;});
   try{wildGoTo(0,new THREE.Vector3(0,1,0),0,null);}catch(e){console.error(e);}const f=wfYouF();if(f){f.iframe=ms2t(2500);f.lastHurt=tick;}
   callout('BACK ON YOUR FEET','The creatures let you go','#8fe0b0',1.6,true);hudFor=-1;}
@@ -172,4 +190,4 @@ function wfHud(){const f=wfYouF();if(!f||!f.key)return '';const P=wfProg(f.key),
 
 /* ---------------- start / end (wild.js) */
 function wfReset(){WF.px.slice().forEach(wfUnbind);WF.foes=[];WF.tgt=null;WF.down=false;WF.eng=0;WF.quiet=0;WF.scan=0;}
-function wfBegin(){wfReset();sides[0].team.forEach(f=>{f.wDown=false;wfApply(f);f.hp=f.max;});}
+function wfBegin(){wfReset();WF.sid++;sides[0].team.forEach(f=>{f.wDown=false;wfApply(f);f.hp=f.max;});}
