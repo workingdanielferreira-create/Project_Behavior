@@ -485,6 +485,7 @@ class World {
     if (this.cvN) Cave3D.finish(this);   // painted caves and tunnels (js/cave3d.js)
     if (this.place) Placement.finish(this); this._place();
     if (typeof Flow3D !== 'undefined') Flow3D.build(this);   // running water (js/flow3d.js)
+    if (typeof Growth3D !== 'undefined') Growth3D.build(this);   // painted moss and vines (js/growth3d.js): last, over all that stands
   }
   /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
      system (space3d.js), else the Planet 1 setting; 'random' = one not in opts.usedThemes. kitsOn only once the theme's
@@ -1064,7 +1065,7 @@ class World {
       const doorAt = (W / 2) | 0;
       for (let st = 0; st < floors; st++) { const y = st * FH, L = set(st);
         sides.forEach(([n, at, ry], si) => { for (let i = 0; i < n; i++) { const [x, z] = at(i), door = st === 0 && si === 0 && i === doorAt;
-          const w = piece('village', door ? L[4] : L[(this.rnd() * 4) | 0], x, y, z, ry); if (door && w) piece('village', 'Door_1_Round', -.53, .03, -.1, 0, 1, w.g); } });
+          const w = piece('village', door ? L[4] : L[(this.rnd() * 4) | 0], x, y, z, ry); if (door && w) { const dr = piece('village', 'Door_1_Round', -.53, .03, -.1, 0, 1, w.g); if (dr) dr.g.userData.door = 1; } } });
         for (const [x, z] of [[-W, -D], [W, -D], [-W, D], [W, D]]) piece('village', 'Corner_ExteriorWide_Wood', x, y, z, 0); }
       const top = floors * FH, roof = tower ? 'Roof_Tower_RoundTiles' : 'Roof_RoundTiles_' + 2 * W + 'x' + 2 * D; const rf = piece('village', roof, 0, top, 0, 0);
       if (!rf) return null;

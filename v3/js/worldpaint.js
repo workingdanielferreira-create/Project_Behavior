@@ -77,7 +77,7 @@ function groundRetry() { for (const k in GTEX) if (GTEX[k].failed) delete GTEX[k
 /* ---------------------------------------------------------------- the catalog: every asset, its own item
    {id, label, group, kind, note, r (brush radius m), n (per dab), h (height m), kits (art it needs), ...build keys} */
 let CAT = null, BY = null;
-const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Fences & walls', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Vehicles & ships', 'People', 'Kit models', 'Grass & small stones', 'Covers & bridges'];
+const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Fences & walls', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Vehicles & ships', 'People', 'Kit models', 'Grass & small stones', 'Moss & vines', 'Covers & bridges'];
 function catalog() {
   if (CAT) return CAT; const L = [], T = TH(), seen = new Set(), add = o => { if (seen.has(o.id)) return; seen.add(o.id); L.push(o); };
   const tl = t => (T[t] && T[t].label || t).replace(/ \(baked\)$/, '');

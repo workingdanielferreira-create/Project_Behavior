@@ -1888,6 +1888,25 @@ digs that shape Water depth deep and fills it (Water level %).
   under **My planets** in the **Planet preset** menu; picking one makes it the world (auto-save writes `world3d.json`,
   the battles fight on it).
 
+### Moss & vines painters (Mr D 2026-12-27)
+Group **Moss & vines** of the Asset painter: Forest moss, Cushion moss, Star moss; Ivy, Autumn creeper, Wisteria. Runtime `js/growth3d.js`, loaded right
+after `fill3d.js` (it adds its assets through `PAINT_EXTRA`); page half in `js/assetpaint.js`, tiles in `js/asseticons.js`.
+- **Where**: on the ground AND on things. Point at a rock, a trunk, a wall or a roof and the brush ring lies on it. Moss on the ground also creeps up what
+  stands in the brush; vines painted at the foot of something climb it as high as "Climbs up to". Density: moss under 100 = patches; vines = how thick.
+- **On the coat stand real little plants** (`tufts`, up to 80,000 a patch, merged geometry): leafy fronds (forest), needle
+  cushions with fruit stalks (cushion), rosettes (star). Flat tones in the game's own shade steps, an ink line on the outer
+  outline only (`inkMat`), and far off (28 to 42 m) they sink into the coat. Up a trunk it climbs in uneven tongues, higher on
+  one side (`climbs`). Vines keep doors free (`userData.doors`)
+- **Moss = a coat, not a picture on the ground**: the triangles under the brush are copied, cut fine and lifted into swells and cushions (`coat`), so the
+  outline changes too. The carpet texture never tiles: the shader cuts it into hexagons, each turned and shifted by its own dice (hex-tiling), from three
+  sides, in planet space, so ground and rock share one unbroken coat; creases are dark, crowns light, the rim ends cushion by cushion.
+- **Vines = plants** (`vines`): stems walk over the surface in 10 cm steps, wander, branch, climb, round edges, hang down where the surface ends, thin out to
+  a shoot. Leaves are scans of real ones on folded cards. Same mark = same plant (its dice are saved as `z`).
+- **In the fight**: what grows on a breakable thing is a child of its mesh, so it fades, breaks and regrows with it; a crater hides the growth over it.
+- Data: `{a, u, r, s, n, h, z, k}` in `world3d.json` `paint`, plus `l` (height) and `y` / `e` (which way the surface faces) for marks on a thing.
+- Limits: things only take growth on solid parts (leaf cards and glass are skipped); region roads and decor do not take it; it does not grow in water.
+- Art: `tools/growth_textures.py` from CC0 scans (`assets/env/CREDITS.md`).
+
 ### Ground cover switch and Water filler (Mr D 2026-12-26)
 **Ground cover** is a switch of the Asset painter, not an asset: button in the panel and over the preview, key **G**. While it is on, whatever is
 painted is also laid across the gaps on its way: holes, gorges, lakes, streams, a drop of 3.5 m or more, the air between two peaks. Runtime

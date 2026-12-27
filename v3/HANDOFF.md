@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Moss & vines painters (2026-12-27)
+- Asset painter group Moss & vines: three mosses, ivy, autumn creeper, wisteria, on the ground and on rocks / trunks / walls. `js/growth3d.js`, README
+  "Moss & vines painters". Checked headless only, not on Windows.
+
 ## Wild world fighting (2026-12-27)
 - Mr D: "Implement the interaction between player and monsters, damage, behaviours, xp and everything associated with those". Built: `js/wildfight.js`, README "Wild world fighting".
 - Claude's calls, not his: the default behaviour per rank (animals run, mobs / monsters / bosses hunt), aggro distances, 3 attackers at once, 8 s give-up, XP curve (12 kills a level) and
