@@ -325,13 +325,20 @@ function rfApply(scene, rig) {
   addB.forEach(([n, p]) => { if (B[n] || !rig.joints || !rig.joints[n] || same(n)) return; let par = p ? B[p] || same(p) : root; while (!par && p) { p = RF_LUCIA_PARENT[p]; par = p ? B[p] || same(p) : root; } if (!par) return;
     const b = new THREE.Bone(); b.name = n; b.userData.rfAdded = true; if (RF_PARENT[n] === undefined) b.userData.rtOwn = true;   // a rig base's extra bone (Lucia's): follows the game bone above it
     par.add(b); b.updateMatrixWorld(true); B[n] = b; old.set(b, null); info.added++; });
+  // 1b. bones added by hand in Rig Studio 3D ("Add new bone", Daniel 2026-12-27): rig.new_bones = [{name, parent, deform}],
+  //     parents first. A real bone under its parent, its own name kept (rtCanon leaves it as it is); deform false = an
+  //     anchor (an attach point: no skin is painted on it). Clips leave it following its parent (rtOwn)
+  const nref = new Map(); rfNewBones(rig).forEach(e => { const n = e.name; if (B[n] || byName(n) || !rig.joints || !rig.joints[n]) return; const par = B[e.parent] || byName(e.parent) || same(e.parent); if (!par) return;
+    const b = new THREE.Bone(); b.name = n; b.userData.rfAdded = b.userData.rfNew = b.userData.rtOwn = true; if (e.deform === false) b.userData.rfAnchor = true;
+    par.add(b); b.updateMatrixWorld(true); B[n] = b; old.set(b, null); info.added++; info.new_bones = (info.new_bones || 0) + 1;
+    const r0 = old.get(par) || nref.get(par); if (r0) nref.set(b, r0); });   // its rest turn is read from the parent's ORIGINAL rest (rig.rot is a turn from there), never twice
   // 2. new world matrices, parents first: a template joint goes to its new spot keeping its world rotation / scale;
   //    any other bone keeps its local transform (follows its parent)
   const want = new Map(), tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();
   const visit = o => { if (o.isBone) { const par = o.parent, PW = want.get(par) || par.matrixWorld; let c = rtCanon(o.name), j = rig.joints && rig.joints[c];
       if (!(j && B[c] === o)) { c = o.name; j = rig.joints && RF_PARENT[c] === undefined ? rig.joints[c] : null; }   // an original rig's own bone, by its own name
       let W;
-      if (j) { const ref = old.get(o) || PW; ref.decompose(tp, tq, ts); tp.fromArray(j).applyMatrix4(S);
+      if (j) { const ref = old.get(o) || nref.get(o) || PW; ref.decompose(tp, tq, ts); tp.fromArray(j).applyMatrix4(S);
         const r = rig.rot && rig.rot[c]; if (r) tq.premultiply(rfModelQ(S, r));   // turned in Rig Studio: its rest orientation turns too
         W = new THREE.Matrix4().compose(tp, tq, ts); }
       else { o.updateMatrix(); W = PW.clone().multiply(o.matrix); }
@@ -362,10 +369,18 @@ function rfApply(scene, rig) {
       const sm = new THREE.SkinnedMesh(m.geometry, m.material); sm.name = m.name; sm.position.copy(m.position); sm.quaternion.copy(m.quaternion); sm.scale.copy(m.scale);
       m.parent.add(sm); m.parent.remove(m); sm.updateMatrixWorld(true);
       rfSetSkin(sm.geometry, rfSkinData(sk)); sm.bind(new THREE.Skeleton(nb, nb.map(b => want.get(b).clone().invert())), sm.matrixWorld.clone()); info.skinned++; } });
+  // a part saved on a new bone (Asset Studio 3D: the body file can't hold a bone that only rfApply makes): bound to an
+  // ancestor in the file and tagged userData.pb_ride = the new bone's name; re-bound to it here, at rest, all its skin on it
+  rfMeshes(scene).forEach(m => { const n = m.userData && m.userData.pb_ride, b = n && m.isSkinnedMesh ? B[n] || byName(n) : null; if (!b || m.skeleton.bones.indexOf(b) >= 0) return;   // already on it (its skin painted in Weight Studio): as it is
+    const g = m.geometry = m.geometry.clone(), k = g.attributes.position.count, I = new Uint16Array(k * 4), W = new Float32Array(k * 4); for (let i = 0; i < k; i++) W[i * 4] = 1;
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4));   // the whole part on that one bone
+    scene.updateMatrixWorld(true); m.bind(new THREE.Skeleton([b]), m.bindMatrix); info.rides = (info.rides || 0) + 1; });
   info.glutes = rfGluteScene(scene);   // glute bones with no skin yet: carved as Freya's (rfGluteCarve)
   rfMeshes(scene).forEach(m => { if (rfPieceOff(rig, m.name)) { m.visible = false; m.userData.rfOff = true; info.off = (info.off || 0) + 1; } });
   try { info.breast_base = rfBaseScene(scene, rig); } catch (e) { console.warn('breast base: could not build', e); rfBaseFail(scene, rig); }   // the breast base set (off unless rig.breast_base.on)
   return info; }
+/* rig.new_bones as a clean list (Rig Studio 3D "Add new bone"): [{name, parent, deform}], bad entries left out */
+function rfNewBones(rig) { const L = rig && Array.isArray(rig.new_bones) ? rig.new_bones : []; return L.filter(e => e && typeof e.name === 'string' && e.name && typeof e.parent === 'string' && e.parent); }
 /* pieces a base opens without (Daniel 2026-12-19): rig.pieces_off = mesh names as three.js names them (each material
    of a multi-material mesh by its own name). Hidden in every studio and the game; the .glb keeps them, its weights
    untouched, so ticking one back on brings it back. Set from Character Studio 3D (Parts tab) or Weight Studio 3D */
