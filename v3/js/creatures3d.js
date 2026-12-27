@@ -200,7 +200,7 @@ function swimUp(c,depth,t,dt){const top=Math.max(0,depth-c.size*.55-(c.hov||0)),
 const place=(c,dt,t,near)=>floorOf(c,()=>place0(c,dt,t,near));
 function place0(c,dt,t,near){const w=c.P.w;if(c.under&&c.hov>c.cave.hov)c.hov=c.cave.hov;   // flyers stay under the roof
   let h=w.hU(c.u);if(c.wade===true&&w.waterU){const wl=w.waterU(c.u,h);if(wl&&wl.level-h>c.size*.4)h=wl.level-c.size*.4;}   // never deeper than its belly
-  if(c.hov&&c.k.hover&&!c.swim&&!c.under){const wl=w.waterU?w.waterU(c.u,h):null;if(wl&&wl.level>h)h=wl.level;}
+  if(c.hov&&c.k.hover&&!c.swim&&!c.under&&c.herd.slot.s.area!=='seabed'){const wl=w.waterU?w.waterU(c.u,h):null;if(wl&&wl.level>h)h=wl.level;}
   if(c.swim){const wl=w.waterU?w.waterU(c.u,h):null;if(wl)h+=swimUp(c,wl.level-h,t,dt);}
   if(c.y==null)c.y=h;const k=1-Math.exp(-dt*(c.boss?5:c.k.hover?3:11));c.y+=(h-c.y)*k;
   let p=0;if(near&&!c.k.hover){const L=Math.max(.5,c.size*.45);p=Math.max(-.42,Math.min(.42,Math.atan2(w.hU(from(c.u,c.f,L,w.R))-w.hU(from(c.u,c.f,-L,w.R)),L*2)))*(c.file==='elk'||c.file==='elephant'||c.file==='rabbit'||c.file==='spider'||c.file==='helldrake'||c.file==='titanoboa'||c.file==='blightqueen'?1:.25);}
