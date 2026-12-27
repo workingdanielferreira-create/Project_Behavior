@@ -2983,6 +2983,11 @@ the arm from a model that I think would be great on another".
   (`pb_cutout_body`: from, sex, parts with their settings). Clips of the target are kept (track names follow the bones
   back to the file's own names). Character Studio lists these bodies as bases ("<Name> (Asset Studio)", src `cutout`),
   and every studio that lists `bases/*_bases` sees them; open one here as a model to add more parts.
+- **On bone** (Daniel 2026-12-27): "Its own place" = the cut + stitch above. Any other bone of the target (as its rig file
+  builds it, so Rig Studio's `new_bones` are listed too) = the part rides that bone whole (weight 1), nothing is cut,
+  placed with its root joint on the bone's joint, scaled like the bodies (x Size), then Offset (cm) / Turn (deg) about that
+  joint (`ctOnBone`). A bone only the rig file makes: the saved file binds the part to the nearest plain-file bone above it
+  and tags the mesh `userData.pb_ride`, and `rfApply` re-binds it to the new bone. The body's .json records bone / off / turn.
 - **Finding the cut on the target**: each seam point is carried by the part's blended skin and, separately, by its
   strongest bone alone; each is landed on the target by nearest point and by the first skin met going out from the
   loop's middle. The loop (target edges) closest to the seam in length and place wins. Needed: a T-pose mannequin arm
