@@ -282,3 +282,9 @@ ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{
 {ROLES.moth.o.whipTail=1.6;}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('seagull',{flapA:20,atkPitch:2.4,lunge:.45});T('swiftdragon',{flapA:42,atkPitch:2.4,lunge:.45,dieWingK:.15});T('moth',{whipTail:-2.4});}
 {ROLES.swiftdragon.o.atkPitch=1.6;}
+{ROLES.chestmonster.o=Object.assign(ROLES.chestmonster.o||{},{lagK:.25});}
+{ROLES.seal.o.finMid=45;}
+{ROLES.swiftdragon.o.flapA=34;}
+{ROLES.swiftdragon.o.flapA=27;}
+{ROLES.chestmonster.o.lagK=.25;}
+{ROLES.swiftdragon.o.flapC=-12;}
