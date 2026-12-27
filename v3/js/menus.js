@@ -292,6 +292,10 @@ const Menu=(function(){
       num('wildSizePct','Wild world: planet size',60,170,10,'%','100 % = a lap of the first planet is about 750 m. Bigger planets take longer to build. Used the next time you enter.')+
       num('wildHerdsPct','Wild world: herds',25,250,25,'%','How many herds live on each planet. Used the next time you enter.')+
       num('wildWalkerPct','Wild world: Worldwalker size',50,160,10,'%','100 % = about 70 m to the horns. Used the next time you enter.')+
+      row('Anime filter',tog('anime'),'Cel-shaded anime look: every surface in 3 flat tones (light, mid, shadow) with ink outlines.')+
+      num('animeInkPct','Anime ink',0,300,10,'%','Outline thickness. 0 = no outlines.')+
+      num('animeShadePct','Anime shadow',20,90,5,'%','Brightness of the shadow tone. Lower = darker, stronger shadows.')+
+      row('Anime paint',tog('animePaint'),'Photo textures on the world (ground, rock, walls) repainted soft and flat, so everything looks like one painting. Bodies keep their own textures.')+
       row('Quality',seg('quality',[['low','Low'],['medium','Medium'],['high','High']]),'Render resolution. Lower it if the game stutters.')+
       row('Fullscreen','<button type="button" class="tog" data-nav data-act="fullscreen" aria-pressed="'+!!document.fullscreenElement+'">'+(document.fullscreenElement?'On':'Off')+'</button>','Or press F11.')+
       '</div><nav class="row">'+btn('back','Back','primary')+'</nav></div>';}

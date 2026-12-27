@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Anime filter (2026-12-27)
+Daniel picked "option 3" (three.js toon material + OutlineEffect) from 5 drafts / 3 ready-made filters. `v3/js/anime3d.js` + vendored
+`v3/lib/OutlineEffect.js`, README "Anime filter". Game only (studios not yet). Checked headless only; outline cost on a real GPU not measured.
+
 ## Asset Review 3D (2026-12-27)
 - Daniel: "create a fun game that takes all the assets needed to be updated or reviewed for a specific category of something associated to them quickly", while still
   "actually giving consideration to everything going in". Built: `Asset Review 3D.bat`, `tools/assetreview3d.html`, `js/assetreview.js`, `tools/review_manifest.py`

@@ -47,7 +47,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
       stepFx(rdt*Math.max(.4,sp));impStep(rdt*Math.max(.4,sp));stepNums(rdt);sides.forEach(s=>s.team.forEach(f=>sync(f,rdt)));groundSenseAll();planetFrame(rdt*Math.max(.4,sp));camStep(rdt);sysCamPost(rdt);sysFrame(rdt);wildFrame(rdt*Math.max(.4,sp));fxDraw();lockDraw();stgDraw();hud(rdt);
     }else if(!running){planetFrame(rdt,true);camStep(rdt,true);}
   }catch(err){console.error(err);}
-  if(PLANET&&world)UnderSea.draw(world,scene,cam,()=>renderer.render(scene,cam),wild?wildK:1);else renderer.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // sightlines.js: hidden fighters as silhouettes
+  if(PLANET&&world)UnderSea.draw(world,scene,cam,()=>Anime.render(scene,cam),wild?wildK:1);else Anime.render(scene,cam);try{xrayRender();}catch(err){console.error(err);}}   // Anime.render: anime3d.js toon ramp + ink outlines; xrayRender: sightlines.js hidden fighters as silhouettes
 
 /* ================= flow ================= */
 // Game flow: new fight, end of fight, pause, back to the title. The screens
