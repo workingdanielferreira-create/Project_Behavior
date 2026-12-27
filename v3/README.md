@@ -3439,14 +3439,21 @@ how the creatures play out in the world". Title screen > **Wild world**. Fightin
 - **Beaten**: death, lies 8 s, sinks away, back after "Back after defeat" near its group, 60 m or more from you (`Pop.slay` / `Pop.back`).
 - **XP and levels** (per fighter, browser localStorage `pbWildLevels`): its XP stat at its level x the level gap (+8 % a level above you, at most +50 %,
   full down to 2 below, nothing at 6 below); the fighter on the field gets it all, the bench "XP for the team on the bench" %. A level needs "Kills for a
-  level" x a same-level Mob's XP. Each level: +5 % HP, +4 % damage (`lvMul`). Panel: level + XP bar, how many creatures fight you; tags: health bar once
+  level" x a same-level Mob's XP. Each level: +8 % HP, +8 % damage (`lvMul`, `WF_GROW`), the same as a creature's default growth; a creature's
+  defence no longer grows with its level, so a fight with a creature of your own level is as long at level 30 as at level 1 (Daniel 2026-12-27:
+  "kill them after a combo or two"). **Bonus XP** (added together, world settings): first kill of each kind (+100 %, localStorage `pbWildSeen`),
+  pack leader (+50 %), Secret / hidden creature (+100 %, per-monster tick, on by default for cave dwellers that are not bosses), semi-boss / boss (+100 %). Panel: level + XP bar, how many creatures fight you; tags: health bar once
   hurt or fighting, your target underlined.
 - **You**: healing only once nothing fights you (5 %/s after 4 s; the bench the same rule). 0 HP = down (stunned), the next standing team-mate comes in as soon
   as it can; down ones get up at 25 % HP after 10 s of quiet. All down = DEFEATED, back at the start after 2.6 s with full HP, every creature lets go. No XP lost.
 - **Settings** (Monster Studio 3D): per monster In a fight, Comes for you at, Attacks every, Staggers (poise), Pounces, Fury, plus the stats (HP, attack,
-  defence, crits, knocked back, XP, growth, back after defeat). World: Monsters fight, Attack you at once (3), Give up after (8 s), Group joins in within
+  defence, crits, knocked back, XP, growth, back after defeat). World: Monsters fight, Attack you at once (2, Daniel 2026-12-27), Give up after (8 s), Group joins in within
   (16 m), Kills for a level (12), XP for the bench (50 %). Defaults by rank (Claude's picks): animals run, mobs hunt at 10 m, monsters / leaders 16 m,
   semi-boss 22 m, boss 28 m with fury, scenery never.
+- **Hit decisions** (Daniel 2026-12-27): the old 2D random sidestep (a normal lands 20-36 %) never applies when your own Hands-on fighter
+  attacks or is attacked (`youCtl`, combo.js); your stick turns an attack only in its wind-up, until its first hit moment (`htLive`, hittime.js).
+  Hit stop: FX Studio 3D section **Hit stop** per action (`action_settings[a].hitstop_ms`, 0 = by weight 55 / 95 / 145 / 190 ms), capped at
+  240 ms (`HS_CAP_MS`); the victim shakes side to side on the ground, up and down in the air, fading over the freeze, the attacker a little (anim.js).
 - Not yet: ranged / special creature moves (one attack move each), loot, the Worldwalker as a fight, creatures fighting each other.
 
 ## Mr D's own downloads + the Local pack (Mr D 2026-12-26)

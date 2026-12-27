@@ -279,6 +279,11 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div id="swingCopies"></div>
     </section>
 
+    <section id="secHitStop"><h2>Hit stop <small>this action, game only</small></h2>
+      <p class="note">How long both fighters freeze when one of this action's hits lands (the victim shakes side to side, up and down in the air). 0 = by the hit's weight (light 55, medium 95, heavy 145, blowback 190 ms). The game never freezes longer than 240 ms.</p>
+      <div id="hitStopForm"></div>
+    </section>
+
     <section id="secHop"><h2>Blade hop chain <small>this action, game only</small></h2>
       <p class="note">While this action plays, every field hop blade (planted or standing still) is thrown at the target one by one as a real 3D blade; the fighter blinks after each throw and lands on a blade. The action loops until the field is empty, then the finisher plays. Start it with the condition "own hop blades out ≥ count". Hop blades = blade FX with Blade hop on (2D) or 3D swarms with Hop beacons on.</p>
       <div id="hopForm"></div>
@@ -1470,6 +1475,9 @@ function buildSwingCopies() {
 const HOP_DEF3 = {enabled: false, source: 'mix', field_pick: 'nearest', max_throws: 0, speed: 26, damage: 2, knockback: 4, spread_deg: 35, laser_trail: 14, after: 'hang',
   past_px: 110, hold_ms: 1500, arrive: 'catch', blink_on: 'passes', delay_ms: 120, gone_ms: 40, land_pick: 'newest', gap_start_ms: 380, gap_end_ms: 60, finisher: ''};
 const hopCfg3 = h => Object.assign({}, HOP_DEF3, h || {});
+// Hit stop (action_settings[a].hitstop_ms, combat.js hitStopOf; Daniel 2026-12-27)
+const HITSTOPF = [
+  {l: 'Hit stop (ms)', p: 'hitstop_ms', t: 'num', step: 5, min: 0, h: '0 = by the hit\'s weight. Capped at 240 ms in the game.'}];
 const HOPF = [
   {l: 'Run the chain', p: 'enabled', t: 'chk', s: true},
   {l: 'Taking each blade', t: 'h', show: v => v.enabled},
@@ -1717,6 +1725,9 @@ function buildForms() {
     form($('swingForm'), SWINGF, swView(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); setP(as.swing3d, p, v); }, r => { if (r.s) buildForms(); });
   } else $('swingForm').innerHTML = '';
   buildSwingCopies();
+  if (S.F) {
+    form($('hitStopForm'), HITSTOPF, {hitstop_ms: +(aset(S.act) && aset(S.act).hitstop_ms) || 0}, (p, v) => { const as = aset(S.act, true); const n = Math.max(0, Math.min(240, +v || 0)); if (n > 0) as.hitstop_ms = n; else delete as.hitstop_ms; });
+  } else $('hitStopForm').innerHTML = '';
   if (S.F) {
     form($('hopForm'), HOPF, hopCfg3(aset(S.act) && aset(S.act).hop), (p, v) => { const as = aset(S.act, true); as.hop = hopCfg3(as.hop); as.hop[p] = v; }, r => { if (r.s) buildForms(); });
   } else $('hopForm').innerHTML = '';

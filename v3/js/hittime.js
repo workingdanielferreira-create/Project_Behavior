@@ -35,6 +35,10 @@ function htMoments(f){const a=f.act;if(!a||!a.def)return null;const d=a.def;
   const plan=htPlan(f.k,d),own=(htLearn[f.key]||{})[d.n2d];
   if(own&&own.length)return own.map(ms=>({ms,travel:0})).concat(plan.filter(q=>q.travel));
   return plan;}
+// The attack is live (Daniel 2026-12-27): from its first hit moment on, your stick no longer turns it; only the wind-up
+// before it can be steered. Worked out once per action run (f.act.live0 = ms of the first hit, Infinity = none).
+function htLive(f){const a=f&&f.act;if(!a)return false;if(a.live0==null){const M=htMoments(f);a.live0=M&&M.length?Math.min(...M.map(q=>q.ms)):Infinity;}
+  return a.t*TICK>=a.live0-TICK;}
 /* The next hit of f's running action on t: {dt (ms from now), i (moment index), travel} or null.
    lead = how far ahead to look (ms); skip = {moment index: 1} to pass over (moments already told). Body-bound hits only count while t is near enough for them to reach it. */
 function htNext(f,t,lead,skip){const M=htMoments(f);if(!M||!M.length||!t)return null;const a=f.act;if(a.kind==='react')return null;

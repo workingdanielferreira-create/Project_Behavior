@@ -127,8 +127,9 @@ function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
 function hitResolve(a,t,h){ // h=[at,dmg,w,reach]
   if(t.ko||!t.on||t.gone>0)return false;
   const d=Math.hypot(a.x-t.x,a.y-t.y)-(t.hitR?t.hitR/K:0),cr=comboReach(t);if(h[3]>0&&d>h[3]*cr)return false;if(h[3]>0&&Math.abs(a.z-t.z)>h[3]*.9*cr+50)return false;if(h[3]>0&&youFree(a)){const dx=t.x-a.x,dy=t.y-a.y,dl=Math.hypot(dx,dy);if(dl>40&&(dx*Math.cos(a.face)+dy*Math.sin(a.face))/dl<-.2)return false;}   // combo.js: more reach on a juggled target
-  // Most 2D attacks whiff (about 1 in 5 actions lands): a free target slips normals with a sidestep.
-  if(a.act&&a.act.kind!=='ult'&&!t.creature&&t.stun<=0&&t.parry<=0&&t.block<=0&&!(t.dummy&&t.dummy.beh!=='fight')){const nm=a.act.kind==='normal';const pLand=t.snap?0:t.act?(nm?.36:.6):(nm?.2:.45);if(Math.random()>pLand){
+  // Most 2D attacks whiff (about 1 in 5 actions lands): a free target slips normals with a sidestep. Never when your own
+  // fighter (Hands-on) attacks or is attacked: you decide your hits and your dodges (Daniel 2026-12-27, no dice roll).
+  if(a.act&&a.act.kind!=='ult'&&!t.creature&&!youCtl(a)&&!youCtl(t)&&t.stun<=0&&t.parry<=0&&t.block<=0&&!(t.dummy&&t.dummy.beh!=='fight')){const nm=a.act.kind==='normal';const pLand=t.snap?0:t.act?(nm?.36:.6):(nm?.2:.45);if(Math.random()>pLand){
     const ang=Math.atan2(t.y-a.y,t.x-a.x)+(Math.random()<.5?1.6:-1.6);const sx=t.x,sy=t.y;t.x=clamp(t.x+Math.cos(ang)*34,20,W-20);t.y=clamp(t.y+Math.sin(ang)*34,20,H-20);fx_ghost(t,sx,sy);return false;}}
   return damage(a,t,h[1],h[2],false,null,h[4]);}
 // fx3 = an FX Studio effect (fxlive.js fxHit): its own 3D contact already decided the hit, so the height-gap check
@@ -156,7 +157,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   const wv={L:1,M:2,H:3,B:4}[w]||1;
   // HIT FEEL: freeze on every hit (by weight), target flashes / shakes / recoils, directional shake, camera punch, impact star, numbers
   const rep=!!(fx3&&fx3.rep);enHit(a,t,wv,dm,jug,rep);   // energy.js   // fxlive.js fxRepeat: a held beam's later hits = steady rumble only (Daniel 2026-11-28)
-  FXF=t;const HS=rep?0:[0,55,95,145,190][wv];hitstopMs=Math.max(hitstopMs,HS*(k<1?.6:1));t.flashT=.11;t.jitT=HS/1000+.05;t.recoil=Math.min(1.2,t.recoil+.22*wv);
+  FXF=t;const hsOwn=hitStopOf(a),HS=rep?0:Math.min(HS_CAP_MS,hsOwn>0?hsOwn:[0,55,95,145,190][wv]);hitstopMs=Math.max(hitstopMs,HS*(k<1?.6:1));t.flashT=.11;t.jitT=t.jit0=HS/1000+.05;t.jitA=1;if(HS>0&&!isShot){a.jitA=a.jitT>0&&a.jitA>.3?a.jitA:.3;a.jitT=a.jit0=Math.max(a.jitT||0,HS/1000);}t.recoil=Math.min(1.2,t.recoil+.22*wv);
   if(!rep||tick%6===0){if(t.block>0&&k<1)SND.block(t);else SND.hit(t,rep?1:wv,!rep);}if(!rep&&level!=='watch'&&(a.side===0||t.side===0))padRumble(wv,a.side===0);   // sfx.js / pad.js
   if(rep){fx_sparks(t.x,t.y,a.k.fx,4+wv*2,6+wv*2.5);shake=Math.max(shake,.05+.025*wv);}
   else{fx_sparks(t.x,t.y,a.k.fx,10+wv*9,6+wv*2.5);fx_sparks(t.x,t.y,0xffffff,6+wv*3,9+wv*2);fx_ring(t.x,t.y,a.k.core,1.4+wv*.9,.26,1);fx_star(t,a,wv);
@@ -182,6 +183,11 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   if(!t.creature||wv>=3)planetHit(t,wv,dm);   // planet.js: the impact reaches scenery / pillars round the target (a creature: heavy hits only, else a herd under one sweep raises a dust wall)
   if(typeof sysHitDamage==='function')sysHitDamage(a,t,dm,wv);   // space3d.js: ultimates / counters / slams at the ground wear the planet down
   if(t.hp<=0)ko(t);return true;}
+// Hit stop of a move (Daniel 2026-12-27): FX Studio 3D "Hit stop" (action_settings[a].hitstop_ms) or a stand-in kit's def.hitstop_ms;
+// 0 / missing = by the hit's weight. Never longer than HS_CAP_MS, so a heavy blow cannot stall the fight.
+const HS_CAP_MS=240;
+function hitStopOf(a){const d=a&&a.act&&a.act.def;if(!d)return 0;if(+d.hitstop_ms>0)return +d.hitstop_ms;
+  const F=a.k&&a.k.src&&a.k.src.fxkit,S=F&&F.action_settings&&d.n2d?F.action_settings[d.n2d]:null;return S&&+S.hitstop_ms>0?+S.hitstop_ms:0;}
 // Knockback angle: turn the push this hit added (t.v - kv0) onto kd (sim unit [x, y, z up]); its up / down part lifts / spikes.
 const KB_VK=1.7;   // vertical speed per px/s of push (a heavy hit's ~850 px/s push straight up ~ the old launch, 1250-1650)
 function kbAim(t,kd,kvx,kvy,full,wv){const M=Math.hypot(t.vx-kvx,t.vy-kvy);t.vx=kvx+kd[0]*M;t.vy=kvy+kd[1]*M;

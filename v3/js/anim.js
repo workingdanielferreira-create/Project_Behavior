@@ -31,8 +31,12 @@ function airPivot(f,p,rdt){
   f.g.position.set(p.x+_pivL.x-_pivC.x,p.y+_pivL.y-_pivC.y,p.z+_pivL.z-_pivC.z);}
 const _pivC=new THREE.Vector3(),_pivL=new THREE.Vector3(),_pivE=new THREE.Euler(0,0,0,'YXZ');
 /* ================= render sync ================= */
-function sync(f,rdt){if(!f.on)return;const vis=!f.ko&&f.gone<=0;f.g.visible=vis||f.ko;const p=VA(f.x,f.y,f.z,f.h||0);
-  if(f.jitT>0){f.jitT-=rdt;if(hitstopMs>0){p.x+=(Math.random()-.5)*.16;p.z+=(Math.random()-.5)*.16;}}
+// Hit stop shake (Sakurai): side to side on the ground, up and down in the air, fading over the freeze; the attacker
+// shakes a little (jitA .3). Offsets are in sim px (88 = 1.8 m; 3.5 px = about 7 cm, the old random jitter) across the facing.
+function sync(f,rdt){if(!f.on)return;const vis=!f.ko&&f.gone<=0;f.g.visible=vis||f.ko;let jx=0,jy=0,jz=0;
+  if(f.jitT>0){f.jitT-=rdt;if(hitstopMs>0){f.jitN=(f.jitN||0)+1;const fade=Math.max(0,Math.min(1,f.jitT/Math.max(f.jit0||.1,f.jitT))),A=3.5*(f.jitA||1)*(.35+.65*fade)*(f.jitN%2?1:-1);
+    if(f.z>8)jz=A*.8;else{jx=-Math.sin(f.face)*A;jy=Math.cos(f.face)*A;}}}
+  const p=VA(f.x+jx,f.y+jy,f.z+jz,f.h||0);
   const mvx=(f.x-f.lx),mvy=(f.y-f.ly);f.lx=f.x;f.ly=f.y;const spd=Math.min(1,Math.hypot(mvx,mvy)/12);f.lean+=(spd-f.lean)*Math.min(1,rdt*14);
   if(rdt>0){const kv=Math.min(1,rdt*14);f.gvx=(f.gvx||0)+(mvx/rdt-(f.gvx||0))*kv;f.gvy=(f.gvy||0)+(mvy/rdt-(f.gvy||0))*kv;}   // smoothed ground velocity (2D px/s): glbody.js directional clips
   f.g.position.copy(p);if(f.ko&&!f.glb){f.pose.rotation.x=Math.max(-1.45,f.pose.rotation.x-rdt*5);}
