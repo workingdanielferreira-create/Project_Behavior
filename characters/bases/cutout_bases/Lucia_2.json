@@ -1,0 +1,31 @@
+{
+ "format": "pb_cutout_body",
+ "version": 1,
+ "name": "Lucia_2",
+ "from": "bases/supplied_bases/Lucia_Female.glb",
+ "sex": "female",
+ "made": "2026-12-27",
+ "parts": [
+  {
+   "asset": "bases/cutouts/Freya_Female_Hips.glb",
+   "bone": "",
+   "off": [
+    0,
+    0,
+    0
+   ],
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "fit": true,
+   "size": 1,
+   "thick": 1,
+   "blend": 0.005,
+   "mirror": false,
+   "tint": "#a47b5d",
+   "kept": []
+  }
+ ]
+}
