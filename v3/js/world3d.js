@@ -485,6 +485,7 @@ class World {
     if (this.cvN) Cave3D.finish(this);   // painted caves and tunnels (js/cave3d.js)
     if (this.place) Placement.finish(this); this._place();
     if (typeof Flow3D !== 'undefined') Flow3D.build(this);   // running water (js/flow3d.js)
+    if (typeof Growth3D !== 'undefined') Growth3D.build(this);   // painted moss and vines (js/growth3d.js): last, over all that stands
   }
   /* Environment kit theme (v3/js/envkits.js, Doodo 2026-12-13: one full theme per planet). opts.theme = given by the planet
      system (space3d.js), else the Planet 1 setting; 'random' = one not in opts.usedThemes. kitsOn only once the theme's

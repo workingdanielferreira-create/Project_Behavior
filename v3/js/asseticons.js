@@ -17,7 +17,7 @@ window.AIcons = (() => {
       scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, .75)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(3, 5, 2); scene.add(sun);
       return true; } catch (e) { R = null; return false; } }
   // the key a picture is cached under: assets that take this planet's art change with the planet's theme
-  const keyOf = d => d.id + (d.theme || d.kind === 'land' || d.kind === 'tool' || d.kind === 'path' ? '' : '|' + (world && world.theme || '') + (world && world.kitsOn && world.kitTheme && world.kitTheme() ? '+art' : ''));
+  const keyOf = d => d.id + (d.theme || d.kind === 'land' || d.kind === 'tool' || d.kind === 'path' || d.kind === 'growth' ? '' : '|' + (world && world.theme || '') + (world && world.kitsOn && world.kitTheme && world.kitTheme() ? '+art' : ''));
   const toon = (col, o) => new THREE.MeshToonMaterial(Object.assign({color: col, gradientMap: world && world.grad}, o || {}));
   // frame the camera on obj (seen from the front-right, a little above) and take the picture
   function shoot(obj, tilt) { scene.add(obj); obj.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(obj); scene.remove(obj);
@@ -136,6 +136,7 @@ window.AIcons = (() => {
   function draw(d) {
     if (d.kind === 'tool' || d.pick) return flat(d);
     if (d.kind === 'path') return pathPic(d);
+    if (d.kind === 'growth') return Growth3D.icon(d.id, SZ);
     if (d.kind === 'cave' || d.kind === 'fill' || d.run) return cutPic(d);
     if (!world || !setup()) return null;
     let obj = null;
@@ -156,6 +157,7 @@ window.AIcons = (() => {
     let url = null; try { url = draw(d); } catch (e) { console.warn('PB3 asset icon', d.id, e); }
     // its art is not loaded yet: ask for it, the picture follows when it is in (EnvKits.onLoad below)
     if (!url && d.kind === 'path') { mark(imgs, 'wait'); WP.groundTex(d.tex, ok => { if (ok) imgs.forEach(want); else mark(imgs, 'fail'); }); return true; }
+    if (!url && d.kind === 'growth') { mark(imgs, 'wait'); Growth3D.tex(Growth3D.need(d), ok => { if (ok) imgs.forEach(want); else mark(imgs, 'fail'); }); return true; }
     if (!url && d.kits && !WP.kitsReady(d) && !WP.kitsFailed(d) && typeof EnvKits !== 'undefined') { artWait.push(...imgs); mark(imgs, 'wait');
       need(d.kits); return true; }   // the background loader fetches its packs next
     if (keyOf(d) !== next) { imgs.forEach(want); return true; }   // the planet changed meanwhile: draw it again under the new key
