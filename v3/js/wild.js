@@ -1,6 +1,6 @@
 'use strict';
-/* Wild world (2026-12-26): walk three planets full of creatures. No fighting, damage, levels or loot yet: this mode is for
-   watching how the creatures live in the world. Cast + planets = creaturecast.js, behaviour = creatures3d.js.
+/* Wild world (2026-12-26): walk three planets full of creatures and fight them. Cast + planets = creaturecast.js, behaviour =
+   creatures3d.js, fighting (damage, creatures that hunt you, XP and levels, being beaten) = wildfight.js.
    - Your team against nobody: the other side is the invisible stand-in of the training mode (phantom).
    - Its own planets (WILD_PLANETS: a planet preset + changes, bigger than the fight's), built by the normal planet code:
      planet.js planetReset and space3d.js sysBuild ask wildCfg(i) first. characters/world3d.json is never touched.
@@ -39,7 +39,7 @@ function wildBegin(){if(WILD.loading)return;if(!PLANET){callout('WILD WORLD','Tu
   setTimeout(()=>{try{if(!(WILD.play&&WILD.play.draft))wildRead();wildMakeCfg();}catch(e){console.error(e);WILD.loading=false;Menu.show('title',true);return;}
     wildLoad(()=>setTimeout(()=>{WILD.loading=false;try{newWild();}catch(e){console.error(e);toTitle();return;}
       running=true;paused=false;Menu.close();host.focus();document.body.classList.add('playing','wild');camLockMouse();
-      callout('WILD WORLD','Nothing here fights yet. Walk, watch, press N for the next herd','#8fe0b0',3);wildSee();},30));},60);}
+      callout('WILD WORLD','Hunters come for you, the rest fight back. N = the next herd','#8fe0b0',3);wildSee();},30));},60);}
 
 function newWild(){clearAll();wild=true;training=false;document.body.classList.remove('training');level='handson';WILD.t=0;WILD.skip=0;WILD.woke=false;   // before the planets: wildPopulate reads it
   planetReset();trackReset();lockRelease();
@@ -49,22 +49,22 @@ function newWild(){clearAll();wild=true;training=false;document.body.classList.r
   tick=0;hitstopMs=0;slowmo=0;shake=0;ended=false;Object.assign(director,{I:0,phase:'calm',left:0,at:.8,quiet:0,hits:0,dmg:0,cnt:0,taken:0,ko:0});
   for(const k in metr)metr[k]=[];
   stats={starts:[0,0],used:[{normal:0,special:0,special2:0,ult:0},{normal:0,special:0,special2:0,ult:0}],snaps:[0,0],dealt:[0,0],kos:[0,0],tags:[0,0],parries:[0,0],breaks:[0,0],clashW:[0,0],ex:[0,0],flash:[0,0],brk:[0,0],perfect:0,inputs:0,pSnaps:0,pChains:0,pSkills:0,pIntents:0,pTags:0,actions:0,t0:0,pParries:0,perfectParries:0};
-  sides.forEach(s=>s.team.forEach(f=>{f._ls=0;}));hudFor=-1;Object.assign(WILD,{t:0,woke:false,next:0,found:{},hudT:0,last:0});
+  sides.forEach(s=>s.team.forEach(f=>{f._ls=0;}));hudFor=-1;Object.assign(WILD,{t:0,woke:false,next:0,found:{},hudT:0,last:0});wfBegin();   // wildfight.js: levels onto your fighters
   sides.forEach(s=>s.team.forEach(f=>sync(f,0)));}
 // planet.js planetReset, once the three planets stand (also when World Studio 3D rebuilds the world live)
 function wildPopulate(){WILD.stops=null;WILD.next=0;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}if(!wild||!SYS.on)return;SYS.pl.forEach((p,i)=>{p.name=WILD_PLANETS[i].name;});
   const pop=new Creatures3D.Pop(SYS.pl.map((p,i)=>({w:p.w,name:WILD_PLANETS[i].name,def:WILD_PLANETS[i]})),{herds:clamp(settings.wildHerdsPct||100,25,250)/100,walker:clamp(settings.wildWalkerPct||100,50,160)/100,walkerOn:Monsters3D.world().walker_on,clock:wildSec});
-  pop.build();pop.onEvent=wildEvent;pop.onChange=()=>{WILD.stops=null;};WILD.pop=pop;
+  pop.build();pop.onEvent=wildEvent;pop.fighter=wfThink;pop.onChange=()=>{WILD.stops=null;};WILD.pop=pop;
   // the first things you see: you face the sleeping hill
   if(WILD.woke&&pop.walker){pop.walker.wake();pop.walker.t=99;}}
 // clearAll / newGame / training: back to the fight's own world
-function wildEnd(){if(!wild)return;wild=false;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}level=settings.level||'handson';document.body.classList.remove('wild');wildLight(1);if(WILD.play&&WILD.play.draft){Monsters3D.set(WILD.play.saved);WILD.live.last=null;}WILD.play=null;const t=$('wildtags');if(t)t.innerHTML='';TAGS.length=0;}
+function wildEnd(){if(!wild)return;wfReset();wild=false;if(WILD.pop){WILD.pop.dispose();WILD.pop=null;}level=settings.level||'handson';document.body.classList.remove('wild');wildLight(1);if(WILD.play&&WILD.play.draft){Monsters3D.set(WILD.play.saved);WILD.live.last=null;}WILD.play=null;const t=$('wildtags');if(t)t.innerHTML='';TAGS.length=0;}
 // main.js simTick
-function wildSimTick(){level='handson';const [a,b]=onField();updFighter(a);updDummy2(b,a);clashPin();fxTick(a);clashAfterFx();enTick(a);
-  if(a.hp<a.max&&tick-a.lastHurt>ms2t(1500))a.hp=Math.min(a.max,a.hp+a.max*DT);}
+function wildSimTick(){level='handson';const [a,b]=onField();updFighter(a);updDummy2(b,a);clashPin();fxTick(a);clashAfterFx();enTick(a);wfTick();   // wildfight.js
+  if(!a.wDown&&a.hp>0&&a.hp<a.max&&!wfBusy()&&tick-a.lastHurt>ms2t(4000))a.hp=Math.min(a.max,a.hp+a.max*.05*DT);}   // heals only once nothing fights you
 function updDummy2(f,p){f.x=p.x+Math.cos(p.face)*900;f.y=p.y+Math.sin(p.face)*900;f.z=0;}   // z 0: flyers keep their height relative to the enemy, a stand-in that follows would lift them for ever
 // a tag swaps the fighter where it stands (nobody to cut in on)
-function wildTag(idx){const s=sides[0],o=s.team[s.on],f=s.team[idx];if(o.act)endAct(o);if(o.sx&&o.sx.space&&!o.sx.grounded)return;setOn(o,false);s.on=idx;setOn(f,true);f.pose.rotation.set(0,0,0);
+function wildTag(idx){const s=sides[0],o=s.team[s.on],f=s.team[idx];if(!f||f===o)return;if(f.wDown||f.hp<=0){callout(f.k.name.toUpperCase()+' IS DOWN','It gets up once nothing fights you','#ff6a5a',.9,true);return;}if(o.act)endAct(o);if(o.sx&&o.sx.space&&!o.sx.grounded)return;setOn(o,false);s.on=idx;setOn(f,true);f.pose.rotation.set(0,0,0);
   Object.assign(f,{stun:0,dazeUntil:0,vx:0,vy:0,vz:0,act:null,snap:null,gone:0,x:o.x,y:o.y,z:o.z,lx:o.x,ly:o.y,face:o.face,tgP:null,trL:null,lpos:null});
   if(f.sx){const S=f.sx;S.space=false;S.path=null;S.V.set(0,0,0);S.P=chartToSig(f.x,f.y,f.z);S.cx=f.x;S.cy=f.y;S.cz=f.z;S.well=sysWell(S.P,null);}
   s.tagCd=tick+ms2t(800);fx_ring(f.x,f.y,f.k.fx,3,.3,.2);if(SND.dash)SND.dash(f);callout(f.k.name,'','#e8ecfb',.6,true);hudFor=-1;}
@@ -79,10 +79,11 @@ function wildSky(){const W=Monsters3D.world(),d=Monsters3D.daylight(Monsters3D.h
 const TAGS=[],_tg=new THREE.Vector3(),_tu=new THREE.Vector3();
 function wildTags(you){const el=$('wildtags');if(!el)return;let n=0;
   if(you&&!WILD.hide&&Monsters3D.world().tags){const r=cvs.getBoundingClientRect(),h=host.getBoundingClientRect(),L=[];
-    for(const c of WILD.pop.list){if(c.P!==you.P||!c.g||!c.g.visible)continue;const d=Creatures3D.arc(c.u,you.u,c.P.w.R);if(d<(c.boss?60:26)+c.size*2)L.push([d,c]);}
+    for(const c of WILD.pop.list){if(c.P!==you.P||!c.g||!c.g.visible)continue;const d=Creatures3D.arc(c.u,you.u,c.P.w.R);if(d<(c.boss?60:26)+c.size*2||c.fight&&d<60)L.push([d,c]);}
     L.sort((a,b)=>a[0]-b[0]);for(const [,c] of L){if(n>=10)break;_tu.set(0,1,0).transformDirection(c.g.matrixWorld);_tg.setFromMatrixPosition(c.g.matrixWorld).addScaledVector(_tu,c.size*(c.k.hover?.7:1.08)+.25).project(cam);
       if(_tg.z>1||Math.abs(_tg.x)>1.05||Math.abs(_tg.y)>1.05)continue;let t=TAGS[n];if(!t){t=TAGS[n]={e:document.createElement('div'),h:''};el.appendChild(t.e);}
-      const q=(c.boss?'boss|':c.crown?'lead|':'|')+c.level+'|'+c.k.name;if(t.h!==q){t.h=q;t.e.className=q.split('|')[0];t.e.innerHTML='<i>'+c.level+'</i><b></b>';t.e.lastChild.textContent=c.k.name;}
+      const hp=c.fight||c.hp<c.max?Math.max(0,Math.ceil(c.hp/c.max*60)):-1,tg=c.px&&c.px===WF.tgt;   // wildfight.js: health once hurt or fighting, your target marked
+      const q=(c.boss?'boss':c.crown?'lead':'')+(tg?' tgt':'')+'|'+c.level+'|'+c.k.name+'|'+hp;if(t.h!==q){t.h=q;t.e.className=q.split('|')[0];t.e.innerHTML='<i>'+c.level+'</i><b></b>'+(hp>=0?'<s><u style="width:'+(hp/.6).toFixed(1)+'%"></u></s>':'');t.e.children[1].textContent=c.k.name;}
       t.e.style.transform='translate('+(r.left-h.left+(_tg.x+1)/2*r.width).toFixed(1)+'px,'+(r.top-h.top+(1-_tg.y)/2*r.height).toFixed(1)+'px) translate(-50%,-100%)';t.e.style.display='';n++;}}
   for(let i=n;i<TAGS.length;i++)TAGS[i].e.style.display='none';}
 
@@ -92,7 +93,7 @@ function wildYou(){const f=sysPlayer();if(!f||!WILD.pop)return null;const Pp=sys
 // main.js frame, after sysFrame
 function wildFrame(dt){if(!wild||!WILD.pop)return;const you=wildYou(),now=performance.now();WILD.t+=WILD.last?Math.min(1,(now-WILD.last)/1000):dt;WILD.last=now;   // the clock is real time, whatever the game speed
   if(!WILD.woke&&WILD.t>=wildWake0())wildWake();
-  wildLive();WILD.pop.update(dt,cam.position,you);wildSky();wildTags(you);wildHud(dt,you);}
+  wildLive();WILD.pop.update(hitstopMs>0?0:dt,cam.position,you);wildSky();wildTags(you);wildHud(dt,you);}
 function wildWake(){const w=WILD.pop&&WILD.pop.walker;if(!w||!w.wake())return;WILD.woke=true;callout('THE WORLDWALKER WAKES','The hill on '+w.P.name+' is getting up. Press M to go to it','#ffc857',4);shake=Math.max(shake,.9);wildSnd('wake',w,1);}
 // footsteps + roars: louder and shakier the nearer you are
 function wildSnd(k,c,vol){const f=sysPlayer();if(!f)return;sfxPlay(V=>k==='foot'?Math.max(sfxTone(V,'sine',58*vr(.08),20,.004,.9,1),sfxNoise(V,'lowpass',420,70,.5,.006,.8,.75))
@@ -157,7 +158,7 @@ function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const
     all.filter(e=>e.q.boss&&!e.q.cave).slice(0,3).forEach(({q,d})=>{h+=row('semi',wildEsc(q.name),wildLv(q)+' · '+wildRank(q),d);});
     all.filter(e=>e.q.cave).slice(0,2).forEach(({q,d})=>{const k=P.i+'|'+q.kind;if(d<24&&(P.w.hNoCave?P.w.hNoCave(you.u)-P.w.hU(you.u)>1:true)||d<9)WILD.found[k]=1;h+=WILD.found[k]?row('cave',wildEsc(q.name),wildLv(q)+' · in the cave',d):row('cave','???','something lives in the cave',null);});
     if(!all.length)h+='<li><b>Nobody here right now</b><span></span><em></em></li>';h+='</ul>';}
-  h+='<div class="wk"><kbd>N</kbd> next creatures <kbd>M</kbd> Worldwalker '+(w&&w.state==='sleep'?'<kbd>B</kbd> wake it now ':'')+'<kbd>V</kbd> hold: leap to another planet <kbd>U</kbd> 2 hours later <kbd>H</kbd> hide<br>Nearest creature: <kbd>Z</kbd> attack <kbd>O</kbd> hurt <kbd>X</kbd> die</div>';
+  h+=wfHud();h+='<div class="wk"><kbd>N</kbd> next creatures <kbd>M</kbd> Worldwalker '+(w&&w.state==='sleep'?'<kbd>B</kbd> wake it now ':'')+'<kbd>V</kbd> hold: leap to another planet <kbd>U</kbd> 2 hours later <kbd>H</kbd> hide<br>Nearest creature: <kbd>Z</kbd> attack <kbd>O</kbd> hurt <kbd>X</kbd> die</div>';
   if(WILD.html!==h){WILD.html=h;el.innerHTML=h;}}
 window.addEventListener('keydown',ev=>{if(!wild||!running||paused||ended||Menu.isOpen()||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
   if(ev.code==='KeyZ'||ev.code==='KeyO'||ev.code==='KeyX'){wildTest(ev.code);ev.preventDefault();return;}

@@ -6,20 +6,19 @@
      an id that is not in CREATURES = a monster of your own (`base` = the CREATURES id whose model it wears).
    - Defaults: rank from the model's role / boss flag, stats from the rank, spawns from WILD_PLANETS (so no file = the Wild
      world as it was). A creature on no planet has no spawns: it waits in the studio as "Not placed".
-   Read by the game (creatures3d.js Pop, wild.js) and by tools/monsterstudio3d.html. Nothing deals damage in the game yet:
-   hp / attack / defence / crit / knockback / xp / growth / respawn are stored for that.
+   Read by the game (creatures3d.js Pop, wild.js, wildfight.js: damage, behaviour in a fight, XP) and by tools/monsterstudio3d.html.
    Plain script, global Monsters3D. Needs CREATURES + WILD_PLANETS; Regions only for areaOk. */
 const Monsters3D=(function(){
 const FORMAT='pb_monsters3d',copy=o=>JSON.parse(JSON.stringify(o)),num=(v,d)=>{v=v===null||v===''||typeof v==='boolean'?NaN:+v;return isFinite(v)?v:d;},lim=(v,a,b)=>Math.max(a,Math.min(b,v));
 /* id, name, base stats at level 1 (your fighters have about 2,000 HP), levels, group size, leader */
 const RANKS=[
-  {id:'animal',name:'Animal',hp:120,attack:8,defence:0,xp:6,level:[1,5],herd:[4,8],leader:true},
-  {id:'mob',name:'Mob',hp:260,attack:22,defence:4,xp:12,level:[1,8],herd:[4,8],leader:true},
-  {id:'monster',name:'Monster',hp:900,attack:55,defence:14,xp:45,level:[6,16],herd:[1,3],leader:false},
-  {id:'leader',name:'Pack leader',hp:1400,attack:70,defence:18,xp:80,level:[8,18],herd:[1,1],leader:false},
-  {id:'semiboss',name:'Semi-boss',hp:6000,attack:130,defence:35,xp:400,level:[18,22],herd:[1,1],leader:false},
-  {id:'boss',name:'Boss',hp:14000,attack:200,defence:50,xp:1200,level:[28,32],herd:[1,1],leader:false},
-  {id:'prop',name:'Scenery',hp:200,attack:0,defence:0,xp:0,level:[1,1],herd:[1,3],leader:false}];
+  {id:'animal',name:'Animal',hp:120,attack:8,defence:0,xp:6,level:[1,5],herd:[4,8],leader:true,fight:'flee',aggro_m:0,attack_s:2.4,poise:0},
+  {id:'mob',name:'Mob',hp:260,attack:22,defence:4,xp:12,level:[1,8],herd:[4,8],leader:true,fight:'hunt',aggro_m:10,attack_s:2.2,poise:0},
+  {id:'monster',name:'Monster',hp:900,attack:55,defence:14,xp:45,level:[6,16],herd:[1,3],leader:false,fight:'hunt',aggro_m:16,attack_s:2.6,poise:1},
+  {id:'leader',name:'Pack leader',hp:1400,attack:70,defence:18,xp:80,level:[8,18],herd:[1,1],leader:false,fight:'hunt',aggro_m:16,attack_s:2.6,poise:1},
+  {id:'semiboss',name:'Semi-boss',hp:6000,attack:130,defence:35,xp:400,level:[18,22],herd:[1,1],leader:false,fight:'hunt',aggro_m:22,attack_s:3,poise:2},
+  {id:'boss',name:'Boss',hp:14000,attack:200,defence:50,xp:1200,level:[28,32],herd:[1,1],leader:false,fight:'hunt',aggro_m:28,attack_s:3.2,poise:3},
+  {id:'prop',name:'Scenery',hp:200,attack:0,defence:0,xp:0,level:[1,1],herd:[1,3],leader:false,fight:'never',aggro_m:0,attack_s:3,poise:0}];
 const RANK=Object.fromEntries(RANKS.map(r=>[r.id,r])),isBoss=r=>r==='boss'||r==='semiboss';
 const AREAS=[   // id, name, what it means
   ['any','Anywhere','Any flat, dry ground.'],['start','Near where you start','25 to 50 m from your first step.'],
@@ -30,7 +29,12 @@ const AREAS=[   // id, name, what it means
   ['cave','Inside the cave','They never leave it.'],['spot','A spot you pick','Click the planet to place it.']];
 const REGION={town:'urban',farm:'rural',swamp:'swamp',desert:'desert',cave:'cave'};
 const TEMPERS=[['shy','Runs from you'],['bold','Stops and watches you'],['calm','Ignores you']];
-const WORLD_DEF={seed:0,day_min:12,start_hour:9,night_dark_pct:55,tags:true,walker_on:true,walker_min:null};
+// in a fight (wildfight.js). hunt: comes for you inside aggro_m; back: only once it or its group is hit; flee: runs when hit
+const FIGHTS=[['hunt','Attacks you on sight'],['back','Fights back when hit'],['flee','Runs away when hit'],['never','Never fights']];
+const POISES=[[0,'Flinches at every hit'],[1,'Shrugs off light hits'],[2,'Only heavy hits stagger it'],[3,'Only the biggest blows stagger it'],[4,'Never staggers']];
+// fight_*: wildfight.js. tokens = how many attack you at once (the rest circle), leash_s = no hits either way this long = it goes home,
+// social_m = group mates this close join in, xp_kills = kills of a same-level mob for a level, bench_xp_pct = XP your benched fighters get
+const WORLD_DEF={seed:0,day_min:12,start_hour:9,night_dark_pct:55,tags:true,walker_on:true,walker_min:null,fight_on:true,tokens:3,leash_s:8,social_m:16,xp_kills:12,bench_xp_pct:50};
 const MAX_ALIVE=340,MAX_GROUPS=12;
 
 let CFG={format:FORMAT,version:1,world:{},monsters:{},edited:[]};
@@ -40,7 +44,7 @@ function parse(o){if(!o||typeof o!=='object'||(o.format&&o.format!==FORMAT))thro
   for(const id in o.monsters||{}){const m=o.monsters[id];if(m&&typeof m==='object'&&!Array.isArray(m)&&/^[\w-]+$/.test(id)&&!(id in Object.prototype))r.monsters[id]=copy(m);}return r;}
 function set(o){CFG=o?parse(o):{format:FORMAT,version:1,world:{},monsters:{},edited:[]};KIND={};return CFG;}
 function world(){const w=Object.assign({},WORLD_DEF,CFG.world);w.seed=Math.round(lim(num(w.seed,0),0,2147483646));w.day_min=lim(num(w.day_min,12),1,240);w.start_hour=lim(num(w.start_hour,9),0,24)%24;
-  w.night_dark_pct=lim(num(w.night_dark_pct,55),0,90);w.walker_min=w.walker_min==null?null:lim(num(w.walker_min,10),0,120);return w;}
+  w.night_dark_pct=lim(num(w.night_dark_pct,55),0,90);w.fight_on=w.fight_on!==false;w.tokens=Math.round(lim(num(w.tokens,3),1,12));w.leash_s=lim(num(w.leash_s,8),2,120);w.social_m=lim(num(w.social_m,16),0,80);w.xp_kills=lim(num(w.xp_kills,12),1,200);w.bench_xp_pct=lim(num(w.bench_xp_pct,50),0,100);w.walker_min=w.walker_min==null?null:lim(num(w.walker_min,10),0,120);return w;}
 
 /* the planets a creature lives on without a file (WILD_PLANETS) */
 function castSpawns(id){const L=[];WILD_PLANETS.forEach((P,i)=>{P.herds.forEach(([k,n])=>{if(k===id)L.push(spawn({planet:i,groups:n}));});if(P.semi===id)L.push(spawn({planet:i}));if(P.cave===id)L.push(spawn({planet:i,area:'cave'}));});return L;}
@@ -55,20 +59,20 @@ function defaults(id){const model=modelOf(id),k=CREATURES[model];if(!k)return nu
   let rank=rankOf(k);if(cave&&!k.role)rank='boss';return ranked({id,model,custom:!CREATURES[id],on:true,name:k.name,size_m:k.size,temper:k.shy?'shy':k.bold?'bold':'calm',notice_m:k.shy||k.bold||12,
     speed_pct:100,stay:rank==='prop',crit_pct:5,grow_pct:8,size_level_pct:0,leader_levels:3,leader_size_pct:145,notes:'',spawns},rank,k.tris);}
 // tris: a very detailed model comes in smaller groups (a whole group stays under about 40,000 triangles)
-function ranked(m,rank,tris){const R=RANK[rank];m.rank=rank;m.level=R.level.slice();const most=Math.max(1,Math.floor(40000/(tris||(CREATURES[m.model]||{}).tris||1)));m.herd=R.herd.map(n=>Math.min(n,most));m.leader=R.leader&&most>1;m.roam_m=isBoss(rank)?95:42;m.knockback_pct=isBoss(rank)?10:100;m.respawn_s=rank==='boss'?600:rank==='semiboss'?300:60;for(const s of ['hp','attack','defence','xp'])m[s]=R[s];return m;}
-const LIMITS={size_m:[.1,40],notice_m:[0,80],speed_pct:[10,400],respawn_s:[0,7200],crit_pct:[0,100],knockback_pct:[0,300],grow_pct:[0,100],size_level_pct:[0,20],leader_levels:[0,50],leader_size_pct:[50,400],roam_m:[3,200],hp:[1,9999999],attack:[0,999999],defence:[0,999999],xp:[0,999999]};
+function ranked(m,rank,tris){const R=RANK[rank];m.rank=rank;m.level=R.level.slice();const most=Math.max(1,Math.floor(40000/(tris||(CREATURES[m.model]||{}).tris||1)));m.herd=R.herd.map(n=>Math.min(n,most));m.leader=R.leader&&most>1;m.roam_m=isBoss(rank)?95:42;m.knockback_pct=isBoss(rank)?10:100;m.respawn_s=rank==='boss'?600:rank==='semiboss'?300:60;for(const s of ['hp','attack','defence','xp','fight','aggro_m','attack_s','poise'])m[s]=R[s];return m;}
+const LIMITS={aggro_m:[0,80],attack_s:[.4,20],poise:[0,4],size_m:[.1,40],notice_m:[0,80],speed_pct:[10,400],respawn_s:[0,7200],crit_pct:[0,100],knockback_pct:[0,300],grow_pct:[0,100],size_level_pct:[0,20],leader_levels:[0,50],leader_size_pct:[50,400],roam_m:[3,200],hp:[1,9999999],attack:[0,999999],defence:[0,999999],xp:[0,999999]};
 /* the monster as the game uses it: defaults + the file */
 function get(id){const D=defaults(id);if(!D)return null;const f=CFG.monsters[id]||{};const m=Object.assign({},D);
   if(RANK[f.rank]&&f.rank!==D.rank)ranked(m,f.rank);
   for(const k in LIMITS)if(f[k]!=null)m[k]=lim(num(f[k],m[k]),LIMITS[k][0],LIMITS[k][1]);
   for(const k of ['on','leader','stay'])if(typeof f[k]==='boolean')m[k]=f[k];
-  if(typeof f.name==='string'&&f.name.trim())m.name=f.name.trim().slice(0,40);if(typeof f.notes==='string')m.notes=f.notes;if(TEMPERS.some(t=>t[0]===f.temper))m.temper=f.temper;
+  if(typeof f.name==='string'&&f.name.trim())m.name=f.name.trim().slice(0,40);if(typeof f.notes==='string')m.notes=f.notes;if(TEMPERS.some(t=>t[0]===f.temper))m.temper=f.temper;if(FIGHTS.some(t=>t[0]===f.fight))m.fight=f.fight;m.poise=Math.round(m.poise);
   const pair=(v,d,a,b)=>{if(!Array.isArray(v))return d;const x=Math.round(lim(num(v[0],d[0]),a,b)),y=Math.round(lim(num(v[1],d[1]),a,b));return [Math.min(x,y),Math.max(x,y)];};
   m.level=pair(f.level,m.level,1,100);m.herd=pair(f.herd,m.herd,1,20);
   if(Array.isArray(f.spawns))m.spawns=f.spawns.filter(s=>s&&typeof s==='object').map(spawn);return m;}
 /* only what differs from the defaults goes in the file */
 function put(id,m){const D=defaults(id)||{},base=CREATURES[id]?{}:{base:m.model||modelOf(id)},d0=ranked(Object.assign({},D),RANK[m.rank]?m.rank:D.rank),o=base;
-  if(m.rank!==D.rank)o.rank=m.rank;for(const k of [...Object.keys(LIMITS),'on','leader','stay','name','notes','temper','level','herd','spawns'])if(JSON.stringify(m[k])!==JSON.stringify(d0[k]))o[k]=copy(m[k]);
+  if(m.rank!==D.rank)o.rank=m.rank;for(const k of [...Object.keys(LIMITS),'on','leader','stay','name','notes','temper','fight','level','herd','spawns'])if(JSON.stringify(m[k])!==JSON.stringify(d0[k]))o[k]=copy(m[k]);
   if(Object.keys(o).length)CFG.monsters[id]=o;else delete CFG.monsters[id];KIND={};}
 /* the CREATURES entry a body uses: the model's facts with your size, pace, temper and name */
 let KIND={};
@@ -124,6 +128,6 @@ const HOME={ruins:[2,'any'],meadow:[0,'plains'],village:[0,'town'],tech:[0,'town
 function suggest(id){const m=get(id),k=CREATURES[m.model];let h=null;for(const t of k.themes||[])if(HOME[t]){h=HOME[t];break;}
   if(k.swim)h=[1,'water'];if(!h)h=[m.rank==='animal'?0:isBoss(m.rank)?2:1,isBoss(m.rank)?'high':'any'];if(h[1]==='water'&&!k.swim&&!k.hover)h=[h[0],'shore'];
   return spawn({planet:h[0],area:h[1],groups:m.rank==='mob'||m.rank==='animal'?2:1,hours:(k.themes||[]).some(t=>t==='undead'||t==='dark'||t==='night')&&!isBoss(m.rank)?[19,6]:[0,24]});}
-return {FORMAT,RANKS,RANK,AREAS,REGION,TEMPERS,WORLD_DEF,LIMITS,MAX_ALIVE,MAX_GROUPS,get cfg(){return CFG;},parse,set,world,ids,modelOf,defaults,get,put,ranked,kind,stat,sizeAt,spawn,isBoss,planetCfgs,edited,hourAt,openNow,inHours,clock,daylight,hasArea,areaOk,areaHint,forPlanet,models,suggest,arcM};
+return {FORMAT,RANKS,RANK,AREAS,REGION,TEMPERS,FIGHTS,POISES,WORLD_DEF,LIMITS,MAX_ALIVE,MAX_GROUPS,get cfg(){return CFG;},parse,set,world,ids,modelOf,defaults,get,put,ranked,kind,stat,sizeAt,spawn,isBoss,planetCfgs,edited,hourAt,openNow,inHours,clock,daylight,hasArea,areaOk,areaHint,forPlanet,models,suggest,arcM};
 })();
 if(typeof window!=='undefined'){window.Monsters3D=Monsters3D;if(window.PB3_MONSTERS)try{Monsters3D.set(window.PB3_MONSTERS);}catch(e){console.warn('monsters3d.json: '+e.message);}}

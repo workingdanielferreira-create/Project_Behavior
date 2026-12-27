@@ -1,7 +1,9 @@
 'use strict';
-/* Creatures 3D (Wild world, 2026-12-26): the creatures that live on the planets. No game mechanics: they roam, graze, look
-   at you, keep to their herd and their ground; nothing here deals or takes damage. Pop.hurt / attack / kill only PLAY those
-   clips: a hurt or attack stops it and turns it to you, a dead one lies still (a flyer drops first) and gets up after 20-25 s.
+/* Creatures 3D (Wild world, 2026-12-26): the creatures that live on the planets. They roam, graze, look at you, keep to their
+   herd and their ground. Fighting (damage, chasing you, XP) is wildfight.js: it thinks for a creature in a fight through
+   Pop.fighter, holds it still while a hit knocks it back (c.hold, c.lift = its height off the ground), and Pop.slay /
+   back take a beaten one away and bring it back after its "back after defeat". Pop.hurt / attack / kill play those clips:
+   a hurt or attack stops it and turns it to you, a dead one lies still (a flyer drops first); kill alone gets up after 20-25 s.
    - Everything lives in its PLANET's own frame (World3D.root: unit vector u + height hU(u)), so it works the same on the
      home planet, on the satellites and across a planet handover (space3d.js) with no re-charting.
    - WHO lives where, when, how many, how big and which level = monsters3d.js (characters/monsters3d.json, Monster Studio 3D).
@@ -191,7 +193,7 @@ function place(c,dt,t,near){const w=c.P.w;let h=w.hU(c.u);if(c.wade&&w.waterU){c
   let p=0;if(near&&!c.k.hover){const L=Math.max(.5,c.size*.45);p=Math.max(-.42,Math.min(.42,Math.atan2(w.hU(from(c.u,c.f,L,w.R))-w.hU(from(c.u,c.f,-L,w.R)),L*2)))*(c.file==='elk'||c.file==='elephant'||c.file==='rabbit'||c.file==='spider'||c.file==='helldrake'||c.file==='titanoboa'||c.file==='blightqueen'?1:.25);}
   c.pitch+=(p-c.pitch)*Math.min(1,dt*5);
   if(c.dead&&c.hov>0){c.hv=(c.hv||0)+9.8*dt;c.hov=Math.max(0,c.hov-c.hv*dt);}   // a flyer that dies drops to the ground
-  const bob=c.k.hover?c.hov+(c.dead?0:Math.sin(t*1.7+c.ph)*.22*c.size+Math.sin(t*.63+c.ph*2)*.25*c.hov*.4):0;
+  const bob=(c.k.hover?c.hov+(c.dead?0:Math.sin(t*1.7+c.ph)*.22*c.size+Math.sin(t*.63+c.ph*2)*.25*c.hov*.4):0)+(c.lift||0);   // lift: thrown up by a hit (wildfight.js)
   c.g.position.copy(c.u).multiplyScalar(w.R+c.y+bob);basis(c.u,c.f,c.g.quaternion);if(Math.abs(c.pitch)>.002)c.g.quaternion.multiply(_q.setFromAxisAngle(_x.set(1,0,0),-c.pitch));}
 
 /* ---------------------------------------------------------------- the Worldwalker */
@@ -293,9 +295,9 @@ Pop.prototype={
   tune(c){const {m,s}=c.herd.slot,k=Monsters3D.kind(c.kind),lo=m.level[0],size0=c.size,file0=c.file;c.k=k;c.file=Monsters3D.modelOf(c.kind);
     c.level=Math.max(1,Math.min(100,lo+Math.floor(c.roll[0]*(m.level[1]-lo+1))+s.levels_add+(c.crown?m.leader_levels:0)));c.size=Monsters3D.sizeAt(m,c.level)*c.roll[1]*(c.crown?m.leader_size_pct/100:1);
     if(c.crown&&k.lead&&LIB[k.lead]!=='missing'&&CREATURES[k.lead]){const kl=CREATURES[k.lead];c.file=k.lead;c.k=Object.assign({},k,{base:kl.base,y0:kl.y0,cx:kl.cx,cz:kl.cz,yaw:kl.yaw,walk:kl.walk,run:kl.run,r:kl.r,lift:kl.lift});}
-    if(c.cave)c.size=Math.min(c.size,c.cave.rad*.42);c.hp=c.max=Monsters3D.stat(m,'hp',c.level);c.roam=c.cave?Math.max(4,c.cave.rad*.85):c.keep?Math.min(m.roam_m,c.keep):m.roam_m;
+    if(c.cave)c.size=Math.min(c.size,c.cave.rad*.42);const hpK=c.max?c.hp/c.max:1;c.max=Monsters3D.stat(m,'hp',c.level);c.hp=c.max*hpK;c.roam=c.cave?Math.max(4,c.cave.rad*.85):c.keep?Math.min(m.roam_m,c.keep):m.roam_m;
     if(c.g&&(c.size!==size0||c.file!==file0))freeBody(c);},   // a new body, on the same spot, the next time it is drawn
-  drop(h){for(const c of h.all){freeBody(c);const i=this.list.indexOf(c);if(i>=0)this.list.splice(i,1);}for(const L of [this.herds,h.slot.herds]){const i=L.indexOf(h);if(i>=0)L.splice(i,1);}const u=this.used[h.P.i],i=u.indexOf(h.u);if(i>=0)u.splice(i,1);if(this.onChange)this.onChange();},
+  drop(h){for(const c of h.all){freeBody(c);c.dropped=true;const i=this.list.indexOf(c);if(i>=0)this.list.splice(i,1);}for(const L of [this.herds,h.slot.herds]){const i=L.indexOf(h);if(i>=0)L.splice(i,1);}const u=this.used[h.P.i],i=u.indexOf(h.u);if(i>=0)u.splice(i,1);if(this.onChange)this.onChange();},
   // the clock: twice a second one look at who should be here. Nothing pops in or out in front of you
   spawnTick(t,you){if(t<this.nextSpawn)return;this.nextSpawn=t+.5;this.live=t>1;
     for(const q of this.slots){const on=this.open(q);
@@ -331,32 +333,40 @@ Pop.prototype={
   /* per frame. camS = the camera in the scene, you = {P, u} the planet + spot of your fighter (or null) */
   update(dt,camS,you){dt=Math.min(.1,dt);this.t+=dt;this.frame++;const t=this.t;this.you=you;let drawn=0,full=0;this.spawnTick(t,you);
     const cams=this.P.map(P=>{const r=P.w.root;return V().copy(camS).sub(r.position).applyQuaternion(_q.copy(r.quaternion).invert());}),sh=this.P.map(()=>0);
-    for(const c of this.list){const P=c.P,w=P.w;if(!w.root.visible){if(c.g)c.g.visible=false;c.acc+=dt;if(c.acc<1/CREA.thinkHz)continue;}
+    for(const c of this.list){if(c.fadeAt!=null&&t>=c.fadeAt+1){c.fadeAt=null;freeBody(c);c.away=true;}if(c.away){if(t>=c.backAt)this.back(c,you);if(c.away)continue;}const P=c.P,w=P.w;if(!w.root.visible){if(c.g)c.g.visible=false;c.acc+=dt;if(c.acc<1/CREA.thinkHz)continue;}
       const C=cams[P.i],cd=C.length(),d=_t.copy(c.u).multiplyScalar(w.R+(c.y||0)).distanceTo(C),max=c.boss?CREA.bossM:CREA.drawM;
       // over the horizon? the arc the camera can see + the arc a thing this tall can be seen from
       const hz=Math.acos(Math.min(1,w.R/Math.max(w.R,cd)))+Math.acos(w.R/(w.R+c.size*1.3+10)),seen=w.root.visible&&d<max&&C.angleTo(c.u)<hz;
       const every=!seen?0:d<CREA.fullM?1:d<CREA.midM?2:4;
       if(c.dead&&t>c.reviveAt)this.revive(c);
-      const busy=c.dead||(t<c.playUntil&&(c.play==='hurt'||c.play==='attack'));if(busy){c.spd=0;if(c.faceTo&&!c.dead)face(c,c.faceTo,dt,c.k.turn*2);}
+      const busy=c.dead||c.hold||(t<c.playUntil&&(c.play==='hurt'||c.play==='attack'));if(busy){c.spd=0;if(c.faceTo&&!c.dead)face(c,c.faceTo,dt,c.k.turn*2);}
       if(!seen){if(c.g)c.g.visible=false;if(c.dead)c.hov=0;c.acc+=dt;if(c.acc<1/CREA.thinkHz)continue;const a=Math.min(1,c.acc);c.acc=0;if(!busy){this.think(c,a,t,you);steer(c,a,t);}c.y=null;continue;}
       drawn++;if(!busy){this.think(c,dt,t,you);steer(c,dt,t);}
       if(!c.g){if(c.nobody||!LIB[c.file]){if(!c.nobody)buildBody(c);continue;}if(this.made!==this.frame||this.madeN<2){if(this.made!==this.frame){this.made=this.frame;this.madeN=0;}this.madeN++;buildBody(c);}if(!c.g)continue;}   // two new bodies a frame at most: no hitch
-      c.g.visible=true;if(c.born!=null){const g=Math.min(1,(t-c.born)/.9);c.g.scale.setScalar(Math.max(.02,g*g*(3-2*g)));if(g>=1)c.born=null;}c.adt=(c.adt||0)+dt;place(c,dt,t,every===1);const inkOn=d<CREA.inkM*(c.boss?2.5:1);if(c.inkOn!==inkOn){c.inkOn=inkOn;c.inks.forEach(i=>i.visible=inkOn);}
+      c.g.visible=true;if(c.born!=null){const g=Math.min(1,(t-c.born)/.9);c.g.scale.setScalar(Math.max(.02,g*g*(3-2*g)));if(g>=1)c.born=null;}
+      if(c.fadeAt!=null&&t>=c.fadeAt){const g=1-(t-c.fadeAt)/.9;if(g<=0){c.fadeAt=null;freeBody(c);c.away=true;continue;}c.g.scale.setScalar(Math.max(.02,g*g));}c.adt=(c.adt||0)+dt;place(c,dt,t,every===1);const inkOn=d<CREA.inkM*(c.boss?2.5:1);if(c.inkOn!==inkOn){c.inkOn=inkOn;c.inks.forEach(i=>i.visible=inkOn);}
       if((this.frame+c.id)%every===0){animate(c,c.adt,t);c.adt=0;if(every===1)full++;}
       if(d<CREA.midM){const S=this.shadows[P.i];if(sh[P.i]<S.instanceMatrix.count){const r=c.size*c.k.r*(c.k.hover?.7:1);_t.copy(c.u).multiplyScalar(w.R+c.y+.05);basis(c.u,c.f,_q);const L=c.file==='elk'||c.file==='elephant'||c.file==='rabbit'?1.35:c.file==='helldrake'?1.7:c.file==='titanoboa'?1.2:1;_m.compose(_t,_q,_t2.set(r*(c.file==='titanoboa'?.35:.85),1,r*L));S.setMatrixAt(sh[P.i]++,_m);}}}
     this.shadows.forEach((S,i)=>{S.count=sh[i];S.instanceMatrix.needsUpdate=true;});
     const W=this.walker;if(W){if(W.roarT>0)W.roarT-=dt;W.step(dt,t,you,(k,a,u)=>this.event(k,a,u));if(W.g){W.g.visible=true;if(W.P.w.root.visible)W.pose(t);}}
     this.stepPuffs(dt,camS);this.lod.drawn=drawn;this.lod.full=full;},
-  think(c,dt,t,you){if(c.lead&&c.herd.leaving&&!c.k.stay&&!walkerThreat(c))leave(c,t,you);else if(c.lead)thinkLead(c,t,you);else thinkMob(c,t,you);
+  think(c,dt,t,you){if(this.fighter&&this.fighter(c,dt,t,you))return;   // wildfight.js: in a fight (true = it decided)
+    if(c.lead&&c.herd.leaving&&!c.k.stay&&!walkerThreat(c))leave(c,t,you);else if(c.lead)thinkLead(c,t,you);else thinkMob(c,t,you);
     if(c.state==='watch'&&you&&you.P===c.P){if(t>c.until-7.2)face(c,you.u,dt);}
     if(c.roar&&c.g&&c.spd<.3&&(c.state!=='watch'||t>c.until-5)){c.roar=false;if(play(c,'special',t))this.event('roar',c);else play(c,'idle2',t);}},
   /* being hit, attacking, dying (no damage or fighting yet: these only play the clips). to = a planet spot to face, or null */
   hurt(c,to){if(!c||c.dead)return false;c.faceTo=to||null;return play(c,'hurt',this.t);},
   attack(c,to){if(!c||c.dead)return false;c.faceTo=to||null;return play(c,'attack',this.t);},
   kill(c,reviveS){if(!c||c.dead)return false;c.dead=true;c.deadAt=this.t;c.reviveAt=this.t+(reviveS||R(20,25));c.play=null;c.playUntil=0;c.dest=null;c.want=0;c.spd=0;c.hv=0;if(c.cur==='death')c.cur=null;this.event('die',c);return true;},
+  // beaten (wildfight.js): death, it lies there lieS, sinks away, and is back after backS near its group, out of your sight
+  slay(c,backS,lieS){if(!this.kill(c,1e9))return false;c.fadeAt=this.t+(lieS==null?8:lieS)+(c.act&&c.act.death?c.act.death.getClip().duration:0);c.backAt=this.t+Math.max(backS,(lieS||8)+3);return true;},
+  back(c,you){const h=c.herd,P=c.P,w=P.w,mate=h&&h.all.find(o=>o!==c&&!o.dead&&!o.away),at=mate?mate.u:h?h.u:c.home;c.backAt=this.t+3;
+    for(let i=0;i<20;i++){const u=from(at,someTan(at),R(2,9)+c.size*c.k.r*2,w.R);if(you&&you.P===P&&arc(u,you.u,w.R)<25)continue;if(!standable(P,u,c,null))continue;
+      Object.assign(c,{u,f:someTan(u),y:null,away:false,dead:false,fadeAt:null,hov:c.k.hover||0,hv:0,lift:0,hold:false,state:'rest',until:this.t+R(2,6),dest:null,spd:0,hp:c.max,born:this.t,cur:null,play:null,playUntil:0});c.reviveAt=0;return true;}
+    return false;},
   revive(c){c.dead=false;c.hov=c.k.hover||0;c.hv=0;c.state='rest';c.until=this.t+R(2,6);c.dest=null;},   // gets up after a while (no respawn rules yet)
   // the nearest living creature to spot u on planet P (bosses too), within maxM metres
-  nearest(P,u,maxM){let b=null,bd=maxM||1e9;for(const c of this.list){if(c.P!==P||c.dead)continue;const d=arc(c.u,u,P.w.R);if(d<bd){bd=d;b=c;}}return b;},
+  nearest(P,u,maxM){let b=null,bd=maxM||1e9;for(const c of this.list){if(c.P!==P||c.dead||c.away)continue;const d=arc(c.u,u,P.w.R);if(d<bd){bd=d;b=c;}}return b;},
   event(k,a,u){if(this.onEvent)this.onEvent(k,a,u);const W=this.walker;
     if(k==='foot'){const w=a.P.w,rr=5.2*a.s/WALK.scale*1.25;let n=0;for(const it of w.items){if(it.dead)continue;const d=arc(it.u,u,w.R);if(d>rr+Math.min(3,it.cols&&it.cols[0]?it.cols[0].r:0))continue;if(++n>6)break;const dir=tan(u,it.u);
           try{if(it.group==='buildings')w.hitItem(it,500,0,dir);else if(it.breakable)w.breakItem(it,dir,20);}catch(e){console.error(e);}}   // what it steps on goes flat (it grows back as set in World Studio 3D)
@@ -375,6 +385,6 @@ Pop.prototype={
     if(this.walker&&this.walker.g){this.walker.g.parent&&this.walker.g.parent.remove(this.walker.g);this.walker.g=null;}
     (this.shadows||[]).forEach(s=>{s.parent&&s.parent.remove(s);s.geometry.dispose();s.material.dispose();});this.puffs.forEach(p=>p.m.parent&&p.m.parent.remove(p.m));this.puffs=[];this.P.forEach(P=>{if(P.dust){P.dust.dispose();P.dust=null;}});this.list=[];this.herds=[];this.slots=[];this.walker=null;},
 };
-const api={load,LIB,Pop,Walker,arc,from,tan,someTan,turn,standable,solidAt,WALK,buildBody,freeBody,source:null};
+const api={load,LIB,Pop,Walker,arc,from,tan,someTan,turn,standable,solidAt,WALK,buildBody,freeBody,angleTo,face,walkV,runV,play,source:null};
 return api;
 })();
