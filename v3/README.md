@@ -3031,6 +3031,43 @@ the arm from a model that I think would be great on another".
   .bat. Checked headless (Mannequin_Female arm -> Mannequin_Male, mirrored; Lucia arm -> Mannequin_Male; Mannequin_Female
   arm -> Lucia: saved, re-parsed with its rig, 36 / 36 clips, played), not on Windows.
 
+## Asset Review 3D (Daniel 2026-12-27)
+
+"Since this project is becoming so big, I do still want to be actually giving consideration to everything going in. So create a fun game that takes all the
+assets needed to be updated or reviewed for a specific category of something associated to them quickly."
+`Asset Review 3D.bat` -> `v3/tools/assetreview3d.html` (page `v3/js/assetreview.js`, list `v3/tools/review_manifest.py` -> `v3/data/review.gen.js`, gitignored).
+
+- **Deck** = one category x one thing to judge. Categories: Creatures (`v3/assets/creatures`, or the Rig Forge copy in `characters/monsters/` when Monster Studio
+  lists it as edited), Fighter moves (`characters/<name>/*.glb`; clips-only files are worn by the test body `ual_swordsman.glb` through `retarget.js`, like Rig
+  Forge; `*_drafts.glb` left out; their Look is only judged on files with a mesh), Weapons (names / kind / grip note from `weapons3d.js`), Base bodies,
+  Body parts & hair, Wardrobe (shown worn on its `_body` Female / Male, camera on the piece from the front, thumbnail beside it), Environment kits (one card
+  per prop = root node of the kit, id `<path>@<node name>`, the kit as its folder; its triangles, the part named in the to-do list).
+  Things to judge: **Look**, or one clip by name (every creature's `death`, every fighter's `attack_normal` ...), listed with how many are still to judge.
+- **What is dealt**: by default only what needs you, never judged or changed since you judged it ("new + changed"); also "still Needs work" and "everything",
+  a folder filter and the round size. Changed ones come first, with your old verdict and note on the card ("You said: feet slide"), so a fix is checked against
+  what you asked for.
+- **Fingerprints** (`review_manifest.py`): per .glb a `look` hash (nodes, meshes, skins, materials, textures, pictures) and one hash per clip (that clip's own
+  keys), sha1, 16 hex, all by CONTENT (an accessor's own bytes, never its index or a shared view), so re-baking one creature's walk brings back only its walk
+  (checked by flipping one byte of alphawolf's walk). Two clips with one name: only the first is listed (three.js finds the first). Files are re-read only when size / time change (`v3/data/review_hash.cache.json`); the first run
+  reads every model once (about 5-35 s for ~1 GB here).
+- **Play**: Needs work (← / A; then 1-8 pick what is wrong, an optional note, Enter), Skip (↓ / S, back of the deck), Good (→ / D), Love it (↑ / W), Z undo,
+  Q slow-mo, Space pause, R turntable, H the 1.8 m person, F frame, Esc decks. Drag turns, wheel zooms; the side panel lists the model's other clips to
+  watch (the verdict stays on the dealt one). Creatures stand as the game stands them (`creaturecast.js` size / base / middle / yaw); the rest keep their own
+  units, feet on the floor. Badges: New, Changed, "Move made by Claude" (creature `made`), missing moves (`lacks`), still pose only (`held`).
+- **Considered, not rushed** (Claude's call): the verdict buttons fill while you look (one play of the move, 0.7-3.2 s, or 1.3 s of turning) and refuse
+  before that ("Look before judging", on by default). Points: 10 for every verdict (so points never lean the answer), +5 for a note on Needs work, +4 for
+  re-judging a change; runs are counted ("10 in a row!") but pay nothing extra; speed earns nothing. Ranks Intern -> Legend of the vault, a round summary with confetti, sounds made in
+  the page (mute button).
+- **Saved**: `characters/review/review3d.json` (`pb_review3d`: `verdicts` {"<path>#look" or "<path>#clip:<name>": {v good / love / work, fp, reasons,
+  note, at, path, cat, asp, name, was}}, `player` xp / best / rounds), merged by newest verdict per card when another copy wrote it, and
+  `characters/review/review_todo.md`: every standing Needs work, grouped, with the reasons and notes, for Claude ("Copy the to-do list" puts it on the clipboard).
+  The browser keeps a copy, so verdicts made before the folder is linked are saved once it is. Live sync + Edit in like the other studios (Edit in from
+  another studio with `?file=` deals that model first).
+- **Open it with the .bat**: opened any other way (another studio's Edit in, a double-click on the page) the browser cannot read the models from disk, so the
+  page says so in the middle instead of dealing (it tests one read at start). The first Update V3 after this tool came out could not fetch the .bat yet
+  (the updater lists what it fetches and ran its old copy): a second Update V3 brings it.
+- Not done: scenes (they need their cast), FX and planets (not .glb files), judging more than one thing per card.
+
 ## Character Studio 3D (Daniel 2026-12-13)
 
 `Character Studio 3D.bat` -> `v3/tools/charstudio3d.html`: make and customise characters from the CC0 bodies, outfit

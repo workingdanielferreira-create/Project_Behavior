@@ -16,6 +16,7 @@
           FX Studio 3D: the character, on that action;
           Interaction Studio 3D: a scene (characters/scenes/<Scene>.glb), else the character / base steps into the scene;
           World Studio 3D: a scene plays on the planet, where its place is picked; anything else = just the planet (every fighter's).
+          Asset Review 3D: the model (file / base under characters/) is dealt first, on that action's clip when it has one.
    Plain script: global PBEditIn. Uses PBSync.ask (js/livesync.js) for its questions when loaded, else confirm(). */
 var PBEditIn = (function () {
   var STUDIOS = [
@@ -28,7 +29,8 @@ var PBEditIn = (function () {
     {id: 'interactionstudio', name: 'Interaction Studio 3D', file: 'interactionstudio3d.html', note: 'scenes: characters meeting, colliding, reacting'},
     {id: 'worldstudio', name: 'World Studio 3D', file: 'worldstudio3d.html', note: 'the planet, environment, destructibles; where a scene stands'},
     {id: 'monsterstudio', name: 'Monster Studio 3D', file: 'monsterstudio3d.html', note: 'monsters: stats, levels, groups, where and when they live'},
-    {id: 'assetstudio', name: 'Asset Studio 3D', file: 'assetstudio3d.html', note: 'cut a part out of any model, put it on another'}
+    {id: 'assetstudio', name: 'Asset Studio 3D', file: 'assetstudio3d.html', note: 'cut a part out of any model, put it on another'},
+    {id: 'assetreview', name: 'Asset Review 3D', file: 'assetreview3d.html', note: 'judge every model of one category, one thing at a time (look or one move)'}
   ];
   var KEYS = ['char', 'base', 'file', 'action'];
   var P = (function () { var q = new URLSearchParams(location.search), o = {}; KEYS.forEach(function (k) { o[k] = q.get(k) || ''; }); return o; })();
