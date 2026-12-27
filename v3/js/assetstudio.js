@@ -126,8 +126,9 @@ function drawCutNote() { const s = A.src, el = $('cutNote'); if (!s) { el.textCo
   if (!$('assetName').value && pi.root) $('assetName').placeholder = cleanName(stem(s.path)) + '_' + rtCanon(pi.root.name).replace(/[^\w]/g, ''); }
 /* pointer: drag on the model = draw (or pick), off the model = orbit */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-function hitAt(ev) { const s = A.src; if (!s) return null; const r = cvs.getBoundingClientRect(); mouse.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
-  const list = s.disp.map(d => d.mesh), hits = ray.intersectObjects(list, false); const h = hits.find(x => x.face && (restMat.visible || !s.part || x.face.materialIndex === 0)); if (!h) return null;
+/* partOnly: only the part is hit (the eraser reaches it through the rest of the model in front of it) */
+function hitAt(ev, partOnly) { const s = A.src; if (!s) return null; const r = cvs.getBoundingClientRect(); mouse.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
+  const list = s.disp.map(d => d.mesh), hits = ray.intersectObjects(list, false); const h = hits.find(x => x.face && ((restMat.visible && !partOnly) || !s.part || x.face.materialIndex === 0)); if (!h) return null;
   const d = s.disp[h.object.userData.mi], M = s.S.meshes[h.object.userData.mi], t = d.order[h.faceIndex], g = M.t0 + t, S = s.S; let best = -1, bd = Infinity;
   for (let c = 0; c < 3; c++) { const n = S.tn[g * 3 + c], dd = (S.np[n * 3] - h.point.x) ** 2 + (S.np[n * 3 + 1] - h.point.y) ** 2 + (S.np[n * 3 + 2] - h.point.z) ** 2; if (dd < bd) { bd = dd; best = n; } }
   return {node: best, tri: g, p: h.point.clone(), sx: ev.clientX, sy: ev.clientY}; }
@@ -140,7 +141,7 @@ function closeLoop() { const s = A.src, O = s && s.open; if (!O || O.nodes.lengt
   else { setTool('pick'); status('Loop closed. The highlighted side is the part (Pick part: click a side to swap). Save asset keeps it.'); } }
 const drag = {on: false, moved: false, ev: null, start: null};
 $('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.altKey || A.tab !== 'cut' || !A.src) return;   // Alt + drag turns the view, even over the model
-  const h = hitAt(ev); if (!h) return;
+  const h = hitAt(ev, A.tool === 'erase' && !ev.shiftKey); if (!h) return;
   ctl.enabled = false; drag.on = true; drag.moved = false; drag.start = h; drag.id = ev.pointerId;
   if (A.tool === 'erase') { if (!A.src.part) { drag.on = false; ctl.enabled = true; status('Close a loop first: the eraser trims the part it makes.', true); return; } pushHist(); drag.add = ev.shiftKey; rub(h, drag.add); return; }
   if (A.tool === 'draw') { const s = A.src; pushHist(); if (!s.open) s.open = {nodes: [h.node], isl: s.S.isl[h.node]};
@@ -152,7 +153,7 @@ window.addEventListener('pointermove', ev => { if (drag.on && ev.pointerId === d
 window.addEventListener('pointerup', ev => { if (!drag.on || ev.pointerId !== drag.id) return; dragTick(); drag.on = false; ctl.enabled = true;
   if (A.tool === 'pick' && !drag.moved && A.src && A.src.loops.length) { const s = A.src; pushHist(); s.picks.push(drag.start.tri); redrawCut(); status('Picked. Click again to undo that pick, or Save asset.'); }
   else if (A.tool === 'draw') drawCutNote(); });
-function dragTick() { const ev = drag.ev; drag.ev = null; if (!ev || !drag.on) return; if (A.tool === 'erase') { const h = hitAt(ev); if (h) rub(h, drag.add); return; } if (A.tool !== 'draw') return; const h = hitAt(ev); if (!h) return; if (addTo(h.node)) drawLines(); }
+function dragTick() { const ev = drag.ev; drag.ev = null; if (!ev || !drag.on) return; if (A.tool === 'erase') { const h = hitAt(ev, !drag.add); if (h) rub(h, drag.add); return; } if (A.tool !== 'draw') return; const h = hitAt(ev); if (!h) return; if (addTo(h.node)) drawLines(); }
 function setTool(t) { A.tool = t; $('toolDraw').setAttribute('aria-pressed', t === 'draw'); $('toolPick').setAttribute('aria-pressed', t === 'pick'); $('toolErase').setAttribute('aria-pressed', t === 'erase'); $('eraseRow').hidden = t !== 'erase'; brush.visible = false; $('viewWrap').className = A.tab === 'cut' ? t : ''; }
 $('toolDraw').onclick = () => setTool('draw'); $('toolPick').onclick = () => setTool('pick'); $('toolErase').onclick = () => eraserOn();
 $('closeBtn').onclick = closeLoop; $('undoBtn').onclick = undo; $('clearBtn').onclick = clearCut; $('showRest').onchange = () => { restMat.visible = $('showRest').checked; };
@@ -173,7 +174,7 @@ function rub(h, add) { const s = A.src, S = s.S, r = +$('eraseR').value / 100, P
   brush.position.copy(h.p); brush.scale.setScalar(r); brush.visible = true; if (changed) redrawCut(); }
 $('eraseR').oninput = () => { $('eraseRN').value = $('eraseR').value; }; $('eraseRN').onchange = () => { $('eraseR').value = $('eraseRN').value; };
 $('eraseClear').onclick = () => { const s = A.src; if (!s || !s.edit.some(v => v)) return; pushHist(); s.edit = new Int8Array(s.S.nt); redrawCut(); status('Eraser strokes taken back.'); };
-$('viewWrap').addEventListener('pointermove', ev => { if (A.tool !== 'erase' || A.tab !== 'cut' || drag.on) return; const h = hitAt(ev); brush.visible = !!h; if (h) { brush.position.copy(h.p); brush.scale.setScalar(+$('eraseR').value / 100); } });
+$('viewWrap').addEventListener('pointermove', ev => { if (A.tool !== 'erase' || A.tab !== 'cut' || drag.on) return; const h = hitAt(ev, !ev.shiftKey); brush.visible = !!h; if (h) { brush.position.copy(h.p); brush.scale.setScalar(+$('eraseR').value / 100); } });
 /* save the part as an asset (+ a picture of it) */
 const thumbR = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const r = new THREE.WebGLRenderer({canvas: c, antialias: true, preserveDrawingBuffer: true, alpha: true}); r.outputEncoding = THREE.sRGBEncoding; return r; })();
 async function thumbOf(sc) { const ts = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, .001, 100); ts.add(new THREE.HemisphereLight(0xdde4ff, 0x30242a, .9)); const k = new THREE.DirectionalLight(0xffffff, .9); k.position.set(-.5, .8, 1); ts.add(k);
