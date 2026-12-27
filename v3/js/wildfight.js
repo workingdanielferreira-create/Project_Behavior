@@ -59,7 +59,7 @@ function wfTick(){if(!wfOn()){if(WF.px.length)wfReset();return;}
   if(WF.quiet>10)sides[0].team.forEach(f=>{if(f.wDown){f.wDown=false;f.stun=0;f.hp=Math.max(f.hp,f.max*.25);callout(f.k.name.toUpperCase(),'Back on its feet','#8fe0b0',1,true);}});
   if(you&&me&&!WF.down&&tick>=WF.scan){WF.scan=tick+15;const R=you.P.w.R,lv=me.lvl||1;
     for(const c of pop.list){if(c.P!==you.P||c.dead||c.away||c.fight||c.flee)continue;const m=wfM(c);if(!m||m.fight!=='hunt'||!(m.aggro_m>0))continue;
-      const ag=m.aggro_m*clamp(1+.05*(c.level-lv),.5,1.5);if(you.alt>6+(c.k.hover?(c.hov||0)+c.size:0))continue;if(Creatures3D.arc(c.u,you.u,R)<ag)wfEngage(c,t,false);}}
+      const ag=m.aggro_m*clamp(1+.05*(c.level-lv),.5,1.5);if(you.alt>c.size*1.1+1.5+(c.k.hover?c.hov||0:0))continue;if(Creatures3D.arc(c.u,you.u,R)<ag)wfEngage(c,t,false);}}
   wfPick(me);}
 function wfStep(p,t,you,me){const c=p.creature;if(!c||c.dead||c.away||c.dropped){wfUnbind(p);return;}
   if(p.stun>0)p.stun--;if(p.iframe>0)p.iframe--;if(p.parry>0)p.parry--;if(p.block>0)p.block--;
