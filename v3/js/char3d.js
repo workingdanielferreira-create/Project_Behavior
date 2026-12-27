@@ -61,6 +61,8 @@ const C3D_BASES = [
   // Mr D's own downloads (2026-12-26): their own skeletons, credits in characters/bases/CREDITS.md
   {id: 'dl_goku', name: 'Goku', file: 'bases/downloads/Goku.glb', src: 'downloads', sex: 'male', skins: [], noface: true},
   {id: 'dl_naruto', name: 'Naruto', file: 'bases/downloads/Naruto.glb', src: 'downloads', sex: 'male', skins: []},
+  {id: 'dl_naruto_lowpoly', name: 'Naruto (Sage mode, low poly)', file: 'bases/downloads/Naruto_LowPoly.glb', src: 'downloads', sex: 'male', skins: []},   // Mr D 2026-12-27
+  {id: 'dl_naruto_part2', name: 'Naruto (Part 2)', file: 'bases/downloads/Naruto_Part2.glb', src: 'downloads', sex: 'male', skins: []},
   {id: 'dl_raphael', name: 'Raphael (turtle)', file: 'bases/downloads/Raphael.glb', src: 'downloads', sex: 'male', skins: [], noface: true},
   {id: 'dl_berserk_armour', name: 'Berserk armour', file: 'bases/downloads/Berserk_Armour.glb', src: 'downloads', sex: 'male', skins: [], noface: true},
   {id: 'dl_martial_artist', name: 'Martial artist (scarf)', file: 'bases/downloads/Martial_Artist.glb', src: 'downloads', sex: 'female', skins: []},

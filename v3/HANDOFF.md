@@ -2,6 +2,11 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Two more Naruto bases (2026-12-27)
+Daniel: "unpack and implement these naruto rigs" (two Sketchfab .glb, CC BY 4.0). Character Studio bases `dl_naruto_lowpoly` (Sage mode) and `dl_naruto_part2`,
+tool `v3/tools/base_download.mjs`, README "Mr D's own downloads". Claude's calls: bases like the other downloads (not fighters), the run clip and outline shells
+left out, the tie re-pose. Checked headless only (rest + game clips through char3d.js), not on Windows.
+
 ## Anime filter (2026-12-27)
 Round 2 (reviewer 8.0/10): body lift + rim (dark fighters show 3 tones), mountains as flat facets in their design colours (paintRegions), ground-paint strokes flattened (PB_FLAT marker in groundpaint.js). Left: back weapon still a little jagged, Wild grass slightly speckled.
 Daniel picked "option 3" (three.js toon material + OutlineEffect) from 5 drafts / 3 ready-made filters. `v3/js/anime3d.js` + vendored
