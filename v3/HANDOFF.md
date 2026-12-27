@@ -2,6 +2,13 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Attacks on the mouse (Mr D 2026-12-27)
+
+- Asked: "Change J attack to left click, K attack to Ctrl + left click, I attack to scroll wheel click." Done in `input.js` (`gamePress`, `MOUSE_SLOT`,
+  `mouseAttacks`); L and the gamepad are unchanged. The codes stay `KeyJ` / `KeyK` / `KeyI` inside the game.
+- Claude's calls, not his: the letter keys no longer attack (replaced, not doubled); wheel click used to be lock-on, now T only; EX special (was Shift+K) =
+  Shift + Ctrl + left click; the click that captures the cursor does not attack; leaving the page with Ctrl held in a fight asks first (Ctrl+W in a normal tab).
+
 ## Fixed third-person camera, T-only targeting, no homing without a lock (2026-12-27)
 - Daniel: remove auto targeting (T only), a fixed third-person camera that never lags, pulls out, goes top-down or turns by
   itself, and homing only on the T target. README "Fixed third-person camera + T-only targeting". `combo.js youFree / aimOf`

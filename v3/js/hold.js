@@ -1,6 +1,6 @@
 'use strict';
 /* Hold attacks (Daniel 2026-11-28). Holding an attack key plays that key's hold action:
-   J = attack_hold, K = attack_special_hold, L = attack_special_2_hold, I = ultimate_hold.
+   left click = attack_hold, Ctrl + left click = attack_special_hold, L = attack_special_2_hold, wheel click = ultimate_hold.
    - The press still fires the tap action at once (no lag). If the key is still down after settings.holdMs, the hold
      action cuts in and replaces it (the tap's FX already out keep going).
    - Variants (js/conds3d.js holdNames): a position _up (R held) / _down (F held) / _air (airborne) and a direction

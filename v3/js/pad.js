@@ -2,7 +2,7 @@
 /* Gamepad (Daniel 2026-12-03, "action layout"; Xbox names, standard mapping, PlayStation buttons in the same places).
    Buttons are sent to the game as the matching keyboard keys, so every key rule (buffer, holds, cancel windows, menus) is
    the same for both:
-     A jump (R) · B dash (Space) · X chain (J) · Y special (K) · RB special 2 (L) · RT ultimate (I) · LB parry (Ctrl+Space)
+     A jump (R) · B dash (Space) · X chain (KeyJ) · Y special (KeyK) · RB special 2 (L) · RT ultimate (KeyI) · LB parry (Ctrl+Space)
      LT held = lock-on (T on press, T again on release) · D-pad up transform (G), down fast fall / descend (F),
      left / right tag (Q / E) · View camera behind you (C) · Start pause (Esc).
    Sticks: LEFT = move (pad.js padDir -> input.js readDir), how far it is pushed = speed (walk .. run); click L3 = sprint Lv2,

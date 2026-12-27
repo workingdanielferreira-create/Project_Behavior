@@ -10,7 +10,7 @@
      - reach: melee hits / the attack reach check reach settings.comboReachPct % further on a juggled target.
    Auto chase (settings.comboChase, default OFF): after a hit that knocks the target back, a melee attacker snaps after it
    (to the spot in front of where it will be). With it off, your Space snap (no WASD) catches a flying target in front.
-   Lock-on (T or middle mouse, your fighter only): locks onto the on-field enemy (Training: the dummy nearest when you
+   Lock-on (T, your fighter only): locks onto the on-field enemy (Training: the dummy nearest when you
    press it, kept until you release / it goes); WASD is relative to the line to it (W in, S out, A / D circle it), the
    camera turns to keep it ahead of you (camera.js, single-player camera; mouse left / right ignored), and
    attacks home in: J (and K / L / I for melee kits) snap to it first when it is out of reach (up to settings.lockHomePx). */

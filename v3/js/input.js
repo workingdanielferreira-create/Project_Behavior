@@ -1,5 +1,8 @@
 'use strict';
-/* Input: keyboard state, camera-relative WASD, commands (snap, chain, skills, intents, tag, jump / fast fall or fly, sprint, camera recenter, control level). Mouse look: camera.js. */
+/* Input: keyboard state, camera-relative WASD, commands (snap, chain, skills, intents, tag, jump / fast fall or fly, sprint, camera recenter, control level). Mouse look: camera.js.
+   Attacks are on the mouse (Mr D 2026-12-27): left click = KeyJ (normal chain), Ctrl + left click = KeyK (special), wheel click = KeyI
+   (ultimate); L (special 2) stays a key. KeyJ / KeyK / KeyI (and "J / K / I" in comments) are still the names of those attack slots in
+   the code; the letter keys themselves no longer attack. The gamepad (pad.js) sends the same codes. */
 /* ================= input ================= */
 const keys={};let inputDir=null;const GAMEK={KeyR:1,KeyF:1,KeyC:1,KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Space:1,KeyJ:1,KeyK:1,KeyL:1,KeyI:1,Digit1:1,Digit2:1,Digit3:1,Digit4:1,KeyQ:1,KeyE:1,KeyT:1,KeyG:1,KeyV:1,Tab:1,Escape:1,KeyP:1};
 let inputMag=1;   // how far the move input is pushed (0..1): keys = 1, the pad's left stick = its depth (pad.js)
@@ -17,15 +20,34 @@ function readDir(){let x=0,y=0;const ps=padDir();inputMag=1;if(ps){x=ps[0];y=ps[
   const F=[Math.cos(ca),Math.sin(ca)],Rt=[-F[1],F[0]];return [F[0]*(-y)+Rt[0]*x,F[1]*(-y)+Rt[1]*x];}
 const DIR_CUT_RAD=25*Math.PI/180;   // a heading change bigger than this between two reads = a cut
 const dirHold={mask:0,off:0,cam:null};
+const MOUSE_SLOT={KeyJ:1,KeyK:1,KeyI:1};
 window.addEventListener('keydown',ev=>{if(ev.code==='ShiftLeft'||ev.code==='ShiftRight'){if(!ev.repeat&&!Menu.isOpen()&&running&&!ended&&!paused)sprintKeyDown();return;}   // sprint (sprint.js)
-  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){if(ev.code==='Escape'&&camMouseJustLost())return;/* camera.js: the Esc that freed the mouse already paused */setPaused(!paused);return;}if(paused)return;if(ev.code==='Space'&&ev.ctrlKey){if(ev.isTrusted)PARRY_HELD.key=true;if(!ev.repeat)command('Parry');return;}   // held: parryphase.js hold parry
-  if(ev.shiftKey&&(ev.code==='KeyK'||ev.code==='KeyL'||ev.code==='Space')){if(!ev.repeat)command(ev.code==='KeyK'?'ExK':ev.code==='KeyL'?'ExL':'Flash');return;}   // energy.js: Shift+K / L = EX, Shift+Space = flash cancel / break free
-  keys[ev.code]=true;if(ev.repeat)return;holdPress(ev.code);command(ev.code);});   // holdPress: hold attacks (hold.js)
-window.addEventListener('mousedown',ev=>{if((ev.button!==1&&ev.button!==2)||Menu.isOpen()||!running||ended||paused)return;ev.preventDefault();if(ev.button===2)PARRY_HELD.mouse=true;command(ev.button===2?'Parry':'KeyT');});   // middle mouse = lock-on, right mouse = parry (Daniel 2026-12-03)
-window.addEventListener('mouseup',ev=>{if(ev.button===2)PARRY_HELD.mouse=false;});   // held right mouse = hold parry (parryphase.js)
+  if(Menu.isOpen()||!running||ended||!GAMEK[ev.code])return;ev.preventDefault();if(ev.code==='Escape'||ev.code==='KeyP'){if(ev.code==='Escape'&&camMouseJustLost())return;/* camera.js: the Esc that freed the mouse already paused */setPaused(!paused);return;}if(paused)return;if(ev.isTrusted&&MOUSE_SLOT[ev.code])return;   // moved to the mouse (only the pad still sends these)
+  if(ev.code==='Space'&&ev.ctrlKey){if(ev.isTrusted)PARRY_HELD.key=true;if(!ev.repeat)command('Parry');return;}   // held: parryphase.js hold parry
+  gamePress(ev.code,ev.shiftKey,ev.repeat);});
+// a game key or attack button goes down. Shift + special / special 2 = EX, Shift+Space = flash cancel / break free (energy.js)
+function gamePress(code,shift,repeat){
+  if(shift&&(code==='KeyK'||code==='KeyL'||code==='Space')){if(!repeat)command(code==='KeyK'?'ExK':code==='KeyL'?'ExL':'Flash');return;}
+  keys[code]=true;if(repeat)return;holdPress(code);command(code);}   // holdPress: hold attacks (hold.js)
+const mouseHeld={};   // button -> the attack slot it pressed (letting go of Ctrl first still releases the special)
+// a left / wheel press that is an attack: not on a HUD button, and not the click that only captures the cursor (if the browser
+// refused the last capture, clicks attack anyway)
+function mouseAttacks(ev){if(ev.target&&ev.target.closest&&ev.target.closest('.ck,button,input,select,textarea,a'))return false;
+  return ev.button!==0||!settings.mouseLook||!!document.pointerLockElement||camMouse.failedAt>camMouse.lostAt;}
+function mouseRelease(b){const c=mouseHeld[b];if(!c)return;delete mouseHeld[b];keys[c]=false;holdRelease(c);}
+window.addEventListener('mousedown',ev=>{if(ev.button>2||Menu.isOpen()||!running||ended||paused)return;
+  if(ev.button===2){ev.preventDefault();PARRY_HELD.mouse=true;command('Parry');return;}   // right mouse = parry (Daniel 2026-12-03)
+  if(ev.button===1)ev.preventDefault();   // no browser autoscroll
+  if(!mouseAttacks(ev))return;mouseRelease(ev.button);
+  const code=ev.button===1?'KeyI':ev.ctrlKey?'KeyK':'KeyJ';mouseHeld[ev.button]=code;gamePress(code,ev.shiftKey,false);});
+window.addEventListener('wheel',ev=>{if(ev.ctrlKey&&running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();},{passive:false});   // Ctrl held for the special: no page zoom
+// Ctrl held for the special + W: the game's own window lets the page keep it, a normal browser tab closes. Ask first, only then.
+let ctrlDown=false;for(const t of ['keydown','keyup'])window.addEventListener(t,ev=>{if(ev.isTrusted)ctrlDown=ev.ctrlKey;},true);
+window.addEventListener('beforeunload',ev=>{if(ctrlDown&&running&&!ended&&!paused){ev.preventDefault();ev.returnValue='';}});
+window.addEventListener('mouseup',ev=>{if(ev.button===2)PARRY_HELD.mouse=false;else mouseRelease(ev.button);});   // held right mouse = hold parry (parryphase.js)
 window.addEventListener('contextmenu',ev=>{if(running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();});   // right mouse is the parry in a fight
-window.addEventListener('keyup',ev=>{keys[ev.code]=false;if(ev.isTrusted&&/^(Space|ControlLeft|ControlRight)$/.test(ev.code))PARRY_HELD.key=false;holdRelease(ev.code);if(ev.code==='KeyV')sysLeapRelease();if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
-window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;PARRY_HELD.key=PARRY_HELD.mouse=PARRY_HELD.pad=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
+window.addEventListener('keyup',ev=>{if(ev.isTrusted&&MOUSE_SLOT[ev.code])return;keys[ev.code]=false;if(ev.isTrusted&&/^(Space|ControlLeft|ControlRight)$/.test(ev.code))PARRY_HELD.key=false;holdRelease(ev.code);if(ev.code==='KeyV')sysLeapRelease();if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;for(const b in mouseHeld)mouseRelease(b);ctrlDown=false;PARRY_HELD.key=PARRY_HELD.mouse=PARRY_HELD.pad=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;if(code!=='KeyT'&&code!=='KeyC'&&code!=='Tab'&&clashPress(code))return;   // clash3d.js: J / parry on the flash, J / K mash a beam struggle
   if((code==='KeyQ'||code==='KeyE')&&chainKey(code))return;if(chainHold()&&code!=='KeyC'&&code!=='Tab')return;   // chain3d.js: pick a partner; keys wait while one strikes
   if(code==='KeyJ'&&level!=='watch'&&ppCounterPress(f)){flashKey('KeyJ');f.buf=null;stats.pChains++;return;}   // parryphase.js: J in the counter window after a perfect parry
@@ -40,7 +62,7 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
   if(code==='KeyV'){if(level==='watch')return;sysLeapPress(f);return;}   // space3d.js: hold V = aim a planet leap, let go = leap
   if(code==='Tab'&&typeof wild!=='undefined'&&wild)return;   // wild.js: nobody to watch
   if(code==='Tab'){const L=['watch','commander','handson'];setLevel(L[(L.indexOf(level)+1)%3]);return;}
-  if(code==='KeyT'&&level!=='watch'){lockToggle();return;}   // lock-on (combo.js); middle mouse too
+  if(code==='KeyT'&&level!=='watch'){lockToggle();return;}   // lock-on (combo.js)
   if(level==='watch'){callout('Watch mode','Press Tab to take command','#9aa1bd',.6,true);return;}
   if(!retry)stats.inputs++;
   // Ctrl+Space: parry / deflect (parry.js). Works while staggered too (parry the counter back).
