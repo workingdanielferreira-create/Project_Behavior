@@ -53,7 +53,7 @@ function wfTick(){if(!wfOn()){if(WF.px.length)wfReset();return;}
   for(const p of WF.px.slice())wfStep(p,t,you,me);
   WF.foes=WF.px.filter(p=>p.on&&p.gone<=0&&!p.creature.dead);
   // who fights you; the hunters notice you
-  if(me&&me.wDown&&!WF.down){const s=sides[0],nx=s.team.findIndex((g,i)=>i!==s.on&&!g.wDown&&g.hp>0);if(nx>=0)wildTag(nx);}   // down: the next one comes in as soon as it can (not in mid-air)
+  if(me&&me.wDown&&!WF.down){me.stun=Math.max(me.stun,2);const s=sides[0],nx=s.team.findIndex((g,i)=>i!==s.on&&!g.wDown&&g.hp>0);if(nx>=0)wildTag(nx);}   // down: the next one comes in as soon as it can (not in mid-air)
   let n=0;for(const c of pop.list)if(c.fight&&!c.fight.evade&&!c.dead)n++;WF.eng=n;
   if(n)WF.quiet=0;else WF.quiet+=DT;
   if(WF.quiet>10)sides[0].team.forEach(f=>{if(f.wDown){f.wDown=false;f.stun=0;f.hp=Math.max(f.hp,f.max*.25);callout(f.k.name.toUpperCase(),'Back on its feet','#8fe0b0',1,true);}});
@@ -120,7 +120,7 @@ function wfThink(c,dt,t,you){const m=wfM(c);if(!m)return false;
   if(m.stay){c.dest=null;c.want=0;C3.face(c,you.u,dt);wfSwing(c,F,t,d,reach,you);return true;}
   // turns: only W.tokens at once come in to strike, the rest circle; a striker hands its turn on now and then
   if(!F.tok&&t>=F.tokWait){let n=0;for(const o of WILD.pop.list)if(o.fight&&o.fight.tok&&!o.fight.evade&&o.P===c.P)n++;if(n<W.tokens)F.tok=true;else F.tokWait=t+wfRnd(.4,1.2);}
-  if(d<reach+5)F.last=Math.max(F.last,t-W.leash_s*.5);   // close by and waiting its turn: still in the fight
+  if(d<reach+5&&you.alt<=c.size*1.1+1.5+(c.k.hover?c.hov||0:0))F.last=Math.max(F.last,t-W.leash_s*.5);   // close by and waiting its turn: still in the fight
   if(F.tok){if(d>reach*.85){const a=Math.abs(C3.angleTo(c.u,c.f,C3.tan(c.u,you.u)));if(d<12)C3.face(c,you.u,dt,c.k.turn*2.5);   // close in: turn harder, or it circles round you
       c.dest=you.u.clone();c.want=C3.runV(c)*(a<.5?1:a<1.2?.55:.25);c.state='travel';
       // a pounce from a few metres out
@@ -133,7 +133,7 @@ function wfThink(c,dt,t,you){const m=wfM(c);if(!m)return false;
 function wfSwing(c,F,t,d,reach,you,lunge){if(F.hitAt!=null||F.lunge||t<F.next||c.dead||!c.px||c.px.stun>0)return;
   if(you.alt>c.size*1.1+1.5+(c.k.hover?c.hov||0:0))return;   // you are above it: no swing (so it gives up in time)
   const C3=Creatures3D,m=wfM(c);
-  if(lunge){C3.face(c,you.u,1,9999);const b=C3.from(you.u,C3.tan(you.u,c.u),reach*.55,c.P.w.R);F.lunge={a:c.u.clone(),b,t0:t,dur:clamp(d/(9+c.size*2),.22,.55),h:Math.min(2.5,.25+c.size*.35)*wfRnd(.7,1.3)};}
+  if(lunge){const b=C3.from(you.u,C3.tan(you.u,c.u),reach*.55,c.P.w.R);if(!C3.standable(c.P,b,c,null))return;C3.face(c,you.u,1,9999);F.lunge={a:c.u.clone(),b,t0:t,dur:clamp(d/(9+c.size*2),.22,.55),h:Math.min(2.5,.25+c.size*.35)*wfRnd(.7,1.3)};}
   else if(d>reach*1.05||Math.abs(C3.angleTo(c.u,c.f,C3.tan(c.u,you.u)))>.5)return;
   const A=c.act&&c.act.attack,dur=A?A.getClip().duration:.7;WILD.pop.attack(c,you.u);
   F.hitAt=lunge?t+F.lunge.dur*wfRnd(.9,1.05):t+dur*wfRnd(.34,.5);F.last=t;WF.lastEx=t;F.next=(lunge?F.hitAt:t)+dur+m.attack_s/(F.rage||1)*wfRnd(.65,1.4);
