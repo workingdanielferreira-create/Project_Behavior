@@ -166,9 +166,20 @@ function ctExtract(S, inPart, loops, meta) { const scene = new THREE.Scene(), sk
     ng.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); ng.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     const mat = ctMat(o.material), m = new THREE.SkinnedMesh(ng, mat); m.name = 'Cutout_' + (o.name || 'mesh' + mi).replace(/[^\w\-]/g, '_'); m.frustumCulled = false; scene.add(m); m.updateMatrixWorld(true);
     m.bind(new THREE.Skeleton(bones), new THREE.Matrix4()); out.push(m); });
-  const seams = loops.map(L => { const a = []; L.forEach(v => { for (let c = 0; c < 3; c++) a.push(+S.np[v * 3 + c].toFixed(6)); }); return a; });
+  const bl = ctBoundaryLoops(S, inPart), seams = (bl.length ? bl : loops).map(L => { const a = []; L.forEach(v => { for (let c = 0; c < 3; c++) a.push(+S.np[v * 3 + c].toFixed(6)); }); return a; });
   scene.userData.pb_cutout = Object.assign({format: CT_FORMAT, version: CT_VERSION, seams}, meta || {});
   return {scene, meshes: out}; }
+/* the part's real edge: the loops of edges between a part triangle and a skin triangle left behind (= the drawn loops,
+   or where the eraser moved them). Loops much shorter than the longest (a small hole rubbed out inside the part) are
+   not seams. Open borders of the mesh (a sleeve's hem, nails) are not cut, so not seams either */
+function ctBoundaryLoops(S, inPart) { const nx = new Map();
+  for (let t = 0; t < S.nt; t++) { if (!inPart[t]) continue; for (let c = 0; c < 3; c++) { const nb = S.tnb[t * 3 + c]; if (nb < 0 || inPart[nb]) continue;
+      const a = S.tn[t * 3 + c], b = S.tn[t * 3 + (c + 1) % 3]; if (a === b) continue; let l = nx.get(a); if (!l) nx.set(a, l = []); l.push(b); } }
+  const out = [], P = S.np, len = L => { let d = 0; for (let i = 0; i < L.length; i++) { const a = L[i] * 3, b = L[(i + 1) % L.length] * 3; d += Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); } return d; };
+  for (const st of nx.keys()) { while ((nx.get(st) || []).length) { const L = [st]; let v = st;
+      for (let g = 0; g < 1e6; g++) { const l = nx.get(v); if (!l || !l.length) break; const w = l.pop(); if (w === st) break; L.push(w); v = w; }
+      const L2 = ctSimplify(L); if (L2.length >= 3) out.push(L2); } }
+  const ls = out.map(len), mx = Math.max(0, ...ls); return out.filter((L, i) => ls[i] >= mx * .25); }
 function ctTop(o) { let x = o; while (x.parent) x = x.parent; return x; }
 function ctHostBone(o) { let x = o.parent; while (x && !x.isBone) x = x.parent; if (x) return x; let b = null; ctTop(o).traverse(q => { if (!b && q.isBone) b = q; }); return b; }
 function ctNearBone(b, map) { let x = b; while (x && !map.has(x)) x = x.parent; return x || map.keys().next().value; }

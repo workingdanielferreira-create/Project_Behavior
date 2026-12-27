@@ -2960,9 +2960,15 @@ the arm from a model that I think would be great on another".
   line follows the mesh's own edges (A* over the welded surface, 0.1 mm weld, so UV / material seams are one surface).
   Enter (or Close loop) joins it. The part is the smaller side of the loop by default; Pick part (P) toggles sides /
   pieces. Several loops = a part with several cuts (e.g. a hand between two loops). Show the rest (R) greys the remainder.
-  Ctrl+Z / Backspace undo, Esc clears. Drag off the model or Alt + drag turns the view. Save as asset -> `characters/bases/cutouts/<Name>.glb` (+ `.png` thumbnail):
+  **Eraser** (E, Daniel 2026-12-27): rub skin out of the part, Shift + rub puts skin back (or adds skin past the loop,
+  Show the rest on); size slider / `[` `]`, Reset. Reach walks along the skin within the radius, so a stroke never goes
+  through a thin limb. The saved seam is the part's REAL edge (`ctBoundaryLoops`: edges between a part triangle and a
+  left-behind one; loops under a quarter of the longest = rubbed-out holes, not seams), so an erased edge is what gets
+  stitched. Ctrl+Z / Backspace undo, Esc clears. Drag off the model or Alt + drag turns the view. Save as asset -> `characters/bases/cutouts/<Name>.glb` (+ `.png` thumbnail):
   the part's meshes in rest pose, the model's whole skeleton (so it re-parses as a skinned body) and
   `scene.userData.pb_cutout` = {format `pb_cutout`, seams (loop points), bones the part uses, root bone, source, sex}.
+- Models open in their Character Studio default ("Make this the body's default" = `pieces_off` in the rig file): the
+  cut view and the put view both show the body as its rig file builds it (pieces off hidden, never cut or listed).
 - **2 · Put it on a model.** Pick an asset and a target. The part is carried bone by bone onto the target's skeleton (each
   RIG_SPEC bone head onto head, turned onto the target bone's direction, length fitted; Size / Thickness sliders), the
   same cut is found on the target, the target's own part is REMOVED (only its triangle list changes: every vertex stays,
