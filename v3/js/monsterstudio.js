@@ -88,7 +88,8 @@ let placing = false;
 async function placeAll() { if (placing) return; placing = true; try { const L = [...document.querySelectorAll('.mon')].map(e => e.dataset.id), used = {}, wid = M3.worldId, pn = wid ? M3.planets().length : 1, at0 = S.planet, S1 = {}; let nth = 0;
   // in a world of yours they are spread over its planets, and each planet is built to see what ground it has
   if (wid) { const to = {}; for (const id of L) { const p = pn > 1 && !CREATURES[M3.modelOf(id)].swim ? nth++ % pn : at0; (to[p] = to[p] || []).push(id); }
-    for (const p of Object.keys(to).map(Number).sort((a, b) => (a === at0) - (b === at0))) { S.planet = p; const w = await builtWorld(); if (M3.worldId !== wid) return; for (const id of to[p]) S1[id] = M3.suggest(id, w, p); } S.planet = at0; }
+    for (const p of Object.keys(to).map(Number).sort((a, b) => (a === at0) - (b === at0))) { let w = null; for (let i = 0; i < 4 && !(w && S.wp === p); i++) { S.planet = p; w = await builtWorld(); }   // (you may click another planet meanwhile)
+      if (M3.worldId !== wid) return; for (const id of to[p]) S1[id] = M3.suggest(id, S.wp === p ? w : null, p); } S.planet = at0; }
   for (const id of L) { const m = M3.get(id); if (!m) continue; if (livesHere(m)) { m.spawns[firstHere(m)].groups = 1; M3.put(id, m); continue; } const s = Object.assign(S1[id] || M3.suggest(id), {groups: 1}), k = s.planet + s.area; used[k] = (used[k] || 0) + 1;
     if (used[k] > 3 && /^(swamp|town|cave|farm|high)$/.test(s.area)) s.area = 'any';   // small places fill up: the rest of them live around it
     m.spawns.push(s); M3.put(id, m); } $('show').value = ''; S.spawn = firstHere(cur()); if (livesHere(cur())) S.planet = cur().spawns[S.spawn].planet; changed(); let n = 0; M3.planets().forEach((p, i) => M3.forPlanet(i).forEach(e => { n += e.s.groups * ((e.m.herd[0] + e.m.herd[1]) / 2 + (e.m.leader ? 1 : 0)); }));
