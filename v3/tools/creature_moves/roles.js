@@ -262,3 +262,5 @@ ROLES.orcwarrior.restA=38;{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].
 for(const [id,a,k] of [['griffin',26,36],['hydra',22,30],['spinebeast',24,34],['elementalcrab',22,30]])ROLES[id].clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:a,knee:k}))});
 {ROLES.shadowhand.o.whipLegs=1;ROLES.shadowhand.o.whipK=.6;}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('spermwhale',{swimA:28});T('bloop',{swimA:24,lunge:.6});T('seaserpent',{hitK:2.6});T('azureleviathan',{hitBend:7,lunge:.6});T('spermwhale',{lunge:.6});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('spinebeast',{settle:{floppyMax:20}});}
+ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:13,knee:16}))});
