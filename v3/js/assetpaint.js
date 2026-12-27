@@ -267,7 +267,7 @@ window.APaint = (() => {
     if (d.kind === 'cave') { const C3 = Cave3D; if (s.floor == null) { const f0 = C3.startAt(world, u), I = world.caveU ? world.caveU(u) : null, inside = !!(I && I.top - I.floor > 1); s.floor = f0; s.target = inside && (d.room || d.shaft) ? f0 : (d.room || d.shaft ? world.hTopU(u) : f0) - b.dp; }
       if (d.room || d.shaft) s.floor = s.target; else if (dir) s.floor = C3.next(s.floor, s.target, dir.length() * world.R, b.sl);
       const x = {a: d.id, u: f5(u), r: b.r, h: +s.floor.toFixed(2), c: b.c, z: seed(), k: s.k, g: b.g === 'yes' ? 1 : 0}; L.push(x); (s.cave = s.cave || []).push(x); ghost(u, b.r); s.n++; return; }
-    if (d.sculpt) { const x = {a: d.id, u: f5(u), r: b.r, h: b.h, z: seed(), k: s.k, f: b.f, p: b.p}; if (d.water) x.w = b.w; if (d.run) { x.q = b.q; (s.run = s.run || []).push(x); }
+    if (d.sculpt) { const x = {a: d.id, u: f5(u), r: b.r, h: b.h, z: seed(), k: s.k, f: b.f, p: b.p, o: 1}; if (d.water) x.w = b.w; if (d.run) { x.q = b.q; (s.run = s.run || []).push(x); }
       x.y = b.turn === 'stroke' ? (dir && dir.lengthSq() > 1e-12 ? sculptTurn(u, dir) : (s.lastTurn || 0)) : +rnd(0, Math.PI * 2).toFixed(3); s.lastTurn = x.y;
       L.push(x); ghost(u, b.r); s.n++; return; }
     if (d.kind === 'land' && d.link) { if (s.region) return; const x = {a: d.id, u: f5(u), r: b.r, h: b.h, z: seed(), k: s.k}; L.push(x); s.region = x; ghost(u, b.r); s.n++; return; }
