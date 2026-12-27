@@ -272,3 +272,5 @@ ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{
 ROLES.hydra.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:22,knee:30,yaw:12,tail:30}))});
 ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:16,knee:18,trot:1}))});
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('cyborgoni',{sideLimbK:.1});T('cragle',{sideLimbK:.05,sideSettle:.6});T('ghoul',{sideLimbK:.1,walk:Object.assign((ROLES.ghoul.o||{}).walk||{},{stride:.9,lift:.12})});T('hare',{atkK:-.5,lunge:6});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('seagull',{wingK:.15});T('swiftdragon',{dieT:1.1});}
+{ROLES.jellyfish.o=Object.assign(ROLES.jellyfish.o||{},{pulse:['Bone002']});}

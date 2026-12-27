@@ -82,7 +82,7 @@ function apply(R,P){reset(R);const H=R.H;
     // q' = Pw^-1 D Pw q
     const k=Pw.clone().invert().multiply(D).multiply(Pw);
     for(const t of [b,...(R.twins.get(b)||[])])t.quaternion.premultiply(k);}
-  if(P.scale)for(const n in P.scale){const b=R.byName[n];if(!b)throw new Error('scale '+n);const s=P.scale[n];
+  if(P.scale)for(const n in P.scale){const b=R.byName[n]||R.bones.find(x=>x.name.replace(/_\d+$/,'')===n);if(!b)throw new Error('scale '+n);const s=P.scale[n];
     // scale in bone local axes approximated: model axes mapped into bone local
     const bs=R.base.get(b).s;b.scale.set(bs.x*s[0],bs.y*s[1],bs.z*s[2]);}
   R.g.scene.updateMatrixWorld(true);
