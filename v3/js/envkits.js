@@ -275,6 +275,8 @@ function mergeStructure(world, group) {
     const part = {geo: o.geometry, mat: o.matrixWorld.clone().premultiply(inv), k};
     (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(part); if (o.children.some(c => c.isMesh && c.material === ink)) inkParts.push(part); });
   if (mods.length < 2) return 0;
+  // where its doors are (boxes in the group's own frame): painted vines keep them free (js/growth3d.js)
+  const doors = []; group.traverse(o => { if (!o.userData.door) return; const bx = new THREE.Box3(); o.traverse(q => { if (!q.isMesh || q.material === ink) return; if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); bx.union(q.geometry.boundingBox.clone().applyMatrix4(q.matrixWorld.clone().premultiply(inv))); }); if (!bx.isEmpty()) doors.push(bx); });
   const bake = (parts, material) => { let nv = 0, ni = 0; const hasUv = parts.every(p => p.geo.attributes.uv), hasCol = parts.some(p => p.geo.attributes.color);
     const csz = hasCol ? Math.max(...parts.map(p => p.geo.attributes.color ? p.geo.attributes.color.itemSize : 3)) : 0;
     for (const p of parts) { nv += p.geo.attributes.position.count; ni += p.geo.index ? p.geo.index.count : p.geo.attributes.position.count; }
@@ -296,7 +298,7 @@ function mergeStructure(world, group) {
   if (ink && inkParts.length) meshes.push(bake(inkParts, ink));
   for (const c of group.children.slice()) group.remove(c);
   const inner = new THREE.Group(); inner.name = 'merged'; meshes.forEach(m => inner.add(m)); group.add(inner);
-  group.userData.pbModules = mods; group.userData.merged = true; return mods.length; }
+  group.userData.pbModules = mods; group.userData.doors = doors; group.userData.merged = true; return mods.length; }
 
 return {FILES, SETS, CURVE, THEMES, THEME_IDS, BUDGET, matOf, mergeStructure, load, loadKit, loadKits, addWind, retry, ready, wanted, part, partOf, build, make, matFor, inkFor, disposeWorld,
   onLoad: f => { LISTEN.push(f); }, set source(f) { source = f; }, get source() { return source; }, state: k => K[k] ? K[k].state : null,
