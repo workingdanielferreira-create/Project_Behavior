@@ -1877,6 +1877,10 @@ Group **Moss & vines** of the Asset painter: Forest moss, Cushion moss, Star mos
 after `fill3d.js` (it adds its assets through `PAINT_EXTRA`); page half in `js/assetpaint.js`, tiles in `js/asseticons.js`.
 - **Where**: on the ground AND on things. Point at a rock, a trunk, a wall or a roof and the brush ring lies on it. Moss on the ground also creeps up what
   stands in the brush; vines painted at the foot of something climb it as high as "Climbs up to". Density: moss under 100 = patches; vines = how thick.
+- **On the coat stand real little plants** (`tufts`, up to 80,000 a patch, merged geometry): leafy fronds (forest), needle
+  cushions with fruit stalks (cushion), rosettes (star). Flat tones in the game's own shade steps, an ink line on the outer
+  outline only (`inkMat`), and far off (28 to 42 m) they sink into the coat. Up a trunk it climbs in uneven tongues, higher on
+  one side (`climbs`). Vines keep doors free (`userData.doors`)
 - **Moss = a coat, not a picture on the ground**: the triangles under the brush are copied, cut fine and lifted into swells and cushions (`coat`), so the
   outline changes too. The carpet texture never tiles: the shader cuts it into hexagons, each turned and shifted by its own dice (hex-tiling), from three
   sides, in planet space, so ground and rock share one unbroken coat; creases are dark, crowns light, the rim ends cushion by cushion.
