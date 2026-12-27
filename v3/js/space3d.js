@@ -258,7 +258,7 @@ function sysLeapRelease(){const t0=SYS.leapHold;SYS.leapHold=0;const f=sysPlayer
   const C=SC(),s=sysState(f);
   if(performance.now()-t0<C.leap_charge_ms||f.ko||f.stun>0||f.gone>0||tick<s.leapCd||(f.act&&actLocked(f))){deny('KeyV');return;}
   const aim=sysAimPlanet()||(typeof wildLeapAim==='function'?wildLeapAim():null);if(aim){sysLeap(f,aim,'To '+(aim.pl===SYS.home?'the far side':(SYS.pl[aim.pl].name?'':'the ')+sysName(aim.pl)));return;}
-  const e=enemyOf(f);if(e&&e.on&&!e.ko&&!e.phantom){sysLeap(f,sysLandingSpot(e,sysPos(f)),'Seeking '+e.k.name);return;}
+  const e=enemyOf(f);if(e&&e.on&&!e.ko&&!e.phantom&&!e.creature){sysLeap(f,sysLandingSpot(e,sysPos(f)),'Seeking '+e.k.name);return;}
   deny('KeyV');}
 // the camera centre's ray onto a planet (S): {P, pl} or null (too close to you = null)
 function sysAimPlanet(){const f=sysPlayer();if(!f)return null;const O=sceneToSig(cam.position),D=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion);

@@ -303,6 +303,14 @@ body:not(.wild) .wildtags{display:none}
 .wildtags b{font-weight:600}
 .wildtags .lead i,.wildtags .lead b{color:var(--gold)}
 .wildtags .boss{font-size:.92em}.wildtags .boss i,.wildtags .boss b{color:#ff9d8a}
+.wildtags div{flex-wrap:wrap;justify-content:center;max-width:16em}
+.wildtags s{display:block;flex-basis:100%;height:.32em;border-radius:.2em;background:rgba(10,13,28,.75);overflow:hidden;text-decoration:none}
+.wildtags s u{display:block;height:100%;background:#ff5a4a;transition:width .15s}
+.wildtags .tgt b{color:#fff;text-decoration:underline;text-decoration-color:#ff8a4a;text-underline-offset:.2em}
+.wildp .wxp{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.6em;padding:.35em 0;color:#b9c0d8;font-size:.9em}
+.wildp .wxp b{color:var(--gold)}.wildp .wxp em{font-style:normal;font-family:var(--f-mono);font-size:.9em}
+.wildp .wxp i{display:block;height:.42em;border-radius:.25em;background:rgba(255,255,255,.1);overflow:hidden}.wildp .wxp i u{display:block;height:100%;background:#8fe0b0}
+.wildp .wfight{color:#ff9d8a;font-size:.86em;padding-bottom:.3em}
 .wildp h3 time{float:right;font-family:var(--f-mono);font-size:.68em;letter-spacing:0;color:#b9c0d8;padding-top:.3em}
 .wildp .ww{display:flex;justify-content:space-between;align-items:baseline;gap:1em;padding:.4em 0;color:#b9c0d8}
 .wildp .ww b{color:var(--gold);font-family:var(--f-mono);font-size:1.15em}

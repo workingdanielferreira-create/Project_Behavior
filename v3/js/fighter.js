@@ -1,12 +1,14 @@
 'use strict';
 /* Fighters: creation (mkFighter), per-tick update (updFighter), altitude (jumps / flight, gravity.js), wall / ground splats. */
-function mkFighter(key,side){const k=KITS[key];const m=buildBody(k,key);
-  return Object.assign(m,{key,k,side,x:0,y:0,vx:0,vy:0,face:0,face3:0,hp:k.hp,max:k.hp,ko:false,on:false,
+function mkFighter(key,side){const k=KITS[key];const m=buildBody(k,key);return Object.assign(m,fighterFields(key,k,side));}
+// every per-fighter field (also wildfight.js's creature stand-ins, which have no body of their own)
+function fighterFields(key,k,side){
+  return {key,k,side,x:0,y:0,vx:0,vy:0,face:0,face3:0,hp:k.hp,max:k.hp,ko:false,on:false,
     act:null,stun:0,stunKind:'',cmbN:0,armor:0,gone:0,snap:null,snapCd:0,iframe:0,parry:0,block:0,reactCd:0,
     ni:0,lastNormal:-999,gapUntil:0,cds:{special:0,special2:0,ult:600},
     lastEnd:-999,lastWhiff:false,landedThisAct:false,lastLanded:-999,lastHurt:-999,hurts:[],
     tp:{intent:'neutral',since:0,until:0,n:0,done:0,mom:0,orbit:Math.random()<.5?1:-1,swayPh:rnd(0,TAU),swayMs:rnd(900,2200),feintKind:'dash_in',feintBit:false,openSeen:false,resetAng:0,punishReady:0,lastStart:0},
-    manualUntil:0,label:null,bench:0,leap:0,h:0,flashT:0,jitT:0,recoil:0,stepT:Math.random()*.24,antic:0,dmgMul:1,spdMul:1,form:0,counterAt:0,strafe:0,beam:null,lx:0,ly:0,lean:0,trig:{},thr:{},dmgLog:[],lastAct2d:'',lastActTick:-999,form3:0,form3Until:0,tfPending:0,spd:0,lpos:null,hitTags:[],deflT:-999,hist:[],endAt:{},nStarts:0,stateUntil:0,retreatCd:0,retreatT:0,takenMul:1,orbitSwap:0,orbitDir:1,formChannel:-1,stg:0,stgT:0,dazeUntil:0,z:0,vz:0,zPref:0,zPrefT:0,zWant:0,manualZ:null,jumps:0,jumpCd:0,ffall:false,landT:0,jumpAfterSnap:false,mvx:0,mvy:0,spdLv:1});}
+    manualUntil:0,label:null,bench:0,leap:0,h:0,flashT:0,jitT:0,recoil:0,stepT:Math.random()*.24,antic:0,dmgMul:1,spdMul:1,form:0,counterAt:0,strafe:0,beam:null,lx:0,ly:0,lean:0,trig:{},thr:{},dmgLog:[],lastAct2d:'',lastActTick:-999,form3:0,form3Until:0,tfPending:0,spd:0,lpos:null,hitTags:[],deflT:-999,hist:[],endAt:{},nStarts:0,stateUntil:0,retreatCd:0,retreatT:0,takenMul:1,orbitSwap:0,orbitDir:1,formChannel:-1,stg:0,stgT:0,dazeUntil:0,z:0,vz:0,zPref:0,zPrefT:0,zWant:0,manualZ:null,jumps:0,jumpCd:0,ffall:false,landT:0,jumpAfterSnap:false,mvx:0,mvy:0,spdLv:1};}
 function setOn(f,on){f.on=on;f.g.visible=on;f.sh.visible=on;f.aline.visible=false;}
 /* ================= per-fighter update ================= */
 function updFighter(f){
@@ -39,7 +41,7 @@ function updFighter(f){
     if(f.mv3)mv3Step(f,a);   // FX Studio 3D movement (fxlive.js)
     if(a.def.lunge&&!a.def.move3d)while(a.li<a.def.lunge.length&&a.def.lunge[a.li][0]<=tms){const L=a.def.lunge[a.li++];const d=Math.hypot(e.x-f.x,e.y-f.y);const want=Math.min(L[1],Math.max(0,d-f.k.reach*.55));if(want>15){const ang=Math.atan2(e.y-f.y,e.x-f.x);f.snapCd=0;snapTo(f,f.x+Math.cos(ang)*want,f.y+Math.sin(ang)*want,false,true,a.def.vmode&&a.def.vmode!=='dash'&&e.z<=8?f.z:e.z);}}   // airdash.js: air attacks have no lunge (independent); a dash attack's lunge stays up unless the target is airborne too
     while(a.fi<a.def.fx.length&&a.def.fx[a.fi][0]<=tms){const F=a.def.fx[a.fi++];runFx(f,F[1],F[2]);if(!f.act)break;}
-    if(f.act===a&&a.def.hits)while(a.hi<a.def.hits.length&&a.def.hits[a.hi][0]<=tms){const h=a.def.hits[a.hi++];if(training&&f.side===0&&h[3]>0)trainDummies().forEach(t=>hitResolve(f,t,h));else hitResolve(f,e,h);if(!f.act)break;}
+    if(f.act===a&&a.def.hits)while(a.hi<a.def.hits.length&&a.def.hits[a.hi][0]<=tms){const h=a.def.hits[a.hi++];if(training&&f.side===0&&h[3]>0)trainDummies().forEach(t=>hitResolve(f,t,h));else if(wild&&f.side===0&&h[3]>0)foesOf(0).forEach(t=>hitResolve(f,t,h));else hitResolve(f,e,h);if(!f.act)break;}
     if(f.act===a){if(clashHoldStep(f,a)){}else if(a.hold)holdStep(f,a);else if(a.stance&&stanceStep(f,a)){}else if(htWindStep(f,a)){}else{a.t++;const hs=a.def.hop?hopStep(f,a):0;   // bladehop3d.js: 1 = the Blade hop chain runs (the action loops), 2 = it just ended
       if(hs===2)hopFinish(f,a);else if(a.t*TICK>=a.def.dur){if(hs===1)a.t=0;else endAct(f);}}}}   // hold.js: charge / loop / repeat
   // movement: drift & snap, intent-driven
