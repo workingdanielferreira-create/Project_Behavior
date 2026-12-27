@@ -36,22 +36,22 @@ const nice = n => String(n).replace(/^(Cover|Shrub|Prop)_/, '').replace(/_(\d+|S
 const dabsOf = (cfg, n) => (cfg && cfg.paint && cfg.paint['p' + (n || 1)]) || [];
 
 /* ---------------------------------------------------------------- ground textures (Paths & ground)
-   v3/assets/env/ground_<k>.jpg (512 px, Poly Haven CC0: v3/assets/env/CREDITS.md); [k, label, note, colour (no
-   picture yet), real size of one tile (m)] */
+   v3/assets/env/ground_<k>.jpg (512 px, Poly Haven CC0: v3/assets/env/CREDITS.md); [k, label, note, mean colour of
+   the picture (v3/tools/ground_textures.py), real size of one tile (m)] */
 const PATHS = [
-  ['gravel', 'Gravel path', 'Loose grey-brown gravel.', '#a48560', 2.25], ['tar', 'Tar road', 'Cracked asphalt.', '#5a5a54', 3],
-  ['sand', 'Sand path', 'Soft pale sand.', '#a6956a', 1.5], ['beaten', 'Beaten earth path', 'Trodden bare dirt.', '#64513b', 2],
-  ['cobble', 'Cobblestone path', 'Square-cut cobbles.', '#90816b', 1], ['rocky', 'Rocky path', 'A stony mountain trail.', '#947f67', 2],
-  ['pavement', 'Pavement', 'Concrete paver blocks.', '#735f4d', 2], ['grass', 'Grass path', 'Worn dirt with tufts of grass.', '#8e805f', 1],
-  ['brick', 'Brick path', 'Red-brown brick paving.', '#5f4e40', 2], ['herringbone', 'Herringbone brick', 'Bricks laid in a herringbone.', '#513b29', 1.8],
-  ['yellow_brick', 'Yellow brick road', 'Worn yellow bricks.', '#9b8c6a', 2], ['river_cobble', 'River cobbles', 'Round river stones set close.', '#896d4a', 1.8],
-  ['mossy_cobble', 'Mossy cobbles', 'Old cobbles with moss in the joints.', '#786b48', 2], ['stony_dirt', 'Stony dirt track', 'Dark earth full of small stones.', '#483420', 2.2],
-  ['slabs', 'Paving slabs', 'Big square concrete slabs.', '#807364', 1.8], ['flagstone', 'Flagstone path', 'Irregular stone slabs.', '#816a53', 2],
-  ['crazy_paving', 'Crazy paving', 'Grey stone pieces set in mortar.', '#5e554a', 1.8], ['hex', 'Hex paving', 'Hexagonal concrete pavers.', '#aa9981', 1.6],
-  ['boardwalk', 'Boardwalk', 'Weathered wooden planks.', '#514239', 2], ['woodchip', 'Wood chip path', 'A garden path of wood chips.', '#835a38', 2.1],
-  ['mud', 'Muddy track', 'Wet mud with wheel ruts.', '#532e18', 2.25], ['snow', 'Snow path', 'Trodden snow.', '#a5a5a7', 2],
-  ['leaves', 'Leafy path', 'A forest floor of fallen leaves.', '#917033', 3], ['cracked_mud', 'Cracked dry mud', 'Sun-baked cracked clay.', '#d2a87b', 1.5],
-  ['red_sand', 'Red desert sand', 'Rust-red sand.', '#845842', 3], ['overgrown_cobble', 'Overgrown cobbles', 'Wet cobbles with grass between them.', '#827a65', 3]];
+  ['gravel', 'Gravel path', 'Loose grey-brown gravel.', '#b3a387', 2.25], ['tar', 'Tar road', 'Cracked asphalt.', '#6d6d70', 3],
+  ['sand', 'Sand path', 'Soft pale sand.', '#d9c490', 1.5], ['beaten', 'Beaten earth path', 'Trodden bare dirt.', '#94714e', 2],
+  ['cobble', 'Cobblestone path', 'Square-cut cobbles.', '#9c9788', 1], ['rocky', 'Rocky path', 'A stony mountain trail.', '#a08d72', 2],
+  ['pavement', 'Pavement', 'Concrete paver blocks.', '#b3aa9a', 2], ['grass', 'Grass path', 'Worn dirt with tufts of grass.', '#869052', 1],
+  ['brick', 'Brick path', 'Red-brown brick paving.', '#a8624a', 2], ['herringbone', 'Herringbone brick', 'Bricks laid in a herringbone.', '#9a5c43', 1.8],
+  ['yellow_brick', 'Yellow brick road', 'Worn yellow bricks.', '#d0a94c', 2], ['river_cobble', 'River cobbles', 'Round river stones set close.', '#a49a88', 1.8],
+  ['mossy_cobble', 'Mossy cobbles', 'Old cobbles with moss in the joints.', '#8b8f72', 2], ['stony_dirt', 'Stony dirt track', 'Dark earth full of small stones.', '#7d6349', 2.2],
+  ['slabs', 'Paving slabs', 'Big square concrete slabs.', '#b0aca2', 1.8], ['flagstone', 'Flagstone path', 'Irregular stone slabs.', '#ab9d84', 2],
+  ['crazy_paving', 'Crazy paving', 'Grey stone pieces set in mortar.', '#97958f', 1.8], ['hex', 'Hex paving', 'Hexagonal concrete pavers.', '#b8b2a4', 1.6],
+  ['boardwalk', 'Boardwalk', 'Weathered wooden planks.', '#a87f55', 2], ['woodchip', 'Wood chip path', 'A garden path of wood chips.', '#a9764a', 2.1],
+  ['mud', 'Muddy track', 'Wet mud with wheel ruts.', '#6a4a34', 2.25], ['snow', 'Snow path', 'Trodden snow.', '#dfe6ee', 2],
+  ['leaves', 'Leafy path', 'A forest floor of fallen leaves.', '#a56c2e', 3], ['cracked_mud', 'Cracked dry mud', 'Sun-baked cracked clay.', '#c19a72', 1.5],
+  ['red_sand', 'Red desert sand', 'Rust-red sand.', '#c0704a', 3], ['overgrown_cobble', 'Overgrown cobbles', 'Wet cobbles with grass between them.', '#8a8a66', 3]];
 const PATH = Object.fromEntries(PATHS.map(p => [p[0], p]));
 const GTEX = {};   // k -> {tex, img (once in), wait: [callbacks]}
 const GBASES = (typeof location !== 'undefined' && /\/tools\/[^/]*$/.test(location.pathname)) ? ['../assets/env/', 'assets/env/'] : ['assets/env/', '../assets/env/', 'v3/assets/env/'];
@@ -351,55 +351,8 @@ function cover(w, L) { L = L || dabsOf(w.cfg, w.planetNo);
       o.updateMatrix(); im.setMatrixAt(j, o.matrix); col.set(cols[(q.j * cols.length) | 0] || cols[0]).offsetHSL(0, 0, (q.sc - 1) * .1); im.setColorAt(j, col); us[j * 3] = q.u.x; us[j * 3 + 1] = q.u.y; us[j * 3 + 2] = q.u.z; j++; }
     push(im, us, mk); } }
 
-/* ---------------------------------------------------------------- paths & ground textures
-   One mesh per stroke laid on the ground (a ribbon as wide as the brush with round ends, or a round patch for a click),
-   textured with its Poly Haven picture at its real size (Size % scales it), a ragged edge cut by the picture's own
-   grain. Later strokes draw over earlier ones. No collisions: decoration on the ground, like the Regions' roads. */
-const PATH_LIFT = .045, PATH_TONE = 0xb4a27e;   // the planet's lights (bluish sky light 0xb0c0ff + sun) are bright and cool: the photos are toned down and warmed back so they keep their own colours
-function pathMat(w, k, layer) { const key = 'wpp_' + k + '_' + layer; if (w.mats[key]) return w.mats[key];
-  const m = w.nbMat(new THREE.MeshToonMaterial({color: PATH_TONE, map: groundTex(k), gradientMap: w.grad, polygonOffset: true, polygonOffsetFactor: -2 - layer, polygonOffsetUnits: -4 - layer * 2}));
-  m.customProgramCacheKey = () => 'pbPath';
-  m.onBeforeCompile = sh => { sh.vertexShader = 'attribute float pe;\nvarying float vPe;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvPe = pe;');
-    sh.fragmentShader = 'varying float vPe;\n' + sh.fragmentShader.replace('#include <map_fragment>',
-      '#include <map_fragment>\n\t{ float pg = texture2D( map, vUv * 0.37 + 0.21 ).g * 0.6 + texture2D( map, vUv * 1.9 ).r * 0.4; if ( vPe > 0.8 + 0.2 * pg ) discard; }'); };
-  return (w.mats[key] = m); }
-// the strokes of the dab list: [{D, d0 (first dab), i (its index), pts: [u], r, s}] in painting order
-function pathStrokes(L) { const out = [], by = new Map();
-  L.forEach((d, i) => { const D = def(d.a); if (!D || D.kind !== 'path') return; const key = d.a + '|' + (d.k == null ? 'i' + i : d.k);
-    let S = by.get(key); if (!S) { S = {D, d0: d, i, pts: [], r: Math.max(.2, d.r || D.r)}; by.set(key, S); out.push(S); } S.pts.push(V(d.u)); });
-  return out; }
-function pathMesh(w, S, layer) { const R = w.R, r = S.r, P = PATH[S.D.tex], tile = Math.max(.1, P[4] * (S.d0.s || 100) / 100), pos = [], nrm = [], uv = [], pe = [], idx = [];
-  const put = (q, a, b, e) => { const h = (w.terrOn ? w.hU(q) : 0) + PATH_LIFT; pos.push(q.x * (R + h), q.y * (R + h), q.z * (R + h)); nrm.push(q.x, q.y, q.z); uv.push(a / tile, b / tile); pe.push(e); };
-  const pts = S.pts.filter((u, i) => !i || u.angleTo(S.pts[i - 1]) * R > .05);
-  if (pts.length < 2) { const c = pts[0], t1 = new THREE.Vector3(Math.abs(c.y) < .9 ? 0 : 1, Math.abs(c.y) < .9 ? 1 : 0, 0).cross(c).normalize(), t2 = new THREE.Vector3().crossVectors(c, t1);
-    const nr = Math.max(2, Math.ceil(r / .6)), na = Math.max(16, Math.min(64, Math.ceil(r * 6)));
-    put(c, 0, 0, 0); for (let i = 1; i <= nr; i++) for (let j = 0; j < na; j++) { const rr = r * i / nr, a = j / na * Math.PI * 2, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-      put(c.clone().addScaledVector(t1, x / R).addScaledVector(t2, z / R).normalize(), x, z, rr / r); }
-    for (let j = 0; j < na; j++) idx.push(0, 1 + (j + 1) % na, 1 + j);
-    for (let i = 1; i < nr; i++) for (let j = 0; j < na; j++) { const a = 1 + (i - 1) * na + j, b = 1 + (i - 1) * na + (j + 1) % na, c2 = a + na, d2 = b + na; idx.push(a, b, c2, b, d2, c2); } }
-  else { // the stroke's line, resampled smoothly (Catmull-Rom) every ~0.4 m, ends pushed out by r for round caps
-    const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return new THREE.Vector3(
-      .5 * (2 * b.x + (-a.x + c.x) * t + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * t2 + (-a.x + 3 * b.x - 3 * c.x + d.x) * t3),
-      .5 * (2 * b.y + (-a.y + c.y) * t + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * t2 + (-a.y + 3 * b.y - 3 * c.y + d.y) * t3),
-      .5 * (2 * b.z + (-a.z + c.z) * t + (2 * a.z - 5 * b.z + 4 * c.z - d.z) * t2 + (-a.z + 3 * b.z - 3 * c.z + d.z) * t3)).normalize(); };
-    const line = [], n = pts.length; for (let i = 0; i < n - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n - 1, i + 2)], m = Math.max(1, Math.ceil(b.angleTo(c) * R / .4));
-      for (let k = 0; k < m; k++) line.push(cr(a, b, c, d, k / m)); } line.push(pts[n - 1].clone());
-    const ext = (p, q) => { const ax = new THREE.Vector3().crossVectors(q, p); if (ax.lengthSq() < 1e-14) return p.clone(); return p.clone().applyAxisAngle(ax.normalize(), r / R).normalize(); };
-    const capN = Math.max(2, Math.ceil(r / .4)), L2 = []; for (let k = capN; k >= 1; k--) L2.push({u: ext(line[0], line[1]).lerp(line[0], 1 - k / capN).normalize(), o: k / capN});
-    line.forEach(u => L2.push({u, o: 0})); const e = line.length - 1; for (let k = 1; k <= capN; k++) L2.push({u: line[e].clone().lerp(ext(line[e], line[e - 1]), k / capN).normalize(), o: k / capN});
-    const nc = Math.max(2, Math.ceil(2 * r / .6)); let sAcc = 0;
-    for (let i = 0; i < L2.length; i++) { const u = L2[i].u, a = L2[Math.max(0, i - 1)].u, b = L2[Math.min(L2.length - 1, i + 1)].u, dir = new THREE.Vector3().subVectors(b, a), side = new THREE.Vector3().crossVectors(u, dir).normalize();
-      if (i) sAcc += L2[i - 1].u.angleTo(u) * R;
-      for (let j = 0; j <= nc; j++) { const off = -r + 2 * r * j / nc, ac = Math.abs(off) / r, o = L2[i].o; put(u.clone().addScaledVector(side, off / R).normalize(), off, sAcc, Math.sqrt(ac * ac + o * o)); }
-      if (i) { const o0 = (i - 1) * (nc + 1), o1 = i * (nc + 1); for (let j = 0; j < nc; j++) idx.push(o0 + j, o1 + j, o0 + j + 1, o0 + j + 1, o1 + j, o1 + j + 1); } } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('pe', new THREE.Float32BufferAttribute(pe, 1)); g.setIndex(idx); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, pathMat(w, S.D.tex, layer)); m.userData.wpPath = true; m.renderOrder = -7; return m; }
-// (re)build every painted path of this world from the dab list L; clear = also take out what the generator placed under them
-function paths(w, L, clear) { L = L || dabsOf(w.cfg, w.planetNo);
-  (w._wpPaths || []).forEach(m => { w.root.remove(m); m.geometry.dispose(); const i = w.geos.indexOf(m.geometry); if (i >= 0) w.geos.splice(i, 1); }); w._wpPaths = [];
-  pathStrokes(L).forEach((S, n) => { if (clear) L.forEach((d, i) => { if (d.a === S.d0.a && d.k === S.d0.k && (d.k != null || i === S.i)) erase(w, V(d.u), S.r + .6, true, i); });
-    w._dkTo = S.i; const m = pathMesh(w, S, n % 6); w._dkTo = null; w.geos.push(m.geometry); w.root.add(m); w._wpPaths.push(m); }); }
+/* ---------------------------------------------------------------- paths & ground textures: drawn by js/groundpaint.js */
+function paths(w, L, clear) { if (typeof GroundPaint !== 'undefined') GroundPaint.paths(w, L || dabsOf(w.cfg, w.planetNo), clear); }
 
 /* ---------------------------------------------------------------- world3d.js: after everything the generator made */
 function build(w, painted) { const L = dabsOf(w.cfg, w.planetNo); if (!L.length) return; let n = 0;

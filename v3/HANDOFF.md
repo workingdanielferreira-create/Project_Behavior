@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Painted ground redone (2026-12-27)
+- "Paths & ground" brushes no longer tile, stretch or end in a cut edge: `js/groundpaint.js` + `tools/ground_textures.py`, README "How they are drawn".
+  Checked headless only (software GPU: the real frame cost on Daniel's PC is not measured).
+
 ## Ground cover switch + Water filler (2026-12-27)
 - Asset painter: any brush covers gaps / bridges two points while Ground cover (G) is on; Water filler pours rising water. `js/cover3d.js`, `js/fill3d.js`, README
   "Ground cover switch and Water filler". Checked headless only. Not done: bridges do not break in a fight, craters do not drain poured water.
