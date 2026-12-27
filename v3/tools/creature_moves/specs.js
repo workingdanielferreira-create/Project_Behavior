@@ -34,6 +34,7 @@ function biped(r,o){o=o||{};const s=r.spine,arm=r.arms,leg=r.legs,sw=o.sw||s.map
   if(o.fallSide){die.settleFrom=(o.sideSettle||.72)*big;die.settleDur=.3*big;}   // the ragdoll rest takes over during the fall: no limb props the body up mid-air
   if(o.fallSide){const lim=new Set([...arm.L,...arm.R,...(leg?[...leg.L,...leg.R]:[])]),lk=o.sideLimbK??.35;die.keys.forEach(k=>{if(k.t>.3*big&&k.pose.bones)for(const b in k.pose.bones)if(lim.has(b))k.pose.bones[b]=k.pose.bones[b].map(v=>v*lk);});}   // no limb flung up mid-fall
   if(o.fallSide)die.keys.forEach(k=>{const R=k.pose.root;if(R&&R.r&&k.t>.3*big){const a=Math.abs(R.r[0]),sd=o.fallSide;R.r=[R.r[0]*.12,R.r[1]*.5,sd*a];if(R.pivot)R.pivot=[sd*.08,0,0];if(R.t)R.t=[sd*Math.abs(R.t[2]),R.t[1],0];}});
+  if(o.dieBones)die.keys.forEach(k=>{if(k.t>(o.dieBonesT??.3)*big){k.pose.bones=k.pose.bones||{};for(const b in o.dieBones){const v=k.pose.bones[b]||[0,0,0];k.pose.bones[b]=v.map((x,i)=>x+o.dieBones[b][i]);}}});   // per-rig fix: e.g. a raised weapon arm dropped for the fall
   const last=die.keys[die.keys.length-1].pose;
   const dead={dur:1,ground:'touch',show:[0,1],keys:[K(0,'lin',last),K(1,'lin',last)]};
   // attack: wind up (weapon arm raised behind), snap down onto the target, overshoot, recover
@@ -76,10 +77,10 @@ function quad(r,o){o=o||{};const big=o.big||1,s=r.spine,n=r.neck,legs=r.legs,ear
   const dead={dur:1,ground:'touch',show:[0,1],keys:[K(0,'lin',last),K(1,'lin',last)]};
   const atk=o.attack?o.attack(r,{head,sw,s,n,big}):(()=>{const ad=.85*big,lk=o.lunge||1;return {dur:ad,ground:'touch',lag:Object.assign({[r.head]:.025},lagE),show:[0,.22,.32,.38,.44,.6,ad].map(x=>x*big),
     keys:[K(0,'lin',{}),
-      K(.22*big,'io',{root:{t:[0,-.01,-.05*lk],r:[-5,0,0]},bones:B(sp(s,sw,[-3,0,0]),head(-16,0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
-      K(.34*big,'in',{root:{t:[0,-.03,-.02*lk],r:[2,0,0]},bones:B(sp(s,sw,[2,0,0]),head(26*(o.atkK||1),0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
-      K(.41*big,'snap',{root:{t:[0,-.01,.05*lk],r:[5,0,0]},bones:B(sp(s,sw,[4,0,0]),head(34*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[18,0,0]}:{})}),
-      K(.49*big,'out',{root:{t:[0,.01,.05*lk],r:[1,0,0]},bones:B(sp(s,sw,[1,0,0]),head(-14*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[6,0,0]}:{})}),
+      K(.22*big,'io',{root:{t:[0,-.01,-.05*lk],r:[-5*(o.atkRoot??1),0,0]},bones:B(sp(s,sw,[-3*(o.atkSpine??1),0,0]),head(-16,0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
+      K(.34*big,'in',{root:{t:[0,-.03,-.02*lk],r:[2*(o.atkRoot??1),0,0]},bones:B(sp(s,sw,[2*(o.atkSpine??1),0,0]),head(26*(o.atkK||1),0,0),...ear.map(e=>({[e]:[-30,0,0]})))}),
+      K(.41*big,'snap',{root:{t:[0,-.01,.05*lk],r:[5*(o.atkRoot??1),0,0]},bones:B(sp(s,sw,[4*(o.atkSpine??1),0,0]),head(34*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[18,0,0]}:{})}),
+      K(.49*big,'out',{root:{t:[0,.01,.05*lk],r:[1*(o.atkRoot??1),0,0]},bones:B(sp(s,sw,[1*(o.atkSpine??1),0,0]),head(-14*(o.atkK||1),0,0),r.jaw?{[r.jaw]:[6,0,0]}:{})}),
       K(.6*big,'io',{root:{t:[0,0,.05*lk]},bones:B(head(-6,0,0))}),
       K(ad,'io',{})]};})();
   return {hit,die,dead,attack:atk};}
