@@ -264,3 +264,7 @@ for(const [id,a,k] of [['griffin',26,36],['hydra',22,30],['spinebeast',24,34],['
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('spermwhale',{swimA:28});T('bloop',{swimA:24,lunge:.6});T('seaserpent',{hitK:2.6});T('azureleviathan',{hitBend:7,lunge:.6});T('spermwhale',{lunge:.6});}
 {const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('spinebeast',{settle:{floppyMax:20}});}
 ROLES.elementalcrab.clips=(r,o)=>({walk:LIBGEN.walkQuadFK(r,Object.assign({},o,{thigh:13,knee:16}))});
+// round 15
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('scarecrowmonster',{sideLimbK:.1});T('catfishmech',{sideLimbK:.1});T('cragle',{sideLimbK:.15,walk:Object.assign((ROLES.cragle.o||{}).walk||{},{stride:1.5,lift:.22})});
+  T('hare',{atkK:-.8});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('mimic',{sideLimbK:1});T('scourger',{sideLimbK:1});}   // keeping the limbs close broke these two
