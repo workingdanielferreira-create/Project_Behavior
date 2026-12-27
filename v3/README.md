@@ -3018,6 +3018,12 @@ the arm from a model that I think would be great on another".
   blue (off = its own textures). Its rig file is applied (default state). Match pose (default on, `tracePose`): each of its limbs is
   turned (parent first, joint to its one chain child; twist / helper leaf bones skipped) to point like the same limb of the
   model shown, so arms / legs overlap whatever rest pose each body was made in. Hidden in Play.
+- **Blend brush** (Put tab, B, [ ] size, Ctrl+Z / Undo / Clear; Daniel 2026-12-27 "blend painter"): paint over a bad join
+  (gap, loose flap, colour step). Dabs {p, r, k, shape, tone} in the model's rest space = ctGraft `o.paint`, refitted on mouse
+  up, kept per model + asset, saved in the body's .json `paint`. Under paint the part (seam points held): Shape = laid onto
+  the nearest model skin (kept or cut away) + smoothed 12 passes, AND its skin weights ease into the model's there (bends with
+  it); Colour = per-point vertex colour easing into the model's skin colour nearest it (can darken only; Match skin lightens).
+  Zip points copy the nearest part point's colour. The model's own mesh is never changed by it.
 - Known limits: across very different rest poses a small flap can show at the armpit (Seam blend / Thickness reduce it);
   a part's bones the target lacks hang on the nearest bone above (a mannequin hand on a body without finger bones moves
   as one piece); no texture blending across the seam (Tint only).

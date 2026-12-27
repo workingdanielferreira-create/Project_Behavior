@@ -194,14 +194,14 @@ async function saveAsset() { const s = A.src; if (!s || !s.part || s.bad) { stat
 $('saveAsset').onclick = saveAsset;
 
 /* ---------------------------------------------------------------- 2. put it on a model */
-A.put = {asset: null, assetPath: '', tgt: null, recipe: null, undo: null, added: [], keep: new Set(), job: 0, play: null};
+A.put = {strokes: [], asset: null, assetPath: '', tgt: null, recipe: null, undo: null, added: [], keep: new Set(), job: 0, play: null};
 async function fillAssets() { const el = $('assetList'); el.innerHTML = ''; if (!A.assets.length) { el.innerHTML = '<div class="note" style="grid-column:1/-1">No assets yet: cut one in tab 1.</div>'; return; }
   for (const a of A.assets) { const b = document.createElement('button'); b.type = 'button'; b.title = a.file; b.setAttribute('aria-pressed', A.put.assetPath === a.file);
     const img = document.createElement('img'), buf = await load(a.png); img.alt = ''; if (buf) img.src = URL.createObjectURL(new Blob([buf], {type: 'image/png'}));
     const sp = document.createElement('span'); sp.textContent = a.name.replace(/_/g, ' '); b.append(img, sp); b.onclick = () => pickAsset(a.file); el.appendChild(b); } }
 async function pickAsset(path) { const buf = await load(path); if (!buf) { status('Could not read ' + path + '.', true); return; } let gl; try { gl = await c3dParse(buf); } catch (e) { status(path + ' could not be read: ' + e.message, true); return; }
   const asset = ctAsset(gl); if (!asset) { status(path + ' is not an Asset Studio asset.', true); return; }
-  A.put.asset = asset; A.put.assetPath = path; localStorage.setItem('pbAssetPut', path); [...$('assetList').children].forEach(b => b.setAttribute && b.setAttribute('aria-pressed', b.title === path));
+  if (A.put.assetPath !== path) A.put.strokes = []; A.put.asset = asset; A.put.assetPath = path; localStorage.setItem('pbAssetPut', path); [...$('assetList').children].forEach(b => b.setAttribute && b.setAttribute('aria-pressed', b.title === path));
   const m = asset.meta; $('assetNote').innerHTML = '<b>' + esc(m.name || stem(path)) + '</b> from ' + esc(m.src || '?') + (m.root ? ', hangs from ' + esc(jointWord(m.root)) : '') + (m.made ? ' · ' + esc(m.made) : '') + '.';
   if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); await regraft(); }
 function autoBodyName() { const t = A.put.tgt, a = A.put.asset; if (!t || !a) return; $('bodyName').value = cleanName(stem(t.path) + '_with_' + (a.meta.name || 'part')) + ($('mirror').checked ? '_mirrored' : ''); $('bodyName').dataset.auto = '1'; }
@@ -210,7 +210,7 @@ async function openTgt(path) { if (!path) return; stopPlay(); status('Loading ' 
   const rr = await readRig(path), gl = await c3dParse(buf.slice(0)); ctTag(gl.scene); gl.scene.updateMatrixWorld(true); let J = ctJoints(gl.scene);
   let wScene = null; if (rr && rr.rig) { try { const g2 = await c3dParse(buf.slice(0)); ctTag(g2.scene); rfApply(g2.scene, rr.rig); J = ctJoints(g2.scene); wScene = g2.scene; } catch (e) { console.warn(e); } }   // where its skin really bends + the weights it really uses (painted skin)
   if (A.put.undo) A.put.undo(); A.put.undo = null; A.put.added = [];
-  A.put.tgt = {path, buf, gl, scene: gl.scene, view: wScene || gl.scene, J, wScene, rig: rr && rr.rig, rigTxt: rr ? rr.txt : '', TS: null}; A.put.keep = new Set(); localStorage.setItem('pbAssetTgt', path);
+  A.put.strokes = []; A.put.tgt = {path, buf, gl, scene: gl.scene, view: wScene || gl.scene, J, wScene, rig: rr && rr.rig, rigTxt: rr ? rr.txt : '', TS: null}; A.put.keep = new Set(); localStorage.setItem('pbAssetTgt', path);
   if (A.tab === 'put') { showGroup.clear(); lineGroup.clear(); showGroup.add(A.put.tgt.view); view('front'); }
   fillBones(); if (!$('bodyName').value || $('bodyName').dataset.auto === '1') autoBodyName(); drawHud(); tracePlace(); await regraft(); }
 /* the bone selector: "its own place" (cut + stitch) or any bone of the model as its rig file builds it (bones added in
@@ -223,7 +223,7 @@ function fillBones() { const t = A.put.tgt, sel = $('boneSel'), keep = sel.value
 function boneMode() { const on = !!$('boneSel').value; $('boneRows').hidden = !on; ['fit', 'thick', 'blend'].forEach(k => { $(k).closest('.row').hidden = on; }); }   // fit / thickness / seam blend only shape a stitched part
 $('boneSel').onchange = () => { boneMode(); regraftSoon(); };
 ['offX', 'offY', 'offZ', 'rotX', 'rotY', 'rotZ'].forEach(k => { $(k).oninput = regraftSoon; });
-const opts = () => ({bone: $('boneSel').value || '', off: ['offX', 'offY', 'offZ'].map(k => +$(k).value || 0), turn: ['rotX', 'rotY', 'rotZ'].map(k => +$(k).value || 0), fit: $('fit').checked, size: +$('size').value, thick: +$('thick').value, blend: +$('blend').value / 100, mirror: $('mirror').checked, match: $('match').checked, tint: $('tint').value, keep: A.put.keep});
+const opts = () => ({bone: $('boneSel').value || '', off: ['offX', 'offY', 'offZ'].map(k => +$(k).value || 0), turn: ['rotX', 'rotY', 'rotZ'].map(k => +$(k).value || 0), fit: $('fit').checked, size: +$('size').value, thick: +$('thick').value, blend: +$('blend').value / 100, mirror: $('mirror').checked, match: $('match').checked, tint: $('tint').value, keep: A.put.keep, paint: [].concat(...A.put.strokes)});
 let regraftT = 0; function regraftSoon() { clearTimeout(regraftT); regraftT = setTimeout(regraft, 160); }
 async function regraft() { const P = A.put, t = P.tgt, a = P.asset; if (A.saving) { regraftSoon(); return; } stopPlay(); if (!t || !a) { drawPut(); return; } const job = ++P.job; status('Fitting ' + (a.meta.name || 'the part') + ' onto ' + stem(t.path) + '…'); await new Promise(r => setTimeout(r, 20)); if (job !== P.job) return;
   if (P.undo) { P.undo(); P.undo = null; } P.added = [];
@@ -245,6 +245,23 @@ function drawPut(err) { const P = A.put, el = $('putNote'), rl = $('removedList'
 $('fit').onchange = regraftSoon; $('hiPart').onchange = () => lightPart(); $('mirror').onchange = () => { if ($('bodyName').dataset.auto === '1') autoBodyName(); regraftSoon(); }; $('tint').oninput = regraftSoon; $('tintReset').onclick = () => { $('tint').value = '#ffffff'; regraftSoon(); };
 $('tgtSel').onchange = () => openTgt($('tgtSel').value);
 $('match').onchange = regraftSoon;
+/* Blend brush (Daniel 2026-12-27 "blend painter ... support the stitching by merging it with the model"): strokes of dabs
+   {p, r, k, shape, tone} in the model's rest space, kept per model + asset, refitted on mouse up (ctGraft o.paint), saved in
+   the body's .json. Hits the model as shown in Put (the part included); Alt + drag turns the view */
+function blendOn(on) { A.put.blendOn = !!on; $('toolBlend').setAttribute('aria-pressed', !!on); $('blendRows').hidden = !on; if (!on) brush.visible = false; if (on) stopPlay(); }
+function blendHit(ev) { const P = A.put; if (!P.tgt) return null; const r = cvs.getBoundingClientRect(); mouse.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, cam);
+  const list = []; P.tgt.view.traverse(o => { if (o.isMesh && o.visible) list.push(o); }); const h = ray.intersectObjects(list, false)[0]; return h ? h.point.clone() : null; }
+function blendUndo() { if (!A.put.strokes.length) return; A.put.strokes.pop(); regraftSoon(); status('Took the last blend stroke back (' + A.put.strokes.length + ' left).'); }
+const bstroke = {on: false, id: 0, dabs: []};
+$('viewWrap').addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.altKey || A.tab !== 'put' || !A.put.blendOn || !A.put.recipe) return; const p = blendHit(ev); if (!p) return;
+  ev.preventDefault(); ev.stopPropagation(); ctl.enabled = false; bstroke.on = true; bstroke.id = ev.pointerId; bstroke.dabs = []; bdab(p); }, true);
+function bdab(p) { const r = +$('bR').value / 100, last = bstroke.dabs[bstroke.dabs.length - 1]; if (last && Math.hypot(p.x - last.p[0], p.y - last.p[1], p.z - last.p[2]) < r * .35) return;
+  bstroke.dabs.push({p: [+p.x.toFixed(5), +p.y.toFixed(5), +p.z.toFixed(5)], r, k: +$('bK').value, shape: $('blendShape').checked, tone: $('blendTone').checked}); }
+$('viewWrap').addEventListener('pointermove', ev => { if (A.tab !== 'put' || !A.put.blendOn) return; const p = blendHit(ev); brush.visible = !!p; if (p) { brush.position.copy(p); brush.scale.setScalar(+$('bR').value / 100); if (bstroke.on && ev.pointerId === bstroke.id) bdab(p); } });
+window.addEventListener('pointerup', ev => { if (!bstroke.on || ev.pointerId !== bstroke.id) return; bstroke.on = false; ctl.enabled = true; if (bstroke.dabs.length) { A.put.strokes.push(bstroke.dabs); bstroke.dabs = []; regraftSoon(); status('Blending… (' + A.put.strokes.length + ' stroke' + (A.put.strokes.length > 1 ? 's' : '') + '; Ctrl+Z takes one back)'); } });
+$('toolBlend').onclick = () => blendOn(!A.put.blendOn); $('blendUndo').onclick = blendUndo; $('blendClear').onclick = () => { if (!A.put.strokes.length) return; A.put.strokes = []; regraftSoon(); status('Blend paint cleared.'); };
+$('bR').oninput = () => { $('bRN').value = $('bR').value; }; $('bRN').onchange = () => { $('bR').value = $('bRN').value; };
+$('bK').oninput = () => { $('bKN').value = $('bK').value; }; $('bKN').onchange = () => { $('bK').value = $('bKN').value; };
 /* Trace (Daniel 2026-12-27): another model drawn see-through over the one being fitted, standing on its hips (and scaled
    to its body size when Same size is on), to check the part lines up. View only: never cut, saved or played */
 const traceGroup = new THREE.Group(); scene.add(traceGroup); A.trace = {path: '', root: null, inner: null, mats: [], job: 0};
@@ -306,7 +323,7 @@ async function saveBody() { const P = A.put, t = P.tgt; if (!t || !P.recipe) { s
   stopPlay(); status('Saving ' + path + '…'); A.saving = true;   // (a refit while the model is out in the export would see it empty)
   try { const un = t.view !== t.scene ? ctGraftApply(t.scene, P.recipe) : null, X = ctExportScene(t.gl); let buf; lightPart(false); try { buf = await ctExport(X.ex, X.clips(t.gl.animations)); } finally { X.done(); lightPart(); if (un) un(); }   // the file = the plain model + the part (the view shows it as the rig file builds it)
     const B = A.models.find(m => m.file === t.path), from = {format: CT_BODY_FORMAT, version: CT_VERSION, name, from: t.path, sex: (B && B.sex) || P.asset.meta.sex || '', made: new Date().toISOString().slice(0, 10),
-      parts: [Object.assign({asset: P.assetPath}, (({bone, off, turn, fit, size, thick, blend, mirror, match, tint}) => ({bone, off, turn, fit, size, thick, blend, mirror, match, tint}))(opts()), {kept: [...P.keep]})]};
+      parts: [Object.assign({asset: P.assetPath}, (({bone, off, turn, fit, size, thick, blend, mirror, match, tint, paint}) => ({bone, off, turn, fit, size, thick, blend, mirror, match, tint, paint}))(opts()), {kept: [...P.keep]})]};
     { const prev = t.path.startsWith(CT_BODY_DIR + '/') ? await load(t.path.replace(/\.glb$/i, '.json')) : null; if (prev) { try { const j = JSON.parse(new TextDecoder().decode(prev)); from.from = j.from || from.from; from.sex = j.sex || from.sex; from.parts = (j.parts || []).concat(from.parts); } catch (e) {} } }
     // (a body saved over one that had a rig file, from a model without one: the old rig file goes to _backups)
     PBSync.hold(); try { await writeFile(path, buf); if (t.rigTxt) await writeFile(rigPath(path), t.rigTxt); else { const h = await dirHandle(CT_BODY_DIR), f = name + '.rig.json'; try { await h.getFileHandle(f); await PBSafe.backupFile(h, f); await h.removeEntry(f); } catch (e) {} } await writeFile(CT_BODY_DIR + '/' + name + '.json', JSON.stringify(from, null, 1)); } finally { PBSync.release(); }
@@ -316,7 +333,7 @@ $('saveBody').onclick = saveBody;
 
 /* ---------------------------------------------------------------- tabs, HUD, keys, start */
 function setTab(t) { A.tab = t; $('tabCut').setAttribute('aria-selected', t === 'cut'); $('tabPut').setAttribute('aria-selected', t === 'put'); $('cutPane').hidden = t !== 'cut'; $('putPane').hidden = t !== 'put';
-  stopPlay(); showGroup.clear(); lineGroup.clear(); setTool(A.tool);
+  stopPlay(); showGroup.clear(); lineGroup.clear(); if (t !== 'put' && A.put.blendOn) blendOn(false); setTool(A.tool);
   if (t === 'cut') { if (A.src) { A.src.disp.forEach(d => showGroup.add(d.mesh)); drawLines(); } }
   else { if (A.put.tgt) showGroup.add(A.put.tgt.view); drawPut(); if (!CLIPS.gl) fillClips(); }
   view('front'); drawHud(); tracePlace(); traceShow(); localStorage.setItem('pbAssetTab', t); }
@@ -327,10 +344,11 @@ $('vFront').onclick = () => view('front'); $('vSide').onclick = () => view('side
 window.addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName) && !e.ctrlKey) return; const k = e.key.toLowerCase();
   if (e.ctrlKey && k === 's') { e.preventDefault(); (A.tab === 'cut' ? saveAsset : saveBody)(); return; }
   if (e.ctrlKey && k === 'z' && /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName) && /text|search|^$/.test(document.activeElement.type || '')) return;   // undo the typing, not the loop
-  if (e.ctrlKey && k === 'z') { e.preventDefault(); if (A.tab === 'cut') undo(); return; }
+  if (e.ctrlKey && k === 'z') { e.preventDefault(); if (A.tab === 'cut') undo(); else blendUndo(); return; }
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (k === '1') view('front'); else if (k === '2') view('side'); else if (k === '3') view('back'); else if (k === 'f') framePart();
   else if (A.tab === 'cut') { if (k === 'd') setTool('draw'); else if (k === 'p') setTool('pick'); else if (k === 'e') eraserOn(); else if ((k === '[' || k === ']') && A.tool === 'erase') { const v = Math.max(.3, Math.min(15, +$('eraseR').value * (k === ']' ? 1.25 : .8))); $('eraseR').value = $('eraseRN').value = v.toFixed(1); } else if (k === 'enter') closeLoop(); else if (k === 'escape') clearCut(); else if (k === 'r') { $('showRest').checked = !$('showRest').checked; restMat.visible = $('showRest').checked; } else if (k === 'backspace') { e.preventDefault(); undo(); } else return; drawHud(); }
+  else if (A.tab === 'put' && k === 'b') blendOn(!A.put.blendOn); else if (A.tab === 'put' && A.put.blendOn && (k === '[' || k === ']')) { const v = Math.max(.5, Math.min(15, +$('bR').value * (k === ']' ? 1.25 : .8))); $('bR').value = v.toFixed(1); $('bRN').value = v.toFixed(1); }
   else if (k === ' ') { e.preventDefault(); play(); } });
 function frame() { requestAnimationFrame(frame); const dt = Math.min(.05, clock.getDelta()); if (drag.on) dragTick(); if (A.put.play) A.put.play.mixer.update(dt); ctl.update(); renderer.render(scene, cam); }
 const inFrame = () => { try { return window.self !== window.top; } catch (e) { return true; } };

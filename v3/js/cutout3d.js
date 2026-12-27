@@ -406,7 +406,22 @@ function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirro
         n3.set(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); n3.lerp(n3.clone().applyQuaternion(q), f1);
         const f = fixed[w] ? 1 : g[w] < RB ? ctSmooth(1 - g[w] / RB) : 0, r = ringPts[src[w]];
         if (f > 0) n3.lerp(r.tn, f); n3.normalize(); nor[i * 3] = n3.x; nor[i * 3 + 1] = n3.y; nor[i * 3 + 2] = n3.z;
-        if (f > 0) { const mw = new Map(); wts[i].forEach((x, b) => mw.set(b, x * (1 - f))); r.tw.forEach((x, b) => mw.set(b, (mw.get(b) || 0) + x * f)); wts[i] = mw; } } }); }
+        if (f > 0) { const mw = new Map(); wts[i].forEach((x, b) => mw.set(b, x * (1 - f))); r.tw.forEach((x, b) => mw.set(b, (mw.get(b) || 0) + x * f)); wts[i] = mw; } } });
+    /* 4. the Blend painter (Daniel 2026-12-27): dabs {p: [x, y, z] target rest space, r (m), k 0..1, shape, tone} painted over a
+       bad join. Under a dab the part melts into the model: it is laid onto the model's skin (nearest point of the model left
+       standing or cut away, its tangent plane), smoothed over its own surface (no jagged flap), and its colour eases into the
+       skin colour of the model there (per-point colour, kept in the saved body) */
+    const dabs = (o.paint || []).filter(d => d && d.p && d.r > 0); if (dabs.length) { const pw = new Float64Array(K), pc = new Float64Array(K);
+      for (let w = 0; w < K; w++) { let a = 0, c = 0; dabs.forEach(d => { const dd = Math.hypot(px[w * 3] - d.p[0], px[w * 3 + 1] - d.p[1], px[w * 3 + 2] - d.p[2]); if (dd >= d.r) return; const f = ctSmooth(1 - dd / d.r) * Math.max(0, Math.min(1, d.k == null ? 1 : d.k)); if (d.shape !== false) a = 1 - (1 - a) * (1 - f); if (d.tone !== false) c = 1 - (1 - c) * (1 - f); }); pw[w] = a; pc[w] = c; }
+      const cur = new Float64Array(K * 3); parts.forEach((pt, pi) => { for (let i = 0; i < pt.n; i++) { const w = wid[base[pi] + i]; for (let c = 0; c < 3; c++) cur[w * 3 + c] = pt.pos[i * 3 + c]; } });
+      const anyN = () => true, onAny = (x, y, z) => { const q = ctNearest(TS, x, y, z, anyN); if (q < 0) return null; const nx = TS.nn[q * 3], ny = TS.nn[q * 3 + 1], nz = TS.nn[q * 3 + 2], d = (x - TS.np[q * 3]) * nx + (y - TS.np[q * 3 + 1]) * ny + (z - TS.np[q * 3 + 2]) * nz; return [x - nx * d, y - ny * d, z - nz * d]; };
+      for (let w = 0; w < K; w++) if (pw[w] > 0 && !fixed[w]) { const on = onAny(cur[w * 3], cur[w * 3 + 1], cur[w * 3 + 2]); if (on) for (let c = 0; c < 3; c++) cur[w * 3 + c] += (on[c] - cur[w * 3 + c]) * pw[w]; }
+      for (let it = 0; it < 12; it++) for (let w = 0; w < K; w++) { if (!(pw[w] > 0) || fixed[w] || !nb[w].size) continue; let sx = 0, sy = 0, sz = 0; for (const v of nb[w]) { sx += cur[v * 3]; sy += cur[v * 3 + 1]; sz += cur[v * 3 + 2]; } const n = nb[w].size, k = .5 * pw[w];
+        cur[w * 3] += (sx / n - cur[w * 3]) * k; cur[w * 3 + 1] += (sy / n - cur[w * 3 + 1]) * k; cur[w * 3 + 2] += (sz / n - cur[w * 3 + 2]) * k; const on = onAny(cur[w * 3], cur[w * 3 + 1], cur[w * 3 + 2]); if (on) for (let c = 0; c < 3; c++) cur[w * 3 + c] += (on[c] - cur[w * 3 + c]) * pw[w] * .5; }
+      /* ... and bends with the model there: its skin weights ease into those of the model point under it (a flap that stuck out
+         in motion moves with the skin it lies on) */
+      parts.forEach((pt, pi) => { let pcv = null; for (let i = 0; i < pt.n; i++) { const w = wid[base[pi] + i]; if (pw[w] > 0) { for (let c = 0; c < 3; c++) pt.pos[i * 3 + c] = cur[w * 3 + c];
+          if (!fixed[w]) { const q = ctNearest(TS, pt.pos[i * 3], pt.pos[i * 3 + 1], pt.pos[i * 3 + 2], anyN), f = pw[w]; if (q >= 0) { const tw = tW(q), mw = new Map(); pt.wts[i].forEach((x, b) => mw.set(b, x * (1 - f))); tw.forEach((x, b) => mw.set(b, (mw.get(b) || 0) + x * f)); pt.wts[i] = mw; } } } if (pc[w] > 0) { pcv = pcv || new Float32Array(pt.n); pcv[i] = pc[w]; } } pt.pcv = pcv; }); } }
   // 7. the zip (into the part mesh holding most of the ring)
   zips.forEach(z => { const cnt = new Map(); z.ring.forEach(r => r.at.forEach(([pi]) => cnt.set(pi, (cnt.get(pi) || 0) + 1))); let host = 0, hv = -1; cnt.forEach((c, pi) => { if (c > hv) { hv = c; host = pi; } }); z.host = host; });
   parts.forEach((pt, pi) => { const g = pt.m.geometry, uvA = g.attributes.uv, extra = {pos: [], nor: [], uv: [], wts: [], idx: []}; let base = pt.n;
@@ -428,6 +443,12 @@ function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirro
       recipe.seam.tone = {part: '#' + a.clone().convertLinearToSRGB().getHexString(), skin: '#' + b.clone().convertLinearToSRGB().getHexString(), mult: [tone.r, tone.g, tone.b].map(x => +x.toFixed(3))}; } }
   // 8. the recipe: plain arrays + bone names (goes onto any parse of the target)
   parts.forEach(pt => { const g = pt.m.geometry, ex = pt.extra, N = pt.n + ex.pos.length / 3, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uvA = g.attributes.uv, uv = uvA ? new Float32Array(N * 2) : null;
+    /* Blend painter colour: each painted point eases into the model's skin colour nearest it (vertex colour x what the part shows there) */
+    let col = null; if (pt.pcv) { col = new Float32Array(N * 3).fill(1); const m0 = ctMat0(pt.m.material), mul = tone && skinOf.has((m0 && m0.map) || m0) ? tone : new THREE.Color(1, 1, 1);
+      for (let i = 0; i < pt.n; i++) { const f = pt.pcv[i]; if (!(f > 0)) continue; const q = ctNearest(TS, pt.pos[i * 3], pt.pos[i * 3 + 1], pt.pos[i * 3 + 2], () => true); if (q < 0) continue; const g0 = TS.rep[q], mi = ctMeshOf(TS, g0), sk = ctTone([[TS.meshes[mi].o, g0 - TS.meshes[mi].off]]), me = ctTone([[pt.m, i]]); if (!sk || !me) continue;
+        ['r', 'g', 'b'].forEach((ch, c) => { const want = Math.max(.05, Math.min(1, sk[ch] / Math.max(1e-4, me[ch] * mul[ch]))); col[i * 3 + c] = 1 + (want - 1) * f; }); }
+      /* the zip's points take the colour of the part point nearest them, so the join shows no band */
+      for (let e = pt.n; e < N; e++) { const xe = ex.pos[(e - pt.n) * 3], ye = ex.pos[(e - pt.n) * 3 + 1], ze = ex.pos[(e - pt.n) * 3 + 2]; let bd = Infinity, bi = -1; for (let i = 0; i < pt.n; i++) { const d = (xe - pt.pos[i * 3]) ** 2 + (ye - pt.pos[i * 3 + 1]) ** 2 + (ze - pt.pos[i * 3 + 2]) ** 2; if (d < bd) { bd = d; bi = i; } } if (bi >= 0) for (let c = 0; c < 3; c++) col[e * 3 + c] = col[bi * 3 + c]; } }
     pos.set(pt.pos); pos.set(ex.pos, pt.n * 3); nor.set(pt.nor); nor.set(ex.nor, pt.n * 3); if (uv) { for (let i = 0; i < pt.n; i++) { uv[i * 2] = uvA.getX(i); uv[i * 2 + 1] = uvA.getY(i); } uv.set(ex.uv, pt.n * 2); }
     const I0 = g.index.array, idx = new Uint32Array(I0.length + ex.idx.length); idx.set(I0); idx.set(ex.idx, I0.length);
     // the zip's triangles face out (the way the skin's normals point there)
@@ -439,7 +460,7 @@ function ctGraft(asset0, tgt, o) { o = o || {}; const asset = o.mirror ? ctMirro
       top.forEach(([b, w], k) => { if (!at.has(b)) { at.set(b, names.length); names.push(b); } si[i * 4 + k] = at.get(b); sw[i * 4 + k] = w / t; });
       if (!top.length) { const b = tB.Hips ? tB.Hips.name : names[0]; if (!at.has(b)) { at.set(b, names.length); names.push(b); } si[i * 4] = at.get(b); sw[i * 4] = 1; } });
     const mat = ctMat(pt.m.material); if (tone) { const m0 = ctMat0(pt.m.material); if (skinOf.has((m0 && m0.map) || m0)) ctToneMat(mat, tone); } if (o.tint && o.tint !== '#ffffff') mat.color.multiply(new THREE.Color(o.tint));
-    recipe.parts.push({name: pt.m.name.replace(/^Cutout_/, 'Cutout_' + (meta.name || 'part') + '_'), pos, nor, uv, idx, zip0: I0.length, bones: names, si, sw, mat}); });
+    recipe.parts.push({name: pt.m.name.replace(/^Cutout_/, 'Cutout_' + (meta.name || 'part') + '_'), pos, nor, uv, idx, zip0: I0.length, bones: names, si, sw, mat, col}); if (col) mat.vertexColors = true; });
   // the target's edge points that slid onto the seam: per mesh, [vertex, dx, dy, dz] in the mesh's own space
   recipe.move = {}; if (moved.size) TS.meshes.forEach(M => { const key = M.o.userData.ctK, inv = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().copy(M.o.matrixWorld).invert()), out = [];
     for (let i = 0; i < M.n; i++) { const q = moved.get(TS.wOf[M.off + i]); if (!q) continue; const d = new THREE.Vector3(q.x - M.P[i * 3], q.y - M.P[i * 3 + 1], q.z - M.P[i * 3 + 2]).applyMatrix3(inv); out.push(i, d.x, d.y, d.z); }
@@ -548,7 +569,7 @@ function ctGraftApply(scene, recipe) { scene.updateMatrixWorld(true); const old 
   const shifted = []; rfMeshes(scene).forEach(m => { const mv = recipe.move && recipe.move[m.userData.ctK]; if (!mv) return; const P = m.geometry.attributes.position, keep = [];
     for (let q = 0; q < mv.length; q += 4) { const i = mv[q]; keep.push([i, P.getX(i), P.getY(i), P.getZ(i)]); P.setXYZ(i, P.getX(i) + mv[q + 1], P.getY(i) + mv[q + 2], P.getZ(i) + mv[q + 3]); } P.needsUpdate = true; shifted.push([P, keep]); });
   recipe.parts.forEach(p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3));
-    if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
+    if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); if (p.col) g.setAttribute('color', new THREE.BufferAttribute(p.col, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(p.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(p.sw, 4));
     const bones = p.ride && byName[p.ride] ? [byName[p.ride]] : p.bones.map(n => byName[n]); if (bones.some(b => !b)) return; const m = new THREE.SkinnedMesh(g, p.mat.clone()); m.name = p.name; if (p.ride) m.userData.pb_ride = p.ride; m.frustumCulled = false;   // pb_ride: rides a bone the rig file makes, rfApply re-binds it there
     scene.add(m); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones), new THREE.Matrix4()); added.push(m); });
