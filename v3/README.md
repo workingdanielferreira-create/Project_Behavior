@@ -1982,9 +1982,18 @@ layers).
   convert the sim's chart (x, y px + height) to S and back (exact: the bend is spherical coordinates about the home centre).
   Satellites are placed every frame from S (they turn with the home planet's roll).
 - **Gravity wells + handover**: a point belongs to the planet it is lowest over, `well_margin_m` before another one takes
-  it, at most one handover per 1.5 s. Your well changing = `sysHandover`: everyone is re-charted from S onto the new home,
-  the old home becomes a satellite, shots / kit FX in flight are dropped, the camera eases from its old pose to the new
-  "up" over `handover_ms`.
+  it, at most one handover per 1.5 s. `sysHandover`: everyone is re-charted from S onto the new home, the old home becomes a
+  satellite, shots / kit FX in flight are dropped. YOUR handover waits until you are near the new planet and the camera is
+  already upright for it (no half-way switch point, Daniel 2026-12-27), and the camera is carried over it exactly.
+- **The camera between planets** (Daniel 2026-12-27, `sysCamPost` / `sysUpStep`, after camera.js's third-person pose): out
+  in space the camera's up is held (nothing turns while you travel); nearing a planet it turns upright for that planet
+  gradually by distance (r = height over the nearest planet / (that + height over the next nearest): from r 0.5 to 0.16),
+  eased in time by `handover_ms` (World Studio "Camera turn softness"), never faster than 90 deg/s. It only ever closes the
+  gap, so flying back out never swings it back. WASD / R / F in space follow that turned camera, so nothing reverses when
+  another planet's gravity takes over. The bend's height stretch is taken off the camera's offset, so it stays the same
+  distance from you however high you fly.
+- **Space starts under the flight ceiling**: `space_alt_m` counts as at most 86 m (`sysSpaceAlt`); the normal flight ceiling
+  is ~92 m, and a higher value left flyers pinned under it half way between planets (the back-and-forth loop).
 - **Space mode** (`sysStep`, replaces walking / altitude / knockback slides in `updFighter` via `sysMove`): on another
   planet, higher than `space_alt_m`, or on a planet leap, a fighter moves in S: gravity toward its planet
   (`space_gravity_pct`), flyers fly straight (`space_speed_pct`; yours: WASD + R / F), knockback / launches become S
@@ -1992,7 +2001,7 @@ layers).
   written back every tick (camera, hits, shots keep working). An AI fighter on another planet doesn't attack (`sysNoAttack`)
   and only travels.
 - **Planet leap (V)**: hold, aim with the camera, let go after `leap_charge_ms`: an arc to the planet the camera centre
-  points at, or toward the opponent when you aim at open space ("Seek"). Cooldown `leap_cd_ms`. The AI seeks you the same
+  points at, or toward your T target when you aim at open space ("Seek"; nothing locked = no leap). Cooldown `leap_cd_ms`. The AI seeks you the same
   way once it is farther than `seek_m` (after up to `seek_delay_s`); flyers fly to you. Nobody is ever moved because someone
   else travelled.
 - **Soft edge**: `edge_m` past the outermost planet, outward speed is damped and `edge_pull` turns you back.

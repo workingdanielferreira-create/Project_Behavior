@@ -14,16 +14,16 @@
    - The other planets are satellites (World3D opts.sat): not bent, placed in the scene every frame from S (they turn
      with the home planet's roll, so the sky moves as you run round), drawn by the efficiency layers (lod3d.js).
    - Gravity wells: a point belongs to the planet it is nearest to (by height over the surface), with a margin
-     (well_margin_m) before another planet takes it. Your well changing = HANDOVER (sysHandover): every fighter is
-     re-charted from its S position onto the new home planet, the old home becomes a satellite, the camera eases round to
-     the new "up" (handover_ms).
+     (well_margin_m) before another planet takes it. HANDOVER (sysHandover): every fighter is re-charted from its S position
+     onto the new home planet, the old home becomes a satellite. Yours waits until you are near the new planet and the
+     camera's up has eased round to it (Daniel 2026-12-27: no half-way switch point; see "the camera between planets").
    - SPACE MODE (sysStep, replaces walking / altitude / knockback slides in fighter.js updFighter): a fighter on another
-     planet, higher than space_alt_m over its planet, or on a planet leap moves in S itself: gravity toward its planet
+     planet, higher than space_alt_m (capped under the flight ceiling: sysSpaceAlt) over its planet, or on a planet leap moves in S itself: gravity toward its planet
      (space_gravity_pct), flyers fly straight (space_speed_pct), knockback / launches become S velocity, its planet's
      ground (with terrain) stops it. The chart position is written back each tick, so camera, hits and shots still work.
      Below space_alt_m in the home well it hands back to the normal sim.
    - PLANET LEAP (V, everyone): hold, aim with the camera, let go: an arc to the planet the camera centre points at, or
-     toward the opponent when you aim at open space (the "Seek" travel assist). The AI leaps / flies to you when you are
+     toward your T target when you aim at open space (the "Seek" travel assist; nothing locked = no leap). The AI leaps / flies to you when you are
      farther than seek_m (it comes to you: nobody is ever moved because someone else travelled).
    - SOFT EDGE: past edge_m beyond the outermost planet, outward speed is damped and a gentle pull turns you back.
    - PLANET HP: ultimates / countered K-L / slams at the ground, ground splats and K.O.s damage the planet under the
@@ -59,7 +59,7 @@ function sysPos(f){return f.sx&&f.sx.space?f.sx.P.clone():chartToSig(f.x,f.y,f.z
 
 /* ---------------- build / tear down (planet.js planetReset) */
 function sysTeardown(){SYS.pl.forEach((p,i)=>{if(p.w!==world){p.w.dispose();}if(p.imp){scene.remove(p.imp);p.imp.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});}});
-  SYS.chunks.forEach(c=>scene.remove(c.m));SYS.chunks.length=0;SYS.pl=[];SYS.on=false;SYS.home=0;SYS.cam=null;lodClear();lodOccluder=null;
+  SYS.chunks.forEach(c=>scene.remove(c.m));SYS.chunks.length=0;SYS.pl=[];SYS.on=false;SYS.home=0;sysCamCut();lodClear();lodOccluder=null;
   if(typeof sides!=='undefined')sides.forEach(s=>s.team.forEach(f=>{if(f){if(f.sx&&f.sx.prox)scene.remove(f.sx.prox);f.sx=null;}}));
   if(SYS.el)SYS.el.root.style.display='none';}
 function sysBuild(){sysTeardown();const C=SC();if(!PLANET||!world||!C||!C.enabled)return;
@@ -174,10 +174,13 @@ function sysState(f){if(f.sx)return f.sx;const P=chartToSig(f.x,f.y,f.z);
 function sysTick(){if(!sysActive())return;const C=SC(),[a,b]=onField();
   for(const f of [a,b]){if(!f||!f.on||f.phantom)continue;const s=sysState(f);if(!s.space){s.P=chartToSig(f.x,f.y,f.z);}s.well=sysWell(s.P,s.well);}
   // your well = the home planet
-  if(a&&a.on&&!a.phantom&&a.sx&&a.sx.well>=0&&a.sx.well!==SYS.home&&(SYS.pl[SYS.home].dead||tick>=(SYS.hoT||0)))sysHandover(a.sx.well);   // at most one handover per 1.5 s (no flip-flop)
+  // (Daniel 2026-12-27) no switch point half way: the home planet changes only once you are close to the new one and the camera's
+  // up has already eased round to it (sysUpStep), so the re-charting is invisible; at most one per 1.5 s
+  if(a&&a.on&&!a.phantom&&a.sx&&a.sx.well>=0&&a.sx.well!==SYS.home&&(SYS.pl[SYS.home].dead||((tick>=(SYS.hoT||0)&&sysUpAligned(a,a.sx.well))||(a.sx.space&&a.sx.grounded))))sysHandover(a.sx.well);
+  const SA=sysSpaceAlt();
   for(const f of [a,b]){if(!f||!f.on||f.phantom||!f.sx)continue;const s=f.sx,alt=sysAlt(s.P,s.well);
-    const want=!!s.path||s.well!==SYS.home||alt>C.space_alt_m||(s.space&&alt>C.space_alt_m-5&&!s.grounded);
-    if(want&&!s.space)sysEnter(f);else if(!want&&s.space)sysLeave(f);
+    const want=!!s.path||s.well!==SYS.home||alt>SA||(s.space&&alt>SA-5&&!s.grounded);
+    if(want&&!s.space)sysEnter(f);else if(!want&&s.space&&(f!==a||sysUpAligned(a,SYS.home)))sysLeave(f);   // yours: back to walking once the camera is upright
     if(f.ko&&s.space)sysStep(f,0,0,0);}}   // a K.O.'d fighter in space still falls (updFighter skips it)
 function sysEnter(f){const s=f.sx;s.space=true;s.P=chartToSig(f.x,f.y,f.z);s.V.add(chartVelToSig(f,f.vx||0,f.vy||0,f.vz||0));f.vx=f.vy=f.vz=0;
   s.cx=f.x;s.cy=f.y;s.cz=f.z;s.grounded=false;}
@@ -210,10 +213,12 @@ function sysStep(f,mx,my,drift){const s=f.sx,C=SC(),you=sysPlayer(),mine=f===you
     const spd=f.k.speed*K*C.space_speed_pct/100*(f.spdMul||1);
     if(f.ko||f.stun>0){}
     else if(mine){   // your input: camera-relative, R / F = up / down
-      let dir=null;if(mx||my){dir=chartVelToSig(f,mx*100,my*100,0);dir.addScaledVector(up,-dir.dot(up));if(dir.lengthSq()>1e-6)dir.normalize();else dir=null;}
-      if(flyer){const tv=new THREE.Vector3();if(dir)tv.addScaledVector(dir,spd);if(keys.KeyR)tv.addScaledVector(up,spd*.8);if(keys.KeyF)tv.addScaledVector(up,-spd*.8);
+      // (Daniel 2026-12-27) the keys follow the camera as you see it: WASD along its ground, R / F along its up (sysUpStep), so
+      // nothing reverses when another planet's gravity takes over
+      const cu=SCAM.U||up;let dir=null;if(mx||my){dir=chartVelToSig(f,mx*100,my*100,0).applyQuaternion(SCAM.Cq);dir.addScaledVector(cu,-dir.dot(cu));if(dir.lengthSq()>1e-6)dir.normalize();else dir=null;}
+      if(flyer){const tv=new THREE.Vector3();if(dir)tv.addScaledVector(dir,spd);if(keys.KeyR)tv.addScaledVector(cu,spd*.8);if(keys.KeyF)tv.addScaledVector(cu,-spd*.8);
         s.V.lerp(tv,1-Math.exp(-5*dt));}
-      else if(dir)s.V.addScaledVector(dir,7*dt);}   // a little air control
+      else if(dir){if(s.grounded){const ws=f.k.speed*K*(f.spdMul||1),vn=s.V.dot(up);_ysw.copy(dir).addScaledVector(up,-dir.dot(up));if(_ysw.lengthSq()>1e-6)_ysw.normalize();s.V.addScaledVector(up,-vn).lerp(_ysw.multiplyScalar(ws),1-Math.exp(-12*dt)).addScaledVector(up,vn);}else s.V.addScaledVector(dir,7*dt);}}   // standing on a planet: walk; in the air: a little air control
     else sysSeek(f,flyer,spd);
     sysEdge(f,mine);
     s.P.addScaledVector(s.V,dt);}
@@ -258,7 +263,8 @@ function sysLeapRelease(){const t0=SYS.leapHold;SYS.leapHold=0;const f=sysPlayer
   const C=SC(),s=sysState(f);
   if(performance.now()-t0<C.leap_charge_ms||f.ko||f.stun>0||f.gone>0||tick<s.leapCd||(f.act&&actLocked(f))){deny('KeyV');return;}
   const aim=sysAimPlanet()||(typeof wildLeapAim==='function'?wildLeapAim():null);if(aim){sysLeap(f,aim,'To '+(aim.pl===SYS.home?'the far side':(SYS.pl[aim.pl].name?'':'the ')+sysName(aim.pl)));return;}
-  const e=enemyOf(f);if(e&&e.on&&!e.ko&&!e.phantom&&!e.creature){sysLeap(f,sysLandingSpot(e,sysPos(f)),'Seeking '+e.k.name);return;}
+  // open space: toward your T target only (Daniel 2026-12-27: no auto targeting); nothing locked = no leap
+  const e=typeof aimOf==='function'?aimOf(f):enemyOf(f);if(e&&e.on&&!e.ko&&!e.phantom&&!e.creature){sysLeap(f,sysLandingSpot(e,sysPos(f)),'Seeking '+e.k.name);return;}
   deny('KeyV');}
 // the camera centre's ray onto a planet (S): {P, pl} or null (too close to you = null)
 function sysAimPlanet(){const f=sysPlayer();if(!f)return null;const O=sceneToSig(cam.position),D=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion);
@@ -269,11 +275,10 @@ function sysAimPlanet(){const f=sysPlayer();if(!f)return null;const O=sceneToSig
 function sysName(i){const p=SYS.pl[i];return p?(p.name||p.w.lookName+' planet'):'planet';}
 
 /* ---------------- handover: another planet's gravity takes your fighter */
-function sysHandover(j){const h=SYS.home,Ph=SYS.pl[h],Pj=SYS.pl[j];if(!Pj||j===h)return;const wh=Ph.w,wj=Pj.w,C=SC(),you=sysPlayer();
+function sysHandover(j,cut){const h=SYS.home,Ph=SYS.pl[h],Pj=SYS.pl[j];if(!Pj||j===h)return;const wh=Ph.w,wj=Pj.w,C=SC(),you=sysPlayer();
   const list=[];sides.forEach(sd=>sd.team.forEach(f=>{if(f&&f.on&&!f.phantom)list.push(f);}));
   const keep=list.map(f=>({f,P:sysPos(f),V:f.sx&&f.sx.space?f.sx.V.clone():chartVelToSig(f,f.vx||0,f.vy||0,f.vz||0)}));
-  // the camera's pose, kept in S (eased out after the switch)
-  const youP=you?sysPos(you):null,camQs=_ysq.copy(wh.Q).invert().multiply(cam.quaternion).clone(),camOff=youP?sceneToSig(cam.position).sub(youP):null;
+  const youP=you?sysPos(you):null;
   if(typeof sightClear==='function')sightClear();shots.forEach(s=>scene.remove(s.m));shots.length=0;
   // the new home's roll: your "up" on it points straight up, headings kept as well as can be
   const Pp=youP||keep[0].P,nS=Pp.clone().sub(Pj.c).normalize().applyQuaternion(wh.Q),Rm=new THREE.Quaternion().setFromUnitVectors(nS,S_UP);
@@ -286,13 +291,88 @@ function sysHandover(j){const h=SYS.home,Ph=SYS.pl[h],Pj=SYS.pl[j];if(!Pj||j===h
     if(typeof fxClear==='function'&&f.fx3)fxClear(f);}
   sysLodSubjects();sysPlace();
   if(typeof planetWrapped!=='undefined')planetWrapped=true;
-  SYS.cam=camOff&&C.handover_ms>0?{t:0,d:C.handover_ms/1000,off:camOff,q:camQs}:null;
+  SCAM.reb=!cut;if(cut)sysCamCut();   // sysCamPost carries the camera over as it was (a teleport = a cut)
   if(you)callout('GRAVITY SHIFT','Now on the '+sysName(j),'#9fe0ff',.5,true);}
-// main.js frame, after camStep: ease the camera from its pre-handover pose (kept in S) to the new framing
-function sysCamPost(rdt){const B=SYS.cam;if(!B||!SYS.on)return;const you=sysPlayer();if(!you){SYS.cam=null;return;}B.t+=rdt;const u=Math.min(1,B.t/B.d),k=u*u*(3-2*u);
-  if(u>=1){SYS.cam=null;return;}
-  const Pold=sigToScene(sysPos(you).add(B.off)),qold=world.Q.clone().multiply(B.q);
-  cam.position.lerpVectors(Pold,cam.position.clone(),k);cam.quaternion.copy(qold.slerp(cam.quaternion,k));cam.updateMatrixWorld();}
+/* ---------------- the camera between planets (Daniel 2026-12-27) ----------------
+   "Keep the camera on the third person of the character. The only shifts ... when the character gets closer to a planet, the
+   camera should rotate very steadily, very gradually ... don't just do this thing where I cross a halfway line in space and all
+   of a sudden the entire camera flips 180." camera.js frames your fighter as always (in the home planet's chart); sysCamPost
+   then turns that finished pose about your fighter:
+   - UP (SCAM.T, eased into SCAM.U): on / near a planet = straight up off it. Out in space it is HELD: nothing turns while you
+     travel. Nearing a planet it turns toward that planet's up by distance: r = your height over the nearest planet / (that +
+     your height over the next nearest); r >= UP_R1 = no turn yet, r <= UP_R0 = fully upright for it. It only ever closes the
+     gap (flying back out keeps the turn you have), so it never swings back and forth. Eased in time on top (handover_ms =
+     softness).
+   - Cq (system space): the turn from the chart's up at you to U, one quaternion moved by small steps every frame (never re-made
+     from scratch, so no spin when the new planet's up is opposite the old one's). Your keys in space go through it too.
+   - The home planet changes only once U is upright for the new one (sysUpAligned): the camera is carried over that handover
+     exactly (SCAM.reb), and once you are back out of space any turn left about the up goes into camera.js's heading (orb.h), so
+     the normal camera is untouched on the ground.
+   - Height stretch: the planet bend widens anything high over the ground by (R + height) / R; the camera's offset from you is
+     drawn without it, so it stays the same distance from you however high you fly (any planet, system or not). */
+const SCAM={U:null,T:null,ref:-1,wp:1,Cq:new THREE.Quaternion(),reb:false,lastQ:null};
+const UP_R0=.16,UP_R1=.6,UP_TOL=Math.cos(1.5*Math.PI/180);
+// space starts here: never above the chart's flight ceiling (ZMAX), or a flyer is stuck under it and never reaches space
+function sysSpaceAlt(){return Math.min(SC().space_alt_m,ZMAX*K-6);}
+function sysCamCut(){SCAM.U=null;SCAM.T=null;SCAM.ref=-1;SCAM.wp=1;SCAM.Cq.identity();SCAM.reb=false;SCAM.lastQ=null;}
+function sysUpW(r){const t=clamp((UP_R1-r)/(UP_R1-UP_R0),0,1);return t*t*t*(t*(t*6-15)+10);}
+// your camera is upright for planet i
+function sysUpAligned(f,i){if(!SCAM.U||!SYS.pl[i])return false;const n=sysPos(f).sub(SYS.pl[i].c).normalize();return SCAM.U.dot(n)>=UP_TOL;}
+// turn unit vector v toward t by ang (rad); opposite = over axis ax
+const _uq=new THREE.Quaternion(),_ua=new THREE.Vector3();
+function sysTurnV(v,t,ang,ax){const a=v.angleTo(t);if(ang>=a-1e-9)return v.copy(t);if(ang<=0)return v;
+  _ua.crossVectors(v,t);if(_ua.lengthSq()<1e-10){_ua.copy(ax).addScaledVector(v,-ax.dot(v));if(_ua.lengthSq()<1e-10)_ua.set(1,0,0).addScaledVector(v,-v.x);}
+  return v.applyQuaternion(_uq.setFromAxisAngle(_ua.normalize(),ang)).normalize();}
+function sysUpStep(you,rdt,right,camUp){const s=you.sx,P=sysPos(you);
+  let i=-1,a1=1e9,a2=1e9;SYS.pl.forEach((p,k)=>{if(p.dead)return;const a=Math.max(0,sysAlt(P,k));if(a<a1){a2=a1;a1=a;i=k;}else if(a<a2)a2=a;});
+  if(i<0)return;
+  const r=a2<1e8?a1/Math.max(1e-6,a1+a2):0,w=sysUpW(r),n=P.clone().sub(SYS.pl[i].c).normalize();
+  const walk=!(s&&s.space),nh=camUp.clone();   // walking: the up camera.js frames with (the anchor's, scene +Y)
+  if(!SCAM.T){SCAM.T=(walk?nh:n).clone();SCAM.U=SCAM.T.clone();SCAM.ref=walk?SYS.home:i;SCAM.wp=walk?1:w;}
+  if(walk){SCAM.T.copy(nh);SCAM.ref=SYS.home;SCAM.wp=1;}   // walking / normal flight: upright on the home planet
+  else{if(i!==SCAM.ref){SCAM.ref=i;SCAM.wp=w;}
+    if(w>=1)SCAM.T.copy(n);
+    else if(w>SCAM.wp)sysTurnV(SCAM.T,n,SCAM.T.angleTo(n)*(w-SCAM.wp)/(1-SCAM.wp),right);   // closes the gap as you near it, never reopens it
+    SCAM.wp=w;}
+  // eased in time: handover_ms = softness; quicker once you stand on the planet
+  const C=SC(),gr=!!(s&&s.space&&s.grounded),tau=Math.max(.05,(C.handover_ms||900)/4000)*(gr?.3:1),cap=(gr?120:75)*Math.PI/180;
+  const a=SCAM.U.angleTo(SCAM.T);if(a<.002||(walk&&a<.035))SCAM.U.copy(SCAM.T);else sysTurnV(SCAM.U,SCAM.T,Math.min(a*(1-Math.exp(-rdt/tau)),cap*rdt),right);}   // walking: exactly upright (only a left-over from space is eased)
+// main.js frame, right after camStep: the finished third-person pose, kept the same distance from you at any height and turned
+// to the eased up between planets
+const _cqS=new THREE.Quaternion(),_cqI=new THREE.Quaternion(),_cv1=new THREE.Vector3(),_cv2=new THREE.Vector3();
+function sysCamPost(rdt){if(!PLANET||!world)return;const you=sysPlayer();if(!you)return;
+  const O=_cv1.set(world.A.x,-world.R,world.A.z),Pv=World3D.bendV(VA(you.x,you.y,you.z,1.1)),R=world.R;
+  // height stretch: the tangential part of the camera's offset from you, without the bend's (R + height) / R
+  const alt=Math.max(0,(you.sx&&you.sx.space?sysAlt(you.sx.P,SYS.home):you.z*K));let moved=false;
+  if(alt>.5){const o=cam.position.clone().sub(Pv),up=Pv.clone().sub(O).normalize(),yC=Math.max(0,cam.position.distanceTo(O)-R),k=(R+Math.max(0,yC-alt))/(R+yC);
+    if(k<.999){const d0=Pv.clone().sub(cam.position).normalize(),orad=up.clone().multiplyScalar(o.dot(up));
+      cam.position.copy(Pv).add(orad).addScaledVector(o.sub(orad),k);
+      cam.quaternion.premultiply(_uq.setFromUnitVectors(d0,_cv2.copy(Pv).sub(cam.position).normalize()));moved=true;}}
+  if(sysActive()){const s=you.sx,iq=_cqI.copy(world.Q).invert(),raw=iq.clone().multiply(cam.quaternion);
+    const right=new THREE.Vector3(1,0,0).applyQuaternion(raw),Hs=new THREE.Vector3(0,1,0).applyQuaternion(iq);   // Hs: the up camera.js framed with, in S
+    sysUpStep(you,rdt,right,Hs);
+    if(SCAM.reb){SCAM.reb=false;if(SCAM.lastQ)SCAM.Cq.copy(SCAM.lastQ).multiply(raw.clone().invert()).normalize();}   // the handover: carry the camera over as it was
+    // follow U, at most 90 deg/s (a handover's small left-over offset is absorbed smoothly, never as a jolt)
+    const E=Hs.clone().applyQuaternion(SCAM.Cq),ea=E.angleTo(SCAM.U);
+    if(ea>1e-7){_uq.setFromUnitVectors(E,SCAM.U);const mx=Math.PI/2*rdt;if(ea>mx)_uq.slerp(_cqI.identity(),1-mx/ea);SCAM.Cq.premultiply(_uq).normalize();}
+    iq.copy(world.Q).invert();const Ef=Hs.clone().applyQuaternion(SCAM.Cq);
+    // locked on (T) while turned: camera.js aims the heading in the chart, which the turn would throw off, so the turn itself eases
+    // round the up onto the target (like camera.js: none within 1.2 m, softer up to 3.7 m, at most 90 deg/s on top of camera.js's own turn); kept in Cq, so the keys follow
+    const lk=typeof lockTarget==='function'?lockTarget():null;
+    if(lk&&lk.on&&Math.abs(SCAM.Cq.w)<.9999999){const Tp=sysPos(lk).sub(sysPos(you)),fw=new THREE.Vector3(0,0,-1).applyQuaternion(raw).applyQuaternion(SCAM.Cq);
+      Tp.addScaledVector(Ef,-Tp.dot(Ef));fw.addScaledVector(Ef,-fw.dot(Ef));const hz=Tp.length();
+      if(hz>1.2&&fw.lengthSq()>1e-6){fw.normalize();Tp.normalize();const psi=Math.atan2(Ef.dot(new THREE.Vector3().crossVectors(fw,Tp)),fw.dot(Tp)),near=Math.min(1,(hz-1.2)/2.5),
+        mx=90*Math.PI/180*rdt*(.25+.75*near),st=Math.max(-mx,Math.min(mx,psi*(1-Math.exp(-3*rdt))));
+        if(Math.abs(st)>1e-6)SCAM.Cq.premultiply(_uq.setFromAxisAngle(Ef,st)).normalize();}}
+    if(Math.abs(SCAM.Cq.w)<.9999999){const Cs=_cqS.copy(world.Q).multiply(SCAM.Cq).multiply(iq);
+      cam.position.sub(Pv).applyQuaternion(Cs).add(Pv);cam.quaternion.premultiply(Cs);moved=true;
+      // back out of space and upright again: the turn left about the up becomes camera.js's heading (same view next frame)
+      if(!(s&&s.space)&&Ef.angleTo(Hs)<1e-3&&typeof orb!=='undefined'&&orb.h!=null){
+        const t=_cv2.set(1,0,0).addScaledVector(Hs,-Hs.x);if(t.lengthSq()<1e-6)t.set(0,0,1).addScaledVector(Hs,-Hs.z);t.normalize();
+        const t2=t.clone().applyQuaternion(SCAM.Cq);t2.addScaledVector(Hs,-t2.dot(Hs));
+        const phi=Math.atan2(Hs.dot(new THREE.Vector3().crossVectors(t,t2)),t.dot(t2));orb.h=camAng(orb.h-phi);SCAM.Cq.identity();}}
+    SCAM.lastQ=iq.clone().multiply(cam.quaternion);}
+  if(moved){cam.updateMatrixWorld();if(typeof camOffscreen==='function')camOffscreen(you);}}
 
 /* ---------------- planet HP, cracks, shattering */
 const sysWellOf=f=>f&&f.sx?f.sx.well:SYS.home;

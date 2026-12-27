@@ -79,7 +79,7 @@ function groundSplat(f){SND.splat(f);impactEvent('splat',f.x,f.y,f.vx,f.vy,1);f.
 function updAltitude(f,e){
   if(!canFly(f)){groundAltitude(f,e);return;}
   const ceil=ZMAX;
-  if(tick>=f.zPrefT){f.zPrefT=tick+ms2t(rnd(1200,3500));const r=Math.random();f.zPref=r<.22?0:r<.55?rnd(150,500):rnd(500,ZMAX*(burst()?1:.8));if(typeof sysActive==='function'&&sysActive())f.zPref=Math.min(f.zPref,WORLD_CFG.system.space_alt_m*.5/K);}
+  if(tick>=f.zPrefT){f.zPrefT=tick+ms2t(rnd(1200,3500));const r=Math.random();f.zPref=r<.22?0:r<.55?rnd(150,500):rnd(500,ZMAX*(burst()?1:.8));if(typeof sysActive==='function'&&sysActive())f.zPref=Math.min(f.zPref,sysSpaceAlt()*.5/K);}
   const it=f.tp.intent,d=Math.hypot(f.x-e.x,f.y-e.y);let want;
   if(e.sx&&e.sx.space)e={x:e.x,y:e.y,z:0};   // space3d.js: an opponent out in space / on another planet: its chart height means nothing here
   if(f.side===0&&f.manualZ!=null)want=f.manualZ;
