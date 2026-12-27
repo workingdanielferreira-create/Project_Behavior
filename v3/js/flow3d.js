@@ -84,19 +84,20 @@ class Stream {
   find(u, h) { const [x, y] = this.grid(u), o = this.locs.get(this.key(Math.round(x), Math.round(y))); if (!o) return -1; if (o.b < 0 || this.rock[o.b]) return o.a; return Math.abs(this.g0[o.b] - h) < Math.abs(this.g0[o.a] - h) ? o.b : o.a; }
   node(o, u, h, rock) { const k = this.n++; this.g0[k] = this.g[k] = h; this.d[k] = 0; this.sink[k] = -1e9; this.rock[k] = rock ? 1 : 0; this.u.set([u.x, u.y, u.z], k * 3); this.gp[k * 2] = o.i * this.s; this.gp[k * 2 + 1] = o.j * this.s; return k; }
   loc(i, j) { const K = this.key(i, j); let o = this.locs.get(K); if (o) return o; if (this.n > MAX - 3 || Math.hypot(i, j) * this.s > this.R * 1.5) { this.full = true; return null; }
-    const w = this.w, u = this.unit(i, j), I = w.caveU ? w.caveU(u) : null; o = {i, j, a: -1, b: -1, cut: !!(I && I.top - I.floor > .3), roof: !!(I && I.roofed), ex: false};
+    const w = this.w, u = this.unit(i, j), I = w.caveU ? w.caveU(u) : null; o = {i, j, a: -1, b: -1, cut: !!(I && !I.deck && I.top - I.floor > .3), roof: !!(I && I.roofed), deck: !!(I && I.deck), ex: false};   // deck: a cover (js/cover3d.js), open at its sides
     const top = I ? I.top : w.hU(u), fl = I ? I.floor : top; o.a = this.node(o, u, o.roof ? top : fl); if (o.roof) o.b = this.node(o, u, fl);
     this.locs.set(K, o); this.list.push(o);
+    const lk = o.deck && o.b >= 0 ? o.b : o.a;   // a lake lies under a cover, not on it
     for (const k of [o.a, o.b]) { if (k < 0) continue; const h = this.g0[k];
-      this.src.forEach((b, q) => { if (k === o.a && this.lake[k] < 0 && h < b.full - .02 && w._inB(b, u)) this.lake[k] = q; });
-      if (this.lake[k] < 0 && k === o.a) for (const b of w.waters) if (!b.run && h < b.full && w._inB(b, u)) this.sink[k] = Math.max(this.sink[k], w.levelOf(b));
+      this.src.forEach((b, q) => { if (k === lk && this.lake[k] < 0 && h < b.full - .02 && w._inB(b, u)) this.lake[k] = q; });
+      if (this.lake[k] < 0 && k === lk) for (const b of w.waters) if (!b.run && h < b.full && w._inB(b, u)) this.sink[k] = Math.max(this.sink[k], w.levelOf(b));
       if (this.old && this.lake[k] < 0) { const m = this.old.find(u, h); if (m >= 0 && this.old.lake[m] < 0 && Math.abs(this.old.g0[m] - h) < .3) this.d[k] = this.old.d[m]; } }
     // pipes to the neighbours that are already there
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = this.locs.get(this.key(i + di, j + dj)); if (!p) continue;
       this.pipe(o.a, p.a, di, dj, true);
       if (o.b >= 0 && p.b >= 0 && !this.rock[p.b]) this.pipe(o.b, p.b, di, dj, true);
-      else if (o.b >= 0) { if (p.cut && !p.roof) this.pipe(o.b, p.a, di, dj, true); else if (!p.roof) this.stone(p, o.b, di, dj); }
-      else if (p.b >= 0 && !this.rock[p.b]) { if (o.cut) this.pipe(o.a, p.b, di, dj, true); else this.stone(o, p.b, -di, -dj); } }
+      else if (o.b >= 0) { if ((p.cut || o.deck) && !p.roof) this.pipe(o.b, p.a, di, dj, true); else if (!p.roof) this.stone(p, o.b, di, dj); }
+      else if (p.b >= 0 && !this.rock[p.b]) { if (o.cut || p.deck) this.pipe(o.a, p.b, di, dj, true); else this.stone(o, p.b, -di, -dj); } }
     this.dirty = true; return o; }
   // solid rock beside a tunnel floor: a cell that is only there so the water's edge is drawn into the wall
   stone(o, from, di, dj) { if (o.b < 0) { if (this.n > MAX - 2) return; o.b = this.node(o, V3().fromArray(this.u, o.a * 3), this.g0[o.a], true); } this.pipe(from, o.b, di, dj, false); }
@@ -153,7 +154,7 @@ class Stream {
     for (let k = 0; k < n; k++) { let h = vis[k]; const W = vn[k] === 255; if (!vn[k]) h = g[k] - .1; else if (!W && g[k] < h) h = g[k] - .05; else if (W && lake[k] < 0) h = Math.max(h, g[k] + .07); dep[k] = W ? H[k] - g[k] : 0; const r = R + h; pos[k * 3] = u[k * 3] * r; pos[k * 3 + 1] = u[k * 3 + 1] * r; pos[k * 3 + 2] = u[k * 3 + 2] * r; }
     let c = 0; const I = this.idx, quad = (p, q, r, s) => { if (!(wet(p) || wet(q) || wet(r) || wet(s)) || (lake[p] >= 0 && lake[q] >= 0 && lake[r] >= 0 && lake[s] >= 0) || c > I.length - 6) return; if (!(d[p] > FILM && lake[p] < 0 || d[q] > FILM && lake[q] < 0 || d[r] > FILM && lake[r] < 0 || d[s] > FILM && lake[s] < 0)) return; I[c++] = p; I[c++] = q; I[c++] = r; I[c++] = p; I[c++] = r; I[c++] = s; };
     for (const o of this.list) { const p = this.locs.get(this.key(o.i + 1, o.j)), q = this.locs.get(this.key(o.i + 1, o.j + 1)), r = this.locs.get(this.key(o.i, o.j + 1)); if (!p || !q || !r) continue; const L4 = [o, p, q, r];
-      if (!(L4.some(x => x.cut && !x.roof) && L4.some(x => x.roof) && !L4.some(x => x.roof && d[x.a] > FILM))) quad(o.a, p.a, q.a, r.a);   // (the edge of a roof: the floor's own square below covers it)
+      if (!(L4.some(x => x.deck && x.roof && d[x.a] <= FILM)) && !(L4.some(x => x.cut && !x.roof) && L4.some(x => x.roof) && !L4.some(x => x.roof && d[x.a] > FILM))) quad(o.a, p.a, q.a, r.a);   // (the edge of a roof: the floor's own square below covers it)
       if (o.b >= 0 || p.b >= 0 || q.b >= 0 || r.b >= 0) { const f = x => x.b >= 0 ? x.b : x.a; if (L4.some(x => x.b >= 0 && !rock[x.b])) quad(f(o), f(p), f(q), f(r)); } }
     this.geo.setDrawRange(0, c); const T = this.geo.attributes, up = (a, k) => { a.updateRange.offset = 0; a.updateRange.count = n * k; a.needsUpdate = true; }; up(T.position, 3); up(T.normal, 3); up(T.gp, 2); up(T.fv, 2); up(T.dep, 1); this.geo.index.updateRange.count = Math.max(3, c); this.geo.index.needsUpdate = true; this.mesh.visible = c > 0; }
   // spray where it falls hard onto something lower
@@ -194,7 +195,7 @@ function build(w) { w.flows = []; const C = w.cfg.flow, K = memKey(w), had = MEM
 if (P) {
 const _di = P.dispose; P.dispose = function () { _di.call(this); (this.flows || []).forEach(s => { s.w = s.mesh = s.geo = s.mat = s.body = null; s.src = []; }); };   // what MEM keeps of it: the cells' water only
 const _ws = P._waterStep; P._waterStep = function (dt, g) { _ws.call(this, dt, g); if (this.flows) for (const s of this.flows) s.update(dt); };
-const _wu = P.waterU; P.waterU = function (u, h) { if (h == null) h = this.hU(u); let best = null; const I = this.cvN ? this.caveU(u) : null; if (!(I && I.roofed && h < I.top - 1)) best = _wu.call(this, u, h);   // a lake over a tunnel is not in it
+const _wu = P.waterU; P.waterU = function (u, h) { if (h == null) h = this.hU(u); let best = null; const I = this.cvN ? this.caveU(u) : null; if (!(I && I.roofed && !I.deck && h < I.top - 1)) best = _wu.call(this, u, h);   // a lake over a tunnel is not in it
   if (this.flows) for (const s of this.flows) { const k = s.find(u, h); if (k < 0 || s.lake[k] >= 0 && best || s.d[k] < .05 || Math.abs(s.g0[k] - h) > 1.5) continue; const L = s.level(k); if (best && best.level >= L) continue; const b = Object.create(s.body); b.lv = L; b.cell = k; best = {b, level: L, depth: Math.max(0, L - h)}; }
   return best; };
 const _lo = P.levelOf; P.levelOf = function (b, full) { return b.kind === 'stream' ? (b.lv || 0) : _lo.call(this, b, full); };

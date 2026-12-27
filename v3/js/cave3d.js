@@ -26,7 +26,6 @@ const WALL = .3;         // share of the half width the wall takes
 const N = 15;            // floats per dug piece: a xyz, b xyz, half width, floor a, floor b, clear height, shaft?, middle xyz, reach
 const smooth = k => k * k * (3 - 2 * k);
 const isCave = d => /^cave:/.test(d.a);
-const dabs = w => { const L = WP() ? WP().dabsOf(w.cfg, w.planetNo) : []; return L.filter(isCave); };
 
 /* ---------------------------------------------------------------- the assets (js/worldpaint.js catalog) */
 const ASSETS = [
@@ -38,7 +37,8 @@ if (typeof window !== 'undefined') (window.PAINT_EXTRA = window.PAINT_EXTRA || [
 if (WP() && !WP().GROUPS.includes('Caves & tunnels')) WP().GROUPS.splice(WP().GROUPS.indexOf('Land') + 1, 0, 'Caves & tunnels');
 
 /* ---------------------------------------------------------------- the dug pieces */
-function plan(w) { w.cvN = 0; w.cv = w.cvs = null; w.cvPts = []; if (!w.tp) return; const L = dabs(w); if (!L.length) return;
+// L0 = the dab list, when it is newer than the world's own (the page, before a rebuild)
+function plan(w, L0) { w.cvN = w.cvTn = 0; w.cv = w.cvs = null; w.cvPts = []; w.dkN = 0; if (!w.tp) return; const all = L0 || (WP() ? WP().dabsOf(w.cfg, w.planetNo) : []), L = all.filter(isCave), C3 = typeof Cover3D !== 'undefined' ? Cover3D : null, decks = !!(C3 && C3.table(w, all)); if (!L.length && !decks) return;
   const R = w.R, out = [], last = {}, piece = (a, b, r, fa, fb, c, sh) => { const m = a.clone().add(b).normalize(); out.push(a.x, a.y, a.z, b.x, b.y, b.z, r, fa, fb, c, sh, m.x, m.y, m.z, a.distanceTo(b) / 2 + r * 1.6 / R); };
   for (const d of L) { const u = V3().fromArray(d.u).normalize(), r = Math.max(.8, d.r || 3), f = Math.max(-R * .75, d.h || 0), c = Math.max(2.2, d.c || 4.5), sh = d.a === 'cave:shaft' ? 1 : 0, key = d.a + d.k, pv = last[key];
     const n = w.cvPts.length;
@@ -46,28 +46,30 @@ function plan(w) { w.cvN = 0; w.cv = w.cvs = null; w.cvPts = []; if (!w.tp) retu
       for (let i = 0; i < steps; i++) piece(pv.u.clone().lerp(u, i / steps).normalize(), pv.u.clone().lerp(u, (i + 1) / steps).normalize(), Math.max(r, pv.r), pv.f + (f - pv.f) * i / steps, pv.f + (f - pv.f) * (i + 1) / steps, c, sh); }
     else piece(u, u, r, f, f, c, sh);
     if (!sh) w.cvPts.push({u, r, f, d, pv: pv ? pv.n : -1}); last[key] = {u, r, f, n}; }
-  w.cvN = out.length / N; w.cv = new Float32Array(out); w.cvs = new Float32Array(out); w.terrOn = true; w._cvMode = 0;
-  const c = V3(); for (let j = 0; j < out.length; j += N) c.add(V3().set(out[j + 11], out[j + 12], out[j + 13])); if (c.lengthSq() < 1e-9) c.set(0, 1, 0); c.normalize();
-  let reach = 0; for (let j = 0; j < out.length; j += N) reach = Math.max(reach, Math.hypot(out[j + 11] - c.x, out[j + 12] - c.y, out[j + 13] - c.z) + out[j + 14]);
+  w.cvTn = out.length / N; w.cvN = w.cvTn + (w.dkN || 0); w.cv = new Float32Array(out); w.cvs = new Float32Array(out); w.terrOn = true; w._cvMode = 0;
+  const c = V3(); for (let j = 0; j < out.length; j += N) c.add(V3().set(out[j + 11], out[j + 12], out[j + 13])); if (w.dkN) for (const G of w.dkG) for (const p of G.pts) c.add(p.u); if (c.lengthSq() < 1e-9) c.set(0, 1, 0); c.normalize();
+  let reach = 0; for (let j = 0; j < out.length; j += N) reach = Math.max(reach, Math.hypot(out[j + 11] - c.x, out[j + 12] - c.y, out[j + 13] - c.z) + out[j + 14]); if (w.dkN) for (const G of w.dkG) for (const p of G.pts) reach = Math.max(reach, p.u.distanceTo(c) + p.r / R * 1.1);
   w.cvC = c; w.cvCs = c.clone(); w.cvR2 = reach * reach; w._ci = {hit: false}; }
 /* the tunnels at unit vector n whose ground (undug) is `top` high, table T (cv = planet space, cvs = scene frame):
-   {hit, top, floor (dug), vault (underside of the roof), roofed}; the same object every time */
-function info(w, nx, ny, nz, top, T) { const I = w._ci, C = T === w.cv ? w.cvC : w.cvCs; I.hit = false; I.roofed = false; I.top = top; I.floor = top; I.vault = -Infinity;
+   {hit, top, floor (dug), vault (underside of the roof), roofed, deck (a cover lies there: js/cover3d.js)}; the same object every time.
+   w._noDeck = the covers left out */
+function info(w, nx, ny, nz, top, T) { const I = w._ci, C = T === w.cv ? w.cvC : w.cvCs; I.hit = false; I.roofed = false; I.deck = false; I.top = top; I.floor = top; I.vault = -Infinity;
   if ((nx - C.x) ** 2 + (ny - C.y) ** 2 + (nz - C.z) ** 2 > w.cvR2) return I;
   const R = w.R; let h = top, open = false, vault = -Infinity, rv = -Infinity, rq = 9;
-  for (let j = 0, n = w.cvN * N; j < n; j += N) { const mx = nx - T[j + 11], my = ny - T[j + 12], mz = nz - T[j + 13], rr = T[j + 14]; if (mx * mx + my * my + mz * mz > rr * rr) continue;
+  for (let j = 0, n = w.cvTn * N; j < n; j += N) { const mx = nx - T[j + 11], my = ny - T[j + 12], mz = nz - T[j + 13], rr = T[j + 14]; if (mx * mx + my * my + mz * mz > rr * rr) continue;
     const bx = T[j + 3] - T[j], by = T[j + 4] - T[j + 1], bz = T[j + 5] - T[j + 2], px = nx - T[j], py = ny - T[j + 1], pz = nz - T[j + 2], ll = bx * bx + by * by + bz * bz;
     const t = ll > 1e-12 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / ll)) : 0, q = Math.hypot(px - bx * t, py - by * t, pz - bz * t) * R / T[j + 6]; if (q >= 1.6) continue;
     const f = T[j + 7] + (T[j + 8] - T[j + 7]) * t;
     if (!T[j + 10]) { const va = f + T[j + 9] * (.45 + .55 * Math.sqrt(1 - Math.min(1, q) ** 2)); if (q < 1) vault = Math.max(vault, va); else if (q < rq) { rq = q; rv = va; } }
     if (q >= 1) continue; if (h > f) h += (f - h) * smooth(Math.min(1, (1 - q) / WALL)); if (T[j + 10] && q < .97) open = true; }
-  I.floor = h; I.vault = vault > -Infinity ? vault : rv; I.hit = h < top - .02; I.roofed = I.hit && !open && vault > -Infinity && top - vault >= ROOF; return I; }
+  I.floor = h; I.vault = vault > -Infinity ? vault : rv; I.hit = h < top - .02; I.roofed = I.hit && !open && vault > -Infinity && top - vault >= ROOF;
+  return w.dkN && !w._noDeck ? Cover3D.at(w, I, nx, ny, nz, T === w.cv ? w.dk : w.dks) : I; }
 
 if (P) {
 const _bt = P._buildTerrain; P._buildTerrain = function () { this.cvN = 0; _bt.call(this); plan(this); };
 /* _cvMode: 0 = the surface (default), 1 = the dug floor, 2 = the ground before any tunnel */
 const _th0 = P._th; P._th = function (nx, ny, nz, t, s) { const h = _th0.call(this, nx, ny, nz, t, s); if (!this.cvN || this._noPaint || this._cvMode === 2) return h;
-  const I = info(this, nx, ny, nz, h, t === this.tp ? this.cv : this.cvs); return I.hit && (this._cvMode === 1 || !I.roofed) ? I.floor : h; };
+  const I = info(this, nx, ny, nz, h, t === this.tp ? this.cv : this.cvs); return I.hit ? this._cvMode === 1 || !I.roofed ? I.floor : I.top : h; };
 const mode = (w, m, f) => { const k = w._cvMode; w._cvMode = m; try { return f(); } finally { w._cvMode = k; } };
 // a POSITION (not a unit vector) under a roof reads the floor under it: rocks and dust thrown up in a tunnel stay in it
 const _hu = P.hU; P.hU = function (u) { if (this.cvN && this._cvMode === 0) { const l = u.x * u.x + u.y * u.y + u.z * u.z; if (l > 4) { const L = Math.sqrt(l) - this.R, I = this.caveU(u); if (I && I.roofed && L < I.top - ROOF * .5) return I.floor; } }
@@ -82,9 +84,12 @@ P.caveFlat = function (x, z) { if (!this.cvN) return null; const dx = x - this.A
   if ((nx - C.x) ** 2 + (ny - C.y) ** 2 + (nz - C.z) ** 2 > this.cvR2) return null; const I = info(this, nx, ny, nz, mode(this, 2, () => this.hFlat(x, z)), this.cvs); return I.hit ? I : null; };
 const _ts = P._tScene; P._tScene = function () { _ts.call(this); if (!this.cvN) return; const v = V3(), a = this.cv, b = this.cvs, q = this.Q;
   for (let j = 0; j < a.length; j += N) for (const o of [0, 3, 11]) { v.set(a[j + o], a[j + o + 1], a[j + o + 2]).applyQuaternion(q); b[j + o] = v.x; b[j + o + 1] = v.y; b[j + o + 2] = v.z; }
-  this.cvCs.copy(this.cvC).applyQuaternion(q); };
+  this.cvCs.copy(this.cvC).applyQuaternion(q); if (this.dkN) Cover3D.turn(this); };
+// water lies on the ground under a cover, not on the cover
+for (const k of ['_planWater', '_buildWater']) { const f = P[k]; P[k] = function () { const nd = this._noDeck; this._noDeck = true; try { return f.apply(this, arguments); } finally { this._noDeck = nd; } }; }
 // the ground mesh is the dug one; then the roofs
-const _bg = P._buildGround; P._buildGround = function () { if (!this.cvN) return _bg.call(this); 
+const _bg = P._buildGround; P._buildGround = function () { const nd = this._noDeck; this._noDeck = true; try { this._groundDug(); } finally { this._noDeck = nd; } };   // (covers are drawn by js/cover3d.js)
+P._groundDug = function () { if (!this.cvTn) return _bg.call(this);
   // twice: once undug, only for its colours (a roof looks exactly like the ground that was there), then the dug one. The same random numbers for both
   const rnd = this.rnd, rec = []; let i = 0, cols = null; this.rnd = () => { const v = rnd(); rec.push(v); return v; };
   try { mode(this, 2, () => _bg.call(this)); const g = this.ground; cols = g.geometry.attributes.color; this.root.remove(g); g.geometry.dispose(); this.geos.splice(this.geos.indexOf(g.geometry), 1); g.material.dispose(); this.rnd = () => i < rec.length ? rec[i++] : rnd(); mode(this, 1, () => _bg.call(this)); } finally { this.rnd = rnd; }
@@ -149,7 +154,7 @@ function decor(w) { const R = w.R, stone = [], ink = [], cry = [], B = new THREE
 
 /* ---------------------------------------------------------------- after the world is laid out (world3d.js constructor) */
 // nothing the generator made stands or grows in a mouth or a shaft
-function finish(w) { if (!w.cvN) return; if (w._caveRebake) { const f = w._caveRebake; w._caveRebake = function (g) { const m = this._cvMode; this._cvMode = 1; try { return f.call(this, g); } finally { this._cvMode = m; } }; }   // a region's cave coming down (js/destruct3d.js) bakes the ground anew: the dug one
+function finish(w) { if (typeof Cover3D !== 'undefined') Cover3D.finish(w); if (!w.cvTn) return; if (w._caveRebake) { const f = w._caveRebake; w._caveRebake = function (g) { const m = this._cvMode; this._cvMode = 1; try { return f.call(this, g); } finally { this._cvMode = m; } }; }   // a region's cave coming down (js/destruct3d.js) bakes the ground anew: the dug one
    const open = u => { const I = w.caveU(u); return !!(I && !I.roofed && I.top - I.floor > .5); };
   const mouth = u => w.cvPts.some(p => p.d && u.angleTo(p.u) * w.R < p.r + .8 && w.hTopU(p.u) - p.f < p.d.c + 1);
   for (const it of w.items.slice()) if (!it.painted && (open(it.u) || mouth(it.u))) { if (it.mesh.parent) it.mesh.parent.remove(it.mesh); it.dead = it.erased = true; it.regrowAt = 0; w.items.splice(w.items.indexOf(it), 1); for (let j = w.solids.length - 1; j >= 0; j--) if (w.solids[j].item === it) w.solids.splice(j, 1); }
@@ -188,6 +193,8 @@ function route(w, uf, fu, ue, eu) { const Q = w.cvPts, n = Q.length, R = w.R; if
   let k = 0; while (k < path.length - 1 && Q[path[k]].u.angleTo(uf) * R < Math.max(1.4, Q[path[k]].r * .7)) k++;
   if (k === path.length - 1 && Q[path[k]].u.angleTo(uf) * R < 1.4) return null; return Q[path[k]].u; }
 
-return {ASSETS, info, finish, startAt, next, surfaceEnd, uphill, route, isCave};
+// everything a pointer can land on that is ground: the dug ground, the roofs, the covers
+if (P) P.tops = function () { return [this.ground, ...(this.cvTop ? [this.cvTop] : []), ...(this.cvDecks || [])]; };
+return {ASSETS, info, plan, finish, startAt, next, surfaceEnd, uphill, route, isCave};
 })();
 if (typeof window !== 'undefined') window.Cave3D = Cave3D;

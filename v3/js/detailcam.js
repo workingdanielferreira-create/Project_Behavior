@@ -59,7 +59,7 @@ window.DetailCam = (() => {
   const ray = new THREE.Raycaster(), m2 = new THREE.Vector2();
   function aim(x, y) { const r = cvs.getBoundingClientRect(); m2.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); cam.updateMatrixWorld(true); ray.setFromCamera(m2, cam); }
   // what the pointer lands on: the ground and the roofs; underground the roofs are no longer in the way
-  const surfaces = all => under ? all ? [world.ground, ...(world.cvMeshes || [])] : [world.ground] : [world.ground, ...(world.cvTop ? [world.cvTop] : []), ...(world.regions || []).filter(g => g.lid && !g.down).map(g => g.lid)];
+  const surfaces = all => under ? all ? [world.ground, ...(world.cvMeshes || []), ...(world.cvDecks || [])] : [world.ground] : [...world.tops(), ...(world.regions || []).filter(g => g.lid && !g.down).map(g => g.lid)];
   // the ground under a screen point: {u, r} in the planet's own space (r = metres from its centre)
   function pick(x, y) { if (!world) return null; aim(x, y); world.root.updateMatrixWorld(true); const h = ray.intersectObjects(surfaces(inn), false)[0]; if (!h || inn && h.object !== world.ground) return null;   // (in a tunnel the roof is no spot to go to)
     const p = world.root.worldToLocal(h.point.clone()), r = p.length(); return {u: p.divideScalar(r), r}; }
@@ -78,7 +78,7 @@ window.DetailCam = (() => {
       if (ok) return t; } return HI; }
   // metres of free way from a along dir (planet space), stopping at the planned rock and at the drawn rock, which is coarser; Infinity = a itself is in rock
   function openWay(a, dir, d) { const run = clearRun(a, dir, d, .22); if (run === Infinity) return run; ray.set(world.root.localToWorld(a.clone()), dir.clone().applyQuaternion(world.root.quaternion)); ray.far = run + .3;
-    const hit = ray.intersectObjects([world.ground, ...(world.cvMeshes || []), ...(world.regions || []).filter(g => g.lid && !g.down).map(g => g.lid)], false)[0]; ray.far = Infinity; return hit ? Math.min(run, Math.max(0, hit.distance - .3)) : run; }
+    const hit = ray.intersectObjects([world.ground, ...(world.cvMeshes || []), ...(world.cvDecks || []), ...(world.regions || []).filter(g => g.lid && !g.down).map(g => g.lid)], false)[0]; ray.far = Infinity; return hit ? Math.min(run, Math.max(0, hit.distance - .3)) : run; }
   function place() { const q = world.root.quaternion, p = C.tilt, c = new V(), sn = Math.sin(p), cs = Math.cos(p), h = C.h + C.eye; world.root.updateMatrixWorld(true); let d = C.dist;
     if (inn) { const a = new V().copy(C.u).multiplyScalar(world.R + h), dir = new V().copy(C.u).multiplyScalar(sn).addScaledVector(C.f, -cs), run = openWay(a, dir, d);   // held in the tunnel: at the rock it moves up to the focus
       let t = run === Infinity ? d : run;
@@ -221,5 +221,5 @@ window.DetailCam = (() => {
   $('camSp').oninput = () => { speed = Math.pow(2, +$('camSp').value); store('pbWorld3dCamSpeed', speed.toFixed(3)); showSpeed(); };
   // how see-through the painted tunnels' roofs are (null = not this view's business)
   const roof = () => on() && under ? (inn ? 1 : .05) : null;
-  return {enter, step, fade, holds, roof, caveAt, rise, tight, keepOff, clearRun, openWay, dive, surfaces: () => world.cvTop && !(on() && under) ? [world.ground, world.cvTop] : [world.ground], under: () => on() && under, level: () => lev, inside: () => inn, on, state: {G, C}, see: () => see, speed: () => speed, spot: () => C.u};
+  return {enter, step, fade, holds, roof, caveAt, rise, tight, keepOff, clearRun, openWay, dive, surfaces: () => on() && under ? [world.ground] : world.tops(), under: () => on() && under, level: () => lev, inside: () => inn, on, state: {G, C}, see: () => see, speed: () => speed, spot: () => C.u};
 })();

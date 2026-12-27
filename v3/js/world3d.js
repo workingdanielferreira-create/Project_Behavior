@@ -290,12 +290,13 @@ function merge(src) {
 }
 /* Asset painter (js/worldpaint.js, Daniel 2026-12-25): paint = {p1: [dab, ...], p2, p3}, one list per planet of the
    planet system, in painting order. A dab = {a: asset id, u: [x, y, z] spot (planet space), r: brush radius m, h: height m,
-   s: size %, y: turn (rad), z: seed, k: stroke, n: count}; only those keys, numbers finite. */
-const PAINT_KEYS = ['r', 'h', 's', 'y', 'z', 'k', 'n'];
+   s: size %, y: turn (rad), z: seed, k: stroke, n: count} + the keys below; only those, numbers finite. */
+const PAINT_KEYS = ['r', 'h', 's', 'y', 'z', 'k', 'n', 'c', 'g', 'w', 'l', 'b', 't', 'e', 'v'];   // + caves (c, g), pools (w, l, b), covers (t, e), poured water (v)
+const PAINT_WORDS = ['f', 'p', 'q', 'm'];   // brush shape, sides, source of running water, what a cover is made of
 function mergePaint(src) { const o = {}; if (!src || typeof src !== 'object') return o;
   for (const p of ['p1', 'p2', 'p3']) { const L = src[p]; if (!Array.isArray(L)) continue; const out = [];
     for (const d of L) { if (!d || typeof d.a !== 'string' || !Array.isArray(d.u) || d.u.length !== 3 || !d.u.every(x => typeof x === 'number' && isFinite(x))) continue;
-      const q = {a: d.a, u: d.u.slice()}; for (const k of PAINT_KEYS) if (typeof d[k] === 'number' && isFinite(d[k])) q[k] = d[k]; out.push(q); }
+      const q = {a: d.a, u: d.u.slice()}; for (const k of PAINT_KEYS) if (typeof d[k] === 'number' && isFinite(d[k])) q[k] = d[k]; for (const k of PAINT_WORDS) if (typeof d[k] === 'string' && /^\w{1,16}$/.test(d[k])) q[k] = d[k]; out.push(q); }
     if (out.length) o[p] = out; }
   return o; }
 
@@ -468,7 +469,7 @@ class World {
     // regions left out, the water planned without them: same random numbers), so painting never moves them;
     // worldpaint.js build() then seats them on the painted ground, clears them out of painted lakes / regions and adds
     // the painted things
-    const allR = this.regions, painted = !!(this.pOrd || (allR && allR.some(g => g.painted)) || this.tValleys.some(v => v.painted) || this.cvN);
+    const allR = this.regions, painted = !!(this.pOrd || (allR && allR.some(g => g.painted)) || this.tValleys.some(v => v.painted) || this.cvN || (typeof Fill3D !== 'undefined' && Fill3D.has(this)));
     let genW = null;
     if (painted) { const tv = this.tValleys; this._noPaint = true; this.tValleys = tv.filter(v => !v.painted); this._planWater(); genW = [this.waters, this.waterOn, this.drops, this.wTime];
       this.tValleys = tv; this._noPaint = false; }
@@ -1424,7 +1425,7 @@ class World {
       for (const b of v) capM = Math.max(capM, c.angleTo(b.c) * R + b.r); capM += 1.5;
       const S0 = this._disk(c, capM, v.dabs ? 24 : 14), S = v.dabs ? S0.filter(s => v.dabs.some(q => q.c.distanceTo(s.u) * R < q.r)) : S0; let floor = Infinity; for (const s of S) floor = Math.min(floor, s.h);
       let rim = Infinity; for (const q of this._ring(c, capM, 40)) rim = Math.min(rim, this.hU(q));   // never spills past its area
-      const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, v.fill != null ? v.fill : Wt.fill_pct)) / 100;   // v.fill: the Asset painter's Water brush
+      const full = v.level != null ? (v.always ? v.level : Math.min(v.level, rim - .15)) : floor + (rim - .15 - floor) * Math.max(0, Math.min(100, Number.isFinite(v.fill) ? v.fill : Wt.fill_pct)) / 100;   // v.fill: the Asset painter's Water brush (v is an array: v.fill alone is its method)
       if (full - floor < .35 || full <= seaFull + .05) continue;
       let vol = 0; const cell = Math.PI * capM * capM / S0.length; for (const s of S) if (s.h < full) vol += (full - s.h) * cell;
       this.waters.push({kind: 'lake', c, capM, cosCap: Math.cos(Math.min(Math.PI, capM / R)), floor, full, amount: 1, shown: 1, vol, color: v.color, region: v.region, painted: !!v.painted, run: v.run, dabs: v.dabs,
@@ -1457,11 +1458,13 @@ class World {
   wetU(u) { if (!this.waterOn) return false; const h = this.hU(u);
     return this.waters.some(b => this._inB(b, u) && h < b.full - .05); }
   _buildWater() {
-    if (!this.waterOn) return; const R = this.R, pal = this.pal, Wt = this.cfg.water, foam = new THREE.Color(pal.foam || 0xffffff);
+    if (!this.waterOn) return; this.waters.forEach((b, bi) => this._waterMesh(b, 'water' + bi)); this._buildDrops(); }
+  // the surface of body b (its material = this.mats[key])
+  _waterMesh(b, key) { const R = this.R, pal = this.pal, Wt = this.cfg.water, foam = new THREE.Color(pal.foam || 0xffffff);
     const op = 1 - Math.max(0, Math.min(.95, Wt.clarity_pct / 100));
-    this.waters.forEach((b, bi) => {
       let g;
-      if (b.kind === 'sea') { g = new THREE.IcosahedronGeometry(1, Math.max(8, Math.min(80, Math.round(1.1 * R / .75) - 1))); }
+      if (b.geo) g = b.geo();   // poured water (js/fill3d.js): over its own cells
+      else if (b.kind === 'sea') { g = new THREE.IcosahedronGeometry(1, Math.max(8, Math.min(80, Math.round(1.1 * R / .75) - 1))); }
       else {   // a grid laid over the lake's disk (azimuthal: grid metres = arc metres), local +Y = its centre; quads well above
                // the full line are left out (dry ground always covers them)
         const step = Math.max(.3, Math.min(1.2, b.capM / 42)), n = Math.ceil(b.capM / step), q = new THREE.Quaternion().setFromUnitVectors(UP, b.c);
@@ -1483,10 +1486,11 @@ class World {
       m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
         sh.vertexShader = 'uniform vec4 wRip[' + WRIP + '];\nuniform vec4 wRipB[' + WRIP + '];\nuniform float wT;\nuniform float wR;\nvarying float vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', WATER_VS);
         sh.fragmentShader = 'uniform vec3 wFoam;\nvarying float vW;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_FS); };
-      this.mats['water' + bi] = m;
+      this.mats[key] = m;
       const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2; mesh.userData.water = b;
       if (b.kind === 'lake') mesh.quaternion.setFromUnitVectors(UP, b.c);
-      mesh.scale.setScalar(b.uR.value); b.mesh = mesh; b.qi = mesh.quaternion.clone().invert(); b.slot = 0; this.root.add(mesh); });
+      mesh.scale.setScalar(b.uR.value); b.mesh = mesh; b.qi = mesh.quaternion.clone().invert(); b.slot = 0; this.root.add(mesh); }
+  _buildDrops() { const pal = this.pal, foam = new THREE.Color(pal.foam || 0xffffff);
     // spray drops: one instanced mesh (planet space), up to DROPS at once
     const dg = new THREE.IcosahedronGeometry(1, 1); this.geos.push(dg);
     const dm = this.mats.drop = nb(new THREE.MeshBasicMaterial({color: new THREE.Color(pal.water || 0x2f8fd0).lerp(foam, .55)}));

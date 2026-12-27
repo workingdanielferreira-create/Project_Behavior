@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Ground cover switch + Water filler (2026-12-27)
+- Asset painter: any brush covers gaps / bridges two points while Ground cover (G) is on; Water filler pours rising water. `js/cover3d.js`, `js/fill3d.js`, README
+  "Ground cover switch and Water filler". Checked headless only. Not done: bridges do not break in a fight, craters do not drain poured water.
+
 ## World Studio camera (2026-12-26)
 - New Detail view + See-through (`js/detailcam.js`), faster POV with painting. README "Detail view". Checked headless only.
 - Underground (button / C): Detail + POV move through painted tunnels and region caves. Not done: painting props / paths on a painted tunnel's floor (dabs have no "inside" flag; `WorldPaint.place` and the game's solids use the surface height).

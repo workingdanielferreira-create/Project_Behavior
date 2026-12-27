@@ -126,6 +126,8 @@ window.AIcons = (() => {
     else if (id === 'cave:tunnel') hollow(() => { x.moveTo(8, 22); x.lineTo(34, 24); x.bezierCurveTo(48, 40, 56, 50, 96, 50); x.lineTo(96, 72); x.bezierCurveTo(50, 74, 34, 58, 8, 30); });
     else if (id === 'cave:cavern') { hollow(() => { x.moveTo(14, 78); x.bezierCurveTo(12, 44, 34, 46, 50, 45); x.bezierCurveTo(70, 45, 88, 48, 86, 78); x.closePath(); }); [[34, 78, 9], [66, 78, 12]].forEach(([a, b, h]) => { x.beginPath(); x.moveTo(a - 4, b); x.lineTo(a, b - h); x.lineTo(a + 5, b); x.fillStyle = '#7fe3ff'; x.fill(); }); }
     else if (id === 'cave:shaft') hollow(() => { x.moveTo(36, 20); x.lineTo(38, 78); x.lineTo(62, 78); x.lineTo(64, 20); });
+    else if (id === 'water:fill') { const pit = () => { x.moveTo(14, 26); x.bezierCurveTo(22, 50, 26, 80, 50, 80); x.bezierCurveTo(74, 80, 78, 50, 86, 26); }; x.beginPath(); pit(); x.closePath(); x.fillStyle = '#bfe3f5'; x.fill(); x.save(); x.beginPath(); pit(); x.closePath(); x.clip(); x.fillStyle = '#2f95dc'; x.fillRect(0, 46, 100, 50); x.restore();
+      line(() => { x.moveTo(21, 46); x.lineTo(79, 46); }, '#ffffff', 3); line(() => { x.moveTo(50, 40); x.lineTo(50, 10); x.moveTo(42, 20); x.lineTo(50, 10); x.lineTo(58, 20); }, '#2f95dc', 4); line(pit, '#d9b48a', 2.2); }
     else { x.beginPath(); x.moveTo(8, 20); x.lineTo(52, 20); x.lineTo(56, 44); x.bezierCurveTo(68, 60, 80, 70, 98, 72); x.lineTo(98, 10); x.lineTo(8, 10); x.fillStyle = '#bfe3f5'; x.fill();
       x.beginPath(); x.moveTo(12, 38); x.lineTo(54, 38); x.bezierCurveTo(68, 50, 78, 62, 98, 63); x.lineTo(98, 78); x.bezierCurveTo(74, 76, 62, 64, 52, 50); x.bezierCurveTo(40, 68, 18, 64, 12, 38); x.fillStyle = '#2f95dc'; x.fill();
       line(() => { x.moveTo(12, 38); x.lineTo(54, 38); x.bezierCurveTo(68, 50, 78, 62, 98, 63); }, '#ffffff', 3.5); line(() => { x.moveTo(60, 50); x.bezierCurveTo(70, 60, 80, 68, 92, 70); }, '#a9dcff', 2.2); }
@@ -134,7 +136,7 @@ window.AIcons = (() => {
   function draw(d) {
     if (d.kind === 'tool' || d.pick) return flat(d);
     if (d.kind === 'path') return pathPic(d);
-    if (d.kind === 'cave' || d.run) return cutPic(d);
+    if (d.kind === 'cave' || d.kind === 'fill' || d.run) return cutPic(d);
     if (!world || !setup()) return null;
     let obj = null;
     if (d.kind === 'land') { const P = WP.preview(d.id); if (P) obj = land(P); }

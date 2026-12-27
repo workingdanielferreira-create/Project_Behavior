@@ -77,7 +77,7 @@ function groundRetry() { for (const k in GTEX) if (GTEX[k].failed) delete GTEX[k
 /* ---------------------------------------------------------------- the catalog: every asset, its own item
    {id, label, group, kind, note, r (brush radius m), n (per dab), h (height m), kits (art it needs), ...build keys} */
 let CAT = null, BY = null;
-const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Vehicles & ships', 'People', 'Kit models', 'Ground cover'];
+const GROUPS = ['Tools', 'Land', 'Paths & ground', 'Landforms', 'Regions', 'Trees', 'Grand trees & rock faces', 'Rocks & crystals', 'Columns', 'Props', 'Buildings', 'Vehicles & ships', 'People', 'Kit models', 'Grass & small stones', 'Covers & bridges'];
 function catalog() {
   if (CAT) return CAT; const L = [], T = TH(), seen = new Set(), add = o => { if (seen.has(o.id)) return; seen.add(o.id); L.push(o); };
   const tl = t => (T[t] && T[t].label || t).replace(/ \(baked\)$/, '');
@@ -152,14 +152,14 @@ function catalog() {
   // any model of any kit (cars, lamps, stalls, statues, walls ...): picked by name on the page
   add({id: 'model', label: 'Any model of any art kit…', group: 'Kit models', kind: 'item', make: 'model', r: 3, n: 1, pick: true, note: 'Pick the art kit and the model below the list (every model in v3/assets/env).'});
   // ground cover
-  add({id: 'cover:grass', label: 'Grass (this planet\'s art)', group: 'Ground cover', kind: 'cover', sub: 'grass', r: 4, n: 12});
-  add({id: 'cover:stones', label: 'Pebbles (this planet\'s art)', group: 'Ground cover', kind: 'cover', sub: 'stones', r: 4, n: 6});
-  add({id: 'cover:crystals', label: 'Small crystals', group: 'Ground cover', kind: 'cover', sub: 'crystals', r: 4, n: 6});
+  add({id: 'cover:grass', label: 'Grass (this planet\'s art)', group: 'Grass & small stones', kind: 'cover', sub: 'grass', r: 4, n: 12});
+  add({id: 'cover:stones', label: 'Pebbles (this planet\'s art)', group: 'Grass & small stones', kind: 'cover', sub: 'stones', r: 4, n: 6});
+  add({id: 'cover:crystals', label: 'Small crystals', group: 'Grass & small stones', kind: 'cover', sub: 'crystals', r: 4, n: 6});
   const gk = new Set(); for (const t in T) for (const key of ['grass', 'stones']) { const G = T[t][key]; if (!G) continue;
     const base = new Map(); G.list.forEach(e => { const b = nameOf(e).replace(/_\d+$/, ''); if (!base.has(b)) base.set(b, []); base.get(b).push(e); });
     for (const [b, es] of base) { const id = 'cover:' + kitOfEntry(t, es[0]) + ':' + b; if (gk.has(id)) continue; gk.add(id);
-      add({id, label: nice(b), group: 'Ground cover', kind: 'cover', sub: key, theme: t, list: es, h: G.h, wide: G.wide, kits: [...new Set(es.map(e => kitOfEntry(t, e)))], r: 4, n: key === 'grass' ? 12 : 6}); } }
-  if (typeof window !== 'undefined') (window.PAINT_EXTRA || []).forEach(add);   // js/cave3d.js, js/flow3d.js
+      add({id, label: nice(b), group: 'Grass & small stones', kind: 'cover', sub: key, theme: t, list: es, h: G.h, wide: G.wide, kits: [...new Set(es.map(e => kitOfEntry(t, e)))], r: 4, n: key === 'grass' ? 12 : 6}); } }
+  if (typeof window !== 'undefined') (window.PAINT_EXTRA || []).forEach(add);   // js/cave3d.js, js/cover3d.js, js/flow3d.js, js/fill3d.js
   // the same name twice (two themes' "Common tree"): say whose art it is
   const cnt = {}; L.forEach(o => { const k = o.group + '|' + o.label; cnt[k] = (cnt[k] || 0) + 1; });
   L.forEach(o => { if (cnt[o.group + '|' + o.label] > 1 && o.theme && !/\(/.test(o.label)) o.label += ' (' + tl(o.theme) + ')'; });
@@ -221,10 +221,10 @@ function terrain(w, K) { const L = dabsOf(w.cfg, w.planetNo), last = {}, R = w.R
 // world3d.js placed its things on the ground as generated (painting never moves them): seat them on the painted ground
 // and clear them out of painted lakes and painted regions. h0 = the ground as generated, h = as painted
 function h0(w, u) { w._noPaint = true; try { return w.hU(u); } finally { w._noPaint = false; } }
-const wetIn = (L, u, hf) => { let h; return L.some(b => u.dot(b.c) >= b.cosCap && (h === undefined ? (h = hf()) : h) < b.full - .05); };
+const wetIn = (w, L, u, hf) => { let h; return L.some(b => w._inB(b, u) && (h === undefined ? (h = hf()) : h) < b.full - .05); };
 // under water now but not on the world as generated (a painted lake, or a generated lake the painted land raised), or in a painted region
 function inPainted(w, u, pad) {
-  if (w.waterOn && wetIn(w.waters, u, () => w.hU(u)) && !wetIn(w._genWaters || [], u, () => h0(w, u))) return true;
+  if (w.waterOn && wetIn(w, w.waters, u, () => w.hU(u)) && !wetIn(w, w._genWaters || [], u, () => h0(w, u))) return true;
   if (w.regions && typeof Regions !== 'undefined') for (const g of w.regions) if (g.painted && Regions.inside(w, g, u, pad || 0)) return true;
   return false; }
 function dropItem(w, it) { w.setFade(it, 1); if (it.mesh.parent) it.mesh.parent.remove(it.mesh); if (w._dropStump) w._dropStump(it); it.dead = true; it.erased = true; it.regrowAt = 0;
@@ -323,7 +323,7 @@ function coverSpots(w, L, i) { const d = L[i], q = rng(d.z || 1), c = V(d.u), R 
 // (re)build every painted ground cover mesh of this world from the dab list L
 function cover(w, L) { L = L || dabsOf(w.cfg, w.planetNo);
   (w._wpCover || []).forEach(c => { w.root.remove(c.im); const i = w.cover.indexOf(c); if (i >= 0) w.cover.splice(i, 1); if (c.mk && w.mats[c.mk]) { w.mats[c.mk].dispose(); delete w.mats[c.mk]; } }); w._wpCover = [];
-  const by = new Map(); L.forEach((d, i) => { const D = def(d.a); if (!D || D.kind !== 'cover') return; const s = (d.s || 100) / 100; const pts = coverSpots(w, L, i); pts.forEach(p => { p.s = s; });
+  const by = new Map(); L.forEach((d, i) => { const D = def(d.a); if (!D || D.kind !== 'cover') return; const s = (d.s || 100) / 100; w._dkTo = i; const pts = coverSpots(w, L, i); w._dkTo = null; pts.forEach(p => { p.s = s; p.i = i; });
     if (!by.has(D)) by.set(D, []); by.get(D).push(...pts); });
   const C = w.cfg.cover || {}, cs = (C.size_pct || 100) / 100, o = new THREE.Object3D(), M = new THREE.Matrix4(), S = new THREE.Matrix4(), col = new THREE.Color(), tint = ((w.cfg.kits || {}).tint_pct || 0) / 100;
   const push = (im, us, mk) => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; w.root.add(im);
@@ -338,7 +338,7 @@ function cover(w, L) { L = L || dabsOf(w.cfg, w.planetNo);
         const b = p.box, ph = Math.max(.02, b.max.y - b.min.y), wd = Math.max(.02, b.max.x - b.min.x, b.max.z - b.min.z), mid = h ? (h[0] + h[1]) / 2 * cs : cs, sc = h ? mid / (wide ? wd : ph) : cs;
         const T0 = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2), us = new Float32Array(mine.length * 3);
         const ims = p.meshes.map(mm => new THREE.InstancedMesh(mm.geo, EnvKits.matFor(w, mm.mat, tint), mine.length));
-        mine.forEach((q, j) => { w.orient(o, q.u, -.02, q.yaw); o.updateMatrix(); const k = sc * q.sc * q.s; S.makeScale(k, k, k); M.copy(o.matrix).multiply(S).multiply(T0); col.setScalar(.86 + q.j * .14);
+        mine.forEach((q, j) => { w._dkTo = q.i; w.orient(o, q.u, -.02, q.yaw); w._dkTo = null; o.updateMatrix(); const k = sc * q.sc * q.s; S.makeScale(k, k, k); M.copy(o.matrix).multiply(S).multiply(T0); col.setScalar(.86 + q.j * .14);
           ims.forEach(im => { im.setMatrixAt(j, M); im.setColorAt(j, col); }); us[j * 3] = q.u.x; us[j * 3 + 1] = q.u.y; us[j * 3 + 2] = q.u.z; });
         ims.forEach(im => push(im, us)); }); continue; }
     // hand-made (no art): like world3d.js _buildCover
@@ -346,7 +346,7 @@ function cover(w, L) { L = L || dabsOf(w.cfg, w.planetNo);
     const cols = k === 'grass' ? w.pal.grass : k === 'stones' ? w.pal.rock : w.pal.crystal, lift = k === 'grass' ? .25 * cs : k === 'stones' ? .08 * cs : .3 * cs;
     const mat = k === 'crystals' ? w.nbMat(new THREE.MeshBasicMaterial({color: 0xffffff})) : w.nbMat(new THREE.MeshToonMaterial({color: 0xffffff, gradientMap: w.grad})); const mk = 'wpc' + (w._wpN = (w._wpN || 0) + 1); w.mats[mk] = mat;
     const per = k === 'grass' ? 3 : 1, im = new THREE.InstancedMesh(geo, mat, pts.length * per), us = new Float32Array(pts.length * per * 3); let j = 0;
-    for (const q of pts) for (let b = 0; b < per; b++) { w.orient(o, q.u, lift, q.yaw); if (k === 'grass') { o.translateX((b - 1) * .1 * cs); o.rotateZ((b - 1) * .3); o.scale.setScalar(q.sc * q.s); }
+    for (const q of pts) for (let b = 0; b < per; b++) { w._dkTo = q.i; w.orient(o, q.u, lift, q.yaw); w._dkTo = null; if (k === 'grass') { o.translateX((b - 1) * .1 * cs); o.rotateZ((b - 1) * .3); o.scale.setScalar(q.sc * q.s); }
       else if (k === 'stones') o.scale.set(q.sc * 1.2 * q.s, q.sc * .6 * q.s, q.sc * q.s); else { o.scale.set(q.s, (1.6 + q.j * 1.4) * q.s, q.s); o.rotateX(q.j - .5); }
       o.updateMatrix(); im.setMatrixAt(j, o.matrix); col.set(cols[(q.j * cols.length) | 0] || cols[0]).offsetHSL(0, 0, (q.sc - 1) * .1); im.setColorAt(j, col); us[j * 3] = q.u.x; us[j * 3 + 1] = q.u.y; us[j * 3 + 2] = q.u.z; j++; }
     push(im, us, mk); } }
@@ -399,18 +399,18 @@ function pathMesh(w, S, layer) { const R = w.R, r = S.r, P = PATH[S.D.tex], tile
 function paths(w, L, clear) { L = L || dabsOf(w.cfg, w.planetNo);
   (w._wpPaths || []).forEach(m => { w.root.remove(m); m.geometry.dispose(); const i = w.geos.indexOf(m.geometry); if (i >= 0) w.geos.splice(i, 1); }); w._wpPaths = [];
   pathStrokes(L).forEach((S, n) => { if (clear) L.forEach((d, i) => { if (d.a === S.d0.a && d.k === S.d0.k && (d.k != null || i === S.i)) erase(w, V(d.u), S.r + .6, true, i); });
-    const m = pathMesh(w, S, n % 6); w.geos.push(m.geometry); w.root.add(m); w._wpPaths.push(m); }); }
+    w._dkTo = S.i; const m = pathMesh(w, S, n % 6); w._dkTo = null; w.geos.push(m.geometry); w.root.add(m); w._wpPaths.push(m); }); }
 
 /* ---------------------------------------------------------------- world3d.js: after everything the generator made */
 function build(w, painted) { const L = dabsOf(w.cfg, w.planetNo); if (!L.length) return; let n = 0;
-  if (painted) { const pr = (w.regions || []).some(g => g.painted); w.paintSeat = reseat(w, !!w.pOrd); if (pr) buildRegions(w); }
+  if (painted) { const pr = (w.regions || []).some(g => g.painted); w._noDeck = true; try { w.paintSeat = reseat(w, !!w.pOrd); if (pr) buildRegions(w); } finally { w._noDeck = false; } }
   // in painting order: an erase dab takes what stands before it; a thing painted before a lake / region painted over it is left out
   const PR = (w.regions || []).filter(g => g.painted);
   for (let i = 0; i < L.length; i++) { const d = L[i], D = def(d.a); if (!D) continue;
     if (d.a === 'erase') erase(w, V(d.u), d.r || D.r, false, i);
     else if (D.kind === 'item') { const u = V(d.u);
-      if (PR.some(g => g.di > i && Regions.inside(w, g, u, .5)) || w.waters.some(b => b.painted && u.dot(b.c) >= b.cosCap && w.hU(u) < b.full - .05)) continue;
-      if (place(w, d, false)) n++; } }
+      if (PR.some(g => g.di > i && Regions.inside(w, g, u, .5)) || w.waters.some(b => b.painted && w._inB(b, u) && w.hU(u) < b.full - .05)) continue;
+      w._dkTo = i; const it = place(w, d, false); if (it) { n++; const h = w.hU(u); w._dkTo = null; if (w.dkN && w.hU(u) > h + .3) { it.under = true; w.solids.forEach(s => { if (s.item === it) s.un = true; }); } } w._dkTo = null; } }   // a cover painted over it later: it stands under it
   cover(w, L); paths(w, L, true); w.paintStats = {things: n, dabs: L.length}; }
 /* ---------------------------------------------------------------- previews (World Studio's asset icons: js/asseticons.js) */
 // the mesh of one thing as painted (not placed): {g, h, r} or null (its art not in yet)

@@ -12,7 +12,9 @@
    buildPanel, autoOn, autoSave, asT, setView). */
 window.APaint = (() => {
   const WP = WorldPaint, LS_SET = 'pbWorld3dPaintSet', LS_MINE = 'pbWorld3dPlanets';
-  const A = {on: false, id: 'tree:round', q: '', set: {}, hist: [], at: 0, down: null, stroke: 0, ghosts: [], planets: [], kit: '', busy: false};
+  const A = {on: false, id: 'tree:round', q: '', set: {}, hist: [], at: 0, down: null, stroke: 0, ghosts: [], planets: [], kit: '', busy: false,
+    cov: {on: false, made: 'auto', arch: 0, thick: 0}};   // the Ground cover switch (js/cover3d.js)
+  try { Object.assign(A.cov, JSON.parse(localStorage.getItem('pbWorld3dCover') || '{}') || {}); } catch (e) {}
   try { A.set = JSON.parse(localStorage.getItem(LS_SET) || '{}') || {}; } catch (e) {}
   try { const a = localStorage.getItem('pbWorld3dPaintAsset'); if (a && WP.def(a)) A.id = a; } catch (e) {}
   const pn = () => +$('showPlanet').value || 1, key = () => 'p' + pn();
@@ -22,7 +24,7 @@ window.APaint = (() => {
   const B = () => { const d = D(), s = A.set[d.id] || {};
     return {r: s.r != null ? s.r : d.r || 4, n: s.n != null ? s.n : d.n || 1, s: s.s != null ? s.s : 100, j: s.j != null ? s.j : 20, h: s.h != null ? s.h : d.h || 0, turn: s.turn || (d.sculpt ? 'stroke' : 'random'),
       dp: s.dp != null ? s.dp : d.dp || 0, c: s.c != null ? s.c : d.ceil || 4.5, sl: s.sl != null ? s.sl : 28, len: s.len != null ? s.len : d.len || 16, end: s.end || 'closed', g: s.g || 'yes', q: s.q || 'dry',   // caves (js/cave3d.js), running water (js/flow3d.js)
-      f: s.f || 'round', p: s.p || (d.water ? 'flat' : 'soft'), w: s.w != null ? s.w : 100}; };
+      f: s.f || 'round', p: s.p || (d.water ? 'flat' : 'soft'), w: s.w != null ? s.w : 100, po: s.po != null ? s.po : d.w0 || .25}; };   // po: metres of water a pour lays over the brush (js/fill3d.js)
   function setB(k, v) { const d = D(), s = A.set[d.id] = A.set[d.id] || {}; s[k] = v; try { localStorage.setItem(LS_SET, JSON.stringify(A.set)); } catch (e) {} }
 
   /* ---------------------------------------------------------------- the panel section */
@@ -58,15 +60,21 @@ window.APaint = (() => {
     #apSec .apnote b { color: var(--fg); font-weight: 600; }
     #apSec input[type=search] { font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; flex: 1; min-width: 0; }
     #apSec .row.wrap { flex-wrap: wrap; }
-    #apOn[aria-pressed="true"], #vPaint[aria-pressed="true"] { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }`;
+    #apSec .apcov { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+    #apSec .apcov.on { border-color: var(--accent); }
+    #apOn[aria-pressed="true"], #vPaint[aria-pressed="true"], #apCov[aria-pressed="true"], #vCover[aria-pressed="true"] { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }`;
   document.head.appendChild(css);
   const el = document.createElement('aside'); el.id = 'apSec'; el.className = 'side'; el.setAttribute('aria-label', 'Asset painter');
   el.innerHTML = '<div class="aphead"><h2>Asset painter</h2><button type="button" id="apOn" aria-pressed="false">Paint</button><button type="button" id="apClose" title="Hide the Asset painter (the Assets button over the preview brings it back)" aria-label="Hide the Asset painter">✕</button></div><div class="sec">' +
-    '<p class="help">Pick an asset, switch <b>Paint</b> on and click or drag over the planet. Left = paint · right drag = turn the view · wheel = zoom · middle drag or Space + drag = slide (Detail view) · <kbd>F</kbd> go in close · <kbd>P</kbd> paint on / off · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo. Works on any planet of the preview (menu over it).</p>' +
+    '<p class="help">Pick an asset, switch <b>Paint</b> on and click or drag over the planet. Left = paint · right drag = turn the view · wheel = zoom · middle drag or Space + drag = slide (Detail view) · <kbd>F</kbd> go in close · <kbd>P</kbd> paint on / off · <kbd>G</kbd> Ground cover on / off · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo. Works on any planet of the preview (menu over it).</p>' +
     '<div class="f"><div class="row wrap"><button type="button" id="apUndo" title="Undo the last stroke (Ctrl+Z)">Undo</button><button type="button" id="apRedo" title="Redo (Ctrl+Y)">Redo</button>' +
     '<button type="button" id="apClear" title="Take everything painted on this planet away">Clear painting</button></div></div>' +
     '<div class="f"><div class="row wrap"><button type="button" id="apBlank" title="Start from scratch: a bare planet (no generated mountains, trees, rocks, buildings, grass or regions; sky, gravity and the rules stay) to paint on">Blank planet</button>' +
     '<button type="button" id="apSave" class="primary" title="Keep this whole world (all its planets, settings and painting) as characters/planets/<name>.planet.json; it is listed under My planets in the Planet preset menu">Save planet…</button><button type="button" id="apBack" title="Bring back the world you had before you last opened a saved planet, made a blank one or put all settings back to defaults">Restore backup</button></div></div>' +
+    '<div class="f apcov" id="apCovBox"><div class="row wrap"><button type="button" id="apCov" aria-pressed="false" title="Ground cover: whatever you paint is laid over holes, lakes, gorges and gaps instead of into them (G)">Ground cover</button><span class="apnote" id="apCovNote" style="flex:1"></span></div>' +
+    '<div id="apCovSet" hidden><div class="row"><label for="apCm">Made of</label><select id="apCm"><option value="auto">Suits the asset</option><option value="ground">Ground</option><option value="wood">Wood</option><option value="stone">Stone</option></select></div>' +
+    '<div class="row"><label for="apCa">Arch (m, 0 = straight)</label></div><div class="row"><input type="range" id="apCas" min="0" max="10" step="0.25" aria-label="Arch (m)"><input type="number" id="apCa" step="0.25"></div>' +
+    '<div class="row"><label for="apCt">Thickness (m, 0 = automatic)</label></div><div class="row"><input type="range" id="apCts" min="0" max="4" step="0.1" aria-label="Thickness (m)"><input type="number" id="apCt" step="0.1"></div></div></div>' +
     '<div class="f"><div class="row"><input type="search" id="apQ" placeholder="Find an asset…" aria-label="Find an asset"></div><label class="row apsz" title="Size of the asset pictures (remembered)">Icon size <input type="range" id="apIcon" min="40" max="160" step="4" aria-label="Icon size"> <output id="apIconV"></output></label><div class="aptabs" id="apTabs" role="tablist" aria-label="Asset groups"></div><div class="aplist" id="apList" aria-label="Assets"></div></div>' +
     '<div class="f" id="apModel" hidden><div class="row"><label for="apKit">Art kit</label><select id="apKit"></select></div><div class="row"><label for="apName">Model</label><select id="apName"></select></div></div>' +
     '<div class="apnote" id="apNow"></div>' +
@@ -77,6 +85,7 @@ window.APaint = (() => {
     '<div class="f" id="apHf"><div class="row"><label for="apH" id="apHl">Height (m)</label></div><div class="row"><input type="range" id="apHs" min="-40" max="80" step="0.5" aria-label="Height (m)"><input type="number" id="apH" step="0.5"></div></div>' +
     '<div class="f" id="apShf"><div class="row"><label for="apSh">Brush shape</label><select id="apSh"></select></div><div class="row"><label for="apPf">Sides</label><select id="apPf"><option value="soft">Soft (rounded)</option><option value="flat">Flat (steep walls, flat floor / top)</option><option value="cone">Cone (pointed)</option></select></div></div>' +
     '<div class="f" id="apWf"><div class="row"><label for="apW">Water level (%)</label></div><div class="row"><input type="range" id="apWs" min="10" max="100" step="5" aria-label="Water level (%)"><input type="number" id="apW" step="5"></div></div>' +
+    '<div class="f" id="apPof"><div class="row"><label for="apPo">Water per pour (m over the brush)</label></div><div class="row"><input type="range" id="apPos" min="0.05" max="3" step="0.05" aria-label="Water per pour (m over the brush)"><input type="number" id="apPo" step="0.05"></div></div>' +
     '<div class="f" id="apQf"><div class="row"><label for="apQs">When its bank opens</label><select id="apQs"><option value="dry">Runs dry (only this water)</option><option value="spring">Keeps flowing (a spring)</option></select></div></div>' +
     '<div class="f" id="apDpf"><div class="row"><label for="apDp">Depth under the start (m)</label></div><div class="row"><input type="range" id="apDps" min="0" max="60" step="0.5" aria-label="Depth under the start (m)"><input type="number" id="apDp" step="0.5"></div></div>' +
     '<div class="f" id="apCf"><div class="row"><label for="apC">Ceiling height (m)</label></div><div class="row"><input type="range" id="apCs" min="2.5" max="20" step="0.5" aria-label="Ceiling height (m)"><input type="number" id="apC" step="0.5"></div></div>' +
@@ -96,9 +105,9 @@ window.APaint = (() => {
 
   A.tab = ''; try { A.tab = localStorage.getItem('pbWorld3dPaintTab') || ''; } catch (e) {}
   function drawList() { const Q = A.q.trim().toLowerCase(), cat = WP.catalog(); let h = '';
-    const groups = WP.GROUPS.filter(g => cat.some(o => o.group === g)); if (A.tab && !groups.includes(A.tab)) A.tab = '';
+    const groups = WP.GROUPS.filter(g => cat.some(o => o.group === g && !o.hidden)); if (A.tab && !groups.includes(A.tab)) A.tab = '';
     q('apTabs').innerHTML = ['', ...groups].map(g => '<button type="button" role="tab" data-tab="' + esc(g) + '" aria-selected="' + (g === A.tab) + '" aria-pressed="' + (g === A.tab) + '">' + esc(g || 'All') + '</button>').join('');
-    for (const g of groups) { if (A.tab && g !== A.tab && !Q) continue; const L = cat.filter(o => o.group === g && (!Q || (o.label + ' ' + g + ' ' + (o.note || '') + ' ' + o.id).toLowerCase().includes(Q))); if (!L.length) continue;
+    for (const g of groups) { if (A.tab && g !== A.tab && !Q) continue; const L = cat.filter(o => o.group === g && !o.hidden && (!Q || (o.label + ' ' + g + ' ' + (o.note || '') + ' ' + o.id).toLowerCase().includes(Q))); if (!L.length) continue;
       h += '<h4>' + esc(g) + '</h4><div class="tiles">' + L.map(o => { const wait = o.kits && !WP.kitsReady(o);
         return '<button type="button" class="tile' + (wait ? ' wait' : '') + '" data-ap="' + esc(o.id) + '" aria-pressed="' + (o.id === A.id || o.pick && /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id)) + '"' +
           ' title="' + esc(o.label + ' · ' + (o.note || g) + (wait ? ' (its art loads when you paint it)' : '')) + '"><span class="pic" style="position:relative"><img alt="" data-icon="' + esc(o.id) + '"><span aria-hidden="true">' + esc(o.label.charAt(0)) + '</span></span><span class="nm">' + esc(o.label) + '</span></button>'; }).join('') + '</div>'; }
@@ -110,17 +119,17 @@ window.APaint = (() => {
   q('apTabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; A.tab = b.dataset.tab; try { localStorage.setItem('pbWorld3dPaintTab', A.tab); } catch (x) {} drawList(); q('apList').scrollTop = 0; });
   function drawBrush() { const d = D(), b = B(), kind = d.kind;
     const put = (id, v) => { q(id).value = v; q(id + 's').value = v; };
-    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); put('apW', b.w); put('apDp', b.dp); put('apC', b.c); put('apSo', b.sl); put('apLn', b.len); q('apE').value = b.end; q('apG').value = b.g; q('apQs').value = b.q; q('apT').value = b.turn; q('apSh').value = b.f; q('apPf').value = b.p;
+    put('apR', b.r); put('apN', b.n); put('apS', b.s); put('apJ', b.j); put('apH', b.h); put('apW', b.w); put('apDp', b.dp); put('apC', b.c); put('apSo', b.sl); put('apLn', b.len); put('apPo', b.po); q('apE').value = b.end; q('apG').value = b.g; q('apQs').value = b.q; q('apT').value = b.turn; q('apSh').value = b.f; q('apPf').value = b.p;
     const item = kind === 'item', cover = kind === 'cover', path = kind === 'path';
     q('apNf').hidden = !(item || cover); q('apSf').hidden = !(item || cover || path); q('apJf').hidden = !(item || cover); q('apTf').hidden = !(item || d.sculpt);
-    const cave = kind === 'cave', tun = cave && !d.room && !d.shaft; q('apQf').hidden = !d.run; q('apDpf').hidden = !cave; q('apCf').hidden = !cave || !!d.shaft; q('apSof').hidden = q('apLnf').hidden = q('apEf').hidden = !tun; q('apGf').hidden = !cave || !!d.shaft;
+    const cave = kind === 'cave', tun = cave && !d.room && !d.shaft; q('apQf').hidden = !d.run; q('apPof').hidden = kind !== 'fill'; drawCov(); q('apDpf').hidden = !cave; q('apCf').hidden = !cave || !!d.shaft; q('apSof').hidden = q('apLnf').hidden = q('apEf').hidden = !tun; q('apGf').hidden = !cave || !!d.shaft;
     q('apShf').hidden = !d.sculpt; q('apWf').hidden = !d.water; q('apSl').textContent = path ? 'Texture scale (%)' : 'Size (%)';
     q('apRl').textContent = cave && !d.room ? 'Brush radius (m) = half the width' : path ? 'Brush radius (m) = half the path width' : 'Brush radius (m)';
     q('apHf').hidden = !(kind === 'land' && !d.level || d.type === 'cave');
     q('apHl').textContent = d.type === 'cave' ? 'Mountain height (m)' : d.water ? 'Water depth (m)' : d.sculpt ? 'Height (+ raise) / depth (- dig) (m)' : d.h < 0 ? 'Depth (m, below 0 = down)' : 'Height (m)';
     q('apNl').textContent = cover ? 'Pieces per dab' : 'Things per dab'; q('apNs').max = cover ? 200 : 40;
     q('apModel').hidden = !(d.pick || /^model:/.test(A.id) && !WP.catalog().some(x => x.id === A.id));
-    const tip = {cave: 'The ground over it stays standing. The roofs turn see-through while this brush is on. The planet is rebuilt when the stroke ends.', land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', path: 'Laid on the ground as you drag (no collisions); later paths cover earlier ones.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
+    const tip = {fill: 'Hold the button or paint over it again for more water. The surface rises as you pour; the planet is rebuilt when you let go.', cave: 'The ground over it stays standing. The roofs turn see-through while this brush is on. The planet is rebuilt when the stroke ends.', land: 'Shapes the ground: the planet is rebuilt when the stroke ends.', path: 'Laid on the ground as you drag (no collisions); later paths cover earlier ones.', region: 'One whole place per click (radius = the brush); drag to turn it' + (d.type === 'cave' ? ' (the cave mouth faces the drag)' : '') + '. Rebuilt when you let go.',
       item: 'Each thing lands where it fits (no piling on other solids).', cover: 'Small decoration, no collisions.', tool: 'Drag over what should go.'}[kind] || '';
     q('apNow').innerHTML = '<b>' + esc(d.label) + '</b> · ' + esc(d.group) + (d.note ? '<br>' + esc(d.note) : '') + '<br>' + esc(tip); syncRing(); }
   function drawCount() { const L = list(), by = {}; L.forEach(x => { const d = WP.def(x.a); const g = d ? d.group : '?'; by[g] = (by[g] || 0) + 1; });
@@ -144,10 +153,23 @@ window.APaint = (() => {
   q('apName').onchange = () => { if (q('apName').value) pick('model:' + A.kit + ':' + q('apName').value); };
   q('apSh').innerHTML = World3D.SHAPES.map(n => '<option value="' + n + '">' + n.charAt(0).toUpperCase() + n.slice(1) + '</option>').join('');
   q('apSh').onchange = () => setB('f', q('apSh').value); q('apPf').onchange = () => setB('p', q('apPf').value);
-  for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h'], ['apW', 'w'], ['apDp', 'dp'], ['apC', 'c'], ['apSo', 'sl'], ['apLn', 'len']]) {
+  for (const [id, k] of [['apR', 'r'], ['apN', 'n'], ['apS', 's'], ['apJ', 'j'], ['apH', 'h'], ['apW', 'w'], ['apDp', 'dp'], ['apC', 'c'], ['apSo', 'sl'], ['apLn', 'len'], ['apPo', 'po']]) {
     const f = v => { v = parseFloat(v); if (!isFinite(v)) return; setB(k, v); q(id).value = v; q(id + 's').value = v; if (k === 'r') syncRing(); };
     q(id).addEventListener('input', () => f(q(id).value)); q(id + 's').addEventListener('input', () => f(q(id + 's').value)); }
   q('apT').onchange = () => setB('turn', q('apT').value); q('apE').onchange = () => setB('end', q('apE').value); q('apG').onchange = () => setB('g', q('apG').value); q('apQs').onchange = () => setB('q', q('apQs').value);
+  /* Ground cover (Mr D 2026-12-26): a switch, not an asset. With it on, a stroke that crosses a hole, a lake, a gorge or a drop
+     gets a cover from bank to bank (js/cover3d.js) and the picked asset is painted on that. Brushes that dig or pour have nothing to
+     lay on top, so the switch leaves them alone. */
+  const digs = (d, b) => d.kind === 'tool' || d.kind === 'cave' || d.kind === 'fill' || d.lake || d.type === 'cave' || d.type === 'swamp' || d.kind === 'land' && !d.level && b.h < 0 || d.link === 'valley';
+  const covers = () => A.cov.on && !digs(D(), B());
+  function drawCov() { const on = A.cov.on, no = digs(D(), B()); q('apCov').setAttribute('aria-pressed', on); const v = $('vCover'); if (v) v.setAttribute('aria-pressed', on); q('apCovBox').classList.toggle('on', on); q('apCovSet').hidden = !on;
+    q('apCm').value = A.cov.made; for (const [i, k] of [['apCa', 'arch'], ['apCt', 'thick']]) q(i).value = q(i + 's').value = A.cov[k];
+    q('apCovNote').textContent = !on ? 'Off. On = anything you paint covers holes, lakes and gaps, or bridges two points.' : no ? D().label + ' digs or fills, so there is nothing to cover. It paints as usual.' : 'On. Drag from one side to the other, or click in a gap: ' + D().label + ' goes across.'; }
+  function setCov(k, v) { A.cov[k] = v; try { localStorage.setItem('pbWorld3dCover', JSON.stringify(A.cov)); } catch (e) {} drawCov(); if (k === 'on') status(v ? 'Ground cover on: what you paint is laid across holes, lakes and gaps. G = off.' : 'Ground cover off: things are painted on the ground as it is.'); }
+  q('apCov').onclick = () => setCov('on', !A.cov.on); q('apCm').onchange = () => setCov('made', q('apCm').value);
+  for (const [i, k] of [['apCa', 'arch'], ['apCt', 'thick']]) for (const e of [q(i), q(i + 's')]) e.addEventListener('input', () => { const v = parseFloat(e.value); if (isFinite(v)) { A.cov[k] = v; const o = e === q(i) ? q(i + 's') : q(i); o.value = v; try { localStorage.setItem('pbWorld3dCover', JSON.stringify(A.cov)); } catch (x) {} } });
+  // what the cover is made of when it is left to the asset
+  const madeOf = d => A.cov.made !== 'auto' ? A.cov.made : d.kind !== 'path' ? 'ground' : d.tex === 'boardwalk' || d.tex === 'woodchip' ? 'wood' : ['grass', 'sand', 'snow', 'mud', 'leaves', 'beaten', 'red_sand', 'cracked_mud', 'stony_dirt'].includes(d.tex) ? 'ground' : 'stone';
   // with a cave brush on, the roofs of the painted tunnels are see-through, so you see where they run
   setInterval(() => { if (!world || !world.cvFade) return; const dr = window.DetailCam ? DetailCam.roof() : null, see = dr != null ? dr : A.on && D().kind === 'cave' && S.view !== 'pov' ? .3 : 1; world.cvFade.value += (see - world.cvFade.value) * .35; }, 60);
   function setOn(v) { A.on = !!v; if (A.on) { S.spin = false; $('vSpin').setAttribute('aria-pressed', false); ctl.mouseButtons.RIGHT = THREE.MOUSE.ROTATE; status('Paint on: ' + D().label + ' · left = paint · right drag = turn the view' + (S.view === 'orbit' ? ' · F = go in close at the pointer' : S.view === 'detail' ? ' · middle drag or Space + drag = slide' : '') + ' · P = off.'); }
@@ -155,6 +177,7 @@ window.APaint = (() => {
   q('apOn').onclick = () => setOn(!A.on);
   { const v = document.createElement('button'); v.type = 'button'; v.id = 'vPaint'; v.setAttribute('aria-pressed', 'false'); v.textContent = 'Paint';
     v.title = 'Asset painter: paint the asset picked in the Asset painter panel over the planet. P = on / off'; v.onclick = () => { setOn(!A.on); if (A.on) show(true); }; $('vDetail').before(v);
+    const g = document.createElement('button'); g.type = 'button'; g.id = 'vCover'; g.textContent = 'Ground cover'; g.setAttribute('aria-pressed', A.cov.on); g.title = 'Ground cover: whatever you paint is laid across holes, lakes and gaps, or bridges two points. G = on / off'; g.onclick = () => { setCov('on', !A.cov.on); }; v.after(g);
     const a = document.createElement('button'); a.type = 'button'; a.id = 'vAssets'; a.textContent = 'Assets'; a.setAttribute('aria-pressed', 'false');
     a.title = 'Show / hide the Asset painter panel (left of the preview)'; a.onclick = () => show(!open); v.before(a); }
 
@@ -163,13 +186,21 @@ window.APaint = (() => {
     const g = new THREE.BufferGeometry().setFromPoints(pts), r = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .9}));
     const inner = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff, depthTest: false, transparent: true, opacity: .35})); inner.scale.setScalar(.12); r.add(inner);
     r.renderOrder = inner.renderOrder = 40; r.visible = false; scene.add(r); return r; })();
-  const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a, path: 0xe0b070, cave: 0xc48cff};
+  const KCOL = {land: 0xffc86b, region: 0x8aa6ff, item: 0x5fd39a, cover: 0xb6ff7a, tool: 0xff5f7a, path: 0xe0b070, cave: 0xc48cff, fill: 0x4db8ff};
   let hov = null, at = null;   // at = the pointer (client px)
   function syncRing() { if (!A.on || !hov) { ring.visible = false; return; } const c = world.root.position, n = hov.p.clone().sub(c).normalize();
     ring.visible = true; ring.position.copy(hov.p).addScaledVector(n, .05); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); ring.scale.setScalar(Math.max(.3, B().r)); ring.material.color.setHex(KCOL[D().kind] || 0xffffff); }
   const ray = new THREE.Raycaster(), m2 = new THREE.Vector2();
   function hit(e) { if (!world) return null; const r = cvs.getBoundingClientRect(); m2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(m2, cam);
-    const h = ray.intersectObjects(window.DetailCam ? DetailCam.surfaces() : world.cvTop ? [world.ground, world.cvTop] : [world.ground], false)[0]; if (!h) return null; world.root.updateMatrixWorld(true); return {p: h.point.clone(), u: world.root.worldToLocal(h.point.clone()).normalize()}; }
+    const h = ray.intersectObjects(window.DetailCam ? DetailCam.surfaces() : world.tops(), false)[0]; if (!h) return overSky(); world.root.updateMatrixWorld(true); return overGap({p: h.point.clone(), u: world.root.worldToLocal(h.point.clone()).normalize()}); }
+  /* a Ground cover stroke stays level over a gap: seen from the side, the pointer over a hole points at its far wall, and the
+     cover would bend. lid = the height of the ground it last ran over */
+  function onLid() { const c = A.down && A.down.cov; if (!c || c.solid || c.play || c.lid == null) return null; const p = ray.ray.intersectSphere(new THREE.Sphere(world.root.position.clone(), world.R + c.lid), new THREE.Vector3()); return p && {p, u: world.root.worldToLocal(p.clone()).normalize()}; }
+  // between two peaks there may be only sky behind the pointer: still level with the first one
+  function overSky() { world.root.updateMatrixWorld(true); const q = onLid(); return q && world.hU(q.u) < A.down.cov.lid - .8 ? q : null; }
+  function overGap(h) { const c = A.down && A.down.cov; if (!c || c.solid || c.play) return h; const g = h.p.distanceTo(world.root.position) - world.R; if (c.lid == null) { c.lid = g; return h; }
+    if (g < c.lid - .8) { const q = onLid(); if (q && world.hU(q.u) < c.lid - .8) return q; }
+    c.lid = g; return h; }
 
   /* ---------------------------------------------------------------- painting */
   const seed = () => (Math.random() * 2147483646 | 0) + 1, rnd = (a, b) => a + Math.random() * (b - a), f5 = u => u.toArray().map(x => +x.toFixed(5));
@@ -179,7 +210,7 @@ window.APaint = (() => {
   // the planet needs these sections on before painted land / lakes / regions can show (counts 0 = nothing generated)
   function ensure(d) { const C = S.cfg, notes = [];
     if (!C.planet.enabled) { C.planet.enabled = true; notes.push('Planet on'); }
-    if ((d.kind === 'land' || d.kind === 'region' || d.kind === 'cave') && !C.terrain.enabled) { Object.assign(C.terrain, {enabled: true, mountains: 0, valleys: 0, hills: 0, compose: false}); notes.push('Mountains & valleys on (none generated)'); }
+    if ((d.kind === 'land' || d.kind === 'region' || d.kind === 'cave' || d.kind === 'fill') && !C.terrain.enabled) { Object.assign(C.terrain, {enabled: true, mountains: 0, valleys: 0, hills: 0, compose: false}); notes.push('Mountains & valleys on (none generated)'); }
     if ((d.lake || d.type === 'swamp') && !C.water.enabled) { Object.assign(C.water, {enabled: true, lake_chance: 0, sea: false}); notes.push('Water on (no generated lakes)'); }
     if (d.run && C.flow && !C.flow.enabled) { C.flow.enabled = true; notes.push('Running water on'); }
     if (notes.length && C.ranges) for (const p in C.ranges) { const R = C.ranges[p];   // ranges would generate them anyway
@@ -188,26 +219,28 @@ window.APaint = (() => {
     if (notes.length) { buildPanel(); return notes.join(' · '); } return ''; }
   function snap() { return JSON.stringify(list()); }
   // in a painted tunnel only the cave brushes and the eraser work: things, paths and land stand on the ground over it
-  function onRoof(h) { if (['cave', 'tool'].includes(D().kind)) return false; const I = world.caveU ? world.caveU(h.u) : null; if (!I || !I.roofed || h.p.distanceTo(world.root.position) - world.R > I.top - 1) return false;
-    status(D().label + ' cannot be painted inside a tunnel yet: it would land on the ground over it. Caves & tunnels brushes and the eraser work in here.', true); return true; }
+  function onRoof(h) { if (['cave', 'tool', 'fill'].includes(D().kind)) return false; const I = world.caveU ? world.caveU(h.u) : null; if (!I || !I.roofed || h.p.distanceTo(world.root.position) - world.R > I.top - 1) return false;
+    status(D().label + ' cannot be painted inside a tunnel or under a cover yet: it would land on top. Caves & tunnels brushes and the eraser work in here.', true); return true; }
   function startStroke(h) { if (onRoof(h)) return; const d = D(); A.note = ensure(d); A.before = snap(); A.stroke = (A.stroke || 0) + 1; const k = (Date.now() % 1e6) * 10 + (A.stroke % 10);
-    A.down = {u0: h.u.clone(), last: null, k, d, b: B(), rebuild: d.kind === 'land' || d.kind === 'region' || d.kind === 'cave', n: 0, level: d.level ? (world.terrOn ? world.hU(h.u) : 0) : null, region: null};
+    A.down = {u0: h.u.clone(), last: null, k, d, b: B(), rebuild: d.kind === 'land' || d.kind === 'region' || d.kind === 'cave' || d.kind === 'fill', p: h.p, cov: covers() ? {calls: [], lid: h.p.distanceTo(world.root.position) - world.R, solid: d.kind === 'region' || !!d.link} : null, n: 0, level: d.level ? (world.terrOn ? world.hU(h.u) : 0) : null, region: null};
     dabAt(h.u, null); }
-  function moveStroke(h) { const s = A.down; if (!s || !s.last || onRoof(h)) return; const R = world.R, d = s.d, r = s.b.r;
+  function moveStroke(h) { const s = A.down; if (!s || !s.last || onRoof(h)) return; s.p = h.p; const R = world.R, d = s.d, r = s.b.r;
     if (d.kind === 'region') { if (s.region) { const dir = h.u.clone().sub(s.region.uv); if (dir.length() * R > 2) { s.region.y = headingOf(s.region.uv, dir, d); } } return; }
-    const gap = d.kind === 'cave' ? Math.max(1, r * .7) : d.kind === 'path' ? Math.max(.4, r * .6) : d.kind === 'land' ? (d.peaks ? r * 1.2 : d.line != null || d.sculpt ? r * .5 : r) : d.kind === 'item' ? Math.max(.6, r * .8) : d.kind === 'cover' ? Math.max(.4, r * .7) : Math.max(.3, r * .4);
+    const gap = d.kind === 'cave' ? Math.max(1, r * .7) : d.kind === 'fill' ? Math.max(.5, r * .5) : d.kind === 'path' ? Math.max(.4, r * .6) : d.kind === 'land' ? (d.peaks ? r * 1.2 : d.line != null || d.sculpt ? r * .5 : r) : d.kind === 'item' ? Math.max(.6, r * .8) : d.kind === 'cover' ? Math.max(.4, r * .7) : Math.max(.3, r * .4);
     let dist = s.last.angleTo(h.u) * R; if (dist < gap) return;
     while (dist >= gap) { const t = gap / dist, p = s.last.clone().lerp(h.u, t).normalize(); dabAt(p, p.clone().sub(s.last)); dist = s.last.angleTo(h.u) * R; } }
   // region / cave heading: the angle round its own frame (regions.js frameAt(c, 0)); things: a yaw for world.orient
   function headingOf(c, dir, d) { const F = Regions.frameAt(c, 0); const t = dir.clone().addScaledVector(c, -dir.dot(c)); return +Math.atan2(t.dot(F.e2), t.dot(F.e1)).toFixed(4); }
   function dabAt(u, dir) { const s = A.down, d = s.d, b = s.b, L = list(); s.last = u.clone();
+    if (s.cov && !s.cov.solid && !s.cov.play) { s.cov.calls.push([u.clone(), dir ? dir.clone() : null]); ghost(u, b.r); s.n++; return; }   // Ground cover: painted when the stroke ends, once it is known what it crosses
+    if (d.kind === 'fill') { pourAt(u); return; }
     if (d.kind === 'tool') { const R = world.R, rad = b.r; let land = false;
-      const gone = new Set(), orig = L.slice();
-      for (let i = L.length - 1; i >= 0; i--) { const x = L[i]; if (x.a === 'erase') continue; const xd = WP.def(x.a); if (new THREE.Vector3(...x.u).normalize().angleTo(u) * R > rad) continue;
-        if (xd && (xd.kind === 'land' || xd.kind === 'region' || xd.kind === 'cave')) land = true; if (xd && xd.kind === 'path') s.paths = true; gone.add(x); L.splice(i, 1); }
+      const gone = new Set(), orig = L.slice(), wa = world.waterOn ? world.waterU(u, world.hU(u)) : null, mine = wa && wa.b.fill ? wa.b.fill.dabs : null;   // poured water goes as a whole, wherever it was poured in
+      for (let i = L.length - 1; i >= 0; i--) { const x = L[i]; if (x.a === 'erase') continue; const xd = WP.def(x.a); if (!(mine && x.a === 'water:fill' && mine.has(x.z)) && new THREE.Vector3(...x.u).normalize().angleTo(u) * R > rad) continue;
+        if (xd && ['land', 'region', 'cave', 'deck', 'fill'].includes(xd.kind)) land = true; if (xd && xd.kind === 'path') s.paths = true; gone.add(x); L.splice(i, 1); }
       // a ridge / gorge / range / lake stroke cut in two by the eraser: the part after the cut becomes a stroke of its own
       // (else the rebuild would join the two ends again across the gap)
-      if (land || s.paths) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || (xd.kind !== 'land' && xd.kind !== 'path' && xd.kind !== 'cave') || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
+      if (land || s.paths) { const st = {}; for (const x of orig) { const xd = WP.def(x.a); if (!xd || !['land', 'path', 'cave', 'deck'].includes(xd.kind) || x.k == null) continue; const kk = x.a + '|' + x.k, t = st[kk] || (st[kk] = {cut: false, k: null});
           if (gone.has(x)) { t.cut = true; continue; } if (t.cut) { t.k = seed(); t.cut = false; } if (t.k != null) x.k = t.k; } }
       L.push({a: 'erase', u: f5(u), r: rad}); WP.erase(world, u, rad); if (land) s.rebuild = true; if (s.paths && !land) livePaths(); s.n++; return; }
     if (d.kind === 'path') { L.push({a: d.id, u: f5(u), r: b.r, s: b.s, z: seed(), k: s.k}); WP.erase(world, u, b.r + .6, true); livePaths(); s.n++; return; }
@@ -232,6 +265,14 @@ window.APaint = (() => {
       if (d.kits && !WP.kitsReady(d)) { L.push(x); wait = true; made++; continue; }   // the art is still loading: kept, shown once it is in (rebuild)
       if (WP.place(world, x, true)) { L.push(x); made++; } }
     if (wait) { s.rebuild = true; s.waitArt = true; } s.n += made; }
+  /* Water filler (js/fill3d.js): a pour = Water per pour over the brush's area. It goes on while the button is held; pours of
+     one stroke close together are kept as one dab with the sum. The water in the preview rises as it comes in. */
+  function pourAt(u) { const s = A.down, b = s.b, L = list(), v = Math.max(.01, b.po) * Math.PI * b.r * b.r, l = s.pour, R = world.R; s.n++;
+    if (l && new THREE.Vector3(...l.u).angleTo(u) * R < Math.max(1.5, b.r)) l.v = +(l.v + v).toFixed(2); else { const h = s.p.distanceTo(world.root.position) - R; L.push(s.pour = {a: 'water:fill', u: f5(u), h: +h.toFixed(2), v: +v.toFixed(2), r: b.r, k: s.k, z: seed()}); (s.pours = s.pours || []).push(s.pour); }
+    if (!s.live) s.live = setTimeout(() => { s.live = 0; showWater(s); }, 60); }
+  function showWater(s) { if (!world) return; const t0 = performance.now(); let B = []; try { B = Fill3D.refresh(world, list()); } catch (e) { console.error('PB3 water filler', e); } s.cost = performance.now() - t0;
+    const w = s.pour && B.find(b => b.fill.dabs.has(s.pour.z)); status(w ? 'Water filler: ' + (w.full - w.floor).toFixed(1) + ' m deep, ' + Math.round(w.fill.area) + ' m², ' + Math.round(w.vol) + ' m³' + (w.fill.brim ? ' · full to the brim' : ' · keep pouring for more') : world.fillHeld && world.fillHeld.get(s.pour && s.pour.z) === -1 ? 'The sea and running water keep their own level.' : 'Pouring: no water stands here yet (keep pouring; flat open ground holds none).'); return w; }
+  setInterval(() => { const s = A.down; if (s && s.d.kind === 'fill' && A.press && s.last && !s.live) { dabAt(s.last, null); } }, 140);
   // the paths while painting (cheap: only the path meshes are made again, at most every 60 ms)
   let lpT = 0, lpQ = false; function livePaths() { const now = performance.now(); if (now - lpT < 60) { if (!lpQ) { lpQ = true; setTimeout(() => { lpQ = false; livePaths(); }, 70); } return; } lpT = now; WP.paths(world, list(), false); }
   // a Land depth / Water dab's turn: the drag's heading in the blob's own frame (world3d.js shapedE)
@@ -242,14 +283,31 @@ window.APaint = (() => {
   function clearGhosts() { A.ghosts.forEach(h => { if (h.parent) h.parent.remove(h); h.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); }); A.ghosts = []; }
   // the strokes that are finished off when they end: a clicked cave gets its length, a tunnel its way out, running water its level
   function finishStroke(s) { const b = s.b, d = s.d, C = s.cave;
+    if (s.cov) layCover(s);
+    if (s.pours) { clearTimeout(s.live); const wb = showWater(s); s.wet = wb ? ': ' + (wb.full - wb.floor).toFixed(1) + ' m deep, ' + Math.round(wb.fill.area) + ' m²' + (wb.fill.brim ? ', full to the brim' : '') : ''; const L = list(), H = world.fillHeld || new Map(), none = s.pours.filter(x => !(world.waters || []).some(w => w.fill && w.fill.dabs.has(x.z)) || !(H.get(x.z) > .01)); s.own = s.pours.some(x => H.get(x.z) === -1); none.forEach(x => L.splice(L.indexOf(x), 1)); s.dry = none.length === s.pours.length;
+      s.pours.forEach(x => { const h = H.get(x.z); if (h > 0 && h < x.v * .98) x.v = Math.max(.01, +h.toFixed(2)); }); }   // what ran off is not kept: the brim is the brim
     if (C && !d.room && !d.shaft) { if (C.length === 1) { let dir = Cave3D.uphill(world, s.u0, b.r); if (!dir) { dir = s.u0.clone().applyQuaternion(world.root.quaternion).multiplyScalar(world.R).add(world.root.position).sub(cam.position).applyQuaternion(world.root.quaternion.clone().invert()); }   // level ground: away from you
         dir.addScaledVector(s.u0, -dir.dot(s.u0)); if (dir.lengthSq() > 1e-10) { const ax = new THREE.Vector3().crossVectors(s.u0, dir).normalize(), g = Math.max(1, b.r * .7); let p = s.u0.clone(); for (let t = 0; t < b.len; t += g) { const q2 = p.clone().applyAxisAngle(ax, g / world.R).normalize(); dabAt(q2, q2.clone().sub(p)); p = q2; } } }
       if (b.end === 'out') Cave3D.surfaceEnd(world, s.cave, b.sl); }
     if (s.run) { const L = s.run, top = Flow3D.rimLevel(world, L), dp = Math.max(.6, Math.abs(b.h)), lv = top - dp * (1 - Math.max(0, Math.min(100, b.w)) / 100) * .9; L.forEach(x => { x.l = +lv.toFixed(2); x.b = +(top - dp).toFixed(2); }); } }
+  /* the end of a stroke with Ground cover on: find the gaps, lay the covers, then paint the asset as usual (it lands on them).
+     Land brushes that raise the ground raise the cover itself; whole places and landforms get the gap filled in under them. */
+  function layCover(s) { const d = s.d, b = s.b, L = list(), c = s.cov, calls = c.calls; c.play = true;
+    if (c.solid) { if (!s.region) return; const x = Cover3D.solid(world, new THREE.Vector3(...s.region.u).normalize(), b.r); if (x) { x.z = seed(); x.k = s.k + 1; L.splice(L.indexOf(s.region), 0, x); s.rebuild = s.covered = true; } return; }
+    if (!calls.length) return; const land = d.kind === 'land', up = land && !d.level, foot = d.kind === 'item' ? .6 : 0;
+    if (up && (d.peaks || /mountain|massif|range|ridge/.test(d.id))) { let at = null, n = 0;   // peaks stand on solid ground: the gap is filled in under them, so they keep their own shape and rock
+      for (const [u, dir] of calls) { if (at && at.angleTo(u) * world.R < b.r * .6) continue; at = u; const x = Cover3D.solid(world, u, b.r); if (x) { x.z = seed(); x.k = s.k + 1 + ++n; L.push(x); s.rebuild = s.covered = true; } }
+      s.last = null; s.n = 0; for (const [u, dir] of calls) dabAt(u, dir); return; }
+    const O = {arch: +A.cov.arch || 0, thick: +A.cov.thick || 0, item: d.kind === 'item', made: madeOf(d), all: up, e: up ? b.h : 0, p: d.sculpt ? b.p : 'soft'}, dk = Cover3D.plan(world, calls.map(q => q[0]), b.r + foot, O);
+    if (dk.length) { L.push(...dk); s.covered = s.rebuild = true; Cave3D.plan(world, L); world._tScene(); if (land) return; }
+    // the stretch the cover was carried on to the bank gets the asset too (paths and grass)
+    if (dk.length && ['path', 'cover'].includes(d.kind)) { const run = (from, to) => { const m = from.angleTo(to) * world.R, n = Math.floor(m / Math.max(.4, b.r * .6)), q = []; let l = from; for (let i = 1; i <= n; i++) { const u = from.clone().lerp(to, i / n).normalize(); q.push([u, u.clone().sub(l)]); l = u; } return q; };
+      const a = calls[0][0], z = calls[calls.length - 1][0]; if (O.lead) { const q = run(a, O.lead).reverse(); calls.unshift(...q.map(([u], i) => [u, (q[i + 1] ? q[i + 1][0] : a).clone().sub(u)])); } if (O.tail) calls.push(...run(z, O.tail)); }
+    s.last = null; s.n = 0; for (const [u, dir] of calls) dabAt(u, dir); }
   function endStroke() { const s = A.down; A.down = null; if (!s) return; if (s.n) { A.down = s; finishStroke(s); A.down = null; } const after = snap();
-    if (after === A.before) { clearGhosts(); status(s.d.kind === 'item' ? 'No room there: every spot under the brush is taken or under water (erase, or paint somewhere open and dry).' : 'Nothing painted.', s.d.kind === 'item'); return; }
+    if (after === A.before) { clearGhosts(); if (s.pours) { rebuild(true); status(s.own ? 'The sea and running water keep their own level: nothing poured.' : 'No water stands here: it runs off flat open ground' + (world.fillHeld ? ', or the hole is already full to the brim' : '') + '. Pour into a hole, a valley or a tunnel.', true); return; } status(s.d.kind === 'item' ? 'No room there: every spot under the brush is taken or under water (erase, or paint somewhere open and dry).' : 'Nothing painted.', s.d.kind === 'item'); return; }
     histOk(); A.hist.length = A.at; A.hist.push({p: key(), before: A.before, after, label: s.d.label}); if (A.hist.length > 60) A.hist.shift(); A.at = A.hist.length;
-    const msg = (s.d.kind === 'tool' ? 'Erased' : 'Painted ' + s.d.label + (s.n > 1 ? ' x' + s.n : '')) + (A.note ? ' · ' + A.note : '');
+    const msg = (s.d.kind === 'tool' ? 'Erased' : (s.pours ? 'Poured water' : 'Painted ' + s.d.label) + (s.n > 1 && !s.pours ? ' x' + s.n : '') + (s.wet || '')) + (s.covered ? ' over the gap' : s.cov ? ' (no gap on the way, so nothing to cover)' : '') + (A.note ? ' · ' + A.note : '');
     if (s.rebuild) { status(msg + ' · rebuilding the planet…'); setTimeout(() => { rebuild(true); clearGhosts(); status(msg + (s.waitArt ? ' (its art is loading: it shows as soon as it is in)' : '') + '.'); }, 30); }
     else { if (s.cover || s.d.kind === 'tool') WP.cover(world, list()); if (s.d.kind === 'path' || s.paths) WP.paths(world, list(), false); status(msg + '.'); drawHud(); }
     saved(); drawCount(); }
@@ -283,6 +341,7 @@ window.APaint = (() => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'y' || e.key === 'Y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { if (A.at < A.hist.length) { e.preventDefault(); redo(); } return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyP') { setOn(!A.on); e.preventDefault(); }
+    else if (e.code === 'KeyG') { setCov('on', !A.cov.on); e.preventDefault(); }
     else if (A.on && (e.key === '[' || e.key === ']')) { const r = Math.max(.5, Math.min(80, +(B().r * (e.key === ']' ? 1.2 : 1 / 1.2)).toFixed(1))); setB('r', r); drawBrush(); status('Brush radius ' + r + ' m.'); e.preventDefault(); } });
 
   /* ---------------------------------------------------------------- Blank planet (start from scratch) */
