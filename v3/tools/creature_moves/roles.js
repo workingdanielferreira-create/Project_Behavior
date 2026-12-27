@@ -240,3 +240,9 @@ Object.assign(ROLES.spermwhale.o,{settle:false});Object.assign(ROLES.tentaclepla
   T('fireelemental',{lean:15,hop:.1,rock:7});T('squidlich',{hop:.08,rock:8,lean:10});
   T('spirit',{walk:Object.assign(ROLES.spirit.o.walk,{lift:.24,stride:1.3})});T('griffin',{walk:Object.assign(ROLES.griffin.o.walk,{stride:1.5,lift:.26})});
   T('hydra',{walk:Object.assign(ROLES.hydra.o.walk,{yaw:14,tail:26,stride:1.4})});}
+// round 10: winged / wide quads stood on a wing tip when rolled onto a flank: they collapse belly-down instead
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('blackdragon',{roll:14});T('zagmatorah',{roll:14});T('leviathan',{roll:30});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};for(const id of ['blackdragon','zagmatorah','leviathan'])T(id,{tiK:.6,settleAt:.45,settleDur:.5});}
+// flat / wide swimmers stood on edge passing through a belly-up roll: sink flat (or onto a flank) instead
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('moonleviathan',{roll:12});T('chinesedragon',{roll:12});T('zorag',{roll:92});T('bloop',{roll:92});}
+{const T=(id,o)=>{ROLES[id].o=Object.assign(ROLES[id].o||{},o);};T('chinesedragon',{settle:false});}
