@@ -123,8 +123,8 @@ LIBGEN.TYPES.gen=(r,o,k)=>{const big=o.big||1,mode=r.mode||'rigid',body=r.body||
       if(mode==='fly')root={t:[0,-.025*flap(ph),0],r:[o.flyPitch==null?14:o.flyPitch,0,0]};
       else if(mode==='swim')root={t:[0,.01*Math.sin(2*TAU*ph),0],r:[ax==='pitch'?3*Math.sin(TAU*(ph+.25)):0,ax==='pitch'?0:-2*Math.sin(TAU*ph),0]};
       else if(mode==='rigid'){const hp=Math.abs(Math.sin(TAU*ph));root={t:[0,(o.hop||.06)*hp,0],r:[(o.lean||6)+3*Math.cos(2*TAU*ph),0,(o.rock||4)*Math.sin(TAU*ph)],pivot:[0,0,0]};}
-      else if(mode==='crawl'||mode==='worm')root={t:[0,.008*Math.abs(Math.sin(2*TAU*ph)),0],r:[0,(o.wiggle||5)*Math.sin(TAU*ph),0]};
-      return {lock:true,scale:bfly(ph),root,bones:LIBGEN.add(bodyWave(ph,mode==='swim'?(o.swimA||12):mode==='worm'?10:3,1),tailWave(ph,mode==='swim'?(o.tailA||22):12),finWave(ph,mode==='swim'?22:8),tentSway(ph,(o.sway||7)*1.6),
+      else if(mode==='crawl'||mode==='worm')root={t:[0,.008*Math.abs(Math.sin(2*TAU*ph)),0],r:[(o.lean||0)+(o.bob||0)*Math.sin(2*TAU*ph),(o.wiggle||5)*Math.sin(TAU*ph),(o.rock||0)*Math.sin(TAU*(ph+.25))]};
+      return {lock:true,scale:bfly(ph),root,bones:LIBGEN.add(bodyWave(ph,mode==='swim'?(o.swimA||12):mode==='worm'?(o.wormA||10):3,1),tailWave(ph,mode==='swim'?(o.tailA||22):12),finWave(ph,mode==='swim'?22:8),tentSway(ph,(o.sway||7)*1.6),
         mode==='fly'?wingsAt(1,o.flapA||48,ph):{},onCh(of('leg'),(i,n,s,c)=>mode==='fly'?[i?25:30,0,0]:[(c.ph?-1:1)*(o.legA||18)*Math.sin(TAU*(ph+(c.ph||0)))*(i?.6:1),(o.legYaw||0)*Math.cos(TAU*(ph+(c.ph||0))),0]),o.walkX?o.walkX(ph):{})};},{ground:hover?'free':'lift',lag:lagAll});};}
   // ---- hit: flinch back
   const hitP=k0=>{const q=k0*(o.hitK||1);return {root:{t:[0,mode==='fly'?.04*q:0,-.035*q],r:[-(mode==='rigid'?7:9)*q*(o.hitPitch??1),0,3*q*(o.hitPitch??1)],pivot:o.pivot||[0,0,0]},
