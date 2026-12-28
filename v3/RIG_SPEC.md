@@ -754,6 +754,14 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   of jaw the jaw-skin is narrowed across (`Jaw` 13 %, `belowJaw` 16 %, a scale on the bone's own X, which is the face's X:
   every base face bone turns about X only, so the children keep their place) and the jaw angle / lower cheek spots slide in
   and a little back, so the sides of the lower face run in a V from the cheekbone to the chin. Every face wearing the base rig.
+  Shouts, round 3 (Daniel 2026-12-28: "it looks like a chipmunk, she looks like she has an underbite"), native Lucia only:
+  the jaw slides BACK as it opens (`thin.back` [amount, from, to deg], own ramp 12..24 so talking stays put), so the
+  chin sits behind the upper teeth; the cheek skin beside the mouth is handed from `Jaw` to 10 bucket bones per side
+  (`f3CheekBones`, `F3_HOLLOW`, children of Jaw with Jaw's bone inverse: rest pose identical, the vertex's whole Jaw slot moves
+  to `cheekHollow{L|R}{n}`) that stay nearer the skull (`thin.hollow`); and a shout-only skin slide (`f3SkinSlide`, `thin.slide`)
+  draws the cheek in to the jaw angle on the LOADED copy (shader attribute `f3slide` + normal delta, uniform faded in with the
+  jaw from `slide.from` deg). Saved model + weights untouched. Hoop earrings weighted to Jaw / jawClench are remapped to Head on
+  the loaded copy so they stay round. Runs wherever f3Apply runs (Face Studio, game).
 - **Folds in the light** (`f3Folds`, `F3_FOLD`): sliding skin bones does not turn the normals, so creases were
   lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight
   nose-to-jaw fold, drawn per pixel in the skin material (`f3LineHook`, on top of `c3dShadeHook`) and measured on the POSED
