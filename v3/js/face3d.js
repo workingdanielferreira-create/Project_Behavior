@@ -44,7 +44,7 @@ const F3_RIGS = {
     test: b => b.lipUpperMiddle && b.eyelidUpperL && b.Jaw, eyes: ['LeftEye', 'RightEye'], jaw: 'Jaw', lidDeg: [14, 14.5], drop: .1,   // drop: her upper teeth are modelled ~1 cm above the lip's edge; they come down this much (u) as the lips part
    
     taut: {from: 'nasolabialUpper$', to: 'nasolabialLower$', corner: 'lipCorner$', clear: .05, on: {nasolabialMiddle$: [.9, .05, 0], lipNasolabialCrease$: [.5, -.05, .02], nasolabialMouthCorner$: [.8, .04, 0]}},   // [how much, out, fwd]
-    thin: {open: [5, 24], scale: {Jaw: .13, belowJaw: .16}, on: {jawClench$: [.19, -.04, .4, .05], cheekLower$: [.1, -.1, .1, .04], nasolabialLower$: [.12, -.06, .15], cheekUpper$: [.07, -.06], nasolabialMouthCorner$: [.07, -.12], cheekHollow$: [.45, -.5, 0, .14]}, mid: {belowJaw: [.22, -.04], lipBelow: [.06, -.08], chin: [.08, -.02]}},   // jaw degrees from .. to; scale = narrower across; on = [in toward the middle, fwd (u), more of the jaw's move, up (u)]: the skin lies tight on the bone, no jowl; mid = [up, fwd]: the skin under the jaw drawn tight
+    thin: {open: [5, 24], back: [.35, 12, 24], scale: {Jaw: .13, belowJaw: .16}, on: {jawClench$: [.19, -.04, .4, .05], cheekLower$: [.1, -.1, .1, .04], nasolabialLower$: [.12, -.06, .15], cheekUpper$: [.07, -.06], nasolabialMouthCorner$: [.07, -.12]}, hollow: [.35, -1.6, .26, .4, 11], mid: {belowJaw: [.22, -.04], lipBelow: [.06, -.08], chin: [.08, -.02]}},   // jaw degrees from .. to; scale = narrower across; on = [in toward the middle, fwd (u), more of the jaw's move, up (u)]: the skin lies tight on the bone, no jowl; mid = [up, fwd]: the skin under the jaw drawn tight
     pair: {
       browInner$: {c: {browI: 1}}, browMid$: {c: {browM: 1}}, browOuter$: {c: {browO: 1}},
       eyelidUpper$: {lid: ['U', 1]}, eyelidUpperInner$: {lid: ['U', 1], slant: 1}, eyelidUpperOuter$: {lid: ['U', 1], droop: 1}, eyelidInner$: {lid: ['U', 0]}, eyelidOuter$: {lid: ['U', 0]},
@@ -145,7 +145,10 @@ function f3TautK(x, s) { return f3Clamp(Math.max(0, x[F3_IDX.jaw[0]] - 4) / 16 +
    spots slide in and a little back. How much: how far the jaw drops past table.open[0], full at open[1]. */
 function f3Thin(F, x) { const T = F.R.thin; F.spots.forEach(s => { s.sx = 1; }); if (!T) return; const k0 = f3Clamp((x[F3_IDX.jaw[0]] * F.jk - T.open[0]) / (T.open[1] - T.open[0])), k = k0 * k0 * (3 - 2 * k0); if (!k) return;
   for (const n in T.scale) { const s = F.by[n]; if (s) s.sx = 1 - T.scale[n] * k; }
-  const jw = F.by[F.R.jaw]; if (F.hollow && jw) F.hollow.forEach(b => { const s = F.by[b.name]; if (s) { s.sx = jw.sx; s.q.x = jw.q.x + (s.p.x - jw.p.x) * jw.sx; } });   // the cheek bones narrow with the jaw as one piece
+  const jw = F.by[F.R.jaw], HV = T.hollow; if (F.hollow && jw) F.hollow.forEach(b => { const s = F.by[b.name]; if (!s) return; const h0 = HV ? f3Clamp((x[F3_IDX.jaw[0]] * F.jk - HV[4]) / (T.open[1] - HV[4])) : 0, r = b.userData.f3r * h0 * h0 * (3 - 2 * h0), sg = b.userData.f3sd ? -1 : 1;
+    if (HV && HV[3]) { const dg = x[F3_IDX.jaw[0]] * F.jk, keep = 1 - HV[3] * r * Math.min(1, T.open[1] / Math.max(1, dg)); _f3v.copy(s.p).applyMatrix4(F.J); s.q.copy(s.p).lerp(_f3v, keep); s.jq.identity().slerp(F.Jq, keep); }   // the cheek skin stretches over the open jaw instead of swinging down with it
+    s.sx = jw.sx; s.q.x = jw.q.x + (s.p.x - jw.p.x) * jw.sx;   // narrows with the jaw as one piece
+    if (HV) { s.q.x -= sg * HV[0] * r * F.u * F.kx; s.q.z += HV[1] * r * F.u * F.kx; s.q.y += HV[2] * r * F.u * F.km; } });   // hollow = [in, fwd, up (u), share of the jaw's swing it drops, from jaw degrees] at the deepest bone; talking never reaches it
   for (const n in T.mid || {}) { const s = F.by[n]; if (s) { s.q.y += T.mid[n][0] * k * F.u * F.km; s.q.z += T.mid[n][1] * k * F.u * F.km; } }
   for (const n in T.on) [0, 1].forEach(sd => { const s = F.by[n.replace('$', 'LR'[sd])]; if (!s) return; const [inw, fwd, dj, up] = T.on[n], sg = s.p.x >= F.cx ? 1 : -1; if (dj) { _f3v.copy(s.p).applyMatrix4(F.J).sub(s.p).multiplyScalar(dj * k); s.q.add(_f3v); } s.q.x -= sg * inw * k * F.u * F.kx; s.q.z += fwd * k * F.u * F.kx; if (up) s.q.y += up * k * F.u * F.km; }); }
 function f3Taut(F, x) { const T = F.R.taut; F.end = [null, null]; if (!T) return; [0, 1].forEach(sd => { const g = n => F.by[n.replace('$', 'LR'[sd])], a = g(T.from), b = g(T.to), k = f3TautK(x, sd); if (!a || !b || !k) return;
@@ -158,7 +161,8 @@ function f3Taut(F, x) { const T = F.R.taut; F.end = [null, null]; if (!T) return
 /* bones <- the control vector x */
 function f3Apply(F, x) { const u = F.u, X = F3_IDX;
   const deg = Math.max(-2, Math.min(32, x[X.jaw[0]])) * F.jk, sh = X.jawSh[0], sl = Math.max(0, deg - 5) / 10;   // past ~5 degrees the jaw also slides forward and down
-  F.Jq.setFromAxisAngle(F3_X, deg * F3_RAD); _f3v.set(x[sh] * u, (x[sh + 1] - .012 * sl) * u, (x[sh + 2] + .05 * sl) * u);
+  const T = F.R.thin, t0 = T && T.back ? f3Clamp((deg - T.back[1]) / (T.back[2] - T.back[1])) : 0, back = t0 ? T.back[0] * t0 * t0 * (3 - 2 * t0) : 0;   // a wide shout: the chin swings down and BACK, never out past the upper lip (Daniel: "she looks like she has an underbite")
+  F.Jq.setFromAxisAngle(F3_X, deg * F3_RAD); _f3v.set(x[sh] * u, (x[sh + 1] - .012 * sl) * u, (x[sh + 2] + .05 * sl - back) * u);
   F.J.compose(_f3v.add(F.piv), F.Jq, F3_ONE).multiply(_f3m.makeTranslation(-F.piv.x, -F.piv.y, -F.piv.z));
   F.spots.forEach(s => { const c = s.spec; if (c.eye) return;
     // slant: a brow pressed down lays the inner end of the lid at a slant; droop: a sad brow lets its outer end hang
@@ -332,23 +336,30 @@ function f3UpperLip(F) { if (F.id !== 'base') return; const done = new Set(), al
    hollow it. On this loaded copy only, a share of that Jaw weight goes to one new bone a side (cheekHollowL / R, under the
    Jaw), which rides the jaw EXACTLY (same turn, same place, same narrowing): every face looks as before until f3Thin pulls
    them in, back and up as the mouth opens wide. The .glb, the rig file and their weights are never touched. */
-const F3_HOLLOW = {at: [.72, -1.17, -.05], dx: [.4, .72, 1.08], dy: [-1.6, -1.17, -.82], share: .8};   // centre and spread [from, peak, to] in u from the middle between the eyes
+const F3_HOLLOW = {at: [.75, -1.2, -.05], dx: [.42, .75, 1.0], dy: [-1.6, -1.15, -.65], levels: 10};   // centre and spread [from, peak, to] in u from the middle between the eyes; levels = bones per side
+/* The cheek beside and below the mouth corner (Daniel 2026-12-28: "it looks like a chipmunk"): on Lucia that skin is mostly
+   Jaw-weighted, so it swings down with the jaw as one round block. Each such point hands its WHOLE Jaw weight (same slot,
+   same weight) to one of a few bones that sit exactly where the Jaw is: at rest and in every pose that does not open wide
+   the skin moves exactly as before. Which bone = how deep in the cheek the point lies (1/levels .. 1); f3Thin moves them
+   off the jaw by that share. Loaded copy only, the saved model and its weights stay as they are. */
 function f3CheekBones(F, A, B) { const jawB = B[F.R.jaw]; if (!jawB) return; const H = F3_HOLLOW, u = F.u, ey = F.eye[0].y, ez = F.eye[0].z, v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(F.root.matrixWorld).invert();
   const bump = (t, [a, m, b]) => t <= a || t >= b ? 0 : t < m ? Math.sin((t - a) / (m - a) * Math.PI / 2) ** 2 : Math.cos((t - m) / (b - m) * Math.PI / 2) ** 2;
   let made = null; const done = new Set();
-  F.root.traverse(o => { if (!o.isSkinnedMesh || /_ink$/.test(o.name) || done.has(o.geometry) || !/face|torso|skin|body|head/i.test(((o.material && o.material.name) || '') + ' ' + o.name) || /teeth|lip|ear|hair|brow|lash|eye/i.test((o.material && o.material.name) || '')) return; const sk = o.skeleton, J = sk.bones.indexOf(jawB), g0 = o.geometry, s0 = g0.attributes.skinIndex, w0 = g0.attributes.skinWeight; if (J < 0 || !s0 || !w0 || w0.normalized) return;
-    const moves = []; for (let i = 0; i < s0.count; i++) { let k = -1, free = -1; for (let q = 0; q < 4; q++) { if (s0.array[i * 4 + q] === J && w0.array[i * 4 + q] > 0) k = q; else if (w0.array[i * 4 + q] <= 0) free = q; } if (k < 0) continue;
-      let give = -1; if (free < 0) { for (let q = 0; q < 4; q++) if (q !== k && (free < 0 || w0.array[i * 4 + q] < w0.array[i * 4 + free])) free = q; if (w0.array[i * 4 + free] > 0) continue; for (let q = 0; q < 4; q++) if (q !== k && q !== free && (give < 0 || w0.array[i * 4 + q] > w0.array[i * 4 + give])) give = q; }   // all four slots taken: a trace weight (under 5 %) goes to the strongest other bone to make room
-      v.fromBufferAttribute(g0.attributes.position, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); const dx = (v.x - F.cx) / u, r = bump(Math.abs(dx), H.dx) * bump((v.y - ey) / u, H.dy) * (v.z - ez > -.75 * u ? 1 : 0); if (r < .01) continue;
-      moves.push([i, k, free, dx >= 0 ? 0 : 1, w0.array[i * 4 + k] * r * H.share, give]); }
+  F.root.traverse(o => { if (!o.isSkinnedMesh || /_ink$/.test(o.name) || done.has(o.geometry) || !/face|torso|skin|body|head/i.test(((o.material && o.material.name) || '') + ' ' + o.name) || /teeth|lip|ear|hair|brow|lash|eye/i.test((o.material && o.material.name) || '')) return; const sk = o.skeleton, J = sk.bones.indexOf(jawB), g0 = o.geometry, s0 = g0.attributes.skinIndex, w0 = g0.attributes.skinWeight; if (J < 0 || !s0 || !w0) return;
+    const moves = []; for (let i = 0; i < s0.count; i++) { let k = -1; for (let q = 0; q < 4; q++) if (s0.array[i * 4 + q] === J && w0.array[i * 4 + q] > 0) k = q; if (k < 0) continue;
+      v.fromBufferAttribute(g0.attributes.position, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); const dx = (v.x - F.cx) / u, r = bump(Math.abs(dx), H.dx) * bump((v.y - ey) / u, H.dy) * (v.z - ez > -.75 * u ? 1 : 0), lv = Math.round(r * H.levels); if (lv < 1) continue;
+      moves.push([i, k, (dx >= 0 ? 0 : 1) * H.levels + lv - 1]); }
     if (!moves.length) return;
-    if (!made) { made = [0, 1].map(sd => { const b = new THREE.Bone(); b.name = 'cheekHollow' + 'LR'[sd]; const M = A(jawB), q = new THREE.Quaternion(), sc = new THREE.Vector3(); M.decompose(v, q, sc); const W = new THREE.Matrix4().compose(new THREE.Vector3(F.cx + (sd ? -1 : 1) * H.at[0] * u, ey + H.at[1] * u, ez + H.at[2] * u), q, new THREE.Vector3(1, 1, 1));
-        const loc = A(jawB).invert().multiply(W); loc.decompose(b.position, b.quaternion, b.scale); jawB.add(b); B[b.name] = b; return {b, loc}; }); }
-    const base = sk.bones.length, S = new THREE.Skeleton(sk.bones.concat(made.map(m => m.b)), sk.boneInverses.concat(made.map(m => m.loc.clone().invert().multiply(sk.boneInverses[J]))));   // rides the Jaw: at rest it moves its skin exactly as the Jaw did
-    const g = g0.clone(); done.add(g); const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
-    moves.forEach(([i, k, f, sd, w, gv]) => { if (gv >= 0) sw.array[i * 4 + gv] += sw.array[i * 4 + f]; sw.array[i * 4 + k] -= w; sw.array[i * 4 + f] = w; si.array[i * 4 + f] = base + sd; }); si.needsUpdate = sw.needsUpdate = true;
+    if (!made) { const M = A(jawB); made = []; for (let n = 0; n < 2 * H.levels; n++) { const b = new THREE.Bone(), sd = n >= H.levels ? 1 : 0; b.name = 'cheekHollow' + 'LR'[sd] + (n % H.levels + 1); b.userData.f3r = (n % H.levels + 1) / H.levels; b.userData.f3sd = sd;
+        jawB.add(b); B[b.name] = b; made.push(b); } }   // identity under the Jaw: exactly the Jaw's place
+    const base = sk.bones.length, S = new THREE.Skeleton(sk.bones.concat(made), sk.boneInverses.concat(made.map(() => sk.boneInverses[J].clone())));
+    const g = g0.clone(); done.add(g); const si = g.attributes.skinIndex; moves.forEach(([i, k, n]) => { si.array[i * 4 + k] = base + n; }); si.needsUpdate = true;
     f3Shells(o).forEach(c => { c.geometry = g; c.bind(S, c.bindMatrix.clone()); }); });
-  F.root.updateMatrixWorld(true); if (made) F.hollow = made.map(m => m.b); }
+  // earrings Lucia's model hangs partly on the Jaw and the jaw-clench bones: in a wide shout their swing bent the hoop into a D. A hoop hangs from the
+  // ear lobe, which is the head's: on the loaded copy its Jaw share goes to the Jaw's parent bone
+  F.root.traverse(o => { if (!o.isSkinnedMesh || !/earring/i.test(((o.material && o.material.name) || '') + ' ' + o.name)) return; const sk = o.skeleton, H = sk.bones.indexOf(jawB.parent), off = new Set(sk.bones.map((b, i) => b === jawB || /^jawClench/.test(b.name) ? i : -1).filter(i => i >= 0)), si = o.geometry.attributes.skinIndex; if (H < 0 || !si || !off.size) return;
+    for (let i = 0; i < si.array.length; i++) if (off.has(si.array[i])) si.array[i] = H; si.needsUpdate = true; });
+  F.root.updateMatrixWorld(true); if (made) F.hollow = made; }
 /* Fangs: each canine gets a bone of its own at its gum line (under the teeth bone it sits on), so "baring fangs" is a
    bone's length too. 0 = the tooth as modelled. Only for teeth modelled one by one. */
 function f3Fangs(F, W) { if (F.id !== 'base') return; let T = null; F.root.traverse(o => { if (o.isSkinnedMesh && !/_ink$/.test(o.name) && /teeth/i.test((o.material && o.material.name) || '')) T = o; }); if (!T) return;
