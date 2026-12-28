@@ -81,6 +81,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 #sliders .row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 74px 20px; }
 #sliders .row input { min-width: 0; padding: 4px 7px; font-family: var(--mono); font-size: 12.5px; }
 #sliders .row input[type=range] { padding: 0; }
+#jNums .row { display: grid; grid-template-columns: 84px repeat(3, minmax(0, 1fr)) 26px; gap: 5px; margin-top: 4px; }
+#jNums input { min-width: 0; padding: 4px 6px; font-family: var(--mono); font-size: 12.5px; }
+#jNums .u { font-size: 12px; color: var(--muted); }
+#jFor button { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input:disabled { opacity: .45; }
 #name { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; }
 #name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -133,6 +137,18 @@ input:disabled { opacity: .45; }
     <details class="sec" open><summary><h2>Emotions</h2></summary><div class="body"><div class="grid" id="gEmo"></div><div class="note" id="emoNote">Pick an emotion, then change its eyes or its mouth below.</div></div></details>
     <details class="sec" open><summary><h2>Eyes</h2><span class="pick" id="pEyes"></span></summary><div class="body"><div class="grid" id="gEyes"></div></div></details>
     <details class="sec" open><summary><h2>Mouth</h2><span class="pick" id="pMouth"></span></summary><div class="body"><div class="grid" id="gMouth"></div></div></details>
+    <details class="sec" open id="jSec"><summary><h2>Face joints</h2><span class="pick" id="pJoint"></span></summary><div class="body">
+      <div class="row"><button type="button" id="jEdit" aria-pressed="false" title="Show the face joints, hold the face at its peak and move or turn any joint with the gizmo (J)">Edit joints</button>
+        <span class="seg" id="jMode" role="group" aria-label="Gizmo"><button type="button" data-m="translate" title="Move arrows (G)">Move</button><button type="button" data-m="rotate" title="Turn rings (R)">Turn</button></span>
+        <button type="button" id="jUndo" title="Undo the last joint change (Ctrl+Z)" disabled>Undo</button></div>
+      <div class="row"><span class="lab">Joint</span><select id="jSel" aria-label="Face joint" style="flex:1;min-width:0"></select></div>
+      <div class="row"><span class="lab">Change</span><span class="seg" id="jFor" role="group" aria-label="Which preset the change is saved in"><button type="button" data-for="eyes" title="Saved in the eye preset: every face that uses it gets the change">Eyes: <span id="jEyesN"></span></button><button type="button" data-for="mouth" title="Saved in the mouth preset: every face that uses it gets the change">Mouth: <span id="jMouthN"></span></button></span></div>
+      <div id="jNums"></div>
+      <div class="row"><label title="The same change, mirrored, on the joint's twin on the other side of the face"><input type="checkbox" id="jMirror" checked> Both sides</label>
+        <button type="button" id="jReset" title="This joint (and its twin with Both sides) back to the preset's own move">Reset joint</button>
+        <button type="button" id="jResetAll" title="Every joint change of this preset gone">Reset preset</button></div>
+      <div class="note" id="jNote">Edit joints, then click a dot on the face (blue = eye area, orange = mouth area) or pick it in the list. The change is added on top of the preset at every moment it plays and is saved in characters/faces3d.json for every face that uses that preset.</div>
+    </div></details>
     <details class="sec" open><summary><h2>Strength and timing</h2></summary><div class="body">
       <div class="row"><span class="lab">For</span><span class="seg" id="forSeg" role="group" aria-label="What these settings change"><button type="button" data-for="both">Both</button><button type="button" data-for="eyes">Eyes</button><button type="button" data-for="mouth">Mouth</button></span>
         <button type="button" id="resetBtn" title="Back to the presets' own strength and times">Reset</button></div>
@@ -157,6 +173,7 @@ input:disabled { opacity: .45; }
 <script src="../lib/GLTFLoader.js"></script>
 <script src="../js/skindent.js"></script>
 <script src="../lib/OrbitControls.js"></script>
+<script src="../lib/TransformControls.js"></script>   <!-- the face joint gizmo -->
 <script src="../js/retarget.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/fxsafe.js"></script>
