@@ -743,8 +743,12 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   at an angle. Move `lipUO` / `lipLO` along with `corner`: left behind, they make a flap at the lip corner.
 - **An open mouth pulls the cheek TAUT** (`f3Taut`, table `taut`): skin curving out beside a shouting mouth looks "like a
   burst of air got shot into her mouth". The spots beside the mouth go onto the straight line nose wing -> jaw, just
-  outside the lip corner, front and side view alike; the mouth's sides stay close to the teeth (`corner` about .14 out, .15
-  back in a shout; .17 with clenched teeth). Off for smiles (raised corner). Do not push cheeks outward (`bulge`) in a shout.
+  outside the lip corner, front and side view alike; the mouth's sides stay close to the teeth (.17 out with clenched teeth). Off for smiles (raised corner). Do not push cheeks outward (`bulge`) in a shout.
+- **Shout mouth shape (Daniel's reference photos + sketch 2026-12-28)**: a shout opens TALL, with straight sides and a flat
+  bottom, about as wide as the nose wings at the top: `corner` about 0 out (not pulled sideways), upper lip high (`lipUM` /
+  `lipUI` / `lipUO` up .2) so the whole upper teeth row shows, lower lip up ~.05 and its outer points out .06 so only the tips
+  of the lower teeth show along a flat edge, lips pushed forward (lower more than upper, it swings back with the jaw).
+  Smiling shout: the same with the corners lifted (.28) = wider at the top. rally, shout_growl, shout_smile follow this.
 - **A wide-open mouth makes the face thinner by the cheeks** (`f3Thin`, table `thin`, Daniel 2026-12-28: "its face appears
   to become rounder which is not correct. it should become thinner by the cheeks the wider the shout"): from 5 to 30 degrees
   of jaw the jaw-skin is narrowed across (`Jaw` 13 %, `belowJaw` 16 %, a scale on the bone's own X, which is the face's X:
