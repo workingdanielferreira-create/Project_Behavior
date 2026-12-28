@@ -762,6 +762,14 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   draws the cheek in to the jaw angle on the LOADED copy (shader attribute `f3slide` + normal delta, uniform faded in with the
   jaw from `slide.from` deg). Saved model + weights untouched. Hoop earrings weighted to Jaw / jawClench are remapped to Head on
   the loaded copy so they stay round. Runs wherever f3Apply runs (Face Studio, game).
+- **Hand-set joints** (`F3_JOINTS` / `F3_JIDX`, `f3Joint`, Daniel 2026-12-28: "add the face joints to the face studio so that I
+  can make any adjustments I want"): every face bone of both rig tables (and the rigify irises) has 6 more numbers in the
+  control vector: move [side, up, fwd] in u along the model's own axes and turn [x, y, z] degrees (Euler XYZ) about the joint.
+  A preset's changes are `p.J = {bone: [6]}` (set by `f3SetJoints(faces3d.json joints)`), added to EVERY key by `f3Compile`, so
+  they ride strength, way in / hold / way out, drift and Swap sides (`f3JMirror`: twin bone via `F3_TWIN`, side move and the
+  up / forward turns flipped). In `f3Apply` they go on each spot's matrix last (after controls, `f3Taut`, `f3Thin`), turned
+  about the spot's own point; the face joints below it follow (`s.jd`, parents first). No J = bones bit-identical to before.
+  Cheek bucket bones, fangs and the iris bones of the base rig are not editable (they follow their parents).
 - **Folds in the light** (`f3Folds`, `F3_FOLD`): sliding skin bones does not turn the normals, so creases were
   lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight
   nose-to-jaw fold, drawn per pixel in the skin material (`f3LineHook`, on top of `c3dShadeHook`) and measured on the POSED
