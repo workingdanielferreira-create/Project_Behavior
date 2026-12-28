@@ -2271,13 +2271,180 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     h += addRow();
     h += '<div class="row"><button id="cAddX">+ Bone from this pivot</button></div>';
+    h += fzHtml();
     C.innerHTML = h;
-    wireAdd(n, n);
+    wireAdd(n, n); fzWire();
     if (isW && S.home[n]) {
       $("cAttach").onchange = function () { setAttach(n, this.value); };
       $("cGrip").onclick = function () { S.grip = !S.grip; if (S.grip) { setMode(S.mode); } buildCard(); syncGizmo(); updatePivotOut(); };
       $("cGripReset").onclick = function () { pushUndo(); delete S.data.attach[n]; S.grip = false; rebuildAll(); };
     }
+  }
+  /* ---------------------------------------------------------------- snap to ghost + freeze (Daniel 2026-12-28)
+     Works on the selected pivot (an FX anchor: the bone it sits on) and everything below it.
+     Snap: on the current frame it takes the pose of the nearest keyframe before (red ghost) / after (green ghost):
+       it lands on the ghost's exact world spot and turn; a bone in an arm / leg moves the hand / foot onto the
+       ghost's and the limb bends to reach it (the elbow / knee bending like the ghost's). Keyed on this frame.
+     Freeze: the pose it has on the current frame is held over a frame range while the rest of the body moves on.
+       Everything below the selected pivot keeps its own bend; what the pivot itself is held against:
+         world  = pinned in space: same world spot and turn (arm / leg bones: the hand / foot stays put, the limb
+                  bends to reach it as the body moves);
+         parent = keeps its turn on its parent bone: rides along with the body, frozen in its bend;
+         global = keeps its world facing (points the same way), its pivot still rides on its parent;
+         root   = pinned like world but relative to the character's root (a "root" bone if the model has one, else
+                  the ground point under the hips): moves with the character as it travels, not with body sway.
+       Keys on every frame of the range, plus a key just outside each end holding what that frame showed before
+       (so nothing blends past the range). Undo takes it all back. */
+  var FZ = {mode: "world", clip: null, from: 0, to: 0};
+  try { var fzm = localStorage.getItem("rf3d_freeze_mode"); if (fzm) FZ.mode = fzm; } catch (e) {}
+  var FZ_MODES = [["world", "This spot (pinned in space)"], ["parent", "Its parent (rides along, keeps its bend)"],
+                  ["global", "Global facing (points the same world way)"], ["root", "Root (moves with the character)"]];
+  function fzBone() { return S.selKind === "anchor" ? (S.data.anchors[S.sel] || {}).bone : S.sel; }
+  function fzOk(n) { return !!(n && S.bones[n] && posable(n) && !isX(n)); }
+  function limbEnd(n) {                                        /* hand / foot of the limb n belongs to, else null */
+    var e = null; Object.keys(LIMBS).forEach(function (k) { if (k === n || LIMBS[k].indexOf(n) >= 0) e = k; });
+    return e && LIMBS[e].every(function (k) { return S.bones[k]; }) ? e : null;
+  }
+  function subtreeOf(n) {                                      /* n + every pivot below it, parents first */
+    var out = [];
+    (function walk(o) {
+      if (S.bones[o.name] === o && posable(o.name) && !isX(o.name)) out.push(o.name);
+      o.children.forEach(walk);
+    })(S.bones[n]);
+    return out;
+  }
+  function fzNames(n, ik) {
+    var names = [], end = ik ? limbEnd(n) : null;
+    if (end) LIMBS[end].forEach(function (k) { if (names.indexOf(k) < 0) names.push(k); });
+    subtreeOf(n).forEach(function (k) { if (names.indexOf(k) < 0) names.push(k); });
+    return {names: names, end: end};
+  }
+  function poseAt(f) {                                         /* pose the model on frame f (baked clip), no UI */
+    S.frame = f; S.action.time = f / FPS; S.action.paused = false; S.mixer.update(0); S.action.paused = true;
+    S.root.updateMatrixWorld(true);
+  }
+  function rootMat(out) {
+    var r = S.bones.root;
+    if (r && r !== S.bones.Hips) return out.copy(r.matrixWorld);
+    var h = S.bones.Hips.getWorldPosition(new THREE.Vector3());
+    return out.makeTranslation(h.x, S.root.getWorldPosition(new THREE.Vector3()).y, h.z);
+  }
+  function readLocal(names) {
+    var o = {}; names.forEach(function (k) { o[k] = [S.bones[k].quaternion.clone(), S.bones[k].position.clone()]; }); return o;
+  }
+  /* put the pose: names at their stored local turns, then the held bone (tgt) on world spot P / turn Q */
+  function placePose(names, L, tgt, end, P, Q, quatOnly) {
+    names.forEach(function (k) { var b = S.bones[k]; b.quaternion.copy(L[k][0]); if (movable(k)) b.position.copy(L[k][1]); });
+    S.root.updateMatrixWorld(true);
+    if (!Q) return;
+    if (end && !quatOnly) { solveLimb(end, P, Q); }
+    else {
+      var b = S.bones[tgt];
+      setWorldQuat(b, Q);
+      if (!quatOnly && movable(tgt)) { b.position.copy(b.parent.worldToLocal(P.clone())); b.updateMatrixWorld(true); }
+    }
+    S.root.updateMatrixWorld(true);
+  }
+  function keyPose(names) {                                    /* key names as posed now, on S.frame */
+    keyRot(names);
+    names.forEach(function (k) {
+      if (!movable(k)) return;
+      setKey(keysOf(S.clip, k, "pos", true), S.frame, {v: S.bones[k].position.clone().sub(basePos(S.clip, k, S.frame, new THREE.Vector3())).toArray()});
+    });
+  }
+  function ghostKeyFrame(dir) {                                /* the frame of the nearest before (-1) / after (+1) ghost */
+    var keys = clipKeyFrames(S.clip), f = S.frame;
+    var lo = keys.filter(function (x) { return x < f; }).reverse(), hi = keys.filter(function (x) { return x > f; });
+    if (GH.cfg.wrap) { lo = lo.concat(hi.slice().reverse()); hi = hi.concat(keys.filter(function (x) { return x < f; })); }
+    var r = dir < 0 ? lo[0] : hi[0];
+    return r === undefined ? null : r;
+  }
+  function snapToGhost(dir) {
+    var n = fzBone(); if (!fzOk(n) || !S.clip) { status("Select a pivot (or an FX anchor) to snap.", true); return; }
+    var fg = ghostKeyFrame(dir);
+    if (fg === null) { status("No keyframe " + (dir < 0 ? "before" : "after") + " f" + S.frame + " to snap to (the ghosts are keyframes).", true); return; }
+    if (S.playing) setPlaying(false);
+    setFrame(S.frame);
+    var f0 = S.frame, nm = fzNames(n, true), tgt = nm.end || n;
+    pushUndo();
+    poseAt(fg);
+    var L = readLocal(nm.names), P = S.bones[tgt].getWorldPosition(new THREE.Vector3()), Q = S.bones[tgt].getWorldQuaternion(new THREE.Quaternion());
+    poseAt(f0);
+    placePose(nm.names, L, tgt, nm.end, P, Q);
+    keyPose(nm.names);
+    afterKeys("Snapped " + label(n) + (nm.end && nm.end !== n ? " (" + nm.end + " on the ghost's spot)" : "") + " to the " + (dir < 0 ? "before" : "after") + " ghost (f" + fg + "), keyed on f" + f0 + ".");
+    syncGizmo(); buildCard();
+  }
+  function freezeRange(n, mode, fa, fb) {
+    var cn = S.clip, f0 = S.frame, N = frameCount(S.clips[cn]);
+    fa = Math.max(0, Math.min(N, Math.round(fa))); fb = Math.max(0, Math.min(N, Math.round(fb)));
+    if (fa > fb) { var t = fa; fa = fb; fb = t; }
+    var pin = mode === "world" || mode === "root", nm = fzNames(n, pin), tgt = nm.end || n, names = nm.names;
+    if (S.playing) setPlaying(false);
+    setFrame(f0);
+    pushUndo();
+    poseAt(f0);
+    var L = readLocal(names), P0 = S.bones[tgt].getWorldPosition(new THREE.Vector3()), Q0 = S.bones[tgt].getWorldQuaternion(new THREE.Quaternion());
+    var M0 = S.bones[tgt].matrixWorld.clone(), inRoot = rootMat(new THREE.Matrix4()).invert().multiply(M0);
+    /* just outside the range: hold what those frames show now (a key there stops the freeze blending past the ends) */
+    [fa - 1, fb + 1].forEach(function (t) {
+      if (t < 0 || t > N) return;
+      names.forEach(function (k) {
+        var e = (S.data.edits[cn] || {})[k] || {};
+        if (!(e.rot || []).some(function (x) { return x.f === t; })) setKey(keysOf(cn, k, "rot", true), t, {q: rotDelta(e.rot || [], t, new THREE.Quaternion(), cn).toArray()});
+        if (movable(k) && !(e.pos || []).some(function (x) { return x.f === t; })) setKey(keysOf(cn, k, "pos", true), t, {v: posDelta(e.pos || [], t, new THREE.Vector3(), cn).toArray()});
+      });
+    });
+    var P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(), M = new THREE.Matrix4();
+    for (var f = fa; f <= fb; f++) {
+      poseAt(f);
+      if (mode === "parent") placePose(names, L, tgt, null, null, null);
+      else if (mode === "global") placePose(names, L, tgt, null, P0, Q0, true);
+      else if (mode === "world") placePose(names, L, tgt, nm.end, P0, Q0);
+      else { rootMat(M).multiply(inRoot).decompose(P, Q, Sc); placePose(names, L, tgt, nm.end, P, Q); }
+      keyPose(names);
+    }
+    S.frame = f0; rebake(cn, true); setFrame(f0);
+    buildTree(); updatePivotOut(); syncGizmo();
+    var lab = FZ_MODES.filter(function (m) { return m[0] === mode; })[0][1];
+    status("Froze " + label(n) + (names.length > 1 ? " and the " + (names.length - 1) + " pivot" + (names.length > 2 ? "s" : "") + " with it" : "") +
+      " on f" + fa + "–f" + fb + " in the pose of f" + f0 + ", held to: " + lab + ". Ctrl+Z undoes it.");
+  }
+  function fzHint(n, mode) {
+    var end = limbEnd(n);
+    if (mode === "parent") return "Keeps its bend on its parent bone: it rides along with the body.";
+    if (mode === "global") return "Keeps pointing the same way in the world; its pivot still rides on its parent.";
+    var where = mode === "root" ? "relative to the character's root (travels with it)" : "in the world";
+    if (end) return "The " + (end === n ? label(n) : end + " (end of this limb)") + " stays put " + where + "; the limb bends to reach it.";
+    if (movable(n)) return label(n) + " stays put " + where + ".";
+    return "Keeps its world turn " + where + "; its pivot can't leave its parent, so it rides on it.";
+  }
+  function fzHtml() {
+    var n = fzBone(); if (!fzOk(n) || !S.clip) return "";
+    var N = frameCount(S.clips[S.clip]);
+    if (FZ.clip !== S.clip) { FZ.clip = S.clip; FZ.from = 0; FZ.to = N; }
+    FZ.from = Math.min(FZ.from, N); FZ.to = Math.min(FZ.to, N);
+    var h = '<h3>Snap &amp; freeze<small>' + esc(label(n)) + " + what hangs off it</small></h3>";
+    h += '<div class="row"><label>Snap to ghost</label><span class="seg"><button id="fzSnapB" title="Snap to the nearest keyframe before (red ghost)">' +
+      '<span class="swatch" style="display:inline-block;vertical-align:-1px;background:#ff5a3c" aria-hidden="true"></span> Before</button><button id="fzSnapA" title="Snap to the nearest keyframe after (green ghost)">' +
+      '<span class="swatch" style="display:inline-block;vertical-align:-1px;background:#22c97a" aria-hidden="true"></span> After</button></span></div>';
+    h += '<div class="row"><label for="fzMode">Freeze to</label><select id="fzMode" class="grow">' + opt(FZ_MODES, FZ.mode) + "</select></div>";
+    h += '<div class="row"><span class="readout" id="fzHint">' + esc(fzHint(n, FZ.mode)) + "</span></div>";
+    h += '<div class="row"><label>Frames</label><input type="number" id="fzFrom" min="0" max="' + N + '" step="1" value="' + FZ.from + '" style="width:64px" aria-label="Freeze from frame">' +
+      '<span>to</span><input type="number" id="fzTo" min="0" max="' + N + '" step="1" value="' + FZ.to + '" style="width:64px" aria-label="Freeze to frame">' +
+      '<button id="fzAll" title="The whole action">All</button></div>';
+    h += '<div class="row"><button id="fzGo" title="Holds the pose it has on the current frame">Freeze (pose of this frame)</button></div>';
+    return h;
+  }
+  function fzWire() {
+    if (!$("fzGo")) return;
+    $("fzSnapB").onclick = function () { snapToGhost(-1); };
+    $("fzSnapA").onclick = function () { snapToGhost(1); };
+    $("fzMode").onchange = function () { FZ.mode = this.value; $("fzHint").textContent = fzHint(fzBone(), FZ.mode); try { localStorage.setItem("rf3d_freeze_mode", FZ.mode); } catch (e) {} };
+    $("fzFrom").onchange = function () { var v = Math.round(+this.value); if (isFinite(v)) FZ.from = Math.max(0, v); };
+    $("fzTo").onchange = function () { var v = Math.round(+this.value); if (isFinite(v)) FZ.to = Math.max(0, v); };
+    $("fzAll").onclick = function () { FZ.from = 0; FZ.to = frameCount(S.clips[S.clip]); $("fzFrom").value = FZ.from; $("fzTo").value = FZ.to; };
+    $("fzGo").onclick = function () { var n = fzBone(); if (fzOk(n)) freezeRange(n, FZ.mode, FZ.from, FZ.to); };
   }
   function anchorCard(C) {
     var id = S.sel, a = S.data.anchors[id], h = "";
@@ -2293,7 +2460,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
     h += '<label class="check"><input type="checkbox" id="cShow"' + (a.show ? " checked" : "") + '> Show this FX anchor on the model</label>';
     h += '<div class="row"><button id="cAddX">+ Bone from this anchor</button>' +
       (a.custom ? '<button id="cDel" class="danger">Remove anchor</button>' : '<button id="cReset">Reset anchor</button>') + "</div>";
-    C.innerHTML = h;
+    h += fzHtml();
+    C.innerHTML = h; fzWire();
     var start = null;
     function begin() { if (start === null) start = snap(); }
     function commit() { if (start !== null && start !== snap()) { S.undo.push(start); S.redo = []; markDirty(); } start = null; layoutX(); S.order.forEach(function (n) { rebake(n, true); }); syncGizmo(); }

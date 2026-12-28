@@ -657,6 +657,15 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
   after (green) the current frame, 0-5 each, fainter further away; **Wrap** carries them round the clip ends.
   A clip with no keys shows none. Shown while posing and playing, always behind the current pose (stencil).
   Settings live in the browser, not in the .glb.
+- **Snap & freeze** (Daniel 2026-12-28, the Skeleton card of a selected pivot or FX anchor; works on it and every
+  pivot below it). **Snap to ghost Before / After** puts it on the pose of the nearest keyframe before (red ghost)
+  or after (green ghost) on the current frame: same world spot and turn; in an arm / leg the hand / foot lands on
+  the ghost's and the limb bends to reach it. **Freeze** holds the pose of the current frame over a frame range
+  (All = whole action) while the rest of the body moves, held to: **This spot** (pinned in space; arm / leg bones
+  keep the hand / foot put, the limb bends), **Its parent** (keeps its bend, rides along), **Global facing**
+  (points the same world way, pivot rides on its parent) or **Root** (pinned like This spot but travelling with the
+  character's root: a `root` bone, else the ground point under the hips). Keys every frame of the range plus one
+  just outside each end (so nothing blends past it); one Ctrl+Z undoes it.
 
 - **Pose per keyframe.** Click a pivot dot (or pick it in the Pivot list), go to a frame and turn the X / Y / Z
   rings (red / green / blue; grey = free turn, yellow outer ring = turn about the view). The rings follow the
