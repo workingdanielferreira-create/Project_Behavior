@@ -768,7 +768,9 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   A preset's changes are `p.J = {bone: [6]}` (set by `f3SetJoints(faces3d.json joints)`), added to EVERY key by `f3Compile`, so
   they ride strength, way in / hold / way out, drift and Swap sides (`f3JMirror`: twin bone via `F3_TWIN`, side move and the
   up / forward turns flipped). In `f3Apply` they go on each spot's matrix last (after controls, `f3Taut`, `f3Thin`), turned
-  about the spot's own point; the face joints below it follow (`s.jd`, parents first). No J = bones bit-identical to before.
+  about the spot's own point; the face joints below it follow (`s.jd`, `s.jpar` = the bone's parent spot, else Lucia's tree
+  `F3_RIGS.base.follow`, since a fitted face hangs every bone from Head; run in `F.jorder`). Neutral presets' J is not blended:
+  it is `F3_RESTJ`, added under every face in `f3Step` (the resting face). No J = bones bit-identical to before.
   Cheek bucket bones, fangs and the iris bones of the base rig are not editable (they follow their parents).
 - **Folds in the light** (`f3Folds`, `F3_FOLD`): sliding skin bones does not turn the normals, so creases were
   lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight

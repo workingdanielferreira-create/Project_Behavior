@@ -41,6 +41,7 @@ function f3Mirror(pose) { const o = {}; for (const c in pose) { const v = pose[c
    lid: ['U' | 'L', share] = turns round the eyeball instead of sliding, eye: the eyeball itself}. $ = L / R. */
 const F3_RIGS = {
   base: {
+    follow: {Jaw: ['lipLowerMiddle', 'lipBelow', 'chin', 'belowJaw', 'lowerTeeth', 'lipCorner$', 'lipLowerInner$', 'lipLowerOuter$', 'nasolabialMouthCorner$', 'nasolabialLower$', 'cheekLower$', 'jawClench$'], lowerTeeth: ['tongue01'], tongue01: ['tongue02'], tongue02: ['tongue03'], tongue03: ['tongue04']},   // Lucia's own bone tree: a hand-set joint carries these, also on a fitted face whose bones all hang from Head
     test: b => b.lipUpperMiddle && b.eyelidUpperL && b.Jaw, eyes: ['LeftEye', 'RightEye'], jaw: 'Jaw', lidDeg: [14, 14.5], drop: .1,   // drop: her upper teeth are modelled ~1 cm above the lip's edge; they come down this much (u) as the lips part
    
     taut: {from: 'nasolabialUpper$', to: 'nasolabialLower$', corner: 'lipCorner$', clear: .05, on: {nasolabialMiddle$: [.9, .05, 0], lipNasolabialCrease$: [.5, -.05, .02], nasolabialMouthCorner$: [.8, .04, 0]}},   // [how much, out, fwd]
@@ -97,11 +98,13 @@ function f3JMirror(J) { const o = {}; for (const n in J) o[F3_TWIN[n] || n] = f3
 /* faces3d.json `joints` = {eyes: {preset: {bone: [6]}}, mouth: {...}} onto the presets (what is not in it has none) */
 function f3SetJoints(T) { [['eyes', F3_EYES], ['mouth', F3_MOUTHS]].forEach(([ch, L]) => { for (const id in L) { const t = T && T[ch] && T[ch][id]; let J = null;
   if (t) for (const n in t) { const v = t[n]; if (F3_JIDX[n] == null || !Array.isArray(v)) continue; const a = [0, 1, 2, 3, 4, 5].map(i => Number.isFinite(+v[i]) ? +v[i] : 0); if (a.some(x => x)) (J = J || {})[n] = a; }
-  if (J) L[id].J = J; else delete L[id].J; } }); }
+  if (J) L[id].J = J; else delete L[id].J; } }); F3_RESTJ.fill(0); [F3_EYES.neutral, F3_MOUTHS.neutral].forEach(p => { if (p.J) f3JVec(p.J, 1, F3_RESTJ); }); }
+/* the neutral presets' hand changes = the resting face itself: always under every face (f3Step), never blended in or out */
+const F3_RESTJ = new Float32Array(F3_N);
 const _f3e = new THREE.Euler(), _f3jm = new THREE.Matrix4();
 /* the hand change of spot s in this frame's vector, on its matrix s.D (before the hand-over to the bone). Like any rig, the joints
    below it come along: s.jd = everything the joints above it and its own change did (parents run first), null = nothing */
-function f3Joint(F, s, x) { const o = s.jo, pd = s.par && s.par.jd; if (pd) s.D.premultiply(pd); s.jd = pd || null; if (o == null) return;
+function f3Joint(F, s, x) { const o = s.jo, pd = s.jpar && s.jpar.jd; if (pd) s.D.premultiply(pd); s.jd = pd || null; if (o == null) return;
   const a = x[o], b = x[o + 1], c = x[o + 2], r0 = x[o + 3], r1 = x[o + 4], r2 = x[o + 5]; if (!a && !b && !c && !r0 && !r1 && !r2) return;
   const e = s.D.elements, px = e[12], py = e[13], pz = e[14], J = s.jdm || (s.jdm = new THREE.Matrix4());
   J.makeRotationFromEuler(_f3e.set(r0 * F3_RAD, r1 * F3_RAD, r2 * F3_RAD)).multiply(_f3jm.makeTranslation(-px, -py, -pz)).premultiply(_f3jm.makeTranslation(px + a * F.u, py + b * F.u, pz + c * F.u));   // about the joint, then moved
@@ -139,6 +142,8 @@ function f3Setup(root, o) {
   // parents before children: a child's local transform needs its parent's new place
   const depth = b => { let d = 0; for (let p = b.parent; p; p = p.parent) d++; return d; }; F.spots.sort((a, b) => depth(a.b) - depth(b.b));
   F.spots.forEach(s => { s.par = by[s.b.parent.name] || null; s.parInv = s.par ? null : A(s.b.parent).invert(); });
+  const fol = {}; for (const n in R.follow || {}) R.follow[n].forEach(c => ['L', 'R'].forEach(sd => { fol[c.replace('$', sd)] = n; }));
+  F.spots.forEach(s => { s.jpar = s.par || by[fol[s.name]] || null; }); const jd = s => { let d = 0; for (let p = s.jpar; p; p = p.jpar) d++; return d; }; F.jorder = F.spots.slice().sort((a, b) => jd(a) - jd(b));   // the hand changes run along that tree
   F.by = by; if (!fit) { f3CleanSkin(F); f3UpperLip(F); } f3Fangs(F, A); if (fit) F.irises = fit.irises; else { f3Irises(F, A); f3MouthInk(F); } f3FoldSetup(F); F.vec = new Float32Array(F3_N); return F; }
 
 const _f3tilt = new THREE.Quaternion(), F3_K1 = [1, 1, 1];
@@ -208,7 +213,8 @@ function f3Apply(F, x) { const u = F.u, X = F3_IDX;
       // the bone's own Y runs along it (Blender), so the stretch is a scale on Y after the turn
       s.D.makeRotationFromQuaternion(_f3q).multiply(_f3m.extractRotation(s.W)); s.W.decompose(_f3m2f.p, _f3m2f.q, _f3s); _f3s.y *= st; s.D.scale(_f3s); s.D.setPosition(s.q); }
     else { s.D.makeRotationFromQuaternion(s.jq); s.D.multiply(_f3m.copy(s.W).setPosition(0, 0, 0)); if (s.sx !== 1) s.D.scale(_f3s.set(s.sx, 1, 1)); s.D.setPosition(s.q); }
-    f3Joint(F, s, x); s.D.multiply(s.K); });   // the hand change last, then the real spot's move, handed to the bone where it is now
+    });
+  F.jorder.forEach(s => f3Joint(F, s, x)); F.spots.forEach(s => s.D.multiply(s.K));   // the hand changes last (parents first), then the real spot's move, handed to the bone where it is now
   F.spots.forEach(s => { if (s.par) _f3m2.copy(s.par.D).invert().multiply(s.D); else _f3m2.multiplyMatrices(s.parInv, s.D); _f3m2.decompose(s.b.position, s.b.quaternion, s.b.scale); });
   if (F.fangs) { const f = Math.max(0, x[X.fang[0]]); F.fangs.forEach(b => b.scale.set(1 - .12 * Math.min(1, f), 1 + f * b.userData.f3k, 1 - .12 * Math.min(1, f))); }
   if (F.irises) { const a = Math.max(.3, 1 + x[X.iris[0]]), b = Math.max(.25, Math.min(2.1, 1 + x[X.pupil[0]])); F.irises.forEach(e => { if (!e.pupil) { const c = a * (1 + .35 * (b - 1)); e.iris.scale.set(c, c, 1); return; } e.iris.scale.set(a, a, 1); e.pupil.scale.set(b, b, 1); }); }
@@ -728,7 +734,7 @@ const F3_TRAVEL = new Float32Array(F3_N); for (const c in F3_IDX) F3_IDX[c].forE
 /* a preset ready to run: its poses as vectors, its length. opt = {k: strength, mirror, speed, from: the face it starts on
    (default neutral), blend: ms for the way into its first pose (default its own)} */
 function f3Compile(p, opt) { const o = opt || {}, k = o.k == null ? 1 : o.k, mk = q => f3Vec(o.mirror ? f3Mirror(q) : q, k, (p.asym || 0) * (o.mirror ? -1 : 1));
-  const keys = (p.keys || [{t: p.on, d: p.on, p: p.p, e: p.soft ? 'io' : 'over'}]).map(q => ({t: q.t, d: Math.max(1, q.d), v: mk(p.J ? Object.assign({}, q.p, {J: p.J}) : q.p), e: q.e || 'io'}));   // the hand changes are part of every key
+  const keys = (p.keys || [{t: p.on, d: p.on, p: p.p, e: p.soft ? 'io' : 'over'}]).map(q => ({t: q.t, d: Math.max(1, q.d), v: mk(p.J && p !== F3_EYES.neutral && p !== F3_MOUTHS.neutral ? Object.assign({}, q.p, {J: p.J}) : q.p), e: q.e || 'io'}));   // the hand changes are part of every key
   // the way in: as long as asked, else the preset's own, longer when the face it starts on is far away (wide open -> shut)
   let into = o.blend > 0 ? o.blend : keys[0].d; if (o.from && !(o.blend > 0)) keys[0].v.forEach((v, i) => { into = Math.max(into, Math.abs(v - o.from[i]) * F3_TRAVEL[i]); });
   const late = into - keys[0].d; keys[0].d = into; keys.forEach(q => { q.t += late; });
@@ -785,7 +791,7 @@ function f3Share(x) { ['cheek', 'noseS', 'bridge', 'nostril'].forEach(c => F3_ID
 /* the same without touching the bones: returns the control vector */
 function f3Step(P, dt, opt) { const steps = Math.max(1, Math.ceil(dt / 17)); P.t += dt;
   for (let s = 0; s < steps; s++) ['eyes', 'mouth'].forEach(k => { const w = f3ChanTick(P[k], dt / steps); if (w) { f3Play(P, k, w.p, w.opt); f3ChanTick(P[k], .001); } });
-  const x = P.x, a = P.eyes.x, b = P.mouth.x; for (let i = 0; i < F3_N; i++) x[i] = a[i] + b[i];
+  const x = P.x, a = P.eyes.x, b = P.mouth.x; for (let i = 0; i < F3_N; i++) x[i] = a[i] + b[i] + F3_RESTJ[i];
   f3Share(x);
   /* blinks: 76 ms shut, a moment closed, a long soft opening; never at a beat, held off while the preset forbids it */
   const pb = P.eyes.C ? (P.eyes.C.p.blink == null ? 1 : P.eyes.C.p.blink) : 1; let bl = 0;

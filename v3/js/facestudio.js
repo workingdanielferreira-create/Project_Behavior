@@ -29,13 +29,14 @@ function cleanFace(f) { if (!f || !F3_EYES[f.eyes] || !F3_MOUTHS[f.mouth]) retur
   const fg = f.fangs || {}, a = Array.isArray(f.aim) ? f.aim : [0, 0];
   return {eyes: f.eyes, mouth: f.mouth, emotion: F3_EMOTIONS[f.emotion] ? f.emotion : '', delay: num(f.delay, 0), set: {eyes: one(st.eyes), mouth: one(st.mouth)}, fangs: {len: num(fg.len, F3_FANG), always: !!fg.always}, aim: [num(a[0], 0), num(a[1], 0)]}; }
 function cleanChain(c) { return (Array.isArray(c) ? c : []).map(s => { const f = cleanFace(s.face); return f ? {name: String(s.name || ''), ms: Math.max(1, num(s.ms, 900)), face: f} : null; }).filter(Boolean); }
-async function readFaces() { S.faces = []; S.chains = []; S.bad = false; S.raw = null; S.joints = {eyes: {}, mouth: {}}; const b = await load(FILE); if (b) { try { const j = JSON.parse(new TextDecoder().decode(b)); S.raw = j; S.joints = cleanJoints(j.joints);
+async function readFaces() { const keep = S.jUnsaved ? S.joints : null; S.faces = []; S.chains = []; S.bad = false; S.raw = null; S.joints = {eyes: {}, mouth: {}}; const b = await load(FILE); if (b) { try { const j = JSON.parse(new TextDecoder().decode(b)); S.raw = j; S.joints = cleanJoints(j.joints);
       (j.faces || []).forEach(f => { const c = cleanFace(f.face); if (c && f.name) S.faces.push({name: String(f.name), face: c}); }); (j.chains || []).forEach(c => { if (c.name) S.chains.push({name: String(c.name), steps: cleanChain(c.steps)}); }); }
-    catch (e) { S.bad = true; status('characters/' + FILE + ' cannot be read, so nothing will be saved over it: ' + e.message, true); } } f3SetJoints(S.joints); drawMine(); jAfterLoad(); }
+    catch (e) { S.bad = true; status('characters/' + FILE + ' cannot be read, so nothing will be saved over it: ' + e.message, true); } } if (keep) for (const ch in keep) Object.assign(S.joints[ch], keep[ch]);   // joint changes made before the folder was picked win
+  f3SetJoints(S.joints); drawMine(); jAfterLoad(!!keep && !S.bad); }
 async function writeFaces(said) { if (!S.dir) { status('Pick the characters folder first: your faces are saved there.', true); return false; }
   if (S.bad) { status('characters/' + FILE + ' is damaged. Repair or remove it, then save again.', true); return false; }
   const j = Object.assign({}, S.raw || {}, {format: FORMAT, version: 1, faces: S.faces, chains: S.chains, joints: S.joints});
-  PBSync.hold(); try { await writeFile(FILE, JSON.stringify(j, null, 1)); S.raw = j; status(said); return true; } catch (e) { status('Could not save: ' + e.message, true); return false; } finally { PBSync.release(); } }
+  PBSync.hold(); try { await writeFile(FILE, JSON.stringify(j, null, 1)); S.raw = j; S.jUnsaved = false; status(said); return true; } catch (e) { status('Could not save: ' + e.message, true); return false; } finally { PBSync.release(); } }
 
 /* ---------------------------------------------------------------- view */
 const cvs = $('view'), renderer = new THREE.WebGLRenderer({canvas: cvs, antialias: true}); renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -86,7 +87,7 @@ function dotTick() { if (!dots || !dotsShown()) return; const a = dots.geometry.
 function dotsShown() { return S.bones || S.jEdit; }
 
 /* ---------------------------------------------------------------- the cards: each shows its own face, drawn once from the model */
-function poseOf(eyes, mouth) { const x = new Float32Array(F3_N), o = new Float32Array(F3_N); [[F3_EYES, eyes], [F3_MOUTHS, mouth]].forEach(([L, id]) => { const C = f3Compile(L[id]); f3Eval(C, id === 'winded' || id === 'winded_gasp' ? 640 : C.in + 120, o); for (let i = 0; i < F3_N; i++) x[i] += o[i]; }); return x; }
+function poseOf(eyes, mouth) { const x = Float32Array.from(F3_RESTJ), o = new Float32Array(F3_N); [[F3_EYES, eyes], [F3_MOUTHS, mouth]].forEach(([L, id]) => { const C = f3Compile(L[id]); f3Eval(C, id === 'winded' || id === 'winded_gasp' ? 640 : C.in + 120, o); for (let i = 0; i < F3_N; i++) x[i] += o[i]; }); return x; }
 function card(host, id, label, title, tall, go) { const b = document.createElement('button'); b.type = 'button'; b.className = 'card' + (tall ? ' tall' : ''); b.dataset.id = id; b.title = title; const c = document.createElement('canvas'); c.width = 180; c.height = tall ? 180 : 108; const s = document.createElement('span'); s.textContent = label; b.append(c, s); b.onclick = go; host.appendChild(b); }
 /* the cards under their mood: a small heading each time the group changes; what no list names comes last, under "More" */
 const MOODS = {
@@ -101,9 +102,10 @@ function cards() { let g = ''; Object.keys(F3_EMOTIONS).forEach((e, i) => { cons
   moods(F3_MOUTHS, MOODS.mouth).forEach(([t, L]) => { heading($('gMouth'), t); L.forEach(e => card($('gMouth'), e, F3_MOUTHS[e].label, 'Lips, jaw, cheeks, nostrils, chin', false, () => pick('mouth', e))); }); }
 function thumbs(only) { const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), tc = new THREE.PerspectiveCamera(20, 1, .01, 20), dv = dots.visible, tv = tcl.visible, sv = selDot.visible; dots.visible = tcl.visible = selDot.visible = false; renderer.setPixelRatio(1); renderer.setSize(180, 180, false);
   tc.add(key, key.target); scene.add(tc);
-  const shoot = (host, yaw, y, r, h, pose, ok) => host.querySelectorAll('.card').forEach(b => { if (only && !ok(b.dataset.id)) return; f3Apply(S.F, pose(b.dataset.id)); S.ch.root.updateMatrixWorld(true); tc.aspect = 180 / h; tc.updateProjectionMatrix(); renderer.setSize(180, h, false); const a = yaw * Math.PI / 180, dy = y * size, d = r * size; tc.position.set(face.x + Math.sin(a) * d, face.y + dy, face.z + Math.cos(a) * d); tc.lookAt(face.x, face.y + dy, face.z); renderer.render(scene, tc); b.firstChild.getContext('2d').drawImage(renderer.domElement, 0, 0); });
-  const o = only || {}; shoot($('gEmo'), 22, 0, .72, 180, id => poseOf(F3_EMOTIONS[id].eyes, F3_EMOTIONS[id].mouth), id => F3_EMOTIONS[id].eyes === o.eyes || F3_EMOTIONS[id].mouth === o.mouth);
-  shoot($('gEyes'), 0, .034, .36, 108, id => poseOf(id, 'neutral'), id => id === o.eyes); shoot($('gMouth'), 0, -.04, .36, 108, id => poseOf('neutral', id), id => id === o.mouth);
+  const E = only ? only.eyes : null, M = only ? only.mouth : null, shoot = (host, yaw, y, r, h, pose, ok) => host.querySelectorAll('.card').forEach(b => { if (only && !ok(b.dataset.id)) return; f3Apply(S.F, pose(b.dataset.id)); S.ch.root.updateMatrixWorld(true); tc.aspect = 180 / h; tc.updateProjectionMatrix(); renderer.setSize(180, h, false); const a = yaw * Math.PI / 180, dy = y * size, d = r * size; tc.position.set(face.x + Math.sin(a) * d, face.y + dy, face.z + Math.cos(a) * d); tc.lookAt(face.x, face.y + dy, face.z); renderer.render(scene, tc); b.firstChild.getContext('2d').drawImage(renderer.domElement, 0, 0); });
+  if (!only) S.jShown = JSON.stringify(S.joints);   // what the cards show (face joints)
+  shoot($('gEmo'), 22, 0, .72, 180, id => poseOf(F3_EMOTIONS[id].eyes, F3_EMOTIONS[id].mouth), id => E.has(F3_EMOTIONS[id].eyes) || M.has(F3_EMOTIONS[id].mouth));
+  shoot($('gEyes'), 0, .034, .36, 108, id => poseOf(id, 'neutral'), id => E.has(id) || M.has('neutral')); shoot($('gMouth'), 0, -.04, .36, 108, id => poseOf('neutral', id), id => E.has('neutral') || M.has(id));
   cam.add(key, key.target); scene.remove(tc); renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); dots.visible = dv; tcl.visible = tv; selDot.visible = sv; if (only && S.x) f3Apply(S.F, S.x); else f3Rest(S.F); }
 
 /* ---------------------------------------------------------------- takes: what plays, when */
@@ -198,19 +200,26 @@ const D2R = Math.PI / 180;
 function cleanJoints(T) { const o = {eyes: {}, mouth: {}}; for (const ch of ['eyes', 'mouth']) { const t = (T && T[ch]) || {}; for (const id in t) { if (!LIB[ch][id] || !t[id] || typeof t[id] !== 'object') continue;
   for (const n in t[id]) { const v = t[id][n]; if (F3_JIDX[n] == null || !Array.isArray(v)) continue; const a = [0, 1, 2, 3, 4, 5].map(i => num(v[i], 0)); if (a.some(x => x)) (o[ch][id] = o[ch][id] || {})[n] = a; } } } return o; }
 const jSpot = () => S.F && S.jSel ? S.F.by[S.jSel] || null : null;
-function jGet(n, ch) { const t = S.joints[ch || S.jFor][S.face[ch || S.jFor]]; return t && t[n] ? t[n].slice() : [0, 0, 0, 0, 0, 0]; }
-/* joint n of the preset being changed = v (and its twin, mirrored, with Both sides) */
-function jSet(n, v) { const ch = S.jFor, id = S.face[ch], T = S.joints[ch], put = (m, a) => { const t = T[id] = T[id] || {}; if (a.some(x => Math.abs(x) > 1e-6)) t[m] = a.map(x => +x.toFixed(5)); else delete t[m]; if (!Object.keys(t).length) delete T[id]; };
-  put(n, v); const tw = F3_TWIN[n]; if ($('jMirror').checked && tw && S.F.by[tw]) put(tw, f3JFlip(v)); f3SetJoints(S.joints); }
+/* what is stored for joint n of a preset, as it shows on the face: with Swap sides the preset plays mirrored, so the left joint
+   on the face is the stored right one, flipped; the drag is divided by Strength so the joint lands where it is dragged.
+   The neutral presets are the resting face: never mirrored or scaled */
+function jMap(n, ch) { ch = ch || S.jFor; const id = S.face[ch], st = S.face.set[ch], rest = id === 'neutral', fl = !rest && st.mirror; return {id, key: fl ? F3_TWIN[n] || n : n, fl, k: rest || Math.abs(st.k) < .05 ? 1 : st.k}; }
+function jGet(n, ch) { const m = jMap(n, ch), t = S.joints[ch || S.jFor][m.id], v = t && t[m.key] ? t[m.key].slice() : [0, 0, 0, 0, 0, 0]; return m.fl ? f3JFlip(v) : v; }
+/* joint n of the preset being changed = v as it shows (and its twin, mirrored, with Both sides) */
+function jSet(n, v) { const ch = S.jFor, T = S.joints[ch], put = (m, a) => { const id = m.id, t = T[id] = T[id] || {}; if (m.fl) a = f3JFlip(a); if (a.some(x => Math.abs(x) > 1e-6)) t[m.key] = a.map(x => +x.toFixed(5)); else delete t[m.key]; if (!Object.keys(t).length) delete T[id]; };
+  put(jMap(n), v); const tw = F3_TWIN[n]; if ($('jMirror').checked && tw && S.F.by[tw]) put(jMap(tw), f3JFlip(v)); f3SetJoints(S.joints); }
 function jUndoPush() { S.jUndo.push(JSON.stringify(S.joints)); if (S.jUndo.length > 60) S.jUndo.shift(); $('jUndo').disabled = false; }
 function jUndo() { if (!S.jUndo.length) return; S.joints = JSON.parse(S.jUndo.pop()); f3SetJoints(S.joints); changed(); jDone(); }
+/* the presets whose joint changes differ from what the cards show */
+function jChanged() { const a = JSON.parse(S.jShown || '{"eyes":{},"mouth":{}}'), o = {eyes: new Set(), mouth: new Set()}; for (const ch of ['eyes', 'mouth']) new Set(Object.keys(a[ch] || {}).concat(Object.keys(S.joints[ch]))).forEach(id => { if (JSON.stringify((a[ch] || {})[id] || null) !== JSON.stringify(S.joints[ch][id] || null)) o[ch].add(id); }); return o; }
+function jCards() { if (!S.F) return; const o = jChanged(); if (!o.eyes.size && !o.mouth.size) return; S.jShown = JSON.stringify(S.joints); thumbs(o); }
 /* the face held where the preset has fully arrived (eyes and mouth), still, no blinks */
 function jPeak() { if (!S.F) return; S.onChain = false; S.take = makeTake([{face: S.face, ms: 0}]); const d = S.face.delay; setPlaying(false); S.idle = false;
   seek(Math.max(lenOf(S.face, 'eyes').in + Math.max(0, -d), lenOf(S.face, 'mouth').in + Math.max(0, d)) + 150); }
 /* a change is in: the cards of that preset again, saved soon */
 let jSaveT = 0, jThumbT = 0;
-function jDone() { jUi(); const o = {eyes: S.face.eyes, mouth: S.face.mouth}; clearTimeout(jThumbT); jThumbT = setTimeout(() => { if (S.F) thumbs(o); }, 250);
-  clearTimeout(jSaveT); jSaveT = setTimeout(async () => { if (!S.dir) { status('Joint change shown but not saved: pick the characters folder to keep it.', true); return; } await writeFaces('Saved the joint changes (' + F3_EYES[o.eyes].label + ' / ' + F3_MOUTHS[o.mouth].label + ').'); }, 700); }
+function jDone() { jUi(); clearTimeout(jThumbT); jThumbT = setTimeout(jCards, 250);
+  clearTimeout(jSaveT); jSaveT = setTimeout(async () => { if (!S.dir) { S.jUnsaved = true; status('Joint change shown, not saved yet: pick the characters folder and it is saved there.', true); return; } await writeFaces('Saved the face joint changes.'); }, 700); }
 /* joint names a person reads: lipCornerL -> Lip corner L */
 const jLabel = n => n.replace(/^DEF-/, '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/\./g, ' ').toLowerCase().replace(/ (l|r)( |$)/g, (m, a, b) => ' ' + a.toUpperCase() + b).replace(/^./, c => c.toUpperCase()).replace(/ (l|r)$/, m => m.toUpperCase());
 function fillJoints() { const h = $('jSel'), grp = (t, L) => L.length ? '<optgroup label="' + t + '">' + L.map(s => '<option value="' + esc(s.name) + '">' + esc(jLabel(s.name)) + '</option>').join('') + '</optgroup>' : '';
@@ -220,7 +229,7 @@ function jPick(n) { S.jSel = n; const s = jSpot(); if (s) S.jFor = areaOf(s) ? '
 function jToggle(on) { S.jEdit = on == null ? !S.jEdit : on; if (dots) dots.visible = dotsShown(); if (S.jEdit) { jPeak(); status('Editing face joints: click a dot on the face, or pick a joint in the list.'); } else if (S.F) { status(readyText()); } jAttach(); jUi(); }
 /* the gizmo: on a stand-in at the joint, turned like the model, so its arrows are the model's side / up / forward */
 const gz = new THREE.Object3D(); scene.add(gz);
-const tcl = new THREE.TransformControls(cam, cvs); tcl.setSize(.6); tcl.setSpace('local'); scene.add(tcl);
+const tcl = new THREE.TransformControls(cam, cvs); tcl.setSize(.5); tcl.setSpace('local'); scene.add(tcl);
 const selDot = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), new THREE.PointsMaterial({size: 11, sizeAttenuation: false, color: 0xffffff, depthTest: false, transparent: true}));
 selDot.renderOrder = 100; selDot.frustumCulled = false; selDot.visible = false; scene.add(selDot);
 let jDrag = null; const _jq = new THREE.Quaternion(), _js = new THREE.Vector3(), _jp = new THREE.Vector3(), _jm = new THREE.Matrix4();
@@ -228,14 +237,14 @@ function jAttach() { const s = jSpot(); if (S.jEdit && s) { if (tcl.object !== g
 /* where the joint turns about (the spot, before the hand-over to the bone) and the model's turn, in the world */
 function jWorld(s, p) { s.Ki = s.Ki || s.K.clone().invert(); p.setFromMatrixPosition(_jm.copy(s.D).multiply(s.Ki)).applyMatrix4(S.ch.model.matrixWorld); S.ch.model.matrixWorld.decompose(_jp, _jq, _js); return p; }
 function jTick() { const s = jSpot(); if (!S.jEdit || !s) return; const p = jWorld(s, new THREE.Vector3()); selDot.geometry.attributes.position.setXYZ(0, p.x, p.y, p.z); selDot.geometry.attributes.position.needsUpdate = true; if (!jDrag) { gz.position.copy(p); gz.quaternion.copy(_jq); } }
-tcl.addEventListener('dragging-changed', e => { ctl.enabled = !e.value; const s = jSpot(); if (e.value && s) { jUndoPush(); jDrag = {v: jGet(S.jSel), p: gz.position.clone(), q: gz.quaternion.clone()}; } else if (!e.value && jDrag) { jDrag = null; jDone(); } });
-tcl.addEventListener('objectChange', () => { if (!jDrag || !jSpot()) return; const v = jDrag.v.slice(); S.ch.model.matrixWorld.decompose(_jp, _jq, _js);
-  if (tcl.getMode() === 'translate') { const d = gz.position.clone().sub(jDrag.p).applyQuaternion(_jq.clone().invert()).divide(_js).divideScalar(S.F.u); v[0] += d.x; v[1] += d.y; v[2] += d.z; }
-  else { const dl = jDrag.q.clone().invert().multiply(gz.quaternion), r = dl.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(v[3] * D2R, v[4] * D2R, v[5] * D2R))), e = new THREE.Euler().setFromQuaternion(r); v[3] = e.x / D2R; v[4] = e.y / D2R; v[5] = e.z / D2R; }
+tcl.addEventListener('dragging-changed', e => { ctl.enabled = !e.value; const s = jSpot(); if (e.value && s) { jUndoPush(); jDrag = {v: jGet(S.jSel), p: gz.position.clone(), q: gz.quaternion.clone(), was: JSON.stringify(S.joints)}; } else if (!e.value && jDrag) { const same = jDrag.was === JSON.stringify(S.joints); jDrag = null; if (same) { S.jUndo.pop(); jUi(); } else jDone(); } });
+tcl.addEventListener('objectChange', () => { if (!jDrag || !jSpot()) return; const v = jDrag.v.slice(), k = jMap(S.jSel).k; S.ch.model.matrixWorld.decompose(_jp, _jq, _js);
+  if (tcl.getMode() === 'translate') { const d = gz.position.clone().sub(jDrag.p).applyQuaternion(_jq.clone().invert()).divide(_js).divideScalar(S.F.u * k); v[0] += d.x; v[1] += d.y; v[2] += d.z; }
+  else { const dl = jDrag.q.clone().invert().multiply(gz.quaternion); if (k !== 1) { const w = Math.max(-1, Math.min(1, dl.w)), ang = 2 * Math.acos(w), sn = Math.sqrt(Math.max(1e-12, 1 - w * w)); if (ang > 1e-6) dl.setFromAxisAngle(_jp.set(dl.x / sn, dl.y / sn, dl.z / sn), ang / k); } const r = dl.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(v[3] * D2R, v[4] * D2R, v[5] * D2R))), e = new THREE.Euler().setFromQuaternion(r); v[3] = e.x / D2R; v[4] = e.y / D2R; v[5] = e.z / D2R; }
   jSet(S.jSel, v); changed(); jUi(); });
 /* click a dot to pick its joint (a click, not a drag that turns the view) */
 { let down = null; cvs.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
-  cvs.addEventListener('pointerup', e => { if (!down || !S.jEdit || !S.F || tcl.dragging || tcl.axis) { down = null; return; } const dx = e.clientX - down[0], dy = e.clientY - down[1]; down = null; if (dx * dx + dy * dy > 25) return;
+  cvs.addEventListener('pointerup', e => { if (!down || !S.jEdit || !S.F) { down = null; return; } const dx = e.clientX - down[0], dy = e.clientY - down[1]; down = null; if (dx * dx + dy * dy > 25) return;
     const r = cvs.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, a = dots.geometry.attributes.position; let best = null, bd = 16 * 16;
     S.F.spots.forEach((s, i) => { if (s.jo == null) return; _jp.set(a.getX(i), a.getY(i), a.getZ(i)).project(cam); if (_jp.z > 1) return; const x = (_jp.x + 1) / 2 * r.width - mx, y = (1 - _jp.y) / 2 * r.height - my, d = x * x + y * y; if (d < bd) { bd = d; best = s.name; } });
     if (best) jPick(best); }); }
@@ -250,7 +259,7 @@ function jUi() { const s = jSpot(), f = S.face, on = !!s; $('jEdit').setAttribut
   $('jReset').disabled = !on; const n = Object.keys(S.joints[S.jFor][f[S.jFor]] || {}).length; $('jResetAll').disabled = !n;
   const ce = Object.keys(S.joints.eyes[f.eyes] || {}).length, cm = Object.keys(S.joints.mouth[f.mouth] || {}).length;
   $('pJoint').textContent = ce + cm ? (ce + cm) + ' joint' + (ce + cm > 1 ? 's' : '') + ' changed' : ''; $('hud').innerHTML = S.jEdit ? (s ? '<b>' + esc(jLabel(s.name)) + '</b> \u2192 ' + esc(LIB[S.jFor][f[S.jFor]].label) + (n ? ' (' + n + ' changed)' : '') : 'Click a joint') + '<br>G move \u00b7 R turn \u00b7 Ctrl+Z undo' : ''; }
-function jAfterLoad() { S.jUndo = []; if (S.jEdit) jPeak(); jUi(); }
+function jAfterLoad(unsaved) { S.jUndo = []; if (S.F) { if (S.jEdit) jPeak(); else if (S.x) f3Apply(S.F, S.x); } jCards(); jUi(); if (unsaved) jDone(); }
 $('jEdit').onclick = () => jToggle(); $('jSel').onchange = e => { jPick(e.target.value); e.target.blur(); if (!S.jEdit && e.target.value) jToggle(true); };
 document.querySelectorAll('#jMode button').forEach(b => { b.onclick = () => { tcl.setMode(b.dataset.m); jUi(); }; });
 document.querySelectorAll('#jFor button').forEach(b => { b.onclick = () => { S.jFor = b.dataset.for; jUi(); }; });

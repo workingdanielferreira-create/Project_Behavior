@@ -2909,13 +2909,16 @@ warping approach"). The game does not play these yet (Daniel 2026-12-25: templat
   (the take is replayed from its start with one fixed seed, so the same time is always the same frame).
 - **Face joints (Daniel 2026-12-28)**: Edit joints (J) holds the face at its peak and shows every face joint (blue = eye
   area, orange = mouth area). Click a dot (or pick it in the list), then move it (G, arrows) or turn it (R, rings) with the
-  gizmo, or type mm / degrees. The joints below it come along (turn the Jaw and the chin, lower lip and teeth follow). The
+  gizmo, or type mm / degrees. The joints below it come along (turn the Jaw and the chin, lower lip and teeth follow, on
+  every fitted face too). The
   change is saved in a preset (the joint's area picks eyes or mouth, Change swaps), so every emotion and saved face using
   that preset gets it, through its whole run time, scaled by Strength and flipped by Swap sides. It is laid on LAST, on top of
   the preset and the automatic shout moves (thin cheeks, taut cheek, jaw slide back). Both sides = the twin joint gets the
   mirrored change. Reset joint / Reset preset, Undo (Ctrl+Z). Saved at once in `faces3d.json` `joints`
   (`{eyes|mouth: {preset: {bone: [side, up, fwd in eye distances, turn x, y, z degrees]}}}`), so it fits every face.
-  Presets nobody changed are exactly as before.
+  The gizmo follows what you see: with Swap sides it changes the mirrored joint, and it allows for Strength. A change on
+  the **Neutral** eyes or mouth is the resting face itself: always there, under every other face. Presets nobody changed are
+  exactly as before. Changes belong to the preset, so they are the same on every body.
 - **Save** face / chain: `characters/faces3d.json` (`pb_faces3d`), one file for all characters. The .glb and .rig.json are never written.
 - Keys: Space play / pause, arrows one frame, 1-7 emotions, B bones, J edit joints (G move, R turn, Esc no joint, Ctrl+Z undo).
 
