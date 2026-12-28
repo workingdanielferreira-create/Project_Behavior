@@ -3510,6 +3510,13 @@ how the creatures play out in the world". Title screen > **Wild world**. Fightin
   outline shells are dropped (the game draws its own ink) and its run clip left out. Part 2's bones were all `ID23`..`ID112`: named by hierarchy and position,
   face bones kept as own bones `Face_1..17`, headband ties `HeadBack_L1-4` / `R1-4` turned 65 degrees down (`--pose`) so they hang behind instead of sticking
   straight out as modelled.
+- **Sasuke (Mr D 2026-12-28, "unpack and add this sasuke model to the project")**: `Sasuke.glb` (`dl_sasuke`), a static model with no skeleton. Made by
+  `python -I v3/tools/base_autorig.py <in.glb> <out.glb>` (needs numpy + pillow): 65 RIG_SPEC bones with fingers, joints read off the mesh's cross sections, weights
+  worked out per body part. Meshes: Face, Eye_R, Eye_L, Mouth, Hair (swings), Robe (robe + rope belt: lies over the thighs by its weights; swing chains let the
+  trousers through), Pants, Skin, Shirt, Sword (stiff on the lower back, its own mesh so it can be hidden). The covered
+  trousers and what the sleeves hide sit up to 3.5 cm further in than modelled, so they do not come through the cloth. Lucia's face rig fits (`facefit.js`); fully shut
+  eyes crumple a little. Known limits: an arm swung far back meets the sword's grip, the sword goes through the floor when he lies down, small dark spots at the
+  armpit or the back of a sleeve when an arm hangs or swings far back. Character Studio takes a new character's starter outfit off when a downloaded body is picked (and puts it back on a plain body).
 - **Model sets**: `EnvKits.SETS` (`envkits.js`) = [kit, painter group, what it is, {piece: label}]. Every piece gets its own tile in the Asset painter
   (`worldpaint.js` catalog), at the size it was made. Groups "Vehicles & ships" and "People" are new. They are scenery: the people stand still, the ship does not sail and is stiff (its ends hang a little over a small planet). What a piece breaks like = `SET_MATS`.
   `EnvKits.CURVE` = wide flat sheets of ground (a beach, a desert floor): `build(.., {curve: R})` lays them round the planet, or their edges would hang in the air.
