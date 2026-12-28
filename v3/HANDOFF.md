@@ -2,6 +2,11 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Sasuke base (2026-12-28)
+Daniel: "unpack and add this sasuke model to the project" (Sketchfab .glb, CC BY 4.0, no skeleton). Character Studio base `dl_sasuke`, rigged by the new
+`v3/tools/base_autorig.py`, README "Mr D's own downloads". Claude's calls: a base like the other downloads (not a fighter), sword stays on the back as its own
+mesh, the robe does not swing. Checked headless only, not on Windows.
+
 ## Two more Naruto bases (2026-12-27)
 Daniel: "unpack and implement these naruto rigs" (two Sketchfab .glb, CC BY 4.0). Character Studio bases `dl_naruto_lowpoly` (Sage mode) and `dl_naruto_part2`,
 tool `v3/tools/base_download.mjs`, README "Mr D's own downloads". Claude's calls: bases like the other downloads (not fighters), the run clip and outline shells

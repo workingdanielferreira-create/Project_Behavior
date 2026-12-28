@@ -705,7 +705,10 @@ $('pane').addEventListener('click', async e => { const b = e.target.closest('but
   if (b.dataset.jointshow != null) { showJoint(+b.dataset.jointshow); status('Joint ' + S.jointList[+b.dataset.jointshow].label + ' (teal dot)'); return; }
   if (b.dataset.bodyreset) { c3dBodyKeys().forEach(k => { d.body[k] = 1; }); apply(); draw(); commit('reset body'); return; }
   if (b.dataset.preset != null) { const P = C3D_BODY_PRESETS[b.dataset.preset]; c3dBodyKeys().forEach(k => { const base = k.replace(/_[LR]$/, ''); d.body[k] = P[base] != null ? P[base] : 1; }); apply(); draw(); commit('body preset ' + b.dataset.preset); return; }
-  if (b.dataset.base) { if (b.dataset.base === d.base) return; const B = c3dBase(b.dataset.base); d.base = B.id; d.skin = B.skins[0] ? B.skins[0].id : '';
+  if (b.dataset.base) { if (b.dataset.base === d.base) return; const B = c3dBase(b.dataset.base), was = c3dBase(d.base) || {}; d.base = B.id; d.skin = B.skins[0] ? B.skins[0].id : '';
+    // a downloaded body comes dressed: the starter outfit of a new character comes off if nobody touched it (Mr D 2026-12-28)
+    if (B.src === 'downloads' && JSON.stringify(d.parts) === JSON.stringify(c3dMerge(c3dDefault()).parts)) d.parts = {};
+    else if (was.src === 'downloads' && B.src !== 'downloads' && !Object.keys(d.parts).length) d.parts = c3dMerge(c3dDefault()).parts;   // and back on with a plain body
     // keep only parts the new base can wear; outfit pieces made for the other body swap to the matching one
     const files = S.files ? S.files.parts : C3D_PART_FILES, bsex = B.sex || 'male';   // every body wears the wardrobe (carried over by its rig on non-UBC bodies)
     Object.keys(d.parts).forEach(s => { const i = c3dPartInfo(d.parts[s].file);
