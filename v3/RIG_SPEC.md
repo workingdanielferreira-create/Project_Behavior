@@ -745,6 +745,11 @@ Weight Studio (Assets). Rig Studio / Weight Studio saves keep the key as on disk
   burst of air got shot into her mouth". The spots beside the mouth go onto the straight line nose wing -> jaw, just
   outside the lip corner, front and side view alike; the mouth's sides stay close to the teeth (`corner` about .14 out, .15
   back in a shout; .17 with clenched teeth). Off for smiles (raised corner). Do not push cheeks outward (`bulge`) in a shout.
+- **A wide-open mouth makes the face thinner by the cheeks** (`f3Thin`, table `thin`, Daniel 2026-12-28: "its face appears
+  to become rounder which is not correct. it should become thinner by the cheeks the wider the shout"): from 5 to 30 degrees
+  of jaw the jaw-skin is narrowed across (`Jaw` 13 %, `belowJaw` 16 %, a scale on the bone's own X, which is the face's X:
+  every base face bone turns about X only, so the children keep their place) and the jaw angle / lower cheek spots slide in
+  and a little back, so the sides of the lower face run in a V from the cheekbone to the chin. Every face wearing the base rig.
 - **Folds in the light** (`f3Folds`, `F3_FOLD`): sliding skin bones does not turn the normals, so creases were
   lit as if nothing moved. The normals are worked out again from the posed skin, hollows get darker. `line` = the straight
   nose-to-jaw fold, drawn per pixel in the skin material (`f3LineHook`, on top of `c3dShadeHook`) and measured on the POSED

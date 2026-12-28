@@ -2888,6 +2888,8 @@ warping approach"). The game does not play these yet (Daniel 2026-12-25: templat
 
 - **Presets** (`F3_EYES` 44, `F3_MOUTHS` 50, `F3_EMOTIONS` 52 = one of each, 45 of them after Daniel's reference sheets; cards grouped by mood): eyes own brows, forehead, lids, eyeballs and
   under-eyes; mouth owns lips, jaw, cheeks, nostrils, chin, teeth and tongue, so any eyes go with any mouth. Lashes ride on the lids.
+- **Wide-open mouths** (shouts, battle call, jaw drops; Daniel 2026-12-28): the wider the jaw opens, the thinner the face gets
+  by the cheeks: the sides of the lower face draw in toward the chin (a V), never rounder. RIG_SPEC section 18 `f3Thin`.
 - **Run time**: way in, hold (drift, breath, tension shake, twitches), way out. At the end: Play once / Repeat / Hold.
 - **Changing faces**: a new face starts from the face shown at that moment, keeps the speed it had and brakes it over
   50 ms; the way in gets longer by itself when the two faces are far apart. Eyes and mouth change separately.

@@ -44,6 +44,7 @@ const F3_RIGS = {
     test: b => b.lipUpperMiddle && b.eyelidUpperL && b.Jaw, eyes: ['LeftEye', 'RightEye'], jaw: 'Jaw', lidDeg: [14, 14.5], drop: .1,   // drop: her upper teeth are modelled ~1 cm above the lip's edge; they come down this much (u) as the lips part
    
     taut: {from: 'nasolabialUpper$', to: 'nasolabialLower$', corner: 'lipCorner$', clear: .05, on: {nasolabialMiddle$: [.9, .05, 0], lipNasolabialCrease$: [.5, -.05, .02], nasolabialMouthCorner$: [.8, .04, 0]}},   // [how much, out, fwd]
+    thin: {open: [5, 30], scale: {Jaw: .13, belowJaw: .16}, on: {jawClench$: [.19, -.04], cheekLower$: [.25, -.06], nasolabialLower$: [.12, -.02], cheekUpper$: [.07, -.02], nasolabialMouthCorner$: [.07, -.015]}},   // jaw degrees from .. to; scale = narrower across; on = [in toward the middle, fwd] (u)
     pair: {
       browInner$: {c: {browI: 1}}, browMid$: {c: {browM: 1}}, browOuter$: {c: {browO: 1}},
       eyelidUpper$: {lid: ['U', 1]}, eyelidUpperInner$: {lid: ['U', 1], slant: 1}, eyelidUpperOuter$: {lid: ['U', 1], droop: 1}, eyelidInner$: {lid: ['U', 0]}, eyelidOuter$: {lid: ['U', 0]},
@@ -135,6 +136,14 @@ function f3LidDeg(F, side, which, x) { const [up, lo] = F.R.lidDeg, A = up + lo;
    the spots between the nose wing and the jaw beside the mouth are drawn onto the straight line between those two, front and
    side view alike. How tight: how far the jaw drops and how far the corner is pulled. */
 function f3TautK(x, s) { return f3Clamp(Math.max(0, x[F3_IDX.jaw[0]] - 4) / 16 + Math.max(0, x[F3_IDX.corner[s]] - .06) * 4) * (1 - f3Clamp((x[F3_IDX.corner[s] + 1] - .12) / .12)); }   // a smile lifts the corner into the cheek: not taut
+/* A wide-open mouth makes the face THINNER by the cheeks (Daniel 2026-12-28: it "appears to become rounder which is not correct.
+   it should become thinner by the cheeks the wider the shout"): the dropped jaw stretches the skin from the cheekbone to the
+   chin, so the sides of the lower face draw in toward the chin, a V. Jaw-skin is narrowed across (scale on the bone's own X,
+   which is the face's: every face bone turns about X only, so its children keep their place), the jaw-angle and lower-cheek
+   spots slide in and a little back. How much: how far the jaw drops past table.open[0], full at open[1]. */
+function f3Thin(F, x) { const T = F.R.thin; F.spots.forEach(s => { s.sx = 1; }); if (!T) return; const k0 = f3Clamp((x[F3_IDX.jaw[0]] * F.jk - T.open[0]) / (T.open[1] - T.open[0])), k = k0 * k0 * (3 - 2 * k0); if (!k) return;
+  for (const n in T.scale) { const s = F.by[n]; if (s) s.sx = 1 - T.scale[n] * k; }
+  for (const n in T.on) [0, 1].forEach(sd => { const s = F.by[n.replace('$', 'LR'[sd])]; if (!s) return; const [inw, fwd] = T.on[n], sg = s.p.x >= F.cx ? 1 : -1; s.q.x -= sg * inw * k * F.u * F.kx; s.q.z += fwd * k * F.u * F.kx; }); }
 function f3Taut(F, x) { const T = F.R.taut; F.end = [null, null]; if (!T) return; [0, 1].forEach(sd => { const g = n => F.by[n.replace('$', 'LR'[sd])], a = g(T.from), b = g(T.to), k = f3TautK(x, sd); if (!a || !b || !k) return;
   let bx = b.q.x;   // the line has to pass outside the lip corner: its lower end goes out as far as that takes
   const c = g(T.corner), side = b.p.x >= F.cx ? 1 : -1; if (c) { const t = f3Clamp((a.q.y - c.q.y) / ((a.q.y - b.q.y) || 1), .3, 1), need = side * (a.q.x + (side * T.clear * F.u * F.kx + c.q.x - a.q.x) / t - b.q.x); if (need > 0) { bx += side * need; b.q.x += side * need * k * .2; } }
@@ -151,7 +160,7 @@ function f3Apply(F, x) { const u = F.u, X = F3_IDX;
     // slant: a brow pressed down lays the inner end of the lid at a slant; droop: a sad brow lets its outer end hang
     if (c.lid) { const E = F.eye[s.side]; s.a = f3LidDeg(F, s.side, c.lid[0], x) * c.lid[1] * s.lk * F3_RAD; if (c.slant) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browI[s.side] + 1] - .05) / .1) * w * (F.slide ? 4 : 9) * F3_RAD; } if (c.droop) { const w = 1 - f3Clamp(x[X.lidU[s.side]] + x[X.lidL[s.side]]); s.a += f3Clamp((-x[X.browO[s.side] + 1] - .02) / .08) * f3Clamp((x[X.browI[s.side] + 1] + .02) / .08) * w * (F.slide ? 4 : 8) * F3_RAD; } if (F.slide) { s.jq.identity(); s.q.copy(s.p); const d = s.a / F3_RAD / F.slide; s.q.y -= d * u; s.q.z += .05 * u * Math.min(1, Math.abs(d) * 5); } else { s.jq.setFromAxisAngle(F3_X, s.a); s.q.copy(s.p).sub(E).applyQuaternion(s.jq).add(E); } }
     else f3Point(F, s, x); });
-  f3Taut(F, x);
+  f3Taut(F, x); f3Thin(F, x);
   F.spots.forEach(s => { const c = s.spec;
     if (c.eye) { const g = X.gaze[0], E = F.eye[s.side]; _f3q.setFromAxisAngle(F3_Y, (x[g] + (E.x >= F.cx ? 1 : -1) * x[g + 2]) * F.gz * F3_RAD); _f3q2.setFromAxisAngle(F3_X, -x[g + 1] * F.gz * F3_RAD); _f3q.multiply(_f3q2);
       s.D.makeTranslation(E.x, E.y, E.z).multiply(_f3m.makeRotationFromQuaternion(_f3q)).multiply(_f3m.makeTranslation(-E.x, -E.y, -E.z)).multiply(s.W); }
@@ -160,7 +169,7 @@ function f3Apply(F, x) { const u = F.u, X = F3_IDX;
       const st = Math.max(.35, Math.min(2.2, l1 / l0));
       // the bone's own Y runs along it (Blender), so the stretch is a scale on Y after the turn
       s.D.makeRotationFromQuaternion(_f3q).multiply(_f3m.extractRotation(s.W)); s.W.decompose(_f3m2f.p, _f3m2f.q, _f3s); _f3s.y *= st; s.D.scale(_f3s); s.D.setPosition(s.q); }
-    else { s.D.makeRotationFromQuaternion(s.jq); s.D.multiply(_f3m.copy(s.W).setPosition(0, 0, 0)); s.D.setPosition(s.q); }
+    else { s.D.makeRotationFromQuaternion(s.jq); s.D.multiply(_f3m.copy(s.W).setPosition(0, 0, 0)); if (s.sx !== 1) s.D.scale(_f3s.set(s.sx, 1, 1)); s.D.setPosition(s.q); }
     s.D.multiply(s.K); });   // the real spot's move, handed to the bone where it is now
   F.spots.forEach(s => { if (s.par) _f3m2.copy(s.par.D).invert().multiply(s.D); else _f3m2.multiplyMatrices(s.parInv, s.D); _f3m2.decompose(s.b.position, s.b.quaternion, s.b.scale); });
   if (F.fangs) { const f = Math.max(0, x[X.fang[0]]); F.fangs.forEach(b => b.scale.set(1 - .12 * Math.min(1, f), 1 + f * b.userData.f3k, 1 - .12 * Math.min(1, f))); }
