@@ -162,6 +162,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
         <button id="vAnchors" type="button" aria-pressed="false" title="Show the body's FX anchors">Anchors</button>
         <button id="vPath" type="button" aria-pressed="true" title="Show the body's movement path">Path</button>
         <select id="camSel" aria-label="Camera"><option value="">Camera…</option><option value="side">Side</option><option value="front">Behind fighter</option><option value="top">Top</option><option value="three">3/4</option></select>
+        <select id="bgSel" aria-label="Backdrop" title="Stage backdrop. Auto = the dark stage, and a light one while this action has a black flame (Amaterasu), which cannot be seen on the dark one. Preview only, remembered in this browser"><option value="auto">Backdrop: auto</option><option value="dark">Backdrop: dark</option><option value="light">Backdrop: light</option></select>
         <button id="gcOn" type="button" aria-pressed="false" title="See the action through the game's single-player camera: behind your fighter, pulled back for the fight, turning to keep the target in view, and this action's camera shot. Drag on the stage to turn it (the game's mouse); double-click = behind the fighter. Off = the free orbit (left where you had it)">Game camera</button>
         <button id="gcShot" type="button" aria-pressed="true" title="Play this action's camera shot (section Camera shot) over the game camera" hidden>Action shot</button>
         <button id="gcBehind" type="button" title="Put the camera behind your fighter (the game's C key / pad View). Double-click on the stage does the same" hidden>Behind</button>
@@ -387,6 +388,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/eblade3d.js"></script>   <!-- ethereal blade swarms (fx3d.js eb_*) -->
 <script src="../js/slashfx3d.js"></script>   <!-- weapon swing slash styles (fx3d.js swing3d.style) -->
 <script src="../js/cleave3d.js"></script>   <!-- ground cleaves (fx3d.js cv_*) -->
+<script src="../js/flame3d.js"></script>   <!-- black flames: Amaterasu (fx3d.js am_*) -->
 <script src="../js/fx3d.js"></script>
 <script src="../js/impact3d.js"></script>   <!-- Impact FX: the 10 anime ground impacts ("Ground impact FX" section; the game plays them via js/impactlive.js) -->
 <script src="../js/formsets.js"></script>   <!-- per-transformation movesets (form_sets): the "Editing moveset" picker -->
@@ -418,7 +420,13 @@ const gd = new Uint8Array([60, 60, 60, 255, 140, 140, 140, 255, 255, 255, 255, 2
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
 { const fl = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshToonMaterial({color: 0x232a4d, gradientMap: grad}));
   fl.rotation.x = -Math.PI / 2; scene.add(fl);
-  const gh = new THREE.GridHelper(32, 32, 0x3a4680, 0x2a3360); gh.position.y = 0.005; scene.add(gh); }
+  const gh = new THREE.GridHelper(32, 32, 0x3a4680, 0x2a3360); gh.position.y = 0.005; scene.add(gh);
+  const gl = new THREE.GridHelper(32, 32, 0x8f8b80, 0xaeaa9f); gl.position.y = 0.005; gl.visible = false; scene.add(gl);
+  // backdrop (2026-12-29, for Amaterasu: black fire on a near-black stage is invisible): dark / light / auto
+  const sel = $('bgSel'); let was = null; try { sel.value = localStorage.getItem('pbFx3dBackdrop') || 'auto'; } catch (e) {} if (!sel.value) sel.value = 'auto';
+  const lit = () => sel.value === 'light' || (sel.value === 'auto' && !!window.FLAME3D && !!S.F && (S.F.effects || []).some(e => e.action === S.act && e.enabled !== false && FLAME3D.isFlame(e, e.fx3d)));
+  const sync = () => { const on = lit(); if (on === was) return; was = on; scene.background.set(on ? 0xcfccc3 : 0x141834); scene.fog.color.set(on ? 0xcfccc3 : 0x161a38); fl.material.color.set(on ? 0x94907f : 0x232a4d); gh.visible = !on; gl.visible = on; };
+  sel.onchange = () => { try { localStorage.setItem('pbFx3dBackdrop', sel.value); } catch (e) {} sync(); }; setInterval(sync, 250); }
 function resize() { const r = cvs.parentElement.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(cvs.parentElement); resize();
 const tc = new THREE.TransformControls(cam, cvs); tc.setSize(0.8); scene.add(tc);
@@ -1016,11 +1024,11 @@ function addEffects(list) { pushUndo(); S.F.effects = S.F.effects || []; let las
    (no card at all, no punch / kick ink or gritty card parts), by family, each family a collapsible group (closed at first;
    the open ones are remembered in this browser), plus a search box. The 2D presets stay in tools/fx/studio/presets.js
    (FX Studio) as reference; they are just not offered here. */
-{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []], ['Weapons 3D', EBLADE3D.WEAPON_PRESETS || []], ['Ground cleaves 3D', (window.CLEAVE3D && CLEAVE3D.PRESETS) || []]].forEach(([g, L]) => {
+{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []], ['Weapons 3D', EBLADE3D.WEAPON_PRESETS || []], ['Ground cleaves 3D', (window.CLEAVE3D && CLEAVE3D.PRESETS) || []], ['Black flames 3D', (window.FLAME3D && FLAME3D.PRESETS) || []]].forEach(([g, L]) => {
     if (!window.FX_PRESETS.some(p => p.group === g)) L.forEach(p => window.FX_PRESETS.push(p)); });   // V3-only presets (eblade3d.js)
-  const fam = e => window.CLEAVE3D && CLEAVE3D.isCleave(e, e.fx3d) ? 'Ground cleaves' : window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? (/^mesh:/.test(String((e.fx3d || {}).bs_shape || '')) ? 'Weapons (models)' : 'Blade throws & trails') : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
+  const fam = e => window.FLAME3D && FLAME3D.isFlame(e, e.fx3d) ? 'Black flames' : window.CLEAVE3D && CLEAVE3D.isCleave(e, e.fx3d) ? 'Ground cleaves' : window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? (/^mesh:/.test(String((e.fx3d || {}).bs_shape || '')) ? 'Weapons (models)' : 'Blade throws & trails') : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
   const energyOnly = e => !['punch', 'kick'].includes(FX3D.strikeKind(e)) || ['fx_motion', 'fx_impact', 'fx_env'].every(k => { const v = (e.params || {})[k]; return v === 'energy' || v === 'off'; });
-  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ground cleaves', 'Ethereal blades', 'Weapons (models)', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
+  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ground cleaves', 'Black flames', 'Ethereal blades', 'Weapons (models)', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
   const g3 = {};
   (window.FX_PRESETS || []).forEach((p, i) => {
     const ef = (p.effects || []).filter(e => e && e.enabled !== false);
@@ -1167,7 +1175,8 @@ function bsShapeOpts(v) {
   return o;
 }
 // ground cleave (cleave3d.js, Daniel 2026-12-06): any effect can be one; its 2D copy is then hidden
-const cvV0 = v => v.fx3d.render !== 'card', cvV = v => cvV0(v) && !!v.fx3d.cv_style && v.fx3d.cv_style !== 'off', cvS = (...k) => v => cvV(v) && k.indexOf(v.fx3d.cv_style) >= 0;
+const cvV0 = v => v.fx3d.render !== 'card' && v.fx3d.am_style !== 'amaterasu', cvV = v => cvV0(v) && !!v.fx3d.cv_style && v.fx3d.cv_style !== 'off', cvS = (...k) => v => cvV(v) && k.indexOf(v.fx3d.cv_style) >= 0;
+const amV = v => v.fx3d.render !== 'card' && v.fx3d.am_style === 'amaterasu';   // black flame (flame3d.js, Mr D 2026-12-29)
 const ebV0 = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade' && v.fx3d.render !== 'card', ebV = v => ebV0(v) && !!v.fx3d.eb_swarm;   // ethereal blade swarm (eblade3d.js)
 const TOON = [
   {l: 'Render', p: 'fx3d.render', t: 'sel', s: true, o: [['auto', 'auto (3D shape for the basic kinds, punches / kicks, slashes / crescents, guns / ki; card for the rest)'], ['3d', '3D cel-shaded shape'], ['card', '2D card (the drawing)']], h: 'A blade (not a 3D swarm): auto = a real 3D blade with a speed slash when it has a Laser trail, else a card; 3D = always the 3D blade'},
@@ -1230,6 +1239,27 @@ const TOON = [
   {l: 'Blade thickness (%)', p: 'fx3d.blade_thick_pct', t: 'rng', min: 0, max: 150, show: v => is3dV(v) && !!FX3D.bladeKind(v), h: 'How thick the 3D blade is, % of its width (a lens section with a ridge; 0 = flat)'},
   {l: 'Glow size (%)', p: 'fx3d.strike_glow_pct', t: 'rng', min: 10, max: 200, show: v => is3dV(v) && !!FX3D.bladeKind(v), h: 'Spheres for FX Studio\'s soft glows (head glint, bursts, flashes), % of the glow radius'},
   {l: 'Ground crescents on the floor', p: 'fx3d.strike_ground', t: 'chk', show: v => is3dV(v) && FX3D.bladeKind(v) === 'crescent', h: 'Ground drag / moonfall stand on the floor, sparks skid on it'},
+  {l: 'Black flame (Amaterasu)', t: 'h', show: amV},
+  {l: 'Starts on', p: 'fx3d.am_spot', t: 'sel', show: amV, o: [['chest', 'the chest'], ['head', 'the head'], ['hips', 'the hips'], ['feet', 'the feet'], ['random', 'a random spot each time']], h: 'The one spot on the target where the small first flame appears; it burns outward from there'},
+  {l: 'Start delay (ms)', p: 'fx3d.am_delay_ms', t: 'rng', min: 0, max: 3000, step: 10, show: amV, h: 'After the effect starts: line the first flame up with the look / pose'},
+  {l: 'Small flame lasts (ms)', p: 'fx3d.am_spark_ms', t: 'rng', min: 0, max: 3000, step: 10, show: amV, h: 'How long it stays one small flame before it spreads'},
+  {l: 'Small flame size (%)', p: 'fx3d.am_spark_pct', t: 'rng', min: 10, max: 400, show: amV},
+  {l: 'Burns outward in (ms)', p: 'fx3d.am_grow_ms', t: 'rng', min: 0, max: 5000, step: 10, show: amV, h: 'From the small flame to the full fire. Lower = faster'},
+  {l: 'Keeps burning (ms)', p: 'fx3d.am_burn_ms', t: 'rng', min: 0, max: 30000, step: 100, show: amV, h: 'At full size, without thinning out'},
+  {l: 'Folds away in (ms)', p: 'fx3d.am_end_ms', t: 'rng', min: 0, max: 5000, step: 10, show: amV},
+  {l: 'Size (%)', p: 'fx3d.am_size_pct', t: 'rng', min: 10, max: 500, show: amV},
+  {l: 'Density (%)', p: 'fx3d.am_density_pct', t: 'rng', min: 10, max: 200, show: amV, h: 'How many shards. Lower = more gaps and lighter on the PC'},
+  {l: 'Shard length (%)', p: 'fx3d.am_shard_pct', t: 'rng', min: 20, max: 400, show: amV},
+  {l: 'Flame speed (%)', p: 'fx3d.am_speed_pct', t: 'rng', min: 10, max: 400, show: amV},
+  {l: 'Burns outward / upward (%)', p: 'fx3d.am_out_pct', t: 'rng', min: 0, max: 300, show: amV, h: 'How strongly the flames point away from the start spot (0 = straight up like normal fire)'},
+  {l: 'Lashes (%)', p: 'fx3d.am_lash_pct', t: 'rng', min: 0, max: 400, show: amV, h: 'Long tongues that whip out and tear into pieces, at uneven times'},
+  {l: 'Chaos (%)', p: 'fx3d.am_chaos_pct', t: 'rng', min: 0, max: 300, show: amV, h: 'How much the flow writhes'},
+  {l: 'Paper fold (%)', p: 'fx3d.am_fold_pct', t: 'rng', min: 0, max: 200, show: amV, h: 'How sharply each shard is creased (0 = flat paper)'},
+  {l: 'Dark halo (%)', p: 'fx3d.am_halo_pct', t: 'rng', min: 0, max: 200, show: amV, h: 'The soft darkening behind the fire'},
+  {l: 'Flame colour', p: 'fx3d.am_black', t: 'col', show: amV},
+  {l: 'Folded side colour', p: 'fx3d.am_tone', t: 'col', show: amV},
+  {l: 'Lit fold colour', p: 'fx3d.am_light', t: 'col', show: amV},
+  {l: 'Stays on the target', p: 'fx3d.am_follow', t: 'chk', show: amV, h: 'On: it burns on the target wherever it goes. Off: it stays where it was lit'},
   {l: 'Ground cleave', t: 'h', show: cvV0},
   {l: 'Cleave', p: 'fx3d.cv_style', t: 'sel', s: true, show: cvV0, o: [['off', 'off · the effect as it is'], ['rift', 'Rift Cleave · overhead cut, a fissure races forward'], ['plough', 'Tectonic Crescent · a fin ploughs a trench, bow wave of slabs'],
     ['cross', 'Shatter Cross · X slash on the target, slams a cross crater'], ['reap', 'Horizon Reap · wide sweep, pressure wave cuts scenery on a slant'], ['heaven', 'Heaven Splitter · a giant blade of light drops, cleaves a canyon']],
@@ -1885,7 +1915,10 @@ function measureTail() {
   // a ground cleave (cleave3d.js) too
   const cvMs = window.CLEAVE3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
     return CLEAVE3D.isCleave(e, c) ? Math.max(m, CLEAVE3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
-  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs, cvMs)) / TICK);
+  // a black flame (flame3d.js) too
+  const amMs = window.FLAME3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
+    return FLAME3D.isFlame(e, c) ? Math.max(m, FLAME3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
+  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs, cvMs, amMs)) / TICK);
   S.measuring = true; S.simK = -1;
   try { for (let k = 0; k <= cap; k++) { simTo(k); if (k * TICK >= dur && S.runner.liveCount() > 0) last = k; } }
   finally { S.measuring = false; }
@@ -1969,7 +2002,7 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
   if (!fast || k === S.k) { /* keep */ }
   const t = timing(S.act);
   S.runner.tick({centre: _c.copy(feet).setY(feet.y + 0.9), feet: feet.clone(), facing: new THREE.Vector3(Math.sin(face), 0, Math.cos(face)), bone: B.bone,
-    target: {centre: _d.copy(T).setY(T.y + 0.9)}, enemies: [{centre: _d.clone(), r: 0.45, ref: 'dummy'}],
+    target: {centre: _d.copy(T).setY(T.y + 0.9)}, enemies: [{centre: _d.clone(), r: 0.45, ref: 'dummy', body: Dm.root}],
     action: ms < dur ? {key: S.actKey, name: S.act, frames: t.frames, frameMs: t.fms} : null, moving: false, gone: false,
     frame: Math.min(t.frames - 1, Math.floor(ms / t.fms)), groundY: 0});
   if (k === 0 && !S.measuring) gcActionStart(feet, T, face);   // camera: the action (re)starts
