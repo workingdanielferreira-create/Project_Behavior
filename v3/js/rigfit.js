@@ -1575,7 +1575,7 @@ function rfJiggleScene(scene, rig) { const list = rfJigList(rig); if (!list.leng
    callers' signature.) kick = a push (world units per second, Shake tests). ---- */
 function rfJiggleSetup(root) { const out = {list: [], root, acc: 0, pairs: [], wb: [], wn: 0}, by = {};
   rfMorphMark(root);   // how many shape keys each mesh had before (the renderer may already have drawn it so)
-  root.traverse(o => { if (o.isBone && !by[o.name]) by[o.name] = o; if (o.isBone && /^Weapon_[RL]$/.test(o.name)) out.wb.push({b: o, caps: []});
+  root.traverse(o => { if (o.isBone && !by[o.name]) by[o.name] = o; if (/^Weapon_[RL]$/.test(o.name)) out.wb.push({b: o, caps: []});
     const d = o.isBone && o.userData.rfJig; if (d && o.parent) out.list.push({b: o, d, lc: new THREE.Vector3().fromArray(d.lc), off: new THREE.Vector3().fromArray(d.lc), o: null, op: null, t1: null, t2: null, tt: new THREE.Vector3(),
       F: d.F ? new THREE.Quaternion().fromArray(d.F) : null, q: d.F ? new THREE.Quaternion().fromArray(d.F) : null, sc: new THREE.Vector3(1, 1, 1), pos: new THREE.Vector3().fromArray(d.lc)}); });
   out.list.forEach(j => { const g = j.b.children.find(o => o.isBone && o.userData.rfSag); if (!g) return; const d = g.userData.rfSag;
