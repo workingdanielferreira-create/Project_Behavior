@@ -407,6 +407,15 @@ loaded at a time, last pick remembered; **Rename…** beside it sets the pack's 
 from its own clip, looping, without touching the action (↑ ↓ step through the list, Enter = Apply, Esc / Stop preview /
 Play / a frame step / another action = back to the action). Update V3 always overwrites the hero packs (generated).
 
+**A move replaces a frame-by-frame action (Daniel 2026-12-29: on Sasuke a move applied over the ultimate played "while
+still doing the ultimate's animations").** Bases (and every clip retargeted onto one) are frame by frame: their keys are
+changes ON the old clip, so between keys and on bones the move leaves alone the old clip still moved. Fighters' clips are
+key poses over a still rest pose, so it never showed there. Now **Apply** first turns such an action into a key-pose
+action (still rest base, `stillOf` / `makeKeyed`; bone tracks only, the old clip's morph / Armature tracks go with it), so
+it plays only the new move; **+ Add after** keeps the old clip as the first move "Original <action>" (every frame a key)
+with the new one after it. One undo step brings the old clip back (`S.data.keyed`, `S.fbBase`). Saved as a key-pose
+clip (`pb_keys`); on a base with a Rig Studio rig it is fitted back from every frame (eases kept).
+
 **Several moves on one action (Daniel 2026-11-29).** Pose + move library: **Apply** still replaces the action with one
 move; **+ Add after** / **+ Add mirrored after** chain the picked move AFTER the moves already on the action (the action
 gets longer, same ms a frame in the game), with a tween of **Blend** frames (default 6, kept in the browser) between two
@@ -878,7 +887,13 @@ moves through the action. Daniel's choices: a new page that reads / writes the c
 (the 2D data stays shared, 3D settings sit beside it); the FX keep their **2D anime look** but fit the 3D world
 (2.5D: FX Studio's own drawings laid on cards placed in 3D, no new 3D FX); an effect hits **every enemy it touches**.
 
-- **Characters folder…** once (remembered; Reconnect on a new visit): every folder with a `.fxkit.json` is listed.
+- **Characters folder…** once (remembered; Reconnect on a new visit): every folder with a `.fxkit.json` is listed. Base bodies
+  (Daniel 2026-12-29: moves made in Rig Forge 3D on a base such as Sasuke could not be edited here) are listed too, under
+  "Base bodies": the bases Rig Forge 3D lists (`bases/*_bases/*`, `bases/quaternius_ubc/Superhero_*`,
+  `bases/girush_yw|downloads|local/*`), the base itself as the body with the clips Rig Forge 3D saved in it. Their FX file
+  is `<Base>.fxkit.json` BESIDE the .glb (the one Rig Forge 3D reads / writes); without one it starts empty, every clip an
+  action, and Save creates it. Edit in from Rig Forge 3D opens the base. The game still plays fighters only: a base's FX
+  file is for the studios until a fighter is built on it.
   The fighter wears the shared body (`ual_swordsman.glb`) with its own clips (`<name>.glb`, retargeted as in V3), in
   its palette colour; a grey dummy stands as the target (distance / angle / height, or drag it).
 - **Fighter** panel (preview only, never saved; remembered in the browser): X / Z / Height where the fighter stands

@@ -529,22 +529,49 @@ async function scan() {
         if (/\.fxkit\.json$/i.test(f.name) && (!fx || f.name.toLowerCase() === h.name.toLowerCase() + '.fxkit.json')) fx = f.name;
         if (f.name.toLowerCase() === h.name.toLowerCase() + '.glb') glb = f.name; if (f.name === 'character.json') ch = true; }
       if (fx) list.push({name: h.name, fx, glb, ch, h});
+      if (h.name.toLowerCase() === 'bases') await scanBases(h, list);
     }
   } else if (S.files) {
     const by = {};
     for (const f of S.files) { const p = (f.webkitRelativePath || f.name).split('/'); if (p.length < 3) continue; const d = p[p.length - 2]; (by[d] || (by[d] = {})); by[d][p[p.length - 1]] = f; }
     for (const d in by) { const names = Object.keys(by[d]); const fx = names.find(n => n.toLowerCase() === d.toLowerCase() + '.fxkit.json') || names.find(n => /\.fxkit\.json$/i.test(n));
       if (fx) list.push({name: d, fx, glb: names.find(n => n.toLowerCase() === d.toLowerCase() + '.glb') || false, ch: !!by[d]['character.json'], files: by[d]}); }
+    const bf = {};   // base bodies (folder input): characters/bases/<folder>/<Base>.glb
+    for (const f of S.files) { const p = (f.webkitRelativePath || f.name).split('/'), i = p.findIndex(x => x.toLowerCase() === 'bases'); if (i < 0 || p.length !== i + 3) continue;
+      const k = p.slice(i, i + 2).join('/') + '/'; (bf[k] || (bf[k] = {}))[p[i + 2]] = f; }
+    for (const k in bf) for (const n in bf[k]) { if (!/\.glb$/i.test(n) || !isBaseGlb(k + n)) continue; const nm = n.replace(/\.glb$/i, ''), fx = nm + '.fxkit.json';
+      list.push(baseEntry(k, nm, n, !!bf[k][fx], {files: bf[k]})); }
   }
-  list.sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+  list.sort((a, b) => !a.base !== !b.base ? (a.base ? 1 : -1) : a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
   S.chars = list; fillScenes();
-  const sel = $('charSel'); sel.disabled = !list.length;
-  sel.innerHTML = '<option value="">— choose a character (' + list.length + ') —</option>' + list.map((c, i) => '<option value="' + i + '">' + esc(c.name) + '</option>').join('');
-  status(list.length ? 'Characters folder: ' + list.length + ' characters with an FX file.' + (S.dir ? '' : ' (read-only: Save downloads the file)') : 'No character folders with a .fxkit.json found here.', !list.length);
+  const sel = $('charSel'), nb = list.filter(c => c.base).length, opt = (c, i) => '<option value="' + i + '">' + esc(c.label || c.name) + '</option>'; sel.disabled = !list.length;
+  sel.innerHTML = '<option value="">— choose a character (' + (list.length - nb) + (nb ? ' + ' + nb + ' bases' : '') + ') —</option>' +
+    list.map((c, i) => c.base ? '' : opt(c, i)).join('') + (nb ? '<optgroup label="Base bodies (Rig Forge 3D moves)">' + list.map((c, i) => c.base ? opt(c, i) : '').join('') + '</optgroup>' : '');
+  status(list.length ? 'Characters folder: ' + (list.length - nb) + ' characters with an FX file' + (nb ? ' + ' + nb + ' base bodies' : '') + '.' + (S.dir ? '' : ' (read-only: Save downloads the file)') : 'No character folders with a .fxkit.json found here.', !list.length);
   let last = ''; try { last = localStorage.getItem('pbFx3dChar') || ''; } catch (e) {}
-  { const pc = PBEditIn.params().char; if (pc && list.some(c => c.name === pc)) last = PBEditIn.take('char'); }   // opened from another studio ("Edit in")
-  const i = list.findIndex(c => c.name === last); if (i >= 0 && !S.name) { sel.value = String(i); openChar(i); }
+  { const pc = PBEditIn.params().char; if (pc && list.some(c => !c.base && c.name === pc)) last = PBEditIn.take('char'); }   // opened from another studio ("Edit in")
+  { const pb = PBEditIn.params().base || PBEditIn.params().file; if (pb && list.some(c => c.base && c.key === pb)) { last = pb; PBEditIn.take('base'); if (PBEditIn.params().file === pb) PBEditIn.take('file'); } }   // ... on a base body (Rig Forge 3D)
+  const i = list.findIndex(c => (c.key || c.name) === last); if (i >= 0 && !S.name) { sel.value = String(i); openChar(i); }
 }
+/* Base bodies (Daniel 2026-12-29: the moves he made in Rig Forge 3D on a base such as Sasuke could not be edited here).
+   The same bases Rig Forge 3D lists as "base" (its chKind: bases/*_bases/*, bases/quaternius_ubc/Superhero_*,
+   bases/girush_yw|downloads|local/*) are listed under "Base bodies": the body is the base itself, with the clips Rig Forge
+   3D saved in it. Its FX file is <Base>.fxkit.json BESIDE the .glb (Rig Forge 3D reads / writes the same one: its
+   loadCharFiles); a base without one starts empty, every clip an action timed to the clip, and Save creates it. */
+function isBaseGlb(rel) { return /^bases\/[^\/]+_bases\/[^\/]+\.glb$/i.test(rel) || /^bases\/quaternius_ubc\/Superhero_[^\/]+\.glb$/i.test(rel) || /^bases\/(girush_yw|downloads|local)\/[^\/]+\.glb$/i.test(rel); }
+function baseEntry(rel, nm, glb, hasFx, more) {
+  return Object.assign({name: nm, label: nm + ' · base (' + rel.split('/')[1].replace(/_bases$/i, '') + ')', base: true, rel, key: rel + glb, fx: nm + '.fxkit.json', fxNew: !hasFx, glb, ch: false}, more);
+}
+async function scanBases(bh, list) {
+  for await (const d of bh.values()) {
+    if (d.kind !== 'directory' || d.name.charAt(0) === '.' || d.name.charAt(0) === '_') continue;
+    const rel = 'bases/' + d.name + '/', names = {};
+    try { for await (const f of d.values()) if (f.kind === 'file') names[f.name.toLowerCase()] = f.name; } catch (e) { continue; }
+    for (const lo in names) { const n = names[lo]; if (!/\.glb$/i.test(n) || !isBaseGlb(rel + n)) continue; const nm = n.replace(/\.glb$/i, '');
+      list.push(baseEntry(rel, nm, n, !!names[(nm + '.fxkit.json').toLowerCase()], {h: d})); }
+  }
+}
+function newFxKit(name) { return {format: 'pb_fxkit', version: 2, tick_ms: 16, character: name, timing: {}, action_settings: {}, effects: []}; }
 async function readEntry(c, name) { if (c.h) return getText(c.h, name); return c.files[name].text(); }
 async function readEntryBuf(c, name) { if (c.h) return getBuf(c.h, name); return c.files[name].arrayBuffer(); }
 async function bodyBuffer() {
@@ -573,19 +600,21 @@ if (window.showDirectoryPicker && window.indexedDB && !inFrame()) db('readonly',
   if (!h || !h.queryPermission) return; S.dir = h;
   return h.queryPermission({mode: 'readwrite'}).then(p => { if (p === 'granted') scan(); else { const b = $('reconnect'); b.textContent = 'Reconnect “' + h.name + '”'; b.hidden = false; status('Last folder: ' + h.name + ' — click Reconnect.'); } });
 }).catch(() => {});
-$('charSel').onchange = function () { if (this.value === '') return; if (S.dirty && !confirm('Discard unsaved changes to ' + S.name + '?')) { this.value = String(S.chars.findIndex(c => c.name === S.name)); return; } openChar(+this.value); };
+$('charSel').onchange = function () { if (this.value === '') return; if (S.dirty && !confirm('Discard unsaved changes to ' + S.name + '?')) { this.value = String(S.chars.indexOf(S.entry)); return; } openChar(+this.value); };
 
 async function openChar(i) {
   const c = S.chars[i]; if (!c) return;
   status('Opening ' + c.name + '…');
   try {
-    const fxText = await readEntry(c, c.fx), F = JSON.parse(fxText);
+    let fxText = null; if (c.fxNew) { try { fxText = await readEntry(c, c.fx); c.fxNew = false; } catch (e) { fxText = null; } }   // made elsewhere since the scan?
+    if (fxText == null) fxText = c.fxNew ? JSON.stringify(newFxKit(c.name)) : await readEntry(c, c.fx);   // a base body with no FX file yet: a new one
+    const F = JSON.parse(fxText);
     let CH = null; if (c.ch) try { CH = JSON.parse(await readEntry(c, 'character.json')); } catch (e) {}
     await bodyBuffer();
     let own = null; if (c.glb) try { own = await parseGlb(await readEntryBuf(c, c.glb)); } catch (e) { console.error(e); }
     clearScene();
     const fromClip = clipOnlyActs(F, own);   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
-    S.base = JSON.parse(fxText);   // the file as opened: PBSafe's merge base (js/fxsafe.js)
+    S.base = JSON.parse(fxText);   // the file as opened: PBSafe's merge base (js/fxsafe.js); a new base FX file = the empty kit
     S.F = F; S.form = 0; S.FF = null; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip;
     const pal = (CH && CH.palette) || {}, melee = !(CH && CH.predicates && CH.predicates.uses_melee === false);
     const meta = own && own.scene.userData && own.scene.userData.pb_body || {}, rig = own && own.scene.userData && own.scene.userData.pb_rig3d || {};
@@ -595,9 +624,9 @@ async function openChar(i) {
     stripRootMotion(S.fighter, meta.rise);
     S.runner = new FX3D.Runner({fx: previewF(F), palette: pal, anchors3d: S.anchors3d, scene,
       onHit: (ref, dmg, kb, inst, dir) => onHit(dmg, kb, inst, dir), onHitstop: () => {}, onShake: () => {}});
-    try { localStorage.setItem('pbFx3dChar', c.name); } catch (e) {}
+    try { localStorage.setItem('pbFx3dChar', c.key || c.name); } catch (e) {}
     $('drop').hidden = true; $('save').disabled = false;
-    $('charOut').textContent = c.name; $('flight').checked = !!(F.flight && F.flight.enabled); syncSprint();
+    $('charOut').textContent = c.label || c.name; $('flight').checked = !!(F.flight && F.flight.enabled); syncSprint();
     $('bodyOut').textContent = 'Body: ' + BODY_NAME + (own ? (skinned(own) ? ' → its own ' + c.glb : ' + its clips from ' + c.glb) : ' (no ' + c.name + '.glb: the body\'s stock clips play)') +
       ' · ' + (melee ? 'melee' : 'ranged') + (S.anchors3d ? ' · ' + Object.keys(S.anchors3d).length + ' Rig Forge 3D anchors' : '');
     for (const n of Object.keys(F.timing || {})) if (/^scene_/.test(n)) await sceneClip(n).catch(e => console.error(e));   // FX already laid on a scene
@@ -605,7 +634,7 @@ async function openChar(i) {
     const acts = actions(), pa = PBEditIn.take('action');   // ?action= : opened from another studio ("Edit in") on that action
     selAction(pa && acts.indexOf(pa) >= 0 ? pa : acts.indexOf('attack_normal') >= 0 ? 'attack_normal' : acts[0] || 'idle');
     status('Opened ' + c.name + ' (' + (F.effects || []).length + ' effects).' + (fromClip.length ? ' Added ' + fromClip.length + ' action' + (fromClip.length > 1 ? 's' : '') +
-      ' from its Rig Forge 3D clips (' + fromClip.join(', ') + '), timed to the clip length: Save to keep them, the game uses them once saved.' : '')); syncUndo();
+      ' from its Rig Forge 3D clips (' + fromClip.join(', ') + '), timed to the clip length: Save to keep them' + (c.base ? ' (in ' + c.rel + c.fx + ', beside the base; Rig Forge 3D reads the same file).' : ', the game uses them once saved.') : '')); syncUndo();
   } catch (e) { console.error(e); status('Could not open ' + c.name + ': ' + e.message, true); }
 }
 /* scenes (Interaction Studio 3D, characters/scenes/<Scene>.glb): the animation of any character in a scene can be put on
@@ -686,17 +715,17 @@ async function save() {
         const re = js => { try { return JSON.stringify(PBSafe.merge3(S.base, JSON.parse(js), r.theirs)); } catch (e) { return js; } };
         S.undo = S.undo.map(re); S.redo = S.redo.map(re); restore(JSON.stringify(r.merged));
       }
-      S.base = PBSafe.clone(r.merged);
-      S.dirty = false; syncUndo(); status('Saved ' + S.name + '/' + S.fxFile + '.' + PBSafe.note(r, S.fxFile) + ' Run V3 (run_v3.bat repacks the characters) to fight with it.'); }
+      S.base = PBSafe.clone(r.merged); S.entry.fxNew = false;
+      S.dirty = false; syncUndo(); status('Saved ' + (S.entry.rel || S.name + '/') + S.fxFile + '.' + PBSafe.note(r, S.fxFile) + ' Run V3 (run_v3.bat repacks the characters) to fight with it.'); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'})); a.download = S.fxFile; a.click();
-      S.dirty = false; syncUndo(); status('Downloaded ' + S.fxFile + ' — put it in characters/' + S.name + '/.'); }
+      S.dirty = false; syncUndo(); status('Downloaded ' + S.fxFile + ' — put it in characters/' + ((S.entry && S.entry.rel) || S.name + '/') + '.'); }
   } catch (e) { status('Could not save: ' + e.message, true); } finally { await PBSync.release(); }
 }
 $('save').onclick = save;
 
 /* "Edit in" (js/editin.js, Daniel 2026-12-16): out = this character, its .glb and the action picked */
 PBEditIn.mount({self: 'fxstudio', at: document.querySelector('.bar h1'), status: t => status(t),
-  context: () => ({char: S.name, file: S.name ? S.name + '/' + ((S.entry && S.entry.glb) || S.name + '.glb') : '', action: S.act || ''}),
+  context: () => { const b = S.entry && S.entry.base; return {char: b ? '' : S.name, base: b ? S.entry.key : '', file: S.name ? (b ? S.entry.key : S.name + '/' + ((S.entry && S.entry.glb) || S.name + '.glb')) : '', action: S.act || ''}; },
   dirty: () => !!S.dirty, save: async () => { if (!S.entry || !S.entry.h) return false; await save(); return !S.dirty; }});
 
 /* ---------------------------------------------------------------- live sync (js/livesync.js, Daniel 2026-12-16)
@@ -704,7 +733,8 @@ PBEditIn.mount({self: 'fxstudio', at: document.querySelector('.bar h1'), status:
    Studio window) -> picked up here straight away. The FX file is MERGED with your unsaved edits (the same 3-way merge
    Save uses: what only they changed comes in, what you changed stays, undo steps included); a new .glb (clips) or
    character.json re-opens the character and lays your unsaved FX edits back on top. */
-const fxRel = () => S.entry && S.entry.h ? [S.name + '/' + S.fxFile, S.name + '/character.json', S.name + '/' + (S.entry.glb || S.name + '.glb')] : [];
+const fxRel = () => { if (!S.entry || !S.entry.h) return []; const d = S.entry.rel || S.name + '/';   // a base body: its folder under bases/, no character.json
+  return S.entry.base ? [d + S.fxFile, d + S.entry.glb] : [d + S.fxFile, d + 'character.json', d + (S.entry.glb || S.name + '.glb')]; };
 PBSync.watch({dir: () => S.entry && S.entry.h ? S.dir : null, files: fxRel,
   onChange: async ch => { if (!S.F || !S.entry) return; const [fxP] = fxRel(), names = ch.map(PBSync.name).join(', ');
     if (ch.some(p => p !== fxP)) {   // clips / character.json: open the character again, your FX edits laid back on top
@@ -716,6 +746,7 @@ PBSync.watch({dir: () => S.entry && S.entry.h ? S.dir : null, files: fxRel,
       if (act && actions().indexOf(act) >= 0) selAction(act);
       status('Picked up ' + names + ': saved in another studio.' + (keep ? ' Your unsaved FX edits are kept (Save to write them).' : '')); return; }
     let disk; try { disk = JSON.parse(await getText(S.entry.h, S.fxFile)); } catch (e) { return; }
+    S.entry.fxNew = false;   // a base body's FX file made elsewhere since
     const was = S.dirty, mine = fileF(), merged = PBSafe.merge3(S.base, mine, disk);
     const re = js => { try { return JSON.stringify(PBSafe.merge3(S.base, JSON.parse(js), disk)); } catch (e) { return js; } };
     S.undo = S.undo.map(re); S.redo = S.redo.map(re);
