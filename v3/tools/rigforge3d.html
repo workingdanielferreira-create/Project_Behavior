@@ -1238,7 +1238,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     S.outlines.forEach(function (o) { if (o.parent) o.parent.remove(o); });
     if (S.helper) scene.remove(S.helper);
     S.skinned = []; S.outlines = []; S.toonMats = []; S.origMats = []; S.bones = {}; S.pivots = [];
-    S.baseClips = {}; S.clips = {}; S.order = []; S.sel = null; S.selKind = null; S.undo = []; S.redo = [];
+    S.baseClips = {}; S.fbBase = {}; S.clips = {}; S.order = []; S.sel = null; S.selKind = null; S.undo = []; S.redo = [];
     S.home = {}; S.bindWorld = {};
     if (typeof CAM !== "undefined") { CAM.follow = null; CAM.anim = null; }
   }
@@ -3049,7 +3049,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var ex = new THREE.Scene(); ex.name = "Scene";
     var rig3d = JSON.parse(snap());
     Object.keys(S.keyMode).forEach(function (n) { delete rig3d.edits[n]; });   /* key clips: the keys ARE the clip */
-    delete rig3d.meta; delete rig3d.len; delete rig3d.map;                                        /* lengths are in the clips, files get the rest */
+    delete rig3d.meta; delete rig3d.len; delete rig3d.map; delete rig3d.keyed;                                        /* lengths are in the clips, files get the rest */
     rig3d.order = S.order.slice();                                              /* the Actions list order (drag & drop) */
     ex.userData = {pb_rig3d: rig3d};
     if (S.rigMap && !S.slim) Object.assign(ex.userData, S.rigMap);              /* keep the original-rig marker */
@@ -3074,6 +3074,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       clips = clips.map(function (c) {
         var n = c.name, same = orig[n] && !S.data.edits[n] && !(S.data.len && S.data.len[n]) && !S.data.xbones.length && !Object.keys(S.data.attach).length;
         if (same) { if (okeys[n]) keep[n] = okeys[n]; return orig[n]; }
+        if (S.keyMode[n]) { c = applyEdits(lenBase(n), n, 1); c.name = n; }   /* key poses: fitted back from every frame (rtClips samples only a clip's own times), eases kept */
         var r = rtClips([c], root, src)[n] || c; r.name = n;
         /* only tracks of nodes the file's body has (bones the rig adds live in the .rig.json): the exporter drops a
            whole clip over one track it cannot bind */
@@ -3254,6 +3255,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (S.selKind === "x" && !xDef(S.sel)) { S.sel = null; S.selKind = null; }
     placementToUi(); applyPlacement(); limitsToUi();
     $("spread").value = S.data.fade; $("spreadOut").textContent = S.data.fade >= WHOLE ? "whole" : S.data.fade + " f";
+    Object.keys(S.fbBase || {}).forEach(function (n) { setKeyed(n, !!(S.data.keyed && S.data.keyed[n])); });   /* undo / redo of a move put on a frame-by-frame action */
     rebuildAll(); buildFrames();
   }
   function undo() { if (!S.undo.length) return; S.redo.push(snap()); restoreData(S.undo.pop()); markDirty(); }
@@ -4155,7 +4157,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var a = S.clip, b = $("actName").value.trim(); if (!a || b === a) return;
     if (!validName(b)) { status(nameProblem(b), true); $("actName").value = a; return; }
     S.order[S.order.indexOf(a)] = b;
-    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, S.data.map, meta().timing, meta().trigger, meta().cool, meta().frames, meta().cuts].forEach(function (o) { if (o && a in o) { o[b] = o[a]; delete o[a]; } });
+    [S.baseClips, S.clips, S.keyMode, S.fbBase, S.data.keyed, S.data.edits, segAll(), S.data.len, S.data.map, meta().timing, meta().trigger, meta().cool, meta().frames, meta().cuts].forEach(function (o) { if (o && a in o) { o[b] = o[a]; delete o[a]; } });
     if (S.clips[b]) S.clips[b].name = b; if (S.baseClips[b]) S.baseClips[b].name = b;
     if (CF.fx) {
       ["timing", "action_settings"].forEach(function (k) { var o = CF.fx[k]; if (o && a in o) { o[b] = o[a]; delete o[a]; } });
@@ -4281,7 +4283,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var n = S.clip; if (!n || S.order.length < 2) return;
     if (!window.confirm("Remove the action " + n + " (its clip" + (CF.fx ? " and its FX timing" : "") + ")? Its FX effects stay in the FX file.")) return;
     S.order.splice(S.order.indexOf(n), 1);
-    [S.baseClips, S.clips, S.keyMode, S.data.edits, segAll(), S.data.len, S.data.map, meta().timing, meta().trigger, meta().cool, meta().frames, meta().cuts].forEach(function (o) { if (o) delete o[n]; });
+    [S.baseClips, S.clips, S.keyMode, S.fbBase, S.data.keyed, S.data.edits, segAll(), S.data.len, S.data.map, meta().timing, meta().trigger, meta().cool, meta().frames, meta().cuts].forEach(function (o) { if (o) delete o[n]; });
     if (CF.fx && CF.fx.timing && n in CF.fx.timing) { delete CF.fx.timing[n]; CF.dirty = true; }
     S.clip = S.order[0]; fillClipSelect(); setClip(S.order[0], 0); forgetUndo("Removed " + n);
   }
@@ -5068,6 +5070,52 @@ details.adv[open] > summary { margin-bottom: 6px; }
     });
     return {ms: Math.max(it.pack ? 500 : 0, Math.round(c.duration * 1000)), keys: keys};
   }
+  /* A move put on a FRAME-BY-FRAME action replaces it (Daniel 2026-12-29: on a base such as Sasuke, a move applied over
+     the ultimate played "while still doing the ultimate's animations"). A frame-by-frame action's keys are changes ON
+     its own clip: between two keys, past the last one and on every bone the move leaves alone, the old clip still
+     moved. Bases (and every clip retargeted onto one) are frame by frame; fighters' clips are key poses over a still
+     rest pose, which is why it only happened on bases. Now the action first becomes a key-pose action like a
+     fighter's (its base = the still rest pose), so it takes on the new move's poses only. Apply drops the old clip;
+     + Add after keeps it as the first move ("Original <action>", every frame a key), the new one after it.
+     S.data.keyed[action] = on (undo / redo switch it back: setKeyed); S.fbBase keeps the old base for that. The still
+     base keeps bone rotations / positions only: the old clip's other tracks (morphs, the Armature node) go with it. */
+  function stillOf(src, name) {
+    var N = frameCount(src), times = []; for (var i = 0; i <= N; i++) times.push(i / FPS);
+    return new THREE.AnimationClip(name, N / FPS, src.tracks.filter(function (t) {
+      var dot = t.name.lastIndexOf("."), b = S.bones[t.name.slice(0, dot)], p = t.name.slice(dot + 1);
+      return b && b.userData.restQ && (p === "quaternion" || p === "position");
+    }).map(function (t) {
+      var dot = t.name.lastIndexOf("."), b = S.bones[t.name.slice(0, dot)];
+      return t.name.slice(dot + 1) === "quaternion" ? constTrack(THREE.QuaternionKeyframeTrack, t.name, times, b.userData.restQ.toArray())
+                                                    : constTrack(THREE.VectorKeyframeTrack, t.name, times, b.userData.restP.toArray());
+    }));
+  }
+  function setKeyed(n, on) {
+    if (!S.fbBase[n]) { if (!on || S.keyMode[n] || !S.baseClips[n]) return; S.fbBase[n] = S.baseClips[n]; }
+    S.keyMode[n] = !!on;
+    S.baseClips[n] = on ? stillOf(S.fbBase[n], n) : S.fbBase[n];
+  }
+  function makeKeyed(n) {                                      /* after pushUndo: the action n plays keys over the still rest pose */
+    if (S.keyMode[n] || !S.baseClips[n]) return false;
+    (S.data.keyed || (S.data.keyed = {}))[n] = true;
+    if (S.data.map && S.data.map[n]) { S.data.len[n] = frameCount(lenBase(n)); delete S.data.map[n]; }   /* frames cut earlier: the old clip's, gone with it (its length stays) */
+    setKeyed(n, true); return true;
+  }
+  /* the action as shown now (its baked clip), frames a..b, as a move's keys: every frame a key, absolute values (as stockMove) */
+  function shownMove(n, a, b) {
+    var c = S.clips[n], pk = {e: []}, keys = {}, L = Math.max(1, b - a);
+    if (!c) return keys;
+    var t0 = findTrack(c, "Hips.quaternion") || c.tracks[0]; for (var i = 0; t0 && i < t0.times.length; i++) pk.e.push("linear");
+    keyClipIn(c, pk, "__shown");
+    var ed = S.data.edits.__shown || {}; delete S.data.edits.__shown;
+    Object.keys(ed).forEach(function (bn) {
+      var bb = S.bones[bn]; if (!bb) return; var o = {};
+      (ed[bn].rot || []).forEach(function (k) { if (k.f < a || k.f > b) return; (o.rot || (o.rot = [])).push({t: (k.f - a) / L, q: bb.userData.restQ.clone().multiply(new THREE.Quaternion().fromArray(k.q)).toArray(), e: k.e}); });
+      (ed[bn].pos || []).forEach(function (k) { if (k.f < a || k.f > b) return; (o.pos || (o.pos = [])).push({t: (k.f - a) / L, v: (S.data.attach[bn] ? new THREE.Vector3().fromArray(S.data.attach[bn].pos) : bb.userData.restP.clone()).add(new THREE.Vector3().fromArray(k.v)).toArray(), e: k.e}); });
+      if (o.rot || o.pos) keys[bn] = o;
+    });
+    return keys;
+  }
   function libApply(mirror) {
     var it = libFind(LIB.sel); if (!it || !S.root || !S.clip) return;
     libPreviewEnd(true);
@@ -5079,7 +5127,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     var mv = it.stock ? stockMove(it) : it; if (!mv) return;
     pushUndo(); unfold(S.clip);
-    var N = frameCount(S.clips[S.clip]);
+    var N = frameCount(S.clips[S.clip]), wasFb = makeKeyed(S.clip);   /* a frame-by-frame action: the move REPLACES its clip */
     if (!$("libKeepLen").checked) { N = Math.max(2, Math.round(mv.ms / 1000 * FPS)); S.data.len[S.clip] = N; meta().timing[S.clip] = mv.ms; meta().frames[S.clip] = N; rebake(S.clip, false); }
     var ed = {};
     Object.keys(mv.keys).forEach(function (bn) {
@@ -5104,7 +5152,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var kf = clipKeyFrames(S.clip);                             /* the action is now this one move (one block) */
     segAll()[S.clip] = {n: N, list: kf.length ? [{uid: segUid(), name: it.name + (mirror ? " (mirrored)" : ""), a: kf[0], b: kf[kf.length - 1]}] : []};
     SEG.sel = null;
-    afterKeys("Applied the move “" + it.name + "” to " + S.clip + ".");
+    afterKeys("Applied the move “" + it.name + "” to " + S.clip + (wasFb ? " (it replaces the action's old clip)" : "") + ".");
     if (mirror) eachKeyPose(true, mirrorHere, "Applied “" + it.name + "” mirrored; mirrored");
     buildActs();
     setFrame(0); setPlaying(true);                              /* a newly applied move plays from frame 0 (loops) until paused */
@@ -5214,10 +5262,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
     libPreviewEnd(true);
     var mv = it.stock ? stockMove(it) : it; if (!mv) return;
     setPlaying(false);
-    var n = S.clip, blocks = segBlocks(n), B = segBlend(), uid = segUid();
+    var n = S.clip, blocks, B = segBlend(), uid = segUid(), wasFb = !S.keyMode[n] && !!S.baseClips[n];
+    if (wasFb) {                                                 /* frame-by-frame: the clip as shown = the first move(s), then key poses (stillOf) */
+      var fN = frameCount(S.clips[n]);                           /* every frame of it, as one move */
+      blocks = [{uid: segUid(), name: "Original " + n, len: Math.max(1, fN), keys: shownMove(n, 0, fN)}];
+    } else blocks = segBlocks(n);
     if (blocks.length && blocks.every(function (b) { return !Object.keys(b.keys).length; })) blocks = [];
     blocks.push({uid: uid, name: it.name + (mirror ? " (mirrored)" : ""), len: Math.max(2, Math.round(mv.ms / 1000 * FPS)), keys: mv.keys});
-    var undoLen = S.undo.length; pushUndo();
+    var undoLen = S.undo.length; pushUndo(); if (wasFb) makeKeyed(n);
     var list = segLayout(n, blocks, B), me = list[list.length - 1];
     rebake(n, false); SEG.sel = uid;
     if (mirror) {                                                /* mirror only the new move's key poses */
