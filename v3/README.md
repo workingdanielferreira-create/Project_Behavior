@@ -1158,6 +1158,17 @@ FX** / **3D · Impact FX** (and "Punching FX" / "Impact FX").
   path every tick, so trails / afterimages / jets follow any punch clip. Forward = toward the target (else the way the fist
   moves). `swing_ticks` = ticks from the effect's start to the contact beat (set the start frame so it lands on the hit),
   `hold_ticks` = linger. Visual only by default.
+- **Chidori** (`pfx_chidori`, Daniel 2026-12-29, presets "Chidori" and "Spiral lightning (0.1 wind)"; picked from GIF mocks
+  in the project folder `chidori/`, mock maths `chidori_mock_render.py` `variant_g`): a white-hot core swallows the hand,
+  erratic bolts crackle out of it, and when the hand moves fast (`wake_min_ms`..`wake_max_ms` m/s) it leaves a lightning
+  WAKE that flows like the 0.1 wind spiral: the hand's real 3D path (`C.path`, `HYPERFX.pathTicks` = trail life) is re-run
+  each frame through 3D ports of `laser/worldfx.py` `Trail` (`ChiTrail`: carry 35 %, momentum 90 %, swing 40 %) and
+  `trail_ribbons` (`chiRibbons`: thins where stretched, wears and parts). The coil is OFF (strands fan apart along the flow);
+  `chi_spiral` on = the 0.1 spiral itself. Along each ribbon: coarse kinks across the flow + fine jag (`chiJag`, only
+  perpendicular), crossing strands, side-on forks; near an end that thins away the bolt breaks into separate pieces slid on
+  along its own flow (`break_pct`, `break_slide_pct`), and after contact the breaking crawls in toward the hand as it dies.
+  Contact burst = a forked bolt that breaks apart. Bolt = white core + blue sleeves, all additive (`CHIDORI_PARTS` in
+  fx3d.js); the maths runs in the mock's units (`CHI_U` = 120 / 28) so it plays like the GIF. Settings panel `UI.pfx_chidori`.
 - **Impact FX** (`ifx_*`: shockwave crater, spark star, distortion ripple, pierce-through blast, inferno burst, thunderclap,
   glacial shatter, void implosion, earthsplitter, sonic boom): standalone hit FX, preset anchor `target`, Motion static,
   forward = caster -> target (pierce / sonic / earthsplitter blow out the far side). Hit once in its first `swing_ticks`+1
