@@ -1242,8 +1242,43 @@ details.adv[open] > summary { margin-bottom: 6px; }
     S.home = {}; S.bindWorld = {};
     if (typeof CAM !== "undefined") { CAM.follow = null; CAM.anim = null; }
   }
+  /* Weapon_R / Weapon_L (+ WeaponTip_*) for a body that has none (Daniel 2026-12-29: "the base models also aren't able
+     to have weapons added to their animations within Rig Forge": the Weapons panel builds the weapon on these bones,
+     which only the shared game body had). Placed as Character Studio places them (char3d.js c3dWeaponBones /
+     c3dPlaceWeaponBones, no grip offset): at the middle of the fist, the weapon line out of the thumb side (pinky knuckle
+     -> index knuckle). Plain bones, no skin: saved with the body, so the game, Character Studio and FX Studio 3D find
+     them (char3d.js keeps a base's own Weapon bones). Returns the names added. */
+  function addWeaponBones(scene) {
+    var added = [], v = function (n) { var o = scene.getObjectByName(n); return o ? o.getWorldPosition(new THREE.Vector3()) : null; };
+    scene.updateMatrixWorld(true);
+    ["R", "L"].forEach(function (s) {
+      var side = s === "R" ? "Right" : "Left", hand = scene.getObjectByName(side + "Hand");
+      if (!hand || !hand.isBone) return;
+      var had = scene.getObjectByName("Weapon_" + s);
+      if (had) {                                               /* saved before: a bone outside every skin loads as a plain node; a bone again */
+        [had, had.getObjectByName("WeaponTip_" + s)].forEach(function (o) {
+          if (!o || o.isBone || !o.parent) return;
+          var nb = new THREE.Bone(); nb.name = o.name; nb.position.copy(o.position); nb.quaternion.copy(o.quaternion); nb.scale.copy(o.scale); nb.userData = o.userData;
+          o.children.slice().forEach(function (k) { nb.add(k); }); o.parent.add(nb); o.parent.remove(o);
+        });
+        return;
+      }
+      var h = v(side + "Hand"), mid = v(side + "HandMiddle1"), ix = v(side + "HandIndex1"), pk = v(side + "HandPinky1");
+      var centre = mid ? h.clone().lerp(mid, 0.75) : h, axis = ix && pk ? ix.clone().sub(pk).normalize() : null;
+      var w = new THREE.Bone(); w.name = "Weapon_" + s; hand.add(w);
+      var hq = hand.getWorldQuaternion(new THREE.Quaternion()), ws = hand.getWorldScale(new THREE.Vector3());
+      w.position.copy(centre).applyMatrix4(hand.matrixWorld.clone().invert());
+      if (axis) w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.applyQuaternion(hq.invert()).normalize());
+      var t = new THREE.Bone(); t.name = "WeaponTip_" + s; t.position.set(0, 0.1 / Math.max(1e-6, ws.y), 0); w.add(t);   /* 10 cm in the world, whatever the file's units */
+      added.push(w.name, t.name);
+    });
+    scene.updateMatrixWorld(true);
+    return added;
+  }
   function onLoaded(gltf, name, handle) {
     clearModel();
+    var wAdded = addWeaponBones(gltf.scene);
+    if (wAdded.length && S.rigApplied && S.rigOrig && S.rigOrig !== gltf) addWeaponBones(S.rigOrig.scene);   /* the file's own body (what Save writes) gets them too */
     var root = gltf.scene; S.root = root; S.fileName = name; S.fileHandle = handle || null;
     S.slim = gltf.slim || null; S.borrowed = gltf.borrowed || "";
     S.rigMap = gltf.scene.userData && gltf.scene.userData.pb_bone_map ?

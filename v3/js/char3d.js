@@ -420,9 +420,9 @@ function c3dXferBody(ch, file) { const i = c3dPartInfo(file), sex = i.sex || ch.
    does. They are plain bones (no skin), placed again after every bake, and moved by the design's grip offsets. */
 function c3dWeaponBones(ch) { ch.wb = {};
   ['R', 'L'].forEach(s => { const hand = ch.bones[(s === 'R' ? 'Right' : 'Left') + 'Hand']; if (!hand) return;
-    let w = ch.bones['Weapon_' + s], own = false;
-    if (!w) { w = new THREE.Bone(); w.name = 'Weapon_' + s; hand.add(w); own = true; ch.bones[w.name] = w; }
-    let t = ch.bones['WeaponTip_' + s];
+    let w = ch.bones['Weapon_' + s] || ch.model.getObjectByName('Weapon_' + s), own = false;   // a base saved by Rig Forge 3D has its own (a plain node: outside every skin)
+    if (!w) { w = new THREE.Bone(); w.name = 'Weapon_' + s; hand.add(w); own = true; } ch.bones[w.name] = w;
+    let t = ch.bones['WeaponTip_' + s] || w.getObjectByName('WeaponTip_' + s); if (t) ch.bones[t.name] = t;
     if (!t) { t = new THREE.Bone(); t.name = 'WeaponTip_' + s; t.position.set(0, .1, 0); w.add(t); ch.bones[t.name] = t; }
     ch.wb[s] = {w, t, own, p0: w.position.clone(), q0: w.quaternion.clone()}; }); }
 function c3dPlaceWeaponBones(ch) {

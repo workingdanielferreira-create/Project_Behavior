@@ -407,6 +407,12 @@ loaded at a time, last pick remembered; **Rename…** beside it sets the pack's 
 from its own clip, looping, without touching the action (↑ ↓ step through the list, Enter = Apply, Esc / Stop preview /
 Play / a frame step / another action = back to the action). Update V3 always overwrites the hero packs (generated).
 
+**Weapons on any body (Daniel 2026-12-29: "the base models also aren't able to have weapons added to their animations
+within Rig Forge").** The Weapons panel builds on `Weapon_R` / `Weapon_L` (+ `WeaponTip_*`), which only the shared game body
+had. A body without them now gets them on open (`addWeaponBones`, placed like Character Studio's `c3dWeaponBones`: middle
+of the fist, weapon line out of the thumb side), and Save writes them into the base (a base with a Rig Studio rig too).
+Saved, they load as plain nodes (outside every skin): Rig Forge makes them bones again, char3d.js / rigfit.js find them by name.
+
 **A move replaces a frame-by-frame action (Daniel 2026-12-29: on Sasuke a move applied over the ultimate played "while
 still doing the ultimate's animations").** Bases (and every clip retargeted onto one) are frame by frame: their keys are
 changes ON the old clip, so between keys and on bones the move leaves alone the old clip still moved. Fighters' clips are
