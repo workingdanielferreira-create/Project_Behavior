@@ -2,7 +2,7 @@
   "format": "pb_char3d",
   "version": 1,
   "name": "Lucia",
-  "base": "lucia_female",
+  "base": "dl_sasuke",
   "skin": "",
   "skin_tint": "#ffffff",
   "height": 1.8,
@@ -71,77 +71,51 @@
   "auto_own": true,
   "fit_on": true,
   "base_meshes": {
-    "Lucia_Female_Top": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Bar_1": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Bar": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Cloth_01_1": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Cloth_01": {
-      "on": false,
-      "tint": "#ffffff"
-    },
-    "CP_Lousia_Hair_1": {
+    "Sword": {
       "on": true,
       "tint": "#ffffff",
-      "swing": 1
+      "swing": 0,
+      "pos": [
+        0,
+        0.126,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        37
+      ],
+      "scale": 1
     },
-    "CP_Lousia_Hair": {
-      "on": true,
-      "tint": "#ffffff",
-      "swing": 1
-    },
-    "geometry-2": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "geometry-2_7": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "geometry-2_10": {
+    "Robe": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_4": {
+    "Skin": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_3": {
+    "Pants": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_5": {
+    "Shirt": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_2": {
+    "Mouth": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_1": {
+    "Face": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_8": {
+    "Eye_L": {
       "on": true,
       "tint": "#ffffff"
     },
-    "geometry-2_6": {
-      "on": true,
-      "tint": "#ffffff"
-    },
-    "geometry-2_9": {
+    "Eye_R": {
       "on": true,
       "tint": "#ffffff"
     }
@@ -215,7 +189,7 @@
     "hair": "#1a1412"
   },
   "notes": "",
-  "base_file": "bases/supplied_bases/Lucia_Female.glb",
+  "base_file": "bases/downloads/Sasuke.glb",
   "skin_file": "",
   "part_bodies": []
 }
