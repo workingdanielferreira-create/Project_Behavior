@@ -1116,6 +1116,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
           if (!info) { status("Could not apply " + rigRel(rel) + "; showing " + name + " without it.", true); go(gltf); return; }
           S.rigApplied = {rel: rigRel(rel), info: info};
           S.rigOrig = gltf;                /* the body as the file has it (no rig): Save writes the clips back onto it (exportGlb) */
+          S.rigSame = rtSame(rtRest(gltf.scene), rtRest(g2.scene));   /* read before anything here moves a bone: how rtClips brings the clips in below */
           if (gltf.animations.length) {
             var clips = {};
             try { clips = rtClips(gltf.animations, gltf.scene, g2.scene); }
@@ -3111,6 +3112,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
         if (same) { if (okeys[n]) keep[n] = okeys[n]; return orig[n]; }
         if (S.keyMode[n]) { c = applyEdits(lenBase(n), n, 1); c.name = n; }   /* key poses: fitted back from every frame (rtClips samples only a clip's own times), eases kept */
         var r = rtClips([c], root, src)[n] || c; r.name = n;
+        /* the way back must undo the way in (Daniel 2026-12-29, Sasuke's feet tipped onto the heels a bit more on EVERY
+           save): opening plays the file's clips as they are when both skeletons rest alike (rtSame), but here a weapon
+           moved in its grip made the skeletons differ, so rtClips re-aimed every bone at its moved joint, each time.
+           Bones rest alike = their tracks go back as they are; only the weapons are fitted */
+        if (S.rigSame && r !== c) {
+          r.tracks = r.tracks.filter(function (t) { return /^Weapon_/.test(t.name); });
+          c.tracks.forEach(function (t) { if (!/^Weapon_/.test(t.name)) r.tracks.push(t.clone()); });
+        }
         /* only tracks of nodes the file's body has (bones the rig adds live in the .rig.json): the exporter drops a
            whole clip over one track it cannot bind */
         r.tracks = r.tracks.filter(function (t) { var nn = THREE.PropertyBinding.parseTrackName(t.name).nodeName; return !!src.getObjectByName(nn); });

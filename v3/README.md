@@ -422,6 +422,9 @@ action (still rest base, `stillOf` / `makeKeyed`; bone tracks only, the old clip
 it plays only the new move; **+ Add after** keeps the old clip as the first move "Original <action>" (every frame a key)
 with the new one after it. One undo step brings the old clip back (`S.data.keyed`, `S.fbBase`). Saved as a key-pose
 clip (`pb_keys`); on a base with a Rig Studio rig it is fitted back from every frame (eases kept).
+Saving a base with a Rig Studio rig must undo exactly what opening it did (`S.rigSame`, Daniel 2026-12-29): opening plays
+the clips as they are when both skeletons rest alike (`rtSame`), and Save must then write them back as they are. It re-aimed
+them at the moved joints instead once a weapon had been moved in its grip, which tipped Sasuke's feet 4-5 degrees up per save.
 
 **Several moves on one action (Daniel 2026-11-29).** Pose + move library: **Apply** still replaces the action with one
 move; **+ Add after** / **+ Add mirrored after** chain the picked move AFTER the moves already on the action (the action
