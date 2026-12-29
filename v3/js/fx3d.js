@@ -93,6 +93,8 @@ const CARD_FITS = ['fx', 'centre'], CARD_SIZES = ['exact', 'pow2'];
 if (G.EBLADE3D) Object.assign(DEF3D, G.EBLADE3D.DEF);
 // Ground cleave keys (cleave3d.js, Daniel 2026-12-06): cv_* on the same fx3d block
 if (G.CLEAVE3D) Object.assign(DEF3D, G.CLEAVE3D.DEF);
+// Black flame keys (flame3d.js Amaterasu, Mr D 2026-12-29): am_* on the same fx3d block
+if (G.FLAME3D) Object.assign(DEF3D, G.FLAME3D.DEF);
 const KB_DIRS = ['auto', 'line', 'facing', 'travel'];
 const RENDERS = ['auto', '3d', 'card'];
 const CHUNKS = ['shard', 'ball', 'cube'];
@@ -203,6 +205,7 @@ function blade3(fx, c) {
 function is3d(fx, c) {
   c = c || cfg3d(fx); if (!fx || c.render === 'card') return false;
   if (G.CLEAVE3D && G.CLEAVE3D.isCleave(fx, c)) return true;   // a ground cleave (cleave3d.js)
+  if (G.FLAME3D && G.FLAME3D.isFlame(fx, c)) return true;   // a black flame (flame3d.js)
   if (fx.prim === 'sprite') return !(fx.params && fx.params.shape === 'blade') || !!(G.EBLADE3D && G.EBLADE3D.isSwarm(fx, c)) || blade3(fx, c);
   if (strikeKind(fx) || bladeKind(fx) || gunKind(fx) || hyperKind(fx)) return true;
   return TOON_PRIMS.indexOf(fx.prim) >= 0;
@@ -1292,7 +1295,7 @@ Runner.prototype.swingHits = function (ctx, c, hc, K, m, now) {
    emitter's other copies are ignored); the swarm then lives on its own clock (it outlives the 2D instance and its lane),
    places its blades, strikes and hits every tick. */
 Runner.prototype.tickSwarms = function (ctx, frz) {
-  const EB = G.EBLADE3D, CV = G.CLEAVE3D; if (!EB && !CV) return;
+  const EB = G.EBLADE3D, CV = G.CLEAVE3D, FL = G.FLAME3D; if (!EB && !CV && !FL) return;
   for (const l of this.lanes) {
     this.cur = l;
     for (const inst of l.player.insts) {
@@ -1303,6 +1306,12 @@ Runner.prototype.tickSwarms = function (ctx, frz) {
         if (seen.has(key)) continue; seen.add(key);
         try { this.swarms.push(new CV.Cleave({runner: this, inst, ctx, c: inst._c, rgb: FXK.colorPair(inst.fx, this.lut)[0], palette: this.o.palette || {}, X: l.X.clone(),
           seed: ((inst.seed || 1) ^ strHash(key) ^ Math.imul(l.id, 7919)) >>> 0})); } catch (err) { console.error('cleave3d', err); }   // l.id differs per cast: no two alike
+        continue;
+      }
+      if (inst._s3 === 'flame' && FL) {   // a black flame (flame3d.js): one per effect per lane, on its own clock, on the target
+        const src = inst.src || inst.fx, key = 'am|' + String(src.id || src.name || 'flame'), seen = l._sw || (l._sw = new Set());
+        if (seen.has(key)) continue; seen.add(key);
+        try { this.swarms.push(new FL.Flame({runner: this, inst, ctx, c: inst._c, X: l.X.clone(), seed: ((inst.seed || 1) ^ strHash(key) ^ Math.imul(l.id, 7919)) >>> 0})); } catch (err) { console.error('flame3d', err); }
         continue;
       }
       if (inst._s3 !== 'swarm' || !EB) continue;
@@ -1326,7 +1335,7 @@ Runner.prototype.initInst = function (l, inst) {
   if (inst._c) return;
   const src = inst.src || inst.fx; inst._c = src._c3 || cfg3d(src); inst._r3 = is3d(inst.fx, inst._c); inst._lay = layOf(inst.fx, inst._c);
   // a 3D strike: drawn as 3D shapes (+ a card for its ink / gritty parts), hit by FX Studio's own punch / kick line
-  inst._s3 = inst._r3 ? (G.CLEAVE3D && G.CLEAVE3D.isCleave(inst.fx, inst._c) ? 'cleave' : '') || (G.EBLADE3D && G.EBLADE3D.isSwarm(inst.fx, inst._c) ? 'swarm' : '') || (blade3(inst.fx, inst._c) ? 'blade3' : '') || strikeKind(inst.fx) || bladeKind(inst.fx) || gunKind(inst.fx) || hyperKind(inst.fx) : ''; if (inst._s3) { inst._r3 = false; inst._lay = inst._c.lay === 'auto' ? 'side' : inst._lay; }
+  inst._s3 = inst._r3 ? (G.FLAME3D && G.FLAME3D.isFlame(inst.fx, inst._c) ? 'flame' : '') || (G.CLEAVE3D && G.CLEAVE3D.isCleave(inst.fx, inst._c) ? 'cleave' : '') || (G.EBLADE3D && G.EBLADE3D.isSwarm(inst.fx, inst._c) ? 'swarm' : '') || (blade3(inst.fx, inst._c) ? 'blade3' : '') || strikeKind(inst.fx) || bladeKind(inst.fx) || gunKind(inst.fx) || hyperKind(inst.fx) : ''; if (inst._s3) { inst._r3 = false; inst._lay = inst._c.lay === 'auto' ? 'side' : inst._lay; }
   inst._pv = inst._c.pivot === 'figure' ? l.fig.slice() : [inst.x, inst.y];
   inst._sp = [inst.x, inst.y];   // its start point (rot_centre spawn)
   const an = typeof inst.fx.anchor === 'string' ? inst.fx.anchor.replace(/^3d:/, '') : '';
@@ -1485,7 +1494,7 @@ Runner.prototype.hits = function (l, ctx) {
   this.curXf = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false};   // kbDir's own (travel)
   for (const inst of l.player.insts.slice()) {
     const b = inst.fx.battle; if (!b || !b.deals_damage || inst.dead) continue;
-    this.initInst(l, inst); if (inst._s3 === 'swarm' || inst._s3 === 'cleave') continue;   // the swarm's own blades / the cleave's own parts hit (eblade3d.js / cleave3d.js)
+    this.initInst(l, inst); if (inst._s3 === 'swarm' || inst._s3 === 'cleave' || inst._s3 === 'flame') continue;   // the swarm's own blades / the cleave's own parts hit (eblade3d.js / cleave3d.js)
     const path = this.sweep(inst), x1 = inst.x, y1 = inst.y, over = inst.age >= inst.life;
     if (path) path.push([x1, y1]);
     let ended = false;
@@ -3168,7 +3177,7 @@ let RID = 0;
    opts.hidden: hide body-bound FX (blinked out). */
 Runner.prototype.draw = function (cam, H, opts) {
   const ctx = this.ctx; this.cards.forEach(c => { c.used = false; }); this.toons.forEach(t => { t.used = false; }); this.auras.forEach(a => { a.used = false; });
-  (this.swarms || []).forEach(s => s.setVisible(!!ctx)); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => { k.mesh.setVisible(!!ctx); if (k.sm) k.sm.setVisible(!!ctx); }); (this.swGashes || []).forEach(g => g.setVisible(!!ctx));
+  (this.swarms || []).forEach(s => { s.setVisible(!!ctx); if (ctx && s.view) try { s.view(cam); } catch (err) { console.error('fx3d view', err); } }); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => { k.mesh.setVisible(!!ctx); if (k.sm) k.sm.setVisible(!!ctx); }); (this.swGashes || []).forEach(g => g.setVisible(!!ctx));
   if (!ctx) { this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); return; }
   const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position;
   _cr.set(1, 0, 0).applyQuaternion(cam.quaternion); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cf.set(0, 0, 1).applyQuaternion(cam.quaternion);
@@ -3176,7 +3185,7 @@ Runner.prototype.draw = function (cam, H, opts) {
   for (const l of this.lanes) for (const inst of l.player.insts) {
     if (hidden && FXK.bodyBound(inst)) continue;
     this.initInst(l, inst);
-    if (inst._s3 === 'swarm' || inst._s3 === 'blade3' || inst._s3 === 'cleave') continue;   // drawn by its swarm / its 3D blade (eblade3d.js) / its cleave (cleave3d.js), placed each tick
+    if (inst._s3 === 'swarm' || inst._s3 === 'blade3' || inst._s3 === 'cleave' || inst._s3 === 'flame') continue;   // drawn by its swarm / its 3D blade (eblade3d.js) / its cleave (cleave3d.js), placed each tick
     if (inst._r3) { solid.push([l, inst]); continue; }   // 3D cel-shaded shape, no card
     if (inst._s3) { solid.push([l, inst]); if (!strikeCard(inst)) continue; }   // 3D strike (+ a card for its ink / gritty parts)
     const src = inst.src || inst.fx, k = l.id + '|' + (src.id || src.name) + (inst._c.pivot === 'spawn' ? '|' + inst.seed + '|' + (inst.ep == null ? '' : inst.ep) : '')
@@ -3263,7 +3272,7 @@ Runner.prototype.worldFx = function () {
       if (inst.dead || inst.age < 0 || prim === 'ghost' || prim === 'particles') continue;
       if ((prim === 'sprite' || prim === 'glow') && inst.age >= inst.life) continue;
       try {
-        this.initInst(l, inst); if (inst._s3 === 'swarm' || inst._s3 === 'cleave') continue;   // its striking blades are listed below (a cleave digs through planetCleave itself)
+        this.initInst(l, inst); if (inst._s3 === 'swarm' || inst._s3 === 'cleave' || inst._s3 === 'flame') continue;   // its striking blades are listed below (a cleave digs through planetCleave itself)
         this.xform(l, inst, xf); this.axes(l, xf);
         const P = fx.params || {}, b = fx.battle || {}, mk = fx.motion && fx.motion.kind;
         const e = {inst, prim, moving: prim === 'beam' || (!!mk && mk !== 'attached' && mk !== 'orbit'), H: null, T: null, r: 0,

@@ -106,6 +106,7 @@ Settings and teams are saved between sessions.
 | `gravity.js` | jumps: R = jump / double jump, F = fast fall, gravity; flight (R / F climb / descend) only for kits that can fly |
 | `combat.js` | actions, triggers, hits, damage, stun, K.O., reactions, tagging, projectiles |
 | `cleave3d.js` | **Ground cleaves** (shared with FX Studio 3D + World Studio 3D, hooked in by `fx3d.js`): a sprite effect with `fx3d.cv_style` set = one 3D cleave: fissure / furrow / cross crater / pressure wave / sky blade, slabs, light geysers, debris, its own hits; cuts the planet through `planet.js planetCleave` -> `world3d.js cleaveOp` |
+| `flame3d.js` | **Black flames** (`FLAME3D`, shared by the game + FX Studio 3D, hooked in by `fx3d.js`): a sprite effect with `fx3d.am_style` set = Amaterasu, folded black fire that lights on the target and burns outward (README "Black flames") |
 | `eblade3d.js` | **Ethereal blade swarms** (shared with FX Studio 3D, hooked in by `fx3d.js`): a blade effect with `fx3d.eb_swarm` on = one 3D swarm: portals, hundreds of blades, formation, strike, 3D blade hits |
 | `fx3d.js` | **FX 3D runtime** (shared with FX Studio 3D): the basic FX kinds as 3D cel-shaded shapes, the rest as FX Studio's 2D drawings on cards placed in 3D, 3D anchors from the bones, every-enemy hits (3D shapes hit with their 3D shape), `move3d` planner |
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
@@ -2102,6 +2103,25 @@ Studio 3D (click test, section **Cleaves**).
   Tectonic Crescent, attack_air_special = Shatter Cross, ultimate = Sky Gate Rain + Heaven Splitter as the finisher.
 - World Studio 3D: pick "Click: cleave · ..." and click the planet: the planet turns so that spot is on top, the spin
   stops, and the cleave runs from there away from the camera ("Again" repeats it).
+
+## Black flames: Amaterasu (Mr D 2026-12-29)
+
+Black fire in an origami style, as in Naruto: the caster looks at the target and the fire is simply there. It starts as a
+small flame on one spot of the body, then quickly burns outward and keeps burning. Runtime `js/flame3d.js` (`FLAME3D`).
+FX Studio 3D: "+ Add from preset…", family **Black flames**, section **Black flame (Amaterasu)**.
+
+- `fx3d.am_style: amaterasu` = `_s3 'flame'` in `fx3d.js`; `Runner.tickSwarms` runs one `FLAME3D.Flame` per effect per cast
+  on its own clock (it outlives the action). `view(cam)` rebuilds the triangles once per drawn frame.
+- Look: every tongue is a flat hard-edged folded shard (3-5 straight bends, a crease, 4 flat tones black -> slate), all combed
+  along one flow (outward + up + writhe). Shards take a new shape every 80 ms while they move every tick. The halo darkens;
+  it never glows. Black fire needs something lighter behind it.
+- Target = the locked enemy; with no lock-on, the one in front of the caster (40 deg either side, 30 m); nobody = a spot 4 m ahead.
+  The fire follows the target's real bones (`enemies[].body`); K.O. / blink = it burns on where it was.
+- Settings `am_*`: start spot, small flame first (ms), burns outward in (ms), burns for, dies in, delay, size, density, shard
+  length, speed, outward pull, torn tongues, chaos, fold depth, halo, follow, three colours. Damage = the effect's own
+  `battle` (every `rehit_ticks` while it burns; 0 = once).
+- Caps: 2600 shards / 42000 triangles per fire.
+- FX Studio 3D has a **Backdrop** choice (auto / dark / light, preview only): auto turns the stage light while the action has a black flame.
 
 ## Impact FX: anime environmental impacts (Daniel 2026-12-06)
 
