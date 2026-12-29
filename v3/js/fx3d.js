@@ -1650,11 +1650,16 @@ const GUN_LOOK = {tracer: [], pellet: [], slug: ['rings', 'star', 'shock'], orb:
 const GUN_STYLE = {gatling: ['barrels', 'heat'], charged_blast: ['charge_orb', 'charge_streaks', 'charge_rings', 'lightning'], sniper_rail: ['laser', 'reticle']};
 const HYPER_PARTS = [P_('glows', 'Glows & orbs', 'Every sphere: flashes, fists, fireballs, mist'), P_('streaks', 'Streaks, bolts & flames', 'Every tube: speed lines, flame tongues, lightning, jets'),
   P_('rings', 'Rings', 'Shock / pressure / vortex rings'), P_('debris', 'Debris & shards', 'Rocks, ice, chips')];
+// Chidori (hyperfx.js pfx_chidori, Daniel 2026-12-29): its own parts; the glows are additive in its preset
+const CHIDORI_PARTS = [P_('core', 'Hand core', 'The white-hot ball swallowing the hand'), P_('core_glow', 'Core glow', 'The blue bloom round it'),
+  P_('crackle', 'Crackle', 'Bolts jumping out of the core'), P_('crackle_glow', 'Crackle glow'), P_('bolts', 'Wake lightning', 'The lightning the hand drags behind it'),
+  P_('bolts_glow', 'Wake glow'), P_('pieces', 'Broken-off tips', 'The pieces the dying ends break into'), P_('pieces_glow', 'Broken-off tips glow'),
+  P_('burst', 'Contact burst', 'The forked bolt on the contact beat')];
 // a part list for an effect: [[id, label, hint]]
 function partsOf(fx) {
   if (!fx) return [];
   const sk = strikeKind(fx), bk = bladeKind(fx), gk = gunKind(fx);
-  if (hyperKind(fx)) return HYPER_PARTS;
+  if (hyperKind(fx)) return fx.params && fx.params.style === 'pfx_chidori' ? CHIDORI_PARTS : HYPER_PARTS;
   if (sk === 'serious') return SERIOUS_PARTS;
   if (sk) return STRIKE_PARTS;
   if (bk) return BLADE_PARTS[bk] || [];
@@ -2173,7 +2178,7 @@ Runner.prototype.drawHyper = function (l, inst, xf) {
   const loc = (W, out) => { _hA.copy(W).sub(O); out.push([_hA.dot(F) / Us, _hA.dot(V) / Us, _hA.dot(S) / Us]); };
   const path = []; let sp = 0;
   if (punch) {
-    for (let k = 12; k >= 0; k--) if (this.boneAt(inst, id, inst.age - k, _hB)) loc(_hB, path);
+    for (let k = H.pathTicks ? H.pathTicks(P) : 12; k >= 0; k--) if (this.boneAt(inst, id, inst.age - k, _hB)) loc(_hB, path);   // Chidori keeps its whole wake's worth
     const n = path.length; if (n > 1) sp = Math.hypot(path[n - 1][0] - path[n - 2][0], path[n - 1][1] - path[n - 2][1], path[n - 1][2] - path[n - 2][2]);
   }
   const gy = (num(l.groundY, 0) + 0.03 - O.y) / Us / Math.max(0.3, V.y);
@@ -2200,7 +2205,7 @@ Runner.prototype.drawHyper = function (l, inst, xf) {
   const dirW = (d, out) => out.set(0, 0, 0).addScaledVector(F, d[0]).addScaledVector(V, d[1]).addScaledVector(S, d[2]).normalize();
   for (const e of shapes) {
     const cc = e.core === false ? noCore(c) : c, ink = (e.ink == null ? 1 : e.ink) * c.toon_ink_m, P0 = w(e.p, new THREE.Vector3());
-    this.pt(e.k === 'sph' ? 'glows' : e.k === 'tube' ? 'streaks' : e.k === 'ring' ? 'rings' : e.k === 'aura' ? '' : 'debris', O);
+    this.pt(e.part || (e.k === 'sph' ? 'glows' : e.k === 'tube' ? 'streaks' : e.k === 'ring' ? 'rings' : e.k === 'aura' ? '' : 'debris'), O);   // a shape may name its own part (Chidori)
     if (e.k === 'sph') {
       let st = null;
       if (e.st > 1.01 && e.d) { const q = new THREE.Quaternion().setFromUnitVectors(XV, dirW(e.d, _hA)); st = {q, x: e.st, y: 1, z: 1}; }

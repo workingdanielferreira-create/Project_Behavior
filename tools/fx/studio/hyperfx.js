@@ -26,7 +26,7 @@
 var FXK = function () { return G.FXK; };
 var D = Math.PI / 180, TAU = Math.PI * 2;
 var PUNCH = ["pfx_speed_burst", "pfx_afterimage", "pfx_vacuum_cone", "pfx_flame_fist", "pfx_thunder_fist",
-  "pfx_frost_fist", "pfx_void_fist", "pfx_cyclone_hook", "pfx_rocket_jab", "pfx_phantom_rush"];
+  "pfx_frost_fist", "pfx_void_fist", "pfx_cyclone_hook", "pfx_rocket_jab", "pfx_phantom_rush", "pfx_chidori"];
 var IMPACT = ["ifx_shock_crater", "ifx_spark_star", "ifx_ripple_dome", "ifx_pierce_through", "ifx_inferno_burst",
   "ifx_thunderclap", "ifx_glacial_shatter", "ifx_void_implosion", "ifx_earthsplitter", "ifx_sonic_boom"];
 // Transformation FX (Daniel 2026-11-26, "the super saiyan transformation 3D FX"): charge / scream -> burst -> a golden
@@ -36,7 +36,7 @@ var TRANSFORM = ["tfx_golden_ascension"];
 var STYLES = PUNCH.concat(IMPACT, TRANSFORM);
 var NAMES = {pfx_speed_burst: "Speed-line burst", pfx_afterimage: "Afterimage fists", pfx_vacuum_cone: "Vacuum cone",
   pfx_flame_fist: "Blazing fist", pfx_thunder_fist: "Thunder knuckle", pfx_frost_fist: "Frost jab", pfx_void_fist: "Void knuckle",
-  pfx_cyclone_hook: "Cyclone hook", pfx_rocket_jab: "Rocket jab", pfx_phantom_rush: "Phantom rush",
+  pfx_cyclone_hook: "Cyclone hook", pfx_rocket_jab: "Rocket jab", pfx_phantom_rush: "Phantom rush", pfx_chidori: "Chidori",
   ifx_shock_crater: "Shockwave crater", ifx_spark_star: "Spark star", ifx_ripple_dome: "Distortion ripple",
   ifx_pierce_through: "Pierce-through blast", ifx_inferno_burst: "Inferno burst", ifx_thunderclap: "Thunderclap",
   ifx_glacial_shatter: "Glacial shatter", ifx_void_implosion: "Void implosion", ifx_earthsplitter: "Earthsplitter",
@@ -47,6 +47,12 @@ PUNCH.forEach(function (s) { DEFAULTS[s] = {radius: 5, length: 34, swing_ticks: 
 IMPACT.forEach(function (s) { DEFAULTS[s] = {radius: 14, length: 46, swing_ticks: 2, hold_ticks: 26, density: 1, hitstop_ticks: 5, shake_px: 7}; });
 DEFAULTS.pfx_phantom_rush.hold_ticks = 14; DEFAULTS.pfx_rocket_jab.swing_ticks = 6;
 DEFAULTS.ifx_void_implosion.hold_ticks = 32; DEFAULTS.ifx_earthsplitter.length = 80; DEFAULTS.ifx_sonic_boom.length = 70;
+// Chidori: held in the hand for the whole move (swing_ticks to the contact beat, hold_ticks after); chi_* = its own
+// settings (UI.pfx_chidori), wake speeds in m/s of the hand
+DEFAULTS.pfx_chidori = {radius: 3, length: 28, swing_ticks: 60, hold_ticks: 20, density: 1, hitstop_ticks: 0, shake_px: 0,
+  chi_spiral: false, chi_burst: true, size_pct: 100, core_pct: 100, thread_pct: 100, strands: 3, trail_ms: 460,
+  wake_min_ms: 2.2, wake_max_ms: 21, kink_pct: 100, cross_pct: 100, fork_pct: 100, break_pct: 100, break_slide_pct: 100,
+  crackle_pct: 100, crackle_len_pct: 100, flicker_ms: 80};
 DEFAULTS.ifx_thunderclap.hold_ticks = 24; DEFAULTS.ifx_ripple_dome.shake_px = 4;
 // transformation: swing_ticks = the charge, aura_s = how long the aura stays after the burst, radius = the burst's push
 // reach, length = the light pillar's height. Every look choice is its own setting (Daniel 2026-11-26: "fx-specific
@@ -93,7 +99,7 @@ var EL = {
   thunder: [[110, 160, 255], [235, 245, 255], [150, 90, 255]], frost: [[120, 215, 255], [232, 250, 255], [40, 120, 210]],
   void: [[140, 50, 235], [235, 140, 255], [16, 0, 34]], wind: [[150, 255, 215], [245, 255, 250], [40, 170, 150]],
   rock: [[128, 100, 80], [196, 172, 140], [70, 54, 44]]};
-var ELEMENT = {pfx_flame_fist: "fire", pfx_thunder_fist: "thunder", pfx_frost_fist: "frost", pfx_void_fist: "void",
+var ELEMENT = {pfx_flame_fist: "fire", pfx_thunder_fist: "thunder", pfx_chidori: "thunder", pfx_frost_fist: "frost", pfx_void_fist: "void",
   pfx_cyclone_hook: "wind", pfx_rocket_jab: "fire", ifx_inferno_burst: "fire", ifx_thunderclap: "thunder",
   ifx_glacial_shatter: "frost", ifx_void_implosion: "void", tfx_golden_ascension: "gold"};
 EL.gold = [[255, 204, 48], [255, 246, 186], [232, 118, 0]];
@@ -267,6 +273,236 @@ PF.pfx_thunder_fist = function (sh, inst, C, P, K) {
       sh.bolt(mid, br, 4, r, r * 0.1, K.d, a * 0.9, rn, {core: false, ink: 0.4}); }
     sh.sph(tip, r * (1.4 + rn()), WHITE, a, {ink: 0.5});
     if (k.after < 0.2) sh.sph([r, 0, 0], r * 2.6, K.h, 1 - k.after * 5, {core: false, ink: 0});
+  }
+};
+// 11 Chidori (Daniel 2026-12-29, his pick from the example GIFs v3-chidori: "G without the spiralling"): a white-hot core
+// swallows the hand, erratic lightning crackles round it, and the hand's motion leaves a lightning WAKE that flows like
+// the 0.1 wind spiral (laser/worldfx.py Trail / trail_ribbons, ported here to 3D unchanged): every point the hand lays
+// carries 35 % of its move on, keeps 90 % of that per tick and swings 40 % a tick toward a new heading, so the wake drags
+// behind, whips round a hard turn and drifts on. The thread is material: stretched by the motion it thins, friction
+// wears it, and where it wears through it parts. On that flow the bolt is erratic (big kinks off the line, uneven
+// width, crossing strands, forks, re-drawn every flicker_ms) and where it dies out at its ends the tips break off into
+// separate pieces slid on along the way that bit flows. Settings chi_* (UI.pfx_chidori). chi_spiral on = the 0.1
+// spring itself (example F, preset "Spiral lightning"). The maths runs in the example's own units (its stick figure
+// was 120 px tall, a fighter is 28 px: CHI_U) so it plays like the GIF Daniel picked; C.path = the hand's real path.
+var CHI_COOL = [74, 140, 255], CHI_U = 120 / 28, CHI_TICK_S = 0.016, CHI_DRAG = 0.9, CHI_TURN = 0.4, CHI_CARRY = 0.35, CHI_STEP = 10, CHI_BACK = 0.55;
+var CHI_SPRINGS = [[15, 0, 1], [19, 2.1, 0.8], [12, 4.2, 0.6]];   // [coil radius, phase, strength] (example px)
+function chiNum(P, k) { var v = P[k]; return v == null || v === "" || !isFinite(+v) ? DEFAULTS.pfx_chidori[k] : +v; }
+function chiPc(P, k) { return Math.max(0, chiNum(P, k)) / 100; }
+function chiLife(P) { return Math.max(4, Math.round(chiNum(P, "trail_ms") / ((FXK() && FXK().TICK_MS) || 16))); }
+function pathTicks(P) { return st(P) === "pfx_chidori" ? chiLife(P) + 6 : 12; }
+function v3sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function v3len(a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
+function v3nrm(a) { var n = v3len(a); return n > 1e-9 ? [a[0] / n, a[1] / n, a[2] / n] : [1, 0, 0]; }
+function v3cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+// across the flow: in the plane the camera mostly sees (f, v), never along it
+function chiAcross(t) { var n = v3cross(t, [0, 0, 1]); if (v3len(n) < 0.2) n = v3cross(t, [0, 1, 0]); return v3nrm(n); }
+function chiDriftAt(age) { var a = Math.max(0, age - 1); return (1 - Math.pow(CHI_DRAG, a)) / (1 - CHI_DRAG); }
+// one spring (laser/worldfx.py Trail): points [p, v, age, f, phase, rf, laid]
+function ChiTrail(sp, life, phase) { this.pts = []; this.sp = sp; this.life = life; this.phase = phase; this.lx = null; this.f = null; this.rf = null; this.cv = null; }
+ChiTrail.prototype.add = function (x, v) {
+  var sp = this.sp, lo = sp.min_speed, hi = Math.max(lo + 1, sp.max_speed);
+  var ft = v > 0 ? cl((v - lo) / (hi - lo)) : 0.5;
+  this.f = this.f == null ? ft : this.f + (ft - this.f) * 0.4;
+  var tgt = 1 + cl((v - lo) / Math.max(1, hi - lo));   // speed_radius, radius_speed_pct 100
+  this.rf = this.rf == null ? tgt : this.rf + (tgt - this.rf) * 0.4;
+  if (this.lx == null) { this.lx = x.slice(); this.pts.push([x.slice(), [0, 0, 0], 0, this.f, this.phase, this.rf, 0]); return; }
+  var d = v3sub(x, this.lx), ds = v3len(d);
+  if (ds < 0.5) return;
+  var f = this.f, last = this.pts.length ? this.pts[this.pts.length - 1] : null, fa = last ? last[3] : f, ra = last ? last[5] : this.rf;
+  var pitch = Math.max(4, Math.max(lo, Math.min(hi, v > 0 ? v : (lo + hi) * 0.5)) / Math.max(0.1, sp.spin_hz));
+  pitch *= 1 + 2 * f * f;
+  var n = Math.max(1, Math.min(30, Math.ceil(ds / CHI_STEP))), c = [d[0] * CHI_CARRY, d[1] * CHI_CARRY, d[2] * CHI_CARRY];
+  var p = this.cv || c;
+  c = [p[0] + (c[0] - p[0]) * CHI_TURN, p[1] + (c[1] - p[1]) * CHI_TURN, p[2] + (c[2] - p[2]) * CHI_TURN];
+  for (var k = 1; k <= n; k++) {
+    var a = k / n;
+    this.phase += 2 * Math.PI * (ds / n) / pitch;
+    this.pts.push([[this.lx[0] + d[0] * a, this.lx[1] + d[1] * a, this.lx[2] + d[2] * a],
+      [p[0] + (c[0] - p[0]) * a, p[1] + (c[1] - p[1]) * a, p[2] + (c[2] - p[2]) * a], 1 - a, fa + (f - fa) * a, this.phase, ra + (this.rf - ra) * a, ds / n]);
+  }
+  this.cv = c;
+  if (this.pts.length > 400) this.pts.splice(0, this.pts.length - 400);
+  this.lx = x.slice();
+};
+ChiTrail.prototype.step = function () {
+  for (var i = 0; i < this.pts.length; i++) this.pts[i][2] += 1;
+  var L = this.life; this.pts = this.pts.filter(function (q) { return q[2] < L; });
+};
+// the spring now -> runs of [x(3), width, alpha, back] (laser/worldfx.py trail_ribbons): worn through (width 0) = a gap
+function chiRibbons(t, r0, baseW) {
+  var pts = t.pts, n = pts.length; if (n < 2) return [];
+  var sp = t.sp, b = sp.tw, life = t.life, fadeT = life * 0.5, expand = sp.expand_pct / 100, streak = sp.streak_pct / 100, thin = sp.thin_pct / 100;
+  var i, j, k, m, fine = [pts[0]];
+  for (i = 1; i < n; i++) {
+    var qa = pts[i - 1], qb = pts[i], ub = cl(qb[2] / life), reach = r0 * qb[5] * (1 + expand * (1 - Math.pow(1 - ub, 3))) * b, dph = Math.abs(qb[4] - qa[4]);
+    k = Math.max(1, Math.min(16, Math.ceil(Math.max(dph * reach / 6, dph / (2 * Math.PI) * 24))));
+    for (j = 1; j <= k; j++) {
+      var a = j / k, q = [[0, 0, 0], [0, 0, 0], 0, 0, 0, 0, qb[6] / k];
+      for (m = 0; m < 3; m++) { q[0][m] = qa[0][m] + (qb[0][m] - qa[0][m]) * a; q[1][m] = qa[1][m] + (qb[1][m] - qa[1][m]) * a; }
+      for (m = 2; m < 6; m++) q[m] = qa[m] + (qb[m] - qa[m]) * a;
+      fine.push(q);
+    }
+  }
+  pts = fine; n = pts.length;
+  var base = pts.map(function (q) { var dr = chiDriftAt(q[2]); return [q[0][0] + q[1][0] * dr, q[0][1] + q[1][1] * dr, q[0][2] + q[1][2] * dr]; });
+  function amps(q, u) { var a0 = r0 * q[5] * (1 - streak * Math.pow(q[3], 1.5)) * b, g = 1 - Math.pow(1 - u, 3); return [a0 * (1 + expand * g), a0 * 1.1 * (1 + 0.04 * expand * g)]; }
+  function sweep(q, qp, u) { var dph = Math.abs(q[4] - qp[4]), th = 0.5 * (q[4] + qp[4]), A = amps(q, u); return dph * Math.hypot(A[1] * Math.sin(th), A[0] * Math.cos(th)); }
+  var seg = []; for (i = 0; i < n; i++) seg.push(1);
+  for (i = 1; i < n; i++) {
+    var q2 = pts[i], qp = pts[i - 1]; if (q2[6] <= 1e-6) continue;
+    var uq = cl(q2[2] / life), now = Math.hypot(v3len(v3sub(base[i], base[i - 1])), sweep(q2, qp, uq)), laid = Math.hypot(q2[6], sweep(q2, qp, 0));
+    seg[i] = now / Math.max(1e-6, laid);
+  }
+  seg[0] = n > 1 ? seg[1] : 1;
+  var out = [], tp = [1, 0, 0];
+  for (i = 0; i < n; i++) {
+    var q3 = pts[i], tt = v3sub(base[Math.min(n - 1, i + 1)], base[Math.max(0, i - 1)]);
+    if (v3len(tt) > 1e-6) tp = v3nrm(tt);
+    var nn = chiAcross(tp), age = q3[2], f = q3[3], ph = q3[4], u = cl(age / life), A2 = amps(q3, u), ramp = 0.35 + 0.65 * Math.min(1, age / 3);
+    var amp = A2[0] * ramp, cs = Math.cos(ph), al = A2[1] * ramp * cs, ac = amp * Math.sin(ph);
+    var x = [base[i][0] + tp[0] * al + nn[0] * ac, base[i][1] + tp[1] * al + nn[1] * ac, base[i][2] + tp[2] * al + nn[2] * ac];
+    var st_ = (seg[Math.max(0, i - 1)] + seg[i] + seg[Math.min(n - 1, i + 1)]) / 3, sf = Math.max(0.2, Math.min(1.6, 1 / Math.sqrt(Math.max(1e-3, st_))));
+    var wear = Math.pow(u, 1.2) * (1 + 0.5 * f), w = baseW * (1 - (1 - thin) * f) * Math.max(0, sf - wear);
+    var fo = age <= life - fadeT ? 1 : Math.max(0, (life - age) / fadeT), back = b >= 0.5 && amp > 0.5 && cs < 0;
+    var depth = b >= 0.5 ? 1 - (1 - CHI_BACK) * cl(0.5 - cs) : 1;
+    out.push([x, w, fo * depth, back]);
+  }
+  // whole strands, split where the thread wore through (the 0.1 runs, re-joined: they shared their joint points)
+  var strands = [], run = [], rb = null;
+  for (i = 0; i < n; i++) {
+    var o = out[i];
+    if (o[1] <= 0.15) { if (run.length) { run.push([o[0], 0, o[2]]); if (run.length >= 2) strands.push([run, rb]); } run = []; rb = null; continue; }
+    if (!run.length && i > 0 && out[i - 1][1] <= 0.15) run.push([out[i - 1][0], 0, out[i - 1][2]]);
+    if (run.length && o[3] !== rb) { run.push([o[0], o[1], o[2]]); if (run.length >= 2) strands.push([run, rb]); run = []; }
+    if (!run.length) rb = o[3];
+    run.push([o[0], o[1], o[2]]);
+  }
+  if (run.length >= 2) strands.push([run, rb]);
+  return strands;
+}
+// a jagged bolt A -> B as tube pieces (fine kinks, midpoint displacement), example units -> shapes in px
+// (midpoints pushed only ACROSS the segment, mostly in the plane the camera sees, as the example's 2D jag)
+function chiPerp(t, rnd) { var a = chiAcross(t), b = v3cross(t, a), k = (rnd() - 0.5) * 0.8; return v3nrm([a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]); }
+function chiJag(A, B, rnd, rough, depth) {
+  var pts = [A, B], disp = v3len(v3sub(B, A)) * rough;
+  for (var d = 0; d < depth; d++) {
+    var nx = [pts[0]];
+    for (var i = 1; i < pts.length; i++) {
+      var a = pts[i - 1], b = pts[i], t = v3nrm(v3sub(b, a)), n = chiPerp(t, rnd), o = (rnd() - 0.5) * 2 * disp;
+      nx.push([(a[0] + b[0]) / 2 + n[0] * o, (a[1] + b[1]) / 2 + n[1] * o, (a[2] + b[2]) / 2 + n[2] * o], b);
+    }
+    pts = nx; disp *= 0.55;
+  }
+  return pts;
+}
+// a direction turned deg..deg2 (rad) off t, round a random axis across it (forks: always side-on, never along the line)
+function chiTurn(t, rnd, lo, hi) { var n = chiPerp(t, rnd), a = (lo + rnd() * (hi - lo)) * (rnd() < 0.5 ? -1 : 1), c = Math.cos(a), s2 = Math.sin(a); return v3nrm([t[0] * c + n[0] * s2, t[1] * c + n[1] * s2, t[2] * c + n[2] * s2]); }
+PF.pfx_chidori = function (sh, inst, C, P, K) {
+  var S = 1 / CHI_U * C.ps, kk = punchT(P, C.t), sz = chiPc(P, "size_pct"), i, j;
+  var spiral = !!P.chi_spiral && P.chi_spiral !== "false", fl = Math.max(1, Math.round(chiNum(P, "flicker_ms") / 16)), tick = Math.floor(C.t / fl);
+  var fade = kk.hit ? 1 - kk.after : Math.min(1, 0.35 + C.t / 6);   // grows in over the first ticks, dies with the hold
+  var wb = 6 * chiPc(P, "thread_pct"), core = K.h, glow = K.m;
+  // every bolt piece = a thin white-hot core (part "bolts") inside a soft blue glow (part "bolt_glow", additive)
+  // (the example's three layers: white core = its width, cyan mid = 2x, blurred blue glow = 5x; uneven per piece)
+  var mid = mix(glow, WHITE, 0.45);
+  var bolt = function (pts, w, c, a, x, rv) {
+    var gx = {core: false, ink: 0, part: (x && x.part || "bolts") + "_glow"};
+    if (a < 0.6) c = mix(CHI_COOL, c, Math.max(0, a / 0.6));   // dying light cools to a saturated blue, never to grey
+    for (var q = 1; q < pts.length; q++) {
+      var r0 = w * S * 0.5 * sz * (rv ? 0.55 + rv() * 0.9 : 1), A3 = scl(pts[q - 1], S), B3 = scl(pts[q], S);
+      sh.tube(A3, B3, r0 * 0.45, r0 * 0.45, c, a, x);
+      sh.tube(A3, B3, r0 * 0.9, r0 * 0.9, mid, a * 0.45, gx);   // three soft glow sleeves = a blurred edge, not one hard stamp
+      sh.tube(A3, B3, r0 * 1.6, r0 * 1.6, glow, a * 0.12, gx);
+      sh.tube(A3, B3, r0 * 2.6, r0 * 2.6, CHI_COOL, a * 0.1, gx);
+    }
+  };
+  var X = {core: true, ink: 0, part: "bolts"}, XP = {core: true, ink: 0, part: "pieces"};
+  // the wake: re-run the hand's path through the 0.1 springs each frame (a pure function of the path)
+  var sp = {min_speed: chiNum(P, "wake_min_ms") / 1.8 * 120, max_speed: chiNum(P, "wake_max_ms") / 1.8 * 120, spin_hz: 6, tw: spiral ? 1 : 0.001,
+    expand_pct: spiral ? 300 : 0, streak_pct: 90, thin_pct: 30};
+  var life = chiLife(P), path = C.path || [], np = path.length, live = [null, null, null], trails = [], slow = 0, ns = Math.max(1, Math.min(3, Math.round(chiNum(P, "strands"))));
+  var springs = CHI_SPRINGS.slice(0, ns), tk = Math.max(1, Math.round(chiNum(P, "trail_ms") / 16));
+  for (i = 0; i < np; i++) {
+    var x = scl(path[i], CHI_U / C.ps), v = i > 0 ? v3len(v3sub(path[i], path[i - 1])) * CHI_U / C.ps / CHI_TICK_S : 0;
+    trails.forEach(function (tr) { tr[0].step(); });
+    if (i > 0 && v >= sp.min_speed) {
+      slow = 0;
+      for (j = 0; j < springs.length; j++) {
+        if (!live[j]) { live[j] = new ChiTrail(sp, tk, springs[j][1]); trails.push([live[j], springs[j][0], springs[j][2], j]); }
+        live[j].add(x, v);
+      }
+    } else if (++slow > 8) live = [null, null, null];
+  }
+  var kink = chiPc(P, "kink_pct"), cross = chiPc(P, "cross_pct"), fork = chiPc(P, "fork_pct"), brk = chiPc(P, "break_pct"), slide = chiPc(P, "break_slide_pct");
+  trails.forEach(function (tr) {
+    var t = tr[0], r0 = tr[1], wS = wb * tr[2], side = [0, 1, -1][tr[3]], rnd = R(inst, 60 + tr[3], tick);
+    chiRibbons(t, r0, wS).forEach(function (sr) {
+      var pts = sr[0], back = sr[1];
+      // coarse erratic kinks: every 10-28 example px along the flow the bolt jumps off the line
+      var ks = [pts[0]], acc = 0, nxt = 10 + rnd() * 18;
+      for (j = 1; j < pts.length; j++) { acc += v3len(v3sub(pts[j][0], pts[j - 1][0])); if (acc >= nxt) { ks.push(pts[j]); acc = 0; nxt = 10 + rnd() * 18; } }
+      if (ks[ks.length - 1] !== pts[pts.length - 1]) ks.push(pts[pts.length - 1]);
+      var nk = ks.length, kp = [];
+      for (j = 0; j < nk; j++) {
+        var p = ks[j][0], w = ks[j][1], kj = (j === 0 || j === nk - 1) ? 0 : (spiral ? 4 + w * 2.2 : 6 + w * 2.6) * kink, o = [0, 0, 0];
+        if (!spiral && j > 0 && j < nk - 1) { var nn = chiAcross(v3nrm(v3sub(ks[j + 1][0], ks[j - 1][0]))), s2 = side * (3 + 16 * j / nk); o = scl(nn, s2); }
+        if (kj > 0) { var tf = v3nrm(v3sub(ks[j + 1][0], ks[j - 1][0])), pn = chiPerp(tf, rnd), ko = (rnd() - 0.5) * 2 * kj; o = add(o, pn, ko); }   // off the flow line, never along it
+        kp.push([[p[0] + o[0], p[1] + o[1], p[2] + o[2]], w, ks[j][2]]);
+      }
+      // where it dies out: toward an end that thins away to nothing
+      var cum = [0]; for (j = 1; j < nk; j++) cum.push(cum[j - 1] + v3len(v3sub(kp[j][0], kp[j - 1][0])));
+      var tot = Math.max(1, cum[nk - 1]), tip = Math.max(1e-3, Math.min(80, tot * 0.5) * brk);
+      var gone = kk.hit ? (1 - fade) * 1.6 * brk : 0;   // as the whole Chidori dies out, the breaking crawls in from the ends toward the hand
+      for (j = 0; j + 1 < nk; j++) {
+        var A = kp[j], B = kp[j + 1], w0 = 0.5 * (A[1] + B[1]); if (w0 <= 0.02) continue;
+        var w1 = Math.max(w0, wS * 0.45), al = 0.5 * (A[2] + B[2]) * (back ? 0.65 : 1) * fade;
+        var dz = Math.min(kp[nk - 1][1] <= 0.15 ? tot - cum[j + 1] : 1e9, kp[0][1] <= 0.15 ? cum[j] : 1e9), lf = brk > 0 ? Math.min(1, dz / tip, gone > 0 ? Math.max(0, 1 - gone) + (cum[j] / tot) * (1 - Math.min(1, gone)) : 1) : 1;
+        var ag = Math.pow(Math.max(0, Math.min(1, 0.5 * (A[2] + B[2]))), 1.5);   // older = fewer, finer, dimmer strands
+        var nh = Math.min(1, v3len(A[0]) / 40); ag *= 0.55 + 0.45 * nh;   // thinner and fewer right by the core (the core is the light there)
+        var d = v3sub(B[0], A[0]), ln = v3len(d) || 1, tt = scl(d, 1 / ln), ww = (w1 * 1.3 + 0.6) * (0.55 + rnd() * 1.05) * (0.45 + 0.55 * ag);
+        if (lf >= 1) {
+          var sg = chiJag(A[0], B[0], rnd, 0.42 * Math.min(1.5, kink), 3);
+          bolt(sg, ww, rnd() < 0.35 ? WHITE : core, al, X, rnd);
+          if (rnd() < 0.35 * cross * (0.3 + 0.7 * ag)) bolt(chiJag(A[0], B[0], rnd, 0.7, 3), ww * 0.45, mid, al * 0.8, X, rnd);
+          if (rnd() < 0.18 * fork * (0.3 + 0.7 * ag)) { var fm = sg[sg.length >> 1], dir = chiTurn(tt, rnd, 0.5, 1.3);
+            bolt(chiJag(fm, add(fm, dir, 10 + rnd() * 20), rnd, 0.5, 3), ww * 0.5, core, al, X, rnd); }
+        } else {   // the dying tip breaks off: a separate shorter piece, pushed on the way this bit flows
+          var sl2 = (1 - lf) * (8 + rnd() * 12) * slide, c0 = 0.35 + (1 - lf) * 0.15 + rnd() * 0.1, c1 = 0.3 + rnd() * 0.05;   // wide gaps, short pieces, shorter as it dies
+          var dn = chiPerp(tt, rnd), dd = (rnd() - 0.5) * 8 * (1 - lf);   // each piece drifts a little off on its own
+          var p0 = add(add(add(A[0], d, c0), tt, sl2), dn, dd), p1 = add(add(add(B[0], d, -c1), tt, sl2), dn, dd);
+          bolt(chiJag(p0, p1, rnd, 0.4, 3), ww * (0.4 + 0.6 * lf), core, al * (0.5 + 0.5 * rnd()), XP, rnd);   // smaller, thinner toward the dying end
+        }
+      }
+    });
+  });
+  // the crackle round the hand: erratic bolts out of the core, fewer the faster it moves (the wake takes over)
+  var XC = {core: true, ink: 0, part: "crackle"};
+  var rc = R(inst, 70, tick), spd = C.sp * CHI_U / C.ps, nc = Math.max(0, Math.round((7 - Math.min(3, spd * 0.25 * 2.5)) * chiPc(P, "crackle_pct"))), cl2 = chiPc(P, "crackle_len_pct");
+  for (i = 0; i < nc; i++) {
+    var dr = v3nrm([rc() - 0.5, rc() - 0.5, rc() - 0.5]), L2 = (30 + rc() * 45) * cl2;
+    bolt(chiJag([0, 0, 0], scl(dr, L2), rc, 0.45 * Math.min(1.5, kink), 4), 1.2 + rc() * 1.6, i % 3 ? core : WHITE, fade, XC, rc);
+  }
+  // the white-hot core that swallows the hand
+  var r = 13 * S * chiPc(P, "core_pct") * sz, fk = 0.9 + 0.2 * R(inst, 71, tick)();
+  // (the example's blob: glow out to 3.4 r and 1.8 r, a 1.5 r mid, a ragged white edge re-drawn every flicker)
+  // soft falloff = many faint additive shells (no hard edge), a big white-hot middle that swallows the hand
+  for (i = 0; i < 14; i++) {   // 14 thin additive shells, alpha falling off quadratically out to 4 r: reads as one smooth falloff
+    var u = i / 13, gc = u < 0.25 ? mix(WHITE, mid, u / 0.25) : mix(mid, glow, (u - 0.25) / 0.75);
+    sh.sph([0, 0, 0], r * (1.05 + 2.95 * u) * fk, gc, 0.17 * (1 - u) * (1 - u) * fade, {core: false, ink: 0, part: "core_glow"});
+  }
+  for (i = 0; i < 6; i++) sh.sph([0, 0, 0], r * (0.45 + 0.13 * i) * fk, WHITE, 0.3 * fade, {core: false, ink: 0, part: "core_glow"});   // white-hot inside, fading out to the rim
+  var rg = R(inst, 73, tick);
+  for (i = 0; i < 9; i++) { var sd = v3nrm([rg() - 0.5, rg() - 0.5, rg() - 0.5]);   // ragged: short white spikes round the ball
+    sh.tube(scl(sd, r * 0.6), scl(sd, r * (1.15 + rg() * 0.5)), r * 0.35, 0, WHITE, fade, {core: false, ink: 0, part: "core_glow"}); }
+  // on contact (Contact burst on): a forked bolt jumps forward
+  if (P.chi_burst !== false && P.chi_burst !== "false" && kk.hit && kk.after < 0.3) {
+    var a3 = 1 - kk.after / 0.3, rn = R(inst, 72, tick), Lr = +P.length * CHI_U, XB = {core: true, ink: 0, part: "burst"};   // example units
+    var tipP = [Lr * (0.7 + 0.3 * eo(kk.after * 3)), 0, 0], main = chiJag([0, 0, 0], tipP, rn, 0.3, 4);
+    var brkB = function (pts) { var o = [], c = []; for (var q = 0; q < pts.length; q++) { if (q && rn() > a3 * 1.6) { if (c.length > 1) o.push(c); c = []; } c.push(pts[q]); } if (c.length > 1) o.push(c); return o; };   // it dies by breaking apart
+    brkB(main).forEach(function (pc) { bolt(pc, 2.4, core, a3, XB, rn); });
+    for (i = 0; i < 3; i++) { var m2 = main[Math.round(main.length * (0.35 + i * 0.2))] || tipP;
+      brkB(chiJag(m2, add(m2, chiTurn([1, 0, 0], rn, 0.5, 1.1), Lr * 0.3), rn, 0.45, 3)).forEach(function (pc) { bolt(pc, 1.6, core, a3 * 0.9, XB, rn); }); }
   }
 };
 // 6 Frost jab: ice crystals forming along the path, cold mist, a frozen ring on contact that shatters into shards
@@ -804,7 +1040,7 @@ function parts(inst, host, C) {
 function onSpawn(inst, host) { inst.hx_path = [[inst.x, inst.y]]; inst.hx_sh = false; inst.hx_hs = false; }
 function onTick(inst, host) {
   if (!inst.hx_path) onSpawn(inst, host);
-  inst.hx_path.push([inst.x, inst.y]); if (inst.hx_path.length > 16) inst.hx_path.shift();
+  inst.hx_path.push([inst.x, inst.y]); var keep = Math.max(16, pathTicks(inst.fx.params)); while (inst.hx_path.length > keep) inst.hx_path.shift();
   var P = inst.fx.params, sp = Math.max(0, +P.shake_px || 0);
   if (isTransform(st(P))) {   // the ground rumbles through the charge, the camera kicks on the burst
     var T = tfx(P);
@@ -954,9 +1190,36 @@ var UI = {tfx_golden_ascension: [
     ["rocks_pct", "Rocks & pebbles (%)", "rng", [0, 300, 1], ""],
     ["dust_pct", "Dust (%)", "rng", [0, 300, 1], ""],
     ["density", "Overall amount (x)", "rng", [0.2, 4, 0.1], "Every count above, multiplied"]]]]};
+// Chidori (Daniel 2026-12-29): every look choice its own setting
+UI.pfx_chidori = [
+  ["Timing", [
+    ["swing_ticks", "Ticks to the contact beat", "rng", [1, 400, 1], "16 ms each: 60 = 1 s. Held in the hand until then; set the effect's start frame so this lands on the strike"],
+    ["hold_ticks", "Lingers after contact (ticks)", "rng", [1, 200, 1], "How long it keeps crackling after the contact beat, fading out"],
+    ["chi_burst", "Contact burst", "chk", null, "On the contact beat a forked bolt jumps forward off the hand (Length = how far)"],
+    ["length", "Contact burst length (px)", "rng", [0, 200, 1], "28 px = one body height"],
+    ["flicker_ms", "Re-draw every (ms)", "rng", [16, 400, 1], "How often the bolts take a new shape (anime: on twos = 80)"]]],
+  ["Core & crackle", [
+    ["size_pct", "Size (%)", "rng", [10, 400, 1], "The whole effect: core, bolt thickness"],
+    ["core_pct", "Core size (%)", "rng", [0, 400, 1], "The white-hot ball swallowing the hand"],
+    ["crackle_pct", "Crackle amount (%)", "rng", [0, 400, 1], "Bolts jumping out of the core (fewer while the wake takes over at speed)"],
+    ["crackle_len_pct", "Crackle reach (%)", "rng", [0, 400, 1], "How far they reach (100 = about a forearm)"]]],
+  ["Wake (the 0.1 wind flow)", [
+    ["chi_spiral", "Spiral (0.1 spring)", "chk", null, "On = the lightning winds round the path like the 0.1 wind spiral; off = it streams straight along it (Daniel's pick)"],
+    ["strands", "Strands", "rng", [1, 3, 1], "Lightning strands the hand lays"],
+    ["trail_ms", "Wake lasts (ms)", "rng", [80, 2000, 10], "How long each bit of the wake lives: longer = a longer tail"],
+    ["wake_min_ms", "Starts at hand speed (m/s)", "rng", [0, 30, 0.1], "Below this the hand only crackles (like 0.1: no trail when slow)"],
+    ["wake_max_ms", "Full streak at (m/s)", "rng", [1, 60, 0.5], "At this hand speed the wake is stretched to a thin, fast streak"],
+    ["thread_pct", "Bolt thickness (%)", "rng", [10, 400, 1], "How thick the wake's lightning is"]]],
+  ["Electric chaos", [
+    ["kink_pct", "Erratic kinks (%)", "rng", [0, 300, 1], "How far the bolt jumps off its flow line (0 = follows it smoothly)"],
+    ["cross_pct", "Crossing strands (%)", "rng", [0, 300, 1], "Thin bolts weaving across the main one"],
+    ["fork_pct", "Forks (%)", "rng", [0, 400, 1], "Short branches snapping off the side"]]],
+  ["Tips breaking off", [
+    ["break_pct", "Breaking zone (%)", "rng", [0, 300, 1], "How much of each dying end breaks into pieces (0 = never breaks)"],
+    ["break_slide_pct", "Pieces slide on (%)", "rng", [0, 400, 1], "How far a broken piece carries on the way it was flowing"]]]];
 G.HYPERFX = {STYLES: STYLES, UI: UI, PUNCH: PUNCH, IMPACT: IMPACT, TRANSFORM: TRANSFORM, STAGE: STAGE, NAMES: NAMES, DEFAULTS: DEFAULTS, EL: EL, ELEMENT: ELEMENT,
   isHyper: isHyper, isPunch: isPunch, isTransform: isTransform, tfx: tfx, activeTicks: activeTicks, totalTicks: totalTicks, onSpawn: onSpawn, onTick: onTick,
-  hit: hit, body: body, hitDir: hitDir, hitFreeze: hitFreeze, draw: draw, parts: parts, colours: colours, swing: swing, hold: hold};
+  hit: hit, body: body, hitDir: hitDir, hitFreeze: hitFreeze, draw: draw, parts: parts, colours: colours, swing: swing, hold: hold, pathTicks: pathTicks};
 // register the styles with the FX Kit (fxkit.js loads first)
 if (G.FXK) {
   STYLES.forEach(function (s) { if (G.FXK.TECH_STYLES.indexOf(s) < 0) G.FXK.TECH_STYLES.push(s); G.FXK.TECH_STYLE_DEFAULTS[s] = DEFAULTS[s]; });
@@ -974,6 +1237,7 @@ var DESC = {
   pfx_cyclone_hook: "Wind strokes spiral round the punch with debris caught in them; on contact a twin corkscrew vortex drives forward. Wind colours",
   pfx_rocket_jab: "A jet flame with shock diamonds blasts out behind the fist (opposite the drive), smoke puffs trail, and a fire burst + ring pops on contact",
   pfx_phantom_rush: "A flurry of phantom fists stabs out round the aim at uneven beats (never twice the same), each landing with its own flash and ring",
+  pfx_chidori: "A white-hot core swallows the hand and erratic lightning crackles out of it; when the hand moves fast it leaves a lightning wake that drags behind and flows like the 0.1 wind spiral, its dying ends breaking off into pieces; on contact a forked bolt jumps forward. Held for swing ticks (60 = 1 s)",
   ifx_shock_crater: "A white flash, a doubled shock ring racing over the floor, cracks running out, crater rocks thrown up and a dust ring rolling away",
   ifx_spark_star: "A spiky anime star, an X glint and a hail of sparks sprayed along the blow that arc down to the floor",
   ifx_ripple_dome: "Space bends: speed lines rush in, then see-through air shells and thin rings ripple outward one after another",
@@ -995,9 +1259,18 @@ function preset(s) {
                 : {deals_damage: true, damage: 2, pierce: true, rehit_ticks: 0, knockback: 12},
       motion: {kind: p ? "attached" : "static", aim: "target"},
       color: e ? {mode: "solid", c1: HEX[e]} : {mode: "palette"},
-      params: P, fx3d: {render: "3d", toon_ink_m: 0.025}}]};
+      params: P, fx3d: s === "pfx_chidori" ? {render: "3d", toon_ink_m: 0, parts: {bolts_glow: {additive: true}, pieces_glow: {additive: true}, crackle_glow: {additive: true}, core_glow: {additive: true}, burst: {additive: true}, bolts: {additive: true}, pieces: {additive: true}, crackle: {additive: true}}}
+        : {render: "3d", toon_ink_m: 0.025}}]};
 }
 if (G.FX_PRESETS && !G.FX_PRESETS.some(function (q) { return q.group === "Punching FX"; })) PUNCH.concat(IMPACT).forEach(function (s) { G.FX_PRESETS.push(preset(s)); });
+// Chidori's second look (Daniel 2026-12-29 "create this effect too"): the same lightning wound round the path like the
+// 0.1 wind spiral itself (example F)
+if (G.FX_PRESETS && !G.FX_PRESETS.some(function (q) { return q.name === "Spiral lightning (0.1 wind)"; })) {
+  var spl = preset("pfx_chidori"); spl.name = "Spiral lightning (0.1 wind)"; spl.effects[0].name = spl.name;
+  spl.desc = "Chidori's lightning wound round the hand's path like the 0.1 wind spiral: tight coils at running speed that stretch into streaks when fast and wear through where they are pulled thin. Same settings as Chidori (Spiral on)";
+  spl.effects[0].params = Object.assign({}, spl.effects[0].params, {chi_spiral: true, kink_pct: 60, fork_pct: 60});
+  G.FX_PRESETS.push(spl);
+}
 // Transformation FX: one preset per stage. Put it on the action that transforms (charge = swing_ticks, set the action
 // about that long); the aura then stays aura_s seconds whatever the fighter does. Burst = a push, no damage.
 var STAGE_DESC = {

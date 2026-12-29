@@ -334,9 +334,9 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div id="partsBox"></div>
     </section>
 
-    <section id="secTfx" hidden><h2>Transformation <small id="tfxOut"></small></h2>
-      <p class="note">This effect's own settings: the aura's shape, flames, colours, lightning, charge, burst and ground, each live. Hover a label for what it does.</p>
-      <div class="row"><label for="tfxPrev" title="Aura only = the preview skips the charge and burst so the aura burns the whole action (for tuning its look); nothing is saved from this">Preview plays</label>
+    <section id="secTfx" hidden><h2><span id="tfxHead">Transformation</span> <small id="tfxOut"></small></h2>
+      <p class="note" id="tfxNote">This effect's own settings: the aura's shape, flames, colours, lightning, charge, burst and ground, each live. Hover a label for what it does.</p>
+      <div class="row" id="tfxPrevRow"><label for="tfxPrev" title="Aura only = the preview skips the charge and burst so the aura burns the whole action (for tuning its look); nothing is saved from this">Preview plays</label>
         <select id="tfxPrev"><option value="all">the whole transformation</option><option value="aura">the aura only (hold it to tune)</option></select></div>
       <div id="tfxForm"></div>
     </section>
@@ -1836,6 +1836,11 @@ function buildTfx(v) {
       if (t === 'rng') { r.min = o[0]; r.max = o[1]; r.step = o[2]; } if (t === 'sel') r.o = o.map(x => [String(x[0]), x[1]]); spec.push(r); }); });
   form($('tfxForm'), spec, vv, (p, val) => writeFx(p, p === 'params.stage' ? +val : val), null, keyedFx);
   $('tfxOut').textContent = (H.NAMES && H.NAMES[st]) || st;
+  const tf = !!(H.isTransform && H.isTransform(st));   // Chidori (2026-12-29) uses this panel too
+  $('tfxHead').textContent = tf ? 'Transformation' : 'Effect settings';
+  $('tfxNote').textContent = tf ? "This effect's own settings: the aura's shape, flames, colours, lightning, charge, burst and ground, each live. Hover a label for what it does."
+    : "This effect's own settings, each live. Hover a label for what it does.";
+  $('tfxPrevRow').hidden = !tf;
 }
 // Preview "aura only": the runner plays a copy with the transformations' charge + burst off (never saved)
 function previewF(F) {
