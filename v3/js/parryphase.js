@@ -4,8 +4,8 @@
      0 .. settings.ppPerfectMs (150)        PERFECT: what hit you decides the result (below)
      .. settings.ppGoodMs (350)              GOOD: damage cut ppBlockPct (60 %), no knockback
      nothing by then                         WHIFF: ppWhiffMs (300) recovery before the next parry; the hit lands in full
-   KEEP HOLDING after the press = BLOCK (also right after a parry, so a string stays covered): you cannot move, attack,
-   dash or jump; every hit (shots too, nothing deflected) is cut ppBlockPct with no knockback. Let go to act.
+   KEEP HOLDING after the press = BLOCK (also right after a parry, so a string stays covered): you move at full speed
+   (Mr D 2026-12-30) but cannot attack, dash or jump; every hit (shots too, nothing deflected) is cut ppBlockPct with no knockback. Let go to act.
    PERFECT by what hit you:
      projectile  reflected at its owner (can hurt it)                              attacker's stagger bar +ppTimedTgtPct
      beam        deflected (ranged / no weapon) or split (weapon holder), cut at you
@@ -30,6 +30,11 @@ function ppS(f){return f.pp||(f.pp={mode:null,pressAt:0,until:0,holdOk:false,aiH
 function ppAi(f){return Object.assign({aiPerfectPct:settings.aiPerfectPct,aiGoodPct:settings.aiGoodPct,aiBlockPct:settings.aiBlockPct,
   recoverPct:PARRY_DEFAULTS.recoverPct},f.k.parry||{});}
 function ppBlocking(f){return !!(f&&f.pp&&f.pp.mode==='block');}
+/* Upper body only while moving (glbody.js): the running action leaves him free to move at full speed. Defend actions by
+   default; any other by FX Studio 3D's tick (action_settings[a].upper_body). Actions with their own movement stay whole-body. */
+function upperAct(f){const a=f&&f.act,d=a&&a.def;if(!d||f.mv3||d.move3d||d.hop||d.upperBody===false||a.kind==='ult')return false;
+  return d.upperBody===true||a.name==='parry'||a.name==='block'||/^defend/.test(a.name||'');}
+function upperDoing(f){return f.act?upperAct(f):!!(f.parry>0||f.block>0||ppBlocking(f)||f.pw&&f.pw.until>=tick);}
 // parry.js parryWindow(): 'perfect' / 'normal' (good band) while a timed parry is open, 'block' while blocking
 function ppGrade(f){const p=f&&f.pp;if(!p||!p.mode)return null;if(p.mode==='block')return 'block';
   return (tick-p.pressAt)*TICK<=settings.ppPerfectMs?'perfect':'normal';}
