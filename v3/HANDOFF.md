@@ -2,6 +2,11 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Hit assist for the swing slash (2026-12-30)
+Mr D: "make it easier to actually hit the enemy ... add a feature to the FX Studio". README "Hit assist". Cause: the slash only hit a 0.5 m ball round the
+enemy's middle, and with no lock nothing aims, so 39 % of close swings missed. Claude's calls, not his: on at Normal for every character, only for his own
+fighter, step + turn only on the T lock (switch "Step + turn without lock-on" is off). Checked headless only, not on Windows.
+
 ## Sasuke base (2026-12-28)
 Daniel: "unpack and add this sasuke model to the project" (Sketchfab .glb, CC BY 4.0, no skeleton). Character Studio base `dl_sasuke`, rigged by the new
 `v3/tools/base_autorig.py`, README "Mr D's own downloads". Claude's calls: a base like the other downloads (not a fighter), sword stays on the back as its own

@@ -46,9 +46,9 @@ function fxTick(f){const S=fxRunner(f);if(!S)return;
   const foes=foesOf(f.side).filter(t=>t&&t.on&&!t.ko&&t.gone<=0&&!t.phantom);
   let tg=enemyOf(f);if(!tg||!foes.includes(tg))tg=foes[0]||null;if(youFree(f))tg=null;   // combo.js: no lock = no target, homing FX fly straight on
   const a=f.act&&f.act.def&&f.act.def.fx2d?f.act:null;
-  S.run.tick({centre:VA(f.x,f.y,f.z,.9+(f.h||0)),feet:VA(f.x,f.y,f.z,f.h||0),facing:(fc=>new THREE.Vector3(Math.cos(fc),0,Math.sin(fc)))(f.face-(f.mv3&&f.mv3.R?f.mv3.R.yaw:0)),   // a rotate step's yaw turns the FX with the body
+  S.run.tick({you:youCtl(f),endHit:(key,go)=>haEnd(f,key,go),centre:VA(f.x,f.y,f.z,.9+(f.h||0)),feet:VA(f.x,f.y,f.z,f.h||0),facing:(fc=>new THREE.Vector3(Math.cos(fc),0,Math.sin(fc)))(f.face-(f.mv3&&f.mv3.R?f.mv3.R.yaw:0)),   // a rotate step's yaw turns the FX with the body
     bone:S.bone,target:tg?{centre:VA(tg.x,tg.y,tg.z,.9+(tg.h||0))}:null,
-    enemies:foes.map(t=>({centre:VA(t.x,t.y,t.z,(t.cH||.9)+(t.h||0)),r:t.hitR||.45,ref:t,body:t.g,ground:gH(t.x,t.y)})),   // cH / hitR: a creature's body (wildfight.js)
+    enemies:foes.map(t=>({centre:VA(t.x,t.y,t.z,(t.cH||.9)+(t.h||0)),r:t.hitR||.45,h:t.cH||.9,ref:t,body:t.g,ground:gH(t.x,t.y)})),   // cH / hitR: a creature's body (wildfight.js)
     action:a?{key:a,name:a.def.n2d,frames:a.def.frames,frameMs:a.def.frameMs,freeze:!!a.freeze,seek:a.seek}:null,   // freeze / seek: a held action (hold.js)
     moving:!!(f.snap||f.lean>.2),gone:f.gone>0,frame:a?Math.floor(a.t*TICK/a.def.frameMs):0,groundY:gH(f.x,f.y)});
   if(a)a.seek=undefined;
@@ -117,7 +117,7 @@ function mv3Start(f,def){f.mv3=null;if(def&&def.track3d&&typeof ut3Start==='func
   const plan=FX3D.movePlan(M2,new THREE.Vector3(f.x*K,f.z*K,f.y*K),new THREE.Vector3(e.x*K,e.z*K,e.y*K),def.frames||1,def.frameMs||16,undefined,bl,f.face);
   f.mv3={plan,act:f.act,last:null,dir:plan.self&&plan.face==='forward'?plan.fwdYaw:null,bi:0};
   if(plan.blink){fx_ghost(f,f.x,f.y);mv3Place(f,plan.P0);fx_ring(f.x,f.y,f.k.fx,1.6,.2,1);if(bb)hopArrive(f,bb,bb.arriveMode);}}
-function mv3Place(f,p){const nx=clamp(p.x/K,30,W-30),ny=clamp(p.z/K,30,H-30);
+function mv3Place(f,p){const ha=f.act&&f.act.ha,nx=clamp(p.x/K+(ha?ha.x:0),30,W-30),ny=clamp(p.z/K+(ha?ha.y:0),30,H-30);   // ha = hitassist.js's step in
   if(f.mv3&&f.mv3.last){const dx=nx-f.x,dy=ny-f.y;if(Math.hypot(dx,dy)>.5)f.mv3.dir=Math.atan2(dy,dx);}
   f.x=nx;f.y=ny;f.z=Math.min(p.y/K,ZMAX);f.vx=f.vy=0;f.vz=0;if(f.mv3)f.mv3.last=p;}
 // Boundary (move3d.bound, Daniel 2026-12-05) and tracking (move3d.track_pct / strike steps, 2026-12-11): measured from

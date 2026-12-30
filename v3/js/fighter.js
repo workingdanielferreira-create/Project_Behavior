@@ -38,6 +38,7 @@ function updFighter(f){
   if(f.side===0&&!clashLocked(f)&&!ppBlocking(f))holdTick(f);   // hold attacks (hold.js): a held J / K / L / I cuts its hold action in
   // action timeline
   if(f.act){const a=f.act;const tms=a.t*TICK;
+    if(a.ha)haStep(f,a);   // hitassist.js: the slide toward the target
     if(f.mv3)mv3Step(f,a);   // FX Studio 3D movement (fxlive.js)
     if(a.def.lunge&&!a.def.move3d&&!youFree(f))while(a.li<a.def.lunge.length&&a.def.lunge[a.li][0]<=tms){const L=a.def.lunge[a.li++];const d=Math.hypot(e.x-f.x,e.y-f.y);const want=Math.min(L[1],Math.max(0,d-f.k.reach*.55));if(want>15){const ang=Math.atan2(e.y-f.y,e.x-f.x);f.snapCd=0;snapTo(f,f.x+Math.cos(ang)*want,f.y+Math.sin(ang)*want,false,true,a.def.vmode&&a.def.vmode!=='dash'&&e.z<=8?f.z:e.z);}}   // airdash.js: air attacks have no lunge (independent); a dash attack's lunge stays up unless the target is airborne too
     while(a.fi<a.def.fx.length&&a.def.fx[a.fi][0]<=tms){const F=a.def.fx[a.fi++];runFx(f,F[1],F[2]);if(!f.act)break;}

@@ -169,6 +169,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
         </select>
         <button id="vPlanes" type="button" aria-pressed="true" title="Outline the plane each live FX lies in">Planes</button>
         <button id="vAnchors" type="button" aria-pressed="false" title="Show the body's FX anchors">Anchors</button>
+        <button id="vAssist" type="button" aria-pressed="true" title="Show where the swing slash can hit: the arc in front of the fighter with its hit assist (yellow while the slash is live)">Hit area</button>
         <button id="vPath" type="button" aria-pressed="true" title="Show the body's movement path">Path</button>
         <select id="camSel" aria-label="Camera"><option value="">Camera…</option><option value="side">Side</option><option value="front">Behind fighter</option><option value="top">Top</option><option value="three">3/4</option></select>
         <select id="bgSel" aria-label="Backdrop" title="Stage backdrop. Auto = the dark stage, and a light one while this action has a black flame (Amaterasu), which cannot be seen on the dark one. Preview only, remembered in this browser"><option value="auto">Backdrop: auto</option><option value="dark">Backdrop: dark</option><option value="light">Backdrop: light</option></select>
@@ -289,6 +290,14 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div id="swingCopies"></div>
     </section>
 
+    <section id="secAssist"><h2>Hit assist <small id="haOut"></small></h2>
+      <p class="note">Makes the weapon swing slash easier to land. It hits the enemy's whole body, a bit outside where it is drawn, and it catches an enemy in front of the fighter that the blade only just missed. Dodges, parries and blocks still work. The arc on the floor (<b>Hit area</b> above the stage) shows where the slash can reach.</p>
+      <h3>Whole character</h3>
+      <div id="assistForm"></div>
+      <h3 id="assistActH">This action</h3>
+      <div id="assistActForm"></div>
+    </section>
+
     <section id="secHitStop"><h2>Hit stop <small>this action, game only</small></h2>
       <p class="note">How long both fighters freeze when one of this action's hits lands (the victim shakes side to side, up and down in the air). 0 = by the hit's weight (light 55, medium 95, heavy 145, blowback 190 ms). The game never freezes longer than 240 ms.</p>
       <div id="hitStopForm"></div>
@@ -398,6 +407,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/slashfx3d.js"></script>   <!-- weapon swing slash styles (fx3d.js swing3d.style) -->
 <script src="../js/cleave3d.js"></script>   <!-- ground cleaves (fx3d.js cv_*) -->
 <script src="../js/flame3d.js"></script>   <!-- black flames: Amaterasu (fx3d.js am_*) -->
+<script src="../js/hitassist.js"></script>   <!-- hit assist of the swing slash (fx3d.js swingHits) -->
 <script src="../js/fx3d.js"></script>
 <script src="../js/impact3d.js"></script>   <!-- Impact FX: the 10 anime ground impacts ("Ground impact FX" section; the game plays them via js/impactlive.js) -->
 <script src="../js/formsets.js"></script>   <!-- per-transformation movesets (form_sets): the "Editing moveset" picker -->
@@ -451,7 +461,7 @@ scene.add(pathLine);
 const planeLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: 0.8, depthTest: false}));
 planeLines.renderOrder = 9; scene.add(planeLines);
 const anchorDots = new THREE.Group(); scene.add(anchorDots);
-const view = {planes: true, anchors: false, path: true};
+const view = {planes: true, anchors: false, path: true, assist: true};
 
 /* ---------------------------------------------------------------- body (.glb) */
 /* Clips that are NOT FX actions (Daniel 2026-11-29): locomotion + reactions, played by the game at their own clip length.
@@ -1549,6 +1559,36 @@ const hopCfg3 = h => Object.assign({}, HOP_DEF3, h || {});
 // Hit stop (action_settings[a].hitstop_ms, combat.js hitStopOf; Daniel 2026-12-27)
 const HITSTOPF = [
   {l: 'Hit stop (ms)', p: 'hitstop_ms', t: 'num', step: 5, min: 0, h: '0 = by the hit\'s weight. Capped at 240 ms in the game.'}];
+// Hit assist (hitassist.js, Mr D 2026-12-30): fxkit hit_assist = the whole character, action_settings[a].hit_assist = one action's own
+const haCustom = v => v.level === 'custom', haOn = v => v.level !== 'off' && v.level !== 'same';
+const HA_LEVELS = [['off', 'off (only where the blade touches)'], ['light', 'light'], ['normal', 'normal'], ['strong', 'strong'], ['custom', 'custom (set the numbers)']];
+const ASSISTF = own => [
+  {l: 'Strength', p: 'level', t: 'sel', s: true, o: own ? [['same', 'same as the character']].concat(HA_LEVELS) : HA_LEVELS, h: 'How forgiving the slash is. Pick custom to change the numbers below'},
+  {l: 'Works for', p: 'who', t: 'sel', o: [['you', 'only your fighter'], ['all', 'everyone (the AI too)']], show: haOn, h: 'Only your fighter = while you play it yourself (Hands-on). Everyone = the AI playing this character gets it as well, so it hits you more easily'},
+  {l: 'Bigger hit area (m)', p: 'grow_m', t: 'num', step: 0.05, min: 0, show: haCustom, h: 'The slash also hits this far outside where it is drawn'},
+  {l: 'Catches in front (deg)', p: 'arc_deg', t: 'num', step: 5, min: 0, show: haCustom, h: 'An enemy inside this arc in front of the fighter that the blade missed is hit as the slash passes closest to it. 180 = everything in front, 360 = all round, 0 = off'},
+  {l: 'Catches further out (m)', p: 'reach_m', t: 'num', step: 0.05, min: 0, show: haCustom, h: 'How far past the end of the slash that catch reaches'},
+  {l: 'Steps in up to (m)', p: 'step_m', t: 'num', step: 0.1, min: 0, show: haCustom, h: 'Game: the attack slides the fighter this far toward its target when the target is further off than the slash wants. An action whose movement already goes to the target, or backs away from it, keeps its own'},
+  {l: 'Turns toward it (deg)', p: 'turn_deg', t: 'num', step: 5, min: 0, show: haCustom, h: 'Game: the attack turns the fighter to an enemy inside this arc in front of it'},
+  {l: 'Step + turn without lock-on', p: 'free', t: 'chk', s: true, show: haOn, h: 'Off = the step and the turn only happen on the enemy you are locked onto (T). On = also with no lock, on the nearest enemy in front of you'},
+  {l: 'Looks for one within (m)', p: 'free_m', t: 'num', step: 0.5, min: 0, show: v => haOn(v) && v.free, h: 'How near an enemy has to be for that'}];
+function haRaw(own) { return own ? (aset(S.act) || {}).hit_assist : S.F.hit_assist; }
+// what the panel shows: the cleaned block (custom starts from the numbers of the strength it replaced)
+function haView(own) { const r = haRaw(own); if (own && !(r && r.level && r.level !== 'same')) return Object.assign(HITASSIST.cfg(S.F.hit_assist), {level: 'same'}); return HITASSIST.cfg(r); }
+function haWrite(own, p, v) {
+  const c = Object.assign(haView(own), {[p]: v}); delete c.on; let out = c;
+  if (own && c.level === 'same') out = null;
+  else if (c.level !== 'custom') { out = {level: c.level, who: c.who, free: c.free}; if (c.free) out.free_m = c.free_m; }
+  if (!own) S.F.hit_assist = out; else if (out) aset(S.act, true).hit_assist = out; else if (aset(S.act)) delete aset(S.act).hit_assist;
+}
+function buildAssist() {
+  ['assistForm', 'assistActForm'].forEach(id => { $(id).innerHTML = ''; }); $('haOut').textContent = ''; $('assistActH').textContent = 'This action'; if (!S.F) return;
+  form($('assistForm'), ASSISTF(false), haView(false), (p, v) => haWrite(false, p, v), r => { if (r.s) buildForms(); });
+  if (!S.act) return; $('assistActH').textContent = 'This action: ' + S.act;
+  form($('assistActForm'), ASSISTF(true), haView(true), (p, v) => haWrite(true, p, v), r => { if (r.s) buildForms(); });
+  const sw = FX3D.swingCfg((aset(S.act) || {}).swing3d), c = HITASSIST.of(S.F, S.act);
+  $('haOut').textContent = c.level + (sw.on ? '' : ' · no swing slash on this action');
+}
 const HOPF = [
   {l: 'Run the chain', p: 'enabled', t: 'chk', s: true},
   {l: 'Taking each blade', t: 'h', show: v => v.enabled},
@@ -1793,12 +1833,13 @@ const MULTI = {
   move: {sec: 'secMove', key: 'move3d', nm: 'Action movement', on: v => !!v.enabled, norm: x => Object.assign(FX3D.moveCfg(x), x || {}), frames: ['from_frame', 'to_frame']},
   swing: {sec: 'secSwing', key: 'swing3d', nm: 'Weapon swing slash', on: v => !!v.on, norm: x => FX3D.swingCfg(x), frames: ['start_frame', 'end_frame'], lists: ['copies', 'phases']},
   hitstop: {sec: 'secHitStop', key: 'hitstop_ms', nm: 'Hit stop', norm: x => +x || 0, say: v => v ? v + ' ms' : 'by weight'},
+  assist: {sec: 'secAssist', key: 'hit_assist', nm: 'Hit assist of this action', norm: x => x && x.level && x.level !== 'same' ? x : null, say: v => v ? v.level : 'as character'},
   hop: {sec: 'secHop', key: 'hop', nm: 'Blade hop chain', on: v => !!v.enabled, norm: x => hopCfg3(x)}
 };
 const MREF = {id: '', js: {}};   // the selected action's four panels as last seen (what "While I edit" compares with)
 const multiId = () => [S.name, S.form || 0, S.act].join('|');
 const multiGet = (M, a) => clone(M.norm((aset(a) || {})[M.key]));
-function multiPut(M, a, v) { if (M.key === 'hitstop_ms' && !v) { if (aset(a)) delete aset(a)[M.key]; } else aset(a, true)[M.key] = clone(v); }
+function multiPut(M, a, v) { if ((M.key === 'hitstop_ms' || M.key === 'hit_assist') && !v) { if (aset(a)) delete aset(a)[M.key]; } else aset(a, true)[M.key] = clone(v); }
 const multiPicked = M => actions().filter(a => a !== S.act && M.pick.has(a));
 // frame numbers of a panel moved from the selected action's length to action a's (-1 = the end stays)
 function multiFit(M, v, a) {
@@ -1883,7 +1924,7 @@ function buildForms() {
   if (S.F) {
     form($('swingForm'), SWINGF, swView(aset(S.act) && aset(S.act).swing3d), (p, v) => { const as = aset(S.act, true); as.swing3d = FX3D.swingCfg(as.swing3d); setP(as.swing3d, p, v); }, r => { if (r.s) buildForms(); });
   } else $('swingForm').innerHTML = '';
-  buildSwingCopies();
+  buildSwingCopies(); buildAssist();
   if (S.F) {
     form($('hitStopForm'), HITSTOPF, {hitstop_ms: +(aset(S.act) && aset(S.act).hitstop_ms) || 0}, (p, v) => { const as = aset(S.act, true); const n = Math.max(0, Math.min(240, +v || 0)); if (n > 0) as.hitstop_ms = n; else delete as.hitstop_ms; });
   } else $('hitStopForm').innerHTML = '';
@@ -2099,7 +2140,7 @@ function stepSim(k, fast) {   // tick k of the action (0 = its first)
   Dm.root.position.copy(T); Dm.root.rotation.y = Math.atan2(feet.x - T.x, feet.z - T.z); pose(Dm, 'idle', ms, 0);
   if (!fast || k === S.k) { /* keep */ }
   const t = timing(S.act);
-  S.runner.tick({centre: _c.copy(feet).setY(feet.y + 0.9), feet: feet.clone(), facing: new THREE.Vector3(Math.sin(face), 0, Math.cos(face)), bone: B.bone,
+  S.runner.tick({you: true, centre: _c.copy(feet).setY(feet.y + 0.9), feet: feet.clone(), facing: new THREE.Vector3(Math.sin(face), 0, Math.cos(face)), bone: B.bone,
     target: {centre: _d.copy(T).setY(T.y + 0.9)}, enemies: [{centre: _d.clone(), r: 0.45, ref: 'dummy', body: Dm.root}],
     action: ms < dur ? {key: S.actKey, name: S.act, frames: t.frames, frameMs: t.fms} : null, moving: false, gone: false,
     frame: Math.min(t.frames - 1, Math.floor(ms / t.fms)), groundY: 0});
@@ -2175,6 +2216,7 @@ $('stepF').onclick = () => { const t = timing(S.act); seek(S.k + Math.max(1, Mat
 $('scrub').oninput = function () { seek(+this.value); };
 $('vPlanes').onclick = function () { view.planes = !view.planes; this.setAttribute('aria-pressed', String(view.planes)); };
 $('vAnchors').onclick = function () { view.anchors = !view.anchors; this.setAttribute('aria-pressed', String(view.anchors)); };
+$('vAssist').onclick = function () { view.assist = !view.assist; this.setAttribute('aria-pressed', String(view.assist)); };
 $('vPath').onclick = function () { view.path = !view.path; this.setAttribute('aria-pressed', String(view.path)); };
 $('camSel').onchange = function () { if (GC.on) gcSet(false); const T = dummyFeet(), F0 = figFeet(), m = new THREE.Vector3((T.x + F0.x) / 2, 1, (T.z + F0.z) / 2), d = Math.max(4, Math.hypot(T.x - F0.x, T.z - F0.z) * 1.6 + 3), v = this.value; this.value = '';
   orbit.target.copy(m); const fwd = new THREE.Vector3(T.x - F0.x, 0, T.z - F0.z).normalize(); if (fwd.lengthSq() < 0.5) fwd.set(1, 0, 0); const side = new THREE.Vector3(-fwd.z, 0, fwd.x);
@@ -2237,6 +2279,20 @@ function drawPlanes() {
     for (let i = 0; i < 4; i++) { pos.push(...q[i].toArray(), ...q[(i + 1) % 4].toArray()); col.push(...c.map(x => x * k), ...c.map(x => x * k)); }
     pos.push(...p.P.toArray(), ...p.P.clone().add(a.multiplyScalar(1.6)).toArray()); col.push(1, 1, 1, 1, 1, 1); });
   const g = planeLines.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere();
+}
+/* Hit area (hit assist, Mr D 2026-12-30): the arc on the floor the slash can hit in, from the fighter, as far as the slash
+   has reached this play + its assist. Yellow while a stroke is live, faint otherwise. */
+const haLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color: 0xffd84a, transparent: true, opacity: 0.9, depthTest: false}));
+haLines.frustumCulled = false; scene.add(haLines);
+function drawAssist() {
+  const R = S.runner, sw = S.F && S.act && FX3D.swingCfg((aset(S.act) || {}).swing3d), A = R && R.swA, x = R && R.ctx;
+  haLines.visible = !!(view.assist && sw && sw.on && sw.hits && A && A.arc_deg > 0 && x && x.action); if (!haLines.visible) return;
+  const open = R.swStrokes.filter(k => k.open), live = open.length > 0; if (live) S.haR = Math.max(...open.map(k => k.reach || 0)); if (!(S.haR > 0)) { haLines.visible = false; return; }
+  const r = S.haR + A.grow_m + A.reach_m, h = A.arc_deg / 2 * Math.PI / 180, a0 = Math.atan2(x.facing.x, x.facing.z), n = 40, pos = [], y = 0.03, C = x.centre;
+  const at = (a, q) => [C.x + Math.sin(a) * q, y, C.z + Math.cos(a) * q];
+  for (let i = 0; i < n; i++) pos.push(...at(a0 - h + 2 * h * i / n, r), ...at(a0 - h + 2 * h * (i + 1) / n, r));
+  if (A.arc_deg < 360) for (const s of [-1, 1]) pos.push(...at(0, 0), ...at(a0 + s * h, r));
+  haLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); haLines.material.opacity = live ? 0.95 : 0.3;
 }
 /* Boundary preview (Daniel 2026-12-05): round the dummy, in the plan's locked frame. Cyan = Farthest sphere, orange =
    Closest sphere (3 rings each), green = the axis-limit box (an axis without a limit spans the Farthest, else 8 m). */
@@ -2519,7 +2575,7 @@ function frame(now) {
       if (S.flash > 0) { S.flash -= dt; S.dummy.mat.color.setHex(0xff5a6a); } else S.dummy.mat.color.setHex(0x6a7088);
       gcStep(dt);   // the game camera (when on) / the shot's frustum (when off)
       S.runner.draw(cam, renderer.domElement.height, {});
-      impDraw(); drawPlanes(); drawPath(); drawAnchors(); drawNums();
+      impDraw(); drawPlanes(); drawAssist(); drawPath(); drawAnchors(); drawNums();
       if ($('gizmo').value && !tc.dragging) syncGizmo();
       $('hud').innerHTML = '<b>' + esc(S.name) + '</b>' + (S.form ? ' <b style="color:#ffcf5a">[' + esc(fsName(S.form)) + ']</b>' : '') + ' · ' + esc(S.act) + '<br>live FX ' + S.runner.liveCount() + ' · hits on dummy ' + S.hits.length + ' · damage ' + (Math.round(S.dmg * 10) / 10);
       $('hitOut').textContent = S.hits.length ? S.hits.length + ' hit' + (S.hits.length > 1 ? 's' : '') + ', ' + Math.round(S.dmg * 10) / 10 + ' damage this play (' + [...new Set(S.hits.map(h => h.name))].slice(0, 4).join(', ') + ')' : 'No hit yet this play. Move the dummy or the FX start spot if it should be hit.';
