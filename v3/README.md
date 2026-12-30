@@ -3610,6 +3610,14 @@ how the creatures play out in the world". Title screen > **Wild world**. Fightin
   brings both files and the zip holds them too. A fighter .glb built on a pack body holds that body: do not upload it either. Update V3 never deletes extra files, so
   the pack survives updates. The zip is in the project files under `new-assets/`.
 
+**A fighter from a base body (Mr D 2026-12-30, Sasuke).** A base body only becomes a fighter with a folder in
+`characters/`. `characters/Sasuke/` holds `character.json` + `Sasuke.char3d.json` (what he looks like); its
+`"moves_from": "bases/downloads/Sasuke"` makes `build_kits.py` read the clips and FX live from that base's `.glb` and
+`.fxkit.json`, so work saved on the base in Rig Forge 3D / FX Studio 3D reaches the game. A `.glb` / `.fxkit.json` in the
+fighter's own folder would win. The grip saved in Rig Forge (`pb_rig3d.attach`) is applied by `glbGrip` (glbody.js).
+`action_defaults` in `character.json` fill in conditions / cooldowns the FX file does not have yet (without conditions the
+computer never uses a special).
+
 ## Monster Studio 3D (Mr D 2026-12-26)
 
 "Edit the monsters in terms of their stats, levels, times of spawn, areas to spawn in ... as intuitive as possible, start to play it myself."

@@ -58,6 +58,18 @@ def load(path):
         return json.load(f)
 
 
+def moves_from(ch_path):
+    """character.json "moves_from": "bases/<folder>/<Base>" (Mr D 2026-12-30, Sasuke): a fighter made from a base body
+    plays the clips and FX saved on that base, read live, so work done on the base in the studios reaches the game. A
+    file of its own in the fighter's folder wins. "" = not linked."""
+    try:
+        link = str(load(ch_path).get("moves_from") or "").strip("/")
+    except Exception:
+        return ""
+    ok = re.match(r"bases/[\w./-]+$", link) and ".." not in link
+    return link if ok else ""
+
+
 def build():
     kits, skipped = {}, []
     for folder in sorted(os.listdir(CHARS)):
@@ -66,6 +78,9 @@ def build():
             continue
         ch_path = os.path.join(d, "character.json")
         fx_paths = glob.glob(os.path.join(d, "*.fxkit.json"))
+        link = moves_from(ch_path)
+        if link and not fx_paths:
+            fx_paths = [p for p in [os.path.join(CHARS, link + ".fxkit.json")] if os.path.exists(p)]
         if not os.path.exists(ch_path) or not fx_paths:
             skipped.append((folder, "no character.json / FX file"))
             continue
@@ -74,6 +89,11 @@ def build():
         except Exception as e:      # a broken file must not stop the game
             skipped.append((folder, "unreadable: %s" % e))
             continue
+        # a linked fighter's action_defaults fill in what its FX file does not say yet (conditions = when the AI uses it)
+        for act, dv in ((ch.get("action_defaults") or {}) if link else {}).items():
+            cur = fx.setdefault("action_settings", {}).setdefault(act, {})
+            if not cur.get("conditions"):
+                cur.update({k: v for k, v in dv.items() if k == "conditions" or cur.get(k) is None})
         effects = fx.get("effects") or []
         swings = [(a.get("swing3d") or {}) for a in (fx.get("action_settings") or {}).values() if isinstance(a, dict)]
         if not any(e.get("enabled", True) and (e.get("battle") or {}).get("deals_damage") for e in effects) and \
@@ -84,6 +104,9 @@ def build():
         key = folder.lower()
         kit = {"key": key, "folder": folder, "own_glb": os.path.exists(os.path.join(d, folder + ".glb")),
                "c3d": os.path.exists(os.path.join(d, folder + ".char3d.json"))}   # Character Studio 3D body (write_body)
+        if link and not kit["own_glb"] and kit["c3d"] and os.path.exists(os.path.join(CHARS, link + ".glb")):
+            kit["own_glb"] = True
+            kit["clips_from"] = link + ".glb"
         kit.update({k: ch.get(k) for k in CH_KEYS if k in ch})
         kit["fxkit"] = {k: fx.get(k) for k in FX_KEYS if k in fx}
         kits[key] = kit
@@ -128,7 +151,14 @@ def write_body(kits):
             if not kit.get("own_glb"):
                 continue
             folder = kit["folder"]
-            with open(os.path.join(CHARS, folder, folder + ".glb"), "rb") as g:
+            if kit.get("clips_from"):    # a base body's own file: packed by write_c3d when it is the body worn too (glbody.js reads it there)
+                src = os.path.join(CHARS, kit["clips_from"])
+            else:
+                src = os.path.join(CHARS, folder, folder + ".glb")
+            if kit.get("clips_from") and c3d_base(folder) == kit["clips_from"]:
+                print("V3 body: %s plays the clips saved in %s" % (folder, kit["clips_from"]))
+                continue
+            with open(src, "rb") as g:
                 data = base64.b64encode(g.read()).decode("ascii")
             f.write("window.PB3_BODIES[%s]=\"%s\";\n" % (json.dumps(folder), data))
             print("V3 body: %s wears its own %s.glb (%d KB)" % (folder, folder, len(data) // 1024))
@@ -142,6 +172,13 @@ def write_body(kits):
             f.write("window.PB3_WEAPONS[%s]=\"%s\";\n" % (json.dumps(wid), data))
             print("V3 weapon mesh: %s (%d KB)" % (wid, len(data) // 1024))
     os.replace(tmp, BODY_OUT)
+
+
+def c3d_base(folder):
+    try:
+        return load(os.path.join(CHARS, folder, folder + ".char3d.json")).get("base_file") or ""
+    except Exception:
+        return ""
 
 
 def write_c3d(f, kits):

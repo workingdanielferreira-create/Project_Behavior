@@ -26,6 +26,10 @@ function loadGlbBody(done){
   const B=window.PB3_BODY,own=window.PB3_BODIES||{};const parsed={};const jobs=[];
   if(B&&B.glb)jobs.push([B.glb,B.name,b=>{GLB_BODY=b;}]);
   for(const folder in own)jobs.push([own[folder],folder,b=>{if(b)parsed[folder]=b;}]);
+  /* a fighter made from a base body (character.json moves_from, build_kits.py clips_from): its clips are in the base's own file */
+  const KS=window.PB3_KITS||{},CF=(window.PB3_C3D||{}).files||{};
+  for(const key in KS){const R=KS[key];if(!R.clips_from)continue;const put=b=>{if(b){b.linked=true;parsed[R.folder]=b;}};
+    if(own[R.folder]){jobs.find(j=>j[1]===R.folder)[2]=put;}else if(CF[R.clips_from])jobs.push([CF[R.clips_from],R.folder,put]);}
   let left=jobs.length;if(!left){done();return;}
   const finish=()=>{for(const folder in parsed){const o=parsed[folder];
       if(o.mesh){o.anchors3d=(o.rig&&o.rig.anchors)||null;o.placement=(o.rig&&o.rig.placement)||null;GLB_OWN[folder]=o;continue;}                   // old full .glb: its own body
@@ -60,13 +64,16 @@ async function glbC3D(parsed){const P=window.PB3_C3D;if(!P||!P.designs||typeof c
       const o=parsed[folder],meta=(o&&o.meta)||{},clips={};
       const shared=rtClips(GLB_BODY.list||Object.values(GLB_BODY.clips),GLB_BODY.scene,ch.model);
       for(const n in shared)if(!o||!GLB_DROP.test(n))clips[n]=shared[n];
-      if(o&&!o.mesh)Object.assign(clips,rtClips(o.list,o.scene,ch.model));
+      if(o&&(!o.mesh||o.linked)){Object.assign(clips,rtClips(o.list,o.scene,ch.model));if(o.linked)glbGrip(o.rig,ch.model);}
       const W=ch.design.weapons,own=W&&(W.R||W.L);
       GLB_OWN[folder]={scene:ch.model,clips,h:ch.restH||1.8,name:folder,c3d:ch,c3dScale:(ch.design.height||1.8)/1.8,
         weapons:own?{R:W.R||false,L:W.L||false}:(meta.weapons||null),anchors3d:(o&&o.rig&&o.rig.anchors)||null,placement:(o&&o.rig&&o.rig.placement)||null,
         wset:meta.wset||null,swaps:meta.swaps||null,wrest:meta.wrest||'',stance:meta.stance||null,rise:meta.rise||null};
       if(ch.problems.length)console.warn('PB3: '+folder+' Character Studio body:',ch.problems.join('; '));}
     catch(err){console.error('PB3: Character Studio body failed',folder,err);}}}
+/* Rig Forge 3D keeps a weapon moved in its grip beside a base's file (pb_rig3d.attach), not in its bones */
+function glbGrip(rig,model){const at=rig&&rig.attach||{};for(const w in at){const b=model.getObjectByName(w);if(!b||!b.parent||b.parent.name!==at[w].bone)continue;
+  b.position.fromArray(at[w].pos);b.quaternion.fromArray(at[w].quat);}model.updateMatrixWorld(true);}
 function useGlb(k){return !!glbBodyOf(k);}
 /* skinned deep copy (what three's SkeletonUtils.clone does): clone, then rebind each mesh to the copy's own bones */
 function glbClone(src){const out=src.clone(true);const bones={};out.traverse(o=>{if(o.isBone)bones[o.name]=o;});
