@@ -1,0 +1,57 @@
+{
+ "format": "pb_char_pkg",
+ "version": 1,
+ "name": "Sasuke",
+ "display_name": "Sasuke",
+ "description": "Uchiha swordsman: a seven-cut combo, Chidori and Amaterasu.",
+ "archetype": "New",
+ "predicates": {
+  "can_shoot": false,
+  "uses_melee": true,
+  "retreats": false,
+  "charges_full": true
+ },
+ "stats": {
+  "max_hp": 2400,
+  "chase_speed": 2.6,
+  "follow_speed": 2.6,
+  "scale": 0.6,
+  "basic_attack_radius": 70
+ },
+ "palette": {
+  "body": "#2a2f5a",
+  "accent": "#c59eff"
+ },
+ "actions": {},
+ "moves_from": "bases/downloads/Sasuke",
+ "action_defaults": {
+  "attack_special": {
+   "logic": "any",
+   "conditions": [
+    {
+     "type": "target_within",
+     "px": 25,
+     "not": false
+    }
+   ],
+   "cooldown_ms": 5000
+  },
+  "attack_special_2": {
+   "logic": "all",
+   "conditions": [
+    {
+     "type": "target_beyond",
+     "px": 50,
+     "not": false
+    },
+    {
+     "type": "target_within",
+     "px": 110,
+     "not": false
+    }
+   ],
+   "cooldown_ms": 12000
+  }
+ },
+ "note": "V3 fighter. moves_from: his clips (.glb), FX (.fxkit.json) and rig are read live from characters/bases/downloads/Sasuke.*, so edits saved there in Rig Forge 3D / FX Studio 3D reach the game. action_defaults: when the computer uses his specials and their cooldowns, until they are set in FX Studio 3D (what is set there wins)."
+}
