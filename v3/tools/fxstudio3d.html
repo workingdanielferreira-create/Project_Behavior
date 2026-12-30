@@ -120,6 +120,15 @@ input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var
 .cond .hd select { flex: 1; min-width: 0; }
 .cond .hd label { font-size: 12px; white-space: nowrap; }
 .cond .hd button { padding: 0 8px; flex: none; }
+/* one panel's settings on several actions at once */
+.multi > summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+.multi[open] { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.multi > div, .multi > label { margin-top: 6px; }
+.multi .list { max-height: 170px; }
+.multi .list label.it .m { color: var(--muted); }
+.multi label.opt { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.35; }
+.multi label.opt input { margin: 1px 0 0; }
+.multi.live > summary { color: var(--key); }
 .params { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; padding-right: 2px; }
 .params .row { grid-template-columns: 150px minmax(0, 1fr); }
 #partsBox details { border: 1px solid var(--line, #3335); border-radius: 6px; margin: 6px 0; padding: 2px 8px; }
@@ -701,9 +710,10 @@ function pushUndo() { if (!S.F) return; S.undo.push(snapshot()); if (S.undo.leng
 function beginEdit() { if (!S.editing) { pushUndo(); S.editing = true; } clearTimeout(beginEdit.t); beginEdit.t = setTimeout(() => { S.editing = false; }, 700); }
 function syncUndo() { $('undo').disabled = !S.undo.length; $('redo').disabled = !S.redo.length; $('save').textContent = S.dirty ? 'Save •' : 'Save'; }
 function changed(structural) {
+  multiLive();   // "While I edit" on: the ticked actions get the same change, in the same undo step
   S.dirty = true; syncUndo(); if (S.runner) S.runner.reload(previewF(S.F)); S.simK = -1; S.plan = null; S.tailMs = null;
   if (structural) { buildActs(); buildFxList(); buildForms(); } else { buildBars(); syncJson(); updateCounts();
-    if (S.form) { clearTimeout(changed.t); changed.t = setTimeout(refreshOwn, 250); } }   // a form view: refresh the ◆ marks / note
+    multiMarks(); if (S.form) { clearTimeout(changed.t); changed.t = setTimeout(refreshOwn, 250); } }   // a form view: refresh the ◆ marks / note
 }
 function restore(js) { const cur = curFx(), id = cur && cur.id; S.F = JSON.parse(js);
   if (S.form) { if (S.form > FORMSETS.nForms(S.F)) { S.form = 0; S.FF = null; } else { S.FF = S.F; S.F = FORMSETS.view(S.FF, S.form); } } syncSprint(); $('flight').checked = !!(S.F.flight && S.F.flight.enabled);
@@ -1773,7 +1783,95 @@ function boundPresetRow() {   // put under the Boundary heading of the movement 
   use.onclick = () => apply(true); add.onclick = () => apply(false);
   w.append(sel, use, add); pr.appendChild(w); hd.after(pr);
 }
+/* Apply to other actions (Mr D 2026-12-30: "settings added or made can be assigned to multiple actions at once"): Action
+   movement, Weapon swing slash, Hit stop and Blade hop chain each have a picker of the character's other actions.
+   Copy = the whole panel of the selected action replaces that panel on the ticked ones. While I edit = every change made
+   in the panel is made on them too, only the setting changed (a list such as steps / copies goes over whole); a ticked
+   action whose panel is still off gets the whole panel. It turns itself off when another action or form is picked, so
+   an edit elsewhere never lands on them by surprise. Fit = frame numbers scaled to each action's length. */
+const MULTI = {
+  move: {sec: 'secMove', key: 'move3d', nm: 'Action movement', on: v => !!v.enabled, norm: x => Object.assign(FX3D.moveCfg(x), x || {}), frames: ['from_frame', 'to_frame']},
+  swing: {sec: 'secSwing', key: 'swing3d', nm: 'Weapon swing slash', on: v => !!v.on, norm: x => FX3D.swingCfg(x), frames: ['start_frame', 'end_frame'], lists: ['copies', 'phases']},
+  hitstop: {sec: 'secHitStop', key: 'hitstop_ms', nm: 'Hit stop', norm: x => +x || 0, say: v => v ? v + ' ms' : 'by weight'},
+  hop: {sec: 'secHop', key: 'hop', nm: 'Blade hop chain', on: v => !!v.enabled, norm: x => hopCfg3(x)}
+};
+const MREF = {id: '', js: {}};   // the selected action's four panels as last seen (what "While I edit" compares with)
+const multiId = () => [S.name, S.form || 0, S.act].join('|');
+const multiGet = (M, a) => clone(M.norm((aset(a) || {})[M.key]));
+function multiPut(M, a, v) { if (M.key === 'hitstop_ms' && !v) { if (aset(a)) delete aset(a)[M.key]; } else aset(a, true)[M.key] = clone(v); }
+const multiPicked = M => actions().filter(a => a !== S.act && M.pick.has(a));
+// frame numbers of a panel moved from the selected action's length to action a's (-1 = the end stays)
+function multiFit(M, v, a) {
+  if (!M.fit || !M.frames) return v; const n0 = timing(S.act).frames, n1 = timing(a).frames; if (n0 === n1) return v;
+  const one = o => { if (o) M.frames.forEach(k => { if (+o[k] > 0) o[k] = n0 > 1 ? Math.round(o[k] * (n1 - 1) / (n0 - 1)) : 0; }); };
+  one(v); (M.lists || []).forEach(l => (Array.isArray(v[l]) ? v[l] : []).forEach(one)); return v;
+}
+function multiCopy(M, a, v) { multiPut(M, a, M.frames ? multiFit(M, clone(v), a) : v); }
+function multiDiff(a, b, path, out) {
+  Object.keys(b).forEach(k => { const x = a && a[k], y = b[k], p = path.concat(k); if (JSON.stringify(x) === JSON.stringify(y)) return;
+    if (y && typeof y === 'object' && !Array.isArray(y) && x && typeof x === 'object') multiDiff(x, y, p, out); else out.push([p.join('.'), y]); });
+  return out;
+}
+function multiSnap() { MREF.id = multiId(); for (const k in MULTI) MREF.js[k] = S.F && S.act ? JSON.stringify(multiGet(MULTI[k], S.act)) : ''; }
+function multiLive() {
+  if (!S.F || !S.act) return;
+  if (MREF.id === multiId()) for (const k in MULTI) { const M = MULTI[k]; if (!M.live || !MREF.js[k]) continue;
+    const now = multiGet(M, S.act); if (JSON.stringify(now) === MREF.js[k]) continue;
+    const L = multiPicked(M); if (!L.length) continue;
+    if (!M.on) L.forEach(a => multiPut(M, a, now));
+    else { const d = multiDiff(JSON.parse(MREF.js[k]), now, [], []);
+      L.forEach(a => { const v = multiGet(M, a); if (M.on(now) && !M.on(v)) { multiCopy(M, a, now); return; }
+        const f = {}; d.forEach(([p, x]) => setP(f, p, clone(x))); multiFit(M, f, a);   // the changed settings alone, frames fitted
+        d.forEach(([p]) => setP(v, p, getP(f, p))); multiPut(M, a, v); }); }
+    multiSay(M, L, 'Changed on ' + S.act + ' and ');
+  }
+  multiSnap();
+}
+// the status line; warns about a frame window that starts after a (shorter) action has ended
+function multiSay(M, L, lead) {
+  const late = M.frames ? L.filter(a => { const v = multiGet(M, a); return M.on(v) && +v[M.frames[0]] >= timing(a).frames; }) : [];
+  status(M.nm + ': ' + lead + (L.length > 3 ? L.length + ' other actions' : L.join(', ')) + '. Undo takes it back everywhere.' +
+    (late.length ? ' Starts after the end of ' + late.join(', ') + ' (shorter): lower From frame there or tick Fit frame numbers.' : ''), late.length > 0);
+}
+Object.keys(MULTI).forEach(k => { const M = MULTI[k]; M.pick = new Set(); M.live = false; M.fit = false;
+  const d = M.box = document.createElement('details'); d.className = 'multi'; d.id = 'multi_' + k;
+  d.innerHTML = '<summary>Apply to other actions…</summary><div class="btns"><button type="button" data-q="all">All</button><button type="button" data-q="att" title="Every attack and ultimate">Attacks</button><button type="button" data-q="none">None</button></div>' +
+    '<div class="list" role="group" aria-label="Actions to apply ' + M.nm + ' to"></div>' +
+    (M.frames ? '<label class="opt" title="Frame numbers (From / To frame) are moved to the same point of each action\'s own length. Off = the same numbers. Times in ms are never changed"><input type="checkbox" data-o="fit"><span>Fit frame numbers to each action\'s length</span></label>' : '') +
+    '<label class="opt" title="Only the setting you change goes over (a whole list for steps / copies); a ticked action whose panel is off gets the whole panel. Turns off when you pick another action or form"><input type="checkbox" data-o="live"><span>While I edit: make every change on the ticked actions too</span></label>' +
+    '<div class="btns"><button type="button" class="primary" data-q="go"></button></div>';
+  $(M.sec).querySelector('.note').after(d);
+  const attack = a => /^(attack|ultimate)/.test(a);
+  d.querySelectorAll('button').forEach(b => { b.onclick = () => { const q = b.dataset.q;
+    if (q !== 'go') { M.pick = new Set(q === 'none' ? [] : actions().filter(a => a !== S.act && (q === 'all' || attack(a)))); multiBuild(M); return; }
+    const L = multiPicked(M); if (!S.F || !L.length) return;
+    pushUndo(); S.editing = false; const v = multiGet(M, S.act); L.forEach(a => multiCopy(M, a, v)); changed(true); multiSay(M, L, 'copied from ' + S.act + ' to '); }; });
+  d.querySelectorAll('[data-o]').forEach(c => { c.onchange = () => { M[c.dataset.o] = c.checked; multiMarks(); }; });
+  d.ontoggle = () => multiMarks();
+});
+function multiBuild(M) {
+  const box = M.box.querySelector('.list'), top = box.scrollTop; box.innerHTML = '';
+  if (S.F) actions().forEach(a => { if (a === S.act) return; const l = document.createElement('label'); l.className = 'it'; l.dataset.n = a;
+    l.innerHTML = '<input type="checkbox"><span>' + esc(a) + '</span><span class="m"></span>'; const c = l.firstChild; c.checked = M.pick.has(a);
+    c.onchange = () => { if (c.checked) M.pick.add(a); else M.pick.delete(a); multiMarks(); }; box.appendChild(l); });
+  box.scrollTop = top; multiMarks();
+}
+// each action's state (same / on / off), the counts and the live badge
+function multiMarks() {
+  for (const k in MULTI) { const M = MULTI[k], n = S.F ? multiPicked(M).length : 0, go = M.box.querySelector('[data-q=go]');
+    M.box.classList.toggle('live', M.live && n > 0); M.box.querySelector('[data-o=live]').checked = M.live;
+    M.box.querySelector('summary').textContent = M.live && n ? 'Editing ' + (n + 1) + ' actions at once' : 'Apply to other actions…';
+    go.disabled = !n; go.textContent = n ? 'Copy these settings to ' + n + ' action' + (n > 1 ? 's' : '') : 'Tick the actions to copy to';
+    if (!M.box.open || !S.F || !S.act) continue; const cur = JSON.stringify(multiGet(M, S.act));
+    M.box.querySelectorAll('.list .it').forEach(l => { const v = multiGet(M, l.dataset.n); l.querySelector('.m').textContent = JSON.stringify(v) === cur ? 'same' : M.say ? M.say(v) : M.on(v) ? 'on' : 'off'; }); }
+}
+function multiSync() {   // from buildForms: another action / form = live off; another character = ticks gone too
+  const id = multiId(), moved = MREF.id !== id, other = MREF.id.split('|')[0] !== String(S.name);
+  if (moved) for (const k in MULTI) { MULTI[k].live = false; if (other) MULTI[k].pick.clear(); }
+  multiSnap(); for (const k in MULTI) multiBuild(MULTI[k]);
+}
 function buildForms() {
+  multiSync();
   const e = curFx(), has = !!e;
   ['secPlace', 'secToon', 'secLook', 'secMotion', 'secHit', 'secAll', 'secJson'].forEach(id => { $(id).style.opacity = has ? '' : '.5'; });
   if (S.F) {

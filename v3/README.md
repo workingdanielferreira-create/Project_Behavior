@@ -925,6 +925,12 @@ moves through the action. Daniel's choices: a new page that reads / writes the c
   × to drop the key; changing a keyed setting in a panel also drops it from every key, so the value you pick plays the
   whole action (the key's other values stay). The FX list marks keyed effects `◆n`.
 - **Action movement** (per action, `action_settings[a].move3d`, see below).
+- **Apply to other actions…** (Mr D 2026-12-30; `MULTI` in fxstudio3d.html): in Action movement, Weapon swing slash, Hit stop
+  and Blade hop chain. Tick actions (All / Attacks / None; each shows same / on / off), then **Copy these settings** puts
+  the whole panel on them, or **While I edit** makes every later change on them too: only the changed setting (steps /
+  copies lists go over whole), and a ticked action whose panel is off gets the whole panel. While I edit turns off when
+  another action or form is picked. **Fit frame numbers** (movement, swing) scales From / To frame to each action's
+  length; ms times stay. One undo step for all of them. Studio only: the saved data is the same per-action keys.
 - **Character**: **Can fly** (`flight.enabled`, gravity.js); **Sprint Lv2 (%)**, **Lv3 speed** on / off and **Lv3 speed (%)**
   (`sprint: {lv2_pct, lv3, lv3_pct}`, sprint.js; see "Movement: continuous + sprint").
 - **3D shape & cel look** (per effect, the `fx3d` render / toon keys below).
