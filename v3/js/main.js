@@ -16,7 +16,7 @@ function simTick(){
   else if(wild)wildSimTick();   // wild.js: you alone among the creatures
   else{updFighter(a);updFighter(b);clashPin();
   fxTick(a);fxTick(b);clashAfterFx();enTick(a);enTick(b);chainTick();}   // chain3d.js: the team chain attack   // energy.js   // clash3d.js: beams / slash FX / shots meeting   // real kits' FX laid in 3D (fxlive.js / fx3d.js)
-  if(a.bufChain&&(!a.act||(a.act.kind==='normal'&&!a.snap&&!actLocked(a)&&chainReady(a)))){a.bufChain=false;if(a.act)endAct(a);tryAttack(a,b,true);}   // a buffered J: the next chain hit at the cancel point
+  if(a.bufChain&&(!a.act||(a.act.kind==='normal'&&!a.snap&&!actLocked(a)&&chainReady(a)))){const hv=a.bufChain==='heavy';a.bufChain=false;if(hv)m2Heavy(a,b);else{if(a.act)endAct(a);tryAttack(a,b,true);}}   // a buffered J: the next chain hit at the cancel point
   if(a.buf){if(tick>a.buf.until){const c=a.buf.code;a.buf=null;deny(c);}else if(!(a.stun>0||a.gone>0||a.snap)&&(!a.act||(a.buf.lock&&!actLocked(a))||cancelOpenFor(a,a.buf.code))){const b=a.buf,c=b.code;b.until=tick;command(c,true);if(a.buf===b)a.buf=null;}}
   stepShots();
   starTick();   // starline3d.js: Starlines lay / prime / detonate / cut

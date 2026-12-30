@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS={
   comboOn:true,               // a fighter still stunned by a hit can be hit again: each hit redirects its flight
   comboChase:false,           // auto chase: a melee attacker snaps after the fighter it knocked back (off = snap yourself)
   comboChaseMs:120,           // auto chase: delay after the hit
+  modeTakenPct:115,           // special mode (moves2.js): damage you take while it is on
   comboCap:6,                 // the hit that reaches this count still lands, then the target breaks free
   comboDecayPct:12,           // each hit already in the combo: this % less damage and stun
   comboBreakMs:400,           // break free: invulnerable until the stun ends + this

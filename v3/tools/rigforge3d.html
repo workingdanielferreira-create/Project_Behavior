@@ -476,6 +476,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/retarget.js"></script>
 <script src="../js/rigfit.js"></script>   <!-- a base's Rig Studio 3D rig (<Base>.rig.json) applied at load, as Character Studio 3D and the game do -->
+<script src="../js/stdacts.js"></script>   <!-- standard actions (heavy, projectile, grab, special mode) -->
 <script src="../js/fxsafe.js"></script>
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with FX Studio 3D) -->
 <script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
@@ -3961,8 +3962,24 @@ details.adv[open] > summary { margin-bottom: 6px; }
         status("Moved " + from + (below ? " below " : " above ") + to + " (Save to keep the order" + (CF.fx ? "; the game and FX Studio 3D use it" : "") + ").");
       };
     });
+    /* standard actions this character has no clip for: listed too (greyed), a click makes it */
+    var miss = S.root && S.clip ? STDACTS.NAMES.filter(function (n) { return S.order.indexOf(n) < 0; }) : [];
+    miss.forEach(function (n, i) {
+      var r = document.createElement("div"); r.setAttribute("role", "option"); r.tabIndex = -1; r.style.opacity = ".55";
+      r.title = "No clip of its own yet: the game plays " + (specSource(n) || "a fallback") + ". Click to make it.";
+      r.innerHTML = "<span>" + esc(n) + '</span><span class="ms">click to add</span>';
+      r.onclick = function () { addStd(n); };
+      box.appendChild(r);
+    });
+    if (miss.length > 1) {
+      var all = document.createElement("div"); all.setAttribute("role", "option"); all.tabIndex = -1;
+      all.innerHTML = "<span><b>+ Add all " + miss.length + " missing moves</b></span>";
+      all.onclick = function () { var back = S.clip; miss.forEach(addStd); setClip(back, 0); status("Added " + miss.length + " moves as copies of the ones they borrow (Save to keep them)."); };
+      box.insertBefore(all, box.children[S.order.length] || null);
+    }
     syncActFields(); fillSpecMiss();
   }
+  function addStd(n) { if (S.order.indexOf(n) >= 0) return; $("specForm").value = "0"; fillSpecMiss(); $("specMiss").value = n; makeSpecAct(); }
   function syncActFields() {
     var n = S.clip; if (!n) return;
     var N = frameCount(S.clips[n]);
@@ -4193,7 +4210,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function nameProblem(nm) {
     if (!nm) return "Type a name for the action.";
     if (S.order.indexOf(nm) >= 0) return "This character already has an action called " + nm + ". Pick it in the action list to edit it, or Remove it first to make a new one.";
-    if (!/^[A-Za-z0-9_]+(@[1-5])?$/.test(nm)) return "The name " + nm + " can't be used: only letters, digits and _ (spaces and other signs aren't allowed; a form's own clip ends in @1..@5).";
+    if (!/^[A-Za-z0-9_]+(@([1-5]|M))?$/.test(nm)) return "The name " + nm + " can't be used: only letters, digits and _ (spaces and other signs aren't allowed; a form's own clip ends in @1..@5).";
     return "";
   }   // name@N = a form's own clip (V3 transformations)
   function forgetUndo(why) { S.undo = []; S.redo = []; uiUndo(); markDirty(); status(why + " (can't be undone; Save to keep it)."); }
@@ -4242,7 +4259,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
     ["fly_incline", "air_move"], ["fly_decline", "air_move"],
     ["switch_in", "dash"], ["switch_out", "dodge_back"], ["transform", "ultimate"], ["impact", "hit_light"],
     ["hit_light", null], ["hit_heavy", "hit_light"], ["hit_air", "hit_heavy"], ["stagger", "hit_heavy"],
-    ["knockdown", "hit_heavy"], ["getup", "idle"], ["ko", null]];
+    ["knockdown", "hit_heavy"], ["getup", "idle"], ["ko", null]]
+    .concat(STDACTS.NAMES.map(function (n) { return [n, STDACTS.FB[n]]; }));
   /* spec clips that are NOT FX actions: locomotion + reactions, played by the game at their own clip length (no FX timing).
      Keep in step with fxstudio3d.html NON_FX. */
   var NON_FX = /^(idle|idle_ultimate|run|walk|sprint|dodge|dodge_back|dodge_left|dodge_right|dash|jump|jump_start|jump_air|jump_land|air|air_move|fall|land|turn|run_\w+|walk_\w+|fly_\w+|impact|hit_light|hit_heavy|hit_air|stagger|knockdown|getup|ko)$/;
@@ -4256,7 +4274,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var fm = +(($("specForm") || {}).value || 0);
     /* Form N: every clip the character has (+ the spec ones) as name@N */
     var list = fm ? S.order.filter(function (n) { return n.indexOf("@") < 0; }).map(function (n) { return [n]; })
-        .concat(SPEC_ACTS.filter(function (a) { return S.order.indexOf(a[0]) < 0; })).map(function (a) { return [a[0] + "@" + fm]; }) : SPEC_ACTS;
+        .concat(SPEC_ACTS.filter(function (a) { return S.order.indexOf(a[0]) < 0 && a[0].indexOf("@") < 0; })).map(function (a) { return [a[0] + "@" + fm]; }) : SPEC_ACTS;
     var miss = S.root ? list.filter(function (a) { return S.order.indexOf(a[0]) < 0; }) : [];
     sel.innerHTML = miss.map(function (a) { var s = specSource(a[0]);
       return '<option value="' + esc(a[0]) + '">' + esc(a[0]) + (s ? "  (from " + esc(s) + ")" : "  (new still pose)") + "</option>"; }).join("");
@@ -4270,7 +4288,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!nm) { status("Pick a spec action in the list first.", true); return; }
     if (S.order.indexOf(nm) >= 0) { status(nameProblem(nm), true); return; }
     var src = specSource(nm);
-    var fx = nm.indexOf("@") < 0 && !NON_FX.test(nm);   /* triggerable actions (transform, attack_dash_*, defend ...) need FX timing: FX Studio 3D + the game only see actions in it */
+    var fx = !/@[1-5]$/.test(nm) && !NON_FX.test(nm);   /* triggerable actions (transform, attack_dash_*, defend ...) need FX timing: FX Studio 3D + the game only see actions in it */
     if (src) safeMakeAct(src, nm, true, fx);
     else { if (!S.clip) { status(nm + " starts as a still pose of the action you have open: pick any action in the list first, then Create.", true); return; }
       safeMakeAct(S.clip, nm, false, fx); }
@@ -4314,7 +4332,13 @@ details.adv[open] > summary { margin-bottom: 6px; }
       S.keyMode[nm] = true; S.data.edits[nm] = ed;
     }
     S.order.push(nm);
-    if (CF.fx && timing) {
+    if (CF.fx && timing && STDACTS.is(nm)) {   /* standard action: with the borrowed effects / settings; never overwrites what the FX file has */
+      STDACTS.add(CF.fx, nm);
+      var st = (CF.fx.timing || {})[nm];
+      if (st) CF.fx.timing[nm] = {frames: N, frame_ms: Math.round(st.frames * st.frame_ms / N * 1000) / 1000};
+      CF.dirty = true;
+    }
+    if (CF.fx && timing && !STDACTS.is(nm)) {
       CF.fx.timing = CF.fx.timing || {};
       CF.fx.timing[nm] = dup && CF.fx.timing[src] ? JSON.parse(JSON.stringify(CF.fx.timing[src])) : {frames: N, frame_ms: Math.round(1000 / FPS * 1000) / 1000};
       CF.dirty = true;

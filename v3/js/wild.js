@@ -176,9 +176,9 @@ function wildGoTo(i,u,dist,c){const f=sysPlayer(),p=SYS.pl[i];if(!f||!p||p.dead)
 
 // test the creature clips on the nearest one (no damage yet)
 function wildTest(code){const you=wildYou(),p=WILD.pop;if(!you||!p)return;const c=p.nearest(you.P,you.u,40);if(!c){callout('NO CREATURE NEAR','Walk up to one (40 m)','#ff9a5a',1.2,true);return;}
-  const ok=code==='KeyZ'?p.attack(c,you.u):code==='KeyO'?p.hurt(c,you.u):p.kill(c);if(ok&&code==='KeyX')callout(c.k.name.toUpperCase(),'Down. It gets up in a little while','#e8ecfb',1.2,true);}
+  const ok=code==='Digit7'?p.attack(c,you.u):code==='Digit8'?p.hurt(c,you.u):p.kill(c);if(ok&&code==='Digit9')callout(c.k.name.toUpperCase(),'Down. It gets up in a little while','#e8ecfb',1.2,true);}
 /* ---------------- panel */
-function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const el=$('wild');if(!el)return;if(WILD.hide){el.innerHTML='<div class="wk"><kbd>H</kbd> panel</div>';return;}
+function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const el=$('wild');if(!el)return;if(WILD.hide){el.innerHTML='<div class="wk"><kbd>`</kbd> panel</div>';return;}
   const p=WILD.pop,w=p.walker,W=Monsters3D.world(),hr=Monsters3D.hourAt(wildSec(),W),left=Math.max(0,wildWake0()-WILD.t),mm=Math.floor(left/60),ss=String(Math.floor(left%60)).padStart(2,'0');
   const row=(cls,n,s,d)=>'<li class="'+cls+'"><b>'+n+'</b><span>'+s+'</span><em>'+(d==null?'':Math.round(d)+' m')+'</em></li>',dist=c=>you&&you.P===c.P?Creatures3D.arc(you.u,c.u,c.P.w.R):null;
   let h='<h3>'+(you?you.P.name:'Between planets')+'<time>'+Monsters3D.clock(Math.floor(hr*12)/12)+(Monsters3D.daylight(hr)<.5?' night':' day')+'</time></h3>';
@@ -188,11 +188,11 @@ function wildHud(dt,you){WILD.hudT-=dt;if(WILD.hudT>0)return;WILD.hudT=.25;const
     all.filter(e=>e.q.boss&&!e.q.cave).slice(0,3).forEach(({q,d})=>{h+=row('semi',wildEsc(q.name),wildLv(q)+' · '+wildRank(q),d);});
     all.filter(e=>e.q.cave).slice(0,2).forEach(({q,d})=>{const k=P.i+'|'+q.kind;if(d<24&&(P.w.hNoCave?P.w.hNoCave(you.u)-P.w.hU(you.u)>1:true)||d<9)WILD.found[k]=1;h+=WILD.found[k]?row('cave',wildEsc(q.name),wildLv(q)+' · in the cave',d):row('cave','???','something lives in the cave',null);});
     if(!all.length)h+='<li><b>Nobody here right now</b><span></span><em></em></li>';h+='</ul>';}
-  h+=wfHud();h+='<div class="wk"><kbd>N</kbd> next creatures '+(w?'<kbd>M</kbd> Worldwalker ':'')+(w&&w.state==='sleep'?'<kbd>B</kbd> wake it now ':'')+''+(SYS.pl.length>1?'<kbd>V</kbd> hold: leap to another planet ':'')+'<kbd>U</kbd> 2 hours later <kbd>H</kbd> hide<br>Nearest creature: <kbd>Z</kbd> attack <kbd>O</kbd> hurt <kbd>X</kbd> die</div>';
+  h+=wfHud();h+='<div class="wk"><kbd>N</kbd> next creatures '+(w?'<kbd>M</kbd> Worldwalker ':'')+(w&&w.state==='sleep'?'<kbd>0</kbd> wake it now ':'')+''+(SYS.pl.length>1?'<kbd>V</kbd> hold: leap to another planet ':'')+'<kbd>U</kbd> 2 hours later <kbd>`</kbd> hide<br>Nearest creature: <kbd>7</kbd> attack <kbd>8</kbd> hurt <kbd>9</kbd> die</div>';
   if(WILD.html!==h){WILD.html=h;el.innerHTML=h;}}
 window.addEventListener('keydown',ev=>{if(!wild||!running||paused||ended||Menu.isOpen()||ev.repeat||ev.ctrlKey||ev.altKey||ev.metaKey)return;
-  if(ev.code==='KeyZ'||ev.code==='KeyO'||ev.code==='KeyX'){wildTest(ev.code);ev.preventDefault();return;}
-  if(ev.code==='KeyN')wildGoNext();else if(ev.code==='KeyM')wildGoWalker();else if(ev.code==='KeyB')wildWake();else if(ev.code==='KeyU'){WILD.skip+=Monsters3D.world().day_min*60/12;WILD.hudT=0;}else if(ev.code==='KeyH'){WILD.hide=!WILD.hide;WILD.hudT=0;WILD.html='';}else return;ev.preventDefault();});
+  if(ev.code==='Digit7'||ev.code==='Digit8'||ev.code==='Digit9'){wildTest(ev.code);ev.preventDefault();return;}
+  if(ev.code==='KeyN')wildGoNext();else if(ev.code==='KeyM')wildGoWalker();else if(ev.code==='Digit0')wildWake();else if(ev.code==='KeyU'){WILD.skip+=Monsters3D.world().day_min*60/12;WILD.hudT=0;}else if(ev.code==='Backquote'){WILD.hide=!WILD.hide;WILD.hudT=0;WILD.html='';}else return;ev.preventDefault();});
 // ?wild=1 (Monster Studio 3D, Play): main.js calls this once the title is up
 function wildFromUrl(){const q=new URLSearchParams(location.search);if(q.get('wild')!=='1')return;WILD.play={see:q.get('see')||'',place:+(q.get('place')||0),draft:false};const at=q.get('world')||'';
   if(q.get('draft')==='1')try{const o=JSON.parse(localStorage.getItem('pbMonsters3dPlay')||'null');if(o){WILD.play.saved=JSON.parse(JSON.stringify(Monsters3D.cfg));Monsters3D.set(o);WILD.play.draft=true;}}catch(e){console.warn(e);}

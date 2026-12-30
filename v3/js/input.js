@@ -4,7 +4,7 @@
    (ultimate); L (special 2) stays a key. KeyJ / KeyK / KeyI (and "J / K / I" in comments) are still the names of those attack slots in
    the code; the letter keys themselves no longer attack. The gamepad (pad.js) sends the same codes. */
 /* ================= input ================= */
-const keys={};let inputDir=null;const GAMEK={KeyR:1,KeyF:1,KeyC:1,KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Space:1,KeyJ:1,KeyK:1,KeyL:1,KeyI:1,Digit1:1,Digit2:1,Digit3:1,Digit4:1,KeyQ:1,KeyE:1,KeyT:1,KeyG:1,KeyV:1,Tab:1,Escape:1,KeyP:1};
+const keys={};let inputDir=null;const GAMEK={KeyX:1,KeyZ:1,KeyB:1,KeyH:1,KeyR:1,KeyF:1,KeyC:1,KeyW:1,KeyA:1,KeyS:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Space:1,KeyJ:1,KeyK:1,KeyL:1,KeyI:1,Digit1:1,Digit2:1,Digit3:1,Digit4:1,KeyQ:1,KeyE:1,KeyT:1,KeyG:1,KeyV:1,Tab:1,Escape:1,KeyP:1};
 let inputMag=1;   // how far the move input is pushed (0..1): keys = 1, the pad's left stick = its depth (pad.js)
 function readDir(){let x=0,y=0;const ps=padDir();inputMag=1;if(ps){x=ps[0];y=ps[1];inputMag=pad.mag;}else{if(keys.KeyW||keys.ArrowUp)y-=1;if(keys.KeyS||keys.ArrowDown)y+=1;if(keys.KeyA||keys.ArrowLeft)x-=1;if(keys.KeyD||keys.ArrowRight)x+=1;}const l=Math.hypot(x,y);if(!l){dirHold.mask=0;dirHold.off=0;return null;}x/=l;y/=l;
   // locked on (combo.js): W = toward the target, S = away, A / D = circle it
@@ -35,23 +35,23 @@ const mouseHeld={};   // button -> the attack slot it pressed (letting go of Ctr
 function mouseAttacks(ev){if(ev.target&&ev.target.closest&&ev.target.closest('.ck,button,input,select,textarea,a'))return false;
   return ev.button!==0||!settings.mouseLook||!!document.pointerLockElement||camMouse.failedAt>camMouse.lostAt;}
 function mouseRelease(b){const c=mouseHeld[b];if(!c)return;delete mouseHeld[b];keys[c]=false;holdRelease(c);}
-window.addEventListener('mousedown',ev=>{if(ev.button>2||Menu.isOpen()||!running||ended||paused)return;
+window.addEventListener('mousedown',ev=>{if(ev.button>4||Menu.isOpen()||!running||ended||paused)return;
   if(ev.button===2){ev.preventDefault();PARRY_HELD.mouse=true;command('Parry');return;}   // right mouse = parry (Daniel 2026-12-03)
-  if(ev.button===1)ev.preventDefault();   // no browser autoscroll
+  if(ev.button===1||ev.button>2)ev.preventDefault();   // no browser autoscroll / back / forward
   if(!mouseAttacks(ev))return;mouseRelease(ev.button);
-  const code=ev.button===1?'KeyI':ev.ctrlKey?'KeyK':'KeyJ';mouseHeld[ev.button]=code;gamePress(code,ev.shiftKey,false);});
+  const code=ev.button===3?'KeyX':ev.button===4?'KeyZ':ev.button===1?'KeyI':ev.ctrlKey?'KeyK':'KeyJ';mouseHeld[ev.button]=code;gamePress(code,ev.shiftKey,false);});
 window.addEventListener('wheel',ev=>{if(ev.ctrlKey&&running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();},{passive:false});   // Ctrl held for the special: no page zoom
 // Ctrl held for the special + W: the game's own window lets the page keep it, a normal browser tab closes. Ask first, only then.
 let ctrlDown=false;for(const t of ['keydown','keyup'])window.addEventListener(t,ev=>{if(ev.isTrusted)ctrlDown=ev.ctrlKey;},true);
 window.addEventListener('beforeunload',ev=>{if(ctrlDown&&running&&!ended&&!paused){ev.preventDefault();ev.returnValue='';}});
-window.addEventListener('mouseup',ev=>{if(ev.button===2)PARRY_HELD.mouse=false;else mouseRelease(ev.button);});   // held right mouse = hold parry (parryphase.js)
+window.addEventListener('mouseup',ev=>{if(ev.button>2&&running&&!ended)ev.preventDefault();if(ev.button===2)PARRY_HELD.mouse=false;else mouseRelease(ev.button);});   // held right mouse = hold parry (parryphase.js)
 window.addEventListener('contextmenu',ev=>{if(running&&!ended&&!paused&&!Menu.isOpen())ev.preventDefault();});   // right mouse is the parry in a fight
 window.addEventListener('keyup',ev=>{if(ev.isTrusted&&MOUSE_SLOT[ev.code])return;keys[ev.code]=false;if(ev.isTrusted&&/^(Space|ControlLeft|ControlRight)$/.test(ev.code))PARRY_HELD.key=false;holdRelease(ev.code);if(ev.code==='KeyV')sysLeapRelease();if(ev.code==='ShiftLeft'||ev.code==='ShiftRight')sprintKeyUp();});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;for(const b in mouseHeld)mouseRelease(b);ctrlDown=false;PARRY_HELD.key=PARRY_HELD.mouse=PARRY_HELD.pad=false;sprintKeyUp();if(running&&!ended)setPaused(true);});
 function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)return;if(code!=='KeyT'&&code!=='KeyC'&&code!=='Tab'&&clashPress(code))return;   // clash3d.js: J / parry on the flash, J / K mash a beam struggle
   if((code==='KeyQ'||code==='KeyE')&&chainKey(code))return;if(chainHold()&&code!=='KeyC'&&code!=='Tab')return;   // chain3d.js: pick a partner; keys wait while one strikes
   if(code==='KeyJ'&&level!=='watch'&&ppCounterPress(f)){flashKey('KeyJ');f.buf=null;stats.pChains++;return;}   // parryphase.js: J in the counter window after a perfect parry
-  if(ppBlocking(f)&&/^(Key[JKLIR]|Space|Ex[KL]|Flash)$/.test(code)){deny(code==='ExK'?'KeyK':code==='ExL'?'KeyL':code==='Flash'?'Space':code);return;}   // a block stands still: let go of parry to act
+  if(ppBlocking(f)&&/^(Key[JKLIRXZBH]|Space|Ex[KL]|Flash)$/.test(code)){deny(code==='ExK'?'KeyK':code==='ExL'?'KeyL':code==='Flash'?'Space':code);return;}   // a block stands still: let go of parry to act
   if(code==='ExK'||code==='ExL'){if(enEx(f,code==='ExK'?'special':'special2'))f.buf=null;else deny(code==='ExK'?'KeyK':'KeyL');return;}   // energy.js
   if(code==='Flash'){if(!enFlash(f))deny('Space');return;}
   const e=enemyOf(f);
@@ -80,7 +80,12 @@ function command(code,retry){const f=sides[0].team[sides[0].on];if(!f||f.ko)retu
     if(f.stun>0||f.gone>0){fail('Space');return;}if(f.act&&((f.act.kind!=='normal'&&f.act.kind!=='react')||actLocked(f)||!cancelOk(f,'dash'))){fail('Space');return;}   // cancelOk: the action's cancel window (combat.js)
     if(f.act)endAct(f);f.snapCd=0;if(snapTo(f,tx,ty,false,'fixed',tz)){f.snap.dodge=held?'dash':true;f.iframe=ms2t(160);f.perfectReady=true;f.perfectUntil=tick+ms2t(160);stats.pSnaps++;f.buf=null;}else fail('Space');return;}
   // locked on (combo.js): an attack key out of reach snaps in to the target first, the key waits for the snap
-  if(!retry&&(code==='KeyJ'||((code==='KeyK'||code==='KeyL'||code==='KeyI')&&f.k.melee))&&lockHome(f,e,code==='KeyJ'||f.k.melee)){f.buf={code,until:tick+ms2t(500)};return;}
+  if(!retry&&(code==='KeyJ'||((code==='KeyX'||code==='KeyK'||code==='KeyL'||code==='KeyI')&&f.k.melee))&&lockHome(f,e,code==='KeyJ'||f.k.melee)){f.buf={code,until:tick+ms2t(500)};return;}
+  if((code==='KeyJ'||code==='KeyX')&&!retry&&m2Press(f,code)){f.buf=null;return;}   // light + heavy together = grab (moves2.js)
+  if(code==='KeyX'){const r=m2Heavy(f,e);if(!r)fail('KeyX');else if(r===true){stats.pChains++;f.buf=null;}return;}
+  if(code==='KeyZ'){if(m2Projectile(f)){stats.pSkills++;f.buf=null;}else if((f.cds.proj||0)>tick&&!busy())deny(code);else fail(code);return;}
+  if(code==='KeyB'){if(m2Mode(f)){stats.pSkills++;f.buf=null;}else if((f.modeCd||0)>tick&&!busy())deny(code);else fail(code);return;}
+  if(code==='KeyH'){if(m2DropForm(f))f.buf=null;else deny(code);return;}
   if(code==='KeyJ'){if(actLocked(f)){fail('KeyJ');return;}if(f.act&&f.act.kind==='normal'){if(chainReady(f))endAct(f);else{f.bufChain=true;return;}}   // chainReady: the hit's cancel point (combat.js)
     if(!tryAttack(f,e,true))fail('KeyJ');else{stats.pChains++;f.buf=null;}return;}
   if(code==='KeyG'){if(formPress(f))f.buf=null;else if(!formReady(f))deny(code);else fail(code);return;}   // transform (forms3d.js)

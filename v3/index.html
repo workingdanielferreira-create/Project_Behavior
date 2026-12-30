@@ -71,6 +71,7 @@
 <script src="../tools/fx/studio/slashline.js"></script>
 <script src="../tools/fx/studio/defendfx.js"></script>
 <script src="../tools/fx/studio/hyperfx.js"></script>   <!-- punching FX + impact FX (V3, Daniel 2026-11-26) -->
+<script src="js/stdacts.js"></script>   <!-- standard actions (heavy, projectile, grab, special mode): borrowed when a character has none -->
 <script src="js/conds3d.js"></script>    <!-- action trigger conditions: the catalogue (FX Studio types + 3D ones), shared with FX Studio 3D -->
 <script src="js/starline3d.js"></script> <!-- Starlines (Sueko): beams leave lines in the sky, Starfall detonates them, crossings / constellations, dash cuts; before realkits.js (starCfg) -->
 <script src="js/formsets.js"></script>  <!-- per-transformation movesets (form_sets): read by realkits.js + FX Studio 3D -->
@@ -108,6 +109,7 @@
 <script src="js/stagger.js"></script>
 <script src="js/sfx.js"></script>        <!-- synthesized sound effects (Web Audio) -->
 <script src="js/pad.js"></script>        <!-- gamepad: buttons as keys, sticks, rumble -->    <!-- stagger bar, daze, finisher -->   <!-- real hit timing: when actions land (data + measured), the tell glint -->
+<script src="js/moves2.js"></script>   <!-- heavy attacks, projectiles, grab, special mode, drop form -->
 <script src="js/airdash.js"></script>   <!-- air / dash attacks: attack_air_* / attack_dash_* / attack_air_dash_* replace a key's plain action while airborne / dashing -->
 <script src="js/hold.js"></script>      <!-- hold attacks: a held left click / Ctrl + left click / L / wheel click plays its hold action + _up / _down / _air / _fwd / _bwd / _left / _right variants -->     <!-- knockback combos (juggle, redirect, decay + cap, auto chase) + lock-on -->
 <script src="js/cleave3d.js"></script>   <!-- ground cleaves in 3D: fissures, slabs, light geysers, cuts the planet (fx3d.js cv_*, shared with FX Studio 3D + World Studio 3D) -->

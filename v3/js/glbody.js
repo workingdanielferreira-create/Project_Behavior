@@ -151,11 +151,13 @@ const GLB_FALLBACK={attack_normal:null,attack_special:null,ultimate:null,attack_
   /* directional locomotion (Daniel 2026-11-26): runs, run stop, jump phases, flight directions */
   run_back:'run',run_left:'run',run_right:'run',run_stop:'idle',jump_start:'jump',jump_air:'fall',jump_land:'land',
   fly_forward:'air_move',fly_back:'air_move',fly_left:'air_move',fly_right:'air_move',fly_incline:'air_move',fly_decline:'air_move'};
+if(window.STDACTS)Object.assign(GLB_FALLBACK,STDACTS.FB);
 function glbClip(body,name){const C=body.clips;
+  if(/@M$/.test(name)){if(C[name])return name;name=name.slice(0,-2);}   // special mode's own clip, else the plain one
   {const hc=COND3D.holdClips(name);if(hc){const own=hc.find(x=>C[x]);if(own)return own;name=hc[hc.length-1];}}   // hold actions (hold.js): own > less specific > the tap clip
   {const vc=COND3D.varClips(name);if(vc){const own=vc.find(x=>C[x]);if(own)return own;name=vc[vc.length-1];}}   // air / dash attacks (airdash.js): own > less specific > the plain key's clip
   let n=name,guard=0;
-  while(n&&!C[n]&&guard++<8){const m=n.match(/^(attack_normal|attack_special|ultimate)_?\d+$/);n=m?m[1]:GLB_FALLBACK[n];}
+  while(n&&!C[n]&&guard++<8){const m=n.match(/^(attack_normal|attack_heavy|attack_special|ultimate)_?\d+$/);n=m?m[1]:GLB_FALLBACK[n];}
   return n&&C[n]?n:'idle';}
 /* the body has a clip of its own for this name or along its fallback chain (not just the idle every name ends on) */
 function glbHas(body,name){const c=glbClip(body,name);return !!body.clips[c]&&(c!=='idle'||name==='idle');}
@@ -175,8 +177,10 @@ function glbPick(f,body){
   if(f.ko)return ['ko','ko',0];
   if(f.stun>0){const n=f.stunKind==='daze'?'stagger':f.stunKind==='down'?'knockdown':f.stunKind==='air'?'hit_air':f.recoil>.45?'hit_heavy':'hit_light';return [n,'stun'+f.stunKind+(f.stunId||0),0];}
   const a=f.act;
+  {const Q=f.glb;if(Q){if(f.stun>0&&f.stunKind==='down')Q.wasDown=true;else if(Q.wasDown&&!(f.stun>0)){Q.wasDown=false;if(body.clips.getup&&f.z<=0)Q.upT=tick+ms2t(500);}
+    if(!a&&f.stun<=0&&Q.upT>tick&&body.clips.getup)return ['getup','getup',.5];}}
   if(a){const nm=String(a.name||''),id=a.def&&a.def.n2d;let c;
-    if(id&&body.clips[id])c=id;                        // the body has this very action's clip (own bodies: one per 2D action)
+    if(id&&(body.clips[id]||window.STDACTS&&STDACTS.is(id)))c=id;   // the body has this very action's clip (own bodies: one per 2D action); standard moves fall back by name (glbClip)
     else if(a.kind==='normal'){const n=parseInt(nm.replace(/\D/g,''),10)||1;c=n>1?'attack_normal_'+n:'attack_normal';}
     else if(a.kind==='ult')c='ultimate';
     else if(a.kind==='transform')c='transform';

@@ -17,7 +17,7 @@
      A cooling air attack is skipped for the next variant of the state, never for the plain ground action.
    Dash variants keep the old rules (key's cooldown, plain action's conditions, lunge). */
 const DASH_GRACE_MS=150;
-const VAR_SLOT={normal:'normal',special:'special',special2:'special_2',ult:'ultimate'};   // kit slot -> name slot
+const VAR_SLOT={heavy:'heavy',proj:'projectile',normal:'normal',special:'special',special2:'special_2',ult:'ultimate'};   // kit slot -> name slot
 function vDash(f){return !!(f.snap&&f.snap.dash)||tick-(f.dashEnd==null?-1e9:f.dashEnd)<=ms2t(DASH_GRACE_MS);}
 function vMode(f){const a=f.z>8,d=vDash(f);return a&&d?'air_dash':a?'air':d?'dash':'';}
 const vAir=d=>!!(d&&d.vmode&&d.vmode!=='dash');   // an independent air attack (attack_air_* / attack_air_dash_*)
@@ -33,18 +33,21 @@ function vTrigOk(f,d){if(!vAir(d))return true;const m=vMode(f);return m===d.vmod
 function vPick(f,s,ai){const V=f.k.vars;if(!V)return null;const m=vMode(f);if(!m)return null;let cool=false;
   const ok=d=>{if(!formAllows(f,d)||(ai&&d.vtrig))return false;if(vCooling(f,d)){cool=true;return false;}return true;};
   for(const [mm,sl] of COND3D.varOrder(m,VAR_SLOT[s])){const g=V[mm];if(!g)continue;
-    if(sl==='normal'){const L=g.normal,n=L.length;if(!n)continue;const vi=f.vni||(f.vni={});
+    if(sl==='normal'||sl==='heavy'){const L=g[sl]||[],n=L.length;if(!n)continue;const vi=f.vni||(f.vni={}),vk=mm+(sl==='heavy'?'h':'');
       // the chain resets 900 ms after the last air hit ENDED (not started: long air hits ran past it and always restarted at 1)
       const live=f.act&&f.act.kind==='normal'&&f.act.def.vmode===mm,last=Math.max(f.lastNormal,f.vEnd==null?-1e9:f.vEnd);
-      let i=(!live&&tick-last>ms2t(900))||f.vchain!==mm?0:(vi[mm]||0);
+      let i=(!live&&tick-last>ms2t(900))||f.vchain!==mm?0:(vi[vk]||0);
       for(let t=0;t<n;t++,i++)if(ok(L[i%n]))return {def:L[i%n],mode:mm,i:i%n};}
     else{const d=g[sl||'any'];if(d&&ok(d))return {def:d,mode:mm,i:0};}}
   return cool?{cool:true}:null;}
 // a normal-chain variant is played: the chain moves on (its own counter per mode)
-function vUse(f,vp){if(!vp||!vp.def)return;vStartCd(f,vp.def);if(!f.k.vars[vp.mode].normal.includes(vp.def))return;
-  (f.vni||(f.vni={}))[vp.mode]=vp.i+1;f.vchain=vp.mode;f.lastNormal=tick;}
+function vUse(f,vp){if(!vp||!vp.def)return;vStartCd(f,vp.def);const g=f.k.vars[vp.mode],hv=(g.heavy||[]).includes(vp.def);if(!hv&&!g.normal.includes(vp.def))return;
+  (f.vni||(f.vni={}))[vp.mode+(hv?'h':'')]=vp.i+1;f.vchain=vp.mode;f.lastNormal=tick;}
 // may this pick cut the running dash (snap)? Only a real dash (not blinking out) with a variant to play
 function vCut(f,vp){return !!(vp&&vp.def&&f.snap&&f.snap.dash&&!f.snap.blink&&f.gone<=0);}
 function vCutDash(f){if(f.snap){f.dashEnd=tick;f.snap=null;}}
 // gravity.js: an air variant holds the fighter where it is while it plays
-function airHang(f){const a=f.act;if(!a||!a.def.vmode||a.def.vmode==='dash'||f.stun>0||f.z<=0)return false;f.vz=0;return true;}
+function airHang(f){const a=f.act;
+  // the air heavy hold: hangs while it charges, then dives
+  if(a&&a.hold&&a.def.dive&&f.z>0&&f.stun<=0){if(a.freeze||a.t*TICK<a.def.dur*.35){f.vz=0;return true;}f.vz=Math.min(f.vz,-3000);return false;}
+  if(!a||!a.def.vmode||a.def.vmode==='dash'||f.stun>0||f.z<=0)return false;f.vz=0;return true;}

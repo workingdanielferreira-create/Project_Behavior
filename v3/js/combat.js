@@ -28,7 +28,7 @@ function cancelCfg(def,route){const c=def&&def.cancel&&def.cancel[route];const d
 function cancelOk(f,route){const a=f&&f.act;if(!a||a.kind!=='normal')return true;const C=cancelCfg(a.def,route);
   if(C.on_hit&&f.landedThisAct)return true;return a.t*TICK>=(a.def.dur||0)*C.from_pct/100;}
 // a key waiting in the buffer (main.js): its route's window just opened
-const CANCEL_ROUTE={Space:'dash',KeyR:'jump',KeyK:'skill',KeyL:'skill',KeyI:'skill'};
+const CANCEL_ROUTE={KeyZ:'skill',Space:'dash',KeyR:'jump',KeyK:'skill',KeyL:'skill',KeyI:'skill'};
 function cancelOpenFor(f,code){const r=CANCEL_ROUTE[code];return !!(r&&f.act&&f.act.kind==='normal'&&!actLocked(f)&&cancelOk(f,r));}
 function chainReady(f){const a=f&&f.act;if(!a)return true;const tms=a.t*TICK;
   if(a.def.fx2d){let at=a.def.dur*(a.def.cancelPct!=null?a.def.cancelPct:60)/100;
@@ -38,7 +38,7 @@ function chainReady(f){const a=f&&f.act;if(!a)return true;const tms=a.t*TICK;
   const lastHit=a.def.hits.length?a.def.hits[a.def.hits.length-1][0]:a.def.fx.length?a.def.fx[a.def.fx.length-1][0]:0;return tms>lastHit+20;}
 function endAct(f){if(!f.act)return;
   {const n=f.act.def&&f.act.def.n2d;if(n){(f.endAt||(f.endAt={}))[n]=tick;const h=f.hist||(f.hist=[]);h.push(n);if(h.length>8)h.shift();}}   // conditions since_action / after_actions
-  if(f.act.kind==='normal'&&f.act.def){if(f.act.def.vmode)f.vEnd=tick;else f.nEnd=tick;}   // airdash.js vPick / tryAttack: the chain's window runs from here   // airdash.js vPick: the air chain's window runs from here
+  if(f.act.kind==='normal'&&f.act.def){if(f.act.def.vmode)f.vEnd=tick;else{f.nEnd=tick;f.lastLight=m2Ground(f.act);if(f.act.def.heavy)f.hvEnd=tick;}}   // airdash.js vPick / tryAttack: the chain's window runs from here   // airdash.js vPick: the air chain's window runs from here
   f.mv3=null;f.lastEnd=tick;f.lastWhiff=!f.landedThisAct&&f.act.kind!=='react';f.act=null;f.armor=0;f.justEnded=true;}
 const fieldBlades=[];
 function condTrue(f,e,c,trig){const d=Math.hypot(f.x-e.x,f.y-e.y);
@@ -52,7 +52,8 @@ function condTrue(f,e,c,trig){const d=Math.hypot(f.x-e.x,f.y-e.y);
   case'target_beyond':return d>c[1];
   case'proj_count':return shots.filter(s=>s.side===f.side).length>=c[1];}
   return false;}
-function fireTrigger(f,tr,e){const slot=tr.slot;const def=f.k[slot];if(!def)return false;
+function fireTrigger(f,tr,e){const slot=tr.slot;const def=(f.modeOn&&f.k.mode&&f.k.mode[slot])||f.k[slot];if(!def)return false;
+  if(slot==='x:mode_on'||slot==='x:mode_off')return f.modeOn===(slot==='x:mode_off')?m2Mode(f):false;
   if(slot.startsWith('tform'))return formStart(f,+slot.slice(5),false);   // forms3d.js
   tr.conds.forEach(c=>{if(c[0]==='hp_below'&&f.hp/f.max*100<c[1])f.thr[c[1]]=1;});
   if(slot==='defend'){if(f.act)endAct(f);f.block=ms2t(def.dur);startAct(f,def,'react','defend');return true;}
@@ -113,7 +114,7 @@ function tryAttack(f,e,forced){
   const def=f.k.normals[f.ni%f.k.normals.length];f.ni++;f.lastNormal=tick;startAct(f,def,'normal','N'+f.ni);stats.used[f.side].normal++;return true;}
 function useSkill(f,which){if(!f||f.ko||f.stun>0||f.gone>0)return false;
   const vp=vPick(f,which);if(vp&&!vp.def){f.vdeny=tick;return false;}   // airdash.js: every air attack for the state is cooling
-  const sk=vp?vp.def:f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
+  const sk=vp?vp.def:(f.modeOn&&f.k.mode&&f.k.mode[which])||f.k[which];   // airdash.js: attack_air_special / attack_dash_ultimate ... replace the plain one
   if(!sk||sk.none||!formAllows(f,sk))return false;const e=enemyOf(f);
   if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'skill')))return false;const cdk=which;
   if(sk.track3d&&!youFree(f)&&!ut3InRange(f,e,sk))return false;   // ult3d.js: a tracked ultimate needs its target within range (14 m), key press too
@@ -151,10 +152,10 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   let pk=1,pkb=1;if(!unblock){const pr=parryOnHit(a,t,isShot,shot,dmg,pinst);if(!pr)return false;pk=pr.k;pkb=pr.kb;}
   let k=pk;if(t.block>0&&!unblock){k=Math.min(k,.3);fx_ring(t.x,t.y,t.k.fx,1.8,.25,1);director.cnt++;}
   const jug=comboBefore(t);   // combo.js: juggled = still stunned by an earlier hit; its old flight is dropped (redirect)
-  dmg*=(a.dmgMul||1)*enDmgMul(a)*chainDmgMul(a)*(a.act&&a.act.hold?a.act.hold.mul:1)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a)*(a.lvMul||1);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
+  dmg*=(a.dmgMul||1)*enDmgMul(a)*chainDmgMul(a)*(a.act&&a.act.hold&&!(shot&&shot.baked)?a.act.hold.mul:1)*m2Mul(a,t,shot)*(t.takenMul||1)*parryCounterMult(a,t)*(a.dummy?TRAIN.fightDmg:1)*(jug?comboKeep(t):1)*stgTakenMul(t)*stgFinMul(a)*(a.lvMul||1);const dm=dmg*k;t.dmgLog.push([tick,dm]);if(t.dmgLog.length>40)t.dmgLog.shift();t.hp=Math.max(0,t.hp-dm);t.hurts.push(tick);t.lastHurt=tick;if(t.hurts.length>32)t.hurts.shift();{const h=t.hitTags||(t.hitTags=[]);h.push([tick,htag]);if(h.length>8)h.shift();}t.tp.mom=Math.max(-1,t.tp.mom-.2);
   trainNoteHit(a,t,dm);a.landedThisAct=true;a.lastLanded=tick;a.tp.mom=Math.min(1,a.tp.mom+.15);
   director.hits++;director.dmg+=dm;director.taken+=dm;director.lastHitTick=tick;metr.hits.push(tick);stats.dealt[a.side]+=dm;
-  const wv={L:1,M:2,H:3,B:4}[w]||1;
+  const wv=Math.min(4,({L:1,M:2,H:3,B:4}[w]||1)+(!shot&&a.act&&a.act.def&&a.act.def.heavy?1:0));
   // HIT FEEL: freeze on every hit (by weight), target flashes / shakes / recoils, directional shake, camera punch, impact star, numbers
   const rep=!!(fx3&&fx3.rep);enHit(a,t,wv,dm,jug,rep);   // energy.js   // fxlive.js fxRepeat: a held beam's later hits = steady rumble only (Daniel 2026-11-28)
   FXF=t;const hsOwn=hitStopOf(a),HS=rep?0:Math.min(HS_CAP_MS,hsOwn>0?hsOwn:[0,55,95,145,190][wv]);hitstopMs=Math.max(hitstopMs,HS*(k<1?.6:1));t.flashT=.11;t.jitT=t.jit0=HS/1000+.05;t.jitA=1;if(HS>0&&!isShot){a.jitA=a.jitT>0&&a.jitA>.3?a.jitA:.3;a.jitT=a.jit0=Math.max(a.jitT||0,HS/1000);}t.recoil=Math.min(1.2,t.recoil+.22*wv);
@@ -182,6 +183,7 @@ function damage(a,t,dmg,w,isShot,shot,kbpx,unblock,fx3){const htag=HIT_TAG||(isS
   if(!rep)camKnock(t,t.vx-kvx,t.vy-kvy);   // camera.js: knockback tracking shot (view only)
   if(!t.creature||wv>=3)planetHit(t,wv,dm);   // planet.js: the impact reaches scenery / pillars round the target (a creature: heavy hits only, else a herd under one sweep raises a dust wall)
   if(typeof sysHitDamage==='function')sysHitDamage(a,t,dm,wv);   // space3d.js: ultimates / counters / slams at the ground wear the planet down
+  if(!shot&&!rep&&k===1&&wv>t.armor)m2After(a,t);
   if(t.hp<=0)ko(t);return true;}
 // Hit stop of a move (Daniel 2026-12-27): FX Studio 3D "Hit stop" (action_settings[a].hitstop_ms) or a stand-in kit's def.hitstop_ms;
 // 0 / missing = by the hit's weight. Never longer than HS_CAP_MS, so a heavy blow cannot stall the fight.
@@ -201,7 +203,7 @@ function stun(f,ms,kind){if(f.act&&f.act.def&&f.act.def.track3d)return;   // ult
 function perfect(t,a){SND.snap(t);stgPerfect(a,t);slowmo=ms2t(320);stats.perfect++;callout('PERFECT SNAP','Dodged on the frame · counter ready','#ffc857',.7);flash(.25);t.tp.mom=1;t.gapUntil=0;stun(a,300,'stag');a.lastWhiff=true;director.cnt++;}
 function ko(f){if(wild&&typeof wfKo==='function'){wfKo(f);return;}   // wildfight.js: a creature falls / your fighter is down
   if(training||wild){f.hp=0;return;}   // training.js: nobody is K.O.'d, HP refills
-  f.ko=true;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
+  f.ko=true;f.modeOn=false;SND.ko(f);camEvent('ko',f);if(f.act)endAct(f);director.ko++;const s=sides[f.side];stats.kos[f.side]++;
   callout('K.O.',f.k.name,'#ff3b55',.9);impactEvent('ko',f.x,f.y,f.vx,f.vy,1,f.k.fx);fx_dome(f.x,f.y,0xffffff,5);planetCrater(f.x,f.y,2.6);planetBlast(f.x,f.y,f.z,220,80);if(typeof sysKo==='function')sysKo(f);flash(.3);shake=1;slowmo=ms2t(400);
   later(450,()=>{const alive=s.team.map((g,i)=>i).filter(i=>!s.team[i].ko);if(!alive.length){endGame(f.side===1);return;}tagIn(f.side,alive[0],'rescue');});}
 
@@ -230,7 +232,7 @@ function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.re
   else{const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.2:-1.2);f.iframe=ms2t(220);snapTo(f,f.x+Math.cos(a)*200,f.y+Math.sin(a)*200,Math.random()<f.k.blink);if(f.snap)f.snap.dodge=true;}}
 
 /* ---- tagging ---- */
-function tagIn(side,idx,kind){if(training)return;if(wild){if(side===0)wildTag(idx);return;}const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}setOn(out,false);
+function tagIn(side,idx,kind){if(training)return;if(wild){if(side===0)wildTag(idx);return;}const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}out.modeOn=false;setOn(out,false);
   s.on=idx;const f=s.team[idx];setOn(f,true);f.pose.rotation.set(0,0,0);f.stun=0;f.dazeUntil=0;f.vx=f.vy=0;f.act=null;f.snap=null;f.gone=0;
   const free=side===0&&level==='handson'&&!lockTarget();   // combo.js: your tag-in with no lock takes over where you stood (no jump onto the opponent)
   if(free){f.x=out.x;f.y=out.y;f.z=out.z;f.face=out.face;}else{const a=rnd(0,TAU);f.x=clamp(e.x+Math.cos(a)*420,60,W-60);f.y=clamp(e.y+Math.sin(a)*420,60,H-60);f.z=clamp(e.z+300,0,ZMAX);f.face=Math.atan2(e.y-f.y,e.x-f.x);}f.vz=0;

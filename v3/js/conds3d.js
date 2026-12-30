@@ -98,18 +98,18 @@
      They REPLACE the plain action of their key when the state holds. Air ones (air / air_dash) are independent attacks
      (Daniel 2026-11-29): their own Conditions make them AI triggers (only while airborne) and their own cooldown; dash
      ones ride on their key / the plain action's conditions, so they are never triggers of their own. */
-  const VAR_RE = /^attack_(air_dash|air|dash)(?:_(normal|special_2|special|ultimate)(?:_?(\d+))?)?$/;   // chain steps: attack_air_normal_2 or attack_air_normal2 (2026-12-08)
-  const VAR_TAP = {normal: 'attack_normal', special: 'attack_special', special_2: 'attack_special_2', ultimate: 'ultimate'};
-  const VAR_KEY = {normal: 'Left click', special: 'Ctrl + left click', special_2: 'L', ultimate: 'Wheel click', '': 'any key'};
-  function varInfo(a) { const m = VAR_RE.exec(a || ''); if (!m || (m[3] && m[2] !== 'normal')) return null;
+  const VAR_RE = /^attack_(air_dash|air|dash)(?:_(normal|heavy|projectile|special_2|special|ultimate)(?:_?(\d+))?)?$/;   // chain steps: attack_air_normal_2 or attack_air_normal2 (2026-12-08)
+  const VAR_TAP = {heavy: 'attack_heavy', projectile: 'attack_projectile', normal: 'attack_normal', special: 'attack_special', special_2: 'attack_special_2', ultimate: 'ultimate'};
+  const VAR_KEY = {heavy: 'X', projectile: 'Z', normal: 'Left click', special: 'Ctrl + left click', special_2: 'L', ultimate: 'Wheel click', '': 'any key'};
+  function varInfo(a) { const m = VAR_RE.exec(a || ''); if (!m || (m[3] && m[2] !== 'normal' && m[2] !== 'heavy')) return null;
     return {mode: m[1], slot: m[2] || '', n: m[3] ? Math.max(1, +m[3]) : 1, key: VAR_KEY[m[2] || ''], tap: m[2] ? VAR_TAP[m[2]] : ''}; }
   // [mode, slot] pairs to try in a state, most specific first ('' slot = the any-key action of that mode)
   function varOrder(mode, slot) { const M = mode === 'air_dash' ? ['air_dash', 'air', 'dash'] : [mode], o = [];
     for (const m of M) { o.push([m, slot]); o.push([m, '']); } return o; }
-  const varName = (m, s, n) => 'attack_' + m + (s ? '_' + s : '') + (s === 'normal' && n > 1 ? '_' + n : '');
+  const varName = (m, s, n) => 'attack_' + m + (s ? '_' + s : '') + ((s === 'normal' || s === 'heavy') && n > 1 ? '_' + n : '');
   // a variant's clip: its own, then the less specific variants, then the plain key's clip (null = not a variant)
   function varClips(a) { const v = varInfo(a); if (!v) return null; const o = [a];   // its own clip first (attack_air_normal2 keeps its own name)
-    for (const [m, s] of varOrder(v.mode, v.slot)) { if (s === 'normal' && v.n > 1) o.push(varName(m, s, v.n)); o.push(varName(m, s, 1)); }
+    for (const [m, s] of varOrder(v.mode, v.slot)) { if ((s === 'normal' || s === 'heavy') && v.n > 1) o.push(varName(m, s, v.n)); o.push(varName(m, s, 1)); }
     if (v.tap) { if (v.n > 1) o.push(v.tap + '_' + v.n); o.push(v.tap); } else o.push('attack_normal');
     return o.filter((x, i) => o.indexOf(x) === i); }
   const triggerable = a => { if (!a || NONTRIG.has(a) || a.indexOf('@') >= 0) return false; const v = varInfo(a); return !v || v.mode !== 'dash'; };   // name@N = a form's own clip, not an action
@@ -125,9 +125,9 @@
      _air = airborne) and / or a direction (_fwd / _bwd / _left / _right = WASD against the facing), position first:
      attack_hold_air_bwd. The game picks the most specific one the character has: pos_dir > pos > dir > plain.
      action_settings[a].hold3d = how it plays while the key stays down (FX Studio 3D "Hold behaviour"). */
-  const HOLD_RE = /^(attack|attack_special|attack_special_2|ultimate)_hold(?:_(up|down|air))?(?:_(fwd|bwd|left|right))?$/;
-  const HOLD_TAP = {attack: 'attack_normal', attack_special: 'attack_special', attack_special_2: 'attack_special_2', ultimate: 'ultimate'};
-  const HOLD_KEY = {attack: 'Left click', attack_special: 'Ctrl + left click', attack_special_2: 'L', ultimate: 'Wheel click'};
+  const HOLD_RE = /^(attack|attack_heavy|attack_projectile|attack_special|attack_special_2|ultimate)_hold(?:_(up|down|air))?(?:_(fwd|bwd|left|right))?$/;
+  const HOLD_TAP = {attack_heavy: 'attack_heavy', attack_projectile: 'attack_projectile', attack: 'attack_normal', attack_special: 'attack_special', attack_special_2: 'attack_special_2', ultimate: 'ultimate'};
+  const HOLD_KEY = {attack_heavy: 'X', attack_projectile: 'Z', attack: 'Left click', attack_special: 'Ctrl + left click', attack_special_2: 'L', ultimate: 'Wheel click'};
   const HOLD_MODES = ['once', 'charge', 'continuous', 'repeat'];
   function holdInfo(a) { const m = HOLD_RE.exec(a || ''); return m ? {base: m[1], pos: m[2] || '', dir: m[3] || '', key: HOLD_KEY[m[1]], tap: HOLD_TAP[m[1]]} : null; }
   // the names to try, most specific first (the game's pick for a pos / dir; also a missing clip's fallbacks)
