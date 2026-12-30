@@ -232,7 +232,7 @@ function autoReact(f,e){const r=f.k.react;const side=r.kind==='sidestep';if(f.re
   else{const a=Math.atan2(f.y-e.y,f.x-e.x)+(Math.random()<.5?1.2:-1.2);f.iframe=ms2t(220);snapTo(f,f.x+Math.cos(a)*200,f.y+Math.sin(a)*200,Math.random()<f.k.blink);if(f.snap)f.snap.dodge=true;}}
 
 /* ---- tagging ---- */
-function tagIn(side,idx,kind){if(training)return;if(wild){if(side===0){sides[0].team[sides[0].on].modeOn=false;wildTag(idx);}return;}const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}out.modeOn=false;setOn(out,false);
+function tagIn(side,idx,kind){if(training)return;if(wild){if(side===0)wildTag(idx);return;}const s=sides[side];const out=s.team[s.on];const e=enemyOf(out);if(!out.ko){if(out.act)endAct(out);fx_ghost(out,out.x,out.y);out.bench=tick;}out.modeOn=false;setOn(out,false);
   s.on=idx;const f=s.team[idx];setOn(f,true);f.pose.rotation.set(0,0,0);f.stun=0;f.dazeUntil=0;f.vx=f.vy=0;f.act=null;f.snap=null;f.gone=0;
   const free=side===0&&level==='handson'&&!lockTarget();   // combo.js: your tag-in with no lock takes over where you stood (no jump onto the opponent)
   if(free){f.x=out.x;f.y=out.y;f.z=out.z;f.face=out.face;}else{const a=rnd(0,TAU);f.x=clamp(e.x+Math.cos(a)*420,60,W-60);f.y=clamp(e.y+Math.sin(a)*420,60,H-60);f.z=clamp(e.z+300,0,ZMAX);f.face=Math.atan2(e.y-f.y,e.x-f.x);}f.vz=0;

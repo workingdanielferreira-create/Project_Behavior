@@ -89,7 +89,7 @@ function wildSimTick(){level='handson';const [a,b]=onField();updFighter(a);updDu
   if(!a.wDown&&a.hp>0&&a.hp<a.max&&!wfBusy()&&tick-a.lastHurt>ms2t(4000))a.hp=Math.min(a.max,a.hp+a.max*.05*DT);}   // heals only once nothing fights you
 function updDummy2(f,p){f.x=p.x+Math.cos(p.face)*900;f.y=p.y+Math.sin(p.face)*900;f.z=0;}   // z 0: flyers keep their height relative to the enemy, a stand-in that follows would lift them for ever
 // a tag swaps the fighter where it stands (nobody to cut in on)
-function wildTag(idx){const s=sides[0],o=s.team[s.on],f=s.team[idx];if(!f||f===o)return;if(f.wDown||f.hp<=0){callout(f.k.name.toUpperCase()+' IS DOWN','It gets up once nothing fights you','#ff6a5a',.9,true);return;}if(o.act)endAct(o);if(o.sx&&o.sx.space&&!o.sx.grounded)return;setOn(o,false);s.on=idx;setOn(f,true);f.pose.rotation.set(0,0,0);
+function wildTag(idx){const s=sides[0],o=s.team[s.on],f=s.team[idx];if(!f||f===o)return;if(f.wDown||f.hp<=0){callout(f.k.name.toUpperCase()+' IS DOWN','It gets up once nothing fights you','#ff6a5a',.9,true);return;}if(o.act)endAct(o);if(o.sx&&o.sx.space&&!o.sx.grounded)return;o.modeOn=false;setOn(o,false);s.on=idx;setOn(f,true);f.pose.rotation.set(0,0,0);
   Object.assign(f,{stun:0,dazeUntil:0,vx:0,vy:0,vz:0,act:null,snap:null,gone:0,x:o.x,y:o.y,z:o.z,lx:o.x,ly:o.y,face:o.face,tgP:null,trL:null,lpos:null,cvU:!!o.cvU,cvR:!!o.cvR});
   if(f.sx){const S=f.sx;S.space=false;S.path=null;S.V.set(0,0,0);S.P=chartToSig(f.x,f.y,f.z);S.cx=f.x;S.cy=f.y;S.cz=f.z;S.well=sysWell(S.P,null);}
   s.tagCd=tick+ms2t(800);fx_ring(f.x,f.y,f.k.fx,3,.3,.2);if(SND.dash)SND.dash(f);callout(f.k.name,'','#e8ecfb',.6,true);hudFor=-1;}

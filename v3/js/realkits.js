@@ -88,6 +88,7 @@ function realKit(R){
     if(vt)addTrigger(k,'x:'+a,d,c);
     if(v.slot==='normal'||v.slot==='heavy')g[v.slot].push(d);else g[v.slot||'any']=d;}
   for(const m in k.vars)for(const l of[k.vars[m].normal,k.vars[m].heavy])l.sort((a,b)=>a.vn-b.vn||rank(a.n2d)-rank(b.n2d));   // the air chain plays by its number (1 > 2 > 3 ...), action_order only breaks ties
+  for(const s in k.mode)if(k[s]&&k[s].wvar)k.mode[s].wvar=k[s].wvar;   // the weapon's version also in special mode
   for(const s of['special','special2','ult'])if(!k[s])k[s]={name:'—',none:true,dur:1,hits:[],fx:[],mcd:1e9,cd:1e9};
   // any other action with conditions (attack_special_3, ultimate_2 ...) fires as a trigger
   for(const a of acts){if(normals.includes(a)||['attack_special','attack_special_2','ultimate','defend','switch_in','chain_attack','attack_special_ex','attack_special_2_ex'].includes(a)||COND3D.varInfo(a)||!COND3D.triggerable(a))continue;   // air attacks: added above

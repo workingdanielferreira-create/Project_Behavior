@@ -34,7 +34,9 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   const is = n => Object.prototype.hasOwnProperty.call(FB, n);
   const effOf = (F, n) => (Array.isArray(F.effects) ? F.effects : []).filter(e => e.action === n);
-  const scale = (o, k) => { if (o) ['start_frame', 'end_frame'].forEach(f => { if (o[f] > 0) o[f] = Math.round(o[f] * k); }); };
+  // every frame number inside (start_frame, keys[].frame, any *_frame), as Rig Forge 3D rescaleFxFrames; -1 and impact_frame stay
+  const scale = (o, k) => { if (k === 1 || !o || typeof o !== 'object') return; Object.keys(o).forEach(f => { const v = o[f];
+    if (typeof v === 'number' && /(^|_)frame$/.test(f) && f !== 'impact_frame' && v >= 0) o[f] = Math.round(v * k); else if (v && typeof v === 'object') scale(v, k); }); };
   // add one missing standard action to the kit F (in place). true = added. One that has only timing (its own clip, no
   // settings or effects) keeps that timing and borrows the rest, its frame numbers scaled to it.
   function add(F, n) {
@@ -48,10 +50,10 @@
     T[n] = t; const k = had && src && T[src].frames ? (t.frames || 1) / T[src].frames : 1;
     const AS = F.action_settings || (F.action_settings = {}), s = src && AS[src] ? clone(AS[src]) : {};
     (mode ? MODE_OUT : KEEP_OUT).forEach(x => delete s[x]);   // a mode version keeps the move's mechanics
-    scale(s.swing3d, k);
+    scale(s, k);
     if (NO_FX.test(n)) delete s.swing3d;
     s.borrowed = src || '';
-    if (d[3] !== 100) s.dmg_pct = d[3];
+    if (d[3] !== 100) s.dmg_pct = mode ? Math.round((+s.dmg_pct > 0 ? +s.dmg_pct : 100) * d[3] / 100) : d[3];
     if (/^attack_(air_)?projectile$/.test(n)) s.cooldown_ms = 900;
     if (/_hold(_air)?$/.test(n)) s.hold3d = {mode: 'charge', charge_dmg_pct: 100, max_charge_ms: 1200, charge_frame: Math.floor((t.frames || 1) * .35)};
     AS[n] = s;
@@ -63,7 +65,7 @@
   function fill(F) { return NAMES.filter(n => add(F, n)); }
   // the action's frame count becomes N, its length in ms stays; effect / swing / charge frames follow
   function retime(F, n, N) { const t = F.timing[n], k = N / (t.frames || 1); if (k === 1) return;
-    const s = (F.action_settings || {})[n] || {}; scale(s.swing3d, k); if (s.hold3d && s.hold3d.charge_frame) s.hold3d.charge_frame = Math.round(s.hold3d.charge_frame * k);
+    scale((F.action_settings || {})[n], k);
     effOf(F, n).forEach(e => scale(e, k)); F.timing[n] = {frames: N, frame_ms: Math.round((t.frames || 1) * (t.frame_ms || 16) / N * 1000) / 1000}; }
   G.STDACTS = {NAMES, FB, is, add, fill, retime};
 })(typeof window !== 'undefined' ? window : globalThis);

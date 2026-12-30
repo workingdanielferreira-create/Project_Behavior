@@ -42,7 +42,7 @@ function padFrame(rdt){const p=padGet();camStick=null;if(!p){pad.stick=null;pad.
   for(let i=0;i<B.length;i++){const on=B[i],was=!!pad.prev[i];if(on===was)continue;
     if(!on&&(pad.down[i]||!(menu||!running||ended))){const d=pad.down[i];delete pad.down[i];   // let go: the same code that went down, whatever the triggers do now
       if(d==='Parry'){PARRY_HELD.pad=false;}
-      else if(d==='View'){if(pad.viewLeap)padFire('keyup','KeyV');else if(inFight)padFire('keydown','KeyC'),padFire('keyup','KeyC');}
+      else if(d==='View'){if(pad.viewLeap){if(inFight)padFire('keyup','KeyV');else{SYS.leapHold=0;keys.KeyV=false;}}else if(inFight)padFire('keydown','KeyC'),padFire('keyup','KeyC');}
       else if(d&&d!=='LT'&&d!=='RT'&&d!=='L3')padFire('keyup',d);
       continue;}
     if(menu||!running||ended){const tm=menu&&Menu.current()==='teams';const k=(tm&&PAD_TEAMS[i])||PAD_MENU[i];if(on&&k){if(k==='Enter'){const el=document.activeElement;if(el&&el.tagName==='BUTTON'&&!el.dataset.cyc)el.click();else padFire('keydown',k);}else padFire('keydown',k);}continue;}
