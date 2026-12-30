@@ -644,10 +644,10 @@ async function openChar(i) {
     await bodyBuffer();
     let own = null; if (c.glb) try { own = await parseGlb(await readEntryBuf(c, c.glb)); } catch (e) { console.error(e); }
     clearScene();
-    const borrowed = STDACTS.fill(F);   // heavy / projectile / grab / special mode this character lacks (stdacts.js)
-    const fromClip = clipOnlyActs(F, own);   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
+    const fromClip = clipOnlyActs(F, own);
+    const borrowed = STDACTS.fill(F);   // heavy / projectile / grab / special mode this character lacks (stdacts.js); its own clips' timing is kept   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
     S.base = JSON.parse(fxText);   // the file as opened: PBSafe's merge base (js/fxsafe.js); a new base FX file = the empty kit
-    S.F = F; S.form = 0; S.FF = null; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length + borrowed.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip.concat(borrowed);
+    S.F = F; S.form = 0; S.FF = null; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length + borrowed.length > 0; S.undo = []; S.redo = []; S.fromClip = [...new Set(fromClip.concat(borrowed))];
     const pal = (CH && CH.palette) || {}, melee = !(CH && CH.predicates && CH.predicates.uses_melee === false);
     const meta = own && own.scene.userData && own.scene.userData.pb_body || {}, rig = own && own.scene.userData && own.scene.userData.pb_rig3d || {};
     S.anchors3d = rig.anchors || null;

@@ -4333,9 +4333,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
     }
     S.order.push(nm);
     if (CF.fx && timing && STDACTS.is(nm)) {   /* standard action: with the borrowed effects / settings; never overwrites what the FX file has */
-      STDACTS.add(CF.fx, nm);
-      var st = (CF.fx.timing || {})[nm];
-      if (st) CF.fx.timing[nm] = {frames: N, frame_ms: Math.round(st.frames * st.frame_ms / N * 1000) / 1000};
+      var was = !!(CF.fx.timing || {})[nm];
+      if (STDACTS.add(CF.fx, nm) && !was) STDACTS.retime(CF.fx, nm, N);   /* the clip's frame count, effect frames with it */
       CF.dirty = true;
     }
     if (CF.fx && timing && !STDACTS.is(nm)) {

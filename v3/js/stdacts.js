@@ -30,19 +30,25 @@
   const NAMES = Object.keys(A).concat(MODE_OF.map(a => a + '@M'));
   const FB = {}; Object.keys(A).forEach(n => { FB[n] = A[n][1]; }); MODE_OF.forEach(a => { FB[a + '@M'] = a; });
   const KEEP_OUT = ['conditions', 'logic', 'cooldown_ms', 'label', 'by_weapon', 'hop', 'track3d', 'stance3d', 'starline3d', 'hold3d', 'description', 'icon'];
+  const MODE_OUT = ['conditions', 'logic', 'label', 'description', 'icon'];
   const clone = o => JSON.parse(JSON.stringify(o));
   const is = n => Object.prototype.hasOwnProperty.call(FB, n);
-  // add one missing standard action to the kit F (in place). true = added
+  const effOf = (F, n) => (Array.isArray(F.effects) ? F.effects : []).filter(e => e.action === n);
+  const scale = (o, k) => { if (o) ['start_frame', 'end_frame'].forEach(f => { if (o[f] > 0) o[f] = Math.round(o[f] * k); }); };
+  // add one missing standard action to the kit F (in place). true = added. One that has only timing (its own clip, no
+  // settings or effects) keeps that timing and borrows the rest, its frame numbers scaled to it.
   function add(F, n) {
-    if (!F || !is(n)) return false; const T = F.timing || (F.timing = {}); if (n in T) return false;
+    if (!F || !is(n)) return false; const T = F.timing || (F.timing = {}), had = T[n];
+    if (had && ((F.action_settings || {})[n] || effOf(F, n).length || /^mode_/.test(n))) return false;
     const mode = /@M$/.test(n), d = mode ? [[n.slice(0, -2)], n.slice(0, -2), 1, 125] : A[n];
-    const src = d[0] && d[0].find(s => s in T);
+    const src = d[0] && d[0].find(s => s in T && s !== n);
     if (d[0] && !src) return false;
-    const t = src ? clone(T[src]) : {frames: 18, frame_ms: 16.667};
-    if (d[2] !== 1) t.frame_ms = Math.round((t.frame_ms || 16) * d[2] * 1000) / 1000;
-    T[n] = t;
+    let t = had || (src ? clone(T[src]) : {frames: 18, frame_ms: 16.667});
+    if (!had && d[2] !== 1) t.frame_ms = Math.round((t.frame_ms || 16) * d[2] * 1000) / 1000;
+    T[n] = t; const k = had && src && T[src].frames ? (t.frames || 1) / T[src].frames : 1;
     const AS = F.action_settings || (F.action_settings = {}), s = src && AS[src] ? clone(AS[src]) : {};
-    KEEP_OUT.forEach(k => delete s[k]);
+    (mode ? MODE_OUT : KEEP_OUT).forEach(x => delete s[x]);   // a mode version keeps the move's mechanics
+    scale(s.swing3d, k);
     if (NO_FX.test(n)) delete s.swing3d;
     s.borrowed = src || '';
     if (d[3] !== 100) s.dmg_pct = d[3];
@@ -50,10 +56,14 @@
     if (/_hold(_air)?$/.test(n)) s.hold3d = {mode: 'charge', charge_dmg_pct: 100, max_charge_ms: 1200, charge_frame: Math.floor((t.frames || 1) * .35)};
     AS[n] = s;
     if (src && !NO_FX.test(n) && Array.isArray(F.effects)) F.effects.filter(e => e.action === src).forEach(e => {
-      const c = clone(e); c.action = n; if (c.id != null) c.id = c.id + '~' + n; F.effects.push(c); });
+      const c = clone(e); c.action = n; if (c.id != null) c.id = c.id + '~' + n; scale(c, k); F.effects.push(c); });
     return true;
   }
   // every missing one; returns the names added
   function fill(F) { return NAMES.filter(n => add(F, n)); }
-  G.STDACTS = {NAMES, FB, is, add, fill};
+  // the action's frame count becomes N, its length in ms stays; effect / swing / charge frames follow
+  function retime(F, n, N) { const t = F.timing[n], k = N / (t.frames || 1); if (k === 1) return;
+    const s = (F.action_settings || {})[n] || {}; scale(s.swing3d, k); if (s.hold3d && s.hold3d.charge_frame) s.hold3d.charge_frame = Math.round(s.hold3d.charge_frame * k);
+    effOf(F, n).forEach(e => scale(e, k)); F.timing[n] = {frames: N, frame_ms: Math.round((t.frames || 1) * (t.frame_ms || 16) / N * 1000) / 1000}; }
+  G.STDACTS = {NAMES, FB, is, add, fill, retime};
 })(typeof window !== 'undefined' ? window : globalThis);

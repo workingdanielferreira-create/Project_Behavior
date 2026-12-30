@@ -40,12 +40,13 @@ function padFrame(rdt){const p=padGet();camStick=null;if(!p){pad.stick=null;pad.
   const L=padAxis(p.axes[0]||0,p.axes[1]||0);pad.stick=inFight&&L?[L.x,L.y]:null;pad.mag=L?Math.max(.3,L.u):0;if(!L)pad.sprint=0;
   // buttons
   for(let i=0;i<B.length;i++){const on=B[i],was=!!pad.prev[i];if(on===was)continue;
-    if(menu||!running||ended){const tm=menu&&Menu.current()==='teams';const k=(tm&&PAD_TEAMS[i])||PAD_MENU[i];if(on&&k){if(k==='Enter'){const el=document.activeElement;if(el&&el.tagName==='BUTTON'&&!el.dataset.cyc)el.click();else padFire('keydown',k);}else padFire('keydown',k);}continue;}
-    if(!on){const d=pad.down[i];delete pad.down[i];   // let go: the same code that went down, whatever the triggers do now
+    if(!on&&(pad.down[i]||!(menu||!running||ended))){const d=pad.down[i];delete pad.down[i];   // let go: the same code that went down, whatever the triggers do now
       if(d==='Parry'){PARRY_HELD.pad=false;}
-      else if(d==='View'){if(pad.viewLeap)padFire('keyup','KeyV');else padFire('keydown','KeyC'),padFire('keyup','KeyC');}
+      else if(d==='View'){if(pad.viewLeap)padFire('keyup','KeyV');else if(inFight)padFire('keydown','KeyC'),padFire('keyup','KeyC');}
       else if(d&&d!=='LT'&&d!=='RT'&&d!=='L3')padFire('keyup',d);
       continue;}
+    if(menu||!running||ended){const tm=menu&&Menu.current()==='teams';const k=(tm&&PAD_TEAMS[i])||PAD_MENU[i];if(on&&k){if(k==='Enter'){const el=document.activeElement;if(el&&el.tagName==='BUTTON'&&!el.dataset.cyc)el.click();else padFire('keydown',k);}else padFire('keydown',k);}continue;}
+    if(!on)continue;
     let k=(B[6]&&PAD_LT[i])||(B[7]&&!B[6]&&PAD_RT[i])||PAD_MAP[i];if(!k)continue;
     if(k==='L3'){const now=performance.now();pad.sprint=now-pad.l3At<=SPRINT.tapMs?3:2;pad.l3At=now;continue;}
     if(k==='LT'||k==='RT')continue;
@@ -55,7 +56,7 @@ function padFrame(rdt){const p=padGet();camStick=null;if(!p){pad.stick=null;pad.
     if(k==='ExK'||k==='ExL'||k==='Flash'){padFire('keydown',k==='ExK'?'KeyK':k==='ExL'?'KeyL':'Space',false,true);continue;}   // energy.js
     if(k==='Down'){const f=sides[0].team[sides[0].on];k=f&&f.z<=8&&f.form3>0&&!canFly(f)?'KeyH':'KeyF';}   // on the ground in a form: drop it
     pad.down[i]=k;padFire('keydown',k);}
-  if(pad.down[8]==='View'&&!pad.viewLeap&&performance.now()-pad.viewAt>PAD_HOLD_MS){pad.viewLeap=true;padFire('keydown','KeyV');}
+  if(inFight&&pad.down[8]==='View'&&!pad.viewLeap&&performance.now()-pad.viewAt>PAD_HOLD_MS){pad.viewLeap=true;padFire('keydown','KeyV');}
   pad.prev=B;
   // menus: left stick as arrows (with repeat)
   if(menu||!running){const M=padAxis(p.axes[0]||0,p.axes[1]||0);const d=M?(Math.abs(M.y)>Math.abs(M.x)?(M.y<0?'ArrowUp':'ArrowDown'):(M.x<0?'ArrowLeft':'ArrowRight')):null;

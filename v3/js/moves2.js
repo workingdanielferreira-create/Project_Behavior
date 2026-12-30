@@ -36,7 +36,7 @@ function m2Grab(f,pair){const def=f.k.grab;if(!def||f.stun>0||f.gone>0||(f.z>8&&
 function m2Press(f,code){const p=f.press;f.press={code,t:tick};
   if(!p||p.code===code||tick-p.t>ms2t(M2_GRAB_MS))return false;
   if(f.act&&f.act.t*TICK>M2_GRAB_MS+TICK)return false;
-  if(!m2Grab(f,true))return false;f.press=null;return true;}
+  if(!m2Grab(f,true))return false;f.press=null;holdKey=null;return true;}   // hold.js: neither button's hold fires after
 function m2Mode(f){if(f.stun>0||f.gone>0||f.snap||(f.act&&(f.act.kind!=='normal'||actLocked(f))))return false;
   if((f.modeCd||0)>tick||!f.k.mode)return false;const def=f.modeOn?f.k.modeOffAct:f.k.modeOnAct;if(!def||!formAllows(f,def))return false;
   if(f.act)endAct(f);f.modeOn=!f.modeOn;f.modeCd=tick+ms2t(M2_MODE_CD);startAct(f,def,'mode',def.n2d);
@@ -45,11 +45,11 @@ function m2Mode(f){if(f.stun>0||f.gone>0||f.snap||(f.act&&(f.act.kind!=='normal'
 function m2DropForm(f){if(!f.k.forms3d||!(f.form3>0)||f.stun>0||f.gone>0||f.act||f.z>8||f.tfPending)return false;formApply(f,f.form3-1,true);return true;}
 // fighter.js, each tick of an action: the built-in shot / grab, the mode's aura
 function m2Step(f,a){const d=a.def;if(a.freeze||a.m2||a.t*TICK<d.dur*.45)return;a.m2=true;
-  if(d.shot){const mul=a.hold?a.hold.mul:1,dm=M2_SHOT_DMG*(d.power||1)*mul*(f.modeOn?1.25:1),v=1500+(mul-1)*500;
+  if(d.shot){const mul=a.hold?a.hold.mul:1,dm=M2_SHOT_DMG*(d.power||1)*mul*(f.modeOn&&!d.modeV?1.25:1),v=1500+(mul-1)*500;
     shoot(f,Math.cos(f.face)*v,Math.sin(f.face)*v,dm,.13*Math.min(2,mul));shots[shots.length-1].baked=true;}
   if(d.grab){for(const t of foesOf(f.side)){if(!t||t.ko||!t.on||t.gone>0||t.phantom)continue;const dx=t.x-f.x,dy=t.y-f.y,l=Math.hypot(dx,dy);
       if(l>150+(t.hitR?t.hitR/K:0)||Math.abs(t.z-f.z)>90||(l>40&&(dx*Math.cos(f.face)+dy*Math.sin(f.face))/l<.2))continue;
-      if(damage(f,t,M2_GRAB_DMG,'H',false,null,0,true,true)){stun(t,800,'down');callout('GRAB',f.k.name,cssc(f.k.fx),.4,true);}break;}}}
+      if(damage(f,t,M2_GRAB_DMG,'L',false,null,0,true,true)){stun(t,800,'down');callout('GRAB',f.k.name,cssc(f.k.fx),.4,true);}break;}}}
 // combat.js damage(): extra damage of the move and the mode
 function m2Mul(a,t,shot){let m=t.modeOn?settings.modeTakenPct/100:1;if(shot&&shot.baked)return m;const x=a.act,d=x&&x.def;if(!d)return m;
   m*=d.power||1;if(a.modeOn&&!d.modeV&&(x.kind==='special'||x.kind==='special2'||x.kind==='ult'||d.proj))m*=1.25;return m;}
