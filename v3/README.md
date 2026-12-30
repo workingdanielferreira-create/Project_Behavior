@@ -428,6 +428,12 @@ action (still rest base, `stillOf` / `makeKeyed`; bone tracks only, the old clip
 it plays only the new move; **+ Add after** keeps the old clip as the first move "Original <action>" (every frame a key)
 with the new one after it. One undo step brings the old clip back (`S.data.keyed`, `S.fbBase`). Saved as a key-pose
 clip (`pb_keys`); on a base with a Rig Studio rig it is fitted back from every frame (eases kept).
+**Key poses survive a save on a rigged base, and the key tools work on frame-by-frame actions (Mr D 2026-12-31: "why is
+the tool greyed out").** Save used to fit a key-pose action back to every frame and drop its `pb_keys`, so on reopen
+there were no key poses and Clear pose / In-betweens / the tween settings were off. Key-pose clips now stay key poses
+through save and open (`atKeyTimes` when the rig's rest differs). Actions already saved frame by frame: the key tools
+(Clear pose, Clear poses in range, In-betweens, tween steps / hold / ease, move blocks) stay on and first turn the action
+into a key-pose action with every frame a key (looks the same, one undo step; `keyEveryFrame`).
 Saving a base with a Rig Studio rig must undo exactly what opening it did (`S.rigSame`, Daniel 2026-12-29): opening plays
 the clips as they are when both skeletons rest alike (`rtSame`), and Save must then write them back as they are. It re-aimed
 them at the moved joints instead once a weapon had been moved in its grip, which tipped Sasuke's feet 4-5 degrees up per save.

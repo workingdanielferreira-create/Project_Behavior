@@ -1160,7 +1160,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
             var clips = {};
             try { clips = rtClips(gltf.animations, gltf.scene, g2.scene); }
             catch (err) { status("Could not fit " + name + "'s clips to its rig: " + err.message, true); }
-            g2.animations = Object.keys(clips).map(function (k) { return clips[k]; }); g2.pbKeys = {};
+            /* key poses stay key poses on a rigged base (Daniel 2026-12-31): same rest = the clips are the file's own, keys
+               and all; a fitted clip is sampled back onto its own key times */
+            var PKF = (gltf.scene.userData && gltf.scene.userData.pb_keys) || {};
+            if (!S.rigSame) gltf.animations.forEach(function (c) { if (PKF[c.name] && clips && clips[c.name]) clips[c.name] = atKeyTimes(clips[c.name], c); });
+            g2.animations = Object.keys(clips).map(function (k) { return clips[k]; }); g2.pbKeys = PKF;
             /* bones the rig ADDS (fingers, toe ends ...) are not in the file, so its clips have no tracks for them: they
                move as the shared body's clip of that name moves them (what they showed before the clips were saved
                here, and what the game plays on a rigged base), filled in under the keys (onLoaded) */
@@ -1403,14 +1407,12 @@ details.adv[open] > summary { margin-bottom: 6px; }
     fileClips.forEach(function (c) {
       if (PK[c.name] && !(ext && ext.edits && ext.edits[c.name])) {
         var kb = keyClipIn(c, PK[c.name]); kb.tracks = kb.tracks.filter(function (t) { return !xnames[t.name.split(".")[0]]; });
+        rigFillClip(gltf, c.name, kb);
         S.keyMode[c.name] = true; S.baseClips[c.name] = kb; return;
       }
       var base = S.data.edits[c.name] ? applyEdits(c, c.name, -1) : c.clone();
       base.tracks = base.tracks.filter(function (t) { return !xnames[t.name.split(".")[0]]; });
-      var fill = gltf.rigFill && gltf.rigFill.clips[c.name];   /* rig-added bones (parseGlb): the shared clip's motion, keys go on top */
-      if (fill && Math.abs(fill.duration - base.duration) < 1.5 / FPS) fill.tracks.forEach(function (t) {
-        if (gltf.rigFill.added[t.name.split(".")[0]] && !findTrack(base, t.name)) base.tracks.push(t.clone());
-      });
+      rigFillClip(gltf, c.name, base);
       base.name = c.name; S.baseClips[c.name] = base;
     });
     var saved = ext && Array.isArray(ext.order) ? ext.order : [];   /* list order set by drag & drop (Daniel 2026-11-28) */
@@ -2614,13 +2616,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var useAll = S.allRow || !kb;
     $("addKey").disabled = $("tlKey").disabled = !kb;
     $("addPoseKey").disabled = !S.root;
-    $("delKey").disabled = !(useAll ? here.length : hasKey(S.clip, S.sel, S.frame));
-    $("delFrame").disabled = !here.length;
+    var raw = !!S.clip && rawFrames(S.clip);
+    $("delKey").disabled = !(raw || (useAll ? here.length : hasKey(S.clip, S.sel, S.frame)));
+    $("delFrame").disabled = !(raw || here.length);
     $("clearPivot").disabled = !(kb && S.data.edits[S.clip] && S.data.edits[S.clip][S.sel]);
     $("copyPivot").disabled = !kb; $("copyPose").disabled = !S.root;
     $("paste").disabled = $("pasteMirror").disabled = !(S.root && S.board);
     var es = $("ease"), cur = useAll ? easeOfAll(S.frame) : (hasKey(S.clip, S.sel, S.frame) ? easeOf(S.clip, S.sel, S.frame) : null);
-    es.disabled = !cur; if (cur) es.value = cur === "mixed" ? "smooth" : cur;
+    es.disabled = !(cur || raw); if (cur) es.value = cur === "mixed" ? "smooth" : cur;
     es.title = cur === "mixed" ? "The keys on this frame use different eases" : "";
     var axes = "<br>axes: " + esc(spaceText());
     if (S.allRow) { o.innerHTML = "<b>All pivots</b> · f" + S.frame + ": " + here.length + " pivot" + (here.length === 1 ? "" : "s") + " keyed here" + axes; return; }
@@ -2725,11 +2728,39 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function delKey(all) {
     var whole = all || S.allRow || !keyable(), p = picks();
     if (p.length) { deleteKeyPoses(p, whole ? null : S.sel); return; }
+    if (frameByFrame(S.clip) && noOwnPoses(S.clip)) { deleteKeyPoses([S.frame], whole ? null : S.sel); return; }
     var names = whole ? framesOnFrame(S.frame) : (hasKey(S.clip, S.sel, S.frame) ? [S.sel] : []);
     if (!names.length) { status("No key on f" + S.frame + (whole ? "." : " for " + label(S.sel) + "."), true); return; }
     pushUndo(); deleteKeys(names, S.frame);
     afterKeys("Deleted " + (names.length === 1 ? label(names[0]) + "'s key" : names.length + " keys") + " on f" + S.frame + ".");
   }
+  /* ---------------------------------------------------------------- key tools on frame-by-frame actions
+     (Daniel 2026-12-31: "configure the tool to work in these types of settings"). Such an action (a base saved before
+     key poses were kept, or imported that way) has no key poses, or one on (nearly) every frame. A key tool turns it
+     into a key-pose action first (every frame a key, looks the same), then does its work; one undo step. */
+  function frameByFrame(n) { return !!(n && !S.keyMode[n] && S.baseClips[n] && S.clips[n]); }
+  function noOwnPoses(n) { var k = clipKeyFrames(n).length; return !k || k > frameCount(S.clips[n]) / 2; }
+  function rawFrames(n) { return frameByFrame(n) && !clipKeyFrames(n).length; }   /* not one key pose: the tools are still on */
+  function keyEveryFrame(n) {                                /* after pushUndo */
+    var c = S.clips[n], N = frameCount(c), times = [], segs = segAll()[n], i;
+    for (i = 0; i <= N; i++) times.push(i / FPS);
+    var full = c.clone();                                    /* every track on every frame first: sparse ones would drift */
+    full.tracks = c.tracks.map(function (tr) {
+      var sz = tr.getValueSize(), it = tr.createInterpolant(), vals = new Float32Array(times.length * sz);
+      for (var f = 0; f <= N; f++) { var v = it.evaluate(times[f]); for (var k = 0; k < sz; k++) vals[f * sz + k] = v[k]; }
+      return new tr.constructor(tr.name, times.slice(), vals);
+    });
+    S.clips[n] = full; var keys = shownMove(n, 0, N); S.clips[n] = c;
+    makeKeyed(n); S.data.edits[n] = {};
+    segLayout(n, [{uid: "", name: "", len: N, keys: keys}], 1);
+    if (segs) segAll()[n] = segs; else delete segAll()[n];
+    rebake(n, true);
+  }
+  function asKeys(when, fn) {
+    if (!when) return fn();
+    setPlaying(false); pushUndo(); var mark = S.undo[S.undo.length - 1]; keyEveryFrame(S.clip); fn(); undoTo(mark);
+  }
+  function undoTo(mark) { while (S.undo.length && S.undo[S.undo.length - 1] !== mark) S.undo.pop(); }   /* one undo step */
   /* delete the keys on many frames at once (one undo step); bone = only that pivot's keys, else every pivot's.
      The frames stay: they become in-betweens (deleteFrames cuts frames out) */
   function keyPosesIn(list, bone) {
@@ -2737,13 +2768,19 @@ details.adv[open] > summary { margin-bottom: 6px; }
     return list.filter(function (f) { if (!on[f] || seen[f]) return false; seen[f] = 1; return true; }).sort(function (a, b) { return a - b; });
   }
   function deleteKeyPoses(list, bone) {
-    var fr = keyPosesIn(list, bone);
+    var n = S.clip, flat = frameByFrame(n) && noOwnPoses(n);
+    var fr = flat ? framesIn(list) : keyPosesIn(list, bone);
+    if (flat && fr.length > frameCount(S.clips[n])) fr = fr.slice(1, -1);   /* the whole action: its two ends stay, not the rest pose */
     if (!fr.length) { status("No key poses " + (bone ? "of " + label(bone) + " " : "") + "on those frames.", true); return; }
-    pushUndo();
-    fr.forEach(function (f) { deleteKeys(bone ? [bone] : framesOnFrame(f), f); });
-    clearPicks();
-    afterKeys("Deleted " + (bone ? label(bone) + "'s keys" : "the key poses") + " on " + fr.length + " frame" + (fr.length === 1 ? "" : "s") +
-      " (f" + fr[0] + (fr.length > 1 ? "-f" + fr[fr.length - 1] : "") + "); they are in-betweens now.");
+    asKeys(flat, function () {
+      pushUndo();
+      fr.forEach(function (f) { deleteKeys(bone ? [bone] : framesOnFrame(f), f); });
+      clearPicks();
+      afterKeys("Deleted " + (bone ? label(bone) + "'s keys" : "the key poses") + " on " + fr.length + " frame" + (fr.length === 1 ? "" : "s") +
+        " (f" + fr[0] + (fr.length > 1 ? "-f" + fr[fr.length - 1] : "") + "); they are in-betweens now." +
+        (flat ? " " + n + " was frame by frame: every other frame is a key pose now." : ""));
+    });
+    if (flat) buildActs();
   }
   /* move (or copy) the keys of these pivots from frame `from` to `to`; a key already on `to` is replaced */
   function moveKeys(names, from, to, copy) {
@@ -3115,6 +3152,25 @@ details.adv[open] > summary { margin-bottom: 6px; }
     });
   })();
 
+  /* rig-added bones (parseGlb): the shared clip's motion, keys go on top */
+  function rigFillClip(gltf, name, base) {
+    var fill = gltf.rigFill && gltf.rigFill.clips[name];
+    if (fill && Math.abs(fill.duration - base.duration) < 1.5 / FPS) fill.tracks.forEach(function (t) {
+      if (gltf.rigFill.added[t.name.split(".")[0]] && !findTrack(base, t.name)) base.tracks.push(t.clone());
+    });
+  }
+  /* a fitted (frame by frame) clip sampled back onto the key times of `keys` */
+  function atKeyTimes(clip, keys) {
+    var out = clip.clone();
+    out.tracks = out.tracks.map(function (t) {
+      var k = findTrack(keys, t.name); if (!k) return t;
+      var it = t.createInterpolant(), sz = t.getValueSize(), vals = new Float32Array(k.times.length * sz);
+      for (var i = 0; i < k.times.length; i++) { var v = it.evaluate(k.times[i]); for (var c = 0; c < sz; c++) vals[i * sz + c] = v[c]; }
+      return new t.constructor(t.name, Array.prototype.slice.call(k.times), vals);
+    });
+    return out;
+  }
+
   /* ---------------------------------------------------------------- save into the .glb */
   function bakedClips() {
     S.saveKeys = {};
@@ -3160,8 +3216,17 @@ details.adv[open] > summary { margin-bottom: 6px; }
       clips = clips.map(function (c) {
         var n = c.name, same = orig[n] && !S.data.edits[n] && !(S.data.len && S.data.len[n]) && !S.data.xbones.length && !Object.keys(S.data.attach).length;
         if (same) { if (okeys[n]) keep[n] = okeys[n]; return orig[n]; }
-        if (S.keyMode[n]) { c = applyEdits(lenBase(n), n, 1); c.name = n; }   /* key poses: fitted back from every frame (rtClips samples only a clip's own times), eases kept */
-        var r = rtClips([c], root, src)[n] || c; r.name = n;
+        /* key poses stay key poses (Daniel 2026-12-31: flattening them greyed every key tool out on reopen). Same rest:
+           the key clip goes back as it is; else it is fitted from every frame and sampled on its own key times */
+        var sparse = S.keyMode[n] ? c : null, r;
+        if (sparse) keep[n] = S.saveKeys[n];
+        if (sparse && S.rigSame) r = c.clone();
+        else {
+          if (sparse) { c = applyEdits(lenBase(n), n, 1); c.name = n; }
+          r = rtClips([c], root, src)[n] || c;
+          if (sparse) { r = atKeyTimes(r, sparse); c = sparse; }
+        }
+        r.name = n;
         /* the way back must undo the way in (Daniel 2026-12-29, Sasuke's feet tipped onto the heels a bit more on EVERY
            save): opening plays the file's clips as they are when both skeletons rest alike (rtSame), but here a weapon
            moved in its grip made the skeletons differ, so rtClips re-aimed every bone at its moved joint, each time.
@@ -3173,9 +3238,12 @@ details.adv[open] > summary { margin-bottom: 6px; }
         /* a re-gripped weapon: its values go straight from the grip to the file's weapon rest, the exact reverse of
            opening (rtClips reads the other hand's pose too, which broke a sword moved to the other hand) */
         WEAPONS.forEach(function (w) {
-          var at = S.data.attach[w], t = at && findTrack(c, w + ".quaternion"); if (!t) return;
-          r.tracks = r.tracks.filter(function (x) { return x.name !== t.name; });
-          r.tracks.push(new THREE.QuaternionKeyframeTrack(t.name, t.times.slice(), wMove(w, at, at.home || S.home[w], "quaternion", Array.prototype.slice.call(t.values))));
+          var at = S.data.attach[w]; if (!at) return;
+          ["quaternion", "position"].forEach(function (prop) {    /* the spot too (2026-12-31: a key-pose save kept it, so reopening moved the sword again) */
+            var t = findTrack(c, w + "." + prop); if (!t) return;
+            r.tracks = r.tracks.filter(function (x) { return x.name !== t.name; });
+            r.tracks.push(new t.constructor(t.name, t.times.slice(), wMove(w, at, at.home || S.home[w], prop, Array.prototype.slice.call(t.values))));
+          });
         });
         /* only tracks of nodes the file's body has (bones the rig adds live in the .rig.json): the exporter drops a
            whole clip over one track it cannot bind */
@@ -3183,7 +3251,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
         return r;
       });
       Object.keys(S.bones).forEach(function (n) { var b = S.bones[n]; b.quaternion.copy(b.userData.restQ); b.position.copy(b.userData.restP); });   /* rtClips played them */
-      if (Object.keys(keep).length) ex.userData.pb_keys = keep; else delete ex.userData.pb_keys;   /* fitted-back clips are frame by frame; untouched ones keep their key poses */
+      if (Object.keys(keep).length) ex.userData.pb_keys = keep; else delete ex.userData.pb_keys;   /* key-pose clips keep their key poses */
     }
     var kids = src.children.slice(); kids.forEach(function (k) { ex.add(k); });
     S.exporting = true;                                      /* the body is out of the scene: no thumbnails now */
@@ -3814,8 +3882,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
       }
       FILM.lastHere = f;
     }
-    ["kpDup", "kpLeft", "kpRight", "kpEase", "kpMirror", "kpTurn", "kpCentre"].forEach(function (id) { $(id).disabled = !on; });
-    ["allCentre", "allGround", "allForward"].forEach(function (id) { $(id).disabled = !keys.length; });
+    var rawF = !!S.clip && rawFrames(S.clip);
+    ["kpDup", "kpLeft", "kpRight", "kpEase", "kpMirror", "kpTurn", "kpCentre"].forEach(function (id) { $(id).disabled = !(on || rawF); });
+    ["allCentre", "allGround", "allForward"].forEach(function (id) { $(id).disabled = !(keys.length || rawF); });
     twDelSync();
     syncTween();
     $("kpAdd").disabled = !S.clip;
@@ -4490,14 +4559,21 @@ details.adv[open] > summary { margin-bottom: 6px; }
     ["twOffRange", "twOnRange", "twOffAll", "twOnAll"].forEach(function (id) { $(id).disabled = !keys.length; });
     $("twFit").disabled = keys.length < 2;
     var P = clipKeyFrames(S.clip), pi = P.indexOf(f), hasNext = !!tw && pi >= 0 && pi < P.length - 1, nx = hasNext ? P[pi + 1] : f;
+    var raw = !!S.clip && rawFrames(S.clip);                  /* no key poses yet: editing the tween keys every frame */
+    if (raw) {
+      var N = frameCount(S.clips[S.clip]); hasNext = f < N; nx = hasNext ? f + 1 : f;
+      ["twSteps", "twHold", "twEase", "twFrom", "twTo", "twRange", "twAll", "twOffRange", "twOnRange", "twOffAll", "twOnAll"].forEach(function (id) { $(id).disabled = false; });
+      $("twFrom").max = $("twTo").max = N + 1; if (document.activeElement !== $("twTo") && +$("twTo").value < 2) $("twTo").value = N + 1;
+      $("twSteps").value = $("twHold").value = 0; $("twEase").value = "smooth";
+    }
     $("twGap").disabled = !hasNext;
     if (document.activeElement !== $("twGap")) $("twGap").value = hasNext ? nx - f - 1 : 0;
     $("twGapOut").textContent = hasNext ? "frames to the next key pose, f" + nx + " (" + ((nx - f) / FPS * 1000).toFixed(0) + " ms)" : (tw ? "the last key pose" : "frames to the next key pose");
     var ts = tw ? tweenState(f) : "on";
-    $("twOn").disabled = !tw || i === keys.length - 1;
+    $("twOn").disabled = !(raw || (tw && i !== keys.length - 1));
     $("twOn").checked = ts !== "off"; $("twOn").indeterminate = ts === "some";
     $("twOut").textContent = tw ? "Key pose " + (i + 1) + " of " + keys.length + " (f" + f + ")" + (i < keys.length - 1 ? " → key pose " + (i + 2) + " (f" + keys[i + 1] + ", " + (keys[i + 1] - f) + " frames)" : " · the last key pose") :
-      "Go to a key pose (click a card in the filmstrip).";
+      (raw ? "Frame by frame: a change here makes every frame a key pose (looks the same)." : "Go to a key pose (click a card in the filmstrip).");
     if (!tw) return;
     if (document.activeElement !== $("twSteps")) $("twSteps").value = tw.st;
     if (document.activeElement !== $("twHold")) $("twHold").value = tw.h;
@@ -4507,8 +4583,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (+$("twTo").value > keys.length || +$("twTo").value < 1) $("twTo").value = keys.length;
   }
   function twChange(field, val) {
-    var f = S.frame; if (poseFrames().indexOf(f) < 0) return;
-    var o = {}; o[field] = val; pushUndo(); setTween(f, o); afterKeys("Tween from f" + f + ": " + (field === "st" ? val + " in-between" + (val === 1 ? "" : "s") : field === "h" ? "hold " + val + " frames" : (EASE_TXT[val] || val)) + ".");
+    var f = S.frame, flat = frameByFrame(S.clip) && noOwnPoses(S.clip); if (!flat && poseFrames().indexOf(f) < 0) return;
+    asKeys(flat, function () {
+      var o = {}; o[field] = val; pushUndo(); setTween(f, o); afterKeys("Tween from f" + f + ": " + (field === "st" ? val + " in-between" + (val === 1 ? "" : "s") : field === "h" ? "hold " + val + " frames" : (EASE_TXT[val] || val)) + ".");
+    });
+    if (flat) { buildActs(); syncTween(); }
   }
   /* In-betweens (v1): this key pose's gap to the next becomes exactly that many frames between them; the other gaps
      share the rest so the action keeps its length (Daniel 2026-11-23) */
@@ -4536,16 +4615,20 @@ details.adv[open] > summary { margin-bottom: 6px; }
     pushUndo(); var m = Object.keys(fix).length ? exactGaps(n, fix) : respaceKeys(n, fix);
     var now = clipKeyFrames(n);
     if (here >= 0 && m[keys[here]] != null) S.frame = m[keys[here]];
-    afterKeys(msg(now)); syncTween(); buildActs();
+    afterKeys(); status(msg(now)); syncTween(); buildActs();   /* msg after the rebake: the new length */
   }
   $("twGap").onchange = function () {
-    var keys = clipKeyFrames(S.clip), i = keys.indexOf(S.frame); if (i < 0 || i >= keys.length - 1) return;
-    var want = Math.max(0, Math.round(+this.value || 0)), fix = {}; fix[i] = want + 1;
-    setGaps(fix, function (now) {
-      var got = now[i + 1] - now[i] - 1;
-      return "f" + now[i] + " → f" + now[i + 1] + ": " + got + " in-between" + (got === 1 ? "" : "s") +
-        ". Other gaps untouched; " + S.clip + " is now " + frameCount(S.clips[S.clip]) + " frames (" + gameMs(S.clip) + " ms).";
+    var flat = frameByFrame(S.clip) && noOwnPoses(S.clip), want = Math.max(0, Math.round(+this.value || 0));
+    asKeys(flat, function () {
+      var keys = clipKeyFrames(S.clip), i = keys.indexOf(S.frame); if (i < 0 || i >= keys.length - 1) return;
+      var fix = {}; fix[i] = want + 1;
+      setGaps(fix, function (now) {
+        var got = now[i + 1] - now[i] - 1;
+        return "f" + now[i] + " → f" + now[i + 1] + ": " + got + " in-between" + (got === 1 ? "" : "s") +
+          ". Other gaps untouched; " + S.clip + " is now " + frameCount(S.clips[S.clip]) + " frames (" + gameMs(S.clip) + " ms).";
+      });
     });
+    if (flat) { buildActs(); syncTween(); }
   };
   $("twFit").onclick = function () {
     if (!clipKeyFrames(S.clip).length) return;
@@ -4706,8 +4789,8 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var on = !!(S.clip && S.clips[S.clip]), n = on ? frameCount(S.clips[S.clip]) : 0, p = on ? framesIn(picks()) : [], r = on ? twDelRangeList() : [];
     $("twDelFrom").max = $("twDelTo").max = n;
     $("frDel").disabled = !on || n < 2; $("frDel").textContent = p.length ? "Delete " + p.length + " picked frame" + (p.length === 1 ? "" : "s") : "Delete frame";
-    $("kpDel").disabled = !on || !keyPosesIn(p.length ? p : [S.frame]).length;
-    $("twDelRange").disabled = !r.length || n < 2; $("kpDelRange").disabled = !on || !keyPosesIn(r).length;
+    $("kpDel").disabled = !on || !(keyPosesIn(p.length ? p : [S.frame]).length || rawFrames(S.clip));
+    $("twDelRange").disabled = !r.length || n < 2; $("kpDelRange").disabled = !on || !(keyPosesIn(r).length || (rawFrames(S.clip) && r.length));
     $("twDelOut").textContent = on ? r.length + " frame" + (r.length === 1 ? "" : "s") + " in the range. " + S.clip + ": f0-f" + n + ", " + gameMs(S.clip) + " ms." : "";
   }
   $("twDelFrom").oninput = $("twDelTo").oninput = twDelSync;
@@ -5415,12 +5498,16 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function segPicked() { var r = -1; segsOf(S.clip).forEach(function (s, i) { if (s.uid === SEG.sel) r = i; }); return r; }
   function segReorder(fn, what) {
     var n = S.clip; if (!n) return;
-    var blocks = segBlocks(n), i = segPicked(); if (i < 0) return;
-    var B = segGap(n), out = fn(blocks, i); if (!out) return;
-    setPlaying(false); pushUndo();
-    if (!out.length) { unfold(n); S.data.edits[n] = {}; delete segAll()[n]; SEG.sel = null; }
-    else segLayout(n, out, B);
-    afterKeys(what); buildActs(); segBuild();
+    if (segPicked() < 0) return;
+    asKeys(frameByFrame(n), function () {
+      var blocks = segBlocks(n), i = segPicked(); if (i < 0) return;
+      var B = segGap(n), out = fn(blocks, i); if (!out) return;
+      setPlaying(false); pushUndo();
+      if (!out.length) { unfold(n); S.data.edits[n] = {}; delete segAll()[n]; SEG.sel = null; }
+      else segLayout(n, out, B);
+      afterKeys(what);
+    });
+    buildActs(); segBuild();
     var s = segsOf(n).filter(function (x) { return x.uid === SEG.sel; })[0]; setFrame(s ? s.a : 0);
   }
   $("segLeft").onclick = function () { segReorder(function (b, i) { if (!i) return null; var t = b[i]; b[i] = b[i - 1]; b[i - 1] = t; return b; }, "Moved the move one place earlier."); };
@@ -5483,12 +5570,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
     function end(e) {
       var R = SEGRZ; if (!R) return; SEGRZ = null; R.b.classList.remove("resizing");
       if (e.type === "pointercancel" || R.len === R.len0) { segBuild(); return; }
-      var n = S.clip, blocks = segBlocks(n), B = segGap(n); if (!blocks[R.i]) { segBuild(); return; }
-      var old = frameCount(S.clips[n]);
-      pushUndo(); blocks[R.i].len = R.len; segLayout(n, blocks, B); rebake(n, false);
-      SEG.sel = blocks[R.i].uid;
-      afterKeys("“" + blocks[R.i].name + "” now plays over " + R.len + " frames (was " + R.len0 + "); " + n + " has " + frameCount(S.clips[n]) +
-        " frames (was " + old + "), same ms a frame.");
+      var n = S.clip; if (!segsOf(n)[R.i]) { segBuild(); return; }
+      asKeys(frameByFrame(n), function () {
+        var blocks = segBlocks(n), B = segGap(n), old = frameCount(S.clips[n]);
+        pushUndo(); blocks[R.i].len = R.len; segLayout(n, blocks, B); rebake(n, false);
+        SEG.sel = blocks[R.i].uid;
+        afterKeys("“" + blocks[R.i].name + "” now plays over " + R.len + " frames (was " + R.len0 + "); " + n + " has " + frameCount(S.clips[n]) +
+          " frames (was " + old + "), same ms a frame.");
+      });
       buildActs(); segBuild();
       var s = segsOf(n)[R.i]; setFrame(s ? s.a : 0);
     }
@@ -6371,6 +6460,15 @@ details.adv[open] > summary { margin-bottom: 6px; }
     loadArrayBuffer(buf.buffer, window.PB_EMBED_NAME || "character.glb", null);
   }
   window.__rf3d = S; window.__rf3dView = {camera: camera, orbit: orbit, tc: tc};
+  /* the other key-pose tools on a frame-by-frame action with no key pose: keyed just before their own handler runs */
+  (function () {
+    var mark = null;
+    function before() { if (!S.clip || !rawFrames(S.clip)) return; setPlaying(false); pushUndo(); mark = S.undo[S.undo.length - 1]; keyEveryFrame(S.clip); }
+    function after() { if (!mark) return; undoTo(mark); mark = null; afterKeys(); buildActs(); }
+    function hook(id, ev) { $(id).addEventListener(ev, before, true); $(id).addEventListener(ev, after); }
+    ["kpDup", "kpLeft", "kpRight", "kpMirror", "kpTurn", "kpCentre", "twRange", "twAll", "twOffRange", "twOnRange", "twOffAll", "twOnAll"].forEach(function (id) { hook(id, "click"); });
+    ["kpEase", "ease", "twOn"].forEach(function (id) { hook(id, "change"); });
+  })();
 })();
 </script>
 </body>
