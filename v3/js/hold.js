@@ -16,7 +16,7 @@
    While held, the action time stands still (charge) or jumps back (continuous): fighter.js holdStep moves it, fx3d.js
    Runner.tick freezes / rewinds the FX lane (a.freeze / a.seek), glbody.js follows it (a.gseek), FX Studio 3D movement
    (move3d) holds at the loop's end instead of jumping back (a.mt). */
-const HOLD_KEYS={KeyJ:'attack',KeyK:'attack_special',KeyL:'attack_special_2',KeyI:'ultimate'};
+const HOLD_KEYS={KeyX:'attack_heavy',KeyZ:'attack_projectile',KeyJ:'attack',KeyK:'attack_special',KeyL:'attack_special_2',KeyI:'ultimate'};
 const HOLD_TAPS={normal:1,special:1,special2:1,ult:1};   // the hold cuts into these (the tap it replaces); anything else = wait
 let holdKey=null;   // the attack key held now: {code, f, t0, done}
 // keydown (input.js), first press only
@@ -41,6 +41,7 @@ function holdTick(f){const H=holdKey;
   const a=f.act;if(a&&a.hold&&!a.hold.rel&&(f.side!==0||!keys[a.hold.code]))a.hold.rel=true;}
 function holdFire(f,H){
   if(f.act&&(!HOLD_TAPS[f.act.kind]||actLocked(f)))return;   // actLocked: its uninterruptible time (combat.js)   // another action (defend, a hold already playing ...): waits while the key stays down
+  if(f.act&&f.act.def.grab)return;
   if(f.stun>0||f.gone>0||(f.snap&&!f.act)||f.leap>0||f.formChannel>=0)return;   // busy; a snap that is the tap's own lunge may be cut
   H.done=true;const def=holdPick(f,HOLD_KEYS[H.code]);if(!def)return;   // no hold action for this key: the tap stands
   if((f.cds['h:'+def.n2d]||0)>tick){deny(H.code);return;}

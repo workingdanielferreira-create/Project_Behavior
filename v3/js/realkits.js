@@ -20,6 +20,7 @@ function stanceCfg3d(S){if(!S||typeof S!=='object'||S.on===false)return null;con
   c.counter=String(c.counter||'');c.max_ms=Math.max(0,c.max_ms);c.min_ms=Math.max(0,Math.min(c.min_ms,c.max_ms));return c;}
 
 function realKit(R){
+  if(window.STDACTS){const X=JSON.parse(JSON.stringify(R.fxkit||{}));STDACTS.fill(X);R=Object.assign({},R,{fxkit:X});}   // heavy / projectile / grab / mode: borrowed when missing
   const F=R.fxkit||{},T=F.timing||{},AS=F.action_settings||{},st=R.stats||{},pal=R.palette||{},pr=R.predicates||{};
   const body=hexInt(pal.body,0x8a8fb0),acc=hexInt(pal.accent,0x8fd3ff);
   const eff=(F.effects||[]).filter(e=>e.enabled!==false);
@@ -27,10 +28,10 @@ function realKit(R){
   const dur=a=>Math.max(120,Math.round((T[a].frames||1)*(T[a].frame_ms||16)));
   const cfg=a=>AS[a]||{};
   const def=(a,extra)=>Object.assign({n2d:a,name:a.replace(/_/g,' '),dur:dur(a),hits:[],fx:[],fx2d:true,frames:T[a].frames||1,frameMs:T[a].frame_ms||16,
-    mcd:+cfg(a).cooldown_ms||0,lockMs:Math.max(0,+cfg(a).uninterruptible_ms||0),cancel:cfg(a).cancel&&typeof cfg(a).cancel==='object'?cfg(a).cancel:null,cancelPct:cfg(a).chain_cancel_pct!=null&&isFinite(+cfg(a).chain_cancel_pct)?clamp(+cfg(a).chain_cancel_pct,0,100):60,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),hop:cfg(a).hop&&cfg(a).hop.enabled?cfg(a).hop:null,cam3d:ACTCAM.cfg(cfg(a).cam3d),stance:stanceCfg3d(cfg(a).stance3d),track3d:cfg(a).track3d&&cfg(a).track3d.x?cfg(a).track3d:null,imp3d:Impact3D.actList(cfg(a).impact3d),star:cfg(a).starline3d&&typeof cfg(a).starline3d==='object'?cfg(a).starline3d:null},extra||{});   // stance: stance.js (held perfect-parry guard -> counter)   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
+    mcd:+cfg(a).cooldown_ms||0,power:+cfg(a).dmg_pct>0?+cfg(a).dmg_pct/100:1,lockMs:Math.max(0,+cfg(a).uninterruptible_ms||0),cancel:cfg(a).cancel&&typeof cfg(a).cancel==='object'?cfg(a).cancel:null,cancelPct:cfg(a).chain_cancel_pct!=null&&isFinite(+cfg(a).chain_cancel_pct)?clamp(+cfg(a).chain_cancel_pct,0,100):60,inForms:inForms(cfg(a).in_forms),move3d:cfg(a).move3d&&cfg(a).move3d.enabled?cfg(a).move3d:null,tdist:trigDist(cfg(a).trigger_dist),hop:cfg(a).hop&&cfg(a).hop.enabled?cfg(a).hop:null,cam3d:ACTCAM.cfg(cfg(a).cam3d),stance:stanceCfg3d(cfg(a).stance3d),track3d:cfg(a).track3d&&cfg(a).track3d.x?cfg(a).track3d:null,imp3d:Impact3D.actList(cfg(a).impact3d),star:cfg(a).starline3d&&typeof cfg(a).starline3d==='object'?cfg(a).starline3d:null},extra||{});   // stance: stance.js (held perfect-parry guard -> counter)   // cam3d: the action's camera shot (actcam.js, camera.js)   // move3d: FX Studio 3D movement (fxlive.js); tdist: trigger distance (combat.js inTrigDist)
   const melee=pr.uses_melee!==false;
   const reach=clamp((+st.basic_attack_radius||(melee?120:400))*(melee?1:PX2D*.5),70,melee?260:900);
-  const acts=Object.keys(T).filter(a=>!SKIP_ACTIONS[a]&&!TFORM_RE.test(a));
+  const acts=Object.keys(T).filter(a=>!SKIP_ACTIONS[a]&&!TFORM_RE.test(a)&&a.indexOf('@')<0);
   const k={key:R.key,name:String(R.display_name||R.name||R.key).toUpperCase(),short:shortName(R.display_name||R.key),real:true,fx2d:true,src:R,
     col:body,acc:acc,fx:vivid(fxCol),core:lighten(vivid(fxCol),.7),hp:+st.max_hp||2000,melee:melee,reach:reach,
     speed:clamp((+st.chase_speed||2.5)*95,160,560),blink:0,gate:false,
@@ -49,6 +50,17 @@ function realKit(R){
     const X=typeof c.label==='string'&&c.label.trim()?{lunge,name:c.label.trim()}:{lunge};if((c.conditions||[]).length&&a!=='attack_normal')addTrigger(k,'x:'+a,def(a,X),c);else k.normals.push(def(a,X));}   // label: FX Studio 3D / make_kit name
   if(!k.normals.length)k.normals.push({name:'—',dur:400,hits:[],fx:[],none:true});
   k.defOf=a=>T[a]?def(a):null;   // any action of the file by its 2D name (bladehop3d.js: a Blade hop chain's finisher, e.g. switch_out)
+  // heavy / projectile / grab / special mode (moves2.js)
+  const hurts=a=>eff.some(e=>e.action===a&&e.battle&&e.battle.deals_damage)||!!(cfg(a).swing3d&&cfg(a).swing3d.on);
+  const heavyDef=(a,hitFx)=>def(a,{name:prettyName(F,a),heavy:true,hitFx});
+  k.heavies=acts.filter(a=>/^attack_heavy(_?\d+)?$/.test(a)).sort((a,b)=>rank(a)-rank(b)||nNum(a)-nNum(b)).map(a=>heavyDef(a,''));
+  k.branches={};for(const [n,h]of [['launcher','launch'],['sweep','sweep'],['finisher','smash']])if(T['attack_heavy_'+n])k.branches[n]=heavyDef('attack_heavy_'+n,h);
+  const projDef=(a,x)=>def(a,Object.assign({name:prettyName(F,a),proj:true,shot:!hurts(a)},x||{}));
+  if(T.attack_projectile)k.proj=projDef('attack_projectile');
+  if(T.grab)k.grab=def('grab',{name:'Grab',grab:!hurts('grab')});
+  if(T.mode_on)k.modeOnAct=def('mode_on');if(T.mode_off)k.modeOffAct=def('mode_off');
+  k.mode={};for(const [s,a]of [['special','attack_special'],['special2','attack_special_2'],['ult','ultimate'],['proj','attack_projectile']])
+    if(T[a+'@M'])k.mode[s]=s==='proj'?projDef(a+'@M',{modeV:true,mcd:k.proj&&k.proj.mcd}):def(a+'@M',{name:prettyName(F,a)+' +',modeV:true,mcd:+cfg(a).cooldown_ms||0});
   // named slots the HUD / keys use
   // by_weapon (stance.js, Daniel 2026-12-05): {weapon id: action} = the version played while the body holds that weapon
   const slot=(s,a)=>{if(T[a]){k[s]=def(a,{name:prettyName(F,a)});const c=cfg(a);if((c.conditions||[]).length)addTrigger(k,s,null,c);
@@ -62,21 +74,25 @@ function realKit(R){
   k.ex={};if(T.attack_special_ex)k.ex.special=def('attack_special_ex',{name:prettyName(F,'attack_special_ex')});if(T.attack_special_2_ex)k.ex.special2=def('attack_special_2_ex',{name:prettyName(F,'attack_special_2_ex')});
   // hold actions (hold.js, Daniel 2026-11-28): attack_hold, attack_special_hold ... + their _up / _down / _air / _fwd / _bwd /
   // _left / _right variants, played by a held J / K / L / I. With conditions they are also AI triggers (below, played once).
-  k.holds={};for(const a of acts)if(COND3D.holdInfo(a))k.holds[a]=def(a,{name:prettyName(F,a),hold:COND3D.holdCfg(cfg(a).hold3d,T[a].frames)});
+  k.holds={};for(const a of acts){const h=COND3D.holdInfo(a);if(!h)continue;const x={name:prettyName(F,a),hold:COND3D.holdCfg(cfg(a).hold3d,T[a].frames)};
+    if(h.base==='attack_heavy'){x.heavy=true;x.hitFx='smash';if(h.pos==='air')x.dive=true;}
+    if(h.base==='attack_projectile'){x.proj=true;x.shot=!hurts(a);}
+    k.holds[a]=def(a,x);}
   // air / dash attacks (airdash.js, Daniel 2026-11-29): k.vars[mode] = {normal: [chain in order], special, special_2,
   // ultimate, any}; mode = air / dash / air_dash. They replace their key's plain action while airborne / dashing.
-  k.vars={};for(const a of acts){const v=COND3D.varInfo(a);if(!v)continue;const g=k.vars[v.mode]||(k.vars[v.mode]={normal:[]});
+  k.vars={};for(const a of acts){const v=COND3D.varInfo(a);if(!v)continue;const g=k.vars[v.mode]||(k.vars[v.mode]={normal:[],heavy:[]});
     // air attacks (air / air_dash) are independent (airdash.js): no built-in lunge, their own Conditions = an AI trigger
     // (played only while airborne), their own cooldown. Dash attacks keep the lunge and ride on their key as before.
     const air=v.mode!=='dash',c=cfg(a),vt=air&&(c.conditions||[]).length>0;
-    const d=def(a,{name:prettyName(F,a),vmode:v.mode,vn:v.n,vtrig:vt,lunge:!air&&v.slot==='normal'&&melee?[[0,Math.min(260,(+c.attack_px||120))]]:null});
+    const d=def(a,{name:prettyName(F,a),vmode:v.mode,vn:v.n,vtrig:vt,heavy:v.slot==='heavy',hitFx:v.slot==='heavy'?(v.n>1||!air?'smash':''):'',proj:v.slot==='projectile',shot:v.slot==='projectile'&&!hurts(a),lunge:!air&&(v.slot==='normal'||v.slot==='heavy')&&melee?[[0,Math.min(260,(+c.attack_px||120))]]:null});
     if(vt)addTrigger(k,'x:'+a,d,c);
-    if(v.slot==='normal')g.normal.push(d);else g[v.slot||'any']=d;}
-  for(const m in k.vars)k.vars[m].normal.sort((a,b)=>a.vn-b.vn||rank(a.n2d)-rank(b.n2d));   // the air chain plays by its number (1 > 2 > 3 ...), action_order only breaks ties
+    if(v.slot==='normal'||v.slot==='heavy')g[v.slot].push(d);else g[v.slot||'any']=d;}
+  for(const m in k.vars)for(const l of[k.vars[m].normal,k.vars[m].heavy])l.sort((a,b)=>a.vn-b.vn||rank(a.n2d)-rank(b.n2d));   // the air chain plays by its number (1 > 2 > 3 ...), action_order only breaks ties
+  for(const s in k.mode)if(k[s]&&k[s].wvar)k.mode[s].wvar=k[s].wvar;   // the weapon's version also in special mode
   for(const s of['special','special2','ult'])if(!k[s])k[s]={name:'—',none:true,dur:1,hits:[],fx:[],mcd:1e9,cd:1e9};
   // any other action with conditions (attack_special_3, ultimate_2 ...) fires as a trigger
   for(const a of acts){if(normals.includes(a)||['attack_special','attack_special_2','ultimate','defend','switch_in','chain_attack','attack_special_ex','attack_special_2_ex'].includes(a)||COND3D.varInfo(a)||!COND3D.triggerable(a))continue;   // air attacks: added above
-    const c=cfg(a);if((c.conditions||[]).length)addTrigger(k,'x:'+a,def(a,{name:prettyName(F,a)}),c);}
+    const c=cfg(a);if((c.conditions||[]).length){const h=/^attack_heavy/.test(a),p=/projectile/.test(a);addTrigger(k,'x:'+a,def(a,{name:prettyName(F,a),heavy:h,hitFx:h?'smash':'',proj:p,shot:p&&!hurts(a),grab:a==='grab'&&!hurts(a)}),c);}}
   // transformations (FX Studio 3D, Daniel 2026-11-27): transform3d.forms = Form 1..N on top of the base. The change into
   // form i plays transform_i (transform for form 1, or when transform_i is missing); its conditions = when the AI steps up.
   const TF=F.transform3d,FL=TF&&Array.isArray(TF.forms)?TF.forms.slice(0,5):[];

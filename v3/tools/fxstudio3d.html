@@ -230,6 +230,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div class="row" id="sceneRow" hidden><label for="sceneSel" title="Scenes saved in Interaction Studio 3D: puts the animation of one of its characters on this fighter as an action, so you can lay FX on it">Scenes</label><select id="sceneSel"></select></div>
       <div class="row"><label>Length</label><div class="pair"><input id="aFrames" type="number" min="1" step="1" title="frames"> × <input id="aFms" type="number" min="1" step="1" title="ms per frame"> ms</div></div>
       <div class="row"><label for="aCool">Cooldown (ms)</label><input id="aCool" type="number" min="0" step="50"></div>
+      <div class="row"><label for="aDmg" title="All damage of this move x this %. Heavy and special mode moves start stronger. 100 = as its effects say">Damage (%)</label><input id="aDmg" type="number" min="1" step="5"></div>
       <div class="row"><label for="aDesc" title="What the game's character select shows for this move (hover its icon). Empty = written automatically from the move's FX, movement and conditions (shown greyed here)">Description</label><textarea id="aDesc" rows="3" style="min-height:52px"></textarea></div>
       <div class="row"><label for="aIcon" title="The move's icon on the game's character select. Auto = picked from its FX technique / movement">Icon</label><div class="pair"><select id="aIcon"></select><span id="aIconPv" style="display:inline-block;width:30px;height:30px;vertical-align:middle;margin-left:6px"></span></div></div>
       <div class="row"><label for="aLock" title="For this long from its start the action cannot be cut by the fighter's own other actions (specials, ultimate, defend, transform, hold actions, jump, dash, the next chain hit, auto dodge). A key pressed meanwhile waits and plays when the time is up. Getting hit can still cut it. 0 = off; longer than the action = the whole action (game only)">Uninterruptible (ms)</label><input id="aLock" type="number" min="0" step="50"></div>
@@ -384,6 +385,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/keytween.js"></script>
 <script src="../js/retarget.js"></script>
 <script src="../js/fxsafe.js"></script>
+<script src="../js/stdacts.js"></script>   <!-- standard actions (heavy, projectile, grab, special mode) -->
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with Rig Forge 3D) -->
 <script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
 <script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with Rig Forge 3D + the game) -->
@@ -483,6 +485,7 @@ const GLB_FALLBACK = {idle_ultimate: 'idle', defend_reflect: 'defend', defend_re
   air_move: 'air', fall: 'air', land: 'idle', hit_heavy: 'hit_light', hit_air: 'hit_heavy', stagger: 'hit_heavy', knockdown: 'hit_heavy', getup: 'idle',
   run_back: 'run', run_left: 'run', run_right: 'run', run_stop: 'idle', jump_start: 'jump', jump_air: 'fall', jump_land: 'land',
   fly_forward: 'air_move', fly_back: 'air_move', fly_left: 'air_move', fly_right: 'air_move', fly_incline: 'air_move', fly_decline: 'air_move'};
+Object.assign(GLB_FALLBACK, STDACTS.FB);
 function parseGlb(buf) { return new Promise((res, rej) => new THREE.GLTFLoader().parse(buf.slice(0), '', g => { try { ktExpandAll(g); } catch (e) {} res(g); }, rej)); }
 function skinned(g) { let m = false; g.scene.traverse(o => { if (o.isSkinnedMesh) m = true; }); return m; }
 // one fighter / dummy: the body scene, its clips, toon + ink look, weapons
@@ -515,10 +518,11 @@ async function makeBody(ownGltf, col, melee, weapons) {
   return {root, model, clips, mixer, mat, h, cur: '', act: null,
     bone: n => { if (!(n in bones)) bones[n] = model.getObjectByName(n) || null; return bones[n]; }};
 }
-function clipName(B, name) { if (S.form && B === S.fighter && B.clips[name + '@' + S.form]) return name + '@' + S.form;   // the form's own clip (game: glbody.js glbFormClip)
+function clipName(B, name) { if (/@M$/.test(name)) { if (B.clips[name]) return name; name = name.slice(0, -2); }   // special mode's own clip, else the plain one
+  if (S.form && B === S.fighter && B.clips[name + '@' + S.form]) return name + '@' + S.form;   // the form's own clip (game: glbody.js glbFormClip)
   { const hc = COND3D.holdClips(name); if (hc) { const own = hc.find(x => B.clips[x]); if (own) return own; name = hc[hc.length - 1]; } }
   { const vc = COND3D.varClips(name); if (vc) { const own = vc.find(x => B.clips[x]); if (own) return own; name = vc[vc.length - 1]; } }   // hold + air / dash actions: as glbody.js glbClip
-  let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_special|ultimate)_?\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
+  let n = name, g = 0; while (n && !B.clips[n] && g++ < 8) { const m = n.match(/^(attack_normal|attack_heavy|attack_special|ultimate)_?\d+$/); n = m ? m[1] : GLB_FALLBACK[n]; } return n && B.clips[n] ? n : (B.clips.idle ? 'idle' : Object.keys(B.clips)[0]); }
 // pose a body: clip of `name` at `ms` into an action of length `dur` (0 = natural speed, looped)
 function pose(B, name, ms, dur) {
   const n = clipName(B, name); if (!n) return; const clip = B.clips[n];
@@ -640,9 +644,10 @@ async function openChar(i) {
     await bodyBuffer();
     let own = null; if (c.glb) try { own = await parseGlb(await readEntryBuf(c, c.glb)); } catch (e) { console.error(e); }
     clearScene();
-    const fromClip = clipOnlyActs(F, own);   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
+    const fromClip = clipOnlyActs(F, own);
+    const borrowed = STDACTS.fill(F);   // heavy / projectile / grab / special mode this character lacks (stdacts.js); its own clips' timing is kept   // actions made in Rig Forge 3D with a clip but no FX timing yet (Spec > Create)
     S.base = JSON.parse(fxText);   // the file as opened: PBSafe's merge base (js/fxsafe.js); a new base FX file = the empty kit
-    S.F = F; S.form = 0; S.FF = null; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length > 0; S.undo = []; S.redo = []; S.fromClip = fromClip;
+    S.F = F; S.form = 0; S.FF = null; S.CH = CH; S.name = c.name; S.entry = c; S.fxFile = c.fx; S.own = own; S.dirty = fromClip.length + borrowed.length > 0; S.undo = []; S.redo = []; S.fromClip = [...new Set(fromClip.concat(borrowed))];
     const pal = (CH && CH.palette) || {}, melee = !(CH && CH.predicates && CH.predicates.uses_melee === false);
     const meta = own && own.scene.userData && own.scene.userData.pb_body || {}, rig = own && own.scene.userData && own.scene.userData.pb_rig3d || {};
     S.anchors3d = rig.anchors || null;
@@ -660,7 +665,7 @@ async function openChar(i) {
     const asked = PBEditIn.take('file'); if (/^scenes\//i.test(asked) && PBEditIn.params().action) { const n = 'scene_' + PBEditIn.take('action'); await addScene(n); PBEditIn.params().action = n; }
     const acts = actions(), pa = PBEditIn.take('action');   // ?action= : opened from another studio ("Edit in") on that action
     selAction(pa && acts.indexOf(pa) >= 0 ? pa : acts.indexOf('attack_normal') >= 0 ? 'attack_normal' : acts[0] || 'idle');
-    status('Opened ' + c.name + ' (' + (F.effects || []).length + ' effects).' + (fromClip.length ? ' Added ' + fromClip.length + ' action' + (fromClip.length > 1 ? 's' : '') +
+    status('Opened ' + c.name + ' (' + (F.effects || []).length + ' effects).' + (borrowed.length ? ' Added ' + borrowed.length + ' standard moves it did not have (heavy, projectile, grab, special mode), borrowed from its own: Save to keep them.' : '') + (fromClip.length ? ' Added ' + fromClip.length + ' action' + (fromClip.length > 1 ? 's' : '') +
       ' from its Rig Forge 3D clips (' + fromClip.join(', ') + '), timed to the clip length: Save to keep them' + (c.base ? ' (in ' + c.rel + c.fx + ', beside the base; Rig Forge 3D reads the same file).' : ', the game uses them once saved.') : '')); syncUndo();
   } catch (e) { console.error(e); status('Could not open ' + c.name + ': ' + e.message, true); }
 }
@@ -884,7 +889,7 @@ function buildActs() {
   $('actOut').textContent = actions().length + ' actions';
   const t = timing(S.act); $('aFrames').value = t.frames; $('aFms').value = t.fms;
   syncMoveInfo();
-  const as = aset(S.act); $('aCool').value = as ? +as.cooldown_ms || 0 : 0; $('aLock').value = as ? +as.uninterruptible_ms || 0 : 0; $('aChain').value = as && as.chain_cancel_pct != null ? +as.chain_cancel_pct : 60; CANCEL_ROUTES.forEach(([r, d]) => { const c = as && as.cancel && as.cancel[r]; $('aCx_' + r).value = c && c.from_pct != null ? +c.from_pct : d; $('aCh_' + r).checked = c && c.on_hit != null ? !!c.on_hit : true; });
+  const as = aset(S.act); $('aDmg').value = as && +as.dmg_pct > 0 ? +as.dmg_pct : 100; $('aCool').value = as ? +as.cooldown_ms || 0 : 0; $('aLock').value = as ? +as.uninterruptible_ms || 0 : 0; $('aChain').value = as && as.chain_cancel_pct != null ? +as.chain_cancel_pct : 60; CANCEL_ROUTES.forEach(([r, d]) => { const c = as && as.cancel && as.cancel[r]; $('aCx_' + r).value = c && c.from_pct != null ? +c.from_pct : d; $('aCh_' + r).checked = c && c.on_hit != null ? !!c.on_hit : true; });
   const td = tdOf(S.act); $('aTd').checked = td.enabled; $('aTdMin').value = td.min_m; $('aTdMax').value = td.max_m; $('aTdMin').disabled = $('aTdMax').disabled = !td.enabled; syncTd();
   buildConds(); syncInForms(); buildHold(); buildFset();
 }
@@ -937,6 +942,7 @@ function syncMoveInfo() { const as = aset(S.act) || {}; let m = null; try { m = 
   $('aIconPv').innerHTML = MoveIcons.svg($('aIcon').value === 'auto' ? (m ? m.autoIcon : 'star') : $('aIcon').value, '#8fd3ff', {ult: /^ultimate/.test(S.act)}); }
 $('aDesc').onchange = function () { pushUndo(); const as = aset(S.act, true), v = this.value.trim(); if (v) as.description = v; else delete as.description; changed(false); syncMoveInfo(); };
 $('aIcon').onchange = function () { pushUndo(); const as = aset(S.act, true); if (this.value === 'auto') delete as.icon; else as.icon = this.value; changed(false); syncMoveInfo(); };
+$('aDmg').onchange = function () { pushUndo(); const as = aset(S.act, true), v = Math.max(1, +this.value || 100); if (v === 100) delete as.dmg_pct; else as.dmg_pct = v; changed(false); };
 $('aCool').onchange = function () { pushUndo(); aset(S.act, true).cooldown_ms = Math.max(0, +this.value || 0); changed(false); };
 // uninterruptible time (action_settings[a].uninterruptible_ms, Daniel 2026-11-29; game: realkits.js lockMs + combat.js actLocked)
 $('aLock').onchange = function () { pushUndo(); aset(S.act, true).uninterruptible_ms = Math.max(0, +this.value || 0); changed(false); };

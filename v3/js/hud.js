@@ -8,12 +8,12 @@ function stepNums(rdt){const r=host.getBoundingClientRect();for(let i=nums.lengt
   if(n.t>.8){n.el.remove();nums.splice(i,1);}}}
 function flash(a){const el=$('flash');el.style.transition='none';el.style.opacity=a;requestAnimationFrame(()=>{el.style.transition='opacity .22s';el.style.opacity=0;});}
 /* ================= HUD ================= */
-const CMDS=[['Space','Snap'],['Parry','Parry'],['KeyJ','Chain'],['KeyK','Special'],['KeyL','Special 2'],['KeyI','Ultimate'],['KeyG','Transform'],['Digit1','1 Pressure'],['Digit2','2 Punish'],['Digit3','3 Reset'],['Digit4','4 Feint'],['KeyQ','Q Tag'],['KeyE','E Tag']];
-const KEYLBL={Parry:'RMB',Space:'Space',KeyJ:'LMB',KeyK:'Ctrl+LMB',KeyL:'L',KeyI:'Wheel',KeyG:'G'};
+const CMDS=[['Space','Snap'],['Parry','Parry'],['KeyJ','Chain'],['KeyX','Heavy'],['KeyZ','Throw'],['KeyB','Mode'],['KeyK','Special'],['KeyL','Special 2'],['KeyI','Ultimate'],['KeyG','Transform'],['Digit1','1 Pressure'],['Digit2','2 Punish'],['Digit3','3 Reset'],['Digit4','4 Feint'],['KeyQ','Q Tag'],['KeyE','E Tag']];
+const KEYLBL={KeyX:'X',KeyZ:'Z',KeyB:'B',Parry:'RMB',Space:'Space',KeyJ:'LMB',KeyK:'Ctrl+LMB',KeyL:'L',KeyI:'Wheel',KeyG:'G'};
 const cmdEls={};
 (function(){const bar=$('cmdbar');const r1=document.createElement('div');r1.className='crow';const r2=document.createElement('div');r2.className='crow';bar.appendChild(r1);bar.appendChild(r2);
   CMDS.forEach((c,i)=>{const el=document.createElement('div');el.className='ck';el.innerHTML=(KEYLBL[c[0]]?'<kbd>'+KEYLBL[c[0]]+'</kbd>':'')+'<span>'+c[1]+'</span><i class="cd"></i>';
-    el.addEventListener('mousedown',ev=>{ev.preventDefault();if(running&&!paused&&!ended)command(c[0]);host.focus();});(i<6?r1:r2).appendChild(el);cmdEls[c[0]]=el;});})();
+    el.addEventListener('mousedown',ev=>{ev.preventDefault();if(running&&!paused&&!ended)command(c[0]);host.focus();});(i<8?r1:r2).appendChild(el);cmdEls[c[0]]=el;});})();
 function deny(code){const el=cmdEls[code];if(!el)return;el.classList.remove('deny');void el.offsetWidth;el.classList.add('deny');}
 function flashKey(code){const el=cmdEls[code];if(!el)return;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),300);}
 const co=$('callout');let coT=0;
@@ -35,6 +35,8 @@ function hud(rdt){const [a,b]=onField();
   const thr=htThreat(f);setCk('Space',f.snapCd<=tick&&f.stun<=0,thr);   // hittime.js: a hit on you within the tell time
   {const st=f.pw;const c=parryCfg(f);const left=st&&tick<st.cd?(st.cd-tick)/ms2t(c.windowMs+c.cooldownMs):0;setCk('Parry',parryReady(f),thr||ppSoon(f)||incomingShot(f,c.reach*3)!=null,left);}
   setCk('KeyJ',!f.act||f.act.kind==='normal',f.tp.intent==='pressure'&&Math.hypot(e.x-f.x,e.y-f.y)<f.k.reach*1.6);
+  setCk('KeyX',!f.act||f.act.kind==='normal');setCk('KeyZ',!(f.cds.proj>tick),false,cdf('proj',(f.k.proj&&f.k.proj.mcd)||900));
+  setCk('KeyB',!(f.modeCd>tick),false,0);cmdEls.KeyB.classList.toggle('on',!!f.modeOn);cmdEls.KeyB.querySelector('span').textContent=f.modeOn?'Mode ON':'Mode';
   setCk('KeyK',f.cds.special<=tick,false,cdf('special',f.k.special.cd));cmdEls.KeyK.querySelector('span').textContent=f.k.special.name;
   setCk('KeyL',f.cds.special2<=tick,false,cdf('special2',f.k.special2.cd));cmdEls.KeyL.querySelector('span').textContent=f.k.special2.name;
   setCk('KeyI',enOn()?enUltReady(f):f.cds.ult<=tick,burst(),enOn()?1-Math.min(1,(f.en||0)/enMax()):cdf('ult',f.k.ult.cd));   // energy.js: full meter = readycmdEls.KeyI.querySelector('span').textContent=f.k.ult.name;

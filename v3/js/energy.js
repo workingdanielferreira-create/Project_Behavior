@@ -46,7 +46,7 @@ function enMark(f,a){if(!f.exNow)return;a.ex=f.exNow;f.exNow=null;if(a.ex==='boo
 // combat.js damage(): the boost on an EX special's hits
 function enDmgMul(a){return a&&a.act&&a.act.exMul||1;}
 // Shift+K / Shift+L (input.js command ExK / ExL)
-function enEx(f,which){if(!enOn()||!f||f.ko||f.stun>0||f.gone>0)return false;const sk=f.k[which];if(!sk||sk.none||!formAllows(f,sk))return false;
+function enEx(f,which){if(!enOn()||!f||f.ko||f.stun>0||f.gone>0)return false;const sk=(f.modeOn&&f.k.mode&&f.k.mode[which])||f.k[which];if(!sk||sk.none||!formAllows(f,sk))return false;
   if(f.act&&(f.act.kind!=='normal'||actLocked(f)||!cancelOk(f,'skill')))return false;
   if((f.en||0)<settings.enExCost)return false;enSpend(f,settings.enExCost);
   f.exReq=true;if(f.act)endAct(f);startAct(f,sk,which,which);f.cds[which]=tick+ms2t(sk.mcd||sk.cd||2500);

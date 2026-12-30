@@ -3693,3 +3693,11 @@ its OutlineEffect add-on. `v3/js/anime3d.js` (`Anime.render(scene, cam)` replace
 - Not yet: the V3 studios still draw without it (game only). Checked headless only (software GL), not on Windows; the frame
   cost of the outline pass (every solid mesh drawn twice) is not measured on a real GPU, and the first paint of a big planet
   mesh (`paintRegions`, up to 1M vertices) runs once inside a frame.
+
+## Heavy attacks, projectiles, grab, special mode
+
+Keys: X heavy (mouse back), Z projectile (mouse forward), left click + X grab, B special mode, H drop a form.
+Pad: X light, Y heavy, RB projectile, hold RT = specials + mode, hold LT = EX, flash cancel, ultimate.
+Code: `js/moves2.js` (game), `js/stdacts.js` (which move borrows which; used by the game, FX Studio 3D, Rig Forge 3D).
+FX Studio 3D adds the missing moves when a character opens (Save keeps them), with a Damage (%) field.
+Rig Forge 3D lists them greyed; a click makes the clip. Wild world test keys moved to 7 / 8 / 9, 0 (wake) and ` (panel).

@@ -2,19 +2,23 @@
 /* Gamepad (Daniel 2026-12-03, "action layout"; Xbox names, standard mapping, PlayStation buttons in the same places).
    Buttons are sent to the game as the matching keyboard keys, so every key rule (buffer, holds, cancel windows, menus) is
    the same for both:
-     A jump (R) · B dash (Space) · X chain (KeyJ) · Y special (KeyK) · RB special 2 (L) · RT ultimate (KeyI) · LB parry (Ctrl+Space)
-     LT held = lock-on (T on press, T again on release) · D-pad up transform (G), down fast fall / descend (F),
-     left / right tag (Q / E) · View camera behind you (C) · Start pause (Esc).
+     (Mr D 2026-12-30) A jump (R) · B dash (Space) · X light (KeyJ) · Y heavy (X) · X+Y grab · RB projectile (Z) · LB parry (Ctrl+Space)
+     RT held: X special (KeyK), Y special 2 (L), RB special mode (B) · LT held: X / Y EX special, B flash cancel, RB ultimate (KeyI)
+     R3 lock-on (T) · D-pad up transform (G), down fast fall / descend (F) or drop a form (H), left / right tag (Q / E)
+     View tap camera behind you (C), held = planet leap (V) · Start pause (Esc).
    Sticks: LEFT = move (pad.js padDir -> input.js readDir), how far it is pushed = speed (walk .. run); click L3 = sprint Lv2,
    double-click = Lv3, until the stick goes back to the middle. RIGHT = turn the camera (camera.js camStick, S-curve there;
    Daniel 2026-12-06 single-player camera); locked on in Training, a flick left / right switches to the next dummy that way.
    Menus: D-pad / left stick = arrows, A = press, B = back, Start = pause / resume.
    Rumble on hits you deal / take (settings.padRumble). Settings group "Gamepad": dead zone, camera speed, invert Y. */
-const PAD_MAP={0:'KeyR',1:'Space',2:'KeyJ',3:'KeyK',5:'KeyL',7:'KeyI',4:'Parry',6:'Lock',12:'KeyG',13:'KeyF',14:'KeyQ',15:'KeyE',8:'KeyC',9:'Escape',10:'L3'};
+const PAD_MAP={0:'KeyR',1:'Space',2:'KeyJ',3:'KeyX',4:'Parry',5:'KeyZ',6:'LT',7:'RT',8:'View',9:'Escape',10:'L3',11:'Lock',12:'KeyG',13:'Down',14:'KeyQ',15:'KeyE'};
+// held trigger -> what the buttons become (LT wins over RT): RT = specials + special mode, LT = EX, flash cancel, ultimate
+const PAD_RT={2:'KeyK',3:'KeyL',5:'KeyB'},PAD_LT={2:'ExK',3:'ExL',1:'Flash',5:'KeyI'};
+const PAD_HOLD_MS=300;   // View held this long aims a planet leap; a tap = the camera behind you
 const PAD_MENU={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'Enter',1:'Escape',9:'Escape'};
 // Teams screen extras (menus.js character select, Daniel 2026-12-04): X clear slot, Y switch side, LB / RB previous / next slot, Start = Fight
 const PAD_TEAMS={2:'Delete',3:'KeyY',4:'BracketLeft',5:'BracketRight',9:'KeyF'};
-const pad={idx:-1,prev:[],stick:null,mag:0,sprint:0,l3At:-1e9,flick:0,menuRep:0,menuDir:null,locked:false};
+const pad={idx:-1,prev:[],stick:null,mag:0,sprint:0,l3At:-1e9,flick:0,menuRep:0,menuDir:null,down:{},viewAt:0,viewLeap:false};
 // sent to the focused element (as a real key press is), not window: a key dispatched on window itself reaches every window listener in
 // registration order, so the pause menu would see the same Escape that opened it and close it again
 const padFire=(type,code,ctrl,shift)=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent(type,{code,key:code,ctrlKey:!!ctrl,shiftKey:!!shift,bubbles:true,cancelable:true}));
@@ -36,13 +40,23 @@ function padFrame(rdt){const p=padGet();camStick=null;if(!p){pad.stick=null;pad.
   const L=padAxis(p.axes[0]||0,p.axes[1]||0);pad.stick=inFight&&L?[L.x,L.y]:null;pad.mag=L?Math.max(.3,L.u):0;if(!L)pad.sprint=0;
   // buttons
   for(let i=0;i<B.length;i++){const on=B[i],was=!!pad.prev[i];if(on===was)continue;
+    if(!on&&(pad.down[i]||!(menu||!running||ended))){const d=pad.down[i];delete pad.down[i];   // let go: the same code that went down, whatever the triggers do now
+      if(d==='Parry'){PARRY_HELD.pad=false;}
+      else if(d==='View'){if(pad.viewLeap){if(inFight)padFire('keyup','KeyV');else{SYS.leapHold=0;keys.KeyV=false;}}else if(inFight)padFire('keydown','KeyC'),padFire('keyup','KeyC');}
+      else if(d&&d!=='LT'&&d!=='RT'&&d!=='L3')padFire('keyup',d);
+      continue;}
     if(menu||!running||ended){const tm=menu&&Menu.current()==='teams';const k=(tm&&PAD_TEAMS[i])||PAD_MENU[i];if(on&&k){if(k==='Enter'){const el=document.activeElement;if(el&&el.tagName==='BUTTON'&&!el.dataset.cyc)el.click();else padFire('keydown',k);}else padFire('keydown',k);}continue;}
-    const k=PAD_MAP[i];if(!k)continue;
-    if(k==='L3'){if(on){const now=performance.now();pad.sprint=now-pad.l3At<=SPRINT.tapMs?3:2;pad.l3At=now;}continue;}
-    if(k==='Lock'){if(on&&!lockOn)padFire('keydown','KeyT');else if(!on&&lockOn)padFire('keydown','KeyT');continue;}
-    if(k==='Parry'){PARRY_HELD.pad=on;if(on)padFire('keydown','Space',true);continue;}   // held: parryphase.js hold parry
-    if(on&&B[11]&&(k==='KeyK'||k==='KeyL'||k==='Space')){padFire('keydown',k,false,true);continue;}   // energy.js: R3 held + Y / RB = EX, + B = flash cancel / break free
-    padFire(on?'keydown':'keyup',k);}
+    if(!on)continue;
+    let k=(B[6]&&PAD_LT[i])||(B[7]&&!B[6]&&PAD_RT[i])||PAD_MAP[i];if(!k)continue;
+    if(k==='L3'){const now=performance.now();pad.sprint=now-pad.l3At<=SPRINT.tapMs?3:2;pad.l3At=now;continue;}
+    if(k==='LT'||k==='RT')continue;
+    if(k==='Lock'){padFire('keydown','KeyT');continue;}
+    if(k==='Parry'){PARRY_HELD.pad=true;pad.down[i]=k;padFire('keydown','Space',true);continue;}   // held: parryphase.js hold parry
+    if(k==='View'){pad.down[i]=k;pad.viewAt=performance.now();pad.viewLeap=false;continue;}
+    if(k==='ExK'||k==='ExL'||k==='Flash'){padFire('keydown',k==='ExK'?'KeyK':k==='ExL'?'KeyL':'Space',false,true);continue;}   // energy.js
+    if(k==='Down'){const f=sides[0].team[sides[0].on];k=f&&f.z<=8&&f.form3>0&&!canFly(f)?'KeyH':'KeyF';}   // on the ground in a form: drop it
+    pad.down[i]=k;padFire('keydown',k);}
+  if(inFight&&pad.down[8]==='View'&&!pad.viewLeap&&performance.now()-pad.viewAt>PAD_HOLD_MS){pad.viewLeap=true;padFire('keydown','KeyV');}
   pad.prev=B;
   // menus: left stick as arrows (with repeat)
   if(menu||!running){const M=padAxis(p.axes[0]||0,p.axes[1]||0);const d=M?(Math.abs(M.y)>Math.abs(M.x)?(M.y<0?'ArrowUp':'ArrowDown'):(M.x<0?'ArrowLeft':'ArrowRight')):null;

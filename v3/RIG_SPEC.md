@@ -211,6 +211,29 @@ Rig Forge 3D: Spec row, pick Form N to list / Create the missing `@N` clips (eac
 `attack_special`, `ultimate`, `defend`, `dodge`, `hit_light`, `ko`. `walk` and `sprint` are
 recommended next.
 
+### Standard moves (heavy, projectile, grab, special mode)
+
+List shared by the game and both tools: `js/stdacts.js`. A character without its own version borrows another move's timing, settings and effects.
+
+| Clip | Plays without its own | What it is |
+|---|---|---|
+| `attack_heavy` | `attack_normal` | heavy chain hit 1 (X / Y button) |
+| `attack_heavy_N` | `attack_heavy` | heavy chain step N = 2, 3 |
+| `attack_heavy_launcher` | `attack_heavy` | heavy after 1 light hit: launches |
+| `attack_heavy_sweep` | `attack_heavy` | heavy after 2 light hits: knocks down |
+| `attack_heavy_finisher` | `attack_heavy` | heavy after 3+ light hits |
+| `attack_heavy_hold` | `attack_heavy` | charged heavy |
+| `attack_heavy_hold_air` | `attack_heavy_hold` | dive slam |
+| `attack_air_heavy` | `attack_heavy` | air heavy chain (_2 = knock away) |
+| `attack_dash_heavy` | `attack_heavy` | heavy out of a dash |
+| `attack_projectile` | `attack_normal` | throw; built-in shot unless the action has damaging FX |
+| `attack_projectile_hold` | `attack_projectile` | charged throw |
+| `attack_air_projectile` | `attack_projectile` | throw in the air |
+| `grab` | `attack_normal` | light + heavy together |
+| `mode_on` | `transform` | special mode on |
+| `mode_off` | `idle` | special mode off |
+| `<clip>@M` | `<clip>` | special mode version of attack_special, attack_special_2, ultimate, attack_projectile |
+
 ## 5. Export (Blender glTF)
 
 - File: `characters/<name>/<name>.glb`, beside `character.json` and `<name>.fxkit.json`.
