@@ -47,7 +47,7 @@ function updFighter(f){
     if(f.act===a){if(clashHoldStep(f,a)){}else if(a.hold)holdStep(f,a);else if(a.stance&&stanceStep(f,a)){}else if(htWindStep(f,a)){}else{a.t++;const hs=a.def.hop?hopStep(f,a):0;   // bladehop3d.js: 1 = the Blade hop chain runs (the action loops), 2 = it just ended
       if(hs===2)hopFinish(f,a);else if(a.t*TICK>=a.def.dur){if(hs===1)a.t=0;else endAct(f);}}}}   // hold.js: charge / loop / repeat
   // movement: drift & snap, intent-driven
-  const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0&&!ppBlocking(f);   // parryphase.js: a block stands its ground
+  const free=!f.act&&f.stun<=0&&!f.snap&&f.gone<=0&&f.leap<=0&&!ppBlocking(f);   // parryphase.js: a block walks / runs, never blinks
   let mx=0,my=0,drift=0,lv=1;
   if(f.side===0&&human&&inputDir&&playerDriven(f)){lv=playerLv(f);mx=inputDir[0];my=inputDir[1];drift=f.k.speed*1.25*lvMul(f,lv)*inputMag;f.manualUntil=tick+ms2t(600);}
   else if(!handson&&!(f.side===0&&tick<f.manualUntil)){const cvw=typeof caveRoute==='function'?caveRoute(f,e):null,sty=cvw?null:styleTarget(f,e);const tgt=cvw||sty||moveTarget(f,e);if(tgt){const dx=tgt[0]-f.x,dy=tgt[1]-f.y,d=Math.hypot(dx,dy);
@@ -56,7 +56,7 @@ function updFighter(f){
       else if(d>4){lv=aiLv(f,it,d);mx=dx/d;my=dy/d;drift=f.k.speed*(sty?sty[2]:(SPEEDMUL[it]||1))*(burst()?1.15:1)*lvMul(f,lv)*Math.min(1,d/(['engage','pressure','punish'].includes(it)?30:90));}}
     // ranged kiting: too close -> snap away
     if(!f.k.melee&&free&&Math.hypot(e.x-f.x,e.y-f.y)<130&&f.snapCd<=tick&&Math.random()<.2){const a=Math.atan2(f.y-e.y,f.x-e.x)+rnd(-.7,.7);snapTo(f,f.x+Math.cos(a)*360,f.y+Math.sin(a)*360,Math.random()<f.k.blink);}}
-  if(f.act&&f.act.kind!=='ult'){drift*=.25;lv=1;}if(f.stun>0||f.gone>0||f.mv3||ppBlocking(f))drift=0;
+  if(f.act&&f.act.kind!=='ult'&&!upperAct(f)){drift*=.25;lv=1;}if(f.stun>0||f.gone>0||f.mv3)drift=0;   // defending never slows him (parryphase.js upperAct)
   // continuous movement at three speed levels (sprint.js; Daniel 2026-11-24: no more step-and-plant stop-start)
   if(!(typeof sysMove==='function'&&sysMove(f,drift>0?mx:0,drift>0?my:0,drift))){   // space3d.js: in space / on another planet the fighter moves in system space instead
   moveStep(f,drift>0?mx:0,drift>0?my:0,drift>0?drift*(f.spdMul||1)*(f.wDepth&&typeof planetWade==='function'?planetWade(f):1):0,lv);   // planet.js: wading slows walking

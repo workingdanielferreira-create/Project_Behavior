@@ -112,7 +112,7 @@ Settings and teams are saved between sessions.
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
 | `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
 | `parry.js` | the old parry window (used when Parry & block is off, and by stance.js), shot reflect / deflect, counter damage |
-| `parryphase.js` | **parry & block**: tap = timed parry (perfect / good / whiff), hold = block (rooted), left-click counter window, the ring cue, AI rolls |
+| `parryphase.js` | **parry & block**: tap = timed parry (perfect / good / whiff), hold = block (walk / run, no attacks or dash), left-click counter window, the ring cue, AI rolls |
 | `combo.js` | knockback combos (juggle, redirect, decay + cap, break free, auto chase) + lock-on (T) |
 | `hittime.js` | **real hit timing**: when each action's hits land (FX data, then measured from real hits, kept per character), `incoming()` for real kits, the tell glint on the attacker before a hit on you (Settings "Hit timing") |
 | `stagger.js` | **stagger bar**: hits / perfect parries fill it, full = dazed 3 s (+30 % damage taken, no combo cap), an ultimate on a dazed target = FINISHER; Settings "Stagger", per character in FX Studio 3D |
@@ -850,7 +850,7 @@ Gameplay rules are Playtest 2's, plus:
   - **Tap** parry (right mouse / Ctrl+Space / pad LB) = a timed parry, graded by how soon after the press the hit
     lands: within `ppPerfectMs` (150 ms) = **perfect**, within `ppGoodMs` (350 ms) = **good** (damage -`ppBlockPct`
     60 %, no knockback), nothing by then = **whiff** (`ppWhiffMs` 300 ms before the next parry; the hit lands in full).
-  - **Keep holding** = **block**: you cannot move, attack, dash or jump; every hit (shots too, nothing deflected) is cut
+  - **Keep holding** = **block**: you keep moving at full speed but cannot attack, dash or jump; every hit (shots too, nothing deflected) is cut
     60 % with no knockback. A parry with the button still down turns into a block, so a string stays covered.
   - Perfect by what hit you: projectile = reflected at its owner; beam = deflected (split for a weapon holder), cut at
     you; ranged melee (from `ppMeleeM` 10 m) = attacker knocked back + staggered `ppCounterStagMs`; melee = its attack hit
@@ -888,6 +888,14 @@ Gameplay rules are Playtest 2's, plus:
     `build_kits.py`; the toggle will live in the future FX Studio 3D). None has it yet. Flyers: hold R / F to climb /
     descend, let go to stay at that height; the AI picks their heights freely; Space + R / F snaps straight up / down.
   - Jump clips: rising = `jump`, falling = `fall`, touch-down = `land` (body clips, fallbacks in `rig_spec.json`).
+
+### Defend on the move (Mr D 2026-12-30)
+Parry, held block and defend actions never slow a fighter. While he is moving, the hips and legs keep the run / jump /
+flight clip and only the spine and everything above it play the defend clip, eased in (0.07 s) and out (0.18 s); the
+chest faces as in the defend clip whatever the run's hips do. Standing still, the whole body plays it. Any other action
+gets the same with **FX Studio 3D > Upper body only while moving** (`action_settings[a].upper_body`; off switches it off
+for a defend). Actions with their own movement, hop chains and ultimates stay whole-body. Code: `glbUpPick` /
+`glbUpApply` (`glbody.js`), `upperAct` (`parryphase.js`). Game only; the studios preview the whole-body clip.
 
 ## FX Studio 3D (Daniel 2026-11-24)
 

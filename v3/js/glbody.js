@@ -173,10 +173,10 @@ function glbDir(f){const G=f.glb,vx=f.gvx||0,vy=f.gvy||0;if(Math.hypot(vx,vy)<1)
   const keep=G.dir==='forward'?a<45+h:G.dir==='back'?a>135-h:G.dir==='right'?r>0&&a>45-h&&a<135+h:G.dir==='left'?r<0&&a>45-h&&a<135+h:false;
   if(!keep)G.dir=a<45?'forward':a>135?'back':r>0?'right':'left';return G.dir;}
 /* state -> [clip, id that restarts it when it changes, length to fit in s (0 = natural speed)] */
-function glbPick(f,body){
+function glbPick(f,body,bare){   // bare = what he would be doing if he were not defending (the legs' clip under an upper-body action)
   if(f.ko)return ['ko','ko',0];
   if(f.stun>0){const n=f.stunKind==='daze'?'stagger':f.stunKind==='down'?'knockdown':f.stunKind==='air'?'hit_air':f.recoil>.45?'hit_heavy':'hit_light';return [n,'stun'+f.stunKind+(f.stunId||0),0];}
-  const a=f.act;
+  const a=bare&&upperAct(f)?null:f.act;
   {const Q=f.glb;if(Q){if(f.stun>0&&f.stunKind==='down')Q.wasDown=true;else if(Q.wasDown&&!(f.stun>0)){Q.wasDown=false;if(body.clips.getup&&f.z<=0)Q.upT=tick+ms2t(500);}
     if(!a&&f.stun<=0&&Q.upT>tick&&body.clips.getup)return ['getup','getup',.5];}}
   if(a){const nm=String(a.name||''),id=a.def&&a.def.n2d;let c;
@@ -189,9 +189,9 @@ function glbPick(f,body){
     else if(nm==='defend')c='defend';
     else c=nm||'idle';
     return [c,a,(a.def&&a.def.dur||0)/1000];}
-  if(f.parry>0)return ['parry','parry',0];
-  {const pw=f.pw;if(pw&&pw.until>=tick&&glbHas(body,'parry'))return ['parry','pw'+pw.start,0];}   // a parry window (parry.js: Ctrl+Space, AI rolls) plays the parry clip, restarting per parry
-  if(f.block>0)return ['defend','block',0];
+  if(!bare&&f.parry>0)return ['parry','parry',0];
+  if(!bare){const pw=f.pw;if(pw&&pw.until>=tick&&glbHas(body,'parry'))return ['parry','pw'+pw.start,0];}   // a parry window (parry.js: Ctrl+Space, AI rolls) plays the parry clip, restarting per parry
+  if(!bare&&f.block>0)return ['defend','block',0];
   if(f.snap){const s=f.snap;
     /* a dodge snap (auto dodge / sidestep, your Space dash): the dodge clip for the way it moves compared to the facing
        (frozen during a snap): dodge (forward; Space: dash) / dodge_back / dodge_left / dodge_right; a missing one falls back to dodge */
@@ -215,15 +215,51 @@ function glbPick(f,body){
     return glbId(body,d==='forward'||(sp&&!body.clips['run_'+d])?(sp?'sprint':'run'):'run_'+d);}   // no own run_<dir> while sprinting: keep the sprint clip
   if(!air&&G&&G.stopT>tick)return glbId(body,'run_stop');
   return [air?'air':'idle','still',0];}
+/* Upper body only while moving (Mr D 2026-12-30): parry / block / defend (and any action ticked "Upper body only" in FX Studio 3D)
+   on the move leave the hips and legs to the run / jump / flight clip; the action poses the spine and everything above it,
+   eased in and out over whatever the legs are doing. Standing still = the whole body plays it, as before. */
+const GLB_UP_IN=.07,GLB_UP_OUT=.18;
+const glbMoving=f=>f.lean>.15||(!canFly(f)&&f.z>8);
+function glbUpBones(G){if(G.upB!==undefined)return G.upB;const sp=G.model.getObjectByName('Spine'),hips=G.model.getObjectByName('Hips');
+  if(!sp||!hips||sp.parent!==hips)return G.upB=null;const list=[];sp.traverse(b=>{if(b.isBone)list.push({b,q:new THREE.Quaternion(),p:new THREE.Vector3()});});
+  return G.upB={spine:sp,hips,list,kept:false,hq:new THREE.Quaternion()};}
+function glbUpTracks(B,name,U){const C=B.upTracks||(B.upTracks={});if(C[name])return C[name];
+  const by={};for(const t of B.clips[name].tracks)by[t.name]=t;const it=n=>by[n]?by[n].createInterpolant():null;
+  return C[name]={hips:it('Hips.quaternion'),list:U.list.map(e=>({q:it(e.b.name+'.quaternion'),p:it(e.b.name+'.position')}))};}
+function glbUpRestore(G){const U=G.upB;if(!U||!U.kept)return;for(const e of U.list){e.b.quaternion.copy(e.q);e.b.position.copy(e.p);}U.kept=false;}
+const glbUpQ=new THREE.Quaternion(),glbUpQ2=new THREE.Quaternion(),glbUpV=new THREE.Vector3();
+/* after the mixer: blend the action's upper body over the legs' clip. The first spine bone is solved against the hips so the
+   chest faces the way it does in the action's own clip, whatever the run's hips are doing. */
+function glbUpApply(G,B,dt){const O=G.up;if(!O||!O.on&&O.w<=0)return;const U=glbUpBones(G);if(!U)return;
+  O.w=O.on?Math.min(1,O.w+dt/GLB_UP_IN):Math.max(0,O.w-dt/GLB_UP_OUT);if(O.w<=0)return;
+  const dur=B.clips[O.name].duration,T=glbUpTracks(B,O.name,U),t=GLB_LOOPS[O.name.split('@')[0]]?O.t%dur:Math.min(O.t,dur);
+  for(let i=0;i<U.list.length;i++){const e=U.list[i],k=T.list[i],b=e.b;e.q.copy(b.quaternion);e.p.copy(b.position);
+    if(k.q){glbUpQ.fromArray(k.q.evaluate(t));
+      if(b===U.spine&&T.hips){glbUpQ2.fromArray(T.hips.evaluate(t));glbUpQ.premultiply(glbUpQ2);glbUpQ.premultiply(U.hq.copy(U.hips.quaternion).invert());}
+      b.quaternion.slerp(glbUpQ,O.w);}
+    if(k.p&&b!==U.spine)b.position.lerp(glbUpV.fromArray(k.p.evaluate(t)),O.w);}
+  U.kept=true;}
+/* which clip the legs play and which one the upper body plays this frame -> the main pick; sets G.up */
+function glbUpPick(f,B,rdt){const G=f.glb;let p=glbPick(f,B),over=null;const O=G.up||(G.up={on:false,w:0,t:0,id:null,name:null,scale:1});
+  const hurt=f.ko||f.stun>0,def=!hurt&&upperDoing(f)&&glbUpBones(G);
+  if(def){const name=glbFormClip(B,p[0],f.form3||0);
+    if(B.clips[name]){if(O.id!==p[1]){O.id=p[1];O.t=0;}
+      else O.t+=(hitstopMs>0?0:rdt)*O.scale;
+      O.name=name;O.scale=p[2]>0&&!GLB_LOOPS[name.split('@')[0]]?B.clips[name].duration/p[2]:1;
+      const A=f.act;if(A&&(A.hold||A.stance)&&p[1]===A)O.t=A.t*TICK/1000*O.scale;
+      if(glbMoving(f)){over=p;if(!O.on&&G.curId===p[1]&&G.act){O.w=1;O.t=G.act.time;}p=glbPick(f,B,true);}}}
+  if(!def)O.id=null;
+  if(hurt||f.act&&!upperAct(f))O.w=0;
+  O.on=!!over;return p;}
 /* a looping move's restart id = the clip it really plays, so swapping between names that fall back to the same clip
    (e.g. run_left -> run on a body without run_left) does not restart it */
 /* a form's own clip (forms3d.js): <clip>@<form>, for the picked name or the clip it falls back to; else the usual one */
 function glbFormClip(B,n,fm){const base=glbClip(B,n);if(!fm)return base;return B.clips[n+'@'+fm]?n+'@'+fm:B.clips[base+'@'+fm]?base+'@'+fm:base;}
 function glbId(body,name){return [name,'mv:'+glbClip(body,name),0];}
-function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=glbFormClip(B,p[0],f.form3||0);
+function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbUpPick(f,B,rdt);const name=glbFormClip(B,p[0],f.form3||0);
   /* run_stop: armed when a ground run ends with no move / hit taking over, only on bodies that have the clip */
   const moving=typeof p[1]==='string'&&p[1].indexOf('mv:')===0&&p[0].indexOf('fly_')<0;
-  if(G.wasRun&&!moving&&p[1]==='still'&&B.clips.run_stop&&f.z<=0){G.stopT=tick+ms2t(GLB_STOP_MS);G.wasRun=false;return glbAnim(f,rdt);}
+  if(G.wasRun&&!moving&&p[1]==='still'&&B.clips.run_stop&&f.z<=0){G.stopT=tick+ms2t(GLB_STOP_MS);G.wasRun=false;return glbAnim(f,0);}
   G.wasRun=moving&&p[0]!=='run_stop';
   if(name!==G.cur||p[1]!==G.curId){const clip=B.clips[name];const act=G.mixer.clipAction(clip);
     const inert=!!settings.rigInert;if(inert)G.mixer.stopAllAction();   // rigpost.js inertialization: the new clip alone, from its first frame
@@ -232,11 +268,14 @@ function glbAnim(f,rdt){const G=f.glb,B=G.body;const p=glbPick(f,B);const name=g
     const fade=name==='ko'||!G.act?0:p[2]>0?.06:.14;
     if(inert){act.setEffectiveWeight(1);act.play();if(fade>0)rigInertArm(G,p[2]>0?RIG_INERT_ACT_MS:settings.rigInertMs);}
     else{act.play();if(G.act&&G.act!==act)G.act.crossFadeTo(act,fade,false);else act.fadeIn(fade);}
+    if(G.up&&!G.up.on&&G.up.id===p[1])act.time=G.upAt=Math.min(clip.duration,G.up.t);   // he stopped mid-action: the whole body picks it up where the arms are
     G.act=act;G.cur=name;G.curId=p[1];
-    G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,0,G.rmP);}
+    G.rm=!loop&&clip.userData&&clip.userData.rm||null;G.rmP=[0,0];if(G.rm)glbRMAt(G.rm,Math.min(G.upAt||0,G.rm.t[G.rm.t.length-1]),G.rmP);G.upAt=0;}
   if(settings.rigStride||G.strideR)rigStride(f,G,name,hitstopMs>0?0:rdt);   // rigpost.js: run / walk / sprint at the rate that matches the real ground speed
   if(G.rig)rigRestore(G);   // rigpost.js: last frame's layer nudges off before the clip writes
+  glbUpRestore(G);
   G.mixer.update(hitstopMs>0?0:rdt);
+  glbUpApply(G,B,hitstopMs>0?0:rdt);
   if(rigOn()||(G.rig&&(G.rig.feetW||G.rig.lookW||G.rig.kept)))rigPost(f,G,hitstopMs>0?0:rdt);   // rigpost.js: inertialization, feet on the ground, look at the target
   if(G.face&&G.face.length)c3dFaceTick(G.faceSt,G.face,c3dMood(G.cur),hitstopMs>0?0:rdt,undefined,settings.rigFace);   // studio characters: blink + the clip's mood
   if(G.swing)c3dSwingTick(G.swing,hitstopMs>0?0:rdt,undefined,(settings.rigSpringCenter||0)/100);   // studio characters: hair / cloth swing (holds still in hit-stop)
