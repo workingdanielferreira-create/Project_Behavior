@@ -414,6 +414,12 @@ had. A body without them now gets them on open (`addWeaponBones`, placed like Ch
 of the fist, weapon line out of the thumb side), and Save writes them into the base (a base with a Rig Studio rig too).
 Saved, they load as plain nodes (outside every skin): Rig Forge makes them bones again, char3d.js / rigfit.js find them by name.
 
+**A changed grip keeps the animation's weapon motion (Mr D 2026-12-30: on Sasuke a replaced animation's sword went back to
+the old one).** A weapon moved in its grip (`S.data.attach`) used to be drawn flat in the grip spot, so the clip's own
+weapon track was thrown away on Save + reopen, and a Body move applied to another action put the sword at another angle
+than the source showed. Now every clip's weapon motion is laid onto the grip (`wMove`: value x from^-1 x grip; on open
+from the file's weapon rest, on Body moves and grip changes too). The file format is unchanged.
+
 **A move replaces a frame-by-frame action (Daniel 2026-12-29: on Sasuke a move applied over the ultimate played "while
 still doing the ultimate's animations").** Bases (and every clip retargeted onto one) are frame by frame: their keys are
 changes ON the old clip, so between keys and on bones the move leaves alone the old clip still moved. Fighters' clips are

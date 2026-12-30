@@ -725,6 +725,27 @@ details.adv[open] > summary { margin-bottom: 6px; }
     var n = frameCount(clip), out = []; for (var i = 0; i <= n; i++) out.push(i / FPS); return out;
   }
 
+  /* A weapon held in a changed grip (S.data.attach) keeps the motion its clip has (Mr D 2026-12-30: a replaced
+     animation's sword went back to the old one after Save + reopen: the clip's weapon track was thrown away for the
+     grip spot). Clip values are relative to the rest spot they were written against (S.wIn[w] = the grip the file was
+     opened with; a grip set since then: home) and are moved onto the grip as it is now: q = value * from^-1 * grip. */
+  function wSpace(w) { return (S.wIn && S.wIn[w]) || (S.data.attach[w] && S.data.attach[w].home) || S.home[w]; }
+  function wMove(w, from, to, prop, vals) {                  /* vals (flat) from rest spot `from` to rest spot `to` */
+    var out = vals.slice(), i;
+    if (prop === "position") { for (i = 0; i < out.length; i++) out[i] += to.pos[i % 3] - from.pos[i % 3]; return out; }
+    var d = new THREE.Quaternion().fromArray(from.quat).invert().multiply(new THREE.Quaternion().fromArray(to.quat)), q = new THREE.Quaternion();
+    for (i = 0; i < out.length; i += 4) q.fromArray(out, i).multiply(d).normalize().toArray(out, i);
+    return out;
+  }
+  function wRest(w) { return S.data.attach[w] || (S.wIn && S.wIn[w] && S.home[w]) || null; }   /* null: nothing to move */
+  function wClip(clip, from, to) {                           /* a copy of clip with its weapon tracks moved; from / to(w) */
+    var out = clip.clone();
+    out.tracks.forEach(function (t) {
+      var dot = t.name.lastIndexOf("."), w = t.name.slice(0, dot), prop = t.name.slice(dot + 1), a = from(w), b = a && to(w);
+      if (a && b && (prop === "quaternion" || prop === "position")) t.values = new t.values.constructor(wMove(w, a, b, prop, Array.prototype.slice.call(t.values)));
+    });
+    return out;
+  }
   /* base clip + structure + edits -> baked clip (sign = +1 bake, -1 un-bake: keys only) */
   /* a keyed bone the clip has no track for (a model's own bones: breast, glute, hair, skirt ... on Freya / VRoid /
      original-rig bodies, Daniel 2026-12-16 "Rig Forge doesn't hold any amendment"): give it a still track at its rest
@@ -747,12 +768,14 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (sign > 0) {
       addKeyTracks(clip, clipName);
       var times = clipTimes(clip);
-      /* weapons on another bone / custom grip: their tracks become the grip spot */
-      Object.keys(S.data.attach).forEach(function (w) {
-        var at = S.data.attach[w];
-        clip.tracks = clip.tracks.filter(function (t) { return t.name !== w + ".quaternion" && t.name !== w + ".position"; });
-        clip.tracks.push(constTrack(THREE.QuaternionKeyframeTrack, w + ".quaternion", times, at.quat));
-        clip.tracks.push(constTrack(THREE.VectorKeyframeTrack, w + ".position", times, at.pos));
+      /* weapons on another bone / custom grip: their tracks move onto the grip spot (no track: they sit in it) */
+      WEAPONS.forEach(function (w) {
+        var at = wRest(w); if (!at) return;
+        [["quaternion", THREE.QuaternionKeyframeTrack, at.quat], ["position", THREE.VectorKeyframeTrack, at.pos]].forEach(function (p) {
+          var t = findTrack(clip, w + "." + p[0]);
+          if (!t) clip.tracks.push(constTrack(p[1], w + "." + p[0], times, p[2]));
+          else t.values = new t.values.constructor(wMove(w, wSpace(w), at, p[0], Array.prototype.slice.call(t.values)));
+        });
       });
       /* added bones: a rotation track at their rest in every clip */
       S.data.xbones.forEach(function (x) {
@@ -803,9 +826,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
         return;
       }
       var T = tr.times, V = tr.values, into = (inf.b && inf.b[tr.name]) || (inf.e && inf.e.length === T.length ? inf.e : null);
-      /* a weapon on a moved grip spot (attach): its position keys are offsets from that spot, as basePos and the bake
-         read them (Daniel 2026-12-16: thear_copy's axe jumped by its grip offset after every save + reopen). Rotations
-         stay on the rest pose: the retarget onto the shared body already re-bases them */
+      /* a weapon on a moved grip spot (attach): its keys are offsets from that spot, as basePos and the bake read them
+         (Daniel 2026-12-16: thear_copy's axe jumped by its grip offset after every save + reopen; on open the weapon's
+         rest is already the grip) */
       var ga = S.data.attach[bn], rq = b.userData.restQ, rp = ga ? new THREE.Vector3().fromArray(ga.pos) : b.userData.restP;
       var list = [], at = {}, r0 = rq.clone().invert();
       for (var k = 0; k < T.length; k++) {
@@ -860,16 +883,16 @@ details.adv[open] > summary { margin-bottom: 6px; }
   /* the value a bone has with no keys, on frame f of a clip */
   function baseRot(clipName, bone, f, out) {
     var x = xDef(bone); if (x) return out.copy(xRestQ(x));
-    if (S.data.attach[bone]) return out.fromArray(S.data.attach[bone].quat);
-    var t = findTrack(lenBase(clipName), bone + ".quaternion");
-    if (!t) return out.copy(S.bones[bone].userData.restQ);
-    return out.fromArray(t.createInterpolant().evaluate(f / FPS));
+    var t = findTrack(lenBase(clipName), bone + ".quaternion"), at = WEAPONS.indexOf(bone) >= 0 && wRest(bone);
+    if (!t) return at ? out.fromArray(at.quat) : out.copy(S.bones[bone].userData.restQ);
+    var v = Array.prototype.slice.call(t.createInterpolant().evaluate(f / FPS));
+    return out.fromArray(at ? wMove(bone, wSpace(bone), at, "quaternion", v) : v);
   }
   function basePos(clipName, bone, f, out) {
-    if (S.data.attach[bone]) return out.fromArray(S.data.attach[bone].pos);
-    var t = findTrack(lenBase(clipName), bone + ".position");
-    if (!t) return out.copy(S.bones[bone].userData.restP);
-    return out.fromArray(t.createInterpolant().evaluate(f / FPS));
+    var t = findTrack(lenBase(clipName), bone + ".position"), at = WEAPONS.indexOf(bone) >= 0 && wRest(bone);
+    if (!t) return at ? out.fromArray(at.pos) : out.copy(S.bones[bone].userData.restP);
+    var v = Array.prototype.slice.call(t.createInterpolant().evaluate(f / FPS));
+    return out.fromArray(at ? wMove(bone, wSpace(bone), at, "position", v) : v);
   }
 
   /* ---------------------------------------------------------------- structure: anchors, added bones, attach */
@@ -1361,12 +1384,23 @@ details.adv[open] > summary { margin-bottom: 6px; }
        own keys on every bone, over a still rest pose, so editing a key pose IS editing the clip and the tweening
        fills the frames in between. Saved back as key poses only. */
     var PK = gltf.pbKeys !== undefined ? gltf.pbKeys : (gltf.scene.userData && gltf.scene.userData.pb_keys) || {};
-    if (!gltf.slim) BODY.stock = {anims: gltf.animations, pk: PK};          /* a full body file: its own clips are the stock moves */
     var pbb = gltf.slim ? gltf.slim.meta : (gltf.scene.userData && gltf.scene.userData.pb_body) || {};
     S.data.weapons = pbb && pbb.weapons ? JSON.parse(JSON.stringify(pbb.weapons)) : {};
     S.pbBody = gltf.slim ? null : (gltf.scene.userData && gltf.scene.userData.pb_body) || null;
     S.keyMode = {};
-    gltf.animations.forEach(function (c) {
+    /* re-gripped weapons: the file's clip values are against its own weapon rest spot (a rigged base keeps the body's
+       own one), the tool works against the grip */
+    S.wIn = {};
+    var fileRest = {};
+    Object.keys(S.data.attach).forEach(function (w) {
+      var b = S.bones[w], at = S.data.attach[w]; if (!b) return;
+      fileRest[w] = {pos: b.userData.restP.toArray(), quat: b.userData.restQ.toArray()};
+      S.wIn[w] = {pos: at.pos.slice(), quat: at.quat.slice()};
+      b.userData.restP = new THREE.Vector3().fromArray(at.pos); b.userData.restQ = new THREE.Quaternion().fromArray(at.quat);
+    });
+    var fileClips = gltf.animations.map(function (c) { return wClip(c, function (w) { return fileRest[w]; }, function (w) { return S.wIn[w]; }); });
+    if (!gltf.slim) BODY.stock = {anims: fileClips, pk: PK, of: S.root};   /* a full body file: its own clips are the stock moves */
+    fileClips.forEach(function (c) {
       if (PK[c.name] && !(ext && ext.edits && ext.edits[c.name])) {
         var kb = keyClipIn(c, PK[c.name]); kb.tracks = kb.tracks.filter(function (t) { return !xnames[t.name.split(".")[0]]; });
         S.keyMode[c.name] = true; S.baseClips[c.name] = kb; return;
@@ -3136,6 +3170,13 @@ details.adv[open] > summary { margin-bottom: 6px; }
           r.tracks = r.tracks.filter(function (t) { return /^Weapon_/.test(t.name); });
           c.tracks.forEach(function (t) { if (!/^Weapon_/.test(t.name)) r.tracks.push(t.clone()); });
         }
+        /* a re-gripped weapon: its values go straight from the grip to the file's weapon rest, the exact reverse of
+           opening (rtClips reads the other hand's pose too, which broke a sword moved to the other hand) */
+        WEAPONS.forEach(function (w) {
+          var at = S.data.attach[w], t = at && findTrack(c, w + ".quaternion"); if (!t) return;
+          r.tracks = r.tracks.filter(function (x) { return x.name !== t.name; });
+          r.tracks.push(new THREE.QuaternionKeyframeTrack(t.name, t.times.slice(), wMove(w, at, at.home || S.home[w], "quaternion", Array.prototype.slice.call(t.values))));
+        });
         /* only tracks of nodes the file's body has (bones the rig adds live in the .rig.json): the exporter drops a
            whole clip over one track it cannot bind */
         r.tracks = r.tracks.filter(function (t) { var nn = THREE.PropertyBinding.parseTrackName(t.name).nodeName; return !!src.getObjectByName(nn); });
@@ -5002,8 +5043,11 @@ details.adv[open] > summary { margin-bottom: 6px; }
   function stockFind(it) {
     var st = it.pack ? PACK : BODY.stock, name = it.clip || it.name, c = null; if (!st) return null;
     st.anims.forEach(function (a) { if (a.name === name) c = a; });
+    /* Body moves: this file's own clips are in the space they were opened in, another body's in the weapon's home */
+    if (c && !it.pack) c = wClip(c, function (w) { var at = wRest(w); return at && (st.of === S.root ? wSpace(w) : at.home || S.home[w]); }, wRest);
     if (!c || !it.pack || !PACK.scene || !S.root) return c && {c: c, pk: st.pk};
-    if (!PACK.rt || PACK.rt.root !== S.root) PACK.rt = {root: S.root, clips: {}, pk: {}};
+    var grip = JSON.stringify(S.data.attach);                 /* a pack move is fitted onto the grip: refit when it changes */
+    if (!PACK.rt || PACK.rt.root !== S.root || PACK.rt.grip !== grip) PACK.rt = {root: S.root, grip: grip, clips: {}, pk: {}};
     if (!PACK.rt.clips[name]) {
       var r = null;
       try { r = rtAtRest(function () { return rtClips([c], PACK.scene, S.root)[name]; }); } catch (err) { status("Could not fit " + name + " to this body: " + err.message, true); }
@@ -5168,9 +5212,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var dot = t.name.lastIndexOf("."), b = S.bones[t.name.slice(0, dot)], p = t.name.slice(dot + 1);
       return b && b.userData.restQ && (p === "quaternion" || p === "position");
     }).map(function (t) {
-      var dot = t.name.lastIndexOf("."), b = S.bones[t.name.slice(0, dot)];
-      return t.name.slice(dot + 1) === "quaternion" ? constTrack(THREE.QuaternionKeyframeTrack, t.name, times, b.userData.restQ.toArray())
-                                                    : constTrack(THREE.VectorKeyframeTrack, t.name, times, b.userData.restP.toArray());
+      var dot = t.name.lastIndexOf("."), bn = t.name.slice(0, dot), b = S.bones[bn], wi = WEAPONS.indexOf(bn) >= 0 && wRest(bn) && wSpace(bn);
+      return t.name.slice(dot + 1) === "quaternion" ? constTrack(THREE.QuaternionKeyframeTrack, t.name, times, wi ? wi.quat : b.userData.restQ.toArray())
+                                                    : constTrack(THREE.VectorKeyframeTrack, t.name, times, wi ? wi.pos : b.userData.restP.toArray());
     }));
   }
   function setKeyed(n, on) {
