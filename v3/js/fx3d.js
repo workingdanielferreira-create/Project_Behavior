@@ -971,7 +971,12 @@ Runner.prototype.swingStep = function (ctx) {
   const TK = FXK.TICK_MS, now = (this.swT += TK), a = ctx.action;
   const as = a && this.o.fx && this.o.fx.action_settings ? this.o.fx.action_settings[a.name] : null;
   const fr = num(ctx.frame, 0), cb = as && as.swing3d && as.swing3d.on ? swingCfg(as.swing3d) : null, c = swingPhase(cb, fr);
-  if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); }   // a new run of the action: everyone can be hit again (hitbox -> ref -> {t, k} = last hit time / stroke)
+  // the action just ended with its last stroke still closing in (hit assist); ctx.endHit (the game, hitassist.js haEnd) runs it as that action's hit, or not at all when it was cut short
+  if (this.swA && (!a || a.key !== this.swKey)) {
+    const L = this.swStrokes.filter(k => k.net && k.key === this.swKey), go = () => { for (const k of L) this.swingNetEnd(ctx, k, now); };
+    if (L.length) { if (ctx.endHit) ctx.endHit(this.swKey, go); else go(); } this.swA = null;
+  }
+  if (a && a.key !== this.swKey) { this.swKey = a.key; this.swHit = new Map(); this.swA = null; if (G.HITASSIST) { const A = G.HITASSIST.of(this.o.fx, a.name); if (A.on && (A.who === 'all' || ctx.you)) this.swA = A; } }   // a new run of the action: everyone can be hit again (hitbox -> ref -> {t, k} = last hit time / stroke)
   const run = !!cb && !!a && !a.freeze, inWin = (s0, s1) => fr >= s0 && (s1 < 0 || fr <= s1);
   const live = run && !!c && inWin(c.start_frame, c.end_frame);   // the original
   // the copies: live on the original's frames, or on their own (own_frames, independent of the original)
@@ -1010,7 +1015,7 @@ Runner.prototype.swingStep = function (ctx) {
     if (st.cur && (!live || st.cur.c._ph !== c._ph)) endOrig(st);
     if (live) {
       let fresh = false;
-      if (!st.cur) { st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: c._ph != null ? 'o' + c._ph : 'o', s: [], c, side, rgb: this.swingRgb(c, side), open: true, mesh: newMesh()}; this.swStrokes.push(st.cur); fresh = true; }
+      if (!st.cur) { st.cur = {id: (this.swId = (this.swId || 0) + 1), hb: c._ph != null ? 'o' + c._ph : 'o', s: [], c, side, t0: now, key: a.key, rgb: this.swingRgb(c, side), open: true, mesh: newMesh()}; this.swStrokes.push(st.cur); fresh = true; }
       else st.cur.c = c;
       st.cur.v = st.vS;
       const qs = fresh ? [q0].concat(add) : add, nq = swingPush(st.cur, qs);
@@ -1023,7 +1028,7 @@ Runner.prototype.swingStep = function (ctx) {
       if (k && (!cLive[ci] || (!cc.own_frames && k.c._ph !== sc._ph))) { endCopy(st, ci); k = null; }   // a copy on the original's frames follows its phases
       if (!cLive[ci]) return;
       let fresh = false;
-      if (!k) { k = st.cp[ci] = {id: (this.swId = (this.swId || 0) + 1), hb: 'c' + ci, ci, cc, s: [], pend: [], c: sc, side, rgb: null, open: true, mesh: newMesh()}; this.swStrokes.push(k); fresh = true; }
+      if (!k) { k = st.cp[ci] = {id: (this.swId = (this.swId || 0) + 1), hb: 'c' + ci, ci, cc, s: [], pend: [], c: sc, side, t0: now, key: a.key, rgb: null, open: true, mesh: newMesh()}; this.swStrokes.push(k); fresh = true; }
       k.c = sc; k.cc = cc; k.v = st.vS;
       for (const q of fresh ? [q0].concat(add) : add) k.pend.push(swingCopySample(q, cc, ctx, now));
     });
@@ -1038,6 +1043,8 @@ Runner.prototype.swingStep = function (ctx) {
     const cc = k.cc, kc = k.c, hc = cc.hits === 'off' ? null : cc.hits === 'own' ? {damage: cc.damage, knockback: cc.knockback, kb_dir: kc.kb_dir, kb_elev_deg: kc.kb_elev_deg, kb_angle_deg: kc.kb_angle_deg, rehit_ms: kc.rehit_ms, rehit_stroke: kc.rehit_stroke} : kc.hits ? kc : null;
     if (m && hc && hc.damage >= 0 && ctx.enemies && ctx.enemies.length) this.swingHits(ctx, kc, hc, k, m, now);
   }
+  // hit assist: a stroke that ended while still closing in on an enemy in front of the fighter rescues it now
+  if (this.swA && run) for (const k of this.swStrokes) if (k.net && !k.open && k.key === a.key && !(k.pend && k.pend.length)) this.swingNetEnd(ctx, k, now);
   // age, draw, drop (a styled stroke draws through slashfx3d.js and may hang on past its last sample: SLASHFX3D.EXTRA)
   const SX = G.SLASHFX3D, keep = [];
   for (const k of this.swStrokes) {
@@ -1265,31 +1272,90 @@ function swingHitEdge(c, q, fi, O, I) {
 }
 Runner.prototype.swingHits = function (ctx, c, hc, K, m, now) {
   const S = K.s, first = Math.max(1, S.length - m), O = new THREE.Vector3(), I = new THREE.Vector3(), O2 = new THREE.Vector3(), I2 = new THREE.Vector3(), Pp = new THREE.Vector3();
-  const inst = this.swInst || (this.swInst = {fx: {prim: 'sprite', name: 'Swing slash', tag: 'blade', motion: {kind: 'attached'}, params: {}, battle: {}}});
-  inst.fx.battle = {deals_damage: true, damage: hc.damage, knockback: hc.knockback, pierce: true, rehit_ticks: 0, armed: 1};
-  inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: hc.kb_dir === 'swing' ? 'travel' : hc.kb_dir, kb_elev_deg: +hc.kb_elev_deg || 0, kb_angle_deg: +hc.kb_angle_deg || 0});
   let hm = this.swHit.get(K.hb); if (!hm) this.swHit.set(K.hb, hm = new Map());
   const V = S.length ? S[S.length - 1].V : null;
   const SX = G.SLASHFX3D, sty = K.cc && K.cc.style !== 'same' ? K.cc.style : c.style;
   const fi = SX && SX.hitInner ? SX.hitInner(sty, SX.traits ? SX.traits(sty, c.traits) : null) : -1;
+  const A0 = this.swA;
+  if (A0 && A0.arc_deg > 0) for (let i = first; i < S.length; i++) { swingHitEdge(c, S[i], fi, O, I); K.reach = Math.max(K.reach || 0, Math.hypot(O.x - ctx.centre.x, O.z - ctx.centre.z)); K.y0 = Math.min(K.y0 == null ? Infinity : K.y0, O.y, I.y); K.y1 = Math.max(K.y1 == null ? -Infinity : K.y1, O.y, I.y); }
   for (const e of ctx.enemies) {
     const last = hm.get(e.ref);
     if (last && !(hc.rehit_ms > 0 && now - last.t >= hc.rehit_ms) && !(hc.rehit_stroke && last.k !== K.id)) continue;
-    const rr = (e.r || 0.4) + 0.08; let hit = false;
-    for (let i = first; i < S.length && !hit; i++) {
+    // no assist: a ball round the body's middle. Hit assist: the whole body, feet to head, grown by grow_m, for the first hit
+    // on this enemy only: re-hits and the other copies then have to touch it themselves, so the assist adds no damage
+    const A = A0 && this.swingFirst(K, e.ref) ? A0 : null;
+    const rr = (e.r || 0.4) + 0.08, lim = rr + (A ? A.grow_m : 0), P = _shE; let dm = Infinity;
+    const hh = A ? Math.max(0, (e.h || 0.9) - (e.r || 0.4)) : 0, np = hh > 0 ? Math.min(8, Math.ceil(2 * hh / rr)) : 0;
+    for (let i = first; i < S.length && dm > lim; i++) {
       swingHitEdge(c, S[i - 1], fi, O, I); swingHitEdge(c, S[i], fi, O2, I2);
-      if (triClosest(e.centre, I, O, O2, Pp).distanceToSquared(e.centre) <= rr * rr) hit = true;
-      else if (triClosest(e.centre, I, O2, I2, Pp).distanceToSquared(e.centre) <= rr * rr) hit = true;
+      for (let j = 0; j <= np && dm > lim; j++) {
+        P.copy(e.centre); if (np) P.y += hh * (2 * j / np - 1);
+        for (let t = 0; t < 2 && dm > lim; t++) {
+          const d = (t ? triClosest(P, I, O2, I2, Pp) : triClosest(P, I, O, O2, Pp)).distanceTo(P);
+          if (d < dm) { dm = d; _shB.copy(Pp); }
+        }
+      }
     }
-    if (!hit) continue;
-    const at = Pp.clone();
-    this.curEnemy = e; this.defended = 0; this.landed = 0; this._ebDir = V ? V.clone() : null;
-    try { this.host.onHit(inst, hc.damage, 1, 0, hc.knockback); } catch (err) { console.error('fx3d swing hit', err); }
-    this._ebDir = null; this.curEnemy = null;
-    if (this.defended > 0 && !this.landed) continue;   // defended: it may still land later in the swing
-    hm.set(e.ref, {t: now, k: K.id});
-    if (c.burst !== 'none') try { this.swingBurst(c, K, e, at, V); } catch (err) { console.error('fx3d swing burst', err); }
+    if (!(dm <= lim)) { if (A && A.arc_deg > 0 && dm < Infinity) this.swingNet(ctx, c, hc, K, e, dm, V, now); continue; }
+    this.swingLand(ctx, c, hc, K, e, _shB.clone(), V, now);
   }
+};
+const _shE = new THREE.Vector3(), _shB = new THREE.Vector3();
+// the slash of stroke K lands on enemy e at point `at` (a defended contact does not count: it may still land later in the swing)
+Runner.prototype.swingLand = function (ctx, c, hc, K, e, at, V, now) {
+  const inst = this.swInst || (this.swInst = {fx: {prim: 'sprite', name: 'Swing slash', tag: 'blade', motion: {kind: 'attached'}, params: {}, battle: {}}});
+  inst.fx.battle = {deals_damage: true, damage: hc.damage, knockback: hc.knockback, pierce: true, rehit_ticks: 0, armed: 1};
+  inst._c = Object.assign({}, cfg3d(inst.fx), {kb_dir: hc.kb_dir === 'swing' ? 'travel' : hc.kb_dir, kb_elev_deg: +hc.kb_elev_deg || 0, kb_angle_deg: +hc.kb_angle_deg || 0});
+  this.curEnemy = e; this.defended = 0; this.landed = 0; this._ebDir = V ? V.clone() : null;
+  try { this.host.onHit(inst, hc.damage, 1, 0, hc.knockback); } catch (err) { console.error('fx3d swing hit', err); }
+  this._ebDir = null; this.curEnemy = null;
+  if (this.defended > 0 && !this.landed) return false;
+  let hm = this.swHit.get(K.hb); if (!hm) this.swHit.set(K.hb, hm = new Map());
+  hm.set(e.ref, {t: now, k: K.id});
+  if (c.burst !== 'none') try { this.swingBurst(c, K, e, at, V); } catch (err) { console.error('fx3d swing burst', err); }
+  return true;
+};
+/* Hit assist's whiff rescue (hitassist.js arc_deg / reach_m): an enemy in front, in reach, that the blade itself did not
+   touch is hit when the slash has come in toward it and passed its closest point (or leaves / ends while still closing in).
+   A blade that only moves away (a wind-up, a backswing) never rescues, so the hit always lands with the cut. Only while
+   nothing of this slash has hit it, so a rescued swing deals what a clean one would, never more. */
+// nothing of this slash has hit the enemy yet (this run of the action; a phase is a slash of its own)
+Runner.prototype.swingFirst = function (K, ref) {
+  const since = K.c && K.c._ph != null ? K.t0 : -Infinity;
+  for (const m of this.swHit.values()) { const x = m.get(ref); if (x && x.t >= since) return false; }
+  return true;
+};
+Runner.prototype.swingArc = function (ctx, K, e) {
+  const A = this.swA, dx = e.centre.x - ctx.centre.x, dz = e.centre.z - ctx.centre.z, d = Math.hypot(dx, dz), r = e.r || 0.4, h = e.h || 0.9;
+  if (d - r > (K.reach || 0) + A.grow_m + A.reach_m) return false;
+  const up = A.grow_m + 0.2;   // height: the body (feet to head) has to be level with what the stroke covered, so a jump still clears a low cut
+  if (!(e.centre.y - h <= K.y1 + up && e.centre.y + h >= K.y0 - up)) return false;
+  if (d < 0.5) return true;   // standing in each other: no front or back
+  const F = ctx.facing, l = Math.hypot(F.x, F.z) || 1;
+  return Math.acos(Math.max(-1, Math.min(1, (dx * F.x + dz * F.z) / (d * l)))) / D <= A.arc_deg / 2;
+};
+const SWING_NEAR_M = 0.1;   // the blade has to come this much closer to the enemy before a rescue counts
+Runner.prototype.swingNet = function (ctx, c, hc, K, e, dm, V, now) {
+  const net = K.net || (K.net = {m: new Map()}); net.c = c; net.hc = hc; net.V = V;
+  let g = net.m.get(e.ref); const inA = this.swingArc(ctx, K, e);
+  if (g) {
+    const moved = g.p.distanceTo(e.centre), own = g.f.distanceTo(ctx.centre); g.p.copy(e.centre); g.f.copy(ctx.centre);
+    if (moved > 0.5) { net.m.delete(e.ref); g = null; }   // it blinked / dashed off: it got away
+    else if (!inA) {   // out of the arc: caught if the fighter's own lunge carried it past, not if the enemy got out
+      if (g.ap && own > moved) this.swingLand(ctx, c, hc, K, e, g.at, V, now);
+      net.m.delete(e.ref); return;
+    } else if (g.ap && dm > g.d + 0.03) { if (this.swingLand(ctx, c, hc, K, e, g.at, V, now)) net.m.delete(e.ref); return; }
+  }
+  if (!inA) return;
+  if (!g) { net.m.set(e.ref, {d: dm, hi: dm, ap: false, at: _shB.clone(), p: e.centre.clone(), f: ctx.centre.clone()}); return; }
+  if (!g.ap && dm > g.hi) { g.hi = g.d = dm; g.at.copy(_shB); }   // still drawing back: measure the way in from here
+  if (dm < g.d) { g.d = dm; g.at.copy(_shB); if (g.hi - dm >= SWING_NEAR_M) g.ap = true; }
+};
+// a stroke that ended while still closing in on an enemy: the rescue lands now
+Runner.prototype.swingNetEnd = function (ctx, k, now) {
+  const net = k.net; k.net = null; if (!net) return;
+  for (const e of ctx.enemies || []) { const g = net.m.get(e.ref);
+    if (g && g.ap && g.p.distanceTo(e.centre) <= 0.5 && this.swingFirst(k, e.ref) && this.swingArc(ctx, k, e)) this.swingLand(ctx, net.c, net.hc, k, e, g.at, net.V, now); }
 };
 /* Ethereal blade swarms (eblade3d.js): the first instance of a swarm effect in an action lane opens ONE 3D swarm (an
    emitter's other copies are ignored); the swarm then lives on its own clock (it outlives the 2D instance and its lane),

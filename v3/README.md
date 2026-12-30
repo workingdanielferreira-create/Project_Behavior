@@ -1381,6 +1381,20 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   keep their own stroke per hand (`swS[side].cur` / `.cp[i]`). FX Studio 3D copy card: "Own frames", "From frame",
   "To frame".
 
+**Hit assist (Mr D 2026-12-30: "make it much easier for me to hit the enemy").** `js/hitassist.js` (settings shared by the game and FX Studio 3D, section
+"Hit assist") + `fx3d.js` `swingHits` / `swingNet`. `fxkit.hit_assist` = the whole character (missing = Normal), `action_settings[a].hit_assist` = one
+action's own. `{level: off | light | normal | strong | custom, who: you | all, free, + numbers for custom}`:
+
+- `grow_m`: the slash hits the enemy's whole body, feet to head, this far outside where it is drawn (off = a ball round its middle, as before).
+- `arc_deg` / `reach_m`: whiff rescue. An enemy in that arc in front, within the slash's reach + `reach_m` and level with the cut, that the blade missed is
+  hit when the blade has come in and passed its closest point. Wind-ups never rescue; an enemy that dashes, blinks or jumps clear is not caught.
+- `step_m` / `turn_deg` (game only): the attack slides in / turns to the target. Only on your T lock unless `free` is on (his 2026-12-27 rule: no aiming
+  without a lock). Skipped when the action's own movement homes in or backs away.
+- Only the first hit on an enemy per run (per phase) is assisted: re-hits and copies must touch by themselves. `who: you` = your fighter in Hands-on;
+  the AI gets nothing. Stage button **Hit area** draws the arc. Only the weapon swing slash is assisted, not other effects.
+- Measured headless, 608 swings (Blademaster, hooded_blades, ronin_copy, Sasuke; 1-3.2 m, 0 / 25 / 50 deg off, still and strafing at 3 m/s): no lock
+  61 % -> 90 %, locked 73 % -> 100 %. Off = the old damage tables exactly.
+
 **FX Studio 3D preset picker (Daniel 2026-11-29: "remove all the old fx from the selectable fx ... only ensure 3d fx are
 in there, and allow categories to be collapsable").** "+ Add from preset…" is now a pop-out panel: only presets whose
 EVERY effect draws as a full 3D shape (no card, no punch / kick ink or gritty card parts; his pick: part-3D ones hidden
