@@ -1,5 +1,5 @@
 {
- "sha": "7daa6c16045b401e0819dda0798c234f09d2d952",
- "message": "FX Studio 3D: put movement, swing slash, hit stop and blade hop settings on several actions at once (#752)",
- "date": "2026-12-30T00:15:51Z"
+ "sha": "3b3b94aaf6600892a2f9ab5e9238204c290e17a9",
+ "message": "Rig Forge 3D: body part animation library (motions per body part, grouped by action type) (#757)",
+ "date": "2026-12-30T16:45:50Z"
 }
