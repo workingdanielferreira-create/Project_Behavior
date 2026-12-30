@@ -581,6 +581,15 @@ and `twirl` (deg, the weapon turned in the fingers about the axis across the fis
 key the weapon flips 180 deg in the fingers while the fist's aim turns; `twirl` 360 = one spin. `blade` is always
 where the blade points. Per hand `clav` [lift, forward] (deg) = shoulder girdle shrug / drive forward / pull back on top of the automatic follow. Left hand `hilt: true` = two-hand grip (left fist on the right weapon's handle). Clip `physics: true` = the hips travel with a lunge (never a one-frame snap) and a stepping foot swings on its own timing with a real lift; key `bease` = the hips' own ease (gravity: out going up, in coming down). Per clip `key_tol` [body m, tip m] = looser key reduction (fewer stored key poses).
 
+**Body part animation library (Mr D 2026-12-30).** Panel "Body part animation library" in Rig Forge 3D: every clearly
+different MOTION of one body part (upper body, hips and legs, arms, hands, fingers, legs, feet, toes), taken from all the
+clips on the shared skeleton (body moves, weapon moves, Unreal + Paragon packs, fighters; bases on their own rigs and
+"additive" clips are left out), grouped into action types (swing down, punch / thrust, block, kick, walk / run ...) that are
+sorted automatically from the part's own motion, with the clip name as a hint. Pick part, side and type; click = preview on
+the body, **Apply** = only that part gets keys (one undo step), stretched over the whole action or at its own speed from the
+frame. Left / right are mirrored, so each motion is stored once. Data: `v3/data/partanims.gen.js`, rebuilt with
+`python v3/tools/part_anims.py --stats` (run it after adding move packs; merge distances and the type rules are in that file).
+
 **Part 4: weapon editor.** Panel "Weapons": Weapon 1 (right hand) / Weapon 2 (left hand): holds a weapon or not, and
 "Build it here": shape (sword, katana, dagger, greatsword, rapier, cleaver) + length, width, thickness, curve, point,
 guard, handle, grip (slides along the hand's weapon line), roll; copy from the other hand; reset. `v3/js/weapons3d.js`

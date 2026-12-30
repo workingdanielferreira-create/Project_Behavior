@@ -355,6 +355,20 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <p class="note">Runs over the whole action's key poses in order: with 2 per template, key poses 1-2 get template 1, 3-4 get template 2, and so on, starting again from template 1 after the last. The in-betweens keep tweening. Each entry uses the Side and "Only this segment" it was added with.</p>
     </section>
 
+    <section aria-labelledby="h-ba">
+      <h2 id="h-ba">Body part animation library</h2>
+      <div class="row"><label for="baPart">Body part</label><select id="baPart" class="grow"><option value="upper">Upper body</option><option value="lower">Hips and legs</option><option value="arms" selected>Arms</option><option value="hands">Hands (wrists)</option><option value="fingers">Fingers</option><option value="legs">Legs</option><option value="feet">Feet</option><option value="toes">Toes</option></select></div>
+      <div class="row"><label for="baSide">Side</label><select id="baSide" class="grow" title="Which side the motion goes onto"><option value="R">Right</option><option value="L">Left (mirrored)</option><option value="B">Both</option></select></div>
+      <div class="row"><label for="baType">Action type</label><select id="baType" class="grow"></select></div>
+      <div class="row"><input type="search" id="baQ" class="grow" placeholder="Search by source clip name…" aria-label="Search motions"></div>
+      <div class="acts" id="baList" role="listbox" aria-label="Body part motions"></div>
+      <label class="check"><input type="checkbox" id="baCommon"> Common motions only (hide ones seen in just one place; search still finds them)</label>
+      <label class="check"><input type="checkbox" id="baOwn"> Only this part (leave out what hangs on it, e.g. Arms without hands + fingers)</label>
+      <label class="check"><input type="checkbox" id="baFit" checked> Stretch over the whole action (off: its own speed, from this frame)</label>
+      <div class="row"><button id="baApply" class="primary" disabled title="Only this body part changes; one undo step">Apply</button><button id="baStop" hidden>Stop preview</button></div>
+      <p class="note">Every clearly different motion of each part, from all the project's clips and move packs, grouped by what the part itself does (sorted automatically, so check the preview). Click = preview on the body, double-click = apply. The number after a motion is how many near-identical ones it stands for.</p>
+    </section>
+
     <section aria-labelledby="h-wpn">
       <h2 id="h-wpn">Weapons</h2>
       <div class="row"><span class="seg"><button id="wpR" aria-pressed="true">Weapon 1 · right hand</button><button id="wpL" aria-pressed="false">Weapon 2 · left hand</button></span></div>
@@ -475,6 +489,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 <script src="../lib/OrbitControls.js"></script>
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/retarget.js"></script>
+<script src="../data/partanims.gen.js"></script>   <!-- body part animation library (v3/tools/part_anims.py) -->
 <script src="../js/rigfit.js"></script>   <!-- a base's Rig Studio 3D rig (<Base>.rig.json) applied at load, as Character Studio 3D and the game do -->
 <script src="../js/stdacts.js"></script>   <!-- standard actions (heavy, projectile, grab, special mode) -->
 <script src="../js/fxsafe.js"></script>
@@ -5027,6 +5042,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     if (!PREV) return;
     var p = PREV; PREV = null;
     p.action.stop();
+    if ($("baStop")) $("baStop").hidden = true;
     if (p.temp) { S.mixer.stopAllAction(); S.mixer = new THREE.AnimationMixer(S.root); }   /* never uncacheAction: see setClip */
     $("libPrevStop").hidden = true;
     if (!quiet && S.clip && S.clips[S.clip]) {                  /* back to the action, where it was */
@@ -5542,14 +5558,22 @@ details.adv[open] > summary { margin-bottom: 6px; }
       var r0 = rq.clone().invert().multiply(F.R.Hips).normalize();
       var cur = rq.clone().invert().multiply(hb.getWorldQuaternion(new THREE.Quaternion())).normalize();
       var tq = new THREE.Quaternion().fromArray(it.hips.q);
-      var turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ptYaw(cur, r0) - ptYaw(tq, r0));
+      /* a single pose keeps the current facing; a motion (library) brings one turn for all its frames, so it can spin */
+      var turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.hips.turn != null ? it.hips.turn : ptYaw(cur, r0) - ptYaw(tq, r0));
       var nq = turn.multiply(tq).normalize();                    /* template tilt, current facing (root space) */
       var Lh = pq.clone().invert().multiply(rq).multiply(nq).normalize();
       var rp = S.root.worldToLocal(hb.getWorldPosition(new THREE.Vector3())); rp.y = it.hips.y;   /* own floor spot, template height */
       out.Hips = [Lh, hb.parent.worldToLocal(S.root.localToWorld(rp))];
       var sp = S.bones.Spine;                                    /* upper body held: spine counter-turned */
       if (!out.Spine && sp && sp.parent === hb && posable("Spine"))
-        out.Spine = [Lh.clone().invert().multiply(hb.quaternion).multiply(sp.quaternion).normalize(), null];
+      {
+        var hw = hb.quaternion.clone();
+        if (it.hips.turn != null) {                               /* the upper body turns with the motion, keeps its own lean */
+          var sq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ptYaw(nq, r0) - ptYaw(cur, r0));
+          hw = pq.clone().invert().multiply(rq).multiply(sq).multiply(cur);
+        }
+        out.Spine = [Lh.clone().invert().multiply(hw).multiply(sp.quaternion).normalize(), null];
+      }
     }
     return out;
   }
@@ -5866,6 +5890,229 @@ details.adv[open] > summary { margin-bottom: 6px; }
   $("wpReset").onclick = function () { wpSet(function (W) { var c = W[WP.side];
     W[WP.side] = c.shape === "mesh" && c.mesh ? pbwModelCfg(c.mesh, pbwOn(c)) : {on: pbwOn(c), shape: c.shape}; }); };
   $("wpCopy").onclick = function () { wpSet(function (W) { var o = W[WP.side === "R" ? "L" : "R"]; W[WP.side] = o == null ? true : JSON.parse(JSON.stringify(o)); }); };
+
+  /* ---------------------------------------------------------------- body part animation library (Mr D 2026-12-30)
+     v3/data/partanims.gen.js (v3/tools/part_anims.py): the motions of ONE body part, grouped by action type. A motion is
+     stored on the shared body's skeleton (sided parts as the right side); it is rebuilt as a clip, retargeted onto the
+     body shown (rtClips) and laid on through ptOut, the Part-template maths (side mirror, "only this part", hips keeping
+     the body's facing and floor spot). Only that part's bones get keys. */
+  var BA = {sel: null, list: [], src: null, H0: 1};
+  var BA_D = window.PB_PARTANIMS || {skel: [], parts: {}};
+  function baSource() {                                      /* the library's skeleton as a scene, built once */
+    if (BA.src) return BA.src;
+    var root = new THREE.Group(), by = {};
+    BA_D.skel.forEach(function (r) {
+      var o = new THREE.Bone(); o.name = r[0]; o.quaternion.fromArray(r[2]).normalize(); o.position.fromArray(r[3]);
+      (by[r[1]] || root).add(o); by[r[0]] = o;
+    });
+    root.updateMatrixWorld(true);
+    BA.by = by; BA.H0 = by.Hips ? by.Hips.getWorldPosition(new THREE.Vector3()).y : 1;
+    return (BA.src = root);
+  }
+  function baQuats(b64) {
+    var bin = atob(b64), out = new Float32Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = ((bin.charCodeAt(i) << 24) >> 24) / 127;
+    for (var j = 0; j < out.length; j += 4) {
+      var l = Math.hypot(out[j], out[j + 1], out[j + 2], out[j + 3]) || 1;
+      out[j] /= l; out[j + 1] /= l; out[j + 2] /= l; out[j + 3] /= l;
+    }
+    return out;
+  }
+  function baBones(part) { return ptBones(part, "B", true); }
+  /* the motion as a clip on the library skeleton: every bone of the part (side as stored), at rest where not stored */
+  function baClip(it, part) {
+    baSource();
+    var d = it.ms / 1000, times = it.k.map(function (k) { return k * d; }), tr = [], sided = PT_SEGS[part].sided;
+    var names = [];
+    (function add(p) {
+      var seg = PT_SEGS[p];
+      names = names.concat(seg.sided ? (sided ? seg.own("Right") : seg.own("Right").concat(seg.own("Left"))) : seg.own());
+      seg.kids.forEach(add);
+    })(part);
+    names.forEach(function (n) {
+      var b = BA.by[n]; if (!b) return;
+      var v = it.b[n] ? baQuats(it.b[n]) : new Float32Array(b.quaternion.toArray()), all = new Float32Array(times.length * 4);
+      for (var i = 0; i < times.length; i++) for (var c = 0; c < 4; c++) all[i * 4 + c] = v[(v.length > 4 ? i * 4 : 0) + c];
+      tr.push(new THREE.QuaternionKeyframeTrack(n + ".quaternion", times, all));
+    });
+    var hips = BA.by.Hips;
+    if (it.y && hips) {
+      var par = hips.parent, pos = [];
+      it.y.forEach(function (y) {
+        var w = hips.getWorldPosition(new THREE.Vector3()); w.y = y * BA.H0;
+        var l = par.worldToLocal(w); pos.push(l.x, l.y, l.z);
+      });
+      tr.push(new THREE.VectorKeyframeTrack("Hips.position", times, pos));
+    }
+    return new THREE.AnimationClip("__part", d, tr);
+  }
+  /* the motion fitted to the body shown, ready to sample */
+  function baFit(it, part) {
+    var c = baClip(it, part), out = null;
+    rtAtRest(function () { out = rtClips([c], baSource(), S.root).__part; });
+    var q = {}, pos = null;
+    out.tracks.forEach(function (t) {
+      var dot = t.name.lastIndexOf("."), bn = t.name.slice(0, dot);
+      if (t.name.slice(dot + 1) === "quaternion") q[bn] = t.createInterpolant(); else if (bn === "Hips") pos = t.createInterpolant();
+    });
+    return {q: q, pos: pos, d: c.duration, part: part};
+  }
+  /* turn about up (swing-twist) of a root-space hips rotation from rest */
+  function baTwist(q, r0) { var d = q.clone().multiply(r0.clone().invert()); return 2 * Math.atan2(d.y, d.w); }
+  function baRest0() {
+    var F = restFrames(); return ptRootQ().invert().multiply(F.R.Hips).normalize();
+  }
+  /* "Hips and legs": the motion starts facing the way the body faces on the frame shown, then turns as it was made */
+  function baFace(fit) {
+    var hb = S.bones.Hips; if (fit.part !== "lower" || !hb) return;
+    fit.turn = null;
+    var first = baAt(fit, 0); if (!first.hips) return;
+    S.root.updateMatrixWorld(true);
+    var r0 = fit.r0 = baRest0(), cur = ptRootQ().invert().multiply(hb.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    fit.yaw0 = baTwist(new THREE.Quaternion().fromArray(first.hips.q), r0);
+    fit.turn = baTwist(cur, r0) - fit.yaw0;
+  }
+  /* the motion at time u (0..1) as a part-template item on the bones shown now */
+  function baAt(fit, u) {
+    var t = u * fit.d, items = {}, it = {seg: fit.part, side: "R", items: items};
+    var allow = {}; baBones(fit.part).forEach(function (n) { allow[n] = 1; });
+    Object.keys(fit.q).forEach(function (n) {
+      if (allow[n]) items[n] = {q: new THREE.Quaternion().fromArray(fit.q[n].evaluate(t)).normalize().toArray()};
+    });
+    var hb = S.bones.Hips;
+    if (fit.part === "lower" && hb && items.Hips) {
+      var lp = fit.pos ? new THREE.Vector3().fromArray(fit.pos.evaluate(t)) : hb.userData.restP.clone();
+      S.root.updateMatrixWorld(true);
+      var pq = hb.parent.getWorldQuaternion(new THREE.Quaternion());
+      it.hips = {q: ptRootQ().invert().multiply(pq).multiply(new THREE.Quaternion().fromArray(items.Hips.q)).normalize().toArray(),
+                 y: S.root.worldToLocal(hb.parent.localToWorld(lp)).y};
+      if (fit.turn != null) {
+        it.hips.turn = fit.turn;
+      }
+    }
+    return it;
+  }
+  function baItem() { var p = $("baPart").value; return (BA_D.parts[p] || [])[BA.sel]; }
+  function baTypes() {
+    var p = $("baPart").value, c = {}, sel = $("baType"), cur = sel.value;
+    (BA_D.parts[p] || []).forEach(function (i) { c[i.t] = (c[i.t] || 0) + 1; });
+    var keys = Object.keys(c).sort();
+    sel.innerHTML = '<option value="">All types (' + (BA_D.parts[p] || []).length + ")</option>" +
+      keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + " (" + c[k] + ")</option>"; }).join("");
+    sel.value = c[cur] ? cur : "";
+  }
+  function baBuild() {
+    var p = $("baPart").value, list = BA_D.parts[p] || [], t = $("baType").value, q = $("baQ").value.trim().toLowerCase(), h = [];
+    $("baSide").disabled = !PT_SEGS[p].sided;
+    var last = null;
+    if (q) t = "";                                              /* a search looks in every type */
+    list.forEach(function (it, i) {
+      if ((!q && $("baCommon").checked && it.c < 2) || (t && it.t !== t) || (q && (it.n + " " + it.s + " " + it.t).toLowerCase().indexOf(q) < 0)) return;
+      if (!t && it.t !== last) { last = it.t; h.push('<div class="note" style="padding:6px 8px 2px">' + esc(it.t) + "</div>"); }
+      h.push('<div role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + (BA.sel === i) + '" title="' + esc(it.s + ", " + it.n + ", from " + it.at + " s") + '"><span>▶ ' + esc(it.n) + " · " + esc(it.s.replace(/^(Paragon|Pack) /, "")) +
+        '</span><span class="ms">' + (it.ms / 1000).toFixed(2) + " s" + (it.c > 1 ? " · ×" + it.c : "") + "</span></div>");
+    });
+    $("baList").innerHTML = h.join("") || '<div class="note" style="padding:6px 8px">' + (BA_D.skel.length ? "Nothing matches." : "Library file missing: run Update V3.") + "</div>";
+    baMark();
+  }
+  function baMark() {
+    Array.prototype.forEach.call($("baList").querySelectorAll("[role=option]"), function (r) { r.setAttribute("aria-selected", String(+r.dataset.i === BA.sel)); });
+    $("baApply").disabled = !baItem();
+  }
+  /* preview: the part moves, the rest of the body stays as on this frame; the action is untouched */
+  function baPreview() {
+    var it = baItem(); if (!it || !S.root || !S.mixer || !S.clip) return;
+    libPreviewEnd(); setPlaying(false); setFrame(S.frame);
+    var part = $("baPart").value, side = PT_SEGS[part].sided ? $("baSide").value : "B", own = $("baOwn").checked;
+    var fit = baFit(it, part), n = Math.max(2, Math.round(fit.d * 30)), times = [], Q = {}, P = [];
+    baFace(fit);
+    var cur = {}; Object.keys(S.bones).forEach(function (bn) { var b = S.bones[bn]; cur[bn] = [b.quaternion.toArray(), b.position.clone()]; });
+    for (var i = 0; i <= n; i++) {
+      var out = ptOut(baAt(fit, i / n), side, own); times.push(fit.d * i / n);
+      Object.keys(cur).forEach(function (bn) {
+        var o = out[bn], q = o ? o[0].toArray() : cur[bn][0];
+        (Q[bn] || (Q[bn] = [])).push(q[0], q[1], q[2], q[3]);
+      });
+      if (cur.Hips) { var v = out.Hips && out.Hips[1] ? out.Hips[1] : cur.Hips[1]; P.push(v.x, v.y, v.z); }
+    }
+    var tr = Object.keys(Q).map(function (bn) { return new THREE.QuaternionKeyframeTrack(S.bones[bn].name + ".quaternion", times, Q[bn]); });
+    if (P.length) tr.push(new THREE.VectorKeyframeTrack(S.bones.Hips.name + ".position", times, P));
+    var c = new THREE.AnimationClip("__libprev", fit.d, tr);
+    S.mixer.stopAllAction(); tc.detach(); back.visible = false;
+    var a = S.mixer.clipAction(c); a.setLoop(THREE.LoopRepeat); a.enabled = true; a.setEffectiveWeight(1); a.play();
+    PREV = {clip: c, action: a, temp: true}; $("baStop").hidden = false;
+    status("Preview: " + it.t + ", " + it.n + " (" + it.s + "). The action is unchanged; Apply to use it, Esc to stop.");
+  }
+  function baApply() {
+    var it = baItem();
+    if (!it) return;
+    if (!S.root || !S.clip || !S.clips[S.clip]) { status("Open a character and pick an action first.", true); return; }
+    libPreviewEnd(); setPlaying(false);
+    var part = $("baPart").value, side = PT_SEGS[part].sided ? $("baSide").value : "B", own = $("baOwn").checked;
+    var cn = S.clip, here = S.frame, N = frameCount(S.clips[cn]), fit = baFit(it, part), stretch = $("baFit").checked;
+    var a = stretch ? 0 : here, L = stretch ? N : Math.max(1, Math.round(fit.d * FPS)), b = Math.min(N, a + L), keyed = S.keyMode[cn];
+    /* frames keyed: a key-pose action gets the motion's own key times, a frame-by-frame one every frame (its keys are
+       changes on the old clip, which would show between them) */
+    var frames = {};
+    if (keyed) it.k.forEach(function (k) { var f = a + Math.round(k * L); if (f <= b) frames[f] = 1; });
+    else for (var i = a; i <= b; i++) frames[i] = 1;
+    frames[a] = 1; frames[b] = 1;
+    var plan = {}, bones = {};
+    setFrame(a); baFace(fit);
+    if (keyed && part === "lower") for (var s2 = a; s2 <= b; s2 += 4) frames[s2] = 1;   /* turns need keys under half a turn apart */
+    Object.keys(frames).map(Number).sort(function (x, y) { return x - y; }).forEach(function (f) {
+      setFrame(f);
+      plan[f] = ptOut(baAt(fit, (f - a) / L), side, own);
+      Object.keys(plan[f]).forEach(function (bn) { bones[bn] = 1; });
+    });
+    var names = Object.keys(bones);
+    if (!names.length) { setFrame(here); status("This body has none of the bones of that part.", true); return; }
+    /* outside the window the action keeps what it showed: a guard key 6 frames before and after */
+    var ga = Math.max(0, a - 6), gb = Math.min(N, b + 6), guard = {};
+    [ga, gb].forEach(function (f) {
+      if (f >= a && f <= b) return;
+      setFrame(f); guard[f] = {};
+      names.forEach(function (bn) { var bo = S.bones[bn]; guard[f][bn] = [bo.quaternion.clone(), movable(bn) ? bo.position.clone() : null]; });
+    });
+    setFrame(here);
+    pushUndo(); unfold(cn, names);
+    names.forEach(function (bn) {
+      ["rot", "pos"].forEach(function (kind) {
+        if (kind === "pos" && !movable(bn)) return;
+        var keys = keysOf(cn, bn, kind, true);
+        for (var j = keys.length - 1; j >= 0; j--) if (keys[j].f >= ga && keys[j].f <= gb) keys.splice(j, 1);
+      });
+    });
+    function put(f, bn, q, p) {
+      setKey(keysOf(cn, bn, "rot", true), f, {q: baseRot(cn, bn, f, new THREE.Quaternion()).invert().multiply(q).normalize().toArray(), e: "linear"});
+      if (p && movable(bn)) setKey(keysOf(cn, bn, "pos", true), f, {v: p.clone().sub(basePos(cn, bn, f, new THREE.Vector3())).toArray(), e: "linear"});
+    }
+    Object.keys(plan).forEach(function (f) { Object.keys(plan[f]).forEach(function (bn) { put(+f, bn, plan[f][bn][0], plan[f][bn][1]); }); });
+    Object.keys(guard).forEach(function (f) { names.forEach(function (bn) { put(+f, bn, guard[f][bn][0], guard[f][bn][1]); }); });
+    afterKeys("Applied “" + it.n + "” (" + it.t + ") to the " + PT_SEGS[part].label.toLowerCase() + (PT_SEGS[part].sided ? ", " + PT_SIDE[side] : "") +
+      ", " + cn + " f" + a + "-" + b + ". The rest of the body is unchanged.");
+    buildActs(); setFrame(a); setPlaying(true);
+  }
+  $("baPart").onchange = function () { libPreviewEnd(); BA.sel = null; $("baType").value = ""; baTypes(); baBuild(); };
+  $("baType").onchange = function () { libPreviewEnd(); BA.sel = null; $("baQ").value = ""; baBuild(); };
+  $("baCommon").onchange = function () { baBuild(); };
+  $("baQ").oninput = function () { baBuild(); };
+  $("baSide").onchange = $("baOwn").onchange = function () { if (PREV && BA.sel != null) baPreview(); };
+  $("baList").onclick = function (e) { var r = e.target.closest("[role=option]"); if (!r) return; BA.sel = +r.dataset.i; baMark(); r.focus(); baPreview(); };
+  $("baList").ondblclick = function (e) { var r = e.target.closest("[role=option]"); if (!r) return; BA.sel = +r.dataset.i; baMark(); baApply(); };
+  $("baList").addEventListener("keydown", function (e) {
+    var rows = Array.prototype.slice.call($("baList").querySelectorAll("[role=option]")); if (!rows.length) return;
+    var i = -1; rows.forEach(function (r, j) { if (+r.dataset.i === BA.sel) i = j; });
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); e.stopPropagation();
+      i = Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+      BA.sel = +rows[i].dataset.i; baMark(); rows[i].focus(); rows[i].scrollIntoView({block: "nearest"}); baPreview();
+    } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); baApply(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); libPreviewEnd(); }
+  });
+  $("baApply").onclick = function () { baApply(); };
+  $("baStop").onclick = function () { libPreviewEnd(); };
+  baTypes(); baBuild();
 
   /* ---------------------------------------------------------------- collapsible menu (Daniel 2026-11-22) */
   (function () {
