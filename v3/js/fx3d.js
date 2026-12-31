@@ -233,7 +233,7 @@ function byAction(F) {
 function takeHeld(F, by) {
   const P = G.PATH3D, held = {}; if (!P) return held;
   // a swarm / cleave / flame places itself: its path never runs, so it holds nothing
-  const runs = e => { const c = e._c3; return !((G.EBLADE3D && G.EBLADE3D.isSwarm(e, c)) || (G.CLEAVE3D && G.CLEAVE3D.isCleave(e, c)) || (G.FLAME3D && G.FLAME3D.isFlame(e, c)) || (G.SLASHPROP3D && G.SLASHPROP3D.isSlash(e, c))); };
+  const runs = e => { const c = e._c3; return !((G.EBLADE3D && G.EBLADE3D.isSwarm(e, c)) || (G.CLEAVE3D && G.CLEAVE3D.isCleave(e, c)) || (G.FLAME3D && G.FLAME3D.isFlame(e, c)) || (G.SLASHPROP3D && G.SLASHPROP3D.isSlash(e, c) && !P.active(c && c.path))); };   // a painted slash does run its line
   const refs = path => path && P.active(path) ? (path.cks || []).map(k => k && k.fx).filter(Boolean) : [];
   const AS = (F && F.action_settings) || {}, T = (F && F.timing) || {};
   Object.keys(by).forEach(a => {
@@ -1420,7 +1420,7 @@ Runner.prototype.tickSwarms = function (ctx, frz) {
       }
       if (inst._s3 === 'slashfx' && SL) {   // a library slash (slashprop3d.js): every firing of the effect is its own slash, on its own clock
         try { const xf = {P: new THREE.Vector3(), q: new THREE.Quaternion(), Us: U, bill: false}; this.xform(l, inst, xf);
-          this.swarms.push(new SL.Slash({runner: this, inst, ctx, c: inst._c, rgb: FXK.colorPair(inst.fx, this.lut)[0], P: xf.P.clone(), q: xf.q.clone(), size: inst._c.size_pct / 100, X: l.X.clone().multiplyScalar(inst.facing < 0 ? -1 : 1),
+          this.swarms.push(new SL.Slash({runner: this, inst, ctx, lane: l, c: inst._c, rgb: FXK.colorPair(inst.fx, this.lut)[0], P: xf.P.clone(), q: xf.q.clone(), size: inst._c.size_pct / 100, X: l.X.clone().multiplyScalar(inst.facing < 0 ? -1 : 1),
             seed: ((inst.seed || 1) ^ Math.imul(l.id, 7919)) >>> 0})); } catch (err) { console.error('slashprop3d', err); }
         continue;
       }
