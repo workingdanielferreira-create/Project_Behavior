@@ -2158,11 +2158,21 @@ Runner.prototype.torus = function (c, kind, C, n, R, zk, rot, rgb, a, ink) {
   return t;
 };
 // a strike's limb history: the 3D anchors it may drive out from, per tick of the effect
+const _br = new THREE.Vector3(), _bp = new THREE.Vector3();
 Runner.prototype.boneRec = function (inst, ids) {
   const h = inst._bh || (inst._bh = {}), a = Math.max(0, inst.age | 0);
   ids.forEach(id => { const r = h[id] || (h[id] = []); if (!r[a]) { const W = this.anchorWorld(id, new THREE.Vector3()); if (W) r[a] = W; } });
 };
 Runner.prototype.boneAt = function (inst, id, t, out) {
+  if (inst._pc) {   // on a drawn path the hand it was tied to IS the line (other joints keep their offset from that hand)
+    if (t < 0 || !this.boneRaw(inst, id, t, out)) return null;
+    const ref = inst._pRef && this.boneRaw(inst, inst._pRef, t, _br);
+    if (ref) out.sub(ref); else out.set(0, 0, 0);
+    return out.add(this.pathAt(inst, t, _bp));
+  }
+  return this.boneRaw(inst, id, t, out);
+};
+Runner.prototype.boneRaw = function (inst, id, t, out) {
   const r = inst._bh && inst._bh[id]; if (!r || !r.length) return null;
   let i0 = Math.min(r.length - 1, Math.floor(t)), i1 = Math.max(0, Math.ceil(t));
   while (i0 >= 0 && !r[i0]) i0--; while (i1 < r.length && !r[i1]) i1++;
@@ -2179,7 +2189,7 @@ Runner.prototype.strikeLimbId = function (inst, S) {
   if (LIMB_ROOT[an]) return (inst._lim = an);
   const cand = S.kind === 'kick' ? ['ftR', 'ftL'] : ['haR', 'haL'], l = this.cur, t = inst.age;
   let best = null, bd = -Infinity;
-  cand.forEach(id => { const r = inst._bh && inst._bh[id]; if (!r) return; const f = r.find(Boolean), n = this.boneAt(inst, id, t, _s3); if (!f || !n) return;
+  cand.forEach(id => { const r = inst._bh && inst._bh[id]; if (!r) return; const f = r.find(Boolean), n = this.boneRaw(inst, id, t, _s3); if (!f || !n) return;
     const d = n.dot(l.X) - f.dot(l.X); if (d > bd) { bd = d; best = id; } });
   if (best && t >= S.M.tc) inst._lim = best;   // locked once the blow lands
   return best;
@@ -2217,7 +2227,7 @@ Runner.prototype.drawStrike = function (l, inst, xf) {
   const an = typeof inst.fx.anchor === 'string' ? inst.fx.anchor.replace(/^3d:/, '') : '';
   if (LIMB_ROOT[an] && cand.indexOf(an) < 0) cand.push(an, LIMB_ROOT[an]);
   if (c.strike_limb !== 'auto' && LIMB_ROOT[c.strike_limb] && cand.indexOf(c.strike_limb) < 0) cand.push(c.strike_limb, LIMB_ROOT[c.strike_limb]);
-  this.boneRec(inst, cand); S.lim = this.strikeLimbId(inst, S);
+  this.boneRec(inst, cand); S.lim = l.ckAt && !inst._pc ? null : this.strikeLimbId(inst, S); inst._pRef = S.lim;
   const t = inst.age, M = S.M;
   // ---- motion (fx_motion)
   if (H.look(P, 'fx_motion') === 'energy') {
@@ -2393,11 +2403,11 @@ Runner.prototype.drawHyper = function (l, inst, xf) {
   const an = typeof inst.fx.anchor === 'string' ? inst.fx.anchor.replace(/^3d:/, '') : '';
   const O = _hO;
   let id = null;
-  if (punch) {   // the fist: its anchor's real 3D point, kept per tick
+  if (punch && !(l.ckAt && !inst._pc)) {   // the fist: its anchor's real 3D point, kept per tick (a checkpoint's copy stands on the checkpoint)
     id = an && an !== 'figure' && an !== 'target' && this.anchorWorld(an, _hA) ? an : 'haR';
-    this.boneRec(inst, [id]);
+    this.boneRec(inst, [id]); inst._pRef = id;
     if (!this.boneAt(inst, id, inst.age, O)) this.w3(inst, xf, inst.x, inst.y, 0, O);
-  } else if (tf) O.copy(ctx.centre);   // a transformation stands on the fighter's live body centre, long after its action
+  } else if (tf && !inst._pc) O.copy(ctx.centre);   // a transformation stands on the fighter's live body centre, long after its action
   else this.w3(inst, xf, inst.x, inst.y, 0, O);
   // forward
   const F = _hF.set(0, 0, 0);
@@ -2406,6 +2416,7 @@ Runner.prototype.drawHyper = function (l, inst, xf) {
     if (ctx.target) { F.copy(ctx.target.centre).sub(O); if (F.dot(l.X) < 0.05 * F.length()) F.set(0, 0, 0); }
     if (F.lengthSq() < 1e-6 && this.boneAt(inst, id, inst.age - 2, _hA)) F.copy(O).sub(_hA);
   } else { F.copy(O).sub(ctx.centre); F.y *= 0.35; }
+  if (inst._pc && inst._pc.face) this.pathTan(inst, F);   // it points the way the drawn line goes
   if (F.lengthSq() < 1e-6) F.copy(xf.ax);
   F.normalize();
   const V = _hV.copy(UPV).addScaledVector(F, -F.y); if (V.lengthSq() < 1e-6) V.copy(l.L).cross(F); V.normalize();
