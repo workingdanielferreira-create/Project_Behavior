@@ -6,6 +6,9 @@
    through fx3d.js, like flame3d.js: tick(ctx, dt) simulates, draws and hits; its 2D copy is hidden.
    Placed by the effect's own anchor / offset / tilt / yaw / pitch / size. sl_cut = which way it sweeps, sl_travel_m_s > 0 =
    it flies forward as a crescent wave, sl_count > 1 = a flurry (each cut re-angled and re-timed by seed: never even).
+   PAINTED (Mr D 2026-12-31: "make them paintable... move the way that I want them to move"): with a drawn path on the
+   effect (fx3d.path, drawpath.js) the cut IS that line: its outer edge follows what was painted, on the path's own
+   clock (snap, wait, eases, wait at the end, copies, checkpoints); reach / cut / arc / flight are then not used.
    Units: metres, y up; times in ms. */
 (function (G) {
 const THREE = G.THREE;
@@ -74,9 +77,95 @@ function Slash(o) {
   this.look = {col, core: new THREE.Color(1, 1, 1), shade: col.clone().multiplyScalar(c.sl_shade_pct / 100), pale: col.clone().lerp(new THREE.Color(1, 1, 1), 0.55),
     ink: col.clone().multiplyScalar(0.1).add(new THREE.Color(0.02, 0.025, 0.045)), coreW: c.sl_core_pct / 100, alpha: c.sl_alpha_pct / 100};
   this.scene = o.runner.o.scene;
+  const PT = G.PATH3D, path = o.c && o.c.path;
+  if (PT && PT.active(path)) this.paintInit(PT.cfg(path), o, c);
 }
+/* ---- painted ---- */
+Slash.prototype.paintInit = function (P, o, c) {
+  this.P = P; this.fr = o.runner.pathFrame(); this.speed = 0; this.pctx = o.ctx;
+  const r = rng(o.seed ^ 0x51AB), vary = c.sl_vary_pct / 100, n = P.copies > 1 ? P.copies : c.sl_count, gap = P.copies > 1 ? P.gap_ms : c.sl_gap_ms;
+  let t0 = c.sl_delay_ms + P.delay_ms; this.cuts = [];
+  for (let i = 0; i < n; i++) {   // extra cuts of a flurry are never a tidy stack: each rolled and nudged by seed
+    const j = i ? 0.25 * vary + P.spread_m : P.spread_m;
+    this.cuts.push({t0, roll: i ? (r() - 0.5) * 1.4 * vary : 0, off: new THREE.Vector3((r() - 0.5) * 2 * j, (r() - 0.5) * 2 * j, (r() - 0.5) * 2 * j),
+      W: this.W * (i ? 1 + (r() - 0.5) * 0.3 * vary : 1), R: this.W, wob: r() * 6.283, seed: (o.seed + i * 7919) % 1000 + 1, hit: new Map(), last: 0, evT: -1, mesh: null});
+    t0 += gap * (i + 1 < n ? 1 + (r() - 0.5) * 0.8 * vary : 1);
+  }
+  this.paintCurve(o.ctx);
+  const cv = this.cv, N = this.N = Math.max(24, Math.min(90, Math.round(cv.len * 14)));
+  this.total = G.PATH3D.total(P, cv.dotFrac);
+  this.times = [];
+  for (let i = 0; i <= N; i++) this.times[i] = G.PATH3D.toReal(P, G.PATH3D.timeAt(P, i / N), cv.dotFrac);
+  this.end = this.cuts[this.cuts.length - 1].t0 + this.total + P.hold_ms + this.life;
+};
+// the line now, and along it the way out of the blade at each sample (carried from the middle so it never flips over)
+Slash.prototype.paintCurve = function (ctx) {
+  const PT = G.PATH3D, fr = this.fr, follow = this.c.sl_follow && ctx;
+  const me = follow && ctx.feet ? [ctx.feet.x, ctx.feet.y, ctx.feet.z] : fr.S;
+  const tl = follow && ctx.target ? [ctx.target.centre.x, ctx.target.centre.y - 0.9, ctx.target.centre.z] : fr.T;
+  const cv = this.cv = PT.build(this.P, fr, me, tl), M = 48, O = [], T = [], R = [], mid = M >> 1, c = new THREE.Vector3();
+  for (let i = 0; i <= M; i++) { O.push(new THREE.Vector3().fromArray(cv.at(i / M))); T.push(new THREE.Vector3().fromArray(cv.tan(i / M))); c.addScaledVector(O[i], 1 / (M + 1)); }
+  const flat = (v, t) => v.addScaledVector(t, -v.dot(t));
+  const first = flat(O[mid].clone().sub(c), T[mid]);   // outward = away from the line's own middle
+  if (first.lengthSq() < 0.0025) first.copy(flat(new THREE.Vector3(0, 1, 0), T[mid]));
+  if (first.lengthSq() < 1e-6) first.set(1, 0, 0);
+  R[mid] = first.normalize();
+  // turned with the line, not just flattened onto it: a corner sharper than 90 degrees would flip the blade
+  const turn = new THREE.Quaternion();
+  const carry = (i, from) => { const v = flat(R[from].clone().applyQuaternion(turn.setFromUnitVectors(T[from], T[i])), T[i]); R[i] = v.lengthSq() < 1e-6 ? R[from].clone() : v.normalize(); };
+  for (let i = mid + 1; i <= M; i++) carry(i, i - 1);
+  for (let i = mid - 1; i >= 0; i--) carry(i, i + 1);
+  this.tab = {T, R, M};
+};
+Slash.prototype.paintSample = function (q, s) {
+  const {T, R, M} = this.tab, x = clamp(s, 0, 1) * M, i = Math.min(M - 1, Math.floor(x)), u = x - i;
+  const t = T[i].clone().lerp(T[i + 1], u).normalize(), out = R[i].clone().lerp(R[i + 1], u).normalize();
+  out.applyAxisAngle(t, this.P.roll_deg * Math.PI / 180 + q.roll);
+  const O = new THREE.Vector3().fromArray(this.cv.at(clamp(s, 0, 1))).add(q.off), w = q.W * (0.4 + 0.6 * Math.sqrt(Math.max(0, Math.sin(Math.PI * clamp(s * 0.9 + 0.07, 0, 1)))));
+  return {O, I: O.clone().addScaledVector(out, -w), G: O.clone().addScaledVector(out, -w * 1.25), R: out, N: new THREE.Vector3().crossVectors(t, out).normalize(), w};
+};
+Slash.prototype.paintTick = function (ctx, dt) {
+  const PT = G.PATH3D, SX = G.SLASHFX3D, c = this.c, P = this.P, now = this.t, dot = this.cv.dotFrac, N = this.N;
+  this.paintCurve(ctx);
+  this.cuts.forEach((q, ci) => {
+    const el = now - q.t0; if (el <= 0) return;
+    const tau = PT.toLine(P, el, dot), head = PT.frac(P, tau), endT = q.t0 + this.total;
+    const clock = now - Math.min(P.hold_ms, Math.max(0, now - endT));   // waiting at the end = the trail stops fading
+    const renews = P.cks.filter(k => k.renew && tau >= k.t).map(k => ({s: k.s, gone: (now - q.t0 - PT.toReal(P, k.t, dot)) * 3}));
+    if (renews.length > (q.renewed || 0)) { q.renewed = renews.length; q.hit.clear(); }   // a renewed cut can strike again
+    const E = [];
+    for (let i = 0; i <= N; i++) {
+      const s = Math.min(head, i / N), at = q.t0 + (s < i / N ? Math.min(el, this.times[i]) : this.times[i]);
+      let age = Math.max(0, clock - at);
+      for (const k of renews) if (s < k.s) age += k.gone;   // the cut starts again from a renew checkpoint
+      if (age <= this.life) E.push(Object.assign(this.paintSample(q, s), {t: now - age, age}));
+      if (s >= head) break;
+    }
+    if (ci === 0) this.paintChecks(q, tau);
+    if (dt > 0) this.hits(ctx, q, head, 0);
+    const R = this.o.runner; if (!q.mesh) q.mesh = (R.swPool2 && R.swPool2.pop()) || new SX.SlashMesh(this.scene);
+    q.mesh.setVisible(this.shown); q.mesh.begin(c.sl_glow, c.sl_depth_m, c.sl_line_pct / 100);
+    if (E.length > 1) try { SX.build(c.sl_style, q.mesh, {E, now, cam: R._camQ || this.o.q, endT: el < this.total ? -1 : endT, lag: 0, trail: c.sl_lasts_ms, look: this.look, seed: q.seed, T: this.T}); }
+    catch (err) { console.error('slashprop3d', c.sl_style, err); }
+    q.mesh.end(); q.head = head; q.adv = 0; q.live = el < this.total;
+  });
+  return now < this.end + 40;
+};
+// checkpoints on the painted line: start an effect / an action, or leave a copy of this slash
+Slash.prototype.paintChecks = function (q, tau) {
+  const PT = G.PATH3D, R = this.o.runner, l = this.o.lane, P = this.P, i = this.inst, src = i.src || i.fx;
+  for (const k of PT.fired(P, q.evT, tau)) {
+    const key = 'sl|' + (l && l.cast) + '|' + (src.id || src.name) + '|' + (i.t0 || 0) + '|' + P.cks.indexOf(k), done = R.ckDone || (R.ckDone = new Set());
+    if (!l || done.has(key)) continue; done.add(key);
+    const at = new THREE.Vector3().fromArray(this.cv.at(k.s));
+    if (k.leave) R.pathLeave(l, src, at);
+    R.pathFire(l, k, at);
+  }
+  q.evT = Math.max(q.evT, tau);
+};
 // the sample at arc position s (0 start .. 1 end) of cut q, pushed off by the flight so far
 Slash.prototype.sample = function (q, s, adv) {
+  if (this.P) return this.paintSample(q, s);
   const arc = (this.c.sl_cut === 'spin' ? 360 : this.c.sl_arc_deg) * Math.PI / 180, a = (s - 0.5) * arc;
   const R = new THREE.Vector3().copy(q.u).multiplyScalar(Math.cos(a)).addScaledVector(q.v, Math.sin(a));
   const rad = q.R * (1 + 0.05 * Math.sin(a * 2.3 + q.wob)), G0 = this.C.clone().addScaledVector(this.F, adv).addScaledVector(q.side, 0.07 * q.R * (s - 0.5));
@@ -85,6 +174,7 @@ Slash.prototype.sample = function (q, s, adv) {
 };
 Slash.prototype.tick = function (ctx, dt) {
   const SX = G.SLASHFX3D, c = this.c; this.t += dt * 1000; if (dt > 0) this.tickN++;
+  if (this.P) return this.paintTick(ctx, dt);
   const now = this.t; if (c.sl_follow && !(this.speed > 0) && this.C0 && ctx && ctx.centre) { this.C.sub(this.off); this.off.copy(ctx.centre).sub(this.C0); this.C.add(this.off); }
   for (const q of this.cuts) {
     const el = now - q.t0; if (el <= 0) continue;
@@ -115,7 +205,7 @@ Slash.prototype.hits = function (ctx, q, head, adv) {
   const R = this.o.runner, b = this.fx.battle, from = q.last; q.last = head;
   if (!R || !ctx || !b || !b.deals_damage || !((b.armed == null ? 1 : +b.armed) >= 0.5)) return;
   if (head >= 1 && from >= 1 && !(this.speed > 0 && adv < this.range)) return;   // the sweep is over and nothing flies
-  const every = Math.max(0, +b.rehit_ticks || 0), gm = this.inst.ab_g || 1, lo = this.speed > 0 ? 0 : from, n = Math.max(1, Math.ceil((head - lo) * 24));
+  const every = Math.max(0, +b.rehit_ticks || 0), gm = this.inst.ab_g || 1, lo = this.speed > 0 ? 0 : from, n = Math.max(1, Math.ceil((head - lo) * (this.P ? Math.max(24, this.cv.len * 5) : 24)));
   for (const e of ctx.enemies || []) {
     if (!e || !e.centre) continue; const l = q.hit.get(e.ref); if (l != null && (!every || this.tickN - l < every)) continue;
     let hit = false;
@@ -146,6 +236,8 @@ Slash.prototype.worldFx = function () {
 // how long a slash with these settings can live (ms), for FX Studio 3D's preview tail
 function lengthMs(c) {
   const o = norm(c); if (o.sl_style === 'off' || !G.SLASHFX3D) return 0;
+  if (G.PATH3D && c && G.PATH3D.active(c.path)) { const P = G.PATH3D.cfg(c.path), n = P.copies > 1 ? P.copies : o.sl_count;
+    return o.sl_delay_ms + P.delay_ms + P.ms + P.pts.reduce((a, q) => a + q.wait_ms, 0) + P.hold_ms + (n - 1) * (P.copies > 1 ? P.gap_ms : o.sl_gap_ms) * 1.5 + lifeOf(o, G.SLASHFX3D.traits(o.sl_style, o.sl_traits)) + 100; }
   return o.sl_delay_ms + (o.sl_count - 1) * o.sl_gap_ms * 2.5 + o.sl_sweep_ms * 1.5 + (o.sl_travel_m_s > 0 ? o.sl_range_m / o.sl_travel_m_s * 1000 : 0) + lifeOf(o, G.SLASHFX3D.traits(o.sl_style, o.sl_traits)) + 100;
 }
 

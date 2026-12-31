@@ -6,7 +6,7 @@
       ease 'linear' | 'in' | 'out' | 'inout', str (0..100, how strong the ease is) = the LAST section,
       cks: [{s (0..1 along the line), t (ms), ease, str (the section that ENDS here), fx (effect id to start),
              act (action to start), renew (this effect starts again here), leave (a copy stays here)}],
-      face, end 'vanish' | 'stay', spread_m, hold_ms (stays at the end), copies (1 = just itself), gap_ms (between copies)}
+      face, end 'vanish' | 'stay', spread_m, hold_ms (stays at the end), roll_deg (turns a painted slash's blade round the line), copies (1 = just itself), gap_ms (between copies)}
    A point may also have snap (the stretch arriving at it takes no time) and wait_ms (stops there). ms is then the pace
    of the line without them: atT() plays them, total() is the real start-to-end time.
    Each point sticks to me (the fighter as it moves), the target (as it moves) or the spot (where the fighter stood when
@@ -34,7 +34,7 @@ function cfg(p) {
   });
   return {on: p.on !== false, pts, ms, delay_ms: Math.max(0, num(p.delay_ms, 0)), ease: EASES.indexOf(p.ease) >= 0 ? p.ease : 'linear',
     str: clamp(num(p.str, 100), 0, 100), cks, face: p.face !== false, end: p.end === 'stay' ? 'stay' : 'vanish', spread_m: Math.max(0, num(p.spread_m, 0)),
-    hold_ms: clamp(num(p.hold_ms, 0), 0, 60000), copies: clamp(Math.round(num(p.copies, 1)), 1, 24), gap_ms: clamp(num(p.gap_ms, 100), 16, 10000)};
+    hold_ms: clamp(num(p.hold_ms, 0), 0, 60000), roll_deg: num(p.roll_deg, 0), copies: clamp(Math.round(num(p.copies, 1)), 1, 24), gap_ms: clamp(num(p.gap_ms, 100), 16, 10000)};
 }
 const active = p => !!(p && p.on !== false && Array.isArray(p.pts) && p.pts.length >= 2);
 const endMs = c => c.delay_ms + c.ms;

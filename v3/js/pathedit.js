@@ -49,8 +49,10 @@ function edit(fn) {
   A.pushUndo(); store(P.cfg(c)); A.changed(false); build();
 }
 // a new path starts where the thing is: the body's feet, or the effect's start point
+const slashNow = () => { if (target !== 'fx') return null; const e = fxNow(), k = e && window.FX3D && FX3D.cfg3d(e); return k && window.SLASHPROP3D && SLASHPROP3D.isSlash(FXK.normalize(JSON.parse(JSON.stringify(e))), k) ? k : null; };
 function seed(c) {
   if (c.pts.length) return;
+  if (slashNow()) { c.ms = Math.max(120, Math.round(slashNow().sl_sweep_ms)); return; }   // a slash is exactly what is painted
   c.ms = target === 'body' ? A.actDur(A.S.act) : 500;   // a new body path fits its action
   if (target === 'body') c.pts.push({p: [0, 0, 0], a: 'me', c: false});
   else { const e = fxNow(), fr = frame(), b = e && A.fxBase(e); c.pts.push({p: b ? P.local([b.x, b.y, b.z], 'me', fr) : [0, 0.9, 0], a: 'me', c: false}); }
@@ -96,7 +98,9 @@ function build() {
   if (!can) { box.appendChild(el('p', {class: 'note', text: 'Pick an effect of this action first, or choose "my body".'})); return; }
   box.appendChild(el('div', {class: 'btns'}, [button(drawing ? 'Stop drawing' : 'Draw in the view', () => setDrawing(!drawing), 'Add and move points in the 3D view', drawing),
     c ? button('Delete path', () => { sel = null; setDrawing(false); A.pushUndo(); if (target === 'body') putBody(null); else { const x = fxNow(); if (x.fx3d) delete x.fx3d.path; } A.changed(false); A.buildForms(); }) : null]));
+  if (slashNow()) box.appendChild(el('p', {class: 'note', text: 'Your line is the slash: it is the blade\'s edge and it cuts the way you painted it. Style, colour and width stay under Slash FX.'}));
   if (!c) return;
+  if (slashNow()) box.appendChild(row('Turn the blade (°)', number(c.roll_deg, v => edit(q => { q.roll_deg = v; }), 15, 'Rolls the blade round your line: flat, upright, facing in or out')));
   if (c.pts.length > 1 && (target === 'body' ? e : true)) box.appendChild(el('div', {class: 'btns'}, [button(target === 'fx' ? 'Use this line for my body too' : 'Use this line for the effect too' + (e ? ' (' + (e.name || e.prim) + ')' : ''), copyAcross, 'Copies the points and timing (the other keeps its own checkpoints); the effect runs where the body\'s centre is')]));
   if (target === 'fx' && e && window.FX3D) { const k = FX3D.cfg3d(e), fx = FXK.normalize(JSON.parse(JSON.stringify(e)));
     const bad = (window.EBLADE3D && EBLADE3D.isSwarm(fx, k)) || (window.CLEAVE3D && CLEAVE3D.isCleave(fx, k)) || (window.FLAME3D && FLAME3D.isFlame(fx, k));
@@ -109,9 +113,9 @@ function build() {
   box.appendChild(row('Start delay (ms)', number(c.delay_ms, v => edit(q => { q.delay_ms = v; }), 10)));
   box.appendChild(row('Pace (last section)', easeSel(c.ease, v => edit(q => { q.ease = v; })), number(c.str, v => edit(q => { q.str = v; }), 5, 'Ease strength, 0 to 100')));
   if (target === 'fx') {
-    box.appendChild(row('Face along line', check(c.face, v => edit(q => { q.face = v; }), 'Turn the effect to point the way it is going')));
+    if (!slashNow()) box.appendChild(row('Face along line', check(c.face, v => edit(q => { q.face = v; }), 'Turn the effect to point the way it is going')));
     box.appendChild(row('Wait at the end (ms)', number(c.hold_ms, v => edit(q => { q.hold_ms = v; }), 100, 'How long it lasts on the last point after arriving')));
-    box.appendChild(row('At the end', select([['vanish', 'vanishes'], ['stay', 'stays its own life']], c.end, v => edit(q => { q.end = v; }))));
+    if (!slashNow()) box.appendChild(row('At the end', select([['vanish', 'vanishes'], ['stay', 'stays its own life']], c.end, v => edit(q => { q.end = v; }))));
     box.appendChild(row('Copies', number(c.copies, v => edit(q => { q.copies = v; }), 1, 'The effect replicates itself: this many ride the line (1 = just itself, up to 24)'),
       el('span', {class: 'note', text: 'every (ms)'}), number(c.gap_ms, v => edit(q => { q.gap_ms = v; }), 20, 'Time between one copy and the next')));
     box.appendChild(row('Copy spread (m)', number(c.spread_m, v => edit(q => { q.spread_m = v; }), 0.05, 'Several copies of one effect: each rides its own seeded offset from the line')));
@@ -120,7 +124,7 @@ function build() {
   const effects = A.fxOf(A.S.act).map(p => p[0]).filter(x => x.id && x !== (target === 'fx' ? e : null)), acts = A.actions().filter(n => n !== A.S.act);
   c.cks.forEach((k, i) => {
     const then = k.renew ? 'renew' : k.leave ? 'leave' : k.fx ? 'fx:' + k.fx : k.act ? 'act:' + k.act : '';
-    const self = target === 'fx' ? [['renew', 'renew: this effect starts again here'], ['leave', 'replicate: leave a copy here']] : [];
+    const self = target !== 'fx' ? [] : [['renew', 'renew: this effect starts again here']].concat(slashNow() ? [] : [['leave', 'replicate: leave a copy here']]);
     box.appendChild(row('◎ ' + (i + 1) + ' at (ms)', number(Math.round(P.toReal(c, k.t, dot)), v => edit(q => { P.timeCk(q, i, P.toLine(q, v, dots(q))); }), 10), button('×', () => { sel = null; edit(q => { q.cks.splice(i, 1); }); }, 'Remove this checkpoint')));
     box.appendChild(row('Pace before it', easeSel(k.ease, v => edit(q => { q.cks[i].ease = v; })), number(k.str, v => edit(q => { q.cks[i].str = v; }), 5, 'Ease strength, 0 to 100')));
     box.appendChild(row('Then', select([['', 'nothing']].concat(self, effects.map(x => ['fx:' + x.id, 'start effect: ' + (x.name || x.prim)]), acts.map(n => ['act:' + n, 'begin action: ' + n])), then,
@@ -154,7 +158,7 @@ function thin(s, eps) {
 function paint(ev, x, y) {
   if (!drag) {
     const c = P.cfg(raw() || {}), fr = frame(); seed(c);
-    const end = vec(P.world(c.pts[c.pts.length - 1], fr));
+    const last0 = c.pts[c.pts.length - 1], end = last0 ? vec(P.world(last0, fr)) : vec([fr.S[0], fr.S[1] + 1, fr.S[2]]);
     drag = {kind: 'paint', base: c, fr, at: end, c: null, s: []};
     const p0 = onPlane({clientX: ev.clientX - (x - down.x), clientY: ev.clientY - (y - down.y)}, end, down.level);
     if (p0) drag.s.push({x: down.x, y: down.y, w: p0});
@@ -163,9 +167,9 @@ function paint(ev, x, y) {
   if (last && Math.hypot(x - last.x, y - last.y) < 3) return;
   const w = onPlane(ev, drag.at, down.level); if (!w) return;
   drag.s.push({x, y, w});
-  const c = P.cfg(drag.base), a = c.pts[c.pts.length - 1].a, end = screen(drag.at);
+  const c = P.cfg(drag.base), a = c.pts.length ? c.pts[c.pts.length - 1].a : 'me', end = screen(drag.at);
   let add = thin(drag.s, 5);
-  if (Math.hypot(add[0].x - end[0], add[0].y - end[1]) < 14) add = add.slice(1);
+  if (c.pts.length && Math.hypot(add[0].x - end[0], add[0].y - end[1]) < 14) add = add.slice(1);
   add.forEach(q => c.pts.push({p: P.local([q.w.x, q.w.y, q.w.z], a, drag.fr), a, c: false}));
   drag.c = c;
 }
