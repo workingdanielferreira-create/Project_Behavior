@@ -1032,6 +1032,8 @@ TF.tfx_golden_ascension = function (sh, inst, C, P, K) {
 function parts(inst, host, C) {
   var P = inst.fx.params, s = st(P), fn = PF[s] || IF[s] || TF[s], out = [];
   if (!fn) return out;
+  // on a drawn path the blow is carried the whole line: full drive until near its end, where it bursts and fades
+  if (inst._pc && isPunch(s) && isFinite(inst.life)) { var tail = Math.min(hold(P), 8); P = Object.assign({}, P, {swing_ticks: Math.max(1, inst.life - tail), hold_ticks: tail}); }
   fn(new Sh(out), inst, C, P, colours(inst, host));
   return out;
 }
@@ -1057,6 +1059,7 @@ function onTick(inst, host) {
 function hit(inst, tx, ty, hr, ps) {
   var P = inst.fx.params, t = inst.age, d = Math.hypot(tx - inst.x, ty - inst.y);
   if (isTransform(st(P))) { var T = tfx(P); return !!T.b && t >= T.c && t <= T.c + 3 && d <= hr + +P.radius * ps; }   // the burst's push
+  if (isPunch(st(P)) && inst._pc) return d <= hr + +P.radius * ps * 1.5;   // on a drawn path it strikes whatever it reaches (its contact beat means nothing there)
   if (isPunch(st(P))) { var T = swing(P); return t >= T - 1 && t <= T + 1 && d <= hr + +P.radius * ps * 1.5; }
   return t <= swing(P) + 1 && d <= hr + +P.radius * ps;
 }
