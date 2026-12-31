@@ -1067,7 +1067,7 @@ of the effects that touched a target never dealt damage. Fixed in `fx3d.js` / `f
 **Drawn path (Mr D 2026-12-31; `js/drawpath.js` shared maths, `js/pathedit.js` the studio editor).** FX Studio 3D
 section **Drawn path** (or the **Draw path** button on the stage): draw, in the 3D view, how an **effect** or **your
 body** travels. Click empty space = add a point (on a plane facing you, so look from the side to set height), drag =
-move it (Shift = level), C = sharp corner, Delete = remove, Esc = stop, Ctrl + click the line = a point in the middle.
+move it (Shift = level), hold the left button on empty space or the line's end to paint it freehand (right button turns the view while drawing; Ctrl + drag moves the end point; with no effect on the action it draws for the body), C = sharp corner, Delete = remove, Esc = stop, Ctrl + click the line = a point in the middle.
 Each point follows **me**, follows **the target**, or **stays where put** (where you stood when it began).
 Blue strokes are 10 ms apart (wide = fast; the game itself steps every 16 ms). **Checkpoints** (click the line): drag
 along the line to retime or type the time; each section has its own pace (steady / ease in / ease out / in and out +

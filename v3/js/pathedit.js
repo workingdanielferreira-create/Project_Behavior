@@ -1,11 +1,11 @@
 'use strict';
 /* FX Studio 3D "Drawn path" (Mr D 2026-12-31): the editor over the shared maths of drawpath.js. Draw a line in the 3D
-   view for the selected effect or for the body: click = add a point, drag = move it (Shift = level), 10 ms strokes show
+   view for the selected effect or for the body: paint it with the left button or click points, drag a point to move it (Shift = level), 10 ms strokes show
    the speed, checkpoints slide along the line (retime) and can start an effect or another action.
    PATHEDIT.init(api) from fxstudio3d.html; build() with its panels; frame() each drawn frame. */
 window.PATHEDIT = (function () {
 const P = window.PATH3D, THREE = window.THREE;
-let A = null, $, target = 'fx', drawing = false, sel = null, drag = null, down = null, shown = false, key = '';
+let A = null, $, target = 'fx', drawing = false, autoBody = false, sel = null, drag = null, down = null, shown = false, key = '';
 const EASE_NAMES = {linear: 'steady', in: 'speed up (ease in)', out: 'slow down (ease out)', inout: 'ease in and out'};
 const ANCH_NAMES = {me: 'follows me', target: 'follows the target', spot: 'stays where put'};
 const grp = new THREE.Group(), handles = new THREE.Group(), v3 = () => new THREE.Vector3();
@@ -73,18 +73,25 @@ const number = (val, on, step, title) => { const i = el('input', {type: 'number'
 const button = (text, on, title, pressed) => el('button', Object.assign({type: 'button', text, onclick: on, title: title || ''}, pressed == null ? {} : {'aria-pressed': String(pressed)}));
 const check = (val, on, title) => { const i = el('input', {type: 'checkbox', title: title || '', onchange: () => on(i.checked)}); i.checked = !!val; return i; };
 const easeSel = (val, on) => select(P.EASES.map(k => [k, EASE_NAMES[k]]), val, on, 'Pace of this section');
+// a body target chosen only because there was no effect gives way once there is one
+function backToFx() { if (autoBody && fxNow()) { target = 'fx'; autoBody = false; if (drawing) A.status('Draw: now drawing for this effect.'); } }
 function setDrawing(on) {
+  if (on && !A.S.F) A.status('Draw path: load your game folder and pick a character first.');
+  backToFx();
+  if (on && target === 'fx' && !fxNow()) { target = 'body'; autoBody = true; }   // no effect here: draw for the body rather than doing nothing
+  // while drawing, the left button paints; the right button turns the view
+  A.orbit.mouseButtons.RIGHT = on && A.S.F ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
   drawing = on && !!A.S.F && (target === 'body' || !!fxNow()); down = drag = null;
   const b = $('vDraw'); if (b) b.setAttribute('aria-pressed', String(drawing));
   if (drawing) { $('gizmo').value = ''; A.tc.detach(); $('secPath').classList.remove('folded');
-    if (!raw()) edit(c => { seed(c); }); A.status('Draw: click to add a point · drag a point to move it (Shift = level) · click the line = checkpoint, Ctrl + click = point · C = corner, Delete = remove, Esc = stop.'); }
+    if (!raw()) edit(c => { seed(c); }); A.status((autoBody ? 'No effect selected: drawing for your BODY. ' : '') + 'Draw: hold the left button and paint the line (Shift = flat, for circling) · click = one point · drag from the end to carry on, drag another point to move it · click the line = checkpoint · right button turns the view · Esc = stop.'); }
   build();
 }
 function build() {
   if (!A) return; const box = $('pathForm'); if (!box) return; box.textContent = '';
   const c = cur(), e = fxNow(), can = !!A.S.F && (target === 'body' || !!e);
   $('pathOut').textContent = c && c.pts.length > 1 ? (c.on ? Math.round(c.ms) + ' ms · ' + c.pts.length + ' points' : 'off') : '';
-  box.appendChild(row('Path for', select([['fx', 'this effect' + (e ? ' (' + (e.name || e.prim) + ')' : '')], ['body', 'my body (this action)']], target, v => { target = v; sel = null; setDrawing(false); }, 'What travels the line')));
+  box.appendChild(row('Path for', select([['fx', 'this effect' + (e ? ' (' + (e.name || e.prim) + ')' : '')], ['body', 'my body (this action)']], target, v => { target = v; autoBody = false; sel = null; setDrawing(false); }, 'What travels the line')));
   if (!can) { box.appendChild(el('p', {class: 'note', text: 'Pick an effect of this action first, or choose "my body".'})); return; }
   box.appendChild(el('div', {class: 'btns'}, [button(drawing ? 'Stop drawing' : 'Draw in the view', () => setDrawing(!drawing), 'Add and move points in the 3D view', drawing),
     c ? button('Delete path', () => { sel = null; setDrawing(false); A.pushUndo(); if (target === 'body') putBody(null); else { const x = fxNow(); if (x.fx3d) delete x.fx3d.path; } A.changed(false); A.buildForms(); }) : null]));
@@ -127,10 +134,39 @@ function build() {
   }
 }
 
+/* ---- freehand ---- */
+// keep only the points that shape the stroke (screen pixels), so it stays easy to edit
+function thin(s, eps) {
+  if (s.length < 3) return s;
+  const a = s[0], b = s[s.length - 1], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy);
+  let far = 0, at = 0;
+  for (let i = 1; i < s.length - 1; i++) { const d = l > 1 ? Math.abs((s[i].x - a.x) * dy - (s[i].y - a.y) * dx) / l : Math.hypot(s[i].x - a.x, s[i].y - a.y); if (d > far) { far = d; at = i; } }
+  return far > eps ? thin(s.slice(0, at + 1), eps).slice(0, -1).concat(thin(s.slice(at), eps)) : [a, b];
+}
+// the stroke so far, added to the path's end
+function paint(ev, x, y) {
+  if (!drag) {
+    const c = P.cfg(raw() || {}), fr = frame(); seed(c);
+    const end = vec(P.world(c.pts[c.pts.length - 1], fr));
+    drag = {kind: 'paint', base: c, fr, at: end, c: null, s: []};
+    const p0 = onPlane({clientX: ev.clientX - (x - down.x), clientY: ev.clientY - (y - down.y)}, end, down.level);
+    if (p0) drag.s.push({x: down.x, y: down.y, w: p0});
+  }
+  const last = drag.s[drag.s.length - 1];
+  if (last && Math.hypot(x - last.x, y - last.y) < 3) return;
+  const w = onPlane(ev, drag.at, down.level); if (!w) return;
+  drag.s.push({x, y, w});
+  const c = P.cfg(drag.base), a = c.pts[c.pts.length - 1].a, end = screen(drag.at);
+  let add = thin(drag.s, 5);
+  if (Math.hypot(add[0].x - end[0], add[0].y - end[1]) < 14) add = add.slice(1);
+  add.forEach(q => c.pts.push({p: P.local([q.w.x, q.w.y, q.w.z], a, drag.fr), a, c: false}));
+  drag.c = c;
+}
+
 /* ---- the view ---- */
 function screen(w) { const p = w.clone().project(A.cam), r = A.cvs.getBoundingClientRect(); return [(p.x + 1) / 2 * r.width, (1 - p.y) / 2 * r.height, p.z < 1]; }
 const vec = a => new THREE.Vector3(a[0], a[1], a[2]);
-function world() { const c = cur(); if (!c) return null; const fr = frame(), pts = c.pts.map(q => vec(P.world(q, fr))); return {c, fr, pts, cv: P.build(c, fr)}; }
+function world() { const c = cur() || (drawing ? P.cfg({}) : null); if (!c) return null; const fr = frame(), pts = c.pts.map(q => vec(P.world(q, fr))); return {c, fr, pts, cv: P.build(c, fr)}; }
 function hit(x, y) {
   const w = world(); if (!w) return null;
   const near = (p, r) => { const s = screen(p); return s[2] && Math.hypot(s[0] - x, s[1] - y) < r; };
@@ -153,14 +189,19 @@ function pointerDown(ev) {
   if (!drawing || ev.button !== 0) return;
   const [x, y] = xy(ev), h = hit(x, y);
   down = {x, y, h, ctrl: ev.ctrlKey || ev.metaKey || ev.altKey};
-  if (!h || h.kind === 'none') return;   // empty space: a drag still turns the view, a click adds a point
+  if (!h) return;
+  down.level = ev.shiftKey;
   ev.stopImmediatePropagation(); ev.preventDefault();
   A.cvs.setPointerCapture(ev.pointerId);
+  if (h.w.pts.length < 2 && h.kind !== 'ck') return;   // only the start point so far: dragging from it paints too
   if (h.kind === 'pt' || h.kind === 'ck') { sel = {kind: h.kind, i: h.i}; drag = {kind: h.kind, i: h.i, c: null, fr: h.w.fr, at: h.kind === 'pt' ? h.w.pts[h.i] : null}; }
 }
 function pointerMove(ev) {
   if (!drawing || !down) return;
   const [x, y] = xy(ev);
+  // a drag from the line's end carries the line on (Ctrl moves the end point instead)
+  if (drag && drag.kind === 'pt' && !drag.c && !down.ctrl && drag.i === down.h.w.pts.length - 1 && Math.hypot(x - down.x, y - down.y) >= 5) drag = null;
+  if ((!drag && Math.hypot(x - down.x, y - down.y) >= 5) || (drag && drag.kind === 'paint')) { paint(ev, x, y); return; }
   if (!drag || (!drag.c && Math.hypot(x - down.x, y - down.y) < 4)) return;
   if (!drag.c) { drag.c = P.cfg(raw()); A.pushUndo(); }
   if (drag.kind === 'ck') {   // only the stretch round where it is: on a spiral the loop behind is just as close on screen
@@ -173,6 +214,7 @@ function pointerMove(ev) {
 function pointerUp(ev) {
   if (!drawing || !down) { down = drag = null; return; }
   const [x, y] = xy(ev), d = down, moved = Math.hypot(x - d.x, y - d.y) >= 5; down = null;
+  if (drag && drag.kind === 'paint') { const c = drag.c; drag = null; if (c) { A.pushUndo(); sel = null; store(P.cfg(c)); A.changed(false); } build(); return; }
   if (drag && drag.c) { const c = drag.c; drag = null; store(P.cfg(c)); A.changed(false); build(); return; }
   drag = null;
   if (moved) return;
@@ -233,7 +275,7 @@ function init(api) {
   $('vDraw').onclick = () => setDrawing(!drawing);
 }
 // the studio switched action / effect / file
-function reset() { sel = null; drag = down = null; if (drawing && target === 'fx' && !A.curFx()) setDrawing(false); }
+function reset() { sel = null; drag = down = null; backToFx(); if (drawing && target === 'fx' && !A.curFx()) setDrawing(false); }
 const spanMs = () => { const m = bodyMove(); if (!m || !m.enabled || m.path !== 'drawn' || !P.active(m.draw)) return null; const c = P.cfg(m.draw), t = A.timing(A.S.act), a = Math.max(0, +m.from_frame || 0) * t.fms + c.delay_ms; return [a, a + c.ms]; };
-return {bodySpan: spanMs, init, build: () => build(), frame: () => frameDraw(), reset, get drawing() { return drawing; }, get target() { return target; }, set target(v) { target = v; build(); }, screen: w => screen(w)};
+return {bodySpan: spanMs, init, build: () => build(), frame: () => frameDraw(), reset, get drawing() { return drawing; }, get target() { return target; }, set target(v) { target = v; autoBody = false; build(); }, screen: w => screen(w)};
 })();
