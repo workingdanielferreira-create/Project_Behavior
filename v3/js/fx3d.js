@@ -810,6 +810,7 @@ const SWING_DEFAULTS = {on: false, hand: 'R', start_frame: 0, end_frame: -1, min
 /* Slash style (Daniel 2026-12-05: "unique kinds of slash effects ... motion fx", like Kingdom Hearts / ZZZ / Wuthering
    Waves swings): swing3d.style = how the stroke's trail is shaped and moves (slashfx3d.js STYLES: band = the plain
    crescent, layered, strands, smear, ring, fan, angular, streak, wake, curl, stepped). Same samples, same hitbox. */
+const SW_CAM = new THREE.Quaternion();   // star / dot facing before the first draw(cam)
 const swStyles = () => (G.SLASHFX3D && G.SLASHFX3D.STYLES) || ['band'];
 /* depth_m (Daniel 2026-12-05 "let slash fx have thickness too", his pick: both): 3D thickness off the swing plane (0 =
    the flat sheet; > 0 = every part is a slab, front + back + edge walls). line_pct = weight of the thin parts (strands,
@@ -1082,7 +1083,7 @@ Runner.prototype.swingStep = function (ctx) {
           const N = q.M ? q.N.clone().applyMatrix3(q.M).normalize() : q.N;
           E.push({O, I, G: Gp, R, N, w, t: syn ? now - syn.age[i] : q.t, age: syn ? syn.age[i] : now - q.t});
         }
-        try { SX.build(sty, k.sm, {E, now, endT: k.open || k.endT === undefined ? -1 : k.endT, lag: kc.lag_ms, trail, look, seed: (k.id * 7919) % 1000 + 1, T}); }
+        try { SX.build(sty, k.sm, {E, now, cam: this._camQ || SW_CAM, endT: k.open || k.endT === undefined ? -1 : k.endT, lag: kc.lag_ms, trail, look, seed: (k.id * 7919) % 1000 + 1, T}); }
         catch (err) { console.error('slashfx3d', sty, err); }
       }
       k.sm.end(); keep.push(k); continue;
@@ -3245,7 +3246,7 @@ Runner.prototype.draw = function (cam, H, opts) {
   const ctx = this.ctx; this.cards.forEach(c => { c.used = false; }); this.toons.forEach(t => { t.used = false; }); this.auras.forEach(a => { a.used = false; });
   (this.swarms || []).forEach(s => { s.setVisible(!!ctx); if (ctx && s.view) try { s.view(cam); } catch (err) { console.error('fx3d view', err); } }); this.cbl.forEach(e => e.cb.setVisible(!!ctx)); (this.swStrokes || []).forEach(k => { k.mesh.setVisible(!!ctx); if (k.sm) k.sm.setVisible(!!ctx); }); (this.swGashes || []).forEach(g => g.setVisible(!!ctx));
   if (!ctx) { this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); return; }
-  const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position;
+  const hidden = !!(opts && opts.hidden), tanH = Math.tan(cam.fov * Math.PI / 360); this._camPos = cam.position; this._camQ = cam.quaternion;
   _cr.set(1, 0, 0).applyQuaternion(cam.quaternion); _cu.set(0, 1, 0).applyQuaternion(cam.quaternion); _cf.set(0, 0, 1).applyQuaternion(cam.quaternion);
   const groups = new Map(), solid = [];
   for (const l of this.lanes) for (const inst of l.player.insts) {
