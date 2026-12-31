@@ -788,6 +788,15 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
 Saving re-writes the file with three.js's exporter: the body comes back as one mesh per material and the file
 is bigger (about 1.5 MB for ronin_copy); Blender opens it the same (72 bones, 7 clips).
 
+### Effects layer (Mr D 2026-12-31)
+Section **Effects layer**: the current action's FX, weapon swing slash and ground impact FX play on the open model,
+from the character's `<name>.fxkit.json` (read with the characters folder, or **Load FX file…**). Same runtime as
+FX Studio 3D and the game (`js/rffx.js` runs `fx3d.js`), drawn as its own layer: the body still hides what passes
+behind it. **Transparency** fades the whole layer (0 % = full, 100 % = gone). **Dark stage** darkens the view while
+the action has effects (glows wash out on the pale stage). **Target** = how far in front aimed effects go.
+Preview only: nothing is saved into the model or the FX file. Not shown: FX Studio 3D's per-action movement
+(`move3d`: the body stays where the clip puts it), hit stop, camera shake and camera shots.
+
 ## Safe saves + ground check (Daniel 2026-12-05)
 
 **Safe saves.** Rig Forge 3D and FX Studio 3D both write `characters/<name>/<name>.fxkit.json` (Rig Forge 3D also

@@ -41,9 +41,9 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px;
   overflow: hidden; height: calc(100vh - 300px); min-height: 380px; }
 @media (max-width: 900px) { .stage { height: 60vh; } }
-#view, #over { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#view, #over, #fxLayer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #view { touch-action: none; }
-#over { pointer-events: none; }
+#over, #fxLayer { pointer-events: none; }
 .hud { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: var(--muted);
   pointer-events: none; line-height: 1.5; }
 .hud b { color: var(--fg); font-weight: 500; }
@@ -151,7 +151,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
 .refimg { position: absolute; left: 50%; top: 50%; max-height: 86%; max-width: none; pointer-events: none; z-index: 0;
   transform-origin: 50% 50%; image-rendering: auto; }
 .refimg.front { z-index: 3; }
-#view { z-index: 1; } #over { z-index: 2; } .hud, .drop { z-index: 4; }
+#view, #fxLayer { z-index: 1; } .stage.fxdark .hud { color: #c8d0e4; } #over { z-index: 2; } .hud, .drop { z-index: 4; }
 /* collapsible menu (Daniel 2026-11-22): every side section folds on its title; the whole menu can hide */
 .side > section > h2.fold { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; margin: -2px 0; padding: 2px 0; }
 .side > section > h2.fold::before { content: "▾"; font-size: 12px; width: 12px; color: var(--muted); transition: transform .12s; }
@@ -199,6 +199,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     <div class="stage" id="stage">
       <img id="refImg" class="refimg" alt="" hidden>
       <canvas id="view" aria-label="3D posing view"></canvas>
+      <canvas id="fxLayer" style="display:none"></canvas>
       <canvas id="over"></canvas>
       <div class="hud" id="hud"></div>
       <div class="camview" role="group" aria-label="Camera view">
@@ -463,6 +464,16 @@ details.adv[open] > summary { margin-bottom: 6px; }
       <div class="row"><label for="pYaw">Facing</label><input id="pYaw" type="range" min="-180" max="180" step="1" value="0"><output id="pYawOut">0°</output></div>
     </section>
 
+    <section aria-labelledby="h-fxl">
+      <h2 id="h-fxl">Effects layer</h2>
+      <label class="check"><input type="checkbox" id="fxlOn" checked> Show FX + swing slash</label>
+      <div class="row"><label for="fxlT">Transparency</label><input id="fxlT" type="range" min="0" max="100" step="1" value="0" class="grow"><output id="fxlTOut">0 %</output></div>
+      <label class="check" title="Glows are made for a dark arena: the stage darkens while the action has effects"><input type="checkbox" id="fxlDark" checked> Dark stage while effects show</label>
+      <div class="row"><label for="fxlDist">Target</label><input type="number" id="fxlDist" min="0.5" max="30" step="0.1" value="2.4" style="width:64px"><span class="readout">m in front (where aimed effects go)</span></div>
+      <div class="row"><button id="fxlLoad" title="Only needed without the characters folder">Load FX file…</button><input type="file" id="fxlFile" accept=".json,application/json" hidden></div>
+      <p class="readout" id="fxlInfo"></p>
+    </section>
+
     <section aria-labelledby="h-view">
       <h2 id="h-view">View</h2>
       <div class="checks">
@@ -497,6 +508,32 @@ details.adv[open] > summary { margin-bottom: 6px; }
 <script src="../js/editin.js"></script>   <!-- "Edit in" dropdown: carry the current work over to another studio -->
 <script src="../js/groundcheck.js"></script>   <!-- ground check: feet vs the ground, standing on nothing (shared with FX Studio 3D + the game) -->
 <script src="../js/weapons3d.js"></script>
+<!-- Effects layer: the FX runtime FX Studio 3D and the game use, same order -->
+<script src="../js/drawpath.js"></script>
+<script src="../../tools/fx/studio/fxkit.js"></script>
+<script src="../../tools/fx/studio/swordfx.js"></script>
+<script src="../../tools/fx/studio/hitfx.js"></script>
+<script src="../../tools/fx/studio/strikefx.js"></script>
+<script src="../../tools/fx/studio/kickfx.js"></script>
+<script src="../../tools/fx/studio/powerfx.js"></script>
+<script src="../../tools/fx/studio/gunfx.js"></script>
+<script src="../../tools/fx/studio/weaponfx.js"></script>
+<script src="../../tools/fx/studio/crescentfx.js"></script>
+<script src="../../tools/fx/studio/slashline.js"></script>
+<script src="../../tools/fx/studio/defendfx.js"></script>
+<script src="../../tools/fx/studio/presets.js"></script>
+<script src="../../tools/fx/studio/hyperfx.js"></script>
+<script src="../js/actcam.js"></script>
+<script src="../js/eblade3d.js"></script>
+<script src="../js/slashfx3d.js"></script>
+<script src="../js/slashfx_anime.js"></script>
+<script src="../js/cleave3d.js"></script>
+<script src="../js/flame3d.js"></script>
+<script src="../js/hitassist.js"></script>
+<script src="../js/fx3d.js"></script>
+<script src="../js/impact3d.js"></script>
+<script src="../js/formsets.js"></script>
+<script src="../js/rffx.js"></script>
 <script>
 /* Rig Forge 3D (V3).  Opens a character .glb (v3/RIG_SPEC.md rig) and saves everything back INTO it, in the
    scene extras pb_rig3d (version 2):
@@ -6466,6 +6503,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
   $("camAgain").onclick = function () { camView(CAM.view || "q34"); };
   $("camFollow").onchange = function () { if (this.checked && CAM.follow) CAM.last = camCentre(camPts(CAM.follow)); };
 
+  var FXL = RFFX.init({S: S, place: place, renderer: renderer, camera: camera, CF: CF, scene: scene, gameMs: gameMs, frameCount: frameCount,
+    busy: function () { return !!(RING || PREV || S.exporting || tc.dragging || tcRot.dragging); }});
+
   (function loop() {
     requestAnimationFrame(loop);
     resize();
@@ -6501,7 +6541,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     else hud.textContent = "";
     gndTick();
     if (S.root && GND.now && GND.now.state !== "ground") hud.innerHTML += ' · feet: <b style="color:' + GroundCheck.STATES[GND.now.state].col + '">' + GroundCheck.STATES[GND.now.state].label + "</b>";
-    SkinDent.draw(S.action && S.root, S.clip, S.action ? S.action.time : 0, function () { renderer.render(scene, camera); });
+    SkinDent.draw(S.action && S.root, S.clip, S.action ? S.action.time : 0, function () { FXL.draw(function () { renderer.render(scene, camera); }); });
     drawOverlay();
     var sg = dopeSig(); if (sg !== DOPE.sig) { DOPE.sig = sg; drawDope(); }
     filmTick(); refLayout();
@@ -6513,7 +6553,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
     for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     loadArrayBuffer(buf.buffer, window.PB_EMBED_NAME || "character.glb", null);
   }
-  window.__rf3d = S; window.__rf3dView = {camera: camera, orbit: orbit, tc: tc};
+  window.__rf3d = S; window.__rf3dFx = FXL; window.__rf3dView = {camera: camera, orbit: orbit, tc: tc};
   /* the other key-pose tools on a frame-by-frame action with no key pose: keyed just before their own handler runs */
   (function () {
     var mark = null;
