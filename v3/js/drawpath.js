@@ -5,7 +5,10 @@
      {on, pts: [{p: [forward, up, side] m, a: 'me' | 'target' | 'spot', c: corner}], ms (travel time), delay_ms,
       ease 'linear' | 'in' | 'out' | 'inout', str (0..100, how strong the ease is) = the LAST section,
       cks: [{s (0..1 along the line), t (ms), ease, str (the section that ENDS here), fx (effect id to start),
-             act (action to start)}], face, end 'vanish' | 'stay', spread_m}
+             act (action to start), renew (this effect starts again here), leave (a copy stays here)}],
+      face, end 'vanish' | 'stay', spread_m, hold_ms (stays at the end), copies (1 = just itself), gap_ms (between copies)}
+   A point may also have snap (the stretch arriving at it takes no time) and wait_ms (stops there). ms is then the pace
+   of the line without them: atT() plays them, total() is the real start-to-end time.
    Each point sticks to me (the fighter as it moves), the target (as it moves) or the spot (where the fighter stood when
    it began). forward = toward the target at that moment, side = the fighter's right, up = over the feet.
    Curve: centripetal Catmull-Rom through every point (no loops or cusps with uneven spacing); a corner point splits it,
@@ -22,15 +25,16 @@ const eased = (k, str, u) => { const s = clamp(num(str, 100), 0, 100) / 100; ret
 function cfg(p) {
   p = p || {};
   const pts = (Array.isArray(p.pts) ? p.pts : []).filter(q => q && Array.isArray(q.p))
-    .map(q => ({p: [num(q.p[0], 0), num(q.p[1], 0), num(q.p[2], 0)], a: ANCH.indexOf(q.a) >= 0 ? q.a : 'me', c: !!q.c}));
+    .map(q => ({p: [num(q.p[0], 0), num(q.p[1], 0), num(q.p[2], 0)], a: ANCH.indexOf(q.a) >= 0 ? q.a : 'me', c: !!q.c, snap: !!q.snap, wait_ms: clamp(num(q.wait_ms, 0), 0, 60000)}));
   const ms = Math.max(MIN_CK_MS, num(p.ms, 800));
   let ls = 0, lt = 0;
   const cks = (Array.isArray(p.cks) ? p.cks : []).filter(Boolean).slice().sort((a, b) => num(a.s, 0) - num(b.s, 0)).map(k => {
     ls = clamp(Math.max(num(k.s, 0), ls), 0, 1); lt = clamp(Math.max(num(k.t, 0), lt), 0, ms);
-    return {s: ls, t: lt, ease: EASES.indexOf(k.ease) >= 0 ? k.ease : 'linear', str: clamp(num(k.str, 100), 0, 100), fx: k.fx || '', act: k.act || ''};
+    return {s: ls, t: lt, ease: EASES.indexOf(k.ease) >= 0 ? k.ease : 'linear', str: clamp(num(k.str, 100), 0, 100), fx: k.fx || '', act: k.act || '', renew: !!k.renew, leave: !!k.leave};
   });
   return {on: p.on !== false, pts, ms, delay_ms: Math.max(0, num(p.delay_ms, 0)), ease: EASES.indexOf(p.ease) >= 0 ? p.ease : 'linear',
-    str: clamp(num(p.str, 100), 0, 100), cks, face: p.face !== false, end: p.end === 'stay' ? 'stay' : 'vanish', spread_m: Math.max(0, num(p.spread_m, 0))};
+    str: clamp(num(p.str, 100), 0, 100), cks, face: p.face !== false, end: p.end === 'stay' ? 'stay' : 'vanish', spread_m: Math.max(0, num(p.spread_m, 0)),
+    hold_ms: clamp(num(p.hold_ms, 0), 0, 60000), copies: clamp(Math.round(num(p.copies, 1)), 1, 24), gap_ms: clamp(num(p.gap_ms, 100), 16, 10000)};
 }
 const active = p => !!(p && p.on !== false && Array.isArray(p.pts) && p.pts.length >= 2);
 const endMs = c => c.delay_ms + c.ms;
@@ -55,6 +59,51 @@ function timeAt(c, s) {
   let lo = 0, hi = c.ms;
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (frac(c, m) < s) lo = m; else hi = m; }
   return hi;
+}
+
+/* ---- snaps and waits: the clock the line is played on ----
+   dot = each point's place on the line (curve().dotFrac). A snapped stretch is skipped, a wait stops the line. */
+const plain = c => !c.pts.some(q => q.snap || q.wait_ms);
+// [{a, b (line time, ms), snap} | {a, wait}] in order
+function spans(c, dot) {
+  const out = []; let a = 0;
+  c.pts.forEach((q, i) => {
+    if (i) { const b = Math.max(a, timeAt(c, dot[i])); out.push({a, b, snap: q.snap}); a = b; }
+    if (q.wait_ms) out.push({a, b: a, wait: q.wait_ms});
+  });
+  return out;
+}
+// line time reached after t real ms
+function toLine(c, t, dot) {
+  if (plain(c) || !dot || !(t > 0)) return t;   // still in the start delay
+  let real = 0;
+  for (const x of spans(c, dot)) {
+    if (x.wait) { if (t <= real + x.wait && t >= real) return x.a; real += x.wait; }
+    else if (!x.snap) { if (t <= real + x.b - x.a) return x.a + (t - real); real += x.b - x.a; }
+  }
+  return c.ms + Math.max(0, t - real);
+}
+// real time at which line time m is reached
+function toReal(c, m, dot) {
+  if (plain(c) || !dot) return m;
+  let real = 0;
+  for (const x of spans(c, dot)) {
+    if (x.wait) { if (x.a >= m) continue; real += x.wait; }
+    else if (x.b >= m) return real + (x.snap ? 0 : Math.max(0, m - x.a));
+    else if (!x.snap) real += x.b - x.a;
+  }
+  return real;
+}
+// real start-to-end time of the line (waits counted, snaps not)
+function total(c, dot) {
+  if (plain(c) || !dot) return c.ms;
+  return spans(c, dot).reduce((n, x) => n + (x.wait || (x.snap ? 0 : x.b - x.a)), 0);
+}
+const atT = (c, t, dot) => frac(c, toLine(c, t, dot));
+// make the whole start-to-end time v ms: the waits stay, the moving stretches stretch or squeeze
+function setTotal(c, v, dot) {
+  const wait = c.pts.reduce((n, q) => n + q.wait_ms, 0), moving = total(c, dot) - wait;
+  if (moving > 0) setMs(c, c.ms * Math.max(MIN_CK_MS, num(v, c.ms) - wait) / moving);
 }
 
 /* ---- the curve ---- */
@@ -159,10 +208,10 @@ function timeCk(c, i, t) {
 }
 function setMs(c, ms) { ms = Math.max(MIN_CK_MS * (c.cks.length + 1), num(ms, c.ms)); const k = ms / c.ms; c.cks.forEach(q => { q.t = Math.round(q.t * k); }); c.ms = ms; }
 // checkpoints whose time falls in (from, to] (ms after the path started) and start something
-function fired(c, from, to) { return c.cks.filter(k => (k.fx || k.act) && k.t > from && k.t <= to); }
+function fired(c, from, to) { return c.cks.filter(k => (k.fx || k.act || k.renew || k.leave) && k.t > from && k.t <= to); }
 // times of the 10 ms strokes, ending with the path's own end
 function ticks(c, step) { const out = []; step = step || 10; for (let t = 0; t < c.ms; t += step) out.push(t); out.push(c.ms); return out; }
 
-G.PATH3D = {EASES, ANCH, cfg, active, endMs, frac, timeAt, eased, curve, nearest, frame, world, local, build, addCk, moveCk, timeCk, setMs, fired, ticks};
+G.PATH3D = {EASES, ANCH, cfg, active, endMs, frac, toLine, toReal, total, atT, setTotal, timeAt, eased, curve, nearest, frame, world, local, build, addCk, moveCk, timeCk, setMs, fired, ticks};
 if (typeof module !== 'undefined' && module.exports) module.exports = G.PATH3D;
 })(typeof window !== 'undefined' ? window : globalThis);

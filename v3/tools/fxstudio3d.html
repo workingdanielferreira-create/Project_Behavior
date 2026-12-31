@@ -2113,7 +2113,10 @@ function measureTail() {
   // a black flame (flame3d.js) too
   const amMs = window.FLAME3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
     return FLAME3D.isFlame(e, c) ? Math.max(m, FLAME3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
-  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs, cvMs, amMs, slMs)) / TICK);
+  // a drawn path too (stretched over seconds, waits, late copies); its total is a little under this when points snap
+  const paMs = (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const p = e.fx3d && e.fx3d.path; if (!window.PATH3D || !PATH3D.active(p)) return m;
+    const c = PATH3D.cfg(p); return Math.max(m, Math.max(0, +e.start_frame || 0) * timing(S.act).fms + c.delay_ms + c.ms + c.hold_ms + c.pts.reduce((n, q) => n + q.wait_ms, 0) + (c.copies - 1) * c.gap_ms); }, 0);
+  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs, cvMs, amMs, slMs, paMs)) / TICK);
   S.measuring = true; S.simK = -1;
   try { for (let k = 0; k <= cap; k++) { simTo(k); if (k * TICK >= dur && S.runner.liveCount() > 0) last = k; } }
   finally { S.measuring = false; }

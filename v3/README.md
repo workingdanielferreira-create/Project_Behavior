@@ -1075,6 +1075,11 @@ strength); **Then** = start another effect of this action there (it no longer pl
 another action (game only). Saved as `effects[i].fx3d.path` / `action_settings[a].move3d.draw` with `path: 'drawn'`.
 An effect on a path keeps its look, spin, size and hits; its own FX movement is replaced. Not for blade swarms, ground
 cleaves or black flames. A body path only lasts as long as the action.
+**Timing and replication** (same panel): **Start to end (ms)** stretches or squeezes the whole line; each point can
+**snap here** (the stretch to it takes no time) and **wait (ms)**; **Wait at the end**; **Copies / every (ms)** sends more
+of the effect down the same line; a checkpoint's **Then** can **renew** the effect (it starts again from that spot and
+rides on) or **replicate** it (a copy stays there). Snap and wait work for the body's line too; copies, renew and
+replicate are for effects.
 
 **Action movement (`action_settings[a].move3d`, fxlive.js in the game).** `enabled`; start: `start_mode` stay / blink /
 dash (`start_ms`) to a spot `start_dist_m` from the target at `start_angle_deg` (0 = the fighter's side of the target,
