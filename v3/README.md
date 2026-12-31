@@ -1385,6 +1385,13 @@ eblade3d.js `SwingStroke`), Solo + Battle, game + FX Studio 3D preview. FX Studi
   radius, spread, drift, shortest / longest length, stagger, width. curl: turns, tightening, curl start, tail shrink,
   with / against the swing, width, trail length, fade time. stepped: hold per drawing, ghost on / opacity, width and
   position variety, ink outline.
+- Anime slash styles (Mr D 2026-12-30, from four action-game recordings; `js/slashfx_anime.js`, registered through
+  `SLASHFX3D.add`): `prism` (white-gold edge, teal glass, gold second crescent, shards), `azure` (blue plume with a
+  gold-rimmed frond fan), `sakura` (white ice crescent, crystals, petals, crimson ribbon), `neon` (laser rails, dot sheet,
+  glitch blocks, crossing beams); new designs `eclipse` (black void in a burning corona), `starfall` (linked stars that
+  flare in turn), `helix` (teal + gold ribbons winding a glass cut). Traits on each: `pal` (`style` = the style's own
+  colours, the default, the Colour field is not used; `mine` = tinted to it), `size_pct` (135), `glow_pct`,
+  `debris_pct`, `debris_life_pct`. Flat (no `depth_m`, no ink); one mesh with premultiplied blending. Hitbox unchanged.
 - Burst on hit (Daniel 2026-12-04, Ronin's ice theme): `burst` none / frost, `burst_color` ('' = the stroke's colour),
   `burst_size_pct`. Every hit the band LANDS (not a defended one; copies too) bursts there (fx3d.js `Runner.swingBurst` /
   `FrostBurst`, ticked in `swingStep`, ~0.75 s): a white flash, 9-14 faceted ice shards with ink backs flung along the

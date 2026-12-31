@@ -37,6 +37,7 @@ const NAMES = {band: 'Band (plain crescent)', layered: 'Layered sweep (three she
   wake: 'Motion lines (manga speed lines spreading)', curl: 'Whip curl (tail rolls into a spiral)', stepped: 'Held frames (redrawn on threes)'};
 // how long after a stroke's last sample its style keeps drawing (ms, on top of lag + trail); styles with timing traits: extraMs
 const EXTRA = {band: 0, layered: 220, strands: 120, smear: 0, ring: 380, fan: 0, angular: 0, streak: 480, wake: 160, curl: 260, stepped: 60};
+const EXTRA_FN = {};
 /* Style traits (Daniel 2026-12-06: "configure the unique traits of each of them. ie. overshoot, whether the overshoot fx
    lines go both ways or either way, how long the overshoot is etc"). swing3d.traits[style] = {key: value}; every key
    missing = its default here (= the look each style had before). Rows: {k, l, t: rng | sel | chk, min, max, step, d, o, h} (+ w / s from WHEN / RELAY below).
@@ -175,7 +176,7 @@ function extraMs(style, T, trail) {
   if (style === 'layered') return Math.max(EXTRA.layered, T.spark_life_ms * 0.75, longer(Math.max(T.under_len_pct, T.core_len_pct)));
   if (style === 'wake') return T.lag_ms + 90 + longer(T.len_max_pct);
   if (style === 'strands') return T.stagger_ms + 66 + longer(Math.max(T.len_outer_pct, T.len_inner_pct));
-  return EXTRA[style] || 0;
+  return EXTRA_FN[style] ? EXTRA_FN[style](T, trail) : EXTRA[style] || 0;
 }
 /* Hit reach (Doodo 2026-12-12, Blademaster's Form 1 normal "extended its range significantly but it doesn't hit"): a
    style that draws past the edge band toward the hilt (fan = the whole swept sheet from inner_pct of the blade; strands =
@@ -195,11 +196,13 @@ const BEND_GLSL = [
   '  return vec3( uBend.x + dir.x * sin( th ) * rr, cos( th ) * rr - uBend.w, uBend.z + dir.y * sin( th ) * rr );',
   '}'].join('\n');
 // aS.xyz = a line's direction, aS.w = half width: != 0 = the vertex is pushed sideways to face the camera (billboard line)
-const VS = ['attribute vec4 aC; attribute vec4 aS; varying vec4 vC;', BEND_GLSL,
+const VS = ['attribute vec4 aC; attribute vec4 aS; attribute float aK; varying vec4 vC; varying float vK;', BEND_GLSL,
   'void main() { vec3 p = ( modelMatrix * vec4( position, 1.0 ) ).xyz;',
   '  if ( aS.w != 0.0 ) { vec3 s = cross( aS.xyz, p - cameraPosition ); float l = length( s ); if ( l > 1e-6 ) p += s / l * aS.w; }',
-  '  vC = aC; gl_Position = projectionMatrix * viewMatrix * vec4( bendP( p ), 1.0 ); }'].join('\n');
-const FS = ['varying vec4 vC;', 'void main() { if ( vC.a <= 0.003 ) discard; gl_FragColor = vC; }'].join('\n');
+  '  vC = aC; vK = aK; gl_Position = projectionMatrix * viewMatrix * vec4( bendP( p ), 1.0 ); }'].join('\n');
+// uPM (anime styles, slashfx_anime.js): premultiplied output, so vK mixes solid colour (0) with added light (1) in one mesh
+const FS = ['uniform float uPM; varying vec4 vC; varying float vK;', 'void main() { if ( vC.a <= 0.003 ) discard;',
+  '  gl_FragColor = uPM > 0.5 ? vec4( vC.rgb * vC.a, vC.a * ( 1.0 - vK ) ) : vC; }'].join('\n');
 const FLAT = new THREE.Vector4(0, 0, 0, 0);
 const bendRef = () => (G.World3D && G.World3D.BEND) || FLAT;
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, x) => { const u = cl((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -213,16 +216,22 @@ function SlashMesh(scene) {
   g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aC', new THREE.BufferAttribute(this.C, 4).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aS', new THREE.BufferAttribute(this.S, 4).setUsage(THREE.DynamicDrawUsage));
+  this.K = new Float32Array(MAXV); g.setAttribute('aK', new THREE.BufferAttribute(this.K, 1).setUsage(THREE.DynamicDrawUsage));
   g.setIndex(new THREE.BufferAttribute(this.X, 1).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0); this.g = g;
-  this.mat = new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: {uBend: {value: bendRef()}}});
+  this.mat = new THREE.ShaderMaterial({vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: {uBend: {value: bendRef()}, uPM: {value: 0}}});
   this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
   this.nv = 0; this.ni = 0;
 }
 /* begin(glow, depth m, line weight x): depth > 0 = every strip is a slab that thick off its own plane (front + back +
    edge walls, Daniel 2026-12-05 "slash fx have thickness"); lw scales every thin part (lines, ink outlines, strands). */
-SlashMesh.prototype.begin = function (glow, depth, lw) { this.nv = 0; this.ni = 0; this.depth = Math.max(0, +depth || 0); this.lw = Math.max(0, isFinite(+lw) ? +lw : 1); this.mat.blending = glow ? THREE.AdditiveBlending : THREE.NormalBlending; this.mat.uniforms.uBend.value = bendRef(); };
-SlashMesh.prototype.v = function (P, c, a, S, w) {
-  if (this.nv >= MAXV) return -1; const i = this.nv++;
+SlashMesh.prototype.begin = function (glow, depth, lw) { this.nv = 0; this.ni = 0; this.depth = Math.max(0, +depth || 0); this.lw = Math.max(0, isFinite(+lw) ? +lw : 1); this.glow = !!glow; this.mat.uniforms.uPM.value = 0; this.mat.blending = glow ? THREE.AdditiveBlending : THREE.NormalBlending; this.mat.uniforms.uBend.value = bendRef(); };
+// premultiplied blending for this frame (after begin, which resets it)
+SlashMesh.prototype.premul = function () {
+  const m = this.mat; m.uniforms.uPM.value = 1; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation;
+  m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor;
+};
+SlashMesh.prototype.v = function (P, c, a, S, w, k) {
+  if (this.nv >= MAXV) return -1; const i = this.nv++; this.K[i] = this.glow ? 1 : cl(k || 0, 0, 1);
   this.P[i * 3] = P.x; this.P[i * 3 + 1] = P.y; this.P[i * 3 + 2] = P.z;
   this.C[i * 4] = c.r; this.C[i * 4 + 1] = c.g; this.C[i * 4 + 2] = c.b; this.C[i * 4 + 3] = cl(a, 0, 1);
   if (S) { this.S[i * 4] = S.x; this.S[i * 4 + 1] = S.y; this.S[i * 4 + 2] = S.z; this.S[i * 4 + 3] = w; } else { this.S[i * 4] = this.S[i * 4 + 1] = this.S[i * 4 + 2] = this.S[i * 4 + 3] = 0; }
@@ -289,7 +298,7 @@ SlashMesh.prototype.line = function (pts, W, col, A) {
   }
 };
 SlashMesh.prototype.end = function () {
-  const g = this.g; g.attributes.position.needsUpdate = true; g.attributes.aC.needsUpdate = true; g.attributes.aS.needsUpdate = true; g.index.needsUpdate = true;
+  const g = this.g; g.attributes.position.needsUpdate = true; g.attributes.aC.needsUpdate = true; g.attributes.aS.needsUpdate = true; g.attributes.aK.needsUpdate = true; g.index.needsUpdate = true;
   g.setDrawRange(0, this.ni);
 };
 SlashMesh.prototype.clear = function () { this.nv = this.ni = 0; this.g.setDrawRange(0, 0); };
@@ -614,5 +623,9 @@ function smoothW(E) {
   E.forEach((e, i) => { if (e.w > 1e-6) { e.I = e.O.clone().addScaledVector(e.R, -w[i]); e.w = w[i]; } });
 }
 function build(style, M, S) { const f = B[style]; if (!f) return; if (!S.T) S.T = traits(style); smoothW(S.E); f(M, S); }
-G.SLASHFX3D = {STYLES, NAMES, EXTRA, TRAITS, traits, extraMs, hitInner, SlashMesh, build};
+// another file's style (slashfx_anime.js): its rows, how long it hangs on past Lasts (ms) and its builder
+function add(key, name, rows, extra, builder) {
+  STYLES.push(key); NAMES[key] = name; TRAITS[key] = rows.map(r => Object.assign({}, r)); EXTRA[key] = 0; EXTRA_FN[key] = extra; B[key] = builder;
+}
+G.SLASHFX3D = {STYLES, NAMES, EXTRA, TRAITS, traits, extraMs, hitInner, SlashMesh, build, add};
 })(window);
