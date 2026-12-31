@@ -8,7 +8,7 @@
 (function (G) {
   'use strict';
   const TICK = 16, KEY = 'pbRf3dFxLayer';
-  function init(H) {   // H: {S, place, renderer, scene, camera, CF, gameMs, frameCount, busy()}
+  function init(H) {   // H: {S, place, renderer, scene, camera, CF, gameMs, frameCount, fileName(), busy()}
     const $ = id => document.getElementById(id), S = H.S, place = H.place;
     const opt = Object.assign({on: true, t: 0, dist: 2.4, dark: true}, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch (e) {} };
@@ -20,6 +20,43 @@
     const dummy = new THREE.Group(); fxScene.add(dummy);
     let run = null, imp = null, impDone = new Set(), simK = -1, actKey = {}, F = null, act = '', sig = '', fastSig = '', sigAt = 0,
         hRoot = null, hK = 1, hasFx = false, hipRest = null, override = null, fileSig = '', lastErr = '', note = '';
+
+    // Lock (Mr D 2026-12-31): the effect stays as made from the motion at the moment of locking (poses, chained moves,
+    // length, placement, anchors), whatever is edited afterwards. Per model file + action, until unticked or reload.
+    // FX file edits (FX Studio 3D) still show: they change the effect itself, not the character.
+    const locks = new Map(); let lockN = 0;
+    const lockKey = () => H.fileName() + '|' + S.clip;
+    const lock = () => (S.root && S.clip ? locks.get(lockKey()) || null : null);
+    function setLock(on) {
+      if (!S.root || !S.clips[S.clip]) return;
+      const base = {};   // every bone as it stood: one the clip has no track for stays put under later edits too
+      if (on) S.root.traverse(o => { if (o.isBone) base[o.name] = [o.position.toArray(), o.quaternion.toArray(), o.scale.toArray()]; });
+      if (on) locks.set(lockKey(), {id: ++lockN, base, clip: S.clips[S.clip].clone(), ms: H.gameMs(S.clip), frames: H.frameCount(S.clips[S.clip]),
+        pos: place.position.clone(), quat: place.quaternion.clone(), scale: place.scale.clone(), anchors: JSON.parse(JSON.stringify(S.data.anchors || {}))});
+      else locks.delete(lockKey());
+    }
+    // the locked motion's bone tracks on the open model (read directly: a mixer would skip values it thinks unchanged)
+    function lockPose(L, ms) {
+      if (L.root !== S.root) {
+        L.root = S.root; L.tracks = [];
+        L.clip.tracks.forEach(tr => {
+          const p = THREE.PropertyBinding.parseTrackName(tr.name), o = THREE.PropertyBinding.findNode(S.root, p.nodeName), k = p.propertyName;
+          if (o && (k === 'quaternion' || k === 'position' || k === 'scale')) L.tracks.push({o, k, f: tr.createInterpolant()});
+        });
+      }
+      const t = Math.min(ms / Math.max(1, L.ms), 1) * L.clip.duration;
+      S.root.traverse(o => { const b = o.isBone && L.base[o.name]; if (b) { o.position.fromArray(b[0]); o.quaternion.fromArray(b[1]); o.scale.fromArray(b[2]); } });
+      L.tracks.forEach(x => x.o[x.k].fromArray(x.f.evaluate(t)));
+    }
+    // fn with the placement group as locked (or as it is), then put back
+    function placed(L, fn) {
+      if (!L) return fn();
+      const p = place.position.clone(), q = place.quaternion.clone(), s = place.scale.clone();
+      place.position.copy(L.pos); place.quaternion.copy(L.quat); place.scale.copy(L.scale); place.updateMatrixWorld(true);
+      try { return fn(); } finally { place.position.copy(p); place.quaternion.copy(q); place.scale.copy(s); place.updateMatrixWorld(true); }
+    }
+    const snapBones = () => { const b = []; S.root.traverse(o => { b.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); }); return b; };
+    const putBones = b => { b.forEach(x => { x[0].position.copy(x[1]); x[0].quaternion.copy(x[2]); x[0].scale.copy(x[3]); }); place.updateMatrixWorld(true); };
 
     const say = t => { if (t !== note) { note = t; $('fxlInfo').textContent = t; } };
     const fxFile = () => (override && override.root === S.root ? override.F : H.CF.fx);
@@ -53,8 +90,8 @@
 
     function actionName() { const c = S.clip || '', m = c.match(/^(.*)@(\d)$/); return m ? {name: m[1], form: +m[2]} : {name: c, form: 0}; }
     function timing() {
-      const ms = Math.max(1, H.gameMs(S.clip)), t = (F.timing || {})[act] || {};
-      const frames = Math.max(1, +t.frames || H.frameCount(S.clips[S.clip]) || 1);
+      const L = lock(), ms = Math.max(1, L ? L.ms : H.gameMs(S.clip)), t = (F.timing || {})[act] || {};
+      const frames = Math.max(1, +t.frames || (L ? L.frames : H.frameCount(S.clips[S.clip])) || 1);
       return {ms, frames, fms: ms / frames};
     }
     function build() {
@@ -65,16 +102,17 @@
       if (window.STDACTS) STDACTS.fill(F);
       if (/@M$/.test(act) && !(F.effects || []).some(e => e.action === act)) act = act.slice(0, -2);
       const pal = (H.CF.ch && H.CF.ch.palette) || {};
-      run = new FX3D.Runner({fx: F, palette: pal, anchors3d: Object.keys(S.data.anchors || {}).length ? S.data.anchors : null, scene: fxScene,
+      const L0 = lock(), anch = L0 ? L0.anchors : S.data.anchors || {};
+      run = new FX3D.Runner({fx: F, palette: pal, anchors3d: Object.keys(anch).length ? anch : null, scene: fxScene,
         onHit: () => {}, onHitstop: () => {}, onShake: () => {}});
       const n = (F.effects || []).filter(e => e.action === act && e.enabled !== false).length;
-      const sw = FX3D.swingCfg(((F.action_settings || {})[act] || {}).swing3d).on, L = impList().length;
+      const sw = FX3D.swingCfg(((F.action_settings || {})[act] || {}).swing3d).on, L = impList().length, held = L0 ? ' (locked)' : '';
       const parts = [];
       if (n) parts.push(n + ' effect' + (n > 1 ? 's' : ''));
       if (sw) parts.push('weapon swing slash');
       if (L) parts.push(L + ' ground impact' + (L > 1 ? 's' : ''));
       hasFx = !!parts.length;
-      say(parts.length ? act + ': ' + parts.join(' + ') : act + ' has no effects or swing slash in the FX file.');
+      say(parts.length ? act + ': ' + parts.join(' + ') + held : act + ' has no effects or swing slash in the FX file.');
     }
     const impList = () => { const a = F && (F.action_settings || {})[act]; return window.Impact3D && a && Array.isArray(a.impact3d) ? a.impact3d : []; };
     function impStep(k, feet, T) {
@@ -91,8 +129,9 @@
     }
     const _h = new THREE.Vector3();
     function tickAt(k, t) {
-      const clip = S.clips[S.clip], ms = k * TICK;
-      S.action.time = Math.min(ms / t.ms, 1) * clip.duration; S.mixer.update(0); place.updateMatrixWorld(true);
+      const clip = S.clips[S.clip], ms = k * TICK, L = lock();
+      if (L) lockPose(L, ms); else { S.action.time = Math.min(ms / t.ms, 1) * clip.duration; S.mixer.update(0); }
+      place.updateMatrixWorld(true);
       // feet follow the clip's hips over the ground (the game carries the body along its root motion)
       const feet = new THREE.Vector3(0, 0, 0);
       if (S.bones.Hips && hipRest) { S.bones.Hips.getWorldPosition(_h); const yaw = place.rotation.y, s = place.scale.x,
@@ -112,33 +151,35 @@
     // run the FX up to tick k, then leave the model exactly as it was
     function simTo(k, t) {
       if (k === simK) return;
-      const bones = []; S.root.traverse(o => { bones.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
+      const bones = snapBones();
       const time = S.action.time, paused = S.action.paused;
       S.action.paused = false;
       try {
-        inGame(() => { while (simK < k) { simK++; tickAt(simK, t); } });
+        placed(lock(), () => inGame(() => { while (simK < k) { simK++; tickAt(simK, t); } }));
       } finally {
         S.action.time = time; S.mixer.update(0); S.action.paused = paused;
-        bones.forEach(b => { b[0].position.copy(b[1]); b[0].quaternion.copy(b[2]); b[0].scale.copy(b[3]); });
-        place.updateMatrixWorld(true);
+        putBones(bones);
       }
     }
     const restart = () => { if (run) run.reset(); if (imp) imp.clear(); impDone.clear(); actKey = {}; simK = -1; };
     // what a change of means the effects must be built again (checked 4 times a second; clip / model at once)
     function signature(now) {
-      const fast = (S.root ? S.root.uuid : '') + '|' + S.clip + '|' + (S.clips[S.clip] ? S.clips[S.clip].uuid : '') + '|' + (override && override.root === S.root ? override.n : '');
+      const L = lock();   // locked: nothing about the character counts any more
+      const fast = (S.root ? S.root.uuid : '') + '|' + S.clip + '|' + (L ? 'lock' + L.id : S.clips[S.clip] ? S.clips[S.clip].uuid : '') + '|' + (override && override.root === S.root ? override.n : '');
       if (fast === fastSig && now - sigAt < 250) return sig;
       fastSig = fast; sigAt = now;
       const file = fxFile(), D0 = S.data || {};
       fileSig = file ? JSON.stringify(file) : '';
+      if (L) return fast + '|' + fileSig + '|' + JSON.stringify([opt.dist, H.CF.ch && H.CF.ch.palette, D0.weapons]);
       return fast + '|' + fileSig + '|' + JSON.stringify([(D0.edits || {})[S.clip], D0.attach, D0.weapons, D0.anchors, D0.placement,
         S.clip ? H.gameMs(S.clip) : 0, S.clip && S.clips[S.clip] ? H.frameCount(S.clips[S.clip]) : 0, opt.dist, H.CF.ch && H.CF.ch.palette]);
     }
     function step() {   // bring the layer up to the frame on screen
       if (!opt.on || !S.root || !S.mixer || !S.action || !S.clips[S.clip]) {
-        if (run) dispose(); sig = '';
+        if (run) dispose(); sig = ''; $('fxlLock').checked = !!lock(); $('fxlLock').disabled = true;
         say(!opt.on ? 'Off.' : 'Open a model to see its effects.'); return false;
       }
+      $('fxlLock').checked = !!lock(); $('fxlLock').disabled = !S.clips[S.clip];
       if (H.busy()) return !!run;   // mid-drag / library preview: keep what is shown
       const now = performance.now(), s = signature(now);
       if (!fxFile()) { if (run) dispose(); sig = s; say('No FX file yet: connect the characters folder (Character panel) or load the .fxkit.json below.'); return false; }
@@ -146,7 +187,10 @@
       if (s !== sig) { sig = s; build(); actKey = {}; }
       if (!run) return false;
       const t = timing(), clip = S.clips[S.clip];
-      const k = Math.max(0, Math.round(Math.min(1, S.action.time / Math.max(1e-6, clip.duration)) * t.ms / TICK));
+      // the playhead's moment on the action as it is now. Locked: the same moment of the effect; an action since made
+      // shorter still runs through the whole locked effect
+      const L = lock(), span = Math.max(1, H.gameMs(S.clip), L ? L.ms : 0);
+      const k = Math.max(0, Math.round(Math.min(1, S.action.time / Math.max(1e-6, clip.duration)) * span / TICK));
       if (k < simK) {
         if (S.playing && k * TICK < 250) { actKey = {}; simK = -1; impDone.clear(); if (imp) imp.clear(); }   // looped: flying effects finish, as in the game
         else restart();
@@ -155,12 +199,14 @@
       return true;
     }
     function fxPass() {
-      const o = new THREE.Vector3(0, place.position.y, 0), r = H.renderer;
+      const L = lock(), o = new THREE.Vector3(0, L ? L.pos.y : place.position.y, 0), r = H.renderer;
       fxCam.fov = H.camera.fov; fxCam.aspect = H.camera.aspect; fxCam.zoom = H.camera.zoom;
       fxCam.near = H.camera.near / hK; fxCam.far = H.camera.far / hK;
       fxCam.position.copy(H.camera.position).sub(o).multiplyScalar(1 / hK).add(o);
       fxCam.quaternion.copy(H.camera.quaternion); fxCam.updateProjectionMatrix(); fxCam.updateMatrixWorld(true);
-      inGame(() => run.draw(fxCam, r.domElement.height));
+      const bones = L ? snapBones() : null;
+      try { placed(L, () => inGame(() => { if (L) { lockPose(L, simK * TICK); place.updateMatrixWorld(true); } run.draw(fxCam, r.domElement.height); })); }
+      finally { if (bones) putBones(bones); }
       if (imp) imp.setTime(simK * TICK / 1000);
       const enc = r.outputEncoding, auto = r.autoClear;
       r.outputEncoding = THREE.LinearEncoding; r.autoClear = false;
@@ -193,6 +239,7 @@
       }
     }
     // controls
+    $('fxlLock').onchange = function () { setLock(this.checked); sig = ''; this.blur(); };
     $('fxlOn').checked = !!opt.on; $('fxlT').value = opt.t; $('fxlDist').value = opt.dist;
     const show = () => { $('fxlTOut').textContent = Math.round(opt.t) + ' %'; };
     show();
@@ -209,7 +256,7 @@
       f.text().then(x => { const j = JSON.parse(x); if (!j || !Array.isArray(j.effects) && !j.action_settings) throw new Error('not an FX file');
         override = {root: S.root, F: j, n: ++loads}; opt.on = true; $('fxlOn').checked = true; }).catch(e => say('Could not read ' + f.name + ': ' + e.message));
     };
-    return {draw, state: () => ({run, imp, simK, act, F, hK, fxScene})};
+    return {draw, setLock, state: () => ({run, imp, simK, act, F, hK, fxScene})};
   }
   G.RFFX = {init};
 })(window);

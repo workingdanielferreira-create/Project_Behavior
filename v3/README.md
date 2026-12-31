@@ -794,6 +794,9 @@ from the character's `<name>.fxkit.json` (read with the characters folder, or **
 FX Studio 3D and the game (`js/rffx.js` runs `fx3d.js`), drawn as its own layer: the body still hides what passes
 behind it. **Transparency** fades the whole layer (0 % = full, 100 % = gone). **Dark stage** darkens the view while
 the action has effects (glows wash out on the pale stage). **Target** = how far in front aimed effects go.
+**Lock effect** (per action): on = the effect stays as made from the motion at that moment, whatever you do to the
+poses, chained moves, length, anchors or placement; off = it follows your edits. FX file edits still show, and changing
+the weapon's shape still resizes the slash. A lock lasts until you untick it or reload the page.
 Preview only: nothing is saved into the model or the FX file. Not shown: FX Studio 3D's per-action movement
 (`move3d`: the body stays where the clip puts it), hit stop, camera shake and camera shots.
 
