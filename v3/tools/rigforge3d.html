@@ -3835,7 +3835,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
       b.title = (k !== false ? "Key pose" : "In-between") + " · f" + fr;
       var cv = document.createElement("canvas"); cv.width = 88; cv.height = 104; b.appendChild(cv);
       b.appendChild(mk("span", "lab", String(fr)));
-      b.title += " · Ctrl+click: pick / unpick it for pose changes" + (k !== false ? " · drag: reorder (key frames stay put) · Alt+drag: move to the frame dropped on (Alt+Shift: copy) · picked ones move together" : "");
+      b.title += " · Ctrl+click: pick / unpick it for pose changes" + (k !== false ? " · drag: reorder (key frames stay put), or slide it between its neighbours" : " · drag: move this pose to the frame dropped on (it becomes a key pose)") + " · Alt+drag: move to the frame dropped on (Alt+Shift: copy) · picked ones move together";
       b.onclick = function (e) { frameClick(e, fr); };
       St.appendChild(b); FILM.todo.push([fr, cv]);
     })(f);
@@ -3949,8 +3949,9 @@ details.adv[open] > summary { margin-bottom: 6px; }
     box.addEventListener("pointerdown", function (e) {
       if (e.button !== 0 || !S.clip || e.ctrlKey || e.metaKey || (e.shiftKey && !e.altKey)) return;
       var b = e.target.closest ? e.target.closest("button") : null; if (!b || b.parentNode !== box || b.dataset.f == null) return;
-      var f = +b.dataset.f, keys = poseFrames(); if (keys.indexOf(f) < 0) return;      /* in-betweens don't drag */
-      FDRAG = {box: box, strip: strip, f: f, x0: e.clientX, id: e.pointerId, on: false, keys: keys, set: null,
+      var f = +b.dataset.f, keys = poseFrames(), p = picks(), tween = keys.indexOf(f) < 0; if (tween && !strip) return;
+      if (strip && p.indexOf(f) >= 0 && p.some(function (x) { return keys.indexOf(x) < 0; })) tween = true;   /* picked in-betweens come along */
+      FDRAG = {box: box, strip: strip, f: f, x0: e.clientX, id: e.pointerId, on: false, keys: keys, set: null, tween: tween,
         retime: strip && e.altKey, copy: strip && e.altKey && e.shiftKey, drop: null};
     });
     box.addEventListener("pointermove", function (e) {
@@ -3959,19 +3960,20 @@ details.adv[open] > summary { margin-bottom: 6px; }
         if (Math.abs(e.clientX - D.x0) < 5) return;
         D.on = true; box._eat = true; setPlaying(false);
         try { box.setPointerCapture(D.id); } catch (er) {}
-        D.set = dragSet(D.f, D.keys); box.classList.add("fdrag");
+        D.set = dragSet(D.f, D.tween ? everyFrame() : D.keys); box.classList.add("fdrag");
         Array.prototype.forEach.call(box.children, function (c) { if (c.dataset && D.set.indexOf(+c.dataset.f) >= 0) c.classList.add("dragging"); });
       }
       var r = box.getBoundingClientRect();                      /* scroll along near the ends */
       if (e.clientX < r.left + 36) box.scrollLeft -= 14; else if (e.clientX > r.right - 36) box.scrollLeft += 14;
       var d = fdragDrop(e); D.drop = d;
       Array.prototype.forEach.call(box.children, function (c) { c.classList.remove("dropb", "dropa", "dropon"); });
-      if (d) d.el.classList.add(D.retime ? "dropon" : (d.side === "b" ? "dropb" : "dropa"));
+      if (d) d.el.classList.add(D.retime || D.tween ? "dropon" : (d.side === "b" ? "dropb" : "dropa"));
     });
     function end(e) {
       var D = FDRAG; if (!D || D.box !== box) return; FDRAG = null;
       fdragClear(box);
       if (!D.on || !D.drop || (e && e.type === "pointercancel")) return;
+      if (D.tween) { dropTween(D); return; }
       if (D.retime) {
         var delta = shiftClamp(D.set, D.drop.on - D.f); if (!delta) { status("Dropped on the same frame: nothing moved."); return; }
         pushUndo(); shiftKeys(keyedPivots(), D.set, delta, D.copy); tidy(S.clip);
@@ -3980,6 +3982,7 @@ details.adv[open] > summary { margin-bottom: 6px; }
         spreadUi(); setFrame(D.f + delta); return;
       }
       var plan = reorderPlan(D.keys, D.set, D.drop.fx);
+      if (!plan && D.strip && D.set.length === 1 && slideKey(D)) return;
       if (!plan) { status("Dropped where " + (D.set.length > 1 ? "they" : "it") + " already " + (D.set.length > 1 ? "are" : "is") + ": nothing moved."); return; }
       pushUndo(); remapPivots(keyedPivots(), plan.m, plan.hk, plan.cap); remapPicks(plan.m);
       afterKeys(dragMsg(D.set, "*", "Reordered") + " → f" + D.set.map(function (f) { return plan.m[f]; }).join(", f") + " (key frames kept, poses swapped order).");
@@ -3993,6 +3996,57 @@ details.adv[open] > summary { margin-bottom: 6px; }
     box.addEventListener("dragstart", function (e) { e.preventDefault(); });
   }
   fdragSetup($("film"), false); fdragSetup($("strip"), true);
+  /* ---- in-betweens drag too (Mr D 2026-12-30: "they dont reposition to the new location"): the frame's pose, as shown,
+     becomes a key pose on the frame it is dropped on. Dropped on another key pose: nothing is overwritten, it is put
+     in at that spot and the frames between slide over by one. ✓ picks move together; the length never changes. */
+  function everyFrame() { var a = [], n = frameCount(S.clips[S.clip]), i; for (i = 0; i <= n; i++) a.push(i); return a; }
+  function keyFramesAsShown(names, frames) {                  /* the tween's own pose becomes a key: nothing looks different */
+    var n = S.clip, ed = S.data.edits[n] || {};
+    names.forEach(function (b) {
+      ["rot", "pos"].forEach(function (kind) {
+        var old = ed[b] && ed[b][kind]; if (!old || !old.length) return;
+        var add = frames.filter(function (f) { return !old.some(function (x) { return x.f === f; }); }).map(function (f) {
+          return kind === "rot" ? {f: f, q: rotDelta(old, f, new THREE.Quaternion(), n).normalize().toArray()} : {f: f, v: posDelta(old, f, new THREE.Vector3(), n).toArray()};
+        });
+        ed[b][kind] = old.concat(add).sort(function (a, c) { return a.f - c.f; });
+      });
+    });
+  }
+  function dropTween(D) {
+    var set = D.set.slice().sort(function (a, b) { return a - b; }), delta = shiftClamp(set, D.drop.on - D.f), plan = null, m = {}, flat = frameByFrame(S.clip), done = false;
+    if (!delta) { status("Dropped on the same frame: nothing moved."); return; }
+    /* list move: the grabbed frame lands ON the hovered one, the rest of the picks packed round it */
+    var all = everyFrame(), rest = all.filter(function (f) { return set.indexOf(f) < 0; });
+    var at0 = Math.max(0, Math.min(all.length - set.length, D.drop.on - set.indexOf(D.f)));
+    var moved = reorderPlan(all, set, at0 < rest.length ? rest[at0] - 0.5 : all.length - 0.5);
+    if (flat && !moved) { status("Dropped where " + (set.length > 1 ? "they already are" : "it already is") + ": nothing moved."); return; }
+    asKeys(flat, function () {
+      var keys = clipKeyFrames(S.clip), to = set.map(function (f) { return f + delta; });
+      var hits = !D.retime && to.some(function (f) { return set.indexOf(f) < 0 && keys.indexOf(f) >= 0; });
+      if (hits) { plan = moved; if (!plan) return; m = plan.m; }
+      else set.forEach(function (f) { m[f] = f + delta; });
+      pushUndo(); var names = keyedPivots(); keyFramesAsShown(names, set);
+      if (plan) remapPivots(names, m); else shiftKeys(names, set, delta, D.copy);
+      if (!D.copy) remapPicks(m);
+      tidy(S.clip); done = true;
+      var at = set.map(function (f) { return m[f]; });
+      afterKeys((D.copy ? "Copied" : "Moved") + " f" + set.join(", f") + " → f" + at.join(", f") + " (now key pose" + (at.length > 1 ? "s" : "") +
+        (plan ? "; the frames between slid over" : "") + ").");
+    });
+    if (!done) { status("Dropped where " + (set.length > 1 ? "they already are" : "it already is") + ": nothing moved."); return; }
+    FILM.anchor = m[D.f]; FILM.anchorClip = S.clip; if (flat) buildActs(); spreadUi(); setFrame(m[D.f]);
+  }
+  /* a key pose dragged over in-betweens only (same order): it goes to that frame, never onto or past its neighbours.
+     The key poses on the first and last frame stay there. */
+  function slideKey(D) {
+    var i = D.keys.indexOf(D.f), n = frameCount(S.clips[S.clip]);
+    if (D.drop.on === D.f || D.f === 0 || D.f === n) return false;
+    var lo = i > 0 ? D.keys[i - 1] + 1 : 0, hi = i < D.keys.length - 1 ? D.keys[i + 1] - 1 : n, to = Math.max(lo, Math.min(hi, D.drop.on));
+    if (to === D.f) return false;
+    var m = {}; m[D.f] = to;
+    pushUndo(); shiftKeys(keyedPivots(), [D.f], to - D.f); tidy(S.clip); remapPicks(m);
+    afterKeys("Moved key pose f" + D.f + " → f" + to + "."); spreadUi(); setFrame(to); return true;
+  }
   $("kpDel").onclick = function () { delKey(true); };
   $("frDel").onclick = function () { delFrames(); };
   /* duplicate (v1: the copy goes in right after this key pose, always): a free frame between it and the next key

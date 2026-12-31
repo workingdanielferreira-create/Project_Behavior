@@ -729,6 +729,9 @@ Saves still write straight into the picked .glb. **Open .glb…** / drag and dro
   one), key shape = its ease, dashes = hold, faint ends = blend out. Click a key to jump to it (selects its
   pivot), click / drag empty space to scrub. ◆◀ / ▶◆ jump between keys.
 - **Drag frames to a new place (Daniel 2026-12-08)** in the key-pose film, the frame strip and the dope sheet.
+  **In-betweens drag too** (strip, Mr D 2026-12-30): drag one onto a frame = its pose, as shown, becomes a key pose there;
+  dropped on another key pose it slides in and the frames between move over by one (nothing is overwritten, same length).
+  A key pose dragged over in-betweens only moves to that frame (between its neighbours).
   **Plain drag = reorder**: the poses swap ORDER, every key frame number stays where it is (slots = that row's key
   frames; the dragged poses go in as one block where they are dropped, pose i of the new order lands on slot i;
   ease / steps travel with the key, a hold scales with its new gap). Film: a bar marks the drop gap. Dope sheet: All

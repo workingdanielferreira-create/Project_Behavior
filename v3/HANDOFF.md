@@ -2,6 +2,10 @@
 
 Read this first in a new session to pick up the V3 (3D) work where it stopped.
 
+## Rig Forge 3D: in-betweens drag again (2026-12-30)
+Mr D: dragging in-between frames did not move them. The frame strip refused it (only key poses dragged; PR 759 kept key poses, so in-betweens are back).
+Claude's calls: the dropped in-between becomes a key pose on that frame; dropped on a key pose the frames between slide over. Checked headless only.
+
 ## Hit assist for the swing slash (2026-12-30)
 Mr D: "make it easier to actually hit the enemy ... add a feature to the FX Studio". README "Hit assist". Cause: the slash only hit a 0.5 m ball round the
 enemy's middle, and with no lock nothing aims, so 39 % of close swings missed. Claude's calls, not his: on at Normal for every character, only for his own
