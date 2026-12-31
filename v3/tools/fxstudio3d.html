@@ -170,6 +170,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
         <button id="vPlanes" type="button" aria-pressed="true" title="Outline the plane each live FX lies in">Planes</button>
         <button id="vAnchors" type="button" aria-pressed="false" title="Show the body's FX anchors">Anchors</button>
         <button id="vAssist" type="button" aria-pressed="true" title="Show where the swing slash can hit: the arc in front of the fighter with its hit assist (yellow while the slash is live)">Hit area</button>
+        <button id="vDraw" type="button" aria-pressed="false" title="Draw the path an effect or your body travels: click to add points, drag to move them">Draw path</button>
         <button id="vPath" type="button" aria-pressed="true" title="Show the body's movement path">Path</button>
         <select id="camSel" aria-label="Camera"><option value="">Camera…</option><option value="side">Side</option><option value="front">Behind fighter</option><option value="top">Top</option><option value="three">3/4</option></select>
         <select id="bgSel" aria-label="Backdrop" title="Stage backdrop. Auto = the dark stage, and a light one while this action has a black flame (Amaterasu), which cannot be seen on the dark one. Preview only, remembered in this browser"><option value="auto">Backdrop: auto</option><option value="dark">Backdrop: dark</option><option value="light">Backdrop: light</option></select>
@@ -286,6 +287,11 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
       <div id="moveSteps"></div>
     </section>
 
+    <section id="secPath"><h2>Drawn path <small id="pathOut"></small></h2>
+      <p class="note">Draw how an effect, or your body, travels. Blue strokes are 10 ms apart: wide spacing is fast.</p>
+      <div id="pathForm"></div>
+    </section>
+
     <section id="secSwing"><h2>Weapon swing slash <small>this action</small></h2>
       <p class="note">The held 3D weapon leaves a crescent along the arc of its swing while this action plays: a faster swing = a thicker crescent. It can also be the action's hitbox.</p>
       <div id="swingForm"></div>
@@ -385,6 +391,8 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../lib/TransformControls.js"></script>
 <script src="../js/keytween.js"></script>
 <script src="../js/retarget.js"></script>
+<script src="../js/drawpath.js"></script>   <!-- hand-drawn FX / body paths (shared with the game) -->
+<script src="../js/pathedit.js"></script>   <!-- "Drawn path": draw them in the 3D view -->
 <script src="../js/fxsafe.js"></script>
 <script src="../js/stdacts.js"></script>   <!-- standard actions (heavy, projectile, grab, special mode) -->
 <script src="../js/livesync.js"></script>   <!-- live sync: saves in the other V3 studios show up here (and ours there) -->   <!-- safe saves: merge with the file on disk + _backups (shared with Rig Forge 3D) -->
@@ -1641,17 +1649,17 @@ const MOVE = [
   {l: 'Dash (ms)', p: 'start_ms', t: 'num', step: 10, show: v => v.enabled && v.start_mode === 'dash'},
   {l: 'Path', t: 'h', show: v => v.enabled && v.frame !== 'self'},
   {l: 'Steps window', t: 'h', show: v => v.enabled && v.frame === 'self'},
-  {l: 'Path', p: 'path', t: 'sel', o: [['none', 'none (stays at the start spot)'], ['line', 'line'], ['leap', 'leap'], ['arc', 'arc (curves to a side)'], ['zigzag', 'zigzag'], ['flank', 'flank (round the target)'], ['hit_retreat', 'hit & retreat (there and back)']], s: true, show: v => v.enabled && v.frame !== 'self'},
+  {l: 'Path', p: 'path', t: 'sel', o: [['none', 'none (stays at the start spot)'], ['line', 'line'], ['leap', 'leap'], ['arc', 'arc (curves to a side)'], ['zigzag', 'zigzag'], ['flank', 'flank (round the target)'], ['hit_retreat', 'hit & retreat (there and back)'], ['drawn', 'drawn by hand (Drawn path panel)']], s: true, show: v => v.enabled && v.frame !== 'self'},
   {l: 'From frame', p: 'from_frame', t: 'num', step: 1, min: 0, show: v => v.enabled && (v.frame === 'self' || v.path !== 'none'), h: 'Free movement: the steps begin here (after a start dash)'},
-  {l: 'To frame', p: 'to_frame', t: 'num', step: 1, show: v => v.enabled && (v.frame === 'self' ? v.steps_fit : v.path !== 'none'), h: '-1 = the end of the action'},
+  {l: 'To frame', p: 'to_frame', t: 'num', step: 1, show: v => v.enabled && (v.frame === 'self' ? v.steps_fit : v.path !== 'none' && v.path !== 'drawn'), h: '-1 = the end of the action'},
   {l: 'Fit steps to window', p: 'steps_fit', t: 'chk', s: true, show: v => v.enabled && v.frame === 'self', h: 'On: the whole step list (delays included) is stretched or squeezed to run exactly from From frame to To frame. Off: steps use their own ms (anything past the action\'s end is cut)'},
-  {l: 'Ends (m)', p: 'end_dist_m', t: 'rng', min: -3, max: 15, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none', h: 'Distance from the target where it ends'},
-  {l: 'End angle (°)', p: 'end_angle_deg', t: 'rng', min: -180, max: 180, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none', h: '0 = this side of the target, 180 = behind it'},
-  {l: 'End height (m)', p: 'end_height_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none', h: 'Over the target\'s feet. Below 0 = ends under the baseline and stays there until it jumps, is hit or a move lifts it (type any value)'},
+  {l: 'Ends (m)', p: 'end_dist_m', t: 'rng', min: -3, max: 15, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none' && v.path !== 'drawn', h: 'Distance from the target where it ends'},
+  {l: 'End angle (°)', p: 'end_angle_deg', t: 'rng', min: -180, max: 180, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none' && v.path !== 'drawn', h: '0 = this side of the target, 180 = behind it'},
+  {l: 'End height (m)', p: 'end_height_m', t: 'rng', min: -8, max: 8, step: 0.1, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none' && v.path !== 'drawn', h: 'Over the target\'s feet. Below 0 = ends under the baseline and stays there until it jumps, is hit or a move lifts it (type any value)'},
   {l: 'Arc / leap (m)', p: 'arc_m', t: 'rng', min: 0, max: 8, step: 0.1, show: v => v.enabled && v.frame !== 'self' && ['leap', 'arc', 'zigzag', 'flank'].indexOf(v.path) >= 0},
   {l: 'Zigs', p: 'zigs', t: 'num', step: 1, min: 1, show: v => v.enabled && v.frame !== 'self' && v.path === 'zigzag'},
   {l: 'Side', p: 'side', t: 'sel', o: ['left', 'right', 'random'], show: v => v.enabled, h: 'Mirrors the move. Free movement: + sideways / + orbit degrees go toward this side'},
-  {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none'},
+  {l: 'Ease', p: 'ease', t: 'sel', o: () => FX3D.MOVE_EASES, show: v => v.enabled && v.frame !== 'self' && v.path !== 'none' && v.path !== 'drawn'},
   {l: 'Follows the target (%)', p: 'track_pct', t: 'rng', min: 0, max: 100, step: 5, show: v => v.enabled && v.frame !== 'self',
     h: 'Game: how much of the target\'s movement since the action began the move follows, blended in along the path (none at a "where it stands" start, all of it at the end spot), so a target that stepped away or was knocked back by the first hit is still struck. 0 = the spots stay where the target stood at the start (the old behaviour). The preview dummy never moves, so it looks the same here'},
   {l: 'Faces', p: 'face', t: 'sel', o: v => [['target', 'the target'], ['travel', 'where it travels']].concat(v.frame === 'self' ? [['forward', 'the start forward (locked)']] : []), show: v => v.enabled},
@@ -1921,7 +1929,7 @@ function multiSync() {   // from buildForms: another action / form = live off; a
   multiSnap(); for (const k in MULTI) multiBuild(MULTI[k]);
 }
 function buildForms() {
-  multiSync();
+  multiSync(); PATHEDIT.reset(); PATHEDIT.build();
   const e = curFx(), has = !!e;
   ['secPlace', 'secToon', 'secLook', 'secMotion', 'secHit', 'secAll', 'secJson'].forEach(id => { $(id).style.opacity = has ? '' : '.5'; });
   if (S.F) {
@@ -2079,7 +2087,8 @@ function buildBars() {
   let row = 0;
   const mv = FX3D.moveCfg(aset(S.act) && aset(S.act).move3d);
   if (mv.enabled) { const b = document.createElement('div'); b.className = 'b mv'; const P = plan(), free = P && P.self;
-    const s = 0, e2 = free ? Math.min(tot, P.stepsEnd) : (mv.to_frame < 0 ? t.frames : mv.to_frame) * t.fms;
+    const span = mv.path === 'drawn' && !free && PATHEDIT.bodySpan();
+    const s = span ? span[0] : 0, e2 = span ? Math.min(tot, span[1]) : free ? Math.min(tot, P.stepsEnd) : (mv.to_frame < 0 ? t.frames : mv.to_frame) * t.fms;
     b.style.left = pct(s); b.style.width = pct(Math.max(t.fms, e2 - s)); b.style.top = '2px'; b.textContent = '↝ body ' + (free ? 'free · ' + (mv.steps || []).length + ' steps' : mv.path); box.appendChild(b); row = 1; }
   list.forEach(([e, i], j) => { const s = Math.max(0, +e.start_frame || 0) * t.fms, en = (+e.end_frame >= 0 ? (+e.end_frame + 1) : t.frames) * t.fms;
     const b = document.createElement('div'); b.className = 'b' + (i === S.sel ? ' sel' : '') + (e.enabled === false ? ' off' : '');
@@ -2566,6 +2575,9 @@ $('camTake').onclick = () => {
   changed(false); buildForms(); status('Camera shot taken from the view (side offset 0, flip off; the look point stays ' + c.look + ').');
 };
 
+PATHEDIT.init({$, S, cvs, cam, scene, tc, view, curFx, fxOf, fxBase, aset, actions, timing, actDur, pushUndo, changed, status, figFeet, dummyFeet, plan, buildForms: () => { buildForms(); buildActs(); },
+  bodyMove: () => mvObj()});
+
 /* ---------------------------------------------------------------- loop */
 let last = performance.now();
 function frame(now) {
@@ -2584,7 +2596,7 @@ function frame(now) {
       if (S.flash > 0) { S.flash -= dt; S.dummy.mat.color.setHex(0xff5a6a); } else S.dummy.mat.color.setHex(0x6a7088);
       gcStep(dt);   // the game camera (when on) / the shot's frustum (when off)
       S.runner.draw(cam, renderer.domElement.height, {});
-      impDraw(); drawPlanes(); drawAssist(); drawPath(); drawAnchors(); drawNums();
+      impDraw(); drawPlanes(); drawAssist(); drawPath(); PATHEDIT.frame(); drawAnchors(); drawNums();
       if ($('gizmo').value && !tc.dragging) syncGizmo();
       $('hud').innerHTML = '<b>' + esc(S.name) + '</b>' + (S.form ? ' <b style="color:#ffcf5a">[' + esc(fsName(S.form)) + ']</b>' : '') + ' · ' + esc(S.act) + '<br>live FX ' + S.runner.liveCount() + ' · hits on dummy ' + S.hits.length + ' · damage ' + (Math.round(S.dmg * 10) / 10);
       $('hitOut').textContent = S.hits.length ? S.hits.length + ' hit' + (S.hits.length > 1 ? 's' : '') + ', ' + Math.round(S.dmg * 10) / 10 + ' damage this play (' + [...new Set(S.hits.map(h => h.name))].slice(0, 4).join(', ') + ')' : 'No hit yet this play. Move the dummy or the FX start spot if it should be hit.';

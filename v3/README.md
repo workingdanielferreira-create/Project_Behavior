@@ -108,6 +108,7 @@ Settings and teams are saved between sessions.
 | `cleave3d.js` | **Ground cleaves** (shared with FX Studio 3D + World Studio 3D, hooked in by `fx3d.js`): a sprite effect with `fx3d.cv_style` set = one 3D cleave: fissure / furrow / cross crater / pressure wave / sky blade, slabs, light geysers, debris, its own hits; cuts the planet through `planet.js planetCleave` -> `world3d.js cleaveOp` |
 | `flame3d.js` | **Black flames** (`FLAME3D`, shared by the game + FX Studio 3D, hooked in by `fx3d.js`): a sprite effect with `fx3d.am_style` set = Amaterasu, folded black fire that lights on the target and burns outward (README "Black flames") |
 | `eblade3d.js` | **Ethereal blade swarms** (shared with FX Studio 3D, hooked in by `fx3d.js`): a blade effect with `fx3d.eb_swarm` on = one 3D swarm: portals, hundreds of blades, formation, strike, 3D blade hits |
+| `drawpath.js` | **drawn paths** (shared with FX Studio 3D; editor `pathedit.js`): an effect or the body rides a hand-drawn line with timed checkpoints |
 | `fx3d.js` | **FX 3D runtime** (shared with FX Studio 3D): the basic FX kinds as 3D cel-shaded shapes, the rest as FX Studio's 2D drawings on cards placed in 3D, 3D anchors from the bones, every-enemy hits (3D shapes hit with their 3D shape), `move3d` planner |
 | `fxlive.js` | real kits' FX in the fight (one `FX3D.Runner` per fighter) + per-action 3D body movement (`move3d`) |
 | `bladehop3d.js` | **Blade hop**: hop blade beacons in 3D, the Blade hop chain (throws real 3D blades, blinks onto blades), move3d "blinks onto a hop blade" |
@@ -1050,6 +1051,18 @@ of the effects that touched a target never dealt damage. Fixed in `fx3d.js` / `f
   (Blademaster's air crescents at 54 % / 54 deg circled 2 m round a point 5 m over the target's head and never hit).
 - **Swept test:** a fast free sprite / glow / technique is also tested at points along this tick's path
   (`Runner.sweep`), so a 150-200 px a tick homing punch can't skip over a body.
+
+**Drawn path (Mr D 2026-12-31; `js/drawpath.js` shared maths, `js/pathedit.js` the studio editor).** FX Studio 3D
+section **Drawn path** (or the **Draw path** button on the stage): draw, in the 3D view, how an **effect** or **your
+body** travels. Click empty space = add a point (on a plane facing you, so look from the side to set height), drag =
+move it (Shift = level), C = sharp corner, Delete = remove, Esc = stop, Ctrl + click the line = a point in the middle.
+Each point follows **me**, follows **the target**, or **stays where put** (where you stood when it began).
+Blue strokes are 10 ms apart (wide = fast; the game itself steps every 16 ms). **Checkpoints** (click the line): drag
+along the line to retime or type the time; each section has its own pace (steady / ease in / ease out / in and out +
+strength); **Then** = start another effect of this action there (it no longer plays on its own start frame) or begin
+another action (game only). Saved as `effects[i].fx3d.path` / `action_settings[a].move3d.draw` with `path: 'drawn'`.
+An effect on a path keeps its look, spin, size and hits; its own FX movement is replaced. Not for blade swarms, ground
+cleaves or black flames. A body path only lasts as long as the action.
 
 **Action movement (`action_settings[a].move3d`, fxlive.js in the game).** `enabled`; start: `start_mode` stay / blink /
 dash (`start_ms`) to a spot `start_dist_m` from the target at `start_angle_deg` (0 = the fighter's side of the target,
