@@ -419,6 +419,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 <script src="../js/slashfx_anime.js"></script>   <!-- anime swing slash styles (registers with slashfx3d.js) -->
 <script src="../js/cleave3d.js"></script>   <!-- ground cleaves (fx3d.js cv_*) -->
 <script src="../js/flame3d.js"></script>   <!-- black flames: Amaterasu (fx3d.js am_*) -->
+<script src="../js/slashprop3d.js"></script>   <!-- library slash FX (fx3d.js sl_*) -->
 <script src="../js/hitassist.js"></script>   <!-- hit assist of the swing slash (fx3d.js swingHits) -->
 <script src="../js/fx3d.js"></script>
 <script src="../js/impact3d.js"></script>   <!-- Impact FX: the 10 anime ground impacts ("Ground impact FX" section; the game plays them via js/impactlive.js) -->
@@ -1061,11 +1062,11 @@ function addEffects(list) { pushUndo(); S.F.effects = S.F.effects || []; let las
    (no card at all, no punch / kick ink or gritty card parts), by family, each family a collapsible group (closed at first;
    the open ones are remembered in this browser), plus a search box. The 2D presets stay in tools/fx/studio/presets.js
    (FX Studio) as reference; they are just not offered here. */
-{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []], ['Weapons 3D', EBLADE3D.WEAPON_PRESETS || []], ['Ground cleaves 3D', (window.CLEAVE3D && CLEAVE3D.PRESETS) || []], ['Black flames 3D', (window.FLAME3D && FLAME3D.PRESETS) || []]].forEach(([g, L]) => {
+{ if (window.EBLADE3D && window.FX_PRESETS) [['Ethereal blades 3D', EBLADE3D.PRESETS], ['3D blade + trail', EBLADE3D.BLADE3_PRESETS || []], ['Weapons 3D', EBLADE3D.WEAPON_PRESETS || []], ['Ground cleaves 3D', (window.CLEAVE3D && CLEAVE3D.PRESETS) || []], ['Black flames 3D', (window.FLAME3D && FLAME3D.PRESETS) || []], ['Slash FX 3D', window.SLASHPROP3D ? SLASHPROP3D.presets() : []]].forEach(([g, L]) => {
     if (!window.FX_PRESETS.some(p => p.group === g)) L.forEach(p => window.FX_PRESETS.push(p)); });   // V3-only presets (eblade3d.js)
-  const fam = e => window.FLAME3D && FLAME3D.isFlame(e, e.fx3d) ? 'Black flames' : window.CLEAVE3D && CLEAVE3D.isCleave(e, e.fx3d) ? 'Ground cleaves' : window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? (/^mesh:/.test(String((e.fx3d || {}).bs_shape || '')) ? 'Weapons (models)' : 'Blade throws & trails') : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
+  const fam = e => window.SLASHPROP3D && SLASHPROP3D.isSlash(e, e.fx3d) ? 'Slash FX (sword swings)' : window.FLAME3D && FLAME3D.isFlame(e, e.fx3d) ? 'Black flames' : window.CLEAVE3D && CLEAVE3D.isCleave(e, e.fx3d) ? 'Ground cleaves' : window.EBLADE3D && EBLADE3D.isSwarm(e, e.fx3d) ? 'Ethereal blades' : FX3D.blade3 && FX3D.blade3(e) ? (/^mesh:/.test(String((e.fx3d || {}).bs_shape || '')) ? 'Weapons (models)' : 'Blade throws & trails') : FX3D.hyperKind(e) ? (window.HYPERFX.isTransform((e.params || {}).style) ? 'Transformation FX' : window.HYPERFX.isPunch((e.params || {}).style) ? 'Punching FX' : 'Impact FX') : FX3D.strikeKind(e) ? 'Punches & kicks' : FX3D.bladeKind(e) ? 'Sword slashes & crescents' : FX3D.gunKind(e) ? 'Gunfire & ki barrage' : 'Lasers, beams, orbs, particles & impacts';
   const energyOnly = e => !['punch', 'kick'].includes(FX3D.strikeKind(e)) || ['fx_motion', 'fx_impact', 'fx_env'].every(k => { const v = (e.params || {})[k]; return v === 'energy' || v === 'off'; });
-  const FAMS = ['Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ground cleaves', 'Black flames', 'Ethereal blades', 'Weapons (models)', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
+  const FAMS = ['Slash FX (sword swings)', 'Transformation FX', 'Punching FX', 'Impact FX', 'Punches & kicks', 'Sword slashes & crescents', 'Ground cleaves', 'Black flames', 'Ethereal blades', 'Weapons (models)', 'Blade throws & trails', 'Gunfire & ki barrage', 'Lasers, beams, orbs, particles & impacts'];
   const g3 = {};
   (window.FX_PRESETS || []).forEach((p, i) => {
     const ef = (p.effects || []).filter(e => e && e.enabled !== false);
@@ -1093,7 +1094,9 @@ function addEffects(list) { pushUndo(); S.F.effects = S.F.effects || []; let las
   panel.addEventListener('keydown', ev => { if (ev.key === 'Escape') { show(false); btn.focus(); } });
   box.addEventListener('click', ev => { const b = ev.target.closest('.pp'); if (!b) return; const p = (window.FX_PRESETS || [])[+b.dataset.i]; if (!p) return;
     if (!S.F) { status('Load a character first.'); return; }
-    addEffects(p.effects.map(e => Object.assign({name: p.name}, e))); status('Added preset “' + p.name + '” to ' + S.act + '.'); });
+    // a library slash lands with the action's own swing: in the middle of its weapon swing frames, when it has them
+    const sw = p.group === 'Slash FX 3D' && ((S.F.action_settings || {})[S.act] || {}).swing3d, sf = sw && sw.on ? Math.max(0, Math.floor(sw.end_frame >= 0 ? (+sw.start_frame + +sw.end_frame) / 2 : +sw.start_frame || 0)) : null;
+    addEffects(p.effects.map(e => Object.assign({name: p.name}, e, sf == null ? null : {start_frame: sf, end_frame: sf + 1}))); status('Added preset “' + p.name + '” to ' + S.act + '.'); });
   $('newPrim').insertAdjacentHTML('beforeend', FXK.PRIMS.map(p => '<option>' + p + '</option>').join(''));
   $('newPrim').onchange = function () { const p = this.value; this.value = ''; if (!p || !S.F) return; addEffects([FXK.newEffect(p, S.act)]); };
   $('copyFrom').onchange = function () { const e = S.F && S.F.effects[+this.value]; this.value = ''; if (e) addEffects([Object.assign(clone(e), {name: (e.name || e.prim) + ' copy'})]); }; }
@@ -1156,7 +1159,9 @@ function form(box, spec, view, write, after, keyed) {
 }
 const writeFx = (p, v) => { const e = curFx(); if (!e) return; setP(e, p, v); dropKeyed(e, p); if (p === 'prim') { e.params = {}; FXK.normalize(e); } };
 const keyedFx = p => keyedOf(curFx(), p);
-function fxView(e) { const v = FXK.normalize(clone(e)); v.fx3d = FX3D.cfg3d(e); return v; }
+function fxView(e) { const v = FXK.normalize(clone(e)); v.fx3d = FX3D.cfg3d(e);
+  const SX = window.SLASHFX3D; if (SX && SX.traits) { const t = {}; SX.STYLES.forEach(st => { t[st] = SX.traits(st, v.fx3d.sl_traits); }); v.fx3d.sl_traits = t; }   // every trait slider shows its default
+  return v; }
 function anchorOpts() {
   const o = [['', '— the effect\'s own anchor —'], ['figure', 'figure (body centre)'], ['target', 'target'], ['root', 'root (ground under the body)']];
   Object.keys(FX3D.ANCHORS).forEach(k => { if (k !== 'root') o.push([k, k + ' · ' + FX3D.ANCHORS[k][0]]); });
@@ -1214,6 +1219,14 @@ function bsShapeOpts(v) {
 // ground cleave (cleave3d.js, Daniel 2026-12-06): any effect can be one; its 2D copy is then hidden
 const cvV0 = v => v.fx3d.render !== 'card' && v.fx3d.am_style !== 'amaterasu', cvV = v => cvV0(v) && !!v.fx3d.cv_style && v.fx3d.cv_style !== 'off', cvS = (...k) => v => cvV(v) && k.indexOf(v.fx3d.cv_style) >= 0;
 const amV = v => v.fx3d.render !== 'card' && v.fx3d.am_style === 'amaterasu';   // black flame (flame3d.js, Mr D 2026-12-29)
+// library slash (slashprop3d.js, Mr D 2026-12-31): any effect can be one
+const slV0 = v => !!window.SLASHPROP3D && v.fx3d.render !== 'card' && v.fx3d.am_style !== 'amaterasu', slV = v => slV0(v) && !!v.fx3d.sl_style && v.fx3d.sl_style !== 'off';
+function slTraitRows() {
+  const SX = window.SLASHFX3D, out = []; if (!SX || !SX.TRAITS) return out;
+  SX.STYLES.forEach(st => (SX.TRAITS[st] || []).forEach(r => out.push({l: r.l, p: 'fx3d.sl_traits.' + st + '.' + r.k, t: r.s && r.t === 'rng' ? 'num' : r.t, o: r.o, min: r.min, max: r.max, step: r.step, h: r.h, s: !!r.s,
+    show: v => slV(v) && v.fx3d.sl_style === st && (!r.w || r.w(v.fx3d.sl_traits[st]))})));
+  return out;
+}
 const ebV0 = v => v.prim === 'sprite' && (v.params || {}).shape === 'blade' && v.fx3d.render !== 'card', ebV = v => ebV0(v) && !!v.fx3d.eb_swarm;   // ethereal blade swarm (eblade3d.js)
 const TOON = [
   {l: 'Render', p: 'fx3d.render', t: 'sel', s: true, o: [['auto', 'auto (3D shape for the basic kinds, punches / kicks, slashes / crescents, guns / ki; card for the rest)'], ['3d', '3D cel-shaded shape'], ['card', '2D card (the drawing)']], h: 'A blade (not a 3D swarm): auto = a real 3D blade with a speed slash when it has a Laser trail, else a card; 3D = always the 3D blade'},
@@ -1276,6 +1289,29 @@ const TOON = [
   {l: 'Blade thickness (%)', p: 'fx3d.blade_thick_pct', t: 'rng', min: 0, max: 150, show: v => is3dV(v) && !!FX3D.bladeKind(v), h: 'How thick the 3D blade is, % of its width (a lens section with a ridge; 0 = flat)'},
   {l: 'Glow size (%)', p: 'fx3d.strike_glow_pct', t: 'rng', min: 10, max: 200, show: v => is3dV(v) && !!FX3D.bladeKind(v), h: 'Spheres for FX Studio\'s soft glows (head glint, bursts, flashes), % of the glow radius'},
   {l: 'Ground crescents on the floor', p: 'fx3d.strike_ground', t: 'chk', show: v => is3dV(v) && FX3D.bladeKind(v) === 'crescent', h: 'Ground drag / moonfall stand on the floor, sparks skid on it'},
+  {l: 'Slash FX (sword swing)', t: 'h', show: slV0},
+  {l: 'Slash style', p: 'fx3d.sl_style', t: 'sel', s: true, show: slV0, o: [['off', 'off · the effect as it is']].concat((window.SLASHFX3D ? SLASHFX3D.STYLES : []).map(k => [k, SLASHFX3D.NAMES[k] || k])),
+   h: 'Turns this effect into a free-standing sword slash in that weapon swing style: no weapon needed. Colour = the effect colour; Offset / Tilt / Yaw / Pitch / Size place it'},
+  {l: 'Cut', p: 'fx3d.sl_cut', t: 'sel', show: slV, o: window.SLASHPROP3D ? SLASHPROP3D.CUTS : []},
+  {l: 'Reach (m)', p: 'fx3d.sl_radius_m', t: 'rng', min: 0.3, max: 8, step: 0.05, show: slV},
+  {l: 'Width (m)', p: 'fx3d.sl_width_m', t: 'rng', min: 0.05, max: 3, step: 0.01, show: slV},
+  {l: 'Arc (deg)', p: 'fx3d.sl_arc_deg', t: 'rng', min: 20, max: 360, step: 5, show: slV},
+  {l: 'Swings in (ms)', p: 'fx3d.sl_sweep_ms', t: 'rng', min: 20, max: 1000, step: 5, show: slV, h: 'How long the cut takes to sweep its arc'},
+  {l: 'Lasts (ms)', p: 'fx3d.sl_lasts_ms', t: 'rng', min: 30, max: 1500, step: 10, show: slV, h: 'How long each part hangs before it fades'},
+  {l: 'Start delay (ms)', p: 'fx3d.sl_delay_ms', t: 'rng', min: 0, max: 3000, step: 10, show: slV},
+  {l: 'Cuts', p: 'fx3d.sl_count', t: 'rng', min: 1, max: 12, show: slV, s: true, h: 'More than 1 = a flurry: each cut goes back the other way at a new angle'},
+  {l: 'Between cuts (ms)', p: 'fx3d.sl_gap_ms', t: 'rng', min: 0, max: 1000, step: 5, show: v => slV(v) && v.fx3d.sl_count > 1},
+  {l: 'Unevenness (%)', p: 'fx3d.sl_vary_pct', t: 'rng', min: 0, max: 300, show: slV, h: 'How much angle, size and timing are shaken up, differently each play (0 = the same clean cut)'},
+  {l: 'Flies forward (m/s)', p: 'fx3d.sl_travel_m_s', t: 'rng', min: 0, max: 60, step: 0.5, show: slV, s: true, h: '0 = stays where it is cut; above 0 = a flying crescent wave'},
+  {l: 'Flies this far (m)', p: 'fx3d.sl_range_m', t: 'rng', min: 0.5, max: 50, step: 0.5, show: v => slV(v) && v.fx3d.sl_travel_m_s > 0},
+  {l: 'Moves with the fighter', p: 'fx3d.sl_follow', t: 'chk', show: slV},
+  {l: 'Glow', p: 'fx3d.sl_glow', t: 'chk', show: slV, h: 'Additive: lights up what is behind it'},
+  {l: 'Opacity (%)', p: 'fx3d.sl_alpha_pct', t: 'rng', min: 0, max: 100, show: slV},
+  {l: 'White core (%)', p: 'fx3d.sl_core_pct', t: 'rng', min: 0, max: 100, show: slV},
+  {l: 'Inner shade (%)', p: 'fx3d.sl_shade_pct', t: 'rng', min: 0, max: 100, show: slV},
+  {l: 'Thickness (m)', p: 'fx3d.sl_depth_m', t: 'rng', min: 0, max: 1, step: 0.01, show: slV},
+  {l: 'Line weight (%)', p: 'fx3d.sl_line_pct', t: 'rng', min: 0, max: 400, show: slV},
+  ...slTraitRows(),
   {l: 'Black flame (Amaterasu)', t: 'h', show: amV},
   {l: 'Starts on', p: 'fx3d.am_spot', t: 'sel', show: amV, o: [['chest', 'the chest'], ['head', 'the head'], ['hips', 'the hips'], ['feet', 'the feet'], ['random', 'a random spot each time']], h: 'The one spot on the target where the small first flame appears; it burns outward from there'},
   {l: 'Start delay (ms)', p: 'fx3d.am_delay_ms', t: 'rng', min: 0, max: 3000, step: 10, show: amV, h: 'After the effect starts: line the first flame up with the look / pose'},
@@ -2071,10 +2107,13 @@ function measureTail() {
   // a ground cleave (cleave3d.js) too
   const cvMs = window.CLEAVE3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
     return CLEAVE3D.isCleave(e, c) ? Math.max(m, CLEAVE3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
+  // a library slash (slashprop3d.js) too
+  const slMs = window.SLASHPROP3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
+    return SLASHPROP3D.isSlash(e, c) ? Math.max(m, SLASHPROP3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
   // a black flame (flame3d.js) too
   const amMs = window.FLAME3D ? (S.F.effects || []).filter(e => e.action === S.act && e.enabled !== false).reduce((m, e) => { const c = FX3D.cfg3d(e);
     return FLAME3D.isFlame(e, c) ? Math.max(m, FLAME3D.lengthMs(c) + Math.max(0, +e.start_frame || 0) * timing(S.act).fms) : m; }, 0) : 0;
-  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs, cvMs, amMs)) / TICK);
+  const cap = Math.ceil((dur + Math.max(TAIL_MS, swMs, cvMs, amMs, slMs)) / TICK);
   S.measuring = true; S.simK = -1;
   try { for (let k = 0; k <= cap; k++) { simTo(k); if (k * TICK >= dur && S.runner.liveCount() > 0) last = k; } }
   finally { S.measuring = false; }
