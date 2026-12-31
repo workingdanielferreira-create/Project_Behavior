@@ -8,10 +8,15 @@
 function fxRunner(f){if(f.fx3)return f.fx3;if(!f.k.fx2d||!window.FX3D||!window.FXK)return null;
   const src=f.k.src||{};const own=f.glb&&f.glb.body;
   const run=new FX3D.Runner({fx:src.fxkit||{},palette:src.palette||{},anchors3d:(own&&own.anchors3d)||null,scene,
-    onHit:(e,dmg,kb,inst,dir)=>fxHit(f,e,dmg,kb,inst,dir),
+    onHit:(e,dmg,kb,inst,dir)=>fxHit(f,e,dmg,kb,inst,dir),onPathAct:name=>pathAct(f,name),
     onHitstop:n=>{hitstopMs=Math.max(hitstopMs,n*TICK);},onShake:px=>{shake=Math.max(shake,Math.min(1.2,px*.05));}});
   const bones={};const bone=n=>{if(!f.glb)return null;if(!(n in bones))bones[n]=f.glb.model.getObjectByName(n)||null;return bones[n];};
   f.fx3={run,bone};return f.fx3;}
+// A drawn path's checkpoint starts another action (drawpath.js cks[].act): next sim tick, never while down, dazed or
+// already playing it; the running action is cut.
+function pathAct(f,name){later(1,()=>{if(!f.on||f.ko||f.stun>0||(f.act&&f.act.def&&f.act.def.n2d===name))return;
+  const k=f.k,all=[].concat(k.normals||[],Object.keys(k).map(s=>k[s]));const def=all.find(d=>d&&d.n2d===name)||(k.defOf&&k.defOf(name));if(!def)return;   // defOf = any action of the file
+  if(f.act)endAct(f);startAct(f,def,'react',name);});}
 // dir = fx3d.js kbDir: the effect's knockback angle (world unit vector, y up) or null; to sim axes [x, y, z up]
 function fxHit(f,e,dmg,kb,inst,dir){if(!e||e.ko||!e.on)return;const fx=inst.fx||{};if(f.k.starDraw&&f.k.starDraw[fx.action])inst._starHit=bodyC(e);   // starline3d.js: the line runs through where the beam last struck
   const kd=dir?[dir.x,dir.z,dir.y]:null;
@@ -108,9 +113,9 @@ function mv3Start(f,def){f.mv3=null;if(def&&def.track3d&&typeof ut3Start==='func
   // now (no target = its facing), so it runs without a target too
   // No lock (combo.js youFree, Daniel 2026-12-27): a move measured from the target is not played (the clip plays where you
   // stand); a free movement plays from you along your facing, its strike steps (homing) become waits, no boundary / tracking
-  let M2=M;const free=youFree(f);if(free&&M.frame!=='self')return;
+  let M2=M;const free=youFree(f);if(free&&M.frame!=='self'&&M.path!=='drawn')return;
   if(free)M2=Object.assign({},M,{bound:false,track_pct:0,steps:(Array.isArray(M.steps)?M.steps:[]).map(s=>s&&s.kind==='strike'?Object.assign({},s,{kind:'wait'}):s)});
-  const self=M.frame==='self';let e=free?null:enemyOf(f);if(!e||!e.on||e.ko){if(!self)return;e={x:f.x,y:f.y,z:f.z};}
+  const self=M.frame==='self';let e=free?null:enemyOf(f);if(!e||!e.on||e.ko){if(!self&&M.path!=='drawn')return;e={x:f.x,y:f.y,z:f.z};}   // a drawn path plays without a target (it lies along your facing)
   // start_mode blade (bladehop3d.js): onto one of its own hop blades (picked by blade_pick), at the blade's real 3D spot;
   // the movement frame is the sim's (x*K, z*K, y*K) = the FX frame (renderer.js VA) + (W/2, 0, H/2) * K
   let bb=null,bl;if(M.start_mode==='blade'&&typeof hopPick==='function'){bb=hopPick(f,M.blade_pick||'newest');if(bb)bl=new THREE.Vector3(bb.feet.x+W/2*K,bb.feet.y,bb.feet.z+H/2*K);}

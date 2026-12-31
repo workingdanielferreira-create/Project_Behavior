@@ -57,6 +57,7 @@ const DEF3D = {lay: 'auto', tilt_deg: 0, yaw_deg: 0, pitch_deg: 0, pivot: 'spawn
   strike_limb: 'auto', strike_glow_pct: 50, strike_spin_deg: 90, strike_ground: true, blade_thick_pct: 35,
   kb_dir: 'auto', kb_angle_deg: 0, kb_elev_deg: 0, kb_spread_deg: 0,
   card_fit: 'fx', card_size: 'exact', card_res_pct: 100,
+  path: null,   // a hand-drawn path the effect travels (drawpath.js; FX Studio 3D "Drawn path", Mr D 2026-12-31)
   rot_axis: 'facing', rot_centre: 'middle', rot_off: [0, 0, 0], spin_deg_s: 0, spin_dir: 'cw', spin_jit_pct: 0, spin_wobble_pct: 0,
   spin_ramp_ms: 0, spin_stop_ms: 0, turn_from_deg: 0, turn_to_deg: 0, turn_ms: 0, turn_ease: 'inout',
   bs_shape: 'lance', bs_bow_m: 1.2, bs_slash: true, bs_trail: 0, bs_w_min_m: 0.06, bs_w_max_m: 0.9, bs_spd_min: 10, bs_spd_max: 100,
@@ -117,7 +118,7 @@ function hyperKind(fx) {
 const TOON_NUMS = ['toon_bands', 'toon_core_pct', 'toon_shade_pct', 'toon_ink_m', 'toon_alpha_pct', 'toon_sides', 'laser_streak', 'laser_max_m',
   'laser_width_pct', 'beam_bulb_pct', 'beam_flare_pct', 'beam_wobble_pct', 'beam_width_pct', 'impact_shell_pct', 'impact_spikes', 'impact_spike_pct',
   'chunk_spread_pct', 'chunk_size_pct', 'strike_glow_pct', 'strike_spin_deg', 'blade_thick_pct'];
-const MOVE_PATHS = ['none', 'line', 'leap', 'arc', 'zigzag', 'flank', 'hit_retreat'];
+const MOVE_PATHS = ['none', 'line', 'leap', 'arc', 'zigzag', 'flank', 'hit_retreat', 'drawn'];   // drawn = move3d.draw (drawpath.js)
 // Free movement (Daniel 2026-12-01): `frame` 'self' = no homing. Spots are measured from the fighter itself along a
 // forward locked at the action's start (toward the target then, else its facing) and the move is a list of `steps`.
 const MOVE_FRAMES = ['target', 'self'];
@@ -133,7 +134,7 @@ const START_MODES = ['stay', 'blink', 'dash', 'blade'];   // blade = blinks onto
 const MOVE_EASES = ['inout', 'linear', 'in', 'out'];
 const MOVE_DEFAULTS = {enabled: false, start_mode: 'stay', start_dist_m: 2.5, start_angle_deg: 0, start_height_m: 0, start_ms: 120,
   path: 'line', from_frame: 0, to_frame: -1, end_dist_m: 0.9, end_angle_deg: 0, end_height_m: 0, arc_m: 1.5, side: 'left', zigs: 3,
-  ease: 'inout', face: 'target', blade_pick: 'newest',
+  ease: 'inout', face: 'target', blade_pick: 'newest', draw: null,
   // track_pct (2026-12-11, Blademaster air attacks "won't home onto the target"): measured from the target, the move
   // used to aim at where the target stood when the action STARTED, so a target that moved (or was knocked back by the
   // first hit) was missed. Now the spots follow the target live: track_pct % of the target's move since the start is
@@ -225,6 +226,33 @@ function byAction(F) {
   }
   return by;
 }
+
+// Effects a path checkpoint starts (drawpath.js cks[].fx) leave their action's own schedule: {action: {id: effect}}.
+function takeHeld(F, by) {
+  const P = G.PATH3D, held = {}; if (!P) return held;
+  // a swarm / cleave / flame places itself: its path never runs, so it holds nothing
+  const runs = e => { const c = e._c3; return !((G.EBLADE3D && G.EBLADE3D.isSwarm(e, c)) || (G.CLEAVE3D && G.CLEAVE3D.isCleave(e, c)) || (G.FLAME3D && G.FLAME3D.isFlame(e, c))); };
+  const refs = path => path && P.active(path) ? (path.cks || []).map(k => k && k.fx).filter(Boolean) : [];
+  const AS = (F && F.action_settings) || {}, T = (F && F.timing) || {};
+  Object.keys(by).forEach(a => {
+    const byId = {}; by[a].forEach(e => { byId[fxId(e)] = e; });
+    const out = e => runs(e) ? refs(e._c3.path).filter(id => id !== fxId(e) && byId[id]) : [];
+    // the body's line only fires while the action plays
+    const m = AS[a] && AS[a].move3d, body = [];
+    if (m && m.enabled && m.path === 'drawn' && m.frame !== 'self' && P.active(m.draw)) {
+      const c = P.cfg(m.draw), t = T[a] || {}, fms = +t.frame_ms || FXK.TICK_MS, end = Math.max(1, +t.frames || 1) * fms, t0 = Math.max(0, num(m.from_frame, 0)) * fms + c.delay_ms;
+      c.cks.forEach(k => { if (k.fx && byId[k.fx] && t0 + k.t < end) body.push(k.fx); });
+    }
+    const named = new Set(body); by[a].forEach(e => out(e).forEach(id => named.add(id)));
+    if (!named.size) return;
+    // held = named by a checkpoint AND reachable from something that does start (so a loop A -> B -> A keeps playing)
+    const got = new Set(), todo = by[a].filter(e => !named.has(fxId(e))).reduce((l, e) => l.concat(out(e)), body.slice());
+    while (todo.length) { const id = todo.pop(); if (got.has(id)) continue; got.add(id); todo.push(...out(byId[id])); }
+    by[a] = by[a].filter(e => { const id = fxId(e); if (!got.has(id)) return true; (held[a] || (held[a] = {}))[id] = e; return false; });
+  });
+  return held;
+}
+function fxId(e) { return String(e.id || e.name || ''); }
 
 /* ---------------------------------------------------------------- ink-edged card material */
 const INK_FRAG = [
@@ -478,7 +506,7 @@ const UPV = new THREE.Vector3(0, 1, 0);
 /* o = {fx: fxkit json, palette {body, accent}, anchors3d: pb_rig3d anchors or null, scene,
         onHit(enemyRef, damage, knockback, inst), onHitstop(ticks), onShake(px)} */
 function Runner(o) {
-  this.o = o; this.by = byAction(o.fx); this.lanes = []; this.cards = []; this.toons = []; this.auras = []; this.ctx = null; this.cur = null;
+  this.o = o; this.by = byAction(o.fx); this.held = takeHeld(o.fx, this.by); this.stamp = 0; this.lanes = []; this.cards = []; this.toons = []; this.auras = []; this.ctx = null; this.cur = null;
   this.hurtNow = null; this.curEnemy = null; this.laneId = 0; this.defended = 0; this.landed = 0; this.swarms = []; this._ebDir = null; this.cbl = []; this.tickN = 0; this.swS = {}; this.swStrokes = []; this.swPool = []; this.swT = 0; this.swKey = null; this.swHit = new Map();
   const F = o.fx || {}, pal = o.palette || {}, rgb = h => FXK.hexRgb(h || '#ffffff', [255, 255, 255]), sp = F.space || {};
   this.lut = FXK.buildLut([rgb(pal.body), rgb(pal.accent)]);
@@ -509,6 +537,7 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
   const facing = () => { _kh.set(ctx.facing ? ctx.facing.x : 1, 0, ctx.facing ? ctx.facing.z : 0); };
   if (c.kb_dir === 'facing') facing();
   else if (c.kb_dir === 'travel' && this._ebDir) { _kh.set(this._ebDir.x, 0, this._ebDir.z); if (_kh.lengthSq() < 1e-6) line(); }   // a swarm blade: its own flight
+  else if (c.kb_dir === 'travel' && inst._pc) { this.pathTan(inst, _kh).setY(0); if (_kh.lengthSq() < 1e-6) line(); }   // its drawn path
   else if (c.kb_dir === 'travel' && this.cur && this.curXf) {
     const xf = this.curXf; this.xform(this.cur, inst, xf); this.axes(this.cur, xf);
     _kt.copy(xf.ax).multiplyScalar(+dx || 0).addScaledVector(xf.ay, -(+dy || 0)); _kh.set(_kt.x, 0, _kt.z);
@@ -521,7 +550,7 @@ Runner.prototype.kbDir = function (inst, e, dx, dy) {
   const hx = _kh.x * Math.cos(a) - _kh.z * Math.sin(a), hz = _kh.z * Math.cos(a) + _kh.x * Math.sin(a);   // + = to its right (y up)
   return new THREE.Vector3(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el));
 };
-Runner.prototype.reload = function (fx) { this.o.fx = fx; this.by = byAction(fx); };
+Runner.prototype.reload = function (fx) { this.o.fx = fx; this.by = byAction(fx); this.held = takeHeld(fx, this.by); };
 Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { try { s.dispose(); } catch (err) { console.error('eblade3d', err); } }); this.swarms = [];
   (this.cbl || []).forEach(e => { try { e.cb.dispose(); } catch (err) { console.error('eblade3d card blade', err); } if (e.inst._cb === e.cb) e.inst._cb = null; }); this.cbl = [];
   (this.swStrokes || []).forEach(k => { if (k.sm) try { k.sm.dispose(); } catch (err) { console.error('fx3d swing', err); } }); (this.swPool2 || []).forEach(m => { try { m.dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swPool2 = [];
@@ -576,8 +605,9 @@ Runner.prototype.anchor2d = function (n) {
   // FX Studio 3D's "Start at" rides as "3d:<id>" (byAction), so strip that BEFORE the figure / target check: a
   // "3d:target" used to miss it, find no bone and fall back to the body centre (Daniel 2026-11-26)
   const id = typeof n === 'string' && n.indexOf('3d:') === 0 ? n.slice(3) : n;
-  if (id === 'figure') return l.fig.slice();
   if (id === 'target') return l.target.slice();
+  if (l.ckAt) return this.toFrame(l, l.ckAt);   // started by a checkpoint: it comes out of that spot
+  if (id === 'figure') return l.fig.slice();
   const W = this.anchorWorld(id, new THREE.Vector3());
   if (W) return this.toFrame(l, W);
   // a 2D-only anchor (coat tails, extra lines): the 2D drawing's own point, round the body centre
@@ -608,7 +638,7 @@ Runner.prototype.laneLive = function (l, ctx) {
   l.fig = this.toFrame(l, ctx.centre); l.figLat = _v.copy(ctx.centre).sub(l.O).dot(l.L);
   l.target = ctx.target ? this.toFrame(l, ctx.target.centre) : [40, 0];
   l.tgtLat = ctx.target ? _v.copy(ctx.target.centre).sub(l.O).dot(l.L) : l.figLat;   // the target off the lane's plane
-  if (!l.shot) l.facing = l.target[0] - l.fig[0] < 0 ? -1 : 1;   // a shot keeps the facing it left with
+  if (!l.shot) l.facing = l.target[0] - (l.ckAt ? this.toFrame(l, l.ckAt)[0] : l.fig[0]) < 0 ? -1 : 1;   // a shot keeps the facing it left with
 };
 /* Aim (Daniel 2026-11-26, "FX phasing through the target"): an action's lane used to lock its plane toward where the
    target stood when the action STARTED, so once the target side-stepped every later effect flew / swung beside it.
@@ -691,11 +721,14 @@ Runner.prototype.tick = function (ctx) {
   // going); seek = a continuous hold jumped back to its loop start / on to its loop end (lane ticks, the player re-fires)
   const frz = !!(a && a.freeze), seek = a && a.seek != null ? a.seek : null;
   if (seek != null) lane.t = Math.max(0, seek - 1);
+  this.stamp++;
   for (const l of this.lanes) {
     this.cur = l; this.laneLive(l, ctx); this.hurtNow = null;
     const hold = l.active && frz;
-    try { l.player.tick(l.active ? (this.by[l.name] || []) : [], this.host, l.t, l.frames, l.frameMs, hold ? {hold: true} : {}); }
+    const fx = l.fire ? (l.t < l.frames ? l.fire : []) : l.active ? (this.by[l.name] || []) : [];   // fire = started by a checkpoint
+    try { l.player.tick(fx, this.host, l.t, l.frames, l.frameMs, hold ? {hold: true} : {}); }
     catch (err) { console.error('fx3d tick', err); }
+    try { this.pathStep(l, hold); } catch (err) { console.error('fx3d path', err); }
     if (!hold) l.t++;
     try { this.blade3Step(l); } catch (err) { console.error('fx3d blade3', err); }
     this.hits(l, ctx);
@@ -706,7 +739,7 @@ Runner.prototype.tick = function (ctx) {
   this.tickSwarms(ctx, frz);
   this.cur = null;
   this.sortShots(ctx);
-  this.lanes = this.lanes.filter(l => l.active || l.player.insts.length);
+  this.lanes = this.lanes.filter(l => l.active || l.player.insts.length || (l.fire && l.t < l.frames));
   // too many lanes: drop the oldest finished one, but never one holding a lasting transformation aura (hyperfx.js);
   // shot lanes have their own (bigger) cap
   const keep = l => G.HYPERFX && G.HYPERFX.isTransform && l.player.insts.some(i => G.HYPERFX.isTransform((i.fx.params || {}).style));
@@ -1409,6 +1442,97 @@ Runner.prototype.initInst = function (l, inst) {
   const W = an && an !== 'figure' && an !== 'target' && this.ctx ? this.anchorWorld(an, new THREE.Vector3()) : null;
   inst._tgt = an === 'target';   // started ON the target: it lies where the target is, not in the fighter's plane
   inst._lat = W ? _v.copy(W).sub(l.O).dot(l.L) : inst._tgt ? num(l.tgtLat, l.figLat) : l.figLat; inst._latF = l.figLat;
+  if (l.ckAt) { inst._ckAt = l.ckAt; if (!inst._tgt) inst._lat = inst._latF = 0; }   // the lane lies through that spot
+  if (G.PATH3D && G.PATH3D.active(inst._c.path) && inst._s3 !== 'swarm' && inst._s3 !== 'cleave' && inst._s3 !== 'flame' && this.ctx) this.pathInit(inst);
+};
+/* ---- drawn paths (drawpath.js, Mr D 2026-12-31) ----
+   An effect with fx3d.path rides the line: its own centre is put on the path point every tick (its drawing, spin, size
+   and hits come with it), whatever its own movement would have done. The line's frame (forward toward the target) is
+   locked when the effect spawns; 'me' / 'target' points follow them live. */
+const _pf = new THREE.Vector3(), _pt = new THREE.Vector3(), _po = new THREE.Vector3(), _qp = new THREE.Quaternion(), _qy = new THREE.Quaternion();
+const feetOf = c => new THREE.Vector3(c.x, c.y - ROT_C, c.z);
+Runner.prototype.pathFrame = function () {
+  const ctx = this.ctx, S = ctx.feet ? ctx.feet.clone() : feetOf(ctx.centre);
+  return G.PATH3D.frame(S, ctx.target ? feetOf(ctx.target.centre) : null, ctx.facing);
+};
+Runner.prototype.pathInit = function (inst) {
+  const P = G.PATH3D, c = P.cfg(inst._c.path);
+  inst._pc = c; inst._pfr = this.pathFrame(); inst._evT = -1;
+  const seed = (inst.seed | 0) >>> 0;
+  inst._spread = c.spread_m > 0 ? [0, 1, 2].map(i => (hash01(seed, i + 1, 131) * 2 - 1) * c.spread_m) : [0, 0, 0];
+  if (!inst.cont && isFinite(inst.life)) { const need = Math.ceil(P.endMs(c) / FXK.TICK_MS) + 1; inst.life = c.end === 'stay' ? Math.max(inst.life, need) : need; }
+};
+// the line as it lies this tick, and where the effect is on it at an age in ticks (fractions allowed)
+Runner.prototype.pathCurve = function (inst) {
+  if (inst._cvS !== this.stamp) {
+    const ctx = this.ctx, fr = inst._pfr;
+    const me = ctx.feet ? [ctx.feet.x, ctx.feet.y, ctx.feet.z] : fr.S;
+    const tl = ctx.target ? [ctx.target.centre.x, ctx.target.centre.y - ROT_C, ctx.target.centre.z] : fr.T;
+    inst._cv = G.PATH3D.build(inst._pc, fr, me, tl); inst._cvS = this.stamp;
+  }
+  return inst._cv;
+};
+Runner.prototype.pathAt = function (inst, age, out) {
+  const c = inst._pc, cv = this.pathCurve(inst), p = cv.at(G.PATH3D.frac(c, age * FXK.TICK_MS - c.delay_ms));
+  return out.set(p[0] + inst._spread[0], p[1] + inst._spread[1], p[2] + inst._spread[2]);
+};
+Runner.prototype.pathTan = function (inst, out) {
+  const c = inst._pc, cv = this.pathCurve(inst), t = cv.tan(G.PATH3D.frac(c, (inst._pAge != null ? inst._pAge : inst.age) * FXK.TICK_MS - c.delay_ms));
+  return out.set(t[0], t[1], t[2]);
+};
+// inside xform: the effect's centre becomes its pivot, the pivot goes to the path point; face = turned along the line
+Runner.prototype.pathPlace = function (l, inst, out) {
+  const c = inst._pc, C = rotCentre(l, inst, {rot_centre: 'middle'}), o = inst._c.offset;
+  inst._pv = [C[0], C[1]];
+  this.pathAt(inst, inst._pAge != null ? inst._pAge : inst.age, out.P).addScaledVector(l.X, o[0]).addScaledVector(l.Y, o[1]).addScaledVector(l.L, o[2]);
+  if (!c.face || out.bill || inst._lay === 'ground') return;
+  const t = this.pathTan(inst, _pt), f = _pf.copy(l.X).multiplyScalar(inst.facing < 0 ? -1 : 1).setY(0).normalize();
+  const h = Math.hypot(t.x, t.z);
+  if (h > 0.05) inst._yaw = Math.atan2(f.z * t.x - f.x * t.z, f.x * t.x + f.z * t.z);
+  // a thrown / aimed effect's drawing already points along its own heading in the plane: level that first, so its nose
+  // follows the line and not the line plus that angle
+  const vx = +inst.vx || 0, vy = +inst.vy || 0;
+  if (vx * vx + vy * vy > 0.25) inst._head = new THREE.Vector3().addScaledVector(l.X, vx).addScaledVector(l.Y, -vy).normalize();
+  if (inst._head) out.q.premultiply(_qp.setFromUnitVectors(inst._head, f));
+  _qy.setFromAxisAngle(UPV, inst._yaw || 0);
+  _po.copy(f).applyQuaternion(_qy);   // the level way it now faces
+  _qp.setFromAxisAngle(_po.cross(UPV).normalize(), Math.atan2(t.y, h));
+  out.q.premultiply(_qy).premultiply(_qp);
+};
+// checkpoints that start something: on an effect's own path, and on the body's drawn path (the Runner runs both, so the
+// studio preview and the game agree). Fired once per lane.
+Runner.prototype.pathStep = function (l, hold) {
+  const P = G.PATH3D; if (!P || hold) return;
+  const once = key => { const m = l._ck || (l._ck = new Set()); if (m.has(key)) return false; m.add(key); return true; };
+  for (const inst of l.player.insts) {
+    const sc = (inst.src || inst.fx)._c3; if (l.ckAt || (sc && sc.path)) this.initInst(l, inst);
+    if (!inst._pc) continue;
+    const c = inst._pc, now = inst.age * FXK.TICK_MS - c.delay_ms;
+    for (const k of P.fired(c, inst._evT, now)) if (once(fxId(inst.src || inst.fx) + '|' + c.cks.indexOf(k))) {
+      const p = this.pathCurve(inst).at(k.s); this.pathFire(l, k, new THREE.Vector3(p[0], p[1], p[2])); }
+    inst._evT = Math.max(inst._evT, now);
+  }
+  if (!l.active || l.fire || l.shot) return;
+  const as = ((this.o.fx || {}).action_settings || {})[l.name], m = as && as.move3d;
+  if (!m || !m.enabled || m.path !== 'drawn' || m.frame === 'self' || !P.active(m.draw)) return;
+  if (!l._bp) { const c = P.cfg(m.draw); l._bp = {c, fr: this.pathFrame(), t: -1, t0: Math.max(0, num(m.from_frame, 0)) * l.frameMs + c.delay_ms}; }
+  const b = l._bp, now = l.t * FXK.TICK_MS - b.t0, ctx = this.ctx;
+  for (const k of P.fired(b.c, b.t, now)) if (once('body|' + b.c.cks.indexOf(k))) {
+    const tl = ctx.target ? [ctx.target.centre.x, ctx.target.centre.y - ROT_C, ctx.target.centre.z] : null;
+    const p = P.build(b.c, b.fr, b.fr.S, tl).at(k.s); this.pathFire(l, k, new THREE.Vector3(p[0], p[1] + ROT_C, p[2])); }
+  b.t = Math.max(b.t, now);
+};
+// ck.fx = an effect of this action starts where the checkpoint is; ck.act = another action begins (the game, o.onPathAct)
+Runner.prototype.pathFire = function (l, k, at) {
+  if (k.act && this.o.onPathAct) this.o.onPathAct(k.act);
+  const src = k.fx && (this.held[l.name] || {})[k.fx]; if (!src || (l.depth || 0) >= 4) return;   // depth: no endless chain
+  const O = at.clone(), X = new THREE.Vector3(); if (this.ctx.target) X.copy(this.ctx.target.centre).sub(O).setY(0);
+  if (X.lengthSq() < 0.04) X.copy(l.X); X.normalize();
+  const e = Object.assign({}, src, {start_frame: 0, end_frame: src.end_frame < 0 ? -1 : Math.max(0, src.end_frame - Math.max(0, src.start_frame))});
+  e._c3 = src._c3;
+  this.lanes.push({id: ++this.laneId, key: l.key + '~ck', name: l.name, active: false, fire: [e], ckAt: at, player: new FXK.Player(), t: 0,
+    frames: l.frames, frameMs: l.frameMs, O, X, Y: l.Y.clone(), L: new THREE.Vector3().crossVectors(X, l.Y).normalize(), groundY: l.groundY, follow: false, cast: l.cast,
+    noAim: true, depth: (l.depth || 0) + 1, fig: [0, 0], figLat: 0, target: [40, 0], tgtLat: 0, facing: 1});
 };
 /* How far out of the lane's plane a body-bound (attached / orbit / weapon) effect lies NOW. The 2D runtime moves it
    inside the plane every tick (anchorPos), but the out-of-plane part used to be locked where it spawned, so an effect
@@ -1417,6 +1541,7 @@ Runner.prototype.initInst = function (l, inst) {
    tick (figure = the body centre, target = the target, a 2D-only anchor = the body's sideways move since spawn). */
 Runner.prototype.boundLat = function (l, inst) {
   if (inst._blT === l.t) return inst._bl;
+  if (l.ckAt && String(inst.fx.anchor).replace(/^3d:/, '') !== 'target') return 0;
   const an = typeof inst.fx.anchor === 'string' ? inst.fx.anchor.replace(/^3d:/, '') : '';
   let lat;
   if (an === 'target') lat = num(l.tgtLat, inst._lat);
@@ -1443,6 +1568,7 @@ Runner.prototype.xform = function (l, inst, out) {
   const roll = (lay === 'flat' || lay === 'ground' ? 90 : 0) + c.tilt_deg;
   out.q.setFromAxisAngle(l.Y, c.yaw_deg * D).multiply(_qa.setFromAxisAngle(l.L, c.pitch_deg * D)).multiply(_q.setFromAxisAngle(l.X, roll * D));
   out.Us = Us; out.bill = lay === 'billboard'; out.rb = 0;
+  if (inst._pc) this.pathPlace(l, inst, out);
   if (c._rot) this.rotate(l, inst, out);
   return out;
 };
@@ -1562,6 +1688,7 @@ Runner.prototype.hits = function (l, ctx) {
   for (const inst of l.player.insts.slice()) {
     const b = inst.fx.battle; if (!b || !b.deals_damage || inst.dead) continue;
     this.initInst(l, inst); if (inst._s3 === 'swarm' || inst._s3 === 'cleave' || inst._s3 === 'flame') continue;   // the swarm's own blades / the cleave's own parts hit (eblade3d.js / cleave3d.js)
+    if (inst._pc) { this.hitsPath(l, inst, en, xf); continue; }
     const path = this.sweep(inst), x1 = inst.x, y1 = inst.y, over = inst.age >= inst.life;
     if (path) path.push([x1, y1]);
     let ended = false;
@@ -1573,6 +1700,18 @@ Runner.prototype.hits = function (l, ctx) {
     if (!ended) { inst.x = x1; inst.y = y1; }
   }
   this.hurtNow = null; this.curEnemy = null;
+};
+// an effect on a drawn path is tested along the line since the last tick (every 0.25 m), so a fast stroke or a corner
+// can't skip past a body
+Runner.prototype.hitsPath = function (l, inst, en, xf) {
+  const a = this.pathAt(inst, inst.age - 1, _pt), d = a.distanceTo(this.pathAt(inst, inst.age, _po));
+  const n = inst.age < 1 ? 1 : Math.max(1, Math.min(32, Math.ceil(d / 0.25))), age = inst.age, over = age >= inst.life;
+  for (let i = 1; i <= n && !inst.dead; i++) {
+    inst._pAge = age - 1 + i / n;
+    if (inst._r3 || inst._s3 === 'blade3') this.hits3d(l, inst, en, xf); else this.hitsCard(l, inst, en, xf);
+    if (!over && inst.age >= inst.life) break;
+  }
+  delete inst._pAge;
 };
 Runner.prototype.hitsCard = function (l, inst, en, xf) {
   const hb = inst._hb || (inst._hb = new Map());
@@ -1883,7 +2022,17 @@ Runner.prototype.draw3d = function (l, inst, xf) {
     return;
   }
   if (prim === 'ribbon') {   // laser trail: a tube along it, thick at the head, thinning to the tail
-    const h = inst.hist || [], n = h.length; if (n < 2) return;
+    let h = inst.hist || [], n = h.length;
+    if (inst._pc) {   // on a drawn path the trail is the stretch of line just travelled
+      n = Math.max(8, Math.min(40, n || 14)); const wk2 = c.laser_width_pct / 100, al2 = Math.max(0, Math.min(1, (+P.alpha || 255) / 255));
+      let prev2 = this.pathAt(inst, Math.max(0, inst.age - n + 1), new THREE.Vector3()); this.pt('trail');
+      for (let i = 1; i < n; i++) { const cur = this.pathAt(inst, Math.max(0, inst.age - n + 1 + i), new THREE.Vector3());
+        const wA = t => (P.taper ? P.w_tail + (P.w_head - P.w_tail) * t : P.w_head) / 2 * Us * wk2;
+        if (prev2.distanceToSquared(cur) > 1e-8) this.tube(c, prev2, cur, wA((i - 1) / n), wA(i / n), col, al2, ink); prev2 = cur; }
+      this.pt('head'); this.sphere(c, prev2, (+P.w_head || 4) / 2 * Us * wk2 * 1.15, col, al2, ink);
+      return;
+    }
+    if (n < 2) return;
     const wk = c.laser_width_pct / 100, wAt = t => (P.taper ? P.w_tail + (P.w_head - P.w_tail) * t : P.w_head) / 2 * Us * wk, al = Math.max(0, Math.min(1, (+P.alpha || 255) / 255));
     let prev = W(h[0][0], h[0][1]); this.pt('trail');
     for (let i = 1; i < n; i++) { const cur = W(h[i][0], h[i][1]); this.tube(c, prev, cur, wAt((i - 1) / n), wAt(i / n), col, al, ink); prev = cur; }
@@ -1893,7 +2042,9 @@ Runner.prototype.draw3d = function (l, inst, xf) {
   if (prim === 'sprite') {   // orb / bolt: a head + a laser streak stretched opposite its motion
     if (inst.age >= inst.life) return;
     const fade = P.fade ? Math.max(0, 1 - inst.age / inst.life) : 1, r = Math.max(0.5, +P.radius || 3) * Us * 1.25, H = W(inst.x, inst.y);
-    const v = spriteVel(inst), sp = Math.hypot(v[0], v[1]); this.pt('head');
+    let v = spriteVel(inst);
+    if (inst._pc) v = [this.pathAt(inst, inst.age, _pt).distanceTo(this.pathAt(inst, inst.age - 1, _po)) / Us * (inst.facing < 0 ? -1 : 1), 0];   // the streak runs back along the line
+    const sp = Math.hypot(v[0], v[1]); this.pt('head');
     if (P.shape === 'bolt' && sp > 0.01 && (+P.stretch || 1) > 1.001) {
       _bx.makeBasis(xf.ax, xf.ay, xf.az); const q = new THREE.Quaternion().setFromRotationMatrix(_bx).multiply(_qa.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.atan2(v[1], v[0])));
       this.sphere(c, H, r, col, fade, ink, {q, x: +P.stretch, y: 1, z: 1});
@@ -3256,7 +3407,7 @@ Runner.prototype.draw = function (cam, H, opts) {
     if (inst._r3) { solid.push([l, inst]); continue; }   // 3D cel-shaded shape, no card
     if (inst._s3) { solid.push([l, inst]); if (!strikeCard(inst)) continue; }   // 3D strike (+ a card for its ink / gritty parts)
     const src = inst.src || inst.fx, k = l.id + '|' + (src.id || src.name) + (inst._c.pivot === 'spawn' ? '|' + inst.seed + '|' + (inst.ep == null ? '' : inst.ep) : '')
-      + (inst._c._rot ? '|r' + (inst._rid || (inst._rid = ++RID)) : '');   // a spinning effect turns on its own card
+      + (inst._c._rot || inst._pc ? '|r' + (inst._rid || (inst._rid = ++RID)) : '');   // a spinning effect turns on its own card
     let g = groups.get(k); if (!g) { g = {l, insts: []}; groups.set(k, g); } g.insts.push(inst);
   }
   let ci = 0;
@@ -3469,7 +3620,9 @@ function spotAround(T, S, dist, ang, h) {
 function movePlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) { return boundPlan(movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw), fallbackYaw); }
 function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   if (cfg && cfg.frame === 'self') return selfPlan(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw);
+  if (cfg && cfg.path === 'drawn' && G.PATH3D && G.PATH3D.active(cfg.draw)) return drawnPlan(cfg, S, T, frames, frameMs, fallbackYaw);
   const c = moveCfg(cfg), sgn = c.side === 'right' ? -1 : c.side === 'random' ? ((rnd || Math.random)() < 0.5 ? 1 : -1) : 1;
+  if (c.path === 'drawn') c.path = 'none';
   S = S.clone(); T = T.clone();
   const total = Math.max(1, frames) * frameMs;
   // blade (bladehop3d.js): blade = the picked hop blade's landing spot (feet, same frame as S / T); none out = as blink
@@ -3517,6 +3670,26 @@ function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
   function at(ms, out, Tlive) { out = at0(ms, out); if (Tlive && trk > 0) out.addScaledVector(_dT.copy(Tlive).sub(T), trk * follow(ms)); return out; }
   function samples(n) { const pts = []; n = n || 48; for (let i = 0; i <= n; i++) pts.push(at(total * i / n)); return pts; }
   return {at, total, face: c.face, P0, E: endP, S, T, startEnd, t0, t1, samples, cfg: c, sgn, prog, track: trk > 0, blink: c.start_mode === 'blink' || c.start_mode === 'blade', blade: c.start_mode === 'blade' && !!blade};
+}
+
+// The body on a hand-drawn path (move3d.path 'drawn', move3d.draw; drawpath.js): from from_frame (+ its delay) it rides
+// the line and then stays on the last point. 'me' / 'spot' points are measured from where it stood, 'target' points
+// follow the target live.
+function drawnPlan(cfg, S, T, frames, frameMs, fallbackYaw) {
+  const P = G.PATH3D, c = moveCfg(cfg), d = P.cfg(c.draw); S = S.clone(); T = T.clone();
+  const fr = P.frame(S, T.distanceToSquared(S) > 1e-8 ? T : null, isFinite(fallbackYaw) ? {x: Math.cos(fallbackYaw), z: Math.sin(fallbackYaw)} : null);
+  const total = Math.max(1, frames) * frameMs, t0 = Math.max(0, num(c.from_frame, 0)) * frameMs + d.delay_ms, t1 = t0 + d.ms;
+  const base = P.build(d, fr), live = d.pts.some(q => q.a === 'target');
+  const prog = ms => P.frac(d, ms - t0);
+  function at(ms, out, Tlive) {
+    out = out || new THREE.Vector3();
+    if (ms < t0) return out.copy(S);
+    const cv = Tlive && live ? P.build(d, fr, fr.S, [Tlive.x, Tlive.y, Tlive.z]) : base, p = cv.at(prog(ms));
+    return out.set(p[0], p[1], p[2]);
+  }
+  const P0 = at(t0, new THREE.Vector3()), E = at(t1, new THREE.Vector3());
+  function samples(n) { const pts = []; n = n || 48; for (let i = 0; i <= n; i++) pts.push(at(total * i / n)); return pts; }
+  return {at, total, face: c.face, P0, E, S, T, startEnd: 0, t0, t1, samples, cfg: c, sgn: c.side === 'right' ? -1 : 1, prog, track: live, blink: false, blade: false, drawn: true};
 }
 
 /* Free movement (frame 'self'): forward F = level from S toward T at the start (locked), else fallbackYaw (radians,
