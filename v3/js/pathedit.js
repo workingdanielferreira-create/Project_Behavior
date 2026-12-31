@@ -90,7 +90,8 @@ function setDrawing(on) {
 function build() {
   if (!A) return; const box = $('pathForm'); if (!box) return; box.textContent = '';
   const c = cur(), e = fxNow(), can = !!A.S.F && (target === 'body' || !!e);
-  $('pathOut').textContent = c && c.pts.length > 1 ? (c.on ? Math.round(c.ms) + ' ms · ' + c.pts.length + ' points' : 'off') : '';
+  const dot = c && c.pts.length > 1 ? dots(c) : null, len = c ? Math.round(P.total(c, dot)) : 0;
+  $('pathOut').textContent = c && c.pts.length > 1 ? (c.on ? len + ' ms · ' + c.pts.length + ' points' : 'off') : '';
   box.appendChild(row('Path for', select([['fx', 'this effect' + (e ? ' (' + (e.name || e.prim) + ')' : '')], ['body', 'my body (this action)']], target, v => { target = v; autoBody = false; sel = null; setDrawing(false); }, 'What travels the line')));
   if (!can) { box.appendChild(el('p', {class: 'note', text: 'Pick an effect of this action first, or choose "my body".'})); return; }
   box.appendChild(el('div', {class: 'btns'}, [button(drawing ? 'Stop drawing' : 'Draw in the view', () => setDrawing(!drawing), 'Add and move points in the 3D view', drawing),
@@ -101,27 +102,31 @@ function build() {
     const bad = (window.EBLADE3D && EBLADE3D.isSwarm(fx, k)) || (window.CLEAVE3D && CLEAVE3D.isCleave(fx, k)) || (window.FLAME3D && FLAME3D.isFlame(fx, k));
     if (bad) box.appendChild(el('p', {class: 'note', text: 'This effect (blade swarm, ground cleave or black flame) places itself and does not follow a drawn path.'})); }
   const m = bodyMove();
-  if (target === 'body' && c.pts.length > 1 && m && m.enabled && m.path === 'drawn') { const need = startMs(c) + c.ms, dur = A.actDur(A.S.act);
+  if (target === 'body' && c.pts.length > 1 && m && m.enabled && m.path === 'drawn') { const need = startMs(c) + len, dur = A.actDur(A.S.act);
     if (need > dur) box.appendChild(el('p', {class: 'note', text: 'The action ends at ' + dur + ' ms, before the path does (' + Math.round(need) + ' ms). The body stops following there: shorten the travel time.'})); }
   if (c.pts.length < 2) box.appendChild(el('p', {class: 'note', text: 'Add at least one more point: the line starts moving things once it has two.'}));
-  box.appendChild(row('Travel time (ms)', number(c.ms, v => edit(q => { P.setMs(q, v); }), 10, 'Time from the first point to the last. Each blue stroke is 10 ms')));
+  box.appendChild(row('Start to end (ms)', number(len, v => edit(q => { P.setTotal(q, v, dots(q)); }), 100, 'How long it takes from the first point to the last: large = stretched out. Each blue stroke is 10 ms')));
   box.appendChild(row('Start delay (ms)', number(c.delay_ms, v => edit(q => { q.delay_ms = v; }), 10)));
   box.appendChild(row('Pace (last section)', easeSel(c.ease, v => edit(q => { q.ease = v; })), number(c.str, v => edit(q => { q.str = v; }), 5, 'Ease strength, 0 to 100')));
   if (target === 'fx') {
     box.appendChild(row('Face along line', check(c.face, v => edit(q => { q.face = v; }), 'Turn the effect to point the way it is going')));
+    box.appendChild(row('Wait at the end (ms)', number(c.hold_ms, v => edit(q => { q.hold_ms = v; }), 100, 'How long it lasts on the last point after arriving')));
     box.appendChild(row('At the end', select([['vanish', 'vanishes'], ['stay', 'stays its own life']], c.end, v => edit(q => { q.end = v; }))));
+    box.appendChild(row('Copies', number(c.copies, v => edit(q => { q.copies = v; }), 1, 'The effect replicates itself: this many ride the line (1 = just itself, up to 24)'),
+      el('span', {class: 'note', text: 'every (ms)'}), number(c.gap_ms, v => edit(q => { q.gap_ms = v; }), 20, 'Time between one copy and the next')));
     box.appendChild(row('Copy spread (m)', number(c.spread_m, v => edit(q => { q.spread_m = v; }), 0.05, 'Several copies of one effect: each rides its own seeded offset from the line')));
   }
   box.appendChild(el('p', {class: 'note', text: 'Checkpoints: drag along the line to retime, or type the time. Each one can start something.'}));
   const effects = A.fxOf(A.S.act).map(p => p[0]).filter(x => x.id && x !== (target === 'fx' ? e : null)), acts = A.actions().filter(n => n !== A.S.act);
   c.cks.forEach((k, i) => {
-    const then = k.fx ? 'fx:' + k.fx : k.act ? 'act:' + k.act : '';
-    box.appendChild(row('◎ ' + (i + 1) + ' at (ms)', number(Math.round(k.t), v => edit(q => { P.timeCk(q, i, v); }), 10), button('×', () => { sel = null; edit(q => { q.cks.splice(i, 1); }); }, 'Remove this checkpoint')));
+    const then = k.renew ? 'renew' : k.leave ? 'leave' : k.fx ? 'fx:' + k.fx : k.act ? 'act:' + k.act : '';
+    const self = target === 'fx' ? [['renew', 'renew: this effect starts again here'], ['leave', 'replicate: leave a copy here']] : [];
+    box.appendChild(row('◎ ' + (i + 1) + ' at (ms)', number(Math.round(P.toReal(c, k.t, dot)), v => edit(q => { P.timeCk(q, i, P.toLine(q, v, dots(q))); }), 10), button('×', () => { sel = null; edit(q => { q.cks.splice(i, 1); }); }, 'Remove this checkpoint')));
     box.appendChild(row('Pace before it', easeSel(k.ease, v => edit(q => { q.cks[i].ease = v; })), number(k.str, v => edit(q => { q.cks[i].str = v; }), 5, 'Ease strength, 0 to 100')));
-    box.appendChild(row('Then', select([['', 'nothing']].concat(effects.map(x => ['fx:' + x.id, 'start effect: ' + (x.name || x.prim)]), acts.map(n => ['act:' + n, 'begin action: ' + n])), then,
-      v => edit(q => { q.cks[i].fx = v.startsWith('fx:') ? v.slice(3) : ''; q.cks[i].act = v.startsWith('act:') ? v.slice(4) : ''; }), 'An effect started here no longer plays on its own start frame. A new action is shown in the game only')));
+    box.appendChild(row('Then', select([['', 'nothing']].concat(self, effects.map(x => ['fx:' + x.id, 'start effect: ' + (x.name || x.prim)]), acts.map(n => ['act:' + n, 'begin action: ' + n])), then,
+      v => edit(q => { q.cks[i].fx = v.startsWith('fx:') ? v.slice(3) : ''; q.cks[i].act = v.startsWith('act:') ? v.slice(4) : ''; q.cks[i].renew = v === 'renew'; q.cks[i].leave = v === 'leave'; }), 'An effect started here no longer plays on its own start frame. A new action is shown in the game only')));
   });
-  box.appendChild(el('div', {class: 'btns'}, [button('+ Checkpoint at playhead', () => edit(q => { const s = P.frac(q, A.S.k * 16 - startMs(q)); if (P.addCk(q, s > 0.01 && s < 0.99 ? s : 0.5) < 0) return false; }))]));
+  box.appendChild(el('div', {class: 'btns'}, [button('+ Checkpoint at playhead', () => edit(q => { const s = P.atT(q, A.S.k * 16 - startMs(q), dots(q)); if (P.addCk(q, s > 0.01 && s < 0.99 ? s : 0.5) < 0) return false; }))]));
   if (c.pts.length) {
     box.appendChild(el('p', {class: 'note', text: 'Points (metres: forward to the target, up from the feet, right).'}));
     c.pts.forEach((q, i) => {
@@ -130,6 +135,8 @@ function build() {
       box.appendChild(row('', select(P.ANCH.map(a => [a, ANCH_NAMES[a]]), q.a, v => edit(z => { const fr = frame(), w = P.world(z.pts[i], fr); z.pts[i].a = v; z.pts[i].p = P.local(w, v, fr); })),
         check(q.c, v => edit(z => { z.pts[i].c = v; }), 'Sharp corner'), el('span', {class: 'note', text: 'corner'}),
         button('×', () => { sel = null; edit(z => { z.pts.splice(i, 1); }); }, 'Remove this point')));
+      box.appendChild(row('', ...(i ? [check(q.snap, v => edit(z => { z.pts[i].snap = v; }), 'Jump here instantly from the point before'), el('span', {class: 'note', text: 'snap here'})] : []),
+        el('span', {class: 'note', text: 'wait (ms)'}), number(q.wait_ms, v => edit(z => { z.pts[i].wait_ms = v; }), 100, 'Stop at this point this long')));
     });
   }
 }
@@ -166,6 +173,7 @@ function paint(ev, x, y) {
 /* ---- the view ---- */
 function screen(w) { const p = w.clone().project(A.cam), r = A.cvs.getBoundingClientRect(); return [(p.x + 1) / 2 * r.width, (1 - p.y) / 2 * r.height, p.z < 1]; }
 const vec = a => new THREE.Vector3(a[0], a[1], a[2]);
+const dots = c => P.build(c, frame()).dotFrac;
 function world() { const c = cur() || (drawing ? P.cfg({}) : null); if (!c) return null; const fr = frame(), pts = c.pts.map(q => vec(P.world(q, fr))); return {c, fr, pts, cv: P.build(c, fr)}; }
 function hit(x, y) {
   const w = world(); if (!w) return null;
@@ -251,8 +259,8 @@ function frameDraw() {
       const curve = new THREE.CatmullRomCurve3(cv.pts.map(vec), false, 'catmullrom', 0);   // the sampled line itself
       curve.getPointAt = u => vec(cv.at(u)); curve.getPoint = curve.getPointAt; curve.getTangentAt = u => vec(cv.tan(u));
       tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(600, 40 * pts.length), 0.022, 6, false), orange); tube.renderOrder = 11; tube.frustumCulled = false; grp.add(tube);
-      const pos = [], cam = A.cam.position;
-      if (c.ms <= 20000) for (const t of P.ticks(c, 10)) { const f = P.frac(c, t), p = vec(cv.at(f)), side = vec(cv.tan(f)).cross(v3().subVectors(cam, p)).normalize().multiplyScalar(px(p) * 2.6);
+      const pos = [], cam = A.cam.position, len = P.total(c, cv.dotFrac);
+      if (len <= 20000) for (const t of P.ticks(Object.assign({}, c, {ms: len}), 10)) { const f = P.atT(c, t, cv.dotFrac), p = vec(cv.at(f)), side = vec(cv.tan(f)).cross(v3().subVectors(cam, p)).normalize().multiplyScalar(px(p) * 2.6);
         pos.push(...p.clone().add(side).toArray(), ...p.clone().sub(side).toArray()); }
       ticksObj.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       const end = vec(cv.at(1)), cone = ball('cone', 0xff7a30, end, px(end) * 2, 13); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vec(cv.tan(1)));
@@ -262,7 +270,7 @@ function frameDraw() {
     playDot = ball('pt', 0xffffff, v3(), 0.04, 17);
   }
   const ms = A.S.k * 16 - startMs(c);
-  if (playDot) { playDot.visible = ms > 0 && ms <= c.ms && cv.len > 0; if (playDot.visible) playDot.position.copy(vec(cv.at(P.frac(c, ms)))); }
+  if (playDot) { playDot.visible = ms > 0 && ms <= P.total(c, cv.dotFrac) && cv.len > 0; if (playDot.visible) playDot.position.copy(vec(cv.at(P.atT(c, ms, cv.dotFrac)))); }
 }
 
 function init(api) {
@@ -276,6 +284,6 @@ function init(api) {
 }
 // the studio switched action / effect / file
 function reset() { sel = null; drag = down = null; backToFx(); if (drawing && target === 'fx' && !A.curFx()) setDrawing(false); }
-const spanMs = () => { const m = bodyMove(); if (!m || !m.enabled || m.path !== 'drawn' || !P.active(m.draw)) return null; const c = P.cfg(m.draw), t = A.timing(A.S.act), a = Math.max(0, +m.from_frame || 0) * t.fms + c.delay_ms; return [a, a + c.ms]; };
+const spanMs = () => { const m = bodyMove(); if (!m || !m.enabled || m.path !== 'drawn' || !P.active(m.draw)) return null; const c = P.cfg(m.draw), t = A.timing(A.S.act), a = Math.max(0, +m.from_frame || 0) * t.fms + c.delay_ms; return [a, a + P.total(c, dots(c))]; };
 return {bodySpan: spanMs, init, build: () => build(), frame: () => frameDraw(), reset, get drawing() { return drawing; }, get target() { return target; }, set target(v) { target = v; autoBody = false; build(); }, screen: w => screen(w)};
 })();

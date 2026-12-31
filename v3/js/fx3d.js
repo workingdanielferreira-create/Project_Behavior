@@ -243,7 +243,8 @@ function takeHeld(F, by) {
     const m = AS[a] && AS[a].move3d, body = [];
     if (m && m.enabled && m.path === 'drawn' && m.frame !== 'self' && P.active(m.draw)) {
       const c = P.cfg(m.draw), t = T[a] || {}, fms = +t.frame_ms || FXK.TICK_MS, end = Math.max(1, +t.frames || 1) * fms, t0 = Math.max(0, num(m.from_frame, 0)) * fms + c.delay_ms;
-      c.cks.forEach(k => { if (k.fx && byId[k.fx] && t0 + k.t < end) body.push(k.fx); });
+      const dot = P.build(c, P.frame({x: 0, y: 0, z: 0}, null, null)).dotFrac;
+      c.cks.forEach(k => { if (k.fx && byId[k.fx] && t0 + P.toReal(c, k.t, dot) < end) body.push(k.fx); });
     }
     const named = new Set(body); by[a].forEach(e => out(e).forEach(id => named.add(id)));
     if (!named.size) return;
@@ -559,9 +560,9 @@ Runner.prototype.dropSwarms = function () { (this.swarms || []).forEach(s => { t
   (this.swStrokes || []).concat(this.swPool || []).forEach(k => { try { (k.mesh || k).dispose(); } catch (err) { console.error('fx3d swing', err); } }); this.swStrokes = []; this.swPool = []; this.swS = {};
   (this.swGashes || []).forEach(g => { try { g.dispose(); } catch (err) { console.error('fx3d carve', err); } }); this.swGashes = [];
   (this.swBursts || []).forEach(b => { try { b.dispose(); } catch (err) { console.error('fx3d swing burst', err); } }); this.swBursts = []; };
-Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
+Runner.prototype.reset = function () { this.dropSwarms(); this.lanes = []; this.ckDone = null; this.cards.forEach(c => { c.mesh.visible = false; }); this.toons.forEach(t => { t.m.visible = t.h.visible = false; }); this.auras.forEach(a => { a.m.visible = false; }); };
 Runner.prototype.clear = function () {
-  this.dropSwarms(); this.lanes = [];
+  this.dropSwarms(); this.lanes = []; this.ckDone = null;
   this.toons.forEach(t => { [t.m, t.h].forEach(x => { if (x.parent) x.parent.remove(x); x.material.dispose(); }); if (t.key === 'band0') t.m.geometry.dispose(); }); this.toons = [];
   this.cards.forEach(c => { if (c.mesh.parent) c.mesh.parent.remove(c.mesh); c.tex.dispose(); c.mat.dispose(); c.mesh.geometry.dispose(); });
   this.cards = [];
@@ -725,6 +726,7 @@ Runner.prototype.tick = function (ctx) {
   if (seek != null) lane.t = Math.max(0, seek - 1);
   this.stamp++;
   for (const l of this.lanes) {
+    if (l.wait > 0) { if (!frz) l.wait--; continue; }   // a drawn path's later copy, not started yet
     this.cur = l; this.laneLive(l, ctx); this.hurtNow = null;
     const hold = l.active && frz;
     const fx = l.fire ? (l.t < l.frames ? l.fire : []) : l.active ? (this.by[l.name] || []) : [];   // fire = started by a checkpoint
@@ -741,13 +743,13 @@ Runner.prototype.tick = function (ctx) {
   this.tickSwarms(ctx, frz);
   this.cur = null;
   this.sortShots(ctx);
-  this.lanes = this.lanes.filter(l => l.active || l.player.insts.length || (l.fire && l.t < l.frames));
+  this.lanes = this.lanes.filter(l => l.active || l.wait > 0 || l.player.insts.length || (l.fire && l.t < l.frames));
   // too many lanes: drop the oldest finished one, but never one holding a lasting transformation aura (hyperfx.js);
   // shot lanes have their own (bigger) cap
   const keep = l => G.HYPERFX && G.HYPERFX.isTransform && l.player.insts.some(i => G.HYPERFX.isTransform((i.fx.params || {}).style));
-  const own = this.lanes.filter(l => !l.shot);
+  const own = this.lanes.filter(l => !l.shot && !l.pover);
   while (own.length > 8) { let i = own.findIndex(l => !l.active && !keep(l)); if (i < 0) i = own.findIndex(l => !l.active); if (i < 0) break; this.lanes.splice(this.lanes.indexOf(own[i]), 1); own.splice(i, 1); }
-  let ns = this.lanes.length - own.length;
+  let ns = this.lanes.filter(l => l.shot).length;
   while (ns > SHOT_LANES) { const i = this.lanes.findIndex(l => l.shot); this.lanes.splice(i, 1); ns--; }
 };
 /* 3D card blades (blade3, eblade3d.js CardBlade): after its lane ticked, each one's bow out of the aim plane (inst._z3, in
@@ -1451,7 +1453,7 @@ Runner.prototype.initInst = function (l, inst) {
   inst._tgt = an === 'target';   // started ON the target: it lies where the target is, not in the fighter's plane
   inst._lat = W ? _v.copy(W).sub(l.O).dot(l.L) : inst._tgt ? num(l.tgtLat, l.figLat) : l.figLat; inst._latF = l.figLat;
   if (l.ckAt) { inst._ckAt = l.ckAt; if (!inst._tgt) inst._lat = inst._latF = 0; }   // the lane lies through that spot
-  if (G.PATH3D && G.PATH3D.active(inst._c.path) && inst._s3 !== 'swarm' && inst._s3 !== 'cleave' && inst._s3 !== 'flame' && inst._s3 !== 'slashfx' && this.ctx) this.pathInit(inst);
+  if (G.PATH3D && G.PATH3D.active(inst._c.path) && inst._s3 !== 'swarm' && inst._s3 !== 'cleave' && inst._s3 !== 'flame' && inst._s3 !== 'slashfx' && this.ctx) this.pathInit(inst, l);
 };
 /* ---- drawn paths (drawpath.js, Mr D 2026-12-31) ----
    An effect with fx3d.path rides the line: its own centre is put on the path point every tick (its drawing, spin, size
@@ -1463,12 +1465,23 @@ Runner.prototype.pathFrame = function () {
   const ctx = this.ctx, S = ctx.feet ? ctx.feet.clone() : feetOf(ctx.centre);
   return G.PATH3D.frame(S, ctx.target ? feetOf(ctx.target.centre) : null, ctx.facing);
 };
-Runner.prototype.pathInit = function (inst) {
-  const P = G.PATH3D, c = P.cfg(inst._c.path);
-  inst._pc = c; inst._pfr = this.pathFrame(); inst._evT = -1;
+Runner.prototype.pathInit = function (inst, l) {
+  const P = G.PATH3D, c = P.cfg(inst._c.path), over = l && l.pover;
+  inst._pc = c; inst._pfr = over && over.fr || this.pathFrame(); inst._evT = -1; inst._off = 0;
   const seed = (inst.seed | 0) >>> 0;
   inst._spread = c.spread_m > 0 ? [0, 1, 2].map(i => (hash01(seed, i + 1, 131) * 2 - 1) * c.spread_m) : [0, 0, 0];
-  if (!inst.cont && isFinite(inst.life)) { const need = Math.ceil(P.endMs(c) / FXK.TICK_MS) + 1; inst.life = c.end === 'stay' ? Math.max(inst.life, need) : need; }
+  const dot = this.pathCurve(inst).dotFrac;
+  if (over) {   // a renewed effect takes the line up where the old one was; an extra copy rides it from the start
+    c.copies = 1;
+    if (over.from != null) { inst._off = P.toReal(c, over.from, dot); c.delay_ms = 0; inst._evT = over.from; }
+    if (over.copy) c.cks.forEach(k => { k.fx = ''; k.act = ''; k.renew = k.leave = false; });   // a copy starts nothing itself
+  }
+  if (!inst.cont && isFinite(inst.life)) {
+    const need = Math.ceil((c.delay_ms + P.total(c, dot) + c.hold_ms - inst._off) / FXK.TICK_MS) + 1; inst.life = c.end === 'stay' ? Math.max(inst.life, need) : Math.max(1, need); }
+};
+// ms of the line's own clock at an age in ticks
+Runner.prototype.pathMs = function (inst, age) {
+  return G.PATH3D.toLine(inst._pc, age * FXK.TICK_MS - inst._pc.delay_ms + inst._off, this.pathCurve(inst).dotFrac);
 };
 // the line as it lies this tick, and where the effect is on it at an age in ticks (fractions allowed)
 Runner.prototype.pathCurve = function (inst) {
@@ -1481,11 +1494,11 @@ Runner.prototype.pathCurve = function (inst) {
   return inst._cv;
 };
 Runner.prototype.pathAt = function (inst, age, out) {
-  const c = inst._pc, cv = this.pathCurve(inst), p = cv.at(G.PATH3D.frac(c, age * FXK.TICK_MS - c.delay_ms));
+  const cv = this.pathCurve(inst), p = cv.at(G.PATH3D.frac(inst._pc, this.pathMs(inst, age)));
   return out.set(p[0] + inst._spread[0], p[1] + inst._spread[1], p[2] + inst._spread[2]);
 };
 Runner.prototype.pathTan = function (inst, out) {
-  const c = inst._pc, cv = this.pathCurve(inst), t = cv.tan(G.PATH3D.frac(c, (inst._pAge != null ? inst._pAge : inst.age) * FXK.TICK_MS - c.delay_ms));
+  const cv = this.pathCurve(inst), t = cv.tan(G.PATH3D.frac(inst._pc, this.pathMs(inst, inst._pAge != null ? inst._pAge : inst.age)));
   return out.set(t[0], t[1], t[2]);
 };
 // inside xform: the effect's centre becomes its pivot, the pivot goes to the path point; face = turned along the line
@@ -1515,32 +1528,61 @@ Runner.prototype.pathStep = function (l, hold) {
   for (const inst of l.player.insts) {
     const sc = (inst.src || inst.fx)._c3; if (l.ckAt || (sc && sc.path)) this.initInst(l, inst);
     if (!inst._pc) continue;
-    const c = inst._pc, now = inst.age * FXK.TICK_MS - c.delay_ms;
-    for (const k of P.fired(c, inst._evT, now)) if (once(fxId(inst.src || inst.fx) + '|' + c.cks.indexOf(k))) {
-      const p = this.pathCurve(inst).at(k.s); this.pathFire(l, k, new THREE.Vector3(p[0], p[1], p[2])); }
+    const c = inst._pc, now = this.pathMs(inst, inst.age), src = inst.src || inst.fx;
+    // once per emission, not per instance or lane: a count of 3 is one emission, and a flying one changes lanes
+    const em = l.cast + '|' + fxId(src) + '|' + (inst.t0 || 0) + '|' + Math.round(inst._off || 0) + (inst._ckAt ? '|' + inst._ckAt.toArray().map(v => v.toFixed(2)) : ''), done = this.ckDone || (this.ckDone = new Set());
+    const first = key => { if (done.has(em + key)) return false; if (done.size > 2000) done.clear(); done.add(em + key); return true; };
+    // copies: one more every gap_ms, each riding the same line
+    if (c.copies > 1 && first('|copies')) for (let i = 1; i < c.copies; i++) this.pathCopy(l, src, {copy: true, fr: inst._pfr}, Math.round(i * c.gap_ms / FXK.TICK_MS));
+    for (const k of P.fired(c, inst._evT, now)) {
+      if (first('|' + c.cks.indexOf(k))) {
+        const p = this.pathCurve(inst).at(k.s), at = new THREE.Vector3(p[0], p[1], p[2]);
+        if (k.leave) this.pathLeave(l, src, at);
+        if (k.renew) this.pathCopy(l, src, {from: k.t, fr: inst._pfr});
+        this.pathFire(l, k, at);
+      }
+      if (k.renew) { inst.life = inst.age; inst.dead = true; break; }   // every one of the old emission ends here
+    }
     inst._evT = Math.max(inst._evT, now);
   }
   if (!l.active || l.fire || l.shot) return;
   const as = ((this.o.fx || {}).action_settings || {})[l.name], m = as && as.move3d;
   if (!m || !m.enabled || m.path !== 'drawn' || m.frame === 'self' || !P.active(m.draw)) return;
   if (!l._bp) { const c = P.cfg(m.draw); l._bp = {c, fr: this.pathFrame(), t: -1, t0: Math.max(0, num(m.from_frame, 0)) * l.frameMs + c.delay_ms}; }
-  const b = l._bp, now = l.t * FXK.TICK_MS - b.t0, ctx = this.ctx;
+  const b = l._bp, ctx = this.ctx, now = P.toLine(b.c, l.t * FXK.TICK_MS - b.t0, P.build(b.c, b.fr).dotFrac);
   for (const k of P.fired(b.c, b.t, now)) if (once('body|' + b.c.cks.indexOf(k))) {
     const tl = ctx.target ? [ctx.target.centre.x, ctx.target.centre.y - ROT_C, ctx.target.centre.z] : null;
     const p = P.build(b.c, b.fr, b.fr.S, tl).at(k.s); this.pathFire(l, k, new THREE.Vector3(p[0], p[1] + ROT_C, p[2])); }
   b.t = Math.max(b.t, now);
 };
 // ck.fx = an effect of this action starts where the checkpoint is; ck.act = another action begins (the game, o.onPathAct)
+// the effect again, riding the line (renew / copies); it starts on this tick
+Runner.prototype.pathCopy = function (l, src, over, wait) {
+  const e = Object.assign({}, src, {start_frame: 0, end_frame: src.end_frame < 0 ? -1 : Math.max(0, src.end_frame - Math.max(0, src.start_frame))});
+  e._c3 = src._c3;
+  this.lanes.push(Object.assign({}, l, {O: l.O.clone(), X: l.X.clone(), Y: l.Y.clone(), L: l.L.clone(), id: ++this.laneId, key: l.key + '~cp', active: false, fire: [e], player: new FXK.Player(), t: 0, pover: over, wait: wait || 0, follow: false, _ck: null, _bp: null, _sw: null}));
+};
+// a copy that stays at the checkpoint and plays out there, off the line
+Runner.prototype.pathLeave = function (l, src, at) {
+  if ((l.depth || 0) >= 4) return;
+  const e = Object.assign({}, src, {start_frame: 0, end_frame: src.end_frame < 0 ? -1 : Math.max(0, src.end_frame - Math.max(0, src.start_frame))});
+  e._c3 = Object.assign({}, src._c3, {path: null});
+  this.lanes.push(this.spotLane(l, e, at));
+};
 Runner.prototype.pathFire = function (l, k, at) {
   if (k.act && this.o.onPathAct) this.o.onPathAct(k.act);
   const src = k.fx && (this.held[l.name] || {})[k.fx]; if (!src || (l.depth || 0) >= 4) return;   // depth: no endless chain
-  const O = at.clone(), X = new THREE.Vector3(); if (this.ctx.target) X.copy(this.ctx.target.centre).sub(O).setY(0);
-  if (X.lengthSq() < 0.04) X.copy(l.X); X.normalize();
   const e = Object.assign({}, src, {start_frame: 0, end_frame: src.end_frame < 0 ? -1 : Math.max(0, src.end_frame - Math.max(0, src.start_frame))});
   e._c3 = src._c3;
-  this.lanes.push({id: ++this.laneId, key: l.key + '~ck', name: l.name, active: false, fire: [e], ckAt: at, player: new FXK.Player(), t: 0,
+  this.lanes.push(this.spotLane(l, e, at));
+};
+// a lane standing on a spot of a drawn path, facing the target, that fires one effect
+Runner.prototype.spotLane = function (l, e, at) {
+  const O = at.clone(), X = new THREE.Vector3(); if (this.ctx.target) X.copy(this.ctx.target.centre).sub(O).setY(0);
+  if (X.lengthSq() < 0.04) X.copy(l.X); X.normalize();
+  return {id: ++this.laneId, key: l.key + '~ck', name: l.name, active: false, fire: [e], ckAt: at, player: new FXK.Player(), t: 0,
     frames: l.frames, frameMs: l.frameMs, O, X, Y: l.Y.clone(), L: new THREE.Vector3().crossVectors(X, l.Y).normalize(), groundY: l.groundY, follow: false, cast: l.cast,
-    noAim: true, depth: (l.depth || 0) + 1, fig: [0, 0], figLat: 0, target: [40, 0], tgtLat: 0, facing: 1});
+    noAim: true, depth: (l.depth || 0) + 1, fig: [0, 0], figLat: 0, target: [40, 0], tgtLat: 0, facing: 1};
 };
 /* How far out of the lane's plane a body-bound (attached / orbit / weapon) effect lies NOW. The 2D runtime moves it
    inside the plane every tick (anchorPos), but the out-of-plane part used to be locked where it spawned, so an effect
@@ -3697,9 +3739,9 @@ function movePlan0(cfg, S, T, frames, frameMs, rnd, blade, fallbackYaw) {
 function drawnPlan(cfg, S, T, frames, frameMs, fallbackYaw) {
   const P = G.PATH3D, c = moveCfg(cfg), d = P.cfg(c.draw); S = S.clone(); T = T.clone();
   const fr = P.frame(S, T.distanceToSquared(S) > 1e-8 ? T : null, isFinite(fallbackYaw) ? {x: Math.cos(fallbackYaw), z: Math.sin(fallbackYaw)} : null);
-  const total = Math.max(1, frames) * frameMs, t0 = Math.max(0, num(c.from_frame, 0)) * frameMs + d.delay_ms, t1 = t0 + d.ms;
-  const base = P.build(d, fr), live = d.pts.some(q => q.a === 'target');
-  const prog = ms => P.frac(d, ms - t0);
+  const total = Math.max(1, frames) * frameMs, t0 = Math.max(0, num(c.from_frame, 0)) * frameMs + d.delay_ms;
+  const base = P.build(d, fr), live = d.pts.some(q => q.a === 'target'), t1 = t0 + P.total(d, base.dotFrac);
+  const prog = ms => P.atT(d, ms - t0, base.dotFrac);
   function at(ms, out, Tlive) {
     out = out || new THREE.Vector3();
     if (ms < t0) return out.copy(S);
