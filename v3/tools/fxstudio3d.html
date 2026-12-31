@@ -170,7 +170,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
         <button id="vPlanes" type="button" aria-pressed="true" title="Outline the plane each live FX lies in">Planes</button>
         <button id="vAnchors" type="button" aria-pressed="false" title="Show the body's FX anchors">Anchors</button>
         <button id="vAssist" type="button" aria-pressed="true" title="Show where the swing slash can hit: the arc in front of the fighter with its hit assist (yellow while the slash is live)">Hit area</button>
-        <button id="vDraw" type="button" aria-pressed="false" title="Draw the path an effect or your body travels: click to add points, drag to move them">Draw path</button>
+        <button id="vDraw" type="button" aria-pressed="false" title="Draw the path an effect or your body travels: paint the line or click points, drag to move them">Draw path</button>
         <button id="vPath" type="button" aria-pressed="true" title="Show the body's movement path">Path</button>
         <select id="camSel" aria-label="Camera"><option value="">Camera…</option><option value="side">Side</option><option value="front">Behind fighter</option><option value="top">Top</option><option value="three">3/4</option></select>
         <select id="bgSel" aria-label="Backdrop" title="Stage backdrop. Auto = the dark stage, and a light one while this action has a black flame (Amaterasu), which cannot be seen on the dark one. Preview only, remembered in this browser"><option value="auto">Backdrop: auto</option><option value="dark">Backdrop: dark</option><option value="light">Backdrop: light</option></select>
@@ -2575,7 +2575,7 @@ $('camTake').onclick = () => {
   changed(false); buildForms(); status('Camera shot taken from the view (side offset 0, flip off; the look point stays ' + c.look + ').');
 };
 
-PATHEDIT.init({$, S, cvs, cam, scene, tc, view, curFx, fxOf, fxBase, aset, actions, timing, actDur, pushUndo, changed, status, figFeet, dummyFeet, plan, buildForms: () => { buildForms(); buildActs(); },
+PATHEDIT.init({$, S, orbit, cvs, cam, scene, tc, view, curFx, fxOf, fxBase, aset, actions, timing, actDur, pushUndo, changed, status, figFeet, dummyFeet, plan, buildForms: () => { buildForms(); buildActs(); },
   bodyMove: () => mvObj()});
 
 /* ---------------------------------------------------------------- loop */
