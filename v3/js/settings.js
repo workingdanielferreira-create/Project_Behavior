@@ -29,7 +29,7 @@ const DEFAULT_SETTINGS={
   feel:false,                 // live numbers vs the 2D duel (dev overlay, off by default 2026-12-03)
   wildWakeMin:10,wildSizePct:100,wildHerdsPct:100,wildWalkerPct:100,   // Wild world (wild.js): minutes until the Worldwalker wakes, planet size, herds, its size
   quality:'high',             // low | medium | high (render resolution)
-  anime:true,animeInkPct:100,animeShadePct:55,animePaint:true,animeLiftPct:100,animeRimPct:100,   // anime filter (anime3d.js): on / off, ink line thickness %, shadow tone brightness %, flat-painted world textures, dark body paint lifted %, body rim light %
+  anime:true,animeInkPct:100,animeSceneInk:false,grassDistM:60,animeShadePct:55,animePaint:true,animeLiftPct:100,animeRimPct:100,   // anime filter (anime3d.js): on / off, ink line thickness %, shadow tone brightness %, flat-painted world textures, dark body paint lifted %, body rim light %
   aiParry:true,               // AI fighters parry by chance (parry.js)
   // parry & block (parryphase.js, Daniel 2026-12-11): tap = timed parry graded by time to the hit, hold = block, one ring cue
   ppOn:true,ppPerfectMs:150,ppGoodMs:350,ppWhiffMs:300,ppCounterWinMs:600,ppRingOn:true,ppRingAll:false,ppRingLeadMs:600,

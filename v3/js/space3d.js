@@ -112,13 +112,13 @@ function sysLodPlanet(s){const p=s.p,w=p.w,home=w===world;
   if(home){w.root.visible=true;p.imp.visible=false;sysPlanetParts(w,'full');return;}
   const L=s.layer,v=s.view;
   w.root.visible=v!=='out'&&L<3;p.imp.visible=v!=='out'&&L>=3;
-  sysPlanetParts(w,L===0?'full':L===1?'near':'shell',p);}
+  sysPlanetParts(w,L===0&&s.dist<SC().bubble_m?'full':L<=1?'near':'shell',p);}
 /* what a planet shows: full = everything; near = scenery taller than 1.5 m on the half that faces the camera (re-tested every
    10th frame), no ground cover / clouds; shell = the ground and its buildings only */
 function sysPlanetParts(w,mode,p){const facing=mode==='near';if(w._lodM===mode&&!(facing&&(LOD.frame+((p&&p.i)||0))%10===0))return;w._lodM=mode;
   let cv=null,cc=null;if(facing&&p){cc=sigToScene(p.c,new THREE.Vector3());cv=cam.position.clone().sub(cc).normalize();}
   for(const it of w.items){if(it.group==='buildings')continue;
-    let show=mode==='full';if(facing)show=(it.height||2)>1.5&&_ysv.copy(it.u).normalize().applyQuaternion(w.Q).dot(cv)>-.05;
+    let show=mode==='full';if(facing)show=(it.height||2)>2.5&&_ysv.copy(it.u).normalize().applyQuaternion(w.Q).dot(cv)>-.05;
     if(!show){if(it.mesh.visible){it.mesh.visible=false;it._lf=1;}}else if(it._lf){it._lf=0;if(!it.dead&&!it._lh)it.mesh.visible=true;}}
   const all=mode==='full';(w.cover||[]).forEach(c=>{if(c.im)c.im.visible=all;});
   if(w.clouds)w.clouds.visible=all;

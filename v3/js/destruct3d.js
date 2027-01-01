@@ -147,8 +147,10 @@ P._structInit = function (it) {
   const inv = new THREE.Matrix4();
   big.forEach(u => u.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; o.updateMatrixWorld(true); st.cut.push({o, rel: o.matrixWorld.clone()}); }));
   // colours for the debris (the asset's own materials, else the material class)
-  m.traverse(o => { if (!o.isMesh || !o.material || o.material === this.inkMat || o.material === this._kitInk) return; let c = o.material.color; if (!c) return;
-    const hsl = {}; c.getHSL(hsl); if (hsl.l > .93 || hsl.l < .05) return; if (hsl.l > .7 || hsl.s < .08) c = c.clone().lerp(new THREE.Color(M.col), .65); const hx = c.getHex(); if (!st.colours.includes(hx) && st.colours.length < 4) st.colours.push(hx); });
+  m.traverse(o => { if (!o.isMesh || !o.material || o.material === this.inkMat || o.material === this._kitInk) return; let cs = o.material.color ? [o.material.color] : [];
+    const va = o.material.userData.pbKeepColors && o.geometry.attributes.color;   // a one-mesh fence section: its colours are in the vertices
+    if (va) { cs = []; for (let i = 0; i < va.count; i += 24) cs.push(new THREE.Color(va.getX(i), va.getY(i), va.getZ(i))); }
+    for (let c of cs) { const hsl = {}; c.getHSL(hsl); if (hsl.l > .93 || hsl.l < .05) continue; if (hsl.l > .7 || hsl.s < .08) c = c.clone().lerp(new THREE.Color(M.col), .65); const hx = c.getHex(); if (!st.colours.includes(hx) && st.colours.length < 4) st.colours.push(hx); } });
   if (!st.colours.length) st.colours.push(M.col, it.color || M.col);
   m.position.copy(p0); m.quaternion.copy(q0); m.scale.copy(s0); if (par) par.add(m); m.updateMatrixWorld(true);
   // collider columns -> the cell column over them

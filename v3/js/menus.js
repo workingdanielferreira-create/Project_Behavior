@@ -295,6 +295,8 @@ const Menu=(function(){
       num('wildWalkerPct','Wild world: Worldwalker size',50,160,10,'%','100 % = about 70 m to the horns. Used the next time you enter.')+
       row('Anime filter',tog('anime'),'Cel-shaded anime look: every surface in 3 flat tones (light, mid, shadow) with ink outlines.')+
       num('animeInkPct','Anime ink',0,300,10,'%','Outline thickness. 0 = no outlines.')+
+      row('Scenery outlines',tog('animeSceneInk'),'Ink lines on scenery too, not only on characters. Off runs much lighter.')+
+      num('grassDistM','Grass distance',20,200,10,' m','Grass and small stones farther than this are not drawn. Lower runs lighter.')+
       num('animeShadePct','Anime shadow',20,90,5,'%','Brightness of the shadow tone. Lower = darker, stronger shadows.')+
       row('Anime paint',tog('animePaint'),'Photo textures on the world (ground, rock, walls) repainted soft and flat, so everything looks like one painting. Bodies keep their own textures.')+
       num('animeLiftPct','Anime body lift',0,100,10,'%','Dark body colours (suits, hair) lifted to a readable base so their 3 tones show. 0 = the body\'s own colour.')+

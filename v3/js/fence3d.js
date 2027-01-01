@@ -140,7 +140,7 @@ function kitPiece(w, S, c) { const K = EK(); const nm = S.parts[c.q() * S.parts.
   const b = K.build(w, p, c.s, {tint: ((w.cfg.kits || {}).tint_pct || 0) / 100}), ext = b.w >= b.d ? b.w : b.d, wrap = new THREE.Group(), turn = new THREE.Group();
   turn.add(b.g); if (b.d > b.w) turn.rotation.y = Math.PI / 2; wrap.add(turn); wrap.scale.x = c.L / Math.max(.05, ext); wrap.position.x = (c.x0 + c.x1) / 2; wrap.position.y = -.04;
   wrap.updateMatrixWorld(true); const out = [], ink = K.inkFor(w);
-  wrap.traverse(o => { if (!o.isMesh || o.material === ink) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); out.push({mat: o.material, geo: g, ink: o.children.some(x => x.material === ink)}); });
+  wrap.traverse(o => { if (!o.isMesh || o.material === ink) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); out.push({mat: o.material, geo: g}); });
   return {list: out, h: b.h, t: Math.min(b.w, b.d), len: ext}; }
 // the natural length of a piece (m, at size s)
 function pieceLen(S, s) { if (!S.kit) return S.len * s; const K = EK(), p = K && K.part(S.kit, S.parts[0]); if (!p) return 2 * s;
@@ -186,19 +186,30 @@ function turnAt(posts, i, closed) { const n = posts.length; let a = i - 1, b = i
   return d1.angleTo(d2) * 180 / Math.PI; }
 
 /* ---------------------------------------------------------------- building */
+// geometries joined into one (the originals are freed); cols = a colour each, written into the vertices
+function join(list, cols) { const L = list.map(g => g.index ? g.toNonIndexed() : g), out = new THREE.BufferGeometry(); let n = 0; L.forEach(g => n += g.attributes.position.count);
+  for (const k of Object.keys(L[0].attributes).filter(k => L.every(g => g.attributes[k]) && !(cols && k === 'color'))) { const a0 = L[0].attributes[k], s = a0.itemSize, A = new (a0.data || a0).array.constructor(n * s); let o = 0;
+    for (const g of L) { const a = g.attributes[k]; for (let i = 0; i < a.count; i++, o += s) { A[o] = a.getX(i); if (s > 1) A[o + 1] = a.getY(i); if (s > 2) A[o + 2] = a.getZ(i); if (s > 3) A[o + 3] = a.getW(i); } }
+    out.setAttribute(k, new THREE.BufferAttribute(A, s, a0.normalized)); }
+  if (cols) { const C = new Float32Array(n * 3); let o = 0; L.forEach((g, j) => { const c = cols[j]; for (let i = 0; i < g.attributes.position.count; i++, o += 3) { C[o] = c.r; C[o + 1] = c.g; C[o + 2] = c.b; } }); out.setAttribute('color', new THREE.BufferAttribute(C, 3)); }
+  out.computeBoundingBox(); out.computeBoundingSphere(); list.forEach((g, i) => { if (L[i] !== g) L[i].dispose(); g.dispose(); }); return out; }
 // one piece between posts a and b: the mesh group standing on the ground (or flat), its frame and size
 function piece(w, S, a, b, c, flat) { const R = w.R, m = lerpU(a, b, .5), F = frame(m, 0, V3().subVectors(b, a)), len = Math.max(.05, arc(a, b, R));
   // walls reach into their corners (no notch on the outside of a turn), half the thickness at most 1.5 x
   const ext = deg => S.wall && deg > 4 ? Math.min(1.5, Math.tan(Math.min(80, deg) / 2 * Math.PI / 180)) * c.t / 2 : 0, ea = ext(c.ca), eb = ext(c.cb);
   const cc = Object.assign({}, c, {x0: -len / 2 - ea, x1: len / 2 + eb, L: len + ea + eb, ea, eb}); let list;
-  if (S.kit) { const k = kitPiece(w, S, cc); if (!k) return null; list = k.list; } else list = S.make(cc).map(x => ({mat: w.toon(x.col), geo: x.geo, ink: true}));
+  if (S.kit) { const k = kitPiece(w, S, cc); if (!k) return null; list = k.list; } else list = S.make(cc).map(x => ({mat: w.toon(x.col), geo: x.geo}));
   // the ground under it: the foot follows the slope (sheared, so posts stay upright), the planet's curve taken off
   const hm = flat ? 0 : w.hU(m), N = Math.max(2, Math.ceil(cc.L / .8)), hs = [];
   for (let i = 0; i <= N; i++) { const x = cc.x0 + cc.L * i / N, t = .5 + x / len; hs.push(flat ? 0 : w.hU(t < 0 || t > 1 ? m.clone().addScaledVector(F.x, x / R).normalize() : lerpU(a, b, t)) - hm); }
   const dy = x => { const f = Math.max(0, Math.min(N, (x - cc.x0) / cc.L * N)), i = Math.min(N - 1, f | 0), k = f - i; return hs[i] + (hs[i + 1] - hs[i]) * k - x * x / (2 * (R + hm)); };
-  const geos = []; for (const p of list) { const P = p.geo.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + dy(P.getX(i))); P.needsUpdate = true; p.geo.computeBoundingSphere(); geos.push(p.geo); }
-  const g = new THREE.Group(), ink = EK() ? EK().inkFor(w) : null;
-  for (const p of list) { const me = new THREE.Mesh(p.geo, p.mat); if (p.ink) { if (ink) me.add(new THREE.Mesh(p.geo, ink)); else { const o = new THREE.Mesh(p.geo, w.inkMat); o.scale.setScalar(1.03); me.add(o); } } g.add(me); }
+  for (const p of list) { const P = p.geo.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + dy(P.getX(i))); P.needsUpdate = true; }
+  // one mesh per section (one draw call), no hand-made outline hull: a hand-made section's colours go into its vertices,
+  // a kit section is joined per material
+  const g = new THREE.Group(), geos = [];
+  if (!S.kit) { const geo = join(list.map(p => p.geo), list.map(p => p.mat.color)), mat = w.toon(0xffffff, {vertexColors: true}); mat.userData.pbKeepColors = true; g.add(new THREE.Mesh(geo, mat)); geos.push(geo); }
+  else { const by = new Map(); for (const p of list) (by.get(p.mat) || by.set(p.mat, []).get(p.mat)).push(p.geo);
+    for (const [mat, L] of by) { const geo = L.length > 1 ? join(L) : L[0]; g.add(new THREE.Mesh(geo, mat)); geos.push(geo); } }
   // the low side across it: sunk so it never floats on a side slope
   let side = 0; if (!flat) for (const z of [-1, 1]) side = Math.max(side, hm - w.hU(m.clone().addScaledVector(F.z, z * Math.max(.1, c.t / 2) / R).normalize()));
   const basis = new THREE.Matrix4().makeBasis(F.x, F.y, F.z); g.quaternion.setFromRotationMatrix(basis);

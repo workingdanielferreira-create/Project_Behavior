@@ -125,6 +125,10 @@ function planetFrame(rdt,idle){if(!PLANET||!world)return;
   if(planetFog&&scene.fog){scene.fog.near=idle?Math.max(planetFog[0],world.R*3):planetFog[0];scene.fog.far=idle?Math.max(planetFog[1],world.R*6):planetFog[1];}
   if(world.cvFade){const t=caveAny&&caveArm==null?.16:1;world.cvFade.value+=(t-world.cvFade.value)*Math.min(1,rdt*5);}   // the roof over the fight turns see-through when the camera is outside
   world.update(rdt,cam.position,it=>!allFighters().some(f=>{const p=world.flatOf(it.u);return Math.hypot(pX(f.x)-p.x,pZ(f.y)-p.z)<it.cols.reduce((m,c)=>Math.max(m,c.r),1)+1.5;}));}
+// grass: only what the camera sees (menu "Grass distance"); other planets and the title's orbit view show all of theirs.
+// Called after the camera has moved (main.js), so a planet handover never shows a frame without grass.
+function coverFrame(idle){if(!PLANET||!world)return;world.cullCover(cam,idle?0:settings.grassDistM||60);
+  if(typeof SYS!=='undefined')SYS.pl.forEach(p=>{if(p.w!==world)p.w.cullCover(cam,0);});}
 // title screen: the little planet seen from orbit
 function planetIdleCam(){const t=performance.now()/1000*.08,R=world.R,D=R*1.25+28,A=world.A;
   cam.position.set(A.x+Math.sin(t)*D,D*.5,A.z+Math.cos(t)*D);cam.lookAt(A.x,-R*.28,A.z);}

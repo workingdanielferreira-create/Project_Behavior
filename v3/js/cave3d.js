@@ -106,7 +106,6 @@ function buildRoof(w, cols) { const geo = w.ground.geometry, pos = geo.attribute
     const k = keyOf(nx, ny, nz); let o = cache.get(k); if (!o) { const u = new THREE.Vector3(nx, ny, nz), top = w.hTopU(u), I = info(w, nx, ny, nz, top, w.cv); o = {k, u, top, h: l - R, rf: I.roofed, hit: I.hit, vault: Math.min(top - .25, I.vault > -1e8 ? I.vault : top - .25)}; cache.set(k, o); } return o; };
   const rk1 = new THREE.Color(pal.rock[1]), dark = rk1.clone().multiplyScalar(.72).lerp(new THREE.Color(0x4a4258), .4), tc = new THREE.Color(), g0 = new THREE.Color();
   const outP = [], outC = [], inP = [], inC = [], edges = new Map(), c = V3();
-  const inkP = new Float32Array(pos.array);   // the ground's outline without the faces under a roof (they would draw black slits along its edge)
   const vtx = (A, u, h) => A.push(u.x * (R + h), u.y * (R + h), u.z * (R + h));
   for (let i = 0; i < pos.count; i += 3) { const a = at(i), b = a && at(i + 1), d = b && at(i + 2); if (!d) continue; const dug = Math.max(a.top - a.h, b.top - b.h, d.top - d.h); if (dug < .05) continue;
     const j = Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1); c.copy(a.u).add(b.u).add(d.u).normalize();
@@ -114,7 +113,6 @@ function buildRoof(w, cols) { const geo = w.ground.geometry, pos = geo.attribute
     const lvl = Math.min(1, Math.max(0, ((a.top - a.h) + (b.top - b.h) + (d.top - d.h)) / 3 - .3) / 1.6); tc.copy(dark).multiplyScalar(.85 + j * .4);   // dug rock: dark, a little uneven
     for (let q = 0; q < 3; q++) col.setXYZ(i + q, g0.r + (tc.r - g0.r) * lvl, g0.g + (tc.g - g0.g) * lvl, g0.b + (tc.b - g0.b) * lvl);
     const I = info(w, c.x, c.y, c.z, w.hTopU(c), w.cv); if (!I.roofed && (I.hit || [a, b, d].some(o => o.hit && !o.rf))) continue;   // (its middle not dug, only a corner: the roof covers it too, else the edge shows notches)
-    for (let q = 0; q < 9; q++) inkP[i * 3 + q] = 0;
     for (const o of [a, b, d]) vtx(outP, o.u, o.top); for (const o of [a, d, b]) vtx(inP, o.u, o.vault);
     g0.setRGB(cols.getX(i), cols.getY(i), cols.getZ(i));   // its colour as if undug
     for (let q = 0; q < 3; q++) { outC.push(g0.r, g0.g, g0.b); inC.push(tc.r * .85, tc.g * .85, tc.b * .85); }
@@ -122,7 +120,6 @@ function buildRoof(w, cols) { const geo = w.ground.geometry, pos = geo.attribute
   // the open edges: rock from the surface down to the vault (the rim of a mouth or a shaft)
   for (const e of edges.values()) { if (e.n > 1) continue; const {p, q} = e; if (p.top - p.h < .05 && q.top - q.h < .05) continue;   // (against whole ground: nothing open there)
     const j = Math.abs((p.u.x + q.u.z) * 9341.7 % 1); vtx(inP, p.u, p.top); vtx(inP, p.u, p.vault); vtx(inP, q.u, q.vault); vtx(inP, p.u, p.top); vtx(inP, q.u, q.vault); vtx(inP, q.u, q.top); tc.copy(rk1).multiplyScalar(.7 + j * .2); for (let i = 0; i < 6; i++) inC.push(tc.r, tc.g, tc.b); }
-  { const hull = w.ground.children[0], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(inkP, 3)); if (geo.attributes.normal) g.setAttribute('normal', geo.attributes.normal); g.boundingSphere = geo.boundingSphere; w.geos.push(g); hull.geometry = g; }
   col.needsUpdate = true; w.cvMeshes = []; w.cvFade = {value: 1};
   const mesh = (p, cl, key, side) => { if (!p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); w.geos.push(g);
     const m = w.nbMat(new THREE.MeshToonMaterial({vertexColors: true, gradientMap: w.grad, side}));
