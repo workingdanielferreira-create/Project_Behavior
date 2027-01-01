@@ -1241,6 +1241,9 @@ FX** / **3D · Impact FX** (and "Punching FX" / "Impact FX").
   along its own flow (`break_pct`, `break_slide_pct`), and after contact the breaking crawls in toward the hand as it dies.
   Contact burst = a forked bolt that breaks apart. Bolt = white core + blue sleeves, all additive (`CHIDORI_PARTS` in
   fx3d.js); the maths runs in the mock's units (`CHI_U` = 120 / 28) so it plays like the GIF. Settings panel `UI.pfx_chidori`.
+  Damage (Claude's call 2026-12-31, after Mr D reported the heavy not hitting): treated as a lit hand, not a punch. It hits whatever the hand touches, once per target, from the
+  start until swing + hold ticks end (before, only on the contact beat at tick `swing_ticks`, after a short dash was over).
+  Sasuke's heavy also ends its curve with a `strike` step onto the target (needs lock-on, like every strike step).
 - **Impact FX** (`ifx_*`: shockwave crater, spark star, distortion ripple, pierce-through blast, inferno burst, thunderclap,
   glacial shatter, void implosion, earthsplitter, sonic boom): standalone hit FX, preset anchor `target`, Motion static,
   forward = caster -> target (pierce / sonic / earthsplitter blow out the far side). Hit once in its first `swing_ticks`+1

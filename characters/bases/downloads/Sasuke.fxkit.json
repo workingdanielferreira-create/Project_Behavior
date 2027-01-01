@@ -1066,6 +1066,12 @@
       "pivot_fwd": -0.1,
       "deg": 40,
       "pivot_side": 10
+     },
+     {
+      "kind": "strike",
+      "fwd": 0.8,
+      "ms": 120,
+      "ease": "in"
      }
     ],
     "steps_fit": false,
