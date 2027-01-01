@@ -1055,11 +1055,14 @@ function onTick(inst, host) {
   // the camera kicks when an impact bursts / a punch lands
   if (!inst.hx_sh && host && sp > 0 && inst.age === (isPunch(st(P)) ? swing(P) : 0)) { inst.hx_sh = true; if (host.shake) host.shake(sp); }
 }
-// impacts hit inside radius in their first ticks; a punch FX hits round the fist on the contact beat (when it deals damage)
+// impacts hit inside radius in their first ticks; a punch FX hits round the fist on the contact beat (when it deals damage).
+// Chidori is treated as a lit hand, not a punch: it hits whatever the hand touches for as long as it is held (Claude's call
+// 2026-12-31: Mr D's heavy attack dash was over long before the contact beat, so it never hit)
 function hit(inst, tx, ty, hr, ps) {
   var P = inst.fx.params, t = inst.age, d = Math.hypot(tx - inst.x, ty - inst.y);
   if (isTransform(st(P))) { var T = tfx(P); return !!T.b && t >= T.c && t <= T.c + 3 && d <= hr + +P.radius * ps; }   // the burst's push
   if (isPunch(st(P)) && inst._pc) return d <= hr + +P.radius * ps * 1.5;   // on a drawn path it strikes whatever it reaches (its contact beat means nothing there)
+  if (st(P) === "pfx_chidori") return t <= swing(P) + hold(P) && d <= hr + +P.radius * ps * 1.5;
   if (isPunch(st(P))) { var T = swing(P); return t >= T - 1 && t <= T + 1 && d <= hr + +P.radius * ps * 1.5; }
   return t <= swing(P) + 1 && d <= hr + +P.radius * ps;
 }
