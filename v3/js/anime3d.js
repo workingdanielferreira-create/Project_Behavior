@@ -75,7 +75,7 @@ const Anime = (function(){
   const colOrig = new WeakMap(), colPainted = new Set();   // Anime paint on vertex colours (planet land, mountains, rock): facet mottle blended away (no colour steps: on facets they made a stair of triangles)
   function flattenColors(o) {
     const g = o.geometry, a = g && g.attributes && g.attributes.color, m = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (!a || !m || !m.vertexColors || colOrig.has(a) || !a.array || a.array.length > 3e6) return;
+    if (!a || !m || !m.vertexColors || m.userData.pbKeepColors || colOrig.has(a) || !a.array || a.array.length > 3e6) return;
     if (!(a.array instanceof Float32Array) || a.itemSize < 3) { colOrig.set(a, null); return; }   // packed colours: left as they are
     const src = a.array, keep = src.slice(), n = a.itemSize; let dirty = false;
     const pos = g.attributes.position;
@@ -161,7 +161,7 @@ const Anime = (function(){
       if (m.isMeshToonMaterial && gameRamp(m.gradientMap) && !m.onBeforeCompile.toString().includes('gradientMap')) {
         if (!m.userData.__ramp0) Object.defineProperty(m.userData, '__ramp0', {value: m.gradientMap, writable: true, configurable: true, enumerable: false});
         m.gradientMap = ramp; m.needsUpdate = true; } }
-    const want = inkFree(m) ? NO_INK : INK;
+    const want = inkFree(m) || (!body && !settings.animeSceneInk) ? NO_INK : INK;   // ink: characters and what they hold (Scenery outlines setting = everything)
     if (m.userData.outlineParameters !== want) Object.defineProperty(m.userData, 'outlineParameters', {value: want, writable: true, configurable: true, enumerable: false});
     if (body) bodyPaint(m); else if (m.userData.gp) groundPaint(m);
     if (m.map) { if (skinned) skinTex.add(m.map); else if (paintOn && m.isMeshToonMaterial && !m.transparent && !(m.alphaTest > 0)) flattenTex(m.map); }
@@ -206,13 +206,14 @@ const Anime = (function(){
     groundU.value = paintOn ? .85 : 0;
     sc.traverse(visit);   // every frame (OutlineEffect walks the scene twice anyway): a new mesh is ready before its first outline is drawn
     const k = (settings.animeInkPct == null ? 100 : settings.animeInkPct) / 100;
-    if (k <= 0) { draw(() => renderer.render(sc, cm)); return; }
+    if (k <= 0) { draw(() => renderer.render(sc, cm), sc); return; }
     if (!effect) effect = new THREE.OutlineEffect(renderer, {defaultThickness: .0032, defaultColor: [.03, .03, .06]});   // keepAlive off: unused outline materials freed after 60 frames
     effect.thickness = .0032 * k;
-    draw(() => effect.render(sc, cm)); }
-  function draw(go) {   // the light lean only for this draw, then the game's own values back
+    draw(() => effect.render(sc, cm), sc); }
+  function draw(go, sc0) {   // the light lean only for this draw, then the game's own values back
     for (const [l, v] of lights) l.intensity = v * (l.isHemisphereLight ? HEMI_K : SUN_K);
-    try { go(); } finally { for (const [l, v] of lights) l.intensity = v; lights.clear(); } }
+    const au = sc0 && sc0.autoUpdate; if (au) { sc0.updateMatrixWorld(); sc0.autoUpdate = false; }   // the outline is a second pass: positions worked out once for both
+    try { go(); } finally { if (au) sc0.autoUpdate = true; for (const [l, v] of lights) l.intensity = v; lights.clear(); } }
 
   return {render, ramp, get on() { return on; }, get painted() { return painted.size; }};
 })();

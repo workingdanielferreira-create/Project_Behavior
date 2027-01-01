@@ -799,7 +799,6 @@ class World {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     if (tOn) { g.computeVertexNormals(); g.computeBoundingSphere(); }
     const m = new THREE.Mesh(g, nb(new THREE.MeshToonMaterial({vertexColors: true, gradientMap: this.grad})));
-    const ink = new THREE.Mesh(g, this.inkMat); ink.scale.setScalar(1.0015); m.add(ink);
     m.renderOrder = -8;   // before the crater masks (-7) and bowls (-6): see _bowl
     this.ground = m; this.root.add(m);
   }
@@ -847,7 +846,7 @@ class World {
     if (A.clouds > 0) { this.clouds = new THREE.Group(); this.root.add(this.clouds); const cm = this.toon(this.pal.cloud, {transparent: true, opacity: .85});
       for (let i = 0; i < A.clouds; i++) { const c = new THREE.Group(); const u = this.randU(); const n = 3 + (this.rnd() * 4 | 0); const s = this.r(1.5, 4);
         for (let k = 0; k < n; k++) { const sg = new THREE.IcosahedronGeometry(s * this.r(.6, 1.1), 1); this.geos.push(sg); const b = new THREE.Mesh(sg, cm); b.position.set((k - n / 2) * s * .8, this.r(-.2, .4) * s, this.r(-.5, .5) * s); b.scale.y = .55; c.add(b); }
-        this.orient(c, u, A.cloud_height_m * this.r(.8, 1.25)); this.clouds.add(c); }
+        this.orient(c, u, A.cloud_height_m * this.r(.8, 1.25)); this.clouds.add(c); c.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); }
       this.cloudAxis = this.randU(); }
     if (A.motes > 0 && !this.sat) { const n = Math.round(A.motes), p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = this.r(-30, 30);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.geos.push(g);
@@ -922,11 +921,41 @@ class World {
   _showCover(list) { const M = new THREE.Matrix4(), dirty = new Set();
     for (let k = 0; k < list.length; k += 2) { const c = list[k], i = list[k + 1]; if (--c.hid[i] === 0) { c.im.setMatrixAt(i, M.fromArray(c.keep, i * 16)); dirty.add(c); } }
     dirty.forEach(c => { c.im.instanceMatrix.needsUpdate = true; }); }
+  /* What is drawn of the ground cover (game only; Daniel 2027-01-01). this.cover keeps every tuft (holes, erasing, caves edit
+     it); its meshes are on a layer the camera skips, and each carries a child mesh holding only the tufts the camera can see:
+     in its view, this side of the planet's curve and within dist metres. dist 0 = everything. Redone when the camera has
+     moved or turned a little, or a tuft changed. */
+  cullCover(cam, dist) {
+    if (!this.cover.length) return;
+    const st = this._cull || (this._cull = {p: new THREE.Vector3(), q: new THREE.Quaternion(), d: -1});
+    const moved = st.d !== dist || (dist > 0 && (st.p.distanceTo(cam.position) > 1 || st.q.angleTo(cam.quaternion) > .05 || st.fov !== cam.fov));
+    let F = null, C = null, horizon = 0, low = 0;
+    for (const c of this.cover) { const src = c.im; let d = c.draw;
+      if (!d) { const n = c.hid.length; d = c.draw = new THREE.InstancedMesh(src.geometry, src.material, n); d.frustumCulled = false; d.renderOrder = src.renderOrder;
+        d.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (src.instanceColor) d.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+        d.matrixAutoUpdate = false; src.updateMatrix(); src.matrixAutoUpdate = false; src.layers.set(31); src.add(d); c.seen = -1; }
+      if (!moved && c.seen === src.instanceMatrix.version) continue;
+      if (dist > 0 && !F) { this.root.updateMatrixWorld(); cam.updateMatrixWorld();
+        const M = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(this.root.matrixWorld);
+        F = new THREE.Frustum().setFromProjectionMatrix(M); C = this.root.worldToLocal(cam.position.clone());
+        low = this.R - (this.terrOn ? this.tMin || 0 : 0); horizon = Math.acos(Math.min(1, low / Math.max(low, C.length()))); }
+      const A = src.instanceMatrix.array, B = d.instanceMatrix.array, ca = src.instanceColor && src.instanceColor.array, cb = d.instanceColor && d.instanceColor.array; let m = 0;
+      const S = new THREE.Sphere();
+      for (let i = 0, n = src.count; i < n; i++) { const o = i * 16; if (!A[o] && !A[o + 1] && !A[o + 2]) continue;   // hidden (a hole, the eraser)
+        if (dist > 0) { const x = A[o + 12], y = A[o + 13], z = A[o + 14], far = Math.hypot(x - C.x, y - C.y, z - C.z); if (far > dist) continue;
+          if (far > 6) { const l = Math.hypot(x, y, z) || 1, cl = C.length() || 1; if ((x * C.x + y * C.y + z * C.z) / (l * cl) < Math.cos(Math.min(Math.PI, horizon + Math.acos(Math.min(1, low / (l + 1.5))))) ) continue; }
+          S.center.set(x, y, z); S.radius = 2 + far * .06; if (!F.intersectsSphere(S)) continue; }
+        for (let k = 0; k < 16; k++) B[m * 16 + k] = A[o + k];
+        if (cb) { cb[m * 3] = ca[i * 3]; cb[m * 3 + 1] = ca[i * 3 + 1]; cb[m * 3 + 2] = ca[i * 3 + 2]; } m++; }
+      d.count = m; d.visible = m > 0; d.instanceMatrix.needsUpdate = true; if (cb) d.instanceColor.needsUpdate = true; c.seen = src.instanceMatrix.version; }
+    if (moved) { st.d = dist; st.p.copy(cam.position); st.q.copy(cam.quaternion); st.fov = cam.fov; }
+  }
   // ---------------------------------------------------------------- items (solids): pillars, scenery, buildings
   _addItem(kind, group, u, mesh, cols, o) {
     const it = Object.assign({kind, group, u, mesh, hp: 1, maxHp: 1, dead: false, regrowAt: 0, solid: true, breakable: true, color: 0x888888, height: 2}, o || {});
     it.cols = cols.map(c => ({item: it, u: c.u || u, r: c.r, h: c.h})); it.cols.forEach(c => this.solids.push(c));
     it.sight = this._sightShapes(kind, mesh);
+    mesh.traverse(o => { if (o !== mesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });   // parts never move on their own (the wobble below updates them)
     this.items.push(it); this.root.add(mesh); return it; }
   /* Sight shapes (camera, Daniel 2026-11-26): upright cylinders {r, y0, y1} in the item's own frame (y = along its up),
      measured from the mesh. Trees = a thin trunk + the crown above it, so a low camera can see under the leaves. */
@@ -1699,7 +1728,7 @@ class World {
     this._waterStep(dt, g);
     if (this.regions && this.regions.length) RG.step(this, dt);   // cave roofs see-through while the fight is inside
     for (const it of this.items) {
-      if (it.wob > 0) { it.wob = Math.max(0, it.wob - dt * 4); const w = Math.sin(this.time * 60) * .06 * it.wob; it.mesh.children.forEach(c => { c.rotation.z = (c.userData.rz == null ? (c.userData.rz = c.rotation.z) : c.userData.rz) + w; }); }
+      if (it.wob > 0) { it.wob = Math.max(0, it.wob - dt * 4); const w = Math.sin(this.time * 60) * .06 * it.wob; it.mesh.children.forEach(c => { c.rotation.z = (c.userData.rz == null ? (c.userData.rz = c.rotation.z) : c.userData.rz) + w; c.updateMatrix(); }); }
       if (it.dead && it.regrowAt > 0 && this.time >= it.regrowAt && (!canRegrow || canRegrow(it))) { it.dead = false; it.hp = it.maxHp; it.mesh.visible = true; it.grow = 0; this._dropStump(it); }
       if (it.grow != null) { it.grow = Math.min(1, it.grow + dt * 2.5); const e = 1 - Math.pow(1 - it.grow, 3); it.mesh.scale.setScalar(Math.max(.01, e)); if (it.grow >= 1) it.grow = null; } }
     if (this.slices.length || this.items.some(it => it.stump)) this._sliceStep(dt);

@@ -3754,6 +3754,9 @@ its OutlineEffect add-on. `v3/js/anime3d.js` (`Anime.render(scene, cam)` replace
   `userData.noInk` opt-out. No line on shader / additive / see-through / unlit FX and shells (the camera stands inside the
   atmosphere shells: their hull would black out the sky), alpha-cut leaf cards, decals, flat two-sided sheets, or the
   hand-made BackSide ink hulls.
+- **Ink on characters only (Daniel 2027-01-01, lighter frames):** the outline goes on bodies and what they carry. Settings >
+  Scenery outlines (off) puts it back on the scenery too. The fences and the planet ground no longer carry their own
+  hand-made hulls, and both outline passes share one matrix update.
 - **Anime paint:** picture and game-drawn canvas textures (128 px and up) on non-world-body toon materials are averaged small,
   blurred and stepped in brightness (hue kept), so photo ground / rock / walls read as flat paint (a canvas the game keeps
   redrawing is left alone after 3 repaints). Plain vertex-painted meshes (planet land, mountains) get `paintRegions`: their
@@ -3765,6 +3768,10 @@ its OutlineEffect add-on. `v3/js/anime3d.js` (`Anime.render(scene, cam)` replace
   carried weapons get no ink (their hull was only scribble).
 - Settings: Anime filter (on / off), Anime ink (outline %, 0 = none), Anime shadow (shadow tone %), Anime paint (on / off),
   Anime body lift (%), Anime rim (%).
+- Related weight savers (same date): ground cover keeps every tuft in `c.im` (on a layer the camera skips) and draws a
+  child mesh with only those in view, this side of the curve and within Settings > Grass distance (`World.cullCover`,
+  `planet.js coverFrame`); a fence section is one mesh; other planets show full detail only within `bubble_m`; the parts of
+  still scenery have `matrixAutoUpdate` off (call `updateMatrix()` if you move one).
   Off puts every material, ramp, light and texture back.
 - Not yet: the V3 studios still draw without it (game only). Checked headless only (software GL), not on Windows; the frame
   cost of the outline pass (every solid mesh drawn twice) is not measured on a real GPU, and the first paint of a big planet
