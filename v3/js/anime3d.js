@@ -206,14 +206,13 @@ const Anime = (function(){
     groundU.value = paintOn ? .85 : 0;
     sc.traverse(visit);   // every frame (OutlineEffect walks the scene twice anyway): a new mesh is ready before its first outline is drawn
     const k = (settings.animeInkPct == null ? 100 : settings.animeInkPct) / 100;
-    if (k <= 0) { draw(() => renderer.render(sc, cm), sc); return; }
+    if (k <= 0) { draw(() => renderer.render(sc, cm)); return; }
     if (!effect) effect = new THREE.OutlineEffect(renderer, {defaultThickness: .0032, defaultColor: [.03, .03, .06]});   // keepAlive off: unused outline materials freed after 60 frames
     effect.thickness = .0032 * k;
-    draw(() => effect.render(sc, cm), sc); }
-  function draw(go, sc0) {   // the light lean only for this draw, then the game's own values back
+    draw(() => effect.render(sc, cm)); }
+  function draw(go) {   // the light lean only for this draw, then the game's own values back
     for (const [l, v] of lights) l.intensity = v * (l.isHemisphereLight ? HEMI_K : SUN_K);
-    const au = sc0 && sc0.autoUpdate; if (au) { sc0.updateMatrixWorld(); sc0.autoUpdate = false; }   // the outline is a second pass: positions worked out once for both
-    try { go(); } finally { if (au) sc0.autoUpdate = true; for (const [l, v] of lights) l.intensity = v; lights.clear(); } }
+    try { go(); } finally { for (const [l, v] of lights) l.intensity = v; lights.clear(); } }
 
   return {render, ramp, get on() { return on; }, get painted() { return painted.size; }};
 })();

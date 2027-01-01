@@ -188,9 +188,9 @@ function turnAt(posts, i, closed) { const n = posts.length; let a = i - 1, b = i
 /* ---------------------------------------------------------------- building */
 // geometries joined into one (the originals are freed); cols = a colour each, written into the vertices
 function join(list, cols) { const L = list.map(g => g.index ? g.toNonIndexed() : g), out = new THREE.BufferGeometry(); let n = 0; L.forEach(g => n += g.attributes.position.count);
-  for (const k of Object.keys(L[0].attributes).filter(k => L.every(g => g.attributes[k]) && !(cols && k === 'color'))) { const s = L[0].attributes[k].itemSize, A = new Float32Array(n * s); let o = 0;
+  for (const k of Object.keys(L[0].attributes).filter(k => L.every(g => g.attributes[k]) && !(cols && k === 'color'))) { const a0 = L[0].attributes[k], s = a0.itemSize, A = new (a0.data || a0).array.constructor(n * s); let o = 0;
     for (const g of L) { const a = g.attributes[k]; for (let i = 0; i < a.count; i++, o += s) { A[o] = a.getX(i); if (s > 1) A[o + 1] = a.getY(i); if (s > 2) A[o + 2] = a.getZ(i); if (s > 3) A[o + 3] = a.getW(i); } }
-    out.setAttribute(k, new THREE.BufferAttribute(A, s)); }
+    out.setAttribute(k, new THREE.BufferAttribute(A, s, a0.normalized)); }
   if (cols) { const C = new Float32Array(n * 3); let o = 0; L.forEach((g, j) => { const c = cols[j]; for (let i = 0; i < g.attributes.position.count; i++, o += 3) { C[o] = c.r; C[o + 1] = c.g; C[o + 2] = c.b; } }); out.setAttribute('color', new THREE.BufferAttribute(C, 3)); }
   out.computeBoundingBox(); out.computeBoundingSphere(); list.forEach((g, i) => { if (L[i] !== g) L[i].dispose(); g.dispose(); }); return out; }
 // one piece between posts a and b: the mesh group standing on the ground (or flat), its frame and size
